@@ -1,0 +1,114 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ProfileRowActions } from "@/components/profiles/profile-row-actions";
+import { ProfilesToolbar } from "@/components/profiles/profiles-toolbar";
+import { marginRange } from "@/lib/profiles/fees";
+import { listProfiles } from "@/lib/repositories/profiles";
+import { getFeeConfig } from "@/lib/settings";
+
+const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+async function ProfilesContent() {
+  const [profiles, fees] = await Promise.all([listProfiles(), getFeeConfig()]);
+
+  if (profiles.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
+        <p className="font-medium">Henüz profil yok.</p>
+        <p className="text-sm text-muted-foreground">
+          Profil; bir ürün tipinin (ör. Comfort Colors tişört) bedenlerini, renklerini, fiyatlarını ve Etsy ayarlarını tutar.
+        </p>
+        <Link href="/profiles/new" className={buttonVariants()}>
+          <Plus /> Yeni Profil
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-xl border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Ad</TableHead>
+            <TableHead>Başlık eki</TableHead>
+            <TableHead>Fiyat</TableHead>
+            <TableHead className="text-right">Beden</TableHead>
+            <TableHead>Renkler</TableHead>
+            <TableHead>Marj</TableHead>
+            <TableHead className="text-right">İlan</TableHead>
+            <TableHead>Durum</TableHead>
+            <TableHead className="w-12">
+              <span className="sr-only">İşlemler</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {profiles.map((p) => {
+            const prices = p.sizes.map((s) => s.priceCents ?? p.price);
+            const min = prices.length ? Math.min(...prices) : p.price;
+            const max = prices.length ? Math.max(...prices) : p.price;
+            const light = p.colors.filter((c) => c.shade === "light").length;
+            const dark = p.colors.length - light;
+            const margin = marginRange(p, fees);
+            return (
+              <TableRow key={p.id}>
+                <TableCell>
+                  <Link href={`/profiles/${p.id}`} className="font-medium hover:underline">
+                    {p.name}
+                  </Link>
+                </TableCell>
+                <TableCell className="max-w-56 truncate text-muted-foreground" title={p.titleSuffix}>
+                  {p.titleSuffix}
+                </TableCell>
+                <TableCell className="tabular-nums">{min === max ? usd(min) : `${usd(min)}–${usd(max)}`}</TableCell>
+                <TableCell className="text-right tabular-nums">{p.sizes.length}</TableCell>
+                <TableCell className="whitespace-nowrap tabular-nums">
+                  {p.colors.length === 0 ? "—" : `${light} açık / ${dark} koyu`}
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  {margin
+                    ? `${margin.min.toFixed(0)}%${Math.round(margin.min) === Math.round(margin.max) ? "" : `–${margin.max.toFixed(0)}%`}`
+                    : "—"}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{p.listingCount}</TableCell>
+                <TableCell>
+                  <Badge variant={p.isActive ? "default" : "secondary"}>{p.isActive ? "Aktif" : "Pasif"}</Badge>
+                </TableCell>
+                <TableCell>
+                  <ProfileRowActions id={p.id} name={p.name} listingCount={p.listingCount} />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+function ProfilesSkeleton() {
+  return <Skeleton className="h-72 w-full" />;
+}
+
+export default function ProfilesPage() {
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Profiller</h1>
+          <p className="text-muted-foreground">Ürün tiplerinin beden, renk, fiyat ve Etsy ayarları.</p>
+        </div>
+        <ProfilesToolbar />
+      </div>
+      <Suspense fallback={<ProfilesSkeleton />}>
+        <ProfilesContent />
+      </Suspense>
+    </div>
+  );
+}

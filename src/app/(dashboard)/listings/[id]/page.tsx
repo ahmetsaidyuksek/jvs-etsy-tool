@@ -1,0 +1,110 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { ExternalLink } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ListingForm } from "@/components/listings/listing-form";
+import { formValuesFromListing } from "@/components/listings/form-values";
+import { StateBadge, SyncBadge } from "@/components/listings/status-badges";
+import { buildDefaultHints, loadEtsyOptions } from "@/lib/etsy/load-options";
+import type { ListingDTO } from "@/lib/listing-types";
+import { requireSession } from "@/lib/auth";
+import { getListing } from "@/lib/repositories/listings";
+import { getListingDefaults } from "@/lib/settings";
+
+// Duzenleme sayfasi blocking olarak isaretlenir (prerender sirasinda calisir hale gelmesi icin).
+export const instant = false;
+
+const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Europe/Istanbul",
+});
+
+function SyncInfo({ listing }: { listing: ListingDTO }) {
+  return (
+    <>
+      <Card>
+        <CardContent className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <StateBadge state={listing.state} />
+            <SyncBadge status={listing.syncStatus} error={listing.syncError} />
+            {listing.etsyListingId ? (
+              <a
+                href={`https://www.etsy.com/listing/${listing.etsyListingId}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+              >
+                Etsy #{listing.etsyListingId} <ExternalLink className="size-3.5" />
+              </a>
+            ) : (
+              <span className="text-sm text-muted-foreground">Henüz Etsy&apos;ye gönderilmedi</span>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Son senkron: {listing.lastSyncedAt ? dateFormatter.format(listing.lastSyncedAt) : "—"}
+          </p>
+        </CardContent>
+      </Card>
+
+      {listing.syncStatus === "error" && listing.syncError && (
+        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          <p className="font-medium">Son Etsy gönderimi başarısız oldu</p>
+          <p className="mt-1 break-words">{listing.syncError}</p>
+        </div>
+      )}
+    </>
+  );
+}
+
+async function EditListingContent({ listing }: { listing: ListingDTO }) {
+  const [defaults, options] = await Promise.all([getListingDefaults(), loadEtsyOptions()]);
+  return (
+    <div className="space-y-6">
+      <SyncInfo listing={listing} />
+      <ListingForm
+        listingId={listing.id}
+        initial={formValuesFromListing(listing)}
+        options={options}
+        hints={buildDefaultHints(defaults, options)}
+      />
+    </div>
+  );
+}
+
+function EditListingSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-20 w-full" />
+      <Skeleton className="h-64 w-full" />
+      <Skeleton className="h-96 w-full" />
+    </div>
+  );
+}
+
+export default async function EditListingPage({ params }: { params: Promise<{ id: string }> }) {
+  // Oturum cerezi istek aninda okunur; sayfa statik kabuk olarak sunulmaz ve kayit yoksa
+  // notFound() akis baslamadan calisir (404 durumu).
+  await requireSession();
+  const { id } = await params;
+  const listing = await getListing(id);
+  if (!listing) notFound();
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Listelemeyi Düzenle</h1>
+        <p className="text-muted-foreground">
+          <Link href="/listings" className="hover:underline">
+            Listelemelere dön
+          </Link>
+        </p>
+      </div>
+      <Suspense fallback={<EditListingSkeleton />}>
+        <EditListingContent listing={listing} />
+      </Suspense>
+    </div>
+  );
+}

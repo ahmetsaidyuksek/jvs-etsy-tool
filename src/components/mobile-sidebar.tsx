@@ -1,0 +1,38 @@
+"use client";
+
+import * as React from "react";
+import { Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { SidebarNav } from "@/components/app-sidebar";
+
+/** Hamburger button that opens the navigation in a slide-out sheet. Visible below md. */
+export function MobileSidebar() {
+  const [open, setOpen] = React.useState(false);
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger
+        render={
+          <Button variant="ghost" size="icon" className="md:hidden" aria-label="Menüyü aç" />
+        }
+      >
+        <Menu className="size-5" />
+      </SheetTrigger>
+      <SheetContent side="left" className="w-64 p-0">
+        <SheetHeader className="border-b px-4 py-3">
+          <SheetTitle>Etsy Listeleme</SheetTitle>
+          <SheetDescription className="sr-only">Gezinme menüsü</SheetDescription>
+        </SheetHeader>
+        <SidebarNav onNavigate={() => setOpen(false)} />
+      </SheetContent>
+    </Sheet>
+  );
+}

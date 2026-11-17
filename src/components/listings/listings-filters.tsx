@@ -1,0 +1,100 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { LISTING_STATE_LABELS, SYNC_STATUS_LABELS } from "@/lib/etsy/options";
+import { LISTING_STATES, SYNC_STATUSES } from "@/lib/listing-types";
+
+const ALL = "all";
+const SEARCH_DEBOUNCE_MS = 300;
+
+type FilterState = { q: string; state: string; sync: string };
+
+/** URL sorgu dizgisi. Varsayilan degerler (bos arama, "Tumu") yazilmaz. */
+function buildQuery(f: FilterState): string {
+  const params = new URLSearchParams();
+  const q = f.q.trim();
+  if (q) params.set("q", q);
+  if (f.state !== ALL) params.set("state", f.state);
+  if (f.sync !== ALL) params.set("sync", f.sync);
+  const qs = params.toString();
+  return qs ? `/listings?${qs}` : "/listings";
+}
+
+const STATE_ITEMS = [{ value: ALL, label: "Tümü" }, ...LISTING_STATES.map((s) => ({ value: s, label: LISTING_STATE_LABELS[s] }))];
+const SYNC_ITEMS = [{ value: ALL, label: "Tümü" }, ...SYNC_STATUSES.map((s) => ({ value: s, label: SYNC_STATUS_LABELS[s] }))];
+
+export function ListingsFilters({
+  initialQ,
+  initialState,
+  initialSync,
+}: {
+  initialQ: string;
+  initialState: string;
+  initialSync: string;
+}) {
+  const router = useRouter();
+  const [q, setQ] = useState(initialQ);
+  const [state, setState] = useState(initialState);
+  const [sync, setSync] = useState(initialSync);
+
+  // Arama kutusu: yazma durduktan sonra URL'i gunceller (sayfa 1'e doner)
+  useEffect(() => {
+    if (q.trim() === initialQ.trim()) return;
+    const t = setTimeout(() => {
+      router.replace(buildQuery({ q, state, sync }));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+    // Yalnizca arama metni degistiginde zamanlayici kurulur
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+
+  function changeFilter(next: Partial<FilterState>) {
+    const merged: FilterState = { q, state, sync, ...next };
+    if (next.state !== undefined) setState(next.state);
+    if (next.sync !== undefined) setSync(next.sync);
+    router.replace(buildQuery(merged));
+  }
+
+  return (
+    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          aria-label="Ara"
+          className="pl-8"
+          placeholder="Başlık, SKU veya Etsy numarası ara"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+      <Select value={state} onValueChange={(v) => v && changeFilter({ state: String(v) })} items={STATE_ITEMS}>
+        <SelectTrigger aria-label="Durum filtresi" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          {STATE_ITEMS.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={sync} onValueChange={(v) => v && changeFilter({ sync: String(v) })} items={SYNC_ITEMS}>
+        <SelectTrigger aria-label="Senkron filtresi" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          {SYNC_ITEMS.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}

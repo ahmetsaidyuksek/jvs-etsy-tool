@@ -1,0 +1,209 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { ImageIcon, Sheet, Upload } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ListingRowActions } from "@/components/listings/listing-row-actions";
+import { ListingsFilters } from "@/components/listings/listings-filters";
+import { StateBadge, SyncBadge } from "@/components/listings/status-badges";
+import { LISTING_STATES, SYNC_STATUSES, type ListingState, type SyncStatus } from "@/lib/listing-types";
+import { countListings, listListings } from "@/lib/repositories/listings";
+
+const PAGE_SIZE = 20;
+const MAX_TAGS = 13;
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+function firstParam(v: string | string[] | undefined): string | undefined {
+  return typeof v === "string" ? v : undefined;
+}
+
+function parseFilters(sp: SearchParams) {
+  const q = (firstParam(sp.q) ?? "").trim();
+  const state = LISTING_STATES.find((s) => s === firstParam(sp.state)) as ListingState | undefined;
+  const sync = SYNC_STATUSES.find((s) => s === firstParam(sp.sync)) as SyncStatus | undefined;
+  const pageNum = Number(firstParam(sp.page));
+  const page = Number.isInteger(pageNum) && pageNum > 0 ? pageNum : 1;
+  return { q, state, sync, page };
+}
+
+/** Sayfa baglantisi; mevcut filtreleri korur. */
+function pageHref(f: { q: string; state?: string; sync?: string }, page: number): string {
+  const params = new URLSearchParams();
+  if (f.q) params.set("q", f.q);
+  if (f.state) params.set("state", f.state);
+  if (f.sync) params.set("sync", f.sync);
+  if (page > 1) params.set("page", String(page));
+  const qs = params.toString();
+  return qs ? `/listings?${qs}` : "/listings";
+}
+
+const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "Europe/Istanbul",
+});
+
+async function ListingsContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const sp = await searchParams;
+  const { q, state, sync, page } = parseFilters(sp);
+  const filters = { state, syncStatus: sync, search: q || undefined };
+
+  const total = await countListings(filters);
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const listings = await listListings({ ...filters, take: PAGE_SIZE, skip: (currentPage - 1) * PAGE_SIZE });
+
+  const hasFilters = Boolean(q || state || sync);
+  const from = total === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
+  const to = Math.min(currentPage * PAGE_SIZE, total);
+  const filterParams = { q, state, sync };
+
+  return (
+    <div className="space-y-4">
+      <ListingsFilters initialQ={q} initialState={state ?? "all"} initialSync={sync ?? "all"} />
+
+      {listings.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
+          <p className="font-medium">
+            {hasFilters ? "Filtrelere uyan listeleme yok." : "Henüz listeleme yok."}
+          </p>
+          {!hasFilters && (
+            <>
+              <p className="text-sm text-muted-foreground">Listelerinizi CSV veya Excel dosyasından içe aktararak başlayın.</p>
+              <Link href="/bulk" className={buttonVariants()}>
+                <Upload /> İçe Aktar (CSV/Excel)
+              </Link>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-xl border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-16">Görsel</TableHead>
+                <TableHead>Başlık</TableHead>
+                <TableHead>Fiyat</TableHead>
+                <TableHead className="text-right">Adet</TableHead>
+                <TableHead>Durum</TableHead>
+                <TableHead>Senkron</TableHead>
+                <TableHead>Etiket</TableHead>
+                <TableHead>Güncellendi</TableHead>
+                <TableHead className="w-12">
+                  <span className="sr-only">İşlemler</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {listings.map((l) => (
+                <TableRow key={l.id}>
+                  <TableCell>
+                    {l.firstImageUrl ? (
+                      /* Harici gorseller (Etsy CDN) icin next/image yerine duz img */
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img src={l.firstImageUrl} alt="" className="size-12 rounded-md bg-muted object-cover" />
+                    ) : (
+                      <div className="flex size-12 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                        <ImageIcon className="size-5" />
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="max-w-xs">
+                    <Link href={`/listings/${l.id}`} className="block truncate font-medium hover:underline" title={l.title}>
+                      {l.title}
+                    </Link>
+                    {l.sku && <span className="block truncate text-xs text-muted-foreground">SKU: {l.sku}</span>}
+                  </TableCell>
+                  <TableCell className="tabular-nums">${(l.price / 100).toFixed(2)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{l.quantity}</TableCell>
+                  <TableCell>
+                    <StateBadge state={l.state} />
+                  </TableCell>
+                  <TableCell>
+                    <SyncBadge status={l.syncStatus} error={l.syncError} />
+                  </TableCell>
+                  <TableCell className="tabular-nums text-muted-foreground">
+                    {l.tags.length}/{MAX_TAGS}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{dateFormatter.format(l.updatedAt)}</TableCell>
+                  <TableCell>
+                    <ListingRowActions id={l.id} title={l.title} etsyListingId={l.etsyListingId} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      {total > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="text-muted-foreground tabular-nums">
+            {from}–{to} / Toplam {total}
+          </span>
+          <div className="flex gap-2">
+            {currentPage > 1 ? (
+              <Link
+                href={pageHref(filterParams, currentPage - 1)}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Önceki
+              </Link>
+            ) : (
+              <Button variant="outline" size="sm" disabled>
+                Önceki
+              </Button>
+            )}
+            {currentPage < pageCount ? (
+              <Link
+                href={pageHref(filterParams, currentPage + 1)}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Sonraki
+              </Link>
+            ) : (
+              <Button variant="outline" size="sm" disabled>
+                Sonraki
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ListingsSkeleton() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-8 w-full" />
+      <Skeleton className="h-96 w-full" />
+    </div>
+  );
+}
+
+export default function ListingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Listelemeler</h1>
+          <p className="text-muted-foreground">Etsy ilanlarınızı yönetin ve Etsy&apos;ye gönderin.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/bulk" className={buttonVariants({ variant: "outline" })}>
+            <Sheet /> Toplu Düzenle
+          </Link>
+          <Link href="/bulk" className={buttonVariants()}>
+            <Upload /> İçe Aktar (CSV/Excel)
+          </Link>
+        </div>
+      </div>
+      <Suspense fallback={<ListingsSkeleton />}>
+        <ListingsContent searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}

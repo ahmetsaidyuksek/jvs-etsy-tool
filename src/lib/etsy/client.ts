@@ -1,0 +1,338 @@
+import "server-only";
+import type {
+  CreateDraftListingInput,
+  EtsyListingInventory,
+  EtsyListingImage,
+  EtsyListingState,
+  EtsyListingsPage,
+  EtsyProductionPartner,
+  EtsyReadinessStateDefinition,
+  EtsyReceiptsPage,
+  EtsyReturnPolicy,
+  EtsySellerTaxonomyNode,
+  EtsyShippingProfile,
+  EtsyShop,
+  EtsyShopListing,
+  EtsyUser,
+  UpdateInventoryInput,
+  UpdateListingInput,
+} from "./types";
+
+export const ETSY_API_BASE = "https://api.etsy.com/v3/application";
+export const ETSY_TOKEN_URL = "https://api.etsy.com/v3/public/oauth/token";
+
+/** Etsy'den gelen hata. Mesaj, Etsy'nin dondurdugu hata metnidir. */
+export class EtsyApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "EtsyApiError";
+    this.status = status;
+  }
+}
+
+/** Bagli bir Etsy hesabi yokken firlatilir. */
+export class EtsyNotConnectedError extends Error {
+  constructor(message = "Etsy hesabı bağlı değil. Ayarlar sayfasından Etsy'ye bağlanın.") {
+    super(message);
+    this.name = "EtsyNotConnectedError";
+  }
+}
+
+/**
+ * x-api-key basligini olusturur.
+ * Etsy artik basligin "<keystring>:<shared_secret>" bicimde gonderilmesini istiyor.
+ * Etsy dokumani farkli bir bicim gerektirirse YALNIZCA bu fonksiyonu degistirin
+ * (ornegin sadece keystring dondurmek icin).
+ */
+export function buildApiKeyHeader(): string {
+  const key = process.env.ETSY_API_KEY ?? "";
+  const secret = process.env.ETSY_SHARED_SECRET ?? "";
+  return secret ? `${key}:${secret}` : key;
+}
+
+export type EtsyTokens = {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: Date;
+};
+
+export type EtsyTokenStore = {
+  load(): Promise<EtsyTokens>;
+  save(tokens: EtsyTokens): Promise<void>;
+};
+
+export type ListingsQuery = { state: EtsyListingState; limit?: number; offset?: number };
+export type ReceiptsQuery = {
+  /** Unix saniye */
+  minCreated?: number;
+  maxCreated?: number;
+  limit?: number;
+  offset?: number;
+};
+
+export type UploadImageInput = { data: Buffer; filename: string; contentType?: string; rank?: number; altText?: string };
+
+/** Etsy API arayuzu. */
+export interface EtsyApi {
+  getMe(): Promise<EtsyUser>;
+  getShop(): Promise<EtsyShop>;
+  getShopListings(q: ListingsQuery): Promise<EtsyListingsPage>;
+  getListing(listingId: number): Promise<EtsyShopListing>;
+  createDraftListing(input: CreateDraftListingInput): Promise<EtsyShopListing>;
+  updateListing(listingId: number, input: UpdateListingInput): Promise<EtsyShopListing>;
+  deleteListing(listingId: number): Promise<void>;
+  getListingInventory(listingId: number): Promise<EtsyListingInventory>;
+  updateListingInventory(listingId: number, input: UpdateInventoryInput): Promise<EtsyListingInventory>;
+  uploadListingImage(listingId: number, input: UploadImageInput): Promise<EtsyListingImage>;
+  deleteListingImage(listingId: number, imageId: number): Promise<void>;
+  getShippingProfiles(): Promise<EtsyShippingProfile[]>;
+  getReturnPolicies(): Promise<EtsyReturnPolicy[]>;
+  getReadinessStateDefinitions(): Promise<EtsyReadinessStateDefinition[]>;
+  getProductionPartners(): Promise<EtsyProductionPartner[]>;
+  getSellerTaxonomyNodes(): Promise<EtsySellerTaxonomyNode[]>;
+  getShopReceipts(q: ReceiptsQuery): Promise<EtsyReceiptsPage>;
+}
+
+const MAX_TRIES = 3;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type RequestOptions = {
+  method?: string;
+  query?: Record<string, string | number | undefined>;
+  json?: unknown;
+  form?: FormData;
+  /** Bearer token gerektirmeyen / henuz yokken cagrilan istekler icin */
+  skipAuth?: boolean;
+};
+
+function extractMessage(body: unknown, fallback: string): string {
+  if (body && typeof body === "object") {
+    const b = body as Record<string, unknown>;
+    if (typeof b.error === "string") return b.error;
+    if (typeof b.error_description === "string") return b.error_description;
+    if (typeof b.message === "string") return b.message;
+  }
+  return fallback;
+}
+
+export class RealEtsyApi implements EtsyApi {
+  constructor(
+    private readonly store: EtsyTokenStore,
+    private readonly shopId: string | null,
+  ) {}
+
+  private requireShopId(): string {
+    if (!this.shopId) throw new EtsyNotConnectedError("Etsy mağaza bilgisi bulunamadı. Bağlantıyı yeniden kurun.");
+    return this.shopId;
+  }
+
+  private async getAccessToken(): Promise<string> {
+    let tokens = await this.store.load();
+    if (tokens.expiresAt.getTime() - Date.now() < 60_000) {
+      tokens = await refreshAccessToken(tokens.refreshToken);
+      await this.store.save(tokens);
+    }
+    return tokens.accessToken;
+  }
+
+  private async request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+    const url = new URL(ETSY_API_BASE + path);
+    for (const [k, v] of Object.entries(opts.query ?? {})) {
+      if (v !== undefined) url.searchParams.set(k, String(v));
+    }
+
+    let lastError: EtsyApiError | undefined;
+    for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+      const headers: Record<string, string> = { "x-api-key": buildApiKeyHeader(), Accept: "application/json" };
+      if (!opts.skipAuth) headers.Authorization = `Bearer ${await this.getAccessToken()}`;
+      let body: BodyInit | undefined;
+      if (opts.json !== undefined) {
+        headers["Content-Type"] = "application/json";
+        body = JSON.stringify(opts.json);
+      } else if (opts.form) {
+        body = opts.form;
+      }
+
+      const res = await fetch(url, { method: opts.method ?? "GET", headers, body, cache: "no-store" });
+      if (res.ok) {
+        if (res.status === 204) return undefined as T;
+        const text = await res.text();
+        return (text ? JSON.parse(text) : undefined) as T;
+      }
+
+      let parsed: unknown;
+      const text = await res.text().catch(() => "");
+      try {
+        parsed = text ? JSON.parse(text) : undefined;
+      } catch {
+        parsed = undefined;
+      }
+      lastError = new EtsyApiError(res.status, extractMessage(parsed, text.slice(0, 200) || res.statusText));
+
+      // 429: istek islenmedi, her zaman tekrar denenebilir. 5xx: yalnizca idempotent
+      // metotlarda tekrar dene; POST/PATCH tekrarlanirsa Etsy'de kopya ilan olusabilir.
+      const method = (opts.method ?? "GET").toUpperCase();
+      const idempotent = method === "GET" || method === "PUT" || method === "DELETE";
+      const retryable = res.status === 429 || (res.status >= 500 && idempotent);
+      if (!retryable || attempt === MAX_TRIES) break;
+      const retryAfter = Number(res.headers.get("retry-after"));
+      const delay = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 500 * 2 ** (attempt - 1);
+      await sleep(Math.min(delay, 10_000));
+    }
+    throw lastError ?? new EtsyApiError(0, "Bilinmeyen Etsy hatası");
+  }
+
+  getMe() {
+    return this.request<EtsyUser>("/users/me");
+  }
+
+  getShop() {
+    return this.request<EtsyShop>(`/shops/${this.requireShopId()}`);
+  }
+
+  getShopListings(q: ListingsQuery) {
+    return this.request<EtsyListingsPage>(`/shops/${this.requireShopId()}/listings`, {
+      query: { state: q.state, limit: q.limit ?? 100, offset: q.offset ?? 0, includes: "Images" },
+    });
+  }
+
+  getListing(listingId: number) {
+    return this.request<EtsyShopListing>(`/listings/${listingId}`, { query: { includes: "Images" } });
+  }
+
+  createDraftListing(input: CreateDraftListingInput) {
+    // TODO(verify): Etsy bu uc noktada application/x-www-form-urlencoded da kabul eder; JSON govdesi kullaniliyor.
+    // legacy=false: islem suresi readiness_state_id (processing profile) ile verilir (Etsy migration dokumani).
+    return this.request<EtsyShopListing>(`/shops/${this.requireShopId()}/listings`, {
+      method: "POST",
+      json: input,
+      query: { legacy: "false" },
+    });
+  }
+
+  updateListing(listingId: number, input: UpdateListingInput) {
+    return this.request<EtsyShopListing>(`/shops/${this.requireShopId()}/listings/${listingId}`, {
+      method: "PATCH",
+      json: input,
+      query: { legacy: "false" },
+    });
+  }
+
+  async deleteListing(listingId: number) {
+    await this.request<void>(`/listings/${listingId}`, { method: "DELETE" });
+  }
+
+  getListingInventory(listingId: number) {
+    return this.request<EtsyListingInventory>(`/listings/${listingId}/inventory`);
+  }
+
+  updateListingInventory(listingId: number, input: UpdateInventoryInput) {
+    return this.request<EtsyListingInventory>(`/listings/${listingId}/inventory`, { method: "PUT", json: input });
+  }
+
+  uploadListingImage(listingId: number, input: UploadImageInput) {
+    const form = new FormData();
+    const blob = new Blob([new Uint8Array(input.data)], { type: input.contentType ?? "application/octet-stream" });
+    form.set("image", blob, input.filename);
+    if (input.rank) form.set("rank", String(input.rank));
+    if (input.altText) form.set("alt_text", input.altText); // TODO(verify): alt_text alani
+    return this.request<EtsyListingImage>(`/shops/${this.requireShopId()}/listings/${listingId}/images`, {
+      method: "POST",
+      form,
+    });
+  }
+
+  async deleteListingImage(listingId: number, imageId: number) {
+    await this.request<void>(`/shops/${this.requireShopId()}/listings/${listingId}/images/${imageId}`, {
+      method: "DELETE",
+    });
+  }
+
+  async getShippingProfiles() {
+    const r = await this.request<{ results: EtsyShippingProfile[] }>(`/shops/${this.requireShopId()}/shipping-profiles`);
+    return r.results;
+  }
+
+  async getReturnPolicies() {
+    const r = await this.request<{ results: EtsyReturnPolicy[] }>(`/shops/${this.requireShopId()}/policies/return`);
+    return r.results;
+  }
+
+  async getReadinessStateDefinitions() {
+    // TODO(verify): "processing profile" uc noktasi; guncel ad getShopReadinessStateDefinitions
+    const r = await this.request<{ results: EtsyReadinessStateDefinition[] }>(
+      `/shops/${this.requireShopId()}/readiness-state-definitions`,
+    );
+    return r.results;
+  }
+
+  async getProductionPartners() {
+    const r = await this.request<{ results: EtsyProductionPartner[] }>(
+      `/shops/${this.requireShopId()}/production-partners`,
+    );
+    return r.results;
+  }
+
+  async getSellerTaxonomyNodes() {
+    const r = await this.request<{ results: EtsySellerTaxonomyNode[] }>("/seller-taxonomy/nodes");
+    return r.results;
+  }
+
+  getShopReceipts(q: ReceiptsQuery) {
+    return this.request<EtsyReceiptsPage>(`/shops/${this.requireShopId()}/receipts`, {
+      query: { min_created: q.minCreated, max_created: q.maxCreated, limit: q.limit ?? 100, offset: q.offset ?? 0 },
+    });
+  }
+}
+
+type TokenResponse = { access_token: string; refresh_token: string; expires_in: number };
+
+function toTokens(r: TokenResponse): EtsyTokens {
+  return {
+    accessToken: r.access_token,
+    refreshToken: r.refresh_token,
+    expiresAt: new Date(Date.now() + r.expires_in * 1000),
+  };
+}
+
+async function postToken(params: Record<string, string>): Promise<EtsyTokens> {
+  const res = await fetch(ETSY_TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams(params),
+    cache: "no-store",
+  });
+  const text = await res.text();
+  let body: unknown;
+  try {
+    body = text ? JSON.parse(text) : undefined;
+  } catch {
+    body = undefined;
+  }
+  if (!res.ok) throw new EtsyApiError(res.status, extractMessage(body, "Etsy token isteği başarısız"));
+  return toTokens(body as TokenResponse);
+}
+
+export function refreshAccessToken(refreshToken: string): Promise<EtsyTokens> {
+  return postToken({
+    grant_type: "refresh_token",
+    // TODO(verify): client_id icin Etsy yalnizca keystring bekler (shared secret eklenmez).
+    client_id: process.env.ETSY_API_KEY ?? "",
+    refresh_token: refreshToken,
+  });
+}
+
+export function exchangeAuthorizationCode(args: {
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+}): Promise<EtsyTokens> {
+  return postToken({
+    grant_type: "authorization_code",
+    client_id: process.env.ETSY_API_KEY ?? "",
+    redirect_uri: args.redirectUri,
+    code: args.code,
+    code_verifier: args.codeVerifier,
+  });
+}

@@ -1,0 +1,427 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CellProps, Column } from "react-datasheet-grid";
+import { Pencil, Search } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  COLUMNS,
+  COLUMN_BY_KEY,
+  errorSummary,
+  parseBool,
+  type ColumnKey,
+  type ColumnSpec,
+} from "@/lib/bulk/columns";
+import { SYNC_STATUS_LABELS } from "@/lib/etsy/options";
+import { cn } from "@/lib/utils";
+import type { ErrorsByKey, GridRow } from "./types";
+
+type CellData = {
+  key: ColumnKey;
+  errors: ErrorsByKey;
+  taxonomyPaths?: Map<number, string>;
+  openTaxonomy?: (rowKey: string) => void;
+  selected?: Set<string>;
+  toggleRow?: (rowKey: string) => void;
+  showSku?: boolean;
+};
+
+type Props = CellProps<GridRow, CellData>;
+
+function setCell(row: GridRow, key: ColumnKey, value: string): GridRow {
+  return { ...row, [key]: value };
+}
+
+// --- Metin / sayi / liste / url ----------------------------------------------------
+
+function TextCell({ rowData, setRowData, focus, active, columnData }: Props) {
+  const { key, errors } = columnData;
+  const spec = COLUMN_BY_KEY[key];
+  const value = rowData[key];
+  const ref = useRef<HTMLInputElement>(null);
+  const error = errors[rowData._key]?.[key];
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (focus) {
+      el.value = value;
+      el.focus();
+      el.select();
+    } else {
+      el.blur();
+    }
+    // yalnizca odak degisince calisir
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
+
+  useEffect(() => {
+    if (!focus && ref.current) ref.current.value = value;
+  }, [focus, value]);
+
+  return (
+    <div className="flex h-full min-w-0 flex-1 items-center" title={error}>
+      <input
+        ref={ref}
+        defaultValue={value}
+        tabIndex={-1}
+        className={cn("dsg-input", spec.type === "number" && "dsg-input-align-right")}
+        placeholder={active && spec.required ? "zorunlu" : undefined}
+        style={{ pointerEvents: focus ? "auto" : "none" }}
+        onChange={(e) => setRowData(setCell(rowData, key, e.target.value))}
+      />
+    </div>
+  );
+}
+
+// --- Secim listesi (enum / bool) ---------------------------------------------------
+
+function EnumCell({ rowData, setRowData, focus, stopEditing, columnData }: Props) {
+  const { key, errors } = columnData;
+  const spec = COLUMN_BY_KEY[key];
+  const value = rowData[key];
+  const ref = useRef<HTMLSelectElement>(null);
+  const error = errors[rowData._key]?.[key];
+  const options = spec.options ?? [];
+  const known = options.some((o) => o.value === value);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (focus) {
+      el.focus();
+      try {
+        el.showPicker?.();
+      } catch {
+        // showPicker bazi durumlarda kullanici etkilesimi gerektirir
+      }
+    } else {
+      el.blur();
+    }
+  }, [focus]);
+
+  return (
+    <div className="flex h-full min-w-0 flex-1 items-center" title={error}>
+      <select
+        ref={ref}
+        value={value}
+        tabIndex={-1}
+        className="dsg-input"
+        style={{ pointerEvents: focus ? "auto" : "none", appearance: focus ? "auto" : "none" }}
+        onChange={(e) => {
+          setRowData(setCell(rowData, key, e.target.value));
+          stopEditing({ nextRow: false });
+        }}
+      >
+        <option value="">—</option>
+        {!known && value && <option value={value}>{value}</option>}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.value} · {o.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+// --- Aciklama (buyuk editor) -------------------------------------------------------
+
+function DescriptionCell({ rowData, setRowData, focus, stopEditing, columnData }: Props) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const error = columnData.errors[rowData._key]?.description;
+  const value = rowData.description;
+
+  // Odak kazanildiginda editoru ac (render sirasinda durum ayarlama)
+  const [prevFocus, setPrevFocus] = useState(false);
+  if (focus !== prevFocus) {
+    setPrevFocus(focus);
+    if (focus) {
+      setDraft(value);
+      setOpen(true);
+    }
+  }
+
+  function close(save: boolean) {
+    if (save) setRowData(setCell(rowData, "description", draft));
+    setOpen(false);
+    stopEditing({ nextRow: false });
+  }
+
+  return (
+    <div className="flex h-full min-w-0 flex-1 items-center gap-1 px-2.5" title={error ?? value}>
+      <span className="min-w-0 flex-1 truncate">{value.replace(/\s+/g, " ")}</span>
+      <Pencil className="size-3 shrink-0 text-muted-foreground" />
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && close(false)}>
+          <DialogContent
+            className="sm:max-w-2xl"
+            ref={(el: HTMLDivElement | null) => {
+              // Dialog icindeki tuslar tablonun (document) klavye kisayollarina ulasmasin
+              if (!el) return;
+              el.onkeydown = (e) => {
+                if (e.key !== "Escape") e.stopPropagation();
+              };
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Açıklama</DialogTitle>
+              <DialogDescription>
+                {rowData.sku ? `SKU: ${rowData.sku} · ` : ""}
+                {draft.length} / 13000 karakter
+              </DialogDescription>
+            </DialogHeader>
+            <Textarea
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              className="min-h-72 font-mono text-sm"
+            />
+            <DialogFooter>
+              <Button variant="outline" onClick={() => close(false)}>
+                Vazgeç
+              </Button>
+              <Button onClick={() => close(true)}>Uygula</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
+
+// --- Kategori (taxonomy_id) --------------------------------------------------------
+
+function TaxonomyCell({ rowData, setRowData, focus, columnData }: Props) {
+  const { errors, taxonomyPaths, openTaxonomy } = columnData;
+  const value = rowData.taxonomy_id;
+  const error = errors[rowData._key]?.taxonomy_id;
+  const id = Number(value);
+  const path = Number.isInteger(id) ? taxonomyPaths?.get(id) : undefined;
+  const ref = useRef<HTMLInputElement>(null);
+
+  useLayoutEffect(() => {
+    if (focus && ref.current) {
+      ref.current.focus();
+      ref.current.select();
+    }
+  }, [focus]);
+
+  return (
+    <div className="flex h-full min-w-0 flex-1 items-center" title={error ?? path}>
+      {focus ? (
+        <input
+          ref={ref}
+          defaultValue={value}
+          tabIndex={-1}
+          className="dsg-input"
+          onChange={(e) => setRowData(setCell(rowData, "taxonomy_id", e.target.value))}
+        />
+      ) : (
+        <span className="min-w-0 flex-1 truncate px-2.5">
+          {value}
+          {path && <span className="text-muted-foreground"> · {path}</span>}
+        </span>
+      )}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Kategori seç"
+        className="mr-1 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+        onClick={() => openTaxonomy?.(rowData._key)}
+      >
+        <Search className="size-3.5" />
+      </button>
+    </div>
+  );
+}
+
+// --- Secim kutusu ve durum (salt okunur) -------------------------------------------
+
+function SelectCell({ rowData, columnData }: Props) {
+  const { selected, toggleRow } = columnData;
+  return (
+    <input
+      type="checkbox"
+      className="dsg-checkbox shrink-0"
+      aria-label="Satırı seç"
+      tabIndex={-1}
+      checked={selected?.has(rowData._key) ?? false}
+      onMouseDown={(e) => {
+        e.stopPropagation();
+        toggleRow?.(rowData._key);
+      }}
+      onChange={() => null}
+    />
+  );
+}
+
+const STATUS_CLASSES = {
+  new: "border-transparent bg-sky-500/15 text-sky-700 dark:text-sky-400",
+  modified: "border-transparent bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  error: "border-transparent bg-destructive/15 text-destructive",
+  synced: "border-transparent bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  dirty: "border-transparent bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  local: "border-transparent bg-muted text-muted-foreground",
+} as const;
+
+function StatusCell({ rowData, columnData }: Props) {
+  const rowErrors = columnData.errors[rowData._key] ?? {};
+  const invalid = Object.keys(rowErrors).length;
+  let cls: string;
+  let label: string;
+  let title: string | undefined;
+  if (rowData._saveError) {
+    cls = STATUS_CLASSES.error;
+    label = "Kayıt hatası";
+    title = rowData._saveError;
+  } else if (rowData._status === "new") {
+    cls = STATUS_CLASSES.new;
+    label = "Yeni";
+  } else if (rowData._status === "modified") {
+    cls = STATUS_CLASSES.modified;
+    label = "Değişti*";
+  } else {
+    const s = rowData._sync ?? "local";
+    cls = STATUS_CLASSES[s];
+    label = SYNC_STATUS_LABELS[s];
+    if (s === "error" && rowData._syncError) title = rowData._syncError;
+  }
+  if (invalid > 0) title = `${title ? `${title}\n\n` : ""}Hatalı alanlar:\n${errorSummary(rowErrors)}`;
+  return (
+    <div className="flex shrink-0 items-center gap-1" title={title}>
+      <Badge variant="outline" className={cn("h-5 px-1.5 text-[0.7rem]", cls)}>
+        {label}
+      </Badge>
+      {invalid > 0 && (
+        <span className="flex size-4 items-center justify-center rounded-full bg-destructive text-[0.65rem] font-bold text-white">
+          {invalid}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// Sola yapisik "gutter": satir no, secim kutusu, durum ve SKU (react-datasheet-grid yalnizca bu sutunu dondurur)
+function GutterCell(props: Props) {
+  const { rowData, rowIndex, columnData } = props;
+  return (
+    <div className="flex w-full min-w-0 items-center gap-2 text-foreground">
+      <span className="w-6 shrink-0 text-right text-[0.7rem] tabular-nums text-muted-foreground">{rowIndex + 1}</span>
+      <SelectCell {...props} />
+      <StatusCell {...props} />
+      {columnData.showSku && (
+        <span className="min-w-0 flex-1 truncate text-left text-xs font-medium" title={rowData.sku}>
+          {rowData.sku}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// --- Yapistirma yardimcilari -------------------------------------------------------
+
+function normalizeEnumPaste(spec: ColumnSpec, raw: string): string {
+  const v = raw.trim();
+  if (!v) return "";
+  const lower = v.toLowerCase();
+  const hit = spec.options?.find(
+    (o) => o.value.toLowerCase() === lower || o.label.toLowerCase() === lower,
+  );
+  return hit ? hit.value : v;
+}
+
+// --- Kolon olusturucu --------------------------------------------------------------
+
+export type BuildColumnsArgs = {
+  visibleKeys: ColumnKey[];
+  errors: ErrorsByKey;
+  selected: Set<string>;
+  toggleRow: (rowKey: string) => void;
+  selectAllHeader: React.ReactNode;
+  taxonomyPaths: Map<number, string>;
+  openTaxonomy: (rowKey: string) => void;
+};
+
+function header(spec: ColumnSpec) {
+  return (
+    <span className="truncate" title={spec.label}>
+      {spec.label}
+      {spec.required && <span className="text-destructive"> *</span>}
+    </span>
+  );
+}
+
+function dataColumn(spec: ColumnSpec, args: BuildColumnsArgs): Column<GridRow, CellData> {
+  const key = spec.key as ColumnKey;
+  const component =
+    spec.key === "description"
+      ? DescriptionCell
+      : spec.key === "taxonomy_id"
+        ? TaxonomyCell
+        : spec.type === "enum" || spec.type === "bool"
+          ? EnumCell
+          : TextCell;
+  return {
+    id: spec.key,
+    title: header(spec),
+    basis: spec.width,
+    grow: 0,
+    shrink: 0,
+    minWidth: spec.width,
+    component: component as Column<GridRow, CellData>["component"],
+    columnData: {
+      key,
+      errors: args.errors,
+      taxonomyPaths: args.taxonomyPaths,
+      openTaxonomy: args.openTaxonomy,
+    },
+    keepFocus: spec.key === "description",
+    cellClassName: ({ rowData }) =>
+      args.errors[rowData._key]?.[key] ? "bulk-cell-error" : undefined,
+    copyValue: ({ rowData }) => rowData[key],
+    deleteValue: ({ rowData }) => setCell(rowData, key, ""),
+    pasteValue: ({ rowData, value }) => {
+      let v = value;
+      if (spec.type === "enum") v = normalizeEnumPaste(spec, value);
+      else if (spec.type === "bool") {
+        const b = parseBool(value);
+        v = b === undefined ? "" : b === null ? value.trim() : b ? "TRUE" : "FALSE";
+      } else if (spec.type !== "longtext") v = value.replace(/[\r\n]+/g, " ").trim();
+      return setCell(rowData, key, v);
+    },
+    isCellEmpty: ({ rowData }) => !rowData[key],
+  };
+}
+
+export function buildColumns(args: BuildColumnsArgs): Column<GridRow, CellData>[] {
+  const spec = new Map(COLUMNS.map((c) => [c.key as string, c as ColumnSpec]));
+  return args.visibleKeys.map((k) => dataColumn(spec.get(k)!, args));
+}
+
+export function buildGutter(args: BuildColumnsArgs & { wide: boolean }) {
+  return {
+    title: args.selectAllHeader,
+    basis: args.wide ? 290 : 150,
+    minWidth: args.wide ? 290 : 150,
+    component: GutterCell as unknown as (p: CellProps<GridRow, CellData>) => React.JSX.Element,
+    columnData: {
+      key: "sku" as ColumnKey,
+      errors: args.errors,
+      selected: args.selected,
+      toggleRow: args.toggleRow,
+      showSku: args.wide,
+    },
+  };
+}

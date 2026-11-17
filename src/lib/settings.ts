@@ -1,0 +1,141 @@
+import "server-only";
+import { prisma } from "@/lib/db";
+import { DEFAULT_FEE_CONFIG, type EtsyFeeConfig } from "@/lib/profiles/fees";
+import {
+  DEFAULT_WHEN_MADE,
+  DEFAULT_WHO_MADE,
+  WHEN_MADE,
+  WHO_MADE,
+  parseJsonArray,
+  type WhenMade,
+  type WhoMade,
+} from "@/lib/listing-types";
+
+export const SETTING_KEYS = {
+  shippingProfileId: "default_shipping_profile_id",
+  returnPolicyId: "default_return_policy_id",
+  readinessStateId: "default_readiness_state_id",
+  productionPartnerIds: "default_production_partner_ids",
+  taxonomyId: "default_taxonomy_id",
+  whoMade: "default_who_made",
+  whenMade: "default_when_made",
+} as const;
+
+export const DRIVE_SETTING_KEYS = {
+  rootFolderId: "drive_root_folder_id",
+  rootFolderName: "drive_root_folder_name",
+} as const;
+
+export async function getDriveRoot(): Promise<{ id: string; name: string | null } | null> {
+  const rows = await prisma.setting.findMany({ where: { key: { in: Object.values(DRIVE_SETTING_KEYS) } } });
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const id = map.get(DRIVE_SETTING_KEYS.rootFolderId);
+  if (!id) return null;
+  return { id, name: map.get(DRIVE_SETTING_KEYS.rootFolderName) || null };
+}
+
+export async function saveDriveRoot(id: string, name: string): Promise<void> {
+  await setSetting(DRIVE_SETTING_KEYS.rootFolderId, id);
+  await setSetting(DRIVE_SETTING_KEYS.rootFolderName, name);
+}
+
+export async function getSetting(key: string): Promise<string | null> {
+  const row = await prisma.setting.findUnique({ where: { key } });
+  return row?.value ?? null;
+}
+
+export async function setSetting(key: string, value: string): Promise<void> {
+  await prisma.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+}
+
+export async function deleteSetting(key: string): Promise<void> {
+  await prisma.setting.deleteMany({ where: { key } });
+}
+
+export type ListingDefaults = {
+  shippingProfileId: string | null;
+  returnPolicyId: string | null;
+  readinessStateId: string | null;
+  productionPartnerIds: string[];
+  taxonomyId: number | null;
+  whoMade: WhoMade;
+  whenMade: WhenMade;
+};
+
+export async function getListingDefaults(): Promise<ListingDefaults> {
+  const rows = await prisma.setting.findMany({
+    where: { key: { in: Object.values(SETTING_KEYS) } },
+  });
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const str = (k: string) => map.get(k) || null;
+  const taxonomy = Number(map.get(SETTING_KEYS.taxonomyId));
+  const who = map.get(SETTING_KEYS.whoMade) ?? "";
+  const when = map.get(SETTING_KEYS.whenMade) ?? "";
+  return {
+    shippingProfileId: str(SETTING_KEYS.shippingProfileId),
+    returnPolicyId: str(SETTING_KEYS.returnPolicyId),
+    readinessStateId: str(SETTING_KEYS.readinessStateId),
+    productionPartnerIds: parseJsonArray(map.get(SETTING_KEYS.productionPartnerIds)),
+    taxonomyId: Number.isInteger(taxonomy) && taxonomy > 0 ? taxonomy : null,
+    whoMade: (WHO_MADE as readonly string[]).includes(who) ? (who as WhoMade) : DEFAULT_WHO_MADE,
+    whenMade: (WHEN_MADE as readonly string[]).includes(when) ? (when as WhenMade) : DEFAULT_WHEN_MADE,
+  };
+}
+
+export async function saveListingDefaults(d: ListingDefaults): Promise<void> {
+  const entries: [string, string | null][] = [
+    [SETTING_KEYS.shippingProfileId, d.shippingProfileId],
+    [SETTING_KEYS.returnPolicyId, d.returnPolicyId],
+    [SETTING_KEYS.readinessStateId, d.readinessStateId],
+    [SETTING_KEYS.productionPartnerIds, JSON.stringify(d.productionPartnerIds)],
+    [SETTING_KEYS.taxonomyId, d.taxonomyId == null ? null : String(d.taxonomyId)],
+    [SETTING_KEYS.whoMade, d.whoMade],
+    [SETTING_KEYS.whenMade, d.whenMade],
+  ];
+  for (const [key, value] of entries) {
+    if (value == null) await deleteSetting(key);
+    else await setSetting(key, value);
+  }
+}
+
+// --- Etsy ucret ayarlari -----------------------------------------------------
+
+export const FEE_SETTING_KEYS = {
+  listingFeeCents: "fee_listing_cents",
+  transactionRate: "fee_transaction_rate",
+  paymentRate: "fee_payment_rate",
+  paymentFixedCents: "fee_payment_fixed_cents",
+  offsiteAdsRate: "fee_offsite_ads_rate",
+} as const;
+
+export async function getFeeConfig(): Promise<Required<EtsyFeeConfig>> {
+  const rows = await prisma.setting.findMany({ where: { key: { in: Object.values(FEE_SETTING_KEYS) } } });
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const num = (key: string, fallback: number): number => {
+    const raw = map.get(key);
+    if (raw == null || raw.trim() === "") return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  const d = DEFAULT_FEE_CONFIG;
+  return {
+    listingFeeCents: num(FEE_SETTING_KEYS.listingFeeCents, d.listingFeeCents),
+    transactionRate: num(FEE_SETTING_KEYS.transactionRate, d.transactionRate),
+    paymentRate: num(FEE_SETTING_KEYS.paymentRate, d.paymentRate),
+    paymentFixedCents: num(FEE_SETTING_KEYS.paymentFixedCents, d.paymentFixedCents),
+    offsiteAdsRate: num(FEE_SETTING_KEYS.offsiteAdsRate, d.offsiteAdsRate),
+  };
+}
+
+export async function saveFeeConfig(c: Required<EtsyFeeConfig>): Promise<void> {
+  await setSetting(FEE_SETTING_KEYS.listingFeeCents, String(c.listingFeeCents));
+  await setSetting(FEE_SETTING_KEYS.transactionRate, String(c.transactionRate));
+  await setSetting(FEE_SETTING_KEYS.paymentRate, String(c.paymentRate));
+  await setSetting(FEE_SETTING_KEYS.paymentFixedCents, String(c.paymentFixedCents));
+  await setSetting(FEE_SETTING_KEYS.offsiteAdsRate, String(c.offsiteAdsRate));
+}
+
+/** Ucret ayarlarini siler; varsayilanlar gecerli olur. */
+export async function resetFeeConfig(): Promise<void> {
+  await prisma.setting.deleteMany({ where: { key: { in: Object.values(FEE_SETTING_KEYS) } } });
+}

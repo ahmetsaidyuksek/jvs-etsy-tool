@@ -1,0 +1,29 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ProfileForm } from "@/components/profiles/profile-form";
+import { loadEtsyOptions } from "@/lib/etsy/load-options";
+import { getFeeConfig } from "@/lib/settings";
+
+async function NewProfileContent() {
+  const [options, feeConfig] = await Promise.all([loadEtsyOptions(), getFeeConfig()]);
+  return <ProfileForm profile={null} options={options} feeConfig={feeConfig} />;
+}
+
+export default function NewProfilePage() {
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Yeni Profil</h1>
+        <p className="text-muted-foreground">
+          <Link href="/profiles" className="hover:underline">
+            Profillere dön
+          </Link>
+        </p>
+      </div>
+      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+        <NewProfileContent />
+      </Suspense>
+    </div>
+  );
+}

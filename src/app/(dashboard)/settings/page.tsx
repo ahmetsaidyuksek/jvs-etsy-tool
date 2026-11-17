@@ -1,0 +1,126 @@
+import { Suspense } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getConnectionStatus, getEtsy } from "@/lib/etsy";
+import { flattenTaxonomy, WHO_MADE_LABELS, whenMadeLabel, type Option, type TaxonomyOption } from "@/lib/etsy/options";
+import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
+import { getServiceAccountEmail, isDriveConfigured } from "@/lib/drive/client";
+import { getDriveRoot, getFeeConfig, getListingDefaults } from "@/lib/settings";
+import { ConnectionCard } from "./connection-card";
+import { DefaultsForm } from "./defaults-form";
+import { DriveCard } from "./drive-card";
+import { FeeCard } from "./fee-card";
+import { ImportCard } from "./import-card";
+
+function formatDate(d: Date): string {
+  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(d);
+}
+
+async function SettingsContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const error = typeof sp.error === "string" ? sp.error : null;
+  const connected = sp.connected === "1";
+
+  const [status, defaults, feeConfig, driveRoot] = await Promise.all([
+    getConnectionStatus(),
+    getListingDefaults(),
+    getFeeConfig(),
+    getDriveRoot(),
+  ]);
+  const usable = status.connected;
+
+  let loadError: string | null = null;
+  let shippingProfiles: Option[] = [];
+  let returnPolicies: Option[] = [];
+  let readinessStates: Option[] = [];
+  let productionPartners: Option[] = [];
+  let taxonomy: TaxonomyOption[] = [];
+
+  if (usable) {
+    try {
+      const api = await getEtsy();
+      const [sp1, rp, rs, pp, tx] = await Promise.all([
+        api.getShippingProfiles(),
+        api.getReturnPolicies(),
+        api.getReadinessStateDefinitions(),
+        api.getProductionPartners(),
+        api.getSellerTaxonomyNodes(),
+      ]);
+      shippingProfiles = sp1.map((s) => ({ value: String(s.shipping_profile_id), label: s.title }));
+      returnPolicies = rp.map((r) => ({
+        value: String(r.return_policy_id),
+        label: r.accepts_returns
+          ? `İade kabul edilir${r.return_deadline ? ` (${r.return_deadline} gün)` : ""}`
+          : "İade kabul edilmez",
+      }));
+      readinessStates = rs.map((r) => ({
+        value: String(r.readiness_state_id),
+        label: `${r.readiness_state === "ready_to_ship" ? "Gönderime hazır" : "Siparişe göre"} · ${r.min_processing_time}-${r.max_processing_time} ${r.processing_time_unit === "weeks" ? "hafta" : "gün"}`,
+      }));
+      productionPartners = pp.map((p) => ({ value: String(p.production_partner_id), label: p.partner_name }));
+      taxonomy = flattenTaxonomy(tx);
+    } catch (err) {
+      loadError = err instanceof Error ? err.message : "Bilinmeyen hata";
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <ConnectionCard
+        connected={status.connected}
+        shopName={status.shopName}
+        shopId={status.shopId}
+        expiresAtLabel={status.expiresAt ? formatDate(status.expiresAt) : null}
+        flash={{ connected, error }}
+      />
+      <DefaultsForm
+        initial={defaults}
+        shippingProfiles={shippingProfiles}
+        returnPolicies={returnPolicies}
+        readinessStates={readinessStates}
+        productionPartners={productionPartners}
+        taxonomy={taxonomy}
+        whoMadeOptions={WHO_MADE.map((v) => ({ value: v, label: WHO_MADE_LABELS[v] }))}
+        whenMadeOptions={WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabel(v) }))}
+        loadError={loadError}
+        connected={status.connected}
+      />
+      <DriveCard
+        configured={isDriveConfigured()}
+        email={getServiceAccountEmail()}
+        rootId={driveRoot?.id ?? null}
+        rootName={driveRoot?.name ?? null}
+      />
+      <FeeCard initial={feeConfig} />
+      <ImportCard disabled={!usable} />
+    </div>
+  );
+}
+
+function SettingsSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-44 w-full" />
+      <Skeleton className="h-96 w-full" />
+      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-48 w-full" />
+    </div>
+  );
+}
+
+export default function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Ayarlar</h1>
+        <p className="text-muted-foreground">Etsy bağlantısı ve varsayılan listeleme ayarları.</p>
+      </div>
+      <Suspense fallback={<SettingsSkeleton />}>
+        <SettingsContent searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}

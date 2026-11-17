@@ -1,0 +1,22 @@
+import { NextResponse } from "next/server";
+import { requireSession } from "@/lib/auth";
+import { buildProfilesTemplate } from "@/lib/profiles/export";
+
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** GET /api/profiles/template — boş şablon + Rehber sayfası */
+export async function GET() {
+  await requireSession();
+  try {
+    const buffer = await buildProfilesTemplate();
+    return new NextResponse(new Uint8Array(buffer), {
+      headers: {
+        "Content-Type": XLSX_TYPE,
+        "Content-Disposition": 'attachment; filename="profil-sablonu.xlsx"',
+        "Cache-Control": "no-store",
+      },
+    });
+  } catch {
+    return NextResponse.json({ error: "Şablon oluşturulamadı." }, { status: 500 });
+  }
+}

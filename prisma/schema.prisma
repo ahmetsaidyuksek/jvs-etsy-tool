@@ -1,0 +1,194 @@
+// Prisma şeması — SQLite (yerel: file:./dev.db) ve Turso/libSQL (üretim) için ortak.
+// SQLite dizi ve enum desteklemez: listeler JSON string, enumlar String olarak tutulur.
+//
+// Enum değerleri:
+//   Listing.state       : draft | active | inactive | sold_out | expired
+//   Listing.syncStatus  : local | synced | dirty | error
+//   Listing.whoMade     : i_did | someone_else | collective
+//   Listing.whenMade    : made_to_order | 2020_2026 | 2010_2019 | ... (Etsy when_made değerleri, bkz. listing-types.ts)
+//   Tags / materials / productionPartnerIds : JSON string
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Listing {
+  id                   String             @id @default(cuid())
+  etsyListingId        String?            @unique
+  title                String
+  description          String
+  /// Fiyat, sent cinsinden (ör. 1999 = $19.99)
+  price                Int
+  currencyCode         String             @default("USD")
+  quantity             Int                @default(1)
+  sku                  String?
+  /// JSON string dizi, en fazla 13 öğe, her biri ≤ 20 karakter
+  tags                 String             @default("[]")
+  /// JSON string dizi
+  materials            String             @default("[]")
+  taxonomyId           Int?
+  /// i_did | someone_else | collective
+  whoMade              String             @default("someone_else")
+  /// made_to_order | ... (Etsy when_made)
+  whenMade             String             @default("made_to_order")
+  isSupply             Boolean            @default(false)
+  isDigital            Boolean            @default(false)
+  /// JSON string dizi
+  productionPartnerIds String             @default("[]")
+  shippingProfileId    String?
+  returnPolicyId       String?
+  /// Etsy readiness state (processing profile); bos ise Ayarlar'daki varsayilan kullanilir
+  readinessStateId     String?
+  profileId            String?
+  profile              ListingProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  nicheId              String?
+  niche                Niche?             @relation(fields: [nicheId], references: [id], onDelete: SetNull)
+  designId             String?
+  design               Design?            @relation(fields: [designId], references: [id], onDelete: SetNull)
+  /// draft | active | inactive | sold_out | expired
+  state                String             @default("draft")
+  /// local | synced | dirty | error
+  syncStatus           String             @default("local")
+  syncError            String?
+  lastSyncedAt         DateTime?
+  images               ListingImage[]
+  variations           ListingVariation[]
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@unique([designId, profileId])
+  @@index([state])
+  @@index([syncStatus])
+  @@index([profileId])
+  @@index([designId])
+}
+
+model ListingImage {
+  id          String   @id @default(cuid())
+  listingId   String
+  listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  url         String
+  etsyImageId String?
+  rank        Int      @default(1)
+  altText     String?
+  createdAt   DateTime @default(now())
+
+  @@index([listingId])
+}
+
+model ListingVariation {
+  id           String  @id @default(cuid())
+  listingId    String
+  listing      Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  /// ör. "Size", "Color"
+  propertyName String
+  value        String
+  /// Sent cinsinden; doluysa ilan fiyatını geçersiz kılar
+  price        Int?
+  quantity     Int?
+  sku          String?
+  isEnabled    Boolean @default(true)
+  /// Girilen sira (S, M, L, XL...). Etsy'deki secenek sirasi buna gore olusur.
+  position     Int     @default(0)
+
+  @@index([listingId])
+}
+
+
+model EtsyConnection {
+  /// Tek satır: "default"
+  id           String   @id @default("default")
+  shopId       String?
+  shopName     String?
+  userId       String?
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime
+  scopes       String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+/// Bir urun tipinin (ornegin Comfort Colors tisort) Etsy ilani icin gereken her seyi tutar.
+model ListingProfile {
+  id                   String    @id @default(cuid())
+  name                 String    @unique
+  isActive             Boolean   @default(true)
+  /// ornegin "Comfort Colors T-Shirt"; baslik = "<tasarim adi> <titleSuffix>"
+  titleSuffix          String
+  /// {design} yer tutucusu tasarim adiyla degistirilir
+  description          String
+  /// Baz fiyat, sent
+  price                Int
+  quantity             Int       @default(999)
+  sizeName             String    @default("Size")
+  /// JSON: [{ value, priceCents?: number|null, costCents?: number|null }]
+  sizeOptions          String    @default("[]")
+  colorName            String    @default("Color")
+  /// JSON: [{ value, shade: "light" | "dark" }]
+  colorOptions         String    @default("[]")
+  taxonomyId           Int?
+  shippingProfileId    String?
+  returnPolicyId       String?
+  readinessStateId     String?
+  productionPartnerIds String    @default("[]")
+  materials            String    @default("[]")
+  whoMade              String    @default("i_did")
+  whenMade             String    @default("made_to_order")
+  isDigital            Boolean   @default(false)
+  /// Bedenin kendi maliyeti yoksa kullanilan uretim maliyeti, sent
+  baseCostCents        Int?
+  /// Alicinin odedigi kargo, sent (yalnizca ucret hesabinda kullanilir)
+  buyerShippingCents   Int?
+  notes                String?
+  listings             Listing[]
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+/// Konu / niş (ornegin Halloween). Bir Google Drive alt klasorune karsilik gelir.
+model Niche {
+  id            String    @id @default(cuid())
+  name          String
+  driveFolderId String    @unique
+  isActive      Boolean   @default(true)
+  lastSyncedAt  DateTime?
+  designs       Design[]
+  listings      Listing[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+/// Drive klasorundeki bir PNG tasarim dosyasi.
+model Design {
+  id              String    @id @default(cuid())
+  nicheId         String
+  niche           Niche     @relation(fields: [nicheId], references: [id], onDelete: Cascade)
+  driveFileId     String    @unique
+  fileName        String
+  /// Dosya adindan temizlenmis baslik
+  displayName     String
+  mimeType        String
+  thumbnailUrl    String?
+  driveModifiedAt DateTime?
+  /// light = acik renk mürekkep (KOYU kiyafete basilir) | dark = koyu mürekkep (ACIK kiyafete) | any
+  inkTone         String    @default("any")
+  /// Drive'da artik bulunamiyor (bir ilan hala bu tasarima bagli oldugu icin silinmedi)
+  isMissing       Boolean   @default(false)
+  listings        Listing[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([nicheId])
+}

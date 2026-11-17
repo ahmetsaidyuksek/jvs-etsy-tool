@@ -1,0 +1,217 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, Loader2, Send, XCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { pushListingAction } from "@/app/(dashboard)/listings/actions";
+
+export type PushTarget = {
+  /** Veritabani kimligi */
+  id: string;
+  sku: string;
+  title: string;
+  state: string;
+};
+
+type Outcome = { ok: boolean; error?: string };
+
+const CONCURRENCY = 2;
+
+export function PushDialog({
+  open,
+  onOpenChange,
+  targets,
+  unsavedCount,
+  saving,
+  onSaveFirst,
+  onResult,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  targets: PushTarget[];
+  /** Secili satirlar arasinda kaydedilmemis olanlarin sayisi */
+  unsavedCount: number;
+  saving: boolean;
+  onSaveFirst: () => void;
+  onResult: (id: string, outcome: Outcome) => void;
+}) {
+  const [phase, setPhase] = useState<"confirm" | "running" | "done">("confirm");
+  const [runIds, setRunIds] = useState<string[]>([]);
+  const [results, setResults] = useState<Record<string, Outcome>>({});
+  const [cancelled, setCancelled] = useState(false);
+  const cancelRef = useRef(false);
+
+  const byId = new Map(targets.map((t) => [t.id, t]));
+  const activeCount = targets.filter((t) => t.state === "active").length;
+  const draftCount = targets.length - activeCount;
+
+  const finished = runIds.filter((id) => results[id]).length;
+  const errored = runIds.filter((id) => results[id] && !results[id].ok).length;
+  const failedIds = Object.entries(results)
+    .filter(([, r]) => !r.ok)
+    .map(([id]) => id);
+
+  async function run(ids: string[]) {
+    cancelRef.current = false;
+    setCancelled(false);
+    setRunIds(ids);
+    setResults((prev) => {
+      const next = { ...prev };
+      for (const id of ids) delete next[id];
+      return next;
+    });
+    setPhase("running");
+
+    let cursor = 0;
+    async function worker() {
+      while (!cancelRef.current) {
+        const index = cursor++;
+        if (index >= ids.length) return;
+        const id = ids[index];
+        let outcome: Outcome;
+        try {
+          const res = await pushListingAction(id);
+          outcome = res.ok ? { ok: true } : { ok: false, error: res.error };
+        } catch {
+          outcome = { ok: false, error: "İstek başarısız oldu (ağ hatası)." };
+        }
+        setResults((prev) => ({ ...prev, [id]: outcome }));
+        onResult(id, outcome);
+      }
+    }
+    await Promise.all(Array.from({ length: CONCURRENCY }, () => worker()));
+    setCancelled(cancelRef.current);
+    setPhase("done");
+  }
+
+  function handleOpenChange(o: boolean) {
+    if (phase === "running") return; // calisirken kapatilamaz; once iptal edilmeli
+    if (!o) {
+      setPhase("confirm");
+      setResults({});
+      setRunIds([]);
+      setCancelled(false);
+    }
+    onOpenChange(o);
+  }
+
+  const total = runIds.length;
+  const pct = total === 0 ? 0 : Math.round((finished / total) * 100);
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent className="sm:max-w-lg" showCloseButton={phase !== "running"}>
+        <DialogHeader>
+          <DialogTitle>Etsy&apos;ye gönder</DialogTitle>
+          <DialogDescription>
+            {phase === "confirm"
+              ? `${targets.length} ilan Etsy'ye gönderilecek.`
+              : phase === "running"
+                ? "Gönderiliyor. Bu pencereyi kapatmayın."
+                : cancelled
+                  ? "Gönderim iptal edildi."
+                  : "Gönderim tamamlandı."}
+          </DialogDescription>
+        </DialogHeader>
+
+        {phase === "confirm" && unsavedCount > 0 && (
+          <div className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+            <p className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+              Seçili satırlardan {unsavedCount} tanesinde kaydedilmemiş değişiklik var. Etsy&apos;ye göndermeden önce
+              kaydetmelisiniz.
+            </p>
+            <Button size="sm" onClick={onSaveFirst} disabled={saving}>
+              {saving && <Loader2 className="animate-spin" />} Önce kaydet
+            </Button>
+          </div>
+        )}
+
+        {phase === "confirm" && unsavedCount === 0 && (
+          <div className="space-y-2 text-sm">
+            <p>
+              <strong>{activeCount}</strong> satırın durumu <code>active</code>: bunlar Etsy&apos;de yayınlanacak ve her
+              aktif ilan için Etsy&apos;nin <strong>$0,20</strong> ilan ücreti alınır (toplam yaklaşık $
+              {(activeCount * 0.2).toFixed(2)}).
+            </p>
+            <p>
+              <strong>{draftCount}</strong> satır taslak (<code>draft</code>) olarak kalır; ücretsizdir.
+            </p>
+          </div>
+        )}
+
+        {phase !== "confirm" && (
+          <div className="space-y-3">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+            </div>
+            <p className="text-sm tabular-nums">
+              {finished}/{total} gönderildi · {errored} hata
+            </p>
+            {failedIds.length > 0 && (
+              <ul className="max-h-60 space-y-1.5 overflow-y-auto rounded-lg border p-2 text-sm">
+                {failedIds.map((id) => (
+                  <li key={id} className="flex gap-2">
+                    <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                    <span className="min-w-0">
+                      <span className="font-medium">{byId.get(id)?.sku || byId.get(id)?.title}</span>
+                      <span className="block break-words text-muted-foreground">{results[id]?.error}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {phase === "done" && failedIds.length === 0 && !cancelled && (
+              <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="size-4" /> Tüm ilanlar gönderildi.
+              </p>
+            )}
+          </div>
+        )}
+
+        <DialogFooter>
+          {phase === "confirm" && (
+            <>
+              <Button variant="outline" onClick={() => handleOpenChange(false)}>
+                Vazgeç
+              </Button>
+              <Button disabled={unsavedCount > 0 || targets.length === 0} onClick={() => void run(targets.map((t) => t.id))}>
+                <Send /> Gönder ({targets.length})
+              </Button>
+            </>
+          )}
+          {phase === "running" && (
+            <Button
+              variant="outline"
+              disabled={cancelled}
+              onClick={() => {
+                cancelRef.current = true;
+                setCancelled(true);
+              }}
+            >
+              {cancelled ? "İptal ediliyor…" : "İptal et"}
+            </Button>
+          )}
+          {phase === "done" && (
+            <>
+              {failedIds.length > 0 && (
+                <Button variant="outline" onClick={() => void run(failedIds)}>
+                  Hatalıları tekrar dene ({failedIds.length})
+                </Button>
+              )}
+              <Button onClick={() => handleOpenChange(false)}>Kapat</Button>
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
