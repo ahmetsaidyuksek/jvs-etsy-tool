@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -26,6 +27,8 @@ function EmptyState({ title, text }: { title: string; text: string }) {
 }
 
 async function NichesContent() {
+  // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
+  await connection();
   const configured = isDriveConfigured();
   const [root, niches] = await Promise.all([getDriveRoot(), listNiches()]);
 
@@ -96,6 +99,7 @@ async function NichesContent() {
 }
 
 async function NichesToolbar() {
+  await connection();
   const [configured, root] = [isDriveConfigured(), await getDriveRoot()];
   return <SyncButton label="Drive'dan senkronize et" variant="default" disabled={!configured || !root} />;
 }

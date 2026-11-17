@@ -46,14 +46,13 @@ Yerel veritabanı dosyası proje kökünde `dev.db` olarak oluşur ve git'e ekle
    - `DATABASE_URL` = `libsql://...turso.io` adresi
    - `TURSO_AUTH_TOKEN` = yukarıdaki token
 
-3. Şemayı Turso'ya uygulayın. Prisma'nın Turso'ya doğrudan migrasyon komutu yoktur, bu yüzden şemadan SQL üretip Turso shell ile çalıştırırsınız. Prisma 7 CLI'da `--to-schema` bayrağı kullanılır:
+3. Şemayı Turso'ya uygulayın. Prisma'nın Turso'ya doğrudan migrasyon komutu yoktur; bunun için `scripts/turso-migrate.mjs` betiği vardır. `prisma/migrations` klasöründeki migration'ları sırayla uygular, uygulananları `_app_migrations` tablosunda tutar ve tekrar çalıştırıldığında sadece yenileri uygular (PowerShell):
 
-   ```bash
-   npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > migration.sql
-   turso db shell etsy-listeleme < migration.sql
+   ```powershell
+   $env:DATABASE_URL="libsql://..."; $env:TURSO_AUTH_TOKEN="..."; npm.cmd run db:migrate:turso
    ```
 
-   Yeni bir şema değişikliğinde aynı komutla farkı alırsınız, ancak `--from-empty` yerine mevcut şemayla karşılaştırma yapılmalıdır. Bu yüzden ilk kurulumdan sonra değişiklikleri `npm run db:migrate` ile yerelde oluşturup `prisma/migrations` klasöründeki SQL dosyasını `turso db shell` ile uygulamanız daha güvenlidir. `migration.sql` geçici bir dosyadır, git'e eklemeyin.
+   Yeni bir şema değişikliğinde: önce yerelde `npm run db:migrate` ile migration oluşturun, sonra aynı komutu Turso için tekrar çalıştırın.
 
 ## Giriş
 

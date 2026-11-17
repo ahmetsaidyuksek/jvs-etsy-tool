@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +15,8 @@ import { getFeeConfig } from "@/lib/settings";
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 async function ProfilesContent() {
+  // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
+  await connection();
   const [profiles, fees] = await Promise.all([listProfiles(), getFeeConfig()]);
 
   if (profiles.length === 0) {

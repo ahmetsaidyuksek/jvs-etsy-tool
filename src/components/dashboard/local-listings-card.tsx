@@ -1,5 +1,6 @@
 import "server-only";
 import Link from "next/link";
+import { connection } from "next/server";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatNumber } from "@/components/dashboard/format";
@@ -42,6 +43,8 @@ const STATE_LABELS: Record<ListingState, string> = {
 };
 
 export async function LocalListingsCard() {
+  // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
+  await connection();
   const [bySync, byState] = await Promise.all([
     prisma.listing.groupBy({ by: ["syncStatus"], _count: { _all: true } }),
     prisma.listing.groupBy({ by: ["state"], _count: { _all: true } }),
