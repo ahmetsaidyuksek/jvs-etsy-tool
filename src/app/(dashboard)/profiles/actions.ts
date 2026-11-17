@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
+import { loadTaxonomyProperties } from "@/lib/etsy/load-options";
+import type { TaxonomyPropertyOption } from "@/lib/etsy/options";
 import { parseProfileRow } from "@/lib/profiles/columns";
 import { MAX_PROFILE_IMPORT_ROWS, parseProfilesBuffer } from "@/lib/profiles/parse-file";
 import { profileInputSchema, type ProfileInput } from "@/lib/profiles/types";
@@ -183,4 +185,17 @@ export async function importProfilesAction(
   } catch (err) {
     return { ok: false, error: messageOf(err, "İçe aktarma başarısız.") };
   }
+}
+
+// --- Kategori ozellikleri (Etsy'den yalnizca okunur) ---------------------------------
+
+export type TaxonomyPropertiesActionResult =
+  | { ok: true; properties: TaxonomyPropertyOption[] }
+  | { ok: false; error: string };
+
+export async function loadTaxonomyPropertiesAction(taxonomyId: number): Promise<TaxonomyPropertiesActionResult> {
+  await requireSession();
+  const parsed = z.number().int().positive().safeParse(taxonomyId);
+  if (!parsed.success) return { ok: false, error: "Geçersiz kategori." };
+  return loadTaxonomyProperties(parsed.data);
 }

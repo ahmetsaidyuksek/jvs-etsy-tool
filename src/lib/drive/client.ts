@@ -311,11 +311,17 @@ export async function createResumableUpload(args: {
   size: number;
   /** Uygulamanın origin'i, ör. https://jvs-etsy-tool.vercel.app */
   origin: string;
+  /** İzin verilen MIME türleri (varsayılan: PNG/JPEG/WebP görseller). Profil videosu için video türleri verilir. */
+  allowedMimeTypes?: readonly string[];
 }): Promise<{ uploadUrl: string }> {
   const name = args.name.trim();
   if (!name || name.length > 255) throw new DriveError("Dosya adı 1-255 karakter olmalı.", 400);
-  if (!(UPLOAD_MIME_TYPES as readonly string[]).includes(args.mimeType)) {
-    throw new DriveError("Yalnızca PNG, JPEG veya WebP görseller yüklenebilir.", 400);
+  const allowed: readonly string[] = args.allowedMimeTypes ?? UPLOAD_MIME_TYPES;
+  if (!allowed.includes(args.mimeType)) {
+    throw new DriveError(
+      args.allowedMimeTypes ? "Bu dosya türü yüklenemez." : "Yalnızca PNG, JPEG veya WebP görseller yüklenebilir.",
+      400,
+    );
   }
   if (!Number.isInteger(args.size) || args.size <= 0) throw new DriveError("Dosya boş olamaz.", 400);
   if (args.size > MAX_UPLOAD_BYTES) throw new DriveError("Dosya çok büyük (en fazla 100 MB).", 400);

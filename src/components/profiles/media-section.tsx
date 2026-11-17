@@ -1,0 +1,657 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { AlertTriangle, ArrowDown, ArrowUp, Film, ImagePlus, Loader2, Pencil, RefreshCw, Trash2, Upload } from "lucide-react";
+import {
+  completeMediaUploadAction,
+  deleteMediaAction,
+  failMediaUploadAction,
+  moveMediaAction,
+  prepareMediaUploadAction,
+  retryMediaUploadAction,
+  setFixedPhotosPositionAction,
+  updateMockupAction,
+  type MediaResult,
+} from "@/app/(dashboard)/profiles/media-actions";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PRINT_ROLE_LABELS, type PrintArea } from "@/lib/mockups/geometry";
+import { checkFile, checkVideoDuration, formatBytes, guessMime, mediaThumbUrl, readImageSize, readVideoMeta } from "@/lib/profile-media/client";
+import {
+  FIXED_PHOTO_POSITION_LABELS,
+  FIXED_PHOTO_POSITIONS,
+  MAX_FIXED_PHOTOS,
+  MAX_LISTING_IMAGES,
+  VIDEO_MAX_SEC,
+  VIDEO_MIN_SEC,
+  isVideoDurationOk,
+  type BlankMockupDTO,
+  type FixedPhotosPosition,
+  type MediaKind,
+  type ProfileMediaState,
+} from "@/lib/profile-media/types";
+import type { ColorOption } from "@/lib/profiles/types";
+import { putFile } from "@/lib/uploads/browser";
+import { cn } from "@/lib/utils";
+import { Section, SimpleSelect } from "./form-parts";
+import { MockupBoxEditor } from "./mockup-box-editor";
+
+type Upload = { key: string; name: string; pct: number; phase: "hazırlanıyor" | "yükleniyor" | "doğrulanıyor" | "hata"; error?: string; canRetry?: boolean };
+type Extra = { colorValue?: string; viewLabel?: string };
+
+let seq = 0;
+
+function ShadeDot({ shade }: { shade: ColorOption["shade"] }) {
+  return (
+    <span
+      aria-label={shade === "light" ? "Açık renk" : "Koyu renk"}
+      title={shade === "light" ? "Açık renk" : "Koyu renk"}
+      className={cn("inline-block size-3 shrink-0 rounded-full border", shade === "light" ? "bg-white" : "bg-neutral-900")}
+    />
+  );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  if (status === "uploaded") return null;
+  return (
+    <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+      {status === "pending" ? "Yükleme tamamlanmadı" : "Yükleme başarısız"}
+    </span>
+  );
+}
+
+/**
+ * Profil "Görseller" bolumu: sabit fotograflar, tek video ve baski alanli bos mockup'lar.
+ * Dosyalar tarayicidan dogrudan Google Drive'a yuklenir (sunucudan gecmez); degisiklikler aninda kaydedilir
+ * (formun Kaydet dugmesinden bagimsiz).
+ */
+export function MediaSection({
+  profileId,
+  state,
+  onChange,
+  colors,
+  driveConnected,
+}: {
+  profileId: string | null;
+  state: ProfileMediaState;
+  onChange: (state: ProfileMediaState) => void;
+  /** Formdaki (adli) renkler */
+  colors: ColorOption[];
+  driveConnected: boolean;
+}) {
+  const [uploads, setUploads] = useState<Upload[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [mockColor, setMockColor] = useState("");
+  const [mockView, setMockView] = useState("Ön");
+  const [editing, setEditing] = useState<string | null>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
+  const videoInput = useRef<HTMLInputElement>(null);
+  const mockInput = useRef<HTMLInputElement>(null);
+  const retryFiles = useRef(new Map<string, { file: File; kind: MediaKind; id: string }>());
+
+  const colorValues = colors.map((c) => c.value);
+  const effectiveColor = colorValues.includes(mockColor) ? mockColor : (colorValues[0] ?? "");
+
+  function apply(res: MediaResult): boolean {
+    if (!res.ok) {
+      toast.error(res.error);
+      return false;
+    }
+    onChange(res.data);
+    return true;
+  }
+
+  function patchUpload(key: string, p: Partial<Upload>) {
+    setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...p } : x)));
+  }
+
+  /** Tek dosya: dogrula -> oturum ac -> Drive'a PUT -> sunucuda dogrula. Hata mesaji dondurur (basariysa null). */
+  async function uploadOne(kind: MediaKind, file: File, extra: Extra, key: string): Promise<string | null> {
+    if (!profileId) return "Önce profili kaydedin.";
+    const fail = (msg: string) => {
+      patchUpload(key, { phase: "hata", error: msg, canRetry: false });
+      return msg;
+    };
+    const problem = checkFile(file, kind === "video" ? "video" : "image");
+    if (problem) return fail(problem);
+    let meta: { width: number; height: number; durationSec?: number };
+    try {
+      if (kind === "video") {
+        meta = await readVideoMeta(file);
+        const d = checkVideoDuration(meta.durationSec!);
+        if (d) return fail(d);
+      } else {
+        meta = await readImageSize(file);
+      }
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : "Dosya okunamadı.");
+    }
+    const mime = guessMime(file);
+    const prep = await prepareMediaUploadAction({
+      profileId,
+      origin: window.location.origin,
+      kind,
+      name: file.name,
+      mimeType: mime,
+      size: file.size,
+      width: meta.width > 0 ? meta.width : undefined,
+      height: meta.height > 0 ? meta.height : undefined,
+      durationSec: meta.durationSec,
+      colorValue: extra.colorValue,
+      viewLabel: extra.viewLabel,
+    });
+    if (!prep.ok) return fail(prep.error);
+    return finishUpload(kind, prep.data.id, prep.data.uploadUrl, file, mime, key);
+  }
+
+  async function finishUpload(kind: MediaKind, id: string, uploadUrl: string, file: File, mime: string, key: string): Promise<string | null> {
+    retryFiles.current.set(key, { file, kind, id });
+    patchUpload(key, { phase: "yükleniyor", pct: 0, error: undefined, canRetry: false });
+    try {
+      const { id: driveFileId } = await putFile(uploadUrl, file, mime, (loaded, total) => patchUpload(key, { pct: Math.round((loaded / total) * 100) }));
+      patchUpload(key, { phase: "doğrulanıyor", pct: 100 });
+      const res = await completeMediaUploadAction({ kind, id, driveFileId });
+      if (!res.ok) {
+        patchUpload(key, { phase: "hata", error: res.error, canRetry: true });
+        return res.error;
+      }
+      onChange(res.data);
+      retryFiles.current.delete(key);
+      setUploads((u) => u.filter((x) => x.key !== key));
+      return null;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Yükleme başarısız.";
+      await failMediaUploadAction(kind, id).catch(() => undefined);
+      patchUpload(key, { phase: "hata", error: msg, canRetry: true });
+      return msg;
+    }
+  }
+
+  async function retry(key: string) {
+    const r = retryFiles.current.get(key);
+    if (!r) return;
+    patchUpload(key, { phase: "hazırlanıyor", error: undefined });
+    const res = await retryMediaUploadAction(r.kind, r.id);
+    if (!res.ok) {
+      patchUpload(key, { phase: "hata", error: res.error });
+      return;
+    }
+    await finishUpload(r.kind, r.id, res.data.uploadUrl, r.file, guessMime(r.file), key);
+  }
+
+  async function uploadMany(kind: MediaKind, files: File[], extra: Extra = {}) {
+    if (files.length === 0) return;
+    setBusy(true);
+    let failed = 0;
+    // Sirayla: dosya adi numaralari ve sira numaralari cakismasin.
+    for (const file of files) {
+      const key = `u${++seq}`;
+      setUploads((u) => [...u, { key, name: file.name, pct: 0, phase: "hazırlanıyor" }]);
+      const err = await uploadOne(kind, file, extra, key);
+      if (err) {
+        failed++;
+        toast.error(err);
+        // Hata satiri ekranda kalir; dosya yeniden denenebilir.
+      }
+    }
+    setBusy(false);
+    if (failed === 0) toast.success(files.length > 1 ? `${files.length} dosya yüklendi.` : "Dosya yüklendi.");
+  }
+
+  async function remove(kind: MediaKind, id: string, label: string) {
+    if (!window.confirm(`"${label}" silinsin mi? Drive'daki dosya çöpe taşınır.`)) return;
+    setBusy(true);
+    apply(await deleteMediaAction(kind, id));
+    setBusy(false);
+  }
+
+  async function move(kind: "photo" | "mockup", id: string, dir: "up" | "down") {
+    setBusy(true);
+    apply(await moveMediaAction(kind, id, dir));
+    setBusy(false);
+  }
+
+  async function setPosition(position: FixedPhotosPosition) {
+    if (!profileId) return;
+    setBusy(true);
+    apply(await setFixedPhotosPositionAction(profileId, position));
+    setBusy(false);
+  }
+
+  // --- Gorunum
+  if (!profileId) {
+    return (
+      <Section id="gorseller" title="Görseller" description="Sabit fotoğraflar, video ve baskı alanlı boş mockup'lar.">
+        <p className="text-sm text-muted-foreground" data-testid="media-needs-save">
+          Görselleri eklemek için önce profili kaydedin; ardından bu sayfaya dönüp yükleyebilirsiniz.
+        </p>
+      </Section>
+    );
+  }
+
+  const uploadedPhotos = state.photos.filter((p) => p.status === "uploaded").length;
+  const colorSet = new Set(colorValues);
+  const orphanMockups = state.mockups.filter((m) => !colorSet.has(m.colorValue));
+  const editingMockup = state.mockups.find((m) => m.id === editing) ?? null;
+  const pendingUploads = uploads.filter((u) => u.phase !== "hata").length;
+
+  return (
+    <Section
+      id="gorseller"
+      title="Görseller"
+      description={`Her ilana eklenen sabit görseller ve baskı alanı kutularıyla işaretli boş mockup'lar. Dosyalar Google Drive'a yüklenir; değişiklikler anında kaydedilir. Etsy ilan başına en fazla ${MAX_LISTING_IMAGES} görsel ve 1 video kabul eder.`}
+    >
+      {!driveConnected && (
+        <p role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          Google Drive bağlı değil; yükleme yapılamaz. Ayarlar sayfasından Drive&apos;a bağlanın.
+        </p>
+      )}
+
+      {/* Sabit fotograflar */}
+      <div className="space-y-3" data-testid="fixed-photos">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold">Sabit fotoğraflar</h3>
+            <p className="text-xs text-muted-foreground">
+              Ölçü tablosu, bakım bilgisi gibi her ilanda aynı kalan görseller ({uploadedPhotos}/{MAX_FIXED_PHOTOS}).
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor="fixed-pos" className="text-xs">
+              Yeri
+            </Label>
+            <SimpleSelect
+              id="fixed-pos"
+              className="w-48"
+              value={state.fixedPhotosPosition}
+              onChange={(v) => void setPosition(v as FixedPhotosPosition)}
+              items={FIXED_PHOTO_POSITIONS.map((p) => ({ value: p, label: FIXED_PHOTO_POSITION_LABELS[p] }))}
+            />
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              hidden
+              data-testid="photo-input"
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                e.target.value = "";
+                void uploadMany("photo", files);
+              }}
+            />
+            <Button type="button" size="sm" variant="outline" disabled={busy || !driveConnected || state.photos.length >= MAX_FIXED_PHOTOS} onClick={() => photoInput.current?.click()}>
+              <ImagePlus /> Fotoğraf ekle
+            </Button>
+          </div>
+        </div>
+        {state.photos.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Henüz sabit fotoğraf yok.</p>
+        ) : (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            {state.photos.map((p, i) => (
+              <li key={p.id} className="space-y-1.5 rounded-lg border p-2" data-testid="fixed-photo">
+                <Thumb media={p} />
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-xs" title={p.fileName}>
+                    {i + 1}. {p.fileName}
+                  </span>
+                  <StatusBadge status={p.status} />
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button type="button" size="icon-xs" variant="outline" aria-label="Yukarı taşı" disabled={busy || i === 0} onClick={() => void move("photo", p.id, "up")}>
+                    <ArrowUp />
+                  </Button>
+                  <Button type="button" size="icon-xs" variant="outline" aria-label="Aşağı taşı" disabled={busy || i === state.photos.length - 1} onClick={() => void move("photo", p.id, "down")}>
+                    <ArrowDown />
+                  </Button>
+                  <Button type="button" size="icon-xs" variant="outline" className="ml-auto text-destructive" aria-label="Sil" disabled={busy} onClick={() => void remove("photo", p.id, p.fileName)}>
+                    <Trash2 />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Video */}
+      <div className="space-y-3 border-t pt-5" data-testid="fixed-video">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold">Video</h3>
+            <p className="text-xs text-muted-foreground">
+              Tek video; {VIDEO_MIN_SEC}–{VIDEO_MAX_SEC} saniye, en fazla 100 MB (MP4, MOV, WebM).
+            </p>
+          </div>
+          <input
+            ref={videoInput}
+            type="file"
+            accept="video/mp4,video/quicktime,video/webm"
+            hidden
+            data-testid="video-input"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              void uploadMany("video", files.slice(0, 1));
+            }}
+          />
+          {!state.video && (
+            <Button type="button" size="sm" variant="outline" disabled={busy || !driveConnected} onClick={() => videoInput.current?.click()}>
+              <Film /> Video ekle
+            </Button>
+          )}
+        </div>
+        {state.video ? (
+          <div className="flex items-center gap-3 rounded-lg border p-3">
+            <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-muted">
+              <Film className="size-6 text-muted-foreground" />
+            </div>
+            <div className="min-w-0 flex-1 text-sm">
+              <p className="truncate font-medium" title={state.video.fileName}>
+                {state.video.fileName}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {state.video.durationSec != null ? `${Math.round(state.video.durationSec * 10) / 10} sn` : "Süre bilinmiyor"} · {formatBytes(state.video.sizeBytes)}
+                {state.video.width && state.video.height ? ` · ${state.video.width}×${state.video.height}` : ""}
+              </p>
+              {state.video.durationSec != null && !isVideoDurationOk(state.video.durationSec) && (
+                <p className="text-xs text-destructive">Süre {VIDEO_MIN_SEC}–{VIDEO_MAX_SEC} sn dışında; Etsy reddeder.</p>
+              )}
+            </div>
+            <StatusBadge status={state.video.status} />
+            <Button type="button" size="icon-sm" variant="outline" className="text-destructive" aria-label="Videoyu sil" disabled={busy} onClick={() => void remove("video", state.video!.id, state.video!.fileName)}>
+              <Trash2 />
+            </Button>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Video eklenmedi (isteğe bağlı).</p>
+        )}
+      </div>
+
+      {/* Bos mockup'lar */}
+      <div className="space-y-4 border-t pt-5" data-testid="blank-mockups">
+        <div>
+          <h3 className="text-sm font-semibold">Boş mockup&apos;lar</h3>
+          <p className="text-xs text-muted-foreground">
+            Boş tişört fotoğrafları. Her biri bir profil rengine bağlıdır ve baskı alanı kutuları (ön / arka / kol) içerir. Her renk için en az 1 mockup gerekir.
+          </p>
+        </div>
+
+        {colors.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Önce Renkler bölümüne renk ekleyin.</p>
+        ) : (
+          <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-muted/30 p-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="mock-color">Renk</Label>
+              <SimpleSelect
+                id="mock-color"
+                className="w-48"
+                value={effectiveColor}
+                onChange={setMockColor}
+                items={colors.map((c) => ({ value: c.value, label: `${c.value} (${c.shade === "light" ? "açık" : "koyu"})` }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mock-view">Görünüm</Label>
+              <Input id="mock-view" className="w-40" value={mockView} maxLength={40} placeholder="Ön, Arka, Model..." onChange={(e) => setMockView(e.target.value)} />
+            </div>
+            <input
+              ref={mockInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              hidden
+              data-testid="mockup-input"
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                e.target.value = "";
+                void uploadMany("mockup", files, { colorValue: effectiveColor, viewLabel: mockView.trim() });
+              }}
+            />
+            <Button type="button" size="sm" disabled={busy || !driveConnected || !effectiveColor || !mockView.trim()} onClick={() => mockInput.current?.click()}>
+              <Upload /> Mockup yükle
+            </Button>
+          </div>
+        )}
+
+        {colors.map((c) => {
+          const list = state.mockups.filter((m) => m.colorValue === c.value);
+          const uploaded = list.filter((m) => m.status === "uploaded").length;
+          return (
+            <div key={c.value} className="space-y-2" data-testid="mockup-group" data-color={c.value}>
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <ShadeDot shade={c.shade} /> {c.value}
+                <span className="text-xs font-normal text-muted-foreground">({c.shade === "light" ? "açık" : "koyu"} renk)</span>
+                {uploaded === 0 && (
+                  <span className="flex items-center gap-1 text-xs font-normal text-destructive">
+                    <AlertTriangle className="size-3.5" /> Bu renk için boş mockup yok
+                  </span>
+                )}
+              </div>
+              {list.length > 0 && (
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                  {list.map((m, i) => (
+                    <MockupCard key={m.id} m={m} first={i === 0} last={i === list.length - 1} busy={busy} onEdit={() => setEditing(m.id)} onMove={(d) => void move("mockup", m.id, d)} onDelete={() => void remove("mockup", m.id, m.fileName)} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+
+        {orphanMockups.length > 0 && (
+          <div className="space-y-2" data-testid="mockup-orphans">
+            <div className="flex items-center gap-2 text-sm font-medium text-destructive">
+              <AlertTriangle className="size-4" /> Renk profilde yok
+              <span className="text-xs font-normal text-muted-foreground">Bu mockup&apos;ların rengi silinmiş veya yeniden adlandırılmış; düzenleyip yeni bir renk seçin.</span>
+            </div>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+              {orphanMockups.map((m) => (
+                <MockupCard key={m.id} m={m} first last busy={busy} onEdit={() => setEditing(m.id)} onMove={() => undefined} onDelete={() => void remove("mockup", m.id, m.fileName)} />
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      {uploads.length > 0 && (
+        <ul className="space-y-1.5 rounded-lg border p-3" data-testid="upload-list" aria-live="polite">
+          {uploads.map((u) => (
+            <li key={u.key} className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="max-w-60 truncate font-medium">{u.name}</span>
+              {u.phase === "hata" ? (
+                <>
+                  <span className="text-destructive">{u.error}</span>
+                  {u.canRetry && (
+                    <Button type="button" size="xs" variant="outline" onClick={() => void retry(u.key)}>
+                      <RefreshCw /> Tekrar dene
+                    </Button>
+                  )}
+                  <Button type="button" size="xs" variant="ghost" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>
+                    Kapat
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" />
+                  <span className="text-muted-foreground">
+                    {u.phase}
+                    {u.phase === "yükleniyor" ? ` %${u.pct}` : ""}
+                  </span>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {pendingUploads > 0 && <p className="text-xs text-muted-foreground">Yükleme sürerken sayfayı kapatmayın.</p>}
+
+      {editingMockup && (
+        <MockupEditorDialog
+          key={editingMockup.id}
+          mockup={editingMockup}
+          colors={colors}
+          onClose={() => setEditing(null)}
+          onSaved={(s) => {
+            onChange(s);
+            setEditing(null);
+          }}
+        />
+      )}
+    </Section>
+  );
+}
+
+function Thumb({ media }: { media: { id: string; status: string; fileName: string } }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <div className="flex aspect-square items-center justify-center overflow-hidden rounded-md bg-muted">
+      {media.status === "uploaded" && !broken ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={mediaThumbUrl(media.id, 400)} alt={media.fileName} loading="lazy" className="size-full object-contain" onError={() => setBroken(true)} />
+      ) : (
+        <ImagePlus className="size-6 text-muted-foreground" />
+      )}
+    </div>
+  );
+}
+
+function MockupCard({
+  m,
+  first,
+  last,
+  busy,
+  onEdit,
+  onMove,
+  onDelete,
+}: {
+  m: BlankMockupDTO;
+  first: boolean;
+  last: boolean;
+  busy: boolean;
+  onEdit: () => void;
+  onMove: (dir: "up" | "down") => void;
+  onDelete: () => void;
+}) {
+  const roles = m.printAreas.map((a) => PRINT_ROLE_LABELS[a.role]).join(" + ");
+  return (
+    <li className="space-y-1.5 rounded-lg border p-2" data-testid="mockup-card">
+      <button type="button" className="relative block w-full" onClick={onEdit} aria-label={`${m.viewLabel} mockup'ını düzenle`}>
+        <Thumb media={m} />
+        {m.printAreas.map((a) => (
+          <span
+            key={a.id}
+            className="pointer-events-none absolute border border-primary bg-primary/10"
+            style={{ left: `${a.x * 100}%`, top: `${a.y * 100}%`, width: `${a.w * 100}%`, height: `${a.h * 100}%` }}
+          />
+        ))}
+      </button>
+      <div className="flex items-center justify-between gap-1">
+        <span className="truncate text-xs font-medium" title={m.fileName}>
+          {m.viewLabel}
+        </span>
+        <StatusBadge status={m.status} />
+      </div>
+      <p className={cn("text-[11px]", m.printAreas.length === 0 ? "text-destructive" : "text-muted-foreground")}>
+        {m.printAreas.length === 0 ? "Baskı kutusu yok" : roles}
+      </p>
+      <div className="flex items-center gap-1">
+        <Button type="button" size="icon-xs" variant="outline" aria-label="Önceki" disabled={busy || first} onClick={() => onMove("up")}>
+          <ArrowUp />
+        </Button>
+        <Button type="button" size="icon-xs" variant="outline" aria-label="Sonraki" disabled={busy || last} onClick={() => onMove("down")}>
+          <ArrowDown />
+        </Button>
+        <Button type="button" size="icon-xs" variant="outline" aria-label="Düzenle" disabled={m.status !== "uploaded"} onClick={onEdit}>
+          <Pencil />
+        </Button>
+        <Button type="button" size="icon-xs" variant="outline" className="ml-auto text-destructive" aria-label="Sil" disabled={busy} onClick={onDelete}>
+          <Trash2 />
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function MockupEditorDialog({
+  mockup,
+  colors,
+  onClose,
+  onSaved,
+}: {
+  mockup: BlankMockupDTO;
+  colors: ColorOption[];
+  onClose: () => void;
+  onSaved: (s: ProfileMediaState) => void;
+}) {
+  const [areas, setAreas] = useState<PrintArea[]>(mockup.printAreas);
+  const [view, setView] = useState(mockup.viewLabel);
+  const [color, setColor] = useState(mockup.colorValue);
+  const [saving, setSaving] = useState(false);
+  const colorKnown = colors.some((c) => c.value === color);
+  const items = colorKnown ? colors : [{ value: color, shade: "light" as const }, ...colors];
+  const dirty = view !== mockup.viewLabel || color !== mockup.colorValue || JSON.stringify(areas) !== JSON.stringify(mockup.printAreas);
+
+  async function save() {
+    if (!colorKnown) {
+      toast.error("Renk profilde yok; geçerli bir renk seçin.");
+      return;
+    }
+    setSaving(true);
+    const res = await updateMockupAction(mockup.id, { colorValue: color, viewLabel: view.trim() || mockup.viewLabel, printAreas: areas });
+    setSaving(false);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success("Mockup kaydedildi.");
+    onSaved(res.data);
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl" data-testid="mockup-dialog">
+        <DialogHeader>
+          <DialogTitle>Baskı alanlarını düzenle</DialogTitle>
+          <DialogDescription>
+            Bir fotoğrafta birden fazla kutu olabilir (ör. ön + arka veya ön + kol). Koordinatlar görsele göre oransaldır.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-color">Renk</Label>
+            <SimpleSelect
+              id="edit-color"
+              className="w-52"
+              value={color}
+              onChange={setColor}
+              items={items.map((c) => ({ value: c.value, label: colors.some((x) => x.value === c.value) ? `${c.value} (${c.shade === "light" ? "açık" : "koyu"})` : `${c.value} — Renk profilde yok` }))}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-view">Görünüm</Label>
+            <Input id="edit-view" className="w-44" value={view} maxLength={40} onChange={(e) => setView(e.target.value)} />
+          </div>
+          {!colorKnown && (
+            <p className="flex items-center gap-1 text-xs text-destructive">
+              <AlertTriangle className="size-3.5" /> Renk profilde yok
+            </p>
+          )}
+        </div>
+        <MockupBoxEditor imageUrl={mediaThumbUrl(mockup.id, 1600)} fallbackAspect={mockup.width && mockup.height ? mockup.width / mockup.height : 0.8} areas={areas} onChange={setAreas} />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+            {dirty ? "Vazgeç" : "Kapat"}
+          </Button>
+          <Button type="button" onClick={() => void save()} disabled={saving || !dirty} data-testid="save-boxes">
+            {saving ? "Kaydediliyor..." : "Kaydet"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

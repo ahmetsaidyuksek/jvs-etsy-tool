@@ -9,7 +9,6 @@ import { SkuGrid, type SkuSelection } from "@/components/skus/sku-grid";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { buildListingTitle } from "@/lib/mockup/title";
 import { MAX_COMBINATIONS_PER_CALL, MAX_SKUS_PER_CALL, MAX_PROFILES_PER_CALL, type CreateDraftsOutcome } from "@/lib/mockup/types";
 import { compatibleColors } from "@/lib/profiles/colors";
 import type { SkuCardDTO } from "@/lib/sections/types";
@@ -27,7 +26,6 @@ export type MockupSection = {
 export type MockupProfile = {
   id: string;
   name: string;
-  titleSuffix: string;
   minPriceCents: number;
   maxPriceCents: number;
   sizeCount: number;
@@ -75,7 +73,7 @@ function buildPlan(designs: SkuCardDTO[], profiles: MockupProfile[]) {
         skuId: d.id,
         designName: d.displayName,
         profileName: p.name,
-        title: buildListingTitle(d.displayName, p.titleSuffix),
+        title: d.code,
         colorCount: colors.length,
         sizeCount: p.sizeCount,
       });

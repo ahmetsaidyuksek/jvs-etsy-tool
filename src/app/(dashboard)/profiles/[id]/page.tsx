@@ -4,17 +4,35 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProfileForm } from "@/components/profiles/profile-form";
 import { requireSession } from "@/lib/auth";
+import { getConnectionInfo } from "@/lib/drive";
+import { getProfileMediaState } from "@/lib/profile-media/service";
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
 import type { ProfileDTO } from "@/lib/profiles/types";
 import { getProfile } from "@/lib/repositories/profiles";
-import { getFeeConfig } from "@/lib/settings";
+import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 
 // Duzenleme sayfasi blocking olarak isaretlenir (listings/[id] ile ayni desen).
 export const instant = false;
 
 async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
-  const [options, feeConfig] = await Promise.all([loadEtsyOptions(), getFeeConfig()]);
-  return <ProfileForm key={profile.updatedAt.getTime()} profile={profile} options={options} feeConfig={feeConfig} />;
+  const [options, feeConfig, defaults, media, drive] = await Promise.all([
+    loadEtsyOptions(),
+    getFeeConfig(),
+    getListingDefaults(),
+    getProfileMediaState(profile.id),
+    getConnectionInfo(),
+  ]);
+  return (
+    <ProfileForm
+      key={profile.updatedAt.getTime()}
+      profile={profile}
+      options={options}
+      feeConfig={feeConfig}
+      defaults={defaults}
+      media={media}
+      driveConnected={drive !== null}
+    />
+  );
 }
 
 export default async function EditProfilePage({ params }: { params: Promise<{ id: string }> }) {

@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
+import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
 import { UploadError, addDesigns, completeFile, failFile, prepareUpload, retryFile } from "@/lib/uploads/service";
 import {
   addDesignsSchema,
@@ -19,37 +19,6 @@ export type UploadActionResult<T = undefined> = ({ ok: true } & (T extends undef
 function fail(err: unknown, fallback: string): { ok: false; error: string } {
   if (err instanceof UploadError) return { ok: false, error: err.message.slice(0, 300) };
   return { ok: false, error: fallback };
-}
-
-/** Isteğin gerçek kaynağı: tarayıcı POST'unun Origin başlığı, yoksa host/proto. */
-async function requestOrigin(): Promise<string | null> {
-  const h = await headers();
-  const origin = h.get("origin");
-  if (origin && origin !== "null") {
-    try {
-      return new URL(origin).origin;
-    } catch {
-      // Host'tan türetilir.
-    }
-  }
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  if (!host) return null;
-  const proto = h.get("x-forwarded-proto")?.split(",")[0]?.trim() ?? (/^(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(host) ? "http" : "https");
-  return `${proto}://${host}`;
-}
-
-/** İstemcinin bildirdiği origin gerçek istek kaynağıyla eşleşmeli. */
-async function verifiedOrigin(claimedRaw: string): Promise<{ ok: true; origin: string } | { ok: false; error: string }> {
-  const origin = await requestOrigin();
-  if (!origin) return { ok: false, error: "İstek kaynağı belirlenemedi." };
-  let claimed: string;
-  try {
-    claimed = new URL(claimedRaw).origin;
-  } catch {
-    return { ok: false, error: "Geçersiz istek kaynağı." };
-  }
-  if (claimed !== origin) return { ok: false, error: "İstek kaynağı eşleşmiyor." };
-  return { ok: true, origin };
 }
 
 export async function prepareUploadAction(input: PrepareUploadInput): Promise<UploadActionResult<PrepareUploadResult>> {

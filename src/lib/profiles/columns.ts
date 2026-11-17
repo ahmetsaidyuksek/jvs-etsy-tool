@@ -7,7 +7,8 @@ import {
   parseList,
   parseNumber,
 } from "@/lib/bulk/columns";
-import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
+import { DIMENSION_UNITS, WEIGHT_UNITS, WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
+import { personalizationQuestionSchema } from "@/lib/personalization";
 import { profileInputSchema, type ColorOption, type ProfileDTO, type ProfileInput } from "./types";
 
 export type ProfileColumn = {
@@ -22,8 +23,7 @@ export type ProfileColumn = {
 
 export const PROFILE_COLUMNS = [
   { key: "name", required: true, width: 28, description: "Profilin benzersiz adı. Aynı adla bir profil varsa güncellenir, yoksa yenisi oluşturulur.", example: "Comfort Colors Tişört" },
-  { key: "title_suffix", required: true, width: 28, description: "Başlığın sonuna eklenen ürün tipi. Başlık = tasarım adı + bu metin (en fazla 100 karakter).", example: "Comfort Colors T-Shirt" },
-  { key: "description", required: true, width: 50, description: "Ürün açıklaması (İngilizce). {design} yazan yer tasarım adıyla değişir. En fazla 13000 karakter.", example: "Soft garment-dyed tee featuring the {design} design." },
+  { key: "description", required: true, width: 50, description: "Ürün açıklaması (İngilizce). {design} yazan yer SKU koduyla değişir. En fazla 13000 karakter.", example: "Soft garment-dyed tee featuring the {design} design." },
   { key: "price", required: true, width: 10, numeric: true, description: "Baz satış fiyatı (dolar). Bedenin kendi fiyatı yoksa bu kullanılır.", example: "24.99" },
   { key: "quantity", required: false, width: 10, numeric: true, description: "Stok adedi (0-999). Boşsa 999.", example: "999" },
   { key: "size_name", required: false, width: 14, description: "Beden varyasyonunun adı. Boşsa Size.", example: "Size" },
@@ -42,6 +42,24 @@ export const PROFILE_COLUMNS = [
   { key: "who_made", required: false, width: 14, description: `Kim yaptı. Boşsa i_did. Seçenekler: ${WHO_MADE.join(", ")}.`, example: "i_did" },
   { key: "when_made", required: false, width: 16, description: "Ne zaman yapıldı. Boşsa made_to_order. Seçenekler: made_to_order, 2020_2026, 2010_2019, ...", example: "made_to_order" },
   { key: "is_digital", required: false, width: 12, description: "Dijital ürün mü? TRUE veya FALSE. Boşsa FALSE.", example: "FALSE" },
+  { key: "tags", required: false, width: 30, description: "Virgülle ayrılmış varsayılan etiketler (en fazla 13, her biri en fazla 20 karakter). Sonradan yapay zekâ etiketleriyle birleştirilir.", example: "t-shirt, gift, funny" },
+  { key: "styles", required: false, width: 20, description: "Virgülle ayrılmış stiller (en fazla 2, her biri en fazla 45 karakter).", example: "Casual, Vintage" },
+  { key: "is_supply", required: false, width: 12, description: "Malzeme/ekipman mi (supply)? TRUE veya FALSE. Boşsa FALSE.", example: "FALSE" },
+  { key: "item_weight", required: false, width: 12, numeric: true, description: "Ürün ağırlığı. item_weight_unit ile birlikte girilir.", example: "6" },
+  { key: "item_weight_unit", required: false, width: 14, description: `Ağırlık birimi. Seçenekler: ${WEIGHT_UNITS.join(", ")}.`, example: "oz" },
+  { key: "item_length", required: false, width: 12, numeric: true, description: "Ürün uzunluğu. item_dimensions_unit ile birlikte girilir.", example: "28" },
+  { key: "item_width", required: false, width: 12, numeric: true, description: "Ürün genişliği.", example: "20" },
+  { key: "item_height", required: false, width: 12, numeric: true, description: "Ürün yüksekliği.", example: "1" },
+  { key: "item_dimensions_unit", required: false, width: 16, description: `Boyut birimi. Seçenekler: ${DIMENSION_UNITS.join(", ")}.`, example: "in" },
+  { key: "should_auto_renew", required: false, width: 14, description: "Süresi dolunca otomatik yenilensin mi? TRUE veya FALSE. Boşsa TRUE.", example: "TRUE" },
+  { key: "is_taxable", required: false, width: 12, description: "Mağaza vergi oranları uygulansın mı? TRUE veya FALSE. Boşsa TRUE.", example: "TRUE" },
+  { key: "personalization_enabled", required: false, width: 16, description: "Kişiselleştirme açık mı? TRUE veya FALSE. Boşsa FALSE.", example: "TRUE" },
+  { key: "personalization_required", required: false, width: 16, description: "Ana metin kutusu zorunlu mu? TRUE veya FALSE.", example: "FALSE" },
+  { key: "personalization_instructions", required: false, width: 36, description: "Alıcıya yönerge (en fazla 120 karakter).", example: "Enter the name to print" },
+  { key: "personalization_char_limit", required: false, width: 14, numeric: true, description: "Ana metin kutusu karakter sınırı (1-1024). Boşsa 256.", example: "256" },
+  { key: "personalization_questions", required: false, width: 40, description: 'Ek sorular (en fazla 3) JSON dizisi: [{"type":"dropdown","text":"Font","options":["Arial","Times"],"required":true}]. type: text_input, dropdown, unlabeled_upload, labeled_upload.', example: "[]" },
+  { key: "attributes", required: false, width: 40, description: 'Kategori özellikleri JSON dizisi (formdan dışa aktarılan değeri kullanın): [{"propertyId":1,"name":"Occasion","valueIds":[2],"values":["Birthday"],"scaleId":null}]', example: "[]" },
+  { key: "cell_overrides", required: false, width: 40, description: 'Beden x renk fiyat/maliyet ayarları JSON dizisi (dolar): [{"size":"2XL","color":"Black","price":29.99,"cost":13.5}]. Boş bırakılan hücre beden/baz değerini kullanır.', example: "[]" },
   { key: "base_cost", required: false, width: 12, numeric: true, description: "Baz üretim maliyeti (dolar). Kâr hesabında, kendi maliyeti olmayan bedenler için kullanılır.", example: "11.50" },
   { key: "buyer_shipping", required: false, width: 14, numeric: true, description: "Alıcının ödediği kargo ücreti (dolar). Yalnızca Etsy ücret/kâr hesabında kullanılır.", example: "0" },
   { key: "notes", required: false, width: 30, description: "Kendi notlarınız (Etsy'ye gönderilmez).", example: "Sadece yaz sezonu" },
@@ -76,7 +94,6 @@ function splitAligned(value: string): string[] {
 export function rowFromProfile(p: ProfileDTO): ProfileRow {
   const row = emptyProfileRow();
   row.name = p.name;
-  row.title_suffix = p.titleSuffix;
   row.description = p.description;
   row.price = money(p.price);
   row.quantity = String(p.quantity);
@@ -96,6 +113,34 @@ export function rowFromProfile(p: ProfileDTO): ProfileRow {
   row.who_made = p.whoMade;
   row.when_made = p.whenMade;
   row.is_digital = formatBool(p.isDigital);
+  row.tags = formatList(p.tags);
+  row.styles = formatList(p.styles);
+  row.is_supply = formatBool(p.isSupply);
+  row.item_weight = p.itemWeight == null ? "" : String(p.itemWeight);
+  row.item_weight_unit = p.itemWeightUnit ?? "";
+  row.item_length = p.itemLength == null ? "" : String(p.itemLength);
+  row.item_width = p.itemWidth == null ? "" : String(p.itemWidth);
+  row.item_height = p.itemHeight == null ? "" : String(p.itemHeight);
+  row.item_dimensions_unit = p.itemDimensionsUnit ?? "";
+  row.should_auto_renew = formatBool(p.shouldAutoRenew);
+  row.is_taxable = formatBool(p.isTaxable);
+  row.personalization_enabled = formatBool(p.personalization.enabled);
+  row.personalization_required = formatBool(p.personalization.required);
+  row.personalization_instructions = p.personalization.instructions;
+  row.personalization_char_limit = String(p.personalization.charLimit);
+  row.personalization_questions = p.personalization.questions.length > 0 ? JSON.stringify(p.personalization.questions) : "";
+  row.attributes = p.attributes.length > 0 ? JSON.stringify(p.attributes) : "";
+  row.cell_overrides =
+    p.cellOverrides.length > 0
+      ? JSON.stringify(
+          p.cellOverrides.map((c) => ({
+            size: c.size,
+            color: c.color,
+            price: c.priceCents == null ? null : c.priceCents / 100,
+            cost: c.costCents == null ? null : c.costCents / 100,
+          })),
+        )
+      : "";
   row.base_cost = money(p.baseCostCents);
   row.buyer_shipping = money(p.buyerShippingCents);
   row.notes = p.notes ?? "";
@@ -121,6 +166,11 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     return n;
   };
 
+  const weight = num("item_weight");
+  const length = num("item_length");
+  const width = num("item_width");
+  const height = num("item_height");
+  const charLimit = num("personalization_char_limit");
   const price = num("price");
   const quantity = num("quantity");
   const taxonomy = num("taxonomy_id");
@@ -172,11 +222,68 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
   }
   if (quantity != null && !Number.isInteger(quantity)) errors.push("quantity: tam sayı olmalı");
 
+  const weightUnit = row.item_weight_unit.trim().toLowerCase();
+  if (weightUnit && !(WEIGHT_UNITS as readonly string[]).includes(weightUnit)) {
+    errors.push(`item_weight_unit: geçersiz değer. Seçenekler: ${WEIGHT_UNITS.join(", ")}`);
+  }
+  const dimUnit = row.item_dimensions_unit.trim().toLowerCase();
+  if (dimUnit && !(DIMENSION_UNITS as readonly string[]).includes(dimUnit)) {
+    errors.push(`item_dimensions_unit: geçersiz değer. Seçenekler: ${DIMENSION_UNITS.join(", ")}`);
+  }
+  const bool = (key: ProfileColumnKey, fallback: boolean): boolean => {
+    const v = parseBool(row[key]);
+    if (v === null) {
+      errors.push(`${key}: TRUE veya FALSE olmalı`);
+      return fallback;
+    }
+    return v ?? fallback;
+  };
+  const isSupply = bool("is_supply", false);
+  const autoRenew = bool("should_auto_renew", true);
+  const taxable = bool("is_taxable", true);
+  const persEnabled = bool("personalization_enabled", false);
+  const persRequired = bool("personalization_required", false);
+
+  const json = (key: ProfileColumnKey): unknown[] => {
+    const raw = row[key].trim();
+    if (!raw) return [];
+    try {
+      const v: unknown = JSON.parse(raw);
+      if (Array.isArray(v)) return v;
+    } catch {
+      /* asagida hata eklenir */
+    }
+    errors.push(`${key}: geçerli bir JSON dizisi olmalı`);
+    return [];
+  };
+  const questions = json("personalization_questions").flatMap((q, i) => {
+    const parsedQ = personalizationQuestionSchema.safeParse(q);
+    if (!parsedQ.success) {
+      errors.push(`personalization_questions[${i + 1}]: ${parsedQ.error.issues[0]?.message ?? "geçersiz soru"}`);
+      return [];
+    }
+    return [parsedQ.data];
+  });
+  const attributes = json("attributes");
+  const cells: { size: string; color: string; price: number | null; cost: number | null }[] = [];
+  json("cell_overrides").forEach((c, i) => {
+    const o = c && typeof c === "object" ? (c as Record<string, unknown>) : null;
+    if (!o || typeof o.size !== "string" || typeof o.color !== "string") {
+      errors.push(`cell_overrides[${i + 1}]: size ve color gerekli`);
+      return;
+    }
+    cells.push({
+      size: o.size,
+      color: o.color,
+      price: typeof o.price === "number" ? o.price : null,
+      cost: typeof o.cost === "number" ? o.cost : null,
+    });
+  });
+
   if (errors.length > 0) return { ok: false, errors };
 
   const input: ProfileInput = {
     name: row.name,
-    titleSuffix: row.title_suffix,
     description: row.description,
     price: price as number, // undefined ise zod "Baz fiyat gerekli" der
     quantity: quantity ?? undefined,
@@ -193,6 +300,26 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     whoMade: (who || undefined) as ProfileInput["whoMade"],
     whenMade: (when || undefined) as ProfileInput["whenMade"],
     isDigital: digital === true,
+    isSupply,
+    tags: parseList(row.tags).map((t) => t.toLowerCase()),
+    styles: parseList(row.styles),
+    itemWeight: weight ?? null,
+    itemLength: length ?? null,
+    itemWidth: width ?? null,
+    itemHeight: height ?? null,
+    itemWeightUnit: (weightUnit || null) as ProfileInput["itemWeightUnit"],
+    itemDimensionsUnit: (dimUnit || null) as ProfileInput["itemDimensionsUnit"],
+    shouldAutoRenew: autoRenew,
+    isTaxable: taxable,
+    attributes: attributes as ProfileInput["attributes"],
+    personalization: {
+      enabled: persEnabled,
+      required: persRequired,
+      instructions: row.personalization_instructions.trim(),
+      charLimit: charLimit ?? 256,
+      questions,
+    },
+    cells,
     baseCost: baseCost ?? null,
     buyerShipping: buyerShipping ?? null,
     notes: row.notes.trim() || null,

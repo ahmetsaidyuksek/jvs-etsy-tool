@@ -1,0 +1,195 @@
+// "Etsy'ye hazirlik" kontrol listesi. Saf fonksiyon; formda canli, sunucuda da kullanilabilir.
+import { MAX_PRODUCTS } from "./types";
+import { productCount } from "./matrix";
+import { MAX_LISTING_IMAGES, isVideoDurationOk } from "@/lib/profile-media/types";
+import { personalizationConfigSchema, type PersonalizationConfigInput } from "@/lib/personalization";
+
+export type ReadinessInput = {
+  description: string;
+  basePriceCents: number | null;
+  taxonomyId: number | null;
+  shippingProfileId: string;
+  returnPolicyId: string;
+  readinessStateId: string;
+  isDigital: boolean;
+  sizeCount: number;
+  colorCount: number;
+  /** Tum hucrelerin etkin fiyatlari (sent) */
+  cellPricesCents: number[];
+  personalization: PersonalizationConfigInput;
+  tagCount: number;
+  /** Etsy zorunlu kategori ozelliklerinden doldurulmayanlar (biliniyorsa) */
+  missingRequiredAttributes: string[] | null;
+  /** Profil medyasi (yalnizca yuklenmis dosyalar sayilir); verilmezse medya maddeleri eklenmez */
+  media?: ReadinessMedia;
+};
+
+export type ReadinessMedia = {
+  /** Profildeki (adli) renk adlari */
+  colors: string[];
+  /** Yuklenmis bos mockup'lar */
+  mockups: { colorValue: string; printAreaCount: number }[];
+  /** Yuklenmis sabit fotograf sayisi */
+  photoCount: number;
+  /** Yuklenmis videonun suresi (sn); video yoksa null */
+  videoDurationSec: number | null;
+  hasVideo: boolean;
+};
+
+export type ReadinessDefaults = {
+  taxonomyId: number | null;
+  shippingProfileId: string | null;
+  returnPolicyId: string | null;
+  readinessStateId: string | null;
+};
+
+export type ReadinessItem = {
+  key: string;
+  label: string;
+  ok: boolean;
+  /** Kirmizi ise ne yapilmali */
+  hint?: string;
+  /** Zorunlu degil; yalnizca oneri (sari) */
+  optional?: boolean;
+};
+
+export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefaults): ReadinessItem[] {
+  const taxonomy = input.taxonomyId ?? defaults.taxonomyId;
+  const shipping = input.shippingProfileId.trim() || defaults.shippingProfileId;
+  const returns = input.returnPolicyId.trim() || defaults.returnPolicyId;
+  const processing = input.readinessStateId.trim() || defaults.readinessStateId;
+  const count = productCount(input.sizeCount, input.colorCount);
+  const personalization = personalizationConfigSchema.safeParse(input.personalization);
+
+  const items: ReadinessItem[] = [
+    { key: "description", label: "Açıklama yazılmış", ok: input.description.trim().length > 0, hint: "Açıklama alanını doldurun." },
+    {
+      key: "taxonomy",
+      label: "Kategori seçilmiş",
+      ok: Boolean(taxonomy),
+      hint: "Etsy Ayarları'ndan kategori seçin veya Ayarlar'da varsayılan belirleyin.",
+    },
+    {
+      key: "sizes",
+      label: "En az 1 beden",
+      ok: input.sizeCount >= 1,
+      hint: "Bedenler bölümüne en az bir beden ekleyin.",
+    },
+    {
+      key: "colors",
+      label: "En az 1 renk",
+      ok: input.colorCount >= 1,
+      hint: "Renkler bölümüne en az bir renk ekleyin.",
+    },
+    {
+      key: "limit",
+      label: `Beden × renk ≤ ${MAX_PRODUCTS} (${count} ürün)`,
+      ok: count <= MAX_PRODUCTS,
+      hint: `Etsy bir ilanda en fazla ${MAX_PRODUCTS} ürüne izin verir; beden veya renk azaltın.`,
+    },
+    {
+      key: "prices",
+      label: "Tüm fiyatlar > 0",
+      ok: (input.basePriceCents ?? 0) > 0 && input.cellPricesCents.every((p) => p > 0),
+      hint: "Baz fiyatı ve hücre fiyatlarını kontrol edin.",
+    },
+    {
+      key: "personalization",
+      label: "Kişiselleştirme geçerli",
+      ok: personalization.success,
+      hint: personalization.success ? undefined : personalization.error.issues[0]?.message,
+    },
+  ];
+
+  if (!input.isDigital) {
+    items.push(
+      {
+        key: "shipping",
+        label: "Kargo profili seçilmiş",
+        ok: Boolean(shipping),
+        hint: "Kargo profili seçin veya Ayarlar'da varsayılan belirleyin.",
+      },
+      {
+        key: "returns",
+        label: "İade politikası seçilmiş",
+        ok: Boolean(returns),
+        hint: "İade politikası seçin veya Ayarlar'da varsayılan belirleyin.",
+      },
+      {
+        key: "processing",
+        label: "Hazırlık süresi seçilmiş",
+        ok: Boolean(processing),
+        hint: "Hazırlık süresi (processing profile) seçin veya Ayarlar'da varsayılan belirleyin.",
+      },
+    );
+  }
+
+  items.push({
+    key: "tags",
+    label: input.tagCount > 0 ? `${input.tagCount} varsayılan etiket` : "Varsayılan etiket (isteğe bağlı)",
+    ok: input.tagCount > 0,
+    optional: true,
+    hint: "Etiketler sonradan yapay zekâ etiketleriyle birleştirilir; boş bırakılabilir.",
+  });
+
+  if (input.media) items.push(...mediaReadiness(input.media));
+
+  if (input.missingRequiredAttributes && input.missingRequiredAttributes.length > 0) {
+    items.push({
+      key: "attributes",
+      label: `Zorunlu kategori özellikleri eksik: ${input.missingRequiredAttributes.join(", ")}`,
+      ok: false,
+      hint: "Kategori özellikleri bölümünden seçin.",
+    });
+  }
+  return items;
+}
+
+function mediaReadiness(m: ReadinessMedia): ReadinessItem[] {
+  const items: ReadinessItem[] = [];
+  const covered = new Set(m.mockups.map((x) => x.colorValue));
+  const missing = m.colors.filter((c) => !covered.has(c));
+  if (m.colors.length > 0 && missing.length === 0) {
+    items.push({ key: "mockups", label: "Her renk için en az 1 boş mockup", ok: true });
+  } else if (m.colors.length === 0) {
+    items.push({ key: "mockups", label: "Her renk için en az 1 boş mockup", ok: false, hint: "Önce renk ekleyin, sonra her renk için boş mockup yükleyin." });
+  } else {
+    for (const c of missing) {
+      items.push({
+        key: `mockup-${c}`,
+        label: `"${c}" için boş mockup yok`,
+        ok: false,
+        hint: "Görseller bölümünden bu renge ait boş bir mockup yükleyin.",
+      });
+    }
+  }
+  const noBoxes = m.mockups.filter((x) => x.printAreaCount === 0).length;
+  items.push({
+    key: "print-areas",
+    label: m.mockups.length === 0 ? "Boş mockup'larda baskı kutusu var" : noBoxes === 0 ? "Boş mockup'larda baskı kutusu var" : `${noBoxes} boş mockup'ta baskı kutusu yok`,
+    ok: m.mockups.length > 0 && noBoxes === 0,
+    hint: m.mockups.length === 0 ? "Mockup yükleyip baskı alanı kutularını çizin." : "Mockup'a tıklayıp baskı alanı kutusu çizin.",
+  });
+  items.push({
+    key: "image-total",
+    label: `Görsel toplamı ≤ ${MAX_LISTING_IMAGES} (${m.photoCount} sabit fotoğraf + en az 1 mockup)`,
+    ok: m.photoCount + 1 <= MAX_LISTING_IMAGES && m.mockups.length >= 1,
+    hint:
+      m.mockups.length === 0
+        ? "En az 1 boş mockup yükleyin."
+        : `Etsy ilan başına ${MAX_LISTING_IMAGES} görsele izin verir; sabit fotoğrafları azaltın.`,
+  });
+  items.push({
+    key: "video",
+    label: !m.hasVideo ? "Video yok (isteğe bağlı; Etsy 5–15 sn ister)" : "Video 5–15 sn",
+    ok: !m.hasVideo || isVideoDurationOk(m.videoDurationSec),
+    optional: !m.hasVideo,
+    hint: "Videoyu 5–15 saniye arasında olacak şekilde yeniden yükleyin.",
+  });
+  return items;
+}
+
+/** Zorunlu (optional olmayan) maddelerin hepsi yesil mi. */
+export function isReady(items: ReadinessItem[]): boolean {
+  return items.every((i) => i.ok || i.optional);
+}

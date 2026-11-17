@@ -1,7 +1,7 @@
 // Profilleri / sablonu .xlsx olarak yazar (server tarafi).
 import ExcelJS from "exceljs";
 import { parseNumber } from "@/lib/bulk/columns";
-import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
+import { DIMENSION_UNITS, WEIGHT_UNITS, WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { PROFILE_COLUMNS, type ProfileRow } from "./columns";
 
 const SHEET_NAME = "Profiller";
@@ -54,7 +54,11 @@ export async function buildProfilesTemplate(): Promise<Buffer> {
   };
   list("who_made", `"${WHO_MADE.join(",")}"`);
   list("when_made", `"${WHEN_MADE.join(",")}"`);
-  list("is_digital", '"TRUE,FALSE"');
+  for (const key of ["is_digital", "is_supply", "should_auto_renew", "is_taxable", "personalization_enabled", "personalization_required"]) {
+    list(key, '"TRUE,FALSE"');
+  }
+  list("item_weight_unit", `"${WEIGHT_UNITS.join(",")}"`);
+  list("item_dimensions_unit", `"${DIMENSION_UNITS.join(",")}"`);
 
   const guide = wb.addWorksheet("Rehber");
   guide.columns = [

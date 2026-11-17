@@ -14,9 +14,12 @@ import type {
   EtsyShop,
   EtsyShopSection,
   EtsyShopListing,
+  EtsyTaxonomyProperty,
   EtsyUser,
   UpdateInventoryInput,
   UpdateListingInput,
+  UpdateListingPropertyInput,
+  UpdatePersonalizationInput,
 } from "./types";
 import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "./write-guard";
 
@@ -94,6 +97,12 @@ export interface EtsyApi {
   getReadinessStateDefinitions(): Promise<EtsyReadinessStateDefinition[]>;
   getProductionPartners(): Promise<EtsyProductionPartner[]>;
   getSellerTaxonomyNodes(): Promise<EtsySellerTaxonomyNode[]>;
+  /** GET /seller-taxonomy/nodes/{taxonomy_id}/properties */
+  getTaxonomyNodeProperties(taxonomyId: number): Promise<EtsyTaxonomyProperty[]>;
+  /** POST .../listings/{id}/personalization (yazma; kilitliyken reddedilir) */
+  updateListingPersonalization(listingId: number, input: UpdatePersonalizationInput): Promise<void>;
+  /** PUT .../listings/{id}/properties/{property_id} (yazma; kilitliyken reddedilir) */
+  updateListingProperty(listingId: number, propertyId: number, input: UpdateListingPropertyInput): Promise<void>;
   getShopReceipts(q: ReceiptsQuery): Promise<EtsyReceiptsPage>;
 }
 
@@ -105,6 +114,8 @@ type RequestOptions = {
   query?: Record<string, string | number | undefined>;
   json?: unknown;
   form?: FormData;
+  /** application/x-www-form-urlencoded govde */
+  urlencoded?: URLSearchParams;
   /** Bearer token gerektirmeyen / henuz yokken cagrilan istekler icin */
   skipAuth?: boolean;
 };
@@ -162,6 +173,9 @@ export class RealEtsyApi implements EtsyApi {
         body = JSON.stringify(opts.json);
       } else if (opts.form) {
         body = opts.form;
+      } else if (opts.urlencoded) {
+        headers["Content-Type"] = "application/x-www-form-urlencoded";
+        body = opts.urlencoded;
       }
 
       const res = await fetch(url, { method: opts.method ?? "GET", headers, body, cache: "no-store" });
@@ -291,6 +305,34 @@ export class RealEtsyApi implements EtsyApi {
   async getSellerTaxonomyNodes() {
     const r = await this.request<{ results: EtsySellerTaxonomyNode[] }>("/seller-taxonomy/nodes");
     return r.results;
+  }
+
+  async getTaxonomyNodeProperties(taxonomyId: number) {
+    const r = await this.request<{ results?: EtsyTaxonomyProperty[] }>(
+      `/seller-taxonomy/nodes/${taxonomyId}/properties`,
+    );
+    return r.results ?? [];
+  }
+
+  async updateListingPersonalization(listingId: number, input: UpdatePersonalizationInput) {
+    // Etsy: bu istek mevcut kisisellestirmeyi TAMAMEN degistirir. Parametre, coklu soru/yeni tip destegini bildirir.
+    await this.request<void>(`/shops/${this.requireShopId()}/listings/${listingId}/personalization`, {
+      method: "POST",
+      json: input,
+      query: { supports_multiple_personalization_questions: "true" },
+    });
+  }
+
+  async updateListingProperty(listingId: number, propertyId: number, input: UpdateListingPropertyInput) {
+    // TODO(verify): dizilerin urlencoded gosterimi (virgulle ayrilmis) Etsy dokumaninda acik degil.
+    const body = new URLSearchParams();
+    body.set("value_ids", input.value_ids.join(","));
+    body.set("values", input.values.join(","));
+    if (input.scale_id) body.set("scale_id", String(input.scale_id));
+    await this.request<void>(`/shops/${this.requireShopId()}/listings/${listingId}/properties/${propertyId}`, {
+      method: "PUT",
+      urlencoded: body,
+    });
   }
 
   getShopReceipts(q: ReceiptsQuery) {

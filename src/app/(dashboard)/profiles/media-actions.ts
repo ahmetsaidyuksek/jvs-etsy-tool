@@ -1,0 +1,136 @@
+"use server";
+
+import { z } from "zod";
+import { requireSession } from "@/lib/auth";
+import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
+import {
+  UploadError,
+  completeMedia,
+  deleteMedia,
+  failMedia,
+  moveMedia,
+  prepareMedia,
+  retryMedia,
+  setFixedPhotosPosition,
+  updateMockup,
+} from "@/lib/profile-media/service";
+import {
+  FIXED_PHOTO_POSITIONS,
+  MEDIA_KINDS,
+  driveIdSchema,
+  mediaIdSchema,
+  prepareMediaSchema,
+  type MediaKind,
+  type PrepareMediaInput,
+  type ProfileMediaState,
+} from "@/lib/profile-media/types";
+import { printAreaSchema } from "@/lib/profile-media/types";
+
+export type MediaResult<T = ProfileMediaState> = { ok: true; data: T } | { ok: false; error: string };
+
+function fail(err: unknown, fallback: string): { ok: false; error: string } {
+  if (err instanceof UploadError) return { ok: false, error: err.message.slice(0, 300) };
+  return { ok: false, error: fallback };
+}
+
+const kindSchema = z.enum(MEDIA_KINDS);
+const issue = (e: z.ZodError) => e.issues[0]?.message ?? "Geçersiz değer.";
+
+/** Tek dosya icin satir + Drive yukleme oturumu. Baytlar tarayicidan dogrudan Google'a gider. */
+export async function prepareMediaUploadAction(
+  input: PrepareMediaInput,
+): Promise<MediaResult<{ id: string; kind: MediaKind; fileName: string; uploadUrl: string }>> {
+  await requireSession();
+  const parsed = prepareMediaSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
+  const o = await verifiedOrigin(parsed.data.origin);
+  if (!o.ok) return o;
+  try {
+    return { ok: true, data: await prepareMedia(input, o.origin) };
+  } catch (err) {
+    return fail(err, "Yükleme hazırlanamadı.");
+  }
+}
+
+export async function completeMediaUploadAction(input: { kind: MediaKind; id: string; driveFileId: string }): Promise<MediaResult> {
+  await requireSession();
+  const parsed = z.object({ kind: kindSchema, id: mediaIdSchema, driveFileId: driveIdSchema }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
+  try {
+    return { ok: true, data: await completeMedia(parsed.data.kind, parsed.data.id, parsed.data.driveFileId) };
+  } catch (err) {
+    return fail(err, "Dosya doğrulanamadı.");
+  }
+}
+
+export async function failMediaUploadAction(kind: MediaKind, id: string): Promise<{ ok: boolean }> {
+  await requireSession();
+  const parsed = z.object({ kind: kindSchema, id: mediaIdSchema }).safeParse({ kind, id });
+  if (!parsed.success) return { ok: false };
+  await failMedia(parsed.data.kind, parsed.data.id).catch(() => undefined);
+  return { ok: true };
+}
+
+export async function retryMediaUploadAction(kind: MediaKind, id: string): Promise<MediaResult<{ uploadUrl: string }>> {
+  await requireSession();
+  const parsed = z.object({ kind: kindSchema, id: mediaIdSchema }).safeParse({ kind, id });
+  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
+  const origin = await requestOrigin();
+  if (!origin) return { ok: false, error: "İstek kaynağı belirlenemedi." };
+  try {
+    return { ok: true, data: await retryMedia(parsed.data.kind, parsed.data.id, origin) };
+  } catch (err) {
+    return fail(err, "Yeniden deneme başlatılamadı.");
+  }
+}
+
+export async function deleteMediaAction(kind: MediaKind, id: string): Promise<MediaResult> {
+  await requireSession();
+  const parsed = z.object({ kind: kindSchema, id: mediaIdSchema }).safeParse({ kind, id });
+  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
+  try {
+    return { ok: true, data: await deleteMedia(parsed.data.kind, parsed.data.id) };
+  } catch (err) {
+    return fail(err, "Dosya silinemedi.");
+  }
+}
+
+export async function moveMediaAction(kind: "photo" | "mockup", id: string, dir: "up" | "down"): Promise<MediaResult> {
+  await requireSession();
+  const parsed = z.object({ kind: z.enum(["photo", "mockup"]), id: mediaIdSchema, dir: z.enum(["up", "down"]) }).safeParse({ kind, id, dir });
+  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
+  try {
+    return { ok: true, data: await moveMedia(parsed.data.kind, parsed.data.id, parsed.data.dir) };
+  } catch (err) {
+    return fail(err, "Sıra değiştirilemedi.");
+  }
+}
+
+const mockupPatchSchema = z.object({
+  colorValue: z.string().min(1).max(100).optional(),
+  viewLabel: z.string().min(1).max(40).optional(),
+  printAreas: z.array(printAreaSchema).max(6).optional(),
+});
+
+export async function updateMockupAction(id: string, patch: z.input<typeof mockupPatchSchema>): Promise<MediaResult> {
+  await requireSession();
+  const parsedId = mediaIdSchema.safeParse(id);
+  const parsed = mockupPatchSchema.safeParse(patch);
+  if (!parsedId.success || !parsed.success) return { ok: false, error: parsed.success ? "Geçersiz istek." : issue(parsed.error) };
+  try {
+    return { ok: true, data: await updateMockup(parsedId.data, parsed.data) };
+  } catch (err) {
+    return fail(err, "Mockup kaydedilemedi.");
+  }
+}
+
+export async function setFixedPhotosPositionAction(profileId: string, position: "after" | "before"): Promise<MediaResult> {
+  await requireSession();
+  const parsed = z.object({ profileId: mediaIdSchema, position: z.enum(FIXED_PHOTO_POSITIONS) }).safeParse({ profileId, position });
+  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
+  try {
+    return { ok: true, data: await setFixedPhotosPosition(parsed.data.profileId, parsed.data.position) };
+  } catch (err) {
+    return fail(err, "Ayar kaydedilemedi.");
+  }
+}

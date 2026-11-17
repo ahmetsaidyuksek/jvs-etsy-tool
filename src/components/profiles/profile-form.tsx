@@ -2,35 +2,61 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Info, Plus, Save, Search, Trash2 } from "lucide-react";
+import { Info, Plus, Save, Search, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TagInput } from "@/components/listings/tag-input";
 import { TaxonomyDialog } from "@/components/bulk/taxonomy-picker";
-import { createProfileAction, updateProfileAction } from "@/app/(dashboard)/profiles/actions";
+import { createProfileAction, loadTaxonomyPropertiesAction, updateProfileAction } from "@/app/(dashboard)/profiles/actions";
 import { WHO_MADE_LABELS, whenMadeLabel, type Option, type TaxonomyOption } from "@/lib/etsy/options";
-import { MAX_MATERIALS, WHEN_MADE, WHO_MADE, type WhenMade, type WhoMade } from "@/lib/listing-types";
-import { cleanDesignName } from "@/lib/profiles/build-listing";
-import { sizeEconomics, type EtsyFeeConfig } from "@/lib/profiles/fees";
 import {
-  MAX_COLORS,
-  MAX_SIZES,
-  profileInputSchema,
-  type ProfileDTO,
-  type ProfileInput,
-  type Shade,
-} from "@/lib/profiles/types";
+  DIMENSION_UNITS,
+  MAX_MATERIALS,
+  MAX_STYLES,
+  MAX_STYLE_LENGTH,
+  MAX_TAGS,
+  WEIGHT_UNITS,
+  WHEN_MADE,
+  WHO_MADE,
+  type DimensionUnit,
+  type ListingAttribute,
+  type WeightUnit,
+  type WhenMade,
+  type WhoMade,
+} from "@/lib/listing-types";
+import { DEFAULT_TEXT_CHAR_LIMIT } from "@/lib/personalization";
+import type { EtsyFeeConfig } from "@/lib/profiles/fees";
+import { isOverProductLimit } from "@/lib/profiles/matrix";
+import { computeReadiness, type ReadinessDefaults } from "@/lib/profiles/readiness";
+import { MAX_COLORS, MAX_SIZES, profileInputSchema, type ProfileDTO, type ProfileInput, type Shade } from "@/lib/profiles/types";
 import { cn } from "@/lib/utils";
+import { AttributesEditor, type AttributeLoadState } from "./attributes-editor";
+import {
+  FieldError,
+  MoneyInput,
+  MoveButtons,
+  NONE,
+  OptionSelect,
+  Section,
+  SimpleSelect,
+  centsOf,
+  dollars,
+  moveItem,
+  nextKey,
+  num,
+  splitList,
+} from "./form-parts";
+import { MatrixEditor, ProductCounter, cellId, type CellMap } from "./matrix-editor";
+import { PersonalizationEditor, type PersonalizationState } from "./personalization-editor";
+import { MediaSection } from "./media-section";
+import { ReadinessCard } from "./readiness-card";
+import { EMPTY_MEDIA_STATE, type ProfileMediaState } from "@/lib/profile-media/types";
 
 export type ProfileFormOptions = {
   shippingProfiles: Option[];
@@ -48,7 +74,6 @@ type ColorRow = { key: string; value: string; shade: Shade };
 type Values = {
   name: string;
   isActive: boolean;
-  titleSuffix: string;
   description: string;
   price: string;
   quantity: string;
@@ -57,6 +82,7 @@ type Values = {
   sizes: SizeRow[];
   colorName: string;
   colors: ColorRow[];
+  cells: CellMap;
   taxonomyId: number | null;
   shippingProfileId: string;
   returnPolicyId: string;
@@ -66,35 +92,54 @@ type Values = {
   whoMade: WhoMade;
   whenMade: WhenMade;
   isDigital: boolean;
+  isSupply: boolean;
+  tags: string[];
+  styles: string[];
+  itemWeight: string;
+  itemWeightUnit: WeightUnit | "";
+  itemLength: string;
+  itemWidth: string;
+  itemHeight: string;
+  itemDimensionsUnit: DimensionUnit | "";
+  shouldAutoRenew: boolean;
+  isTaxable: boolean;
+  attributes: ListingAttribute[];
+  personalization: PersonalizationState;
   baseCost: string;
   buyerShipping: string;
 };
 
-let seq = 0;
-const nextKey = () => `r${++seq}`;
-
-function dollars(cents: number | null): string {
-  return cents == null ? "" : (cents / 100).toFixed(2);
+function numStr(n: number | null): string {
+  return n == null ? "" : String(n);
 }
 
 function initialValues(p: ProfileDTO | null): Values {
+  const sizes: SizeRow[] = (p?.sizes ?? []).map((s) => ({
+    key: nextKey(),
+    value: s.value,
+    price: dollars(s.priceCents),
+    cost: dollars(s.costCents),
+  }));
+  const colors: ColorRow[] = (p?.colors ?? []).map((c) => ({ key: nextKey(), value: c.value, shade: c.shade }));
+  const cells: CellMap = {};
+  for (const o of p?.cellOverrides ?? []) {
+    const s = sizes.find((x) => x.value === o.size);
+    const c = colors.find((x) => x.value === o.color);
+    if (s && c) cells[cellId(s.key, c.key)] = { price: dollars(o.priceCents), cost: dollars(o.costCents) };
+  }
+  const pers = p?.personalization;
   return {
     name: p?.name ?? "",
     isActive: p?.isActive ?? true,
-    titleSuffix: p?.titleSuffix ?? "",
     description: p?.description ?? "",
     price: p ? dollars(p.price) : "",
     quantity: String(p?.quantity ?? 999),
     notes: p?.notes ?? "",
     sizeName: p?.sizeName ?? "Size",
-    sizes: (p?.sizes ?? []).map((s) => ({
-      key: nextKey(),
-      value: s.value,
-      price: dollars(s.priceCents),
-      cost: dollars(s.costCents),
-    })),
+    sizes,
     colorName: p?.colorName ?? "Color",
-    colors: (p?.colors ?? []).map((c) => ({ key: nextKey(), value: c.value, shade: c.shade })),
+    colors,
+    cells,
     taxonomyId: p?.taxonomyId ?? null,
     shippingProfileId: p?.shippingProfileId ?? "",
     returnPolicyId: p?.returnPolicyId ?? "",
@@ -104,24 +149,46 @@ function initialValues(p: ProfileDTO | null): Values {
     whoMade: p?.whoMade ?? "i_did",
     whenMade: p?.whenMade ?? "made_to_order",
     isDigital: p?.isDigital ?? false,
+    isSupply: p?.isSupply ?? false,
+    tags: p?.tags ?? [],
+    styles: p?.styles ?? [],
+    itemWeight: numStr(p?.itemWeight ?? null),
+    itemWeightUnit: p?.itemWeightUnit ?? "",
+    itemLength: numStr(p?.itemLength ?? null),
+    itemWidth: numStr(p?.itemWidth ?? null),
+    itemHeight: numStr(p?.itemHeight ?? null),
+    itemDimensionsUnit: p?.itemDimensionsUnit ?? "",
+    shouldAutoRenew: p?.shouldAutoRenew ?? true,
+    isTaxable: p?.isTaxable ?? true,
+    attributes: p?.attributes ?? [],
+    personalization: {
+      enabled: pers?.enabled ?? false,
+      required: pers?.required ?? false,
+      instructions: pers?.instructions ?? "",
+      charLimit: String(pers?.charLimit ?? DEFAULT_TEXT_CHAR_LIMIT),
+      questions: (pers?.questions ?? []).map((q) => ({ ...q, key: nextKey() })),
+    },
     baseCost: dollars(p?.baseCostCents ?? null),
     buyerShipping: dollars(p?.buyerShippingCents ?? null),
   };
 }
 
-/** Bos -> null; gecersiz -> NaN (zod "sayi olmali" der); "12,5" ve "12.5" kabul edilir. */
-function num(s: string): number | null {
-  const t = s.trim().replace(",", ".");
-  if (t === "") return null;
-  return Number(t);
-}
-
 function toInput(v: Values): ProfileInput {
   const qty = num(v.quantity);
+  const sizeOf = new Map(v.sizes.map((s) => [s.key, s.value.trim()]));
+  const colorOf = new Map(v.colors.map((c) => [c.key, c.value.trim()]));
+  const cells: NonNullable<ProfileInput["cells"]> = [];
+  for (const s of v.sizes) {
+    for (const c of v.colors) {
+      const cell = v.cells[cellId(s.key, c.key)];
+      if (!cell || (!cell.price.trim() && !cell.cost.trim())) continue;
+      cells.push({ size: sizeOf.get(s.key) ?? "", color: colorOf.get(c.key) ?? "", price: num(cell.price), cost: num(cell.cost) });
+    }
+  }
+  const unit = <T extends string>(x: T | ""): T | null => (x === "" ? null : x);
   return {
     name: v.name,
     isActive: v.isActive,
-    titleSuffix: v.titleSuffix,
     description: v.description,
     price: num(v.price) as number,
     quantity: qty ?? 999,
@@ -129,6 +196,7 @@ function toInput(v: Values): ProfileInput {
     sizes: v.sizes.map((s) => ({ value: s.value, price: num(s.price), cost: num(s.cost) })),
     colorName: v.colorName,
     colors: v.colors.map((c) => ({ value: c.value, shade: c.shade })),
+    cells,
     taxonomyId: v.taxonomyId,
     shippingProfileId: v.shippingProfileId.trim() || null,
     returnPolicyId: v.returnPolicyId.trim() || null,
@@ -138,134 +206,41 @@ function toInput(v: Values): ProfileInput {
     whoMade: v.whoMade,
     whenMade: v.whenMade,
     isDigital: v.isDigital,
+    isSupply: v.isSupply,
+    tags: v.tags,
+    styles: v.styles,
+    itemWeight: num(v.itemWeight),
+    itemWeightUnit: unit(v.itemWeightUnit),
+    itemLength: num(v.itemLength),
+    itemWidth: num(v.itemWidth),
+    itemHeight: num(v.itemHeight),
+    itemDimensionsUnit: unit(v.itemDimensionsUnit),
+    shouldAutoRenew: v.shouldAutoRenew,
+    isTaxable: v.isTaxable,
+    attributes: v.attributes,
+    personalization: {
+      enabled: v.personalization.enabled,
+      required: v.personalization.required,
+      instructions: v.personalization.instructions,
+      charLimit: num(v.personalization.charLimit) as number,
+      questions: v.personalization.questions.map((q) => ({
+        type: q.type,
+        text: q.text,
+        instructions: q.instructions,
+        required: q.required,
+        maxChars: q.maxChars,
+        maxFiles: q.maxFiles,
+        options: q.options,
+      })),
+    },
     baseCost: num(v.baseCost),
     buyerShipping: num(v.buyerShipping),
     notes: v.notes.trim() || null,
   };
 }
 
-function splitList(text: string): string[] {
-  return text
-    .split(/[,;\n]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
-function usd(cents: number): string {
-  return `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
-}
-
-// --- Kucuk bilesenler ----------------------------------------------------------
-
-const NONE = "__none__";
-
-function OptionSelect({
-  id,
-  value,
-  onChange,
-  items,
-  placeholder,
-}: {
-  id: string;
-  value: string;
-  onChange: (v: string) => void;
-  items: Option[];
-  placeholder: string;
-}) {
-  const all = useMemo(() => [{ value: NONE, label: "Varsayılanı kullan" }, ...items], [items]);
-  // Kayitli deger listede yoksa (ornegin baska bir magaza) yine de gorunsun
-  const known = value === "" || items.some((i) => i.value === value);
-  const shown = known ? all : [...all, { value, label: `#${value}` }];
-  return (
-    <Select value={value === "" ? NONE : value} onValueChange={(v) => onChange(v == null || v === NONE ? "" : String(v))} items={shown}>
-      <SelectTrigger id={id} className="w-full">
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false}>
-        {shown.map((o) => (
-          <SelectItem key={o.value} value={o.value}>
-            {o.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-function FieldError({ message }: { message?: string }) {
-  return message ? <p className="text-xs text-destructive">{message}</p> : null;
-}
-
-function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>
-      <CardContent className="space-y-5">{children}</CardContent>
-    </Card>
-  );
-}
-
-function MoneyInput({
-  id,
-  value,
-  onChange,
-  placeholder = "0.00",
-  invalid,
-  label,
-}: {
-  id?: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  invalid?: boolean;
-  label?: string;
-}) {
-  return (
-    <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-sm text-muted-foreground">$</span>
-      <Input
-        id={id}
-        aria-label={label}
-        inputMode="decimal"
-        className="pl-6"
-        placeholder={placeholder}
-        value={value}
-        aria-invalid={invalid ? true : undefined}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </div>
-  );
-}
-
-function MoveButtons({ index, count, onMove }: { index: number; count: number; onMove: (from: number, to: number) => void }) {
-  return (
-    <>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Yukarı taşı" disabled={index === 0} onClick={() => onMove(index, index - 1)}>
-        <ArrowUp />
-      </Button>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Aşağı taşı" disabled={index === count - 1} onClick={() => onMove(index, index + 1)}>
-        <ArrowDown />
-      </Button>
-    </>
-  );
-}
-
-function moveItem<T>(list: T[], from: number, to: number): T[] {
-  if (to < 0 || to >= list.length) return list;
-  const next = [...list];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item);
-  return next;
-}
-
-function marginClass(pct: number): string {
-  if (pct < 15) return "text-destructive";
-  if (pct < 30) return "text-amber-600 dark:text-amber-400";
-  return "text-emerald-600 dark:text-emerald-400";
-}
+const WEIGHT_ITEMS: Option[] = [{ value: NONE, label: "Seçilmedi" }, ...WEIGHT_UNITS.map((u) => ({ value: u, label: u }))];
+const DIM_ITEMS: Option[] = [{ value: NONE, label: "Seçilmedi" }, ...DIMENSION_UNITS.map((u) => ({ value: u, label: u }))];
 
 // --- Form ------------------------------------------------------------------------
 
@@ -273,10 +248,18 @@ export function ProfileForm({
   profile,
   options,
   feeConfig,
+  defaults,
+  media: initialMedia = null,
+  driveConnected = false,
 }: {
   profile: ProfileDTO | null;
+  /** Profil medyasi (kayitli profil icin); yeni profilde null */
+  media?: ProfileMediaState | null;
+  driveConnected?: boolean;
   options: ProfileFormOptions;
   feeConfig: Required<EtsyFeeConfig>;
+  /** Ayarlar'daki varsayilanlar (hazirlik listesinde bos alanlarin yerine gecer) */
+  defaults: ReadinessDefaults;
 }) {
   const router = useRouter();
   const [values, setValues] = useState<Values>(() => initialValues(profile));
@@ -287,6 +270,8 @@ export function ProfileForm({
   const [sizeQuick, setSizeQuick] = useState("");
   const [lightQuick, setLightQuick] = useState("");
   const [darkQuick, setDarkQuick] = useState("");
+  const [attrState, setAttrState] = useState<AttributeLoadState>({ status: "idle" });
+  const [media, setMedia] = useState<ProfileMediaState>(initialMedia ?? EMPTY_MEDIA_STATE);
 
   function set<K extends keyof Values>(key: K, value: Values[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -295,11 +280,27 @@ export function ProfileForm({
   const connected = options.error === null;
   const lightCount = values.colors.filter((c) => c.shade === "light").length;
   const darkCount = values.colors.length - lightCount;
+  const namedSizes = values.sizes.filter((s) => s.value.trim()).length;
+  const namedColors = values.colors.filter((c) => c.value.trim()).length;
+  const overLimit = isOverProductLimit(namedSizes, namedColors);
 
   const taxonomyPath =
     values.taxonomyId == null
       ? null
       : (options.taxonomy.find((t) => t.id === values.taxonomyId)?.path ?? `#${values.taxonomyId}`);
+  const effectiveTaxonomyId = values.taxonomyId ?? defaults.taxonomyId;
+  const effectiveTaxonomyLabel =
+    effectiveTaxonomyId == null
+      ? null
+      : (options.taxonomy.find((t) => t.id === effectiveTaxonomyId)?.path ?? `#${effectiveTaxonomyId}`);
+
+  // --- Kategori ozellikleri (Etsy'den okunur)
+  async function loadAttributes(taxonomyId: number | null) {
+    if (taxonomyId == null || !connected) return;
+    setAttrState({ status: "loading" });
+    const res = await loadTaxonomyPropertiesAction(taxonomyId);
+    setAttrState(res.ok ? { status: "ok", properties: res.properties } : { status: "error", message: res.error });
+  }
 
   // --- Bedenler
   function addSizes() {
@@ -316,6 +317,13 @@ export function ProfileForm({
   }
   function updateSize(key: string, patch: Partial<SizeRow>) {
     set("sizes", values.sizes.map((s) => (s.key === key ? { ...s, ...patch } : s)));
+  }
+  function removeSize(key: string) {
+    setValues((prev) => ({
+      ...prev,
+      sizes: prev.sizes.filter((s) => s.key !== key),
+      cells: Object.fromEntries(Object.entries(prev.cells).filter(([id]) => !id.startsWith(`${key}|`))),
+    }));
   }
 
   // --- Renkler
@@ -335,6 +343,13 @@ export function ProfileForm({
   function updateColor(key: string, patch: Partial<ColorRow>) {
     set("colors", values.colors.map((c) => (c.key === key ? { ...c, ...patch } : c)));
   }
+  function removeColor(key: string) {
+    setValues((prev) => ({
+      ...prev,
+      colors: prev.colors.filter((c) => c.key !== key),
+      cells: Object.fromEntries(Object.entries(prev.cells).filter(([id]) => !id.endsWith(`|${key}`))),
+    }));
+  }
 
   function togglePartner(id: string, checked: boolean) {
     set(
@@ -343,28 +358,54 @@ export function ProfileForm({
     );
   }
 
-  // --- Kar tablosu (canli)
-  const economics = useMemo(() => {
-    const basePrice = num(values.price);
-    const baseCost = num(values.baseCost);
-    const ship = num(values.buyerShipping);
-    const cents = (n: number | null) => (n == null || Number.isNaN(n) ? null : Math.round(n * 100));
-    const priceCents = cents(basePrice);
-    if (priceCents == null || priceCents <= 0) return null;
-    return sizeEconomics(
+  // --- Etsy'ye hazirlik (canli)
+  const readiness = useMemo(() => {
+    const baseP = centsOf(values.price);
+    const prices: number[] = [];
+    const sizes = values.sizes.filter((s) => s.value.trim());
+    const colors = values.colors.filter((c) => c.value.trim());
+    const rows = sizes.length > 0 ? sizes : [null];
+    const cols = colors.length > 0 ? colors : [null];
+    for (const s of rows) {
+      for (const c of cols) {
+        const cell = s && c ? values.cells[cellId(s.key, c.key)] : undefined;
+        prices.push(centsOf(cell?.price ?? "") ?? (s ? centsOf(s.price) : null) ?? baseP ?? 0);
+      }
+    }
+    const missing =
+      attrState.status === "ok"
+        ? attrState.properties
+            .filter((p) => p.required && !values.attributes.some((a) => a.propertyId === p.propertyId))
+            .map((p) => p.name)
+        : null;
+    return computeReadiness(
       {
-        price: priceCents,
-        baseCostCents: cents(baseCost),
-        buyerShippingCents: cents(ship),
-        sizes: values.sizes
-          .filter((s) => s.value.trim())
-          .map((s) => ({ value: s.value.trim(), priceCents: cents(num(s.price)), costCents: cents(num(s.cost)) })),
+        description: values.description,
+        basePriceCents: baseP,
+        taxonomyId: values.taxonomyId,
+        shippingProfileId: values.shippingProfileId,
+        returnPolicyId: values.returnPolicyId,
+        readinessStateId: values.readinessStateId,
+        isDigital: values.isDigital,
+        sizeCount: sizes.length,
+        colorCount: colors.length,
+        cellPricesCents: prices,
+        personalization: toInput(values).personalization ?? {},
+        tagCount: values.tags.length,
+        missingRequiredAttributes: missing,
+        media: profile
+          ? {
+              colors: colors.map((c) => c.value.trim()),
+              mockups: media.mockups.filter((m) => m.status === "uploaded").map((m) => ({ colorValue: m.colorValue, printAreaCount: m.printAreas.length })),
+              photoCount: media.photos.filter((p) => p.status === "uploaded").length,
+              hasVideo: media.video?.status === "uploaded",
+              videoDurationSec: media.video?.status === "uploaded" ? media.video.durationSec : null,
+            }
+          : undefined,
       },
-      feeConfig,
+      defaults,
     );
-  }, [values.price, values.baseCost, values.buyerShipping, values.sizes, feeConfig]);
-
-  const preview = `${cleanDesignName("spooky-cat_final.png")} ${values.titleSuffix.trim() || "…"}`;
+  }, [values, defaults, attrState, media, profile]);
 
   function submit() {
     const parsed = profileInputSchema.safeParse(toInput(values));
@@ -417,36 +458,32 @@ export function ProfileForm({
         </div>
       )}
 
-      <Section title="Genel">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="name">Profil adı</Label>
-            <Input
-              id="name"
-              value={values.name}
-              maxLength={80}
-              placeholder="Örn. Comfort Colors Tişört"
-              aria-invalid={errors.name ? true : undefined}
-              onChange={(e) => set("name", e.target.value)}
-            />
-            <FieldError message={errors.name} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="titleSuffix">Başlık eki</Label>
-            <Input
-              id="titleSuffix"
-              value={values.titleSuffix}
-              maxLength={100}
-              placeholder="Örn. Comfort Colors T-Shirt"
-              aria-invalid={errors.titleSuffix ? true : undefined}
-              onChange={(e) => set("titleSuffix", e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              Başlık önizleme: <span className="font-medium text-foreground">{preview}</span>
-            </p>
-            <FieldError message={errors.titleSuffix} />
-          </div>
+      <ReadinessCard items={readiness} />
+
+      <Section
+        title="Genel"
+        description="Profil, yeniden kullanılabilir bir taslak ilan şablonudur. Profil adı yalnızca sizin içindir; oluşturulan ilanlarda (başlık, açıklama, etiket) geçmez."
+      >
+        <div className="space-y-1.5 md:max-w-md">
+          <Label htmlFor="name">Profil adı</Label>
+          <Input
+            id="name"
+            value={values.name}
+            maxLength={80}
+            placeholder="Örn. Comfort Colors Tişört"
+            aria-invalid={errors.name ? true : undefined}
+            onChange={(e) => set("name", e.target.value)}
+          />
+          <FieldError message={errors.name} />
         </div>
+
+        <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
+          <Info className="mt-0.5 size-4 shrink-0" />
+          <span>
+            Taslak ilanın başlığı SKU kodudur (örn. <code>CHR-0001</code>); yapay zekâ başlıkları gelene kadar Toplu
+            Düzenle&apos;den değiştirilir.
+          </span>
+        </p>
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
@@ -464,7 +501,7 @@ export function ProfileForm({
             placeholder="Ürün açıklaması (İngilizce)"
           />
           <p className="text-xs text-muted-foreground">
-            <code>{"{design}"}</code> yer tutucusu tasarım adıyla değişir.
+            <code>{"{design}"}</code> yer tutucusu SKU koduyla değişir.
           </p>
           <FieldError message={errors.description} />
         </div>
@@ -507,7 +544,11 @@ export function ProfileForm({
         </div>
       </Section>
 
-      <Section title="Bedenler" description="İlanda beden varyasyonu olarak görünür. Fiyat ve maliyet boşsa baz değerler kullanılır.">
+      <Section
+        id="bedenler"
+        title="Bedenler"
+        description="İlanda beden varyasyonu olarak görünür (Etsy en fazla 2 varyasyon özelliğine izin verir: Beden ve Renk). Fiyat ve maliyet boşsa baz değerler kullanılır."
+      >
         <div className="space-y-1.5 md:max-w-xs">
           <Label htmlFor="sizeName">Varyasyon adı</Label>
           <Input id="sizeName" value={values.sizeName} maxLength={40} onChange={(e) => set("sizeName", e.target.value)} />
@@ -556,7 +597,7 @@ export function ProfileForm({
                 <MoneyInput label="Beden maliyeti" value={s.cost} onChange={(v) => updateSize(s.key, { cost: v })} placeholder="baz" invalid={Boolean(errors[`sizes.${i}.cost`])} />
                 <div className="col-span-2 flex justify-end sm:col-span-1">
                   <MoveButtons index={i} count={values.sizes.length} onMove={(a, b) => set("sizes", moveItem(values.sizes, a, b))} />
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Bedeni kaldır" onClick={() => set("sizes", values.sizes.filter((x) => x.key !== s.key))}>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Bedeni kaldır" onClick={() => removeSize(s.key)}>
                     <Trash2 />
                   </Button>
                 </div>
@@ -570,7 +611,7 @@ export function ProfileForm({
         <FieldError message={errors.sizes} />
       </Section>
 
-      <Section title="Renkler" description="İlanda renk varyasyonu olarak görünür.">
+      <Section id="renkler" title="Renkler" description="İlanda renk varyasyonu olarak görünür.">
         <div className="space-y-1.5 md:max-w-xs">
           <Label htmlFor="colorName">Varyasyon adı</Label>
           <Input id="colorName" value={values.colorName} maxLength={40} onChange={(e) => set("colorName", e.target.value)} />
@@ -657,7 +698,7 @@ export function ProfileForm({
                 </div>
                 <div className="flex">
                   <MoveButtons index={i} count={values.colors.length} onMove={(a, b) => set("colors", moveItem(values.colors, a, b))} />
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Rengi kaldır" onClick={() => set("colors", values.colors.filter((x) => x.key !== c.key))}>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Rengi kaldır" onClick={() => removeColor(c.key)}>
                     <Trash2 />
                   </Button>
                 </div>
@@ -668,10 +709,58 @@ export function ProfileForm({
         <p className="text-xs text-muted-foreground tabular-nums">
           {lightCount} açık / {darkCount} koyu · toplam {values.colors.length}/{MAX_COLORS} renk
         </p>
+        <ProductCounter sizeCount={namedSizes} colorCount={namedColors} />
         <FieldError message={errors.colors} />
       </Section>
 
-      <Section title="Etsy Ayarları" description="Boş bırakılırsa Ayarlar'daki varsayılan kullanılır.">
+      <Section
+        id="fiyat"
+        title="Fiyat ve Maliyet (Beden × Renk)"
+        description="Her beden × renk kombinasyonu için satış fiyatı ve üretim maliyeti. Hücre boşsa beden değeri, o da boşsa baz değer kullanılır. Etsy ücretleri düşüldükten sonra net kâr ve marj gösterilir."
+      >
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="baseCost">Baz üretim maliyeti ($)</Label>
+            <MoneyInput id="baseCost" value={values.baseCost} onChange={(v) => set("baseCost", v)} invalid={Boolean(errors.baseCost)} />
+            <p className="text-xs text-muted-foreground">Kendi maliyeti olmayan bedenler/hücreler için.</p>
+            <FieldError message={errors.baseCost} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="buyerShipping">Alıcının ödediği kargo ($)</Label>
+            <MoneyInput id="buyerShipping" value={values.buyerShipping} onChange={(v) => set("buyerShipping", v)} invalid={Boolean(errors.buyerShipping)} />
+            <p className="text-xs text-muted-foreground">Yalnızca ücret/kâr hesabında kullanılır.</p>
+            <FieldError message={errors.buyerShipping} />
+          </div>
+        </div>
+        <MatrixEditor
+          sizes={values.sizes}
+          colors={values.colors}
+          cells={values.cells}
+          onCells={(next) => set("cells", next)}
+          basePrice={values.price}
+          baseCost={values.baseCost}
+          buyerShipping={values.buyerShipping}
+          feeConfig={feeConfig}
+          sizeName={values.sizeName}
+          colorName={values.colorName}
+        />
+        <FieldError message={errors.cells} />
+      </Section>
+
+      <Section
+        id="kisisellestirme"
+        title="Kişiselleştirme"
+        description="Alıcının sipariş verirken doldurduğu alanlar. Etsy'ye soru listesi olarak gönderilir."
+      >
+        <PersonalizationEditor
+          value={values.personalization}
+          onChange={(next) => set("personalization", next)}
+          newKey={nextKey}
+          error={errors.personalization}
+        />
+      </Section>
+
+      <Section id="etsy" title="Etsy Ayarları" description="Boş bırakılırsa Ayarlar'daki varsayılan kullanılır.">
         {!connected && (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
             Etsy&apos;ye bağlı değil veya seçenekler alınamadı ({options.error}). Kimlikleri elle girebilirsiniz; değerler
@@ -701,6 +790,7 @@ export function ProfileForm({
                 onPick={(id) => {
                   set("taxonomyId", id);
                   setTaxOpen(false);
+                  void loadAttributes(id);
                 }}
               />
             </>
@@ -747,44 +837,33 @@ export function ProfileForm({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="whomade">Kim yaptı?</Label>
-            <Select value={values.whoMade} onValueChange={(v) => v && set("whoMade", v as WhoMade)} items={WHO_MADE.map((v) => ({ value: v, label: WHO_MADE_LABELS[v] }))}>
-              <SelectTrigger id="whomade" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                {WHO_MADE.map((v) => (
-                  <SelectItem key={v} value={v}>
-                    {WHO_MADE_LABELS[v]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SimpleSelect id="whomade" value={values.whoMade} onChange={(v) => set("whoMade", v as WhoMade)} items={WHO_MADE.map((v) => ({ value: v, label: WHO_MADE_LABELS[v] }))} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="whenmade">Ne zaman yapıldı?</Label>
-            <Select value={values.whenMade} onValueChange={(v) => v && set("whenMade", v as WhenMade)} items={WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabel(v) }))}>
-              <SelectTrigger id="whenmade" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                {WHEN_MADE.map((v) => (
-                  <SelectItem key={v} value={v}>
-                    {whenMadeLabel(v)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SimpleSelect id="whenmade" value={values.whenMade} onChange={(v) => set("whenMade", v as WhenMade)} items={WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabel(v) }))} />
           </div>
-          <div className="flex items-end pb-1">
-            <label className="flex items-center gap-2 text-sm">
-              <Switch checked={values.isDigital} onCheckedChange={(c) => set("isDigital", c)} />
-              Dijital ürün
-            </label>
+          <div className="space-y-1.5">
+            <Label htmlFor="type">Ürün tipi</Label>
+            <SimpleSelect
+              id="type"
+              value={values.isDigital ? "download" : "physical"}
+              onChange={(v) => set("isDigital", v === "download")}
+              items={[
+                { value: "physical", label: "Fiziksel ürün" },
+                { value: "download", label: "Dijital indirme" },
+              ]}
+            />
           </div>
         </div>
 
+        <label className="flex items-center gap-2 text-sm">
+          <Switch checked={values.isSupply} onCheckedChange={(c) => set("isSupply", c)} />
+          Malzeme/ekipman (supply) olarak etiketle
+        </label>
+
         <div className="space-y-2">
-          <Label>Üretim ortakları</Label>
+          <Label>Üretim ortakları (Etsy&apos;ye kayıtlı)</Label>
           {connected && options.productionPartners.length > 0 ? (
             <div className="flex flex-wrap gap-x-6 gap-y-2">
               {options.productionPartners.map((p) => (
@@ -803,6 +882,52 @@ export function ProfileForm({
             />
           )}
         </div>
+      </Section>
+
+      <Section
+        id="ozellikler"
+        title="Kategori özellikleri"
+        description="Seçili kategorinin Etsy özellikleri (örn. Occasion, Holiday). Beden ve Renk burada değil, varyasyon olarak yönetilir."
+      >
+        <AttributesEditor
+          taxonomyLabel={effectiveTaxonomyLabel}
+          state={attrState}
+          value={values.attributes}
+          onChange={(next) => set("attributes", next)}
+          onReload={() => void loadAttributes(effectiveTaxonomyId)}
+          canLoad={connected && effectiveTaxonomyId != null}
+        />
+        <FieldError message={errors.attributes} />
+      </Section>
+
+      <Section id="ek-alanlar" title="Etiketler ve ek alanlar" description="Taslak ilanlara kopyalanan varsayılanlar.">
+        <div className="space-y-1.5">
+          <Label htmlFor="tags">Varsayılan etiketler</Label>
+          <TagInput
+            id="tags"
+            value={values.tags}
+            onChange={(next) => set("tags", next)}
+            max={MAX_TAGS}
+            noun="etiket"
+            placeholder="Örn. funny shirt"
+            error={errors.tags}
+          />
+          <p className="text-xs text-muted-foreground">Sonradan yapay zekâ etiketleriyle birleştirilir (en fazla {MAX_TAGS}).</p>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="styles">Stiller</Label>
+          <TagInput
+            id="styles"
+            value={values.styles}
+            onChange={(next) => set("styles", next)}
+            max={MAX_STYLES}
+            maxLength={MAX_STYLE_LENGTH}
+            noun="stil"
+            placeholder="Örn. Casual"
+            error={errors.styles}
+          />
+        </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="materials">Malzemeler</Label>
@@ -817,85 +942,68 @@ export function ProfileForm({
             error={errors.materials}
           />
         </div>
-      </Section>
 
-      <Section title="Maliyet ve Kâr" description="Etsy ücretleri düşüldükten sonra beden başına net kâr.">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="baseCost">Baz üretim maliyeti ($)</Label>
-            <MoneyInput id="baseCost" value={values.baseCost} onChange={(v) => set("baseCost", v)} invalid={Boolean(errors.baseCost)} />
-            <p className="text-xs text-muted-foreground">Kendi maliyeti olmayan bedenler için.</p>
-            <FieldError message={errors.baseCost} />
+            <Label htmlFor="itemWeight">Ürün ağırlığı</Label>
+            <div className="flex gap-2">
+              <Input id="itemWeight" inputMode="decimal" value={values.itemWeight} onChange={(e) => set("itemWeight", e.target.value)} aria-invalid={errors.itemWeight ? true : undefined} />
+              <SimpleSelect
+                className="w-28"
+                value={values.itemWeightUnit === "" ? NONE : values.itemWeightUnit}
+                onChange={(v) => set("itemWeightUnit", v === NONE ? "" : (v as WeightUnit))}
+                items={WEIGHT_ITEMS}
+              />
+            </div>
+            <FieldError message={errors.itemWeight ?? errors.itemWeightUnit} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="buyerShipping">Alıcının ödediği kargo ($)</Label>
-            <MoneyInput id="buyerShipping" value={values.buyerShipping} onChange={(v) => set("buyerShipping", v)} invalid={Boolean(errors.buyerShipping)} />
-            <p className="text-xs text-muted-foreground">Yalnızca ücret hesabında kullanılır.</p>
-            <FieldError message={errors.buyerShipping} />
+            <Label>Boyutlar (uzunluk × genişlik × yükseklik)</Label>
+            <div className="flex gap-2">
+              <Input aria-label="Uzunluk" inputMode="decimal" placeholder="U" value={values.itemLength} onChange={(e) => set("itemLength", e.target.value)} />
+              <Input aria-label="Genişlik" inputMode="decimal" placeholder="G" value={values.itemWidth} onChange={(e) => set("itemWidth", e.target.value)} />
+              <Input aria-label="Yükseklik" inputMode="decimal" placeholder="Y" value={values.itemHeight} onChange={(e) => set("itemHeight", e.target.value)} />
+              <SimpleSelect
+                className="w-28"
+                value={values.itemDimensionsUnit === "" ? NONE : values.itemDimensionsUnit}
+                onChange={(v) => set("itemDimensionsUnit", v === NONE ? "" : (v as DimensionUnit))}
+                items={DIM_ITEMS}
+              />
+            </div>
+            <FieldError message={errors.itemLength ?? errors.itemDimensionsUnit} />
           </div>
         </div>
 
-        {economics ? (
-          <div className="overflow-x-auto rounded-xl border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{values.sizeName.trim() || "Beden"}</TableHead>
-                  <TableHead className="text-right">Satış fiyatı</TableHead>
-                  <TableHead className="text-right">Maliyet</TableHead>
-                  <TableHead className="text-right">Etsy kesintisi</TableHead>
-                  <TableHead className="text-right">Net kâr</TableHead>
-                  <TableHead className="text-right">Marj</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {economics.map((r) => (
-                  <TableRow key={r.label}>
-                    <TableCell className="font-medium">{r.label}</TableCell>
-                    <TableCell className="text-right tabular-nums">{usd(r.priceCents)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{r.costCents == null ? "—" : usd(r.costCents)}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {r.result ? (
-                        <Tooltip>
-                          <TooltipTrigger render={<span className="cursor-help underline decoration-dotted underline-offset-4" />}>
-                            {usd(r.result.feesCents)}
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <div className="space-y-0.5 tabular-nums">
-                              <div>Listeleme: {usd(r.result.fees.listingCents)}</div>
-                              <div>İşlem: {usd(r.result.fees.transactionCents)}</div>
-                              <div>Ödeme işleme: {usd(r.result.fees.paymentCents)}</div>
-                              {r.result.fees.offsiteCents > 0 && <div>Offsite Ads: {usd(r.result.fees.offsiteCents)}</div>}
-                            </div>
-                          </TooltipContent>
-                        </Tooltip>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{r.result ? usd(r.result.profitCents) : "—"}</TableCell>
-                    <TableCell className={cn("text-right font-medium tabular-nums", r.result && marginClass(r.result.marginPct))}>
-                      {r.result ? `${r.result.marginPct.toFixed(1)}%` : "—"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">Kâr tablosu için geçerli bir baz fiyat girin.</p>
-        )}
-        <p className="text-xs text-muted-foreground">
-          Ücret oranları Ayarlar &gt; Etsy Ücretleri&apos;nden değiştirilebilir. Maliyet girilmeyen bedenlerde kâr
-          gösterilmez.
-        </p>
+        <div className="flex flex-wrap gap-x-8 gap-y-3">
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={values.shouldAutoRenew} onCheckedChange={(c) => set("shouldAutoRenew", c)} />
+            Otomatik yenile (süre dolunca 4 ay uzatır)
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <Switch checked={values.isTaxable} onCheckedChange={(c) => set("isTaxable", c)} />
+            Vergiye tabi (mağaza vergi oranları uygulanır)
+          </label>
+        </div>
       </Section>
 
-      <div className="sticky bottom-0 z-10 -mx-4 flex items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
+      <MediaSection
+        profileId={profile?.id ?? null}
+        state={media}
+        onChange={setMedia}
+        colors={values.colors.filter((c) => c.value.trim()).map((c) => ({ value: c.value.trim(), shade: c.shade }))}
+        driveConnected={driveConnected}
+      />
+
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
+        {overLimit && (
+          <p className="mr-auto text-sm text-destructive" role="alert">
+            Beden × renk sayısı 400&apos;ü aşıyor; kaydedilemez.
+          </p>
+        )}
         <Link href="/profiles" className={buttonVariants({ variant: "outline" })}>
           Vazgeç
         </Link>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || overLimit}>
           <Save /> {pending ? "Kaydediliyor..." : "Kaydet"}
         </Button>
       </div>

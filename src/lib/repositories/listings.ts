@@ -1,6 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import { prisma } from "@/lib/db";
+import { parseListingQuestions } from "@/lib/personalization";
 import type { Listing, Prisma } from "@/generated/prisma/client";
 import {
   DEFAULT_CURRENCY,
@@ -11,15 +12,19 @@ import {
   listingImageInputSchema,
   listingInputSchema,
   listingVariationInputSchema,
+  parseAttributes,
   parseJsonArray,
+  parsePriceMatrix,
   toCents,
   type ListingDTO,
   type ListingImageDTO,
   type ListingInput,
   type ListingListItemDTO,
   type ListingState,
+  type DimensionUnit,
   type ListingVariationDTO,
   type SyncStatus,
+  type WeightUnit,
   type WhenMade,
   type WhoMade,
 } from "@/lib/listing-types";
@@ -64,6 +69,18 @@ function toBaseDTO(row: Listing): Omit<ListingDTO, "images" | "variations"> {
     shippingProfileId: row.shippingProfileId,
     returnPolicyId: row.returnPolicyId,
     readinessStateId: row.readinessStateId,
+    personalization: parseListingQuestions(row.personalization),
+    styles: parseJsonArray(row.styles),
+    itemWeight: row.itemWeight,
+    itemLength: row.itemLength,
+    itemWidth: row.itemWidth,
+    itemHeight: row.itemHeight,
+    itemWeightUnit: row.itemWeightUnit as WeightUnit | null,
+    itemDimensionsUnit: row.itemDimensionsUnit as DimensionUnit | null,
+    shouldAutoRenew: row.shouldAutoRenew,
+    isTaxable: row.isTaxable,
+    attributes: parseAttributes(row.attributes),
+    priceMatrix: parsePriceMatrix(row.priceMatrix),
     profileId: row.profileId,
     sectionId: row.sectionId,
     skuId: row.skuId,
@@ -151,6 +168,18 @@ function buildScalarUpdate(input: Partial<ParsedListingInput>): Prisma.ListingUn
   if (input.shippingProfileId !== undefined) data.shippingProfileId = input.shippingProfileId;
   if (input.returnPolicyId !== undefined) data.returnPolicyId = input.returnPolicyId;
   if (input.readinessStateId !== undefined) data.readinessStateId = input.readinessStateId;
+  if (input.personalization !== undefined) data.personalization = JSON.stringify(input.personalization);
+  if (input.styles !== undefined) data.styles = JSON.stringify(input.styles);
+  if (input.itemWeight !== undefined) data.itemWeight = input.itemWeight;
+  if (input.itemLength !== undefined) data.itemLength = input.itemLength;
+  if (input.itemWidth !== undefined) data.itemWidth = input.itemWidth;
+  if (input.itemHeight !== undefined) data.itemHeight = input.itemHeight;
+  if (input.itemWeightUnit !== undefined) data.itemWeightUnit = input.itemWeightUnit;
+  if (input.itemDimensionsUnit !== undefined) data.itemDimensionsUnit = input.itemDimensionsUnit;
+  if (input.shouldAutoRenew !== undefined) data.shouldAutoRenew = input.shouldAutoRenew;
+  if (input.isTaxable !== undefined) data.isTaxable = input.isTaxable;
+  if (input.attributes !== undefined) data.attributes = JSON.stringify(input.attributes);
+  if (input.priceMatrix !== undefined) data.priceMatrix = JSON.stringify(input.priceMatrix);
   if (input.profileId !== undefined) data.profileId = input.profileId;
   if (input.sectionId !== undefined) data.sectionId = input.sectionId;
   if (input.skuId !== undefined) data.skuId = input.skuId;
@@ -231,6 +260,18 @@ export async function createListing(input: ListingInput): Promise<ListingDTO> {
       shippingProfileId: parsed.shippingProfileId ?? null,
       returnPolicyId: parsed.returnPolicyId ?? null,
       readinessStateId: parsed.readinessStateId ?? null,
+      personalization: JSON.stringify(parsed.personalization ?? []),
+      styles: JSON.stringify(parsed.styles ?? []),
+      itemWeight: parsed.itemWeight ?? null,
+      itemLength: parsed.itemLength ?? null,
+      itemWidth: parsed.itemWidth ?? null,
+      itemHeight: parsed.itemHeight ?? null,
+      itemWeightUnit: parsed.itemWeightUnit ?? null,
+      itemDimensionsUnit: parsed.itemDimensionsUnit ?? null,
+      shouldAutoRenew: parsed.shouldAutoRenew ?? null,
+      isTaxable: parsed.isTaxable ?? null,
+      attributes: JSON.stringify(parsed.attributes ?? []),
+      priceMatrix: JSON.stringify(parsed.priceMatrix ?? []),
       profileId: parsed.profileId ?? null,
       sectionId: parsed.sectionId ?? null,
       skuId: parsed.skuId ?? null,
@@ -276,6 +317,27 @@ export async function updateListing(id: string, input: Partial<ListingInput>): P
     if (parsed.variations !== undefined) {
       await tx.listingVariation.deleteMany({ where: { listingId: id } });
       data.variations = { create: buildVariationRows(parsed.variations) };
+      if (parsed.priceMatrix === undefined) {
+        // Toplu duzenleme/formdan gelen varyasyon degisince beden x renk fiyatlari silinmez;
+        // yalnizca artik var olmayan degerlere ait satirlar ayiklanir.
+        const stored = await tx.listing.findUnique({ where: { id }, select: { priceMatrix: true } });
+        const matrix = parsePriceMatrix(stored?.priceMatrix);
+        if (matrix.length > 0) {
+          const groups: Set<string>[] = [];
+          const order: string[] = [];
+          for (const v of parsed.variations) {
+            let idx = order.indexOf(v.propertyName);
+            if (idx < 0) {
+              order.push(v.propertyName);
+              groups.push(new Set());
+              idx = order.length - 1;
+            }
+            groups[idx].add(v.value);
+          }
+          const kept = matrix.filter((m) => m.keys.length === groups.length && m.keys.every((k, i) => groups[i].has(k)));
+          if (kept.length !== matrix.length) data.priceMatrix = JSON.stringify(kept);
+        }
+      }
     }
 
     await tx.listing.update({ where: { id }, data });
@@ -326,6 +388,18 @@ export async function duplicateListing(id: string): Promise<ListingDTO | null> {
       shippingProfileId: src.shippingProfileId,
       returnPolicyId: src.returnPolicyId,
       readinessStateId: src.readinessStateId,
+      personalization: src.personalization,
+      styles: src.styles,
+      itemWeight: src.itemWeight,
+      itemLength: src.itemLength,
+      itemWidth: src.itemWidth,
+      itemHeight: src.itemHeight,
+      itemWeightUnit: src.itemWeightUnit,
+      itemDimensionsUnit: src.itemDimensionsUnit,
+      shouldAutoRenew: src.shouldAutoRenew,
+      isTaxable: src.isTaxable,
+      attributes: src.attributes,
+      priceMatrix: src.priceMatrix,
       // profileId/skuId kopyalanmaz: (skuId, profileId) cifti benzersizdir
       sectionId: src.sectionId,
       state: DEFAULT_LISTING_STATE,

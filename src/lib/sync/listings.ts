@@ -10,7 +10,8 @@ import type {
   EtsyShopListing,
   UpdateInventoryInput,
 } from "@/lib/etsy/types";
-import { fromCents, type ListingDTO, type ListingVariationDTO } from "@/lib/listing-types";
+import { fromCents, priceMatrixKey, type ListingDTO, type ListingVariationDTO } from "@/lib/listing-types";
+import { toEtsyQuestions, toLegacyPersonalization } from "@/lib/personalization";
 import { getListing } from "@/lib/repositories/listings";
 import { getListingDefaults } from "@/lib/settings";
 import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
@@ -125,7 +126,10 @@ async function downloadImage(rawUrl: string, rank: number) {
 
 // --- Dogrulama ve yuk olusturma ----------------------------------------------
 
-async function buildPayload(l: ListingDTO): Promise<CreateDraftListingInput> {
+export async function buildPayload(
+  l: ListingDTO,
+  opts: { legacyPersonalization?: boolean } = {},
+): Promise<CreateDraftListingInput> {
   const d = await getListingDefaults();
 
   if (!l.title.trim()) throw new SyncError("Başlık boş olamaz.");
@@ -176,6 +180,27 @@ async function buildPayload(l: ListingDTO): Promise<CreateDraftListingInput> {
   if (partners.length) payload.production_partner_ids = partners;
   if (l.sku) payload.sku = [l.sku];
 
+  if (l.styles.length > 0) payload.styles = l.styles;
+  if (l.itemWeight != null && l.itemWeightUnit) {
+    payload.item_weight = l.itemWeight;
+    payload.item_weight_unit = l.itemWeightUnit;
+  }
+  if (l.itemDimensionsUnit && (l.itemLength != null || l.itemWidth != null || l.itemHeight != null)) {
+    if (l.itemLength != null) payload.item_length = l.itemLength;
+    if (l.itemWidth != null) payload.item_width = l.itemWidth;
+    if (l.itemHeight != null) payload.item_height = l.itemHeight;
+    payload.item_dimensions_unit = l.itemDimensionsUnit;
+  }
+  if (l.shouldAutoRenew != null) payload.should_auto_renew = l.shouldAutoRenew;
+  if (l.isTaxable != null) payload.is_taxable = l.isTaxable;
+
+  // Kisisellestirme: Etsy sorulari ayri uc noktayla (updateListingPersonalization) gonderilir.
+  // Eski tek-alanli esleme yalnizca acikca istenirse eklenir (alanlar Etsy'de kullanimdan kalkti).
+  if (opts.legacyPersonalization) {
+    const legacy = toLegacyPersonalization(l.personalization);
+    if (legacy) Object.assign(payload, legacy);
+  }
+
   if (l.variations.length > 0) {
     const names = new Set(l.variations.map((v) => v.propertyName));
     if (names.size > CUSTOM_PROPERTY_IDS.length) {
@@ -198,12 +223,32 @@ export function buildInventory(l: ListingDTO): UpdateInventoryInput {
   let combos: ListingVariationDTO[][] = [[]];
   for (const p of props) combos = combos.flatMap((c) => p.values.map((v) => [...c, v]));
 
-  const priceOn = props.filter((p) => p.values.some((v) => v.price != null)).map((p) => p.id);
+  // Fiyat: beden x renk matrisi > varyasyon degeri fiyati > ilan fiyati
+  const matrix = new Map(l.priceMatrix.map((m) => [priceMatrixKey(m.keys), m.priceCents]));
+  const priceOf = (combo: ListingVariationDTO[]): number => {
+    const fromMatrix = matrix.get(priceMatrixKey(combo.map((v) => v.value)));
+    return fromMatrix ?? combo.map((v) => v.price).find((p) => p != null) ?? l.price;
+  };
+  const comboPrices = combos.map(priceOf);
+  // Bir ozellik fiyati degistirir mi: yalnizca o ozellik farkli olan iki urunun fiyati farkliysa.
+  // Iki ozellik birlikte belirliyorsa (ornegin beden VE renk) ikisinin kimligi de listelenir.
+  const priceOn = props
+    .filter((_, pi) =>
+      combos.some((a, ai) =>
+        combos.some(
+          (b, bi) =>
+            ai < bi &&
+            a.every((v, k) => (k === pi ? v.value !== b[k].value : v.value === b[k].value)) &&
+            comboPrices[ai] !== comboPrices[bi],
+        ),
+      ),
+    )
+    .map((p) => p.id);
   const qtyOn = props.filter((p) => p.values.some((v) => v.quantity != null)).map((p) => p.id);
   const skuOn = props.filter((p) => p.values.some((v) => v.sku)).map((p) => p.id);
 
-  const products = combos.map((combo) => {
-    const priceCents = combo.map((v) => v.price).find((p) => p != null) ?? l.price;
+  const products = combos.map((combo, ci) => {
+    const priceCents = comboPrices[ci];
     const qty = combo.map((v) => v.quantity).find((q) => q != null) ?? l.quantity;
     const sku = combo.map((v) => v.sku).find(Boolean) ?? l.sku ?? "";
     return {
@@ -256,6 +301,21 @@ export async function pushListingToEtsy(localId: string): Promise<void> {
 
     if (listing.variations.length > 0) {
       await api.updateListingInventory(etsyId, buildInventory(listing));
+    }
+
+    // Kisisellestirme (tum sorular tek istekte; mevcut olanin yerine gecer) ve kategori ozellikleri
+    if (listing.personalization.length > 0) {
+      await api.updateListingPersonalization(etsyId, {
+        personalization_questions: toEtsyQuestions(listing.personalization),
+      });
+    }
+    for (const attr of listing.attributes) {
+      if (attr.valueIds.length === 0) continue;
+      await api.updateListingProperty(etsyId, attr.propertyId, {
+        value_ids: attr.valueIds,
+        values: attr.values,
+        ...(attr.scaleId ? { scale_id: attr.scaleId } : {}),
+      });
     }
 
     await uploadMissingImages(api, listing, etsyId);

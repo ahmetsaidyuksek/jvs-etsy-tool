@@ -56,7 +56,7 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
   const { skuIds, profileIds } = parsed.data;
 
   const [skuRows, profileRows] = await Promise.all([
-    prisma.sku.findMany({ where: { id: { in: skuIds } } }),
+    prisma.sku.findMany({ where: { id: { in: skuIds } }, include: { _count: { select: { designs: true } } } }),
     prisma.listingProfile.findMany({ where: { id: { in: profileIds } }, select: { id: true, isActive: true, name: true } }),
   ]);
 
@@ -105,8 +105,9 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
       }
 
       const base = buildListingInputFromProfile(profile, {
-        designName: sku.displayName,
+        skuCode: sku.code,
         inkTone,
+        designCount: sku._count.designs,
         sectionId: sku.sectionId,
         skuId: sku.id,
       });

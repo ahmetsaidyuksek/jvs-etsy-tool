@@ -195,7 +195,62 @@ export type CreateDraftListingInput = {
   is_supply: boolean;
   type?: "physical" | "download";
   sku?: string[];
+  styles?: string[];
+  item_weight?: number;
+  item_length?: number;
+  item_width?: number;
+  item_height?: number;
+  item_weight_unit?: "oz" | "lb" | "g" | "kg";
+  item_dimensions_unit?: "in" | "ft" | "mm" | "cm" | "m" | "yd" | "inches";
+  should_auto_renew?: boolean;
+  is_taxable?: boolean;
+  /**
+   * ESKI tek-alanli kisisellestirme. TODO(verify): Etsy bu alanlari kullanimdan kaldirdi (olusturma/guncellemede hata
+   * verebilir); varsayilan olarak GONDERILMEZ, bkz. buildPayload(legacyPersonalization).
+   */
+  is_personalizable?: boolean;
+  personalization_is_required?: boolean;
+  personalization_char_count_max?: number;
+  personalization_instructions?: string;
 };
+
+/** getSellerTaxonomyNodeProperties yaniti (GET /seller-taxonomy/nodes/{taxonomy_id}/properties). */
+export type EtsyTaxonomyPropertyValue = {
+  value_id: number | null;
+  name: string;
+  scale_id?: number | null;
+  equal_to?: number[];
+};
+
+export type EtsyTaxonomyProperty = {
+  property_id: number;
+  name: string;
+  display_name: string;
+  scales?: { scale_id: number; display_name: string; description?: string }[];
+  is_required: boolean;
+  supports_attributes: boolean;
+  supports_variations: boolean;
+  is_multivalued: boolean;
+  max_values_allowed?: number | null;
+  possible_values?: EtsyTaxonomyPropertyValue[];
+  selected_values?: EtsyTaxonomyPropertyValue[];
+};
+
+/** updateListingPersonalization govdesi. */
+export type UpdatePersonalizationInput = {
+  personalization_questions: {
+    question_text: string;
+    instructions?: string;
+    question_type: "text_input" | "dropdown" | "unlabeled_upload" | "labeled_upload";
+    required: boolean;
+    max_allowed_characters?: number;
+    max_allowed_files?: number;
+    options?: { label: string }[];
+  }[];
+};
+
+/** updateListingProperty govdesi (application/x-www-form-urlencoded). */
+export type UpdateListingPropertyInput = { value_ids: number[]; values: string[]; scale_id?: number };
 
 export type UpdateListingInput = Partial<CreateDraftListingInput> & {
   state?: "active" | "inactive" | "draft";

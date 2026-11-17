@@ -4,6 +4,7 @@
 // Para birimi: veritabaninda fiyatlar SENT (Int) olarak tutulur. Formlar ve
 // listingInputSchema DOLAR (ondalikli sayi) kabul eder; donusum toCents/fromCents ile yapilir.
 import { z } from "zod";
+import { listingQuestionsSchema, type ListingQuestion } from "@/lib/personalization";
 
 export const LISTING_STATES = ["draft", "active", "inactive", "sold_out", "expired"] as const;
 export type ListingState = (typeof LISTING_STATES)[number];
@@ -37,6 +38,13 @@ export const WHEN_MADE = [
 ] as const;
 export type WhenMade = (typeof WHEN_MADE)[number];
 
+export const WEIGHT_UNITS = ["oz", "lb", "g", "kg"] as const;
+export type WeightUnit = (typeof WEIGHT_UNITS)[number];
+export const DIMENSION_UNITS = ["in", "ft", "mm", "cm", "m", "yd", "inches"] as const;
+export type DimensionUnit = (typeof DIMENSION_UNITS)[number];
+
+export const MAX_STYLES = 2;
+export const MAX_STYLE_LENGTH = 45;
 export const MAX_TAGS = 13;
 export const MAX_TAG_LENGTH = 20;
 export const MAX_MATERIALS = 13;
@@ -69,6 +77,58 @@ export function toCents(dollars: number): number {
 /** Sent -> dolar. */
 export function fromCents(cents: number): number {
   return cents / 100;
+}
+
+/** Kategori ozelligi (Etsy listing property) degeri; Beden/Renk burada degil, varyasyondur. */
+export type ListingAttribute = {
+  propertyId: number;
+  name: string;
+  valueIds: number[];
+  values: string[];
+  scaleId: number | null;
+};
+
+/** Beden x renk fiyati. keys: varyasyon gruplarinin sirasiyla degerler (1. grup = beden). */
+export type PriceMatrixEntry = { keys: string[]; priceCents: number };
+
+export function priceMatrixKey(keys: readonly string[]): string {
+  return keys.join("\u0001");
+}
+
+function parseJsonObjects(value: string | null | undefined): Record<string, unknown>[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x));
+  } catch {
+    return [];
+  }
+}
+
+export function parseAttributes(value: string | null | undefined): ListingAttribute[] {
+  const out: ListingAttribute[] = [];
+  for (const o of parseJsonObjects(value)) {
+    if (typeof o.propertyId !== "number" || !Number.isInteger(o.propertyId) || o.propertyId <= 0) continue;
+    out.push({
+      propertyId: o.propertyId,
+      name: typeof o.name === "string" ? o.name : "",
+      valueIds: Array.isArray(o.valueIds) ? o.valueIds.filter((n): n is number => typeof n === "number") : [],
+      values: Array.isArray(o.values) ? o.values.filter((n): n is string => typeof n === "string") : [],
+      scaleId: typeof o.scaleId === "number" ? o.scaleId : null,
+    });
+  }
+  return out;
+}
+
+export function parsePriceMatrix(value: string | null | undefined): PriceMatrixEntry[] {
+  const out: PriceMatrixEntry[] = [];
+  for (const o of parseJsonObjects(value)) {
+    if (!Array.isArray(o.keys) || !o.keys.every((k) => typeof k === "string")) continue;
+    if (typeof o.priceCents !== "number" || !Number.isFinite(o.priceCents) || o.priceCents <= 0) continue;
+    out.push({ keys: o.keys as string[], priceCents: Math.round(o.priceCents) });
+  }
+  return out;
 }
 
 // --- DTO tipleri -------------------------------------------------------------
@@ -113,6 +173,21 @@ export type ListingDTO = {
   shippingProfileId: string | null;
   returnPolicyId: string | null;
   readinessStateId: string | null;
+  /** Etsy stili kisisellestirme sorulari; bos = kisisellestirme yok */
+  personalization: ListingQuestion[];
+  styles: string[];
+  itemWeight: number | null;
+  itemLength: number | null;
+  itemWidth: number | null;
+  itemHeight: number | null;
+  itemWeightUnit: WeightUnit | null;
+  itemDimensionsUnit: DimensionUnit | null;
+  /** null = Etsy varsayilani */
+  shouldAutoRenew: boolean | null;
+  isTaxable: boolean | null;
+  attributes: ListingAttribute[];
+  /** Beden x renk fiyatlari; bos ise varyasyon/ilan fiyatlari kullanilir */
+  priceMatrix: PriceMatrixEntry[];
   profileId: string | null;
   sectionId: string | null;
   skuId: string | null;
@@ -162,6 +237,30 @@ export const listingVariationInputSchema = z.object({
   isEnabled: z.boolean().optional(),
 });
 
+export const attributeInputSchema = z.object({
+  propertyId: z.number().int().positive(),
+  name: z.string().trim().max(120).default(""),
+  valueIds: z.array(z.number().int().positive()).max(50).default([]),
+  values: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
+  scaleId: z.number().int().positive().nullable().default(null),
+});
+
+export const priceMatrixInputSchema = z
+  .array(
+    z.object({
+      keys: z.array(z.string().trim().min(1).max(100)).min(1).max(2),
+      /** Sent */
+      priceCents: z.number().int().positive().max(10_000_000),
+    }),
+  )
+  .max(400, "En fazla 400 beden × renk fiyatı olabilir");
+
+export const stylesSchema = z
+  .array(z.string().trim().min(1).max(MAX_STYLE_LENGTH, `Stil en fazla ${MAX_STYLE_LENGTH} karakter`))
+  .max(MAX_STYLES, `En fazla ${MAX_STYLES} stil eklenebilir`);
+
+const positiveNumber = z.number().positive().max(1_000_000);
+
 export const listingImageInputSchema = z.object({
   url: z.url(),
   altText: z.string().trim().max(250).nullable().optional(),
@@ -191,6 +290,18 @@ export const listingInputSchema = z.object({
   shippingProfileId: z.string().trim().min(1).nullable().optional(),
   returnPolicyId: z.string().trim().min(1).nullable().optional(),
   readinessStateId: z.string().trim().min(1).nullable().optional(),
+  personalization: listingQuestionsSchema.optional(),
+  styles: stylesSchema.optional(),
+  itemWeight: positiveNumber.nullable().optional(),
+  itemLength: positiveNumber.nullable().optional(),
+  itemWidth: positiveNumber.nullable().optional(),
+  itemHeight: positiveNumber.nullable().optional(),
+  itemWeightUnit: z.enum(WEIGHT_UNITS).nullable().optional(),
+  itemDimensionsUnit: z.enum(DIMENSION_UNITS).nullable().optional(),
+  shouldAutoRenew: z.boolean().nullable().optional(),
+  isTaxable: z.boolean().nullable().optional(),
+  attributes: z.array(attributeInputSchema).max(60).optional(),
+  priceMatrix: priceMatrixInputSchema.optional(),
   profileId: z.string().trim().min(1).nullable().optional(),
   sectionId: z.string().trim().min(1).nullable().optional(),
   skuId: z.string().trim().min(1).nullable().optional(),

@@ -44,6 +44,26 @@ model Listing {
   returnPolicyId       String?
   /// Etsy readiness state (processing profile); bos ise Ayarlar'daki varsayilan kullanilir
   readinessStateId     String?
+  /// JSON dizi: Etsy stili kisisellestirme sorulari (bkz. src/lib/personalization.ts); "[]" = kisisellestirme yok
+  personalization      String             @default("[]")
+  /// JSON string dizi, en fazla 2 oge
+  styles               String             @default("[]")
+  itemWeight           Float?
+  itemLength           Float?
+  itemWidth            Float?
+  itemHeight           Float?
+  /// oz | lb | g | kg
+  itemWeightUnit       String?
+  /// in | ft | mm | cm | m | yd | inches
+  itemDimensionsUnit   String?
+  /// null = Etsy varsayilani
+  shouldAutoRenew      Boolean?
+  /// null = Etsy varsayilani
+  isTaxable            Boolean?
+  /// JSON: kategori ozellikleri [{ propertyId, name, valueIds, values, scaleId }]
+  attributes           String             @default("[]")
+  /// JSON: beden x renk fiyatlari [{ keys: [deger1, deger2?], priceCents }]; varyasyon gruplarinin sirasiyla
+  priceMatrix          String             @default("[]")
   profileId            String?
   profile              ListingProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
   sectionId            String?
@@ -140,8 +160,6 @@ model ListingProfile {
   id                   String    @id @default(cuid())
   name                 String    @unique
   isActive             Boolean   @default(true)
-  /// ornegin "Comfort Colors T-Shirt"; baslik = "<tasarim adi> <titleSuffix>"
-  titleSuffix          String
   /// {design} yer tutucusu tasarim adiyla degistirilir
   description          String
   /// Baz fiyat, sent
@@ -162,14 +180,88 @@ model ListingProfile {
   whoMade              String    @default("i_did")
   whenMade             String    @default("made_to_order")
   isDigital            Boolean   @default(false)
+  /// JSON dizi, en fazla 13 etiket (sonradan YZ etiketleriyle birlestirilir)
+  tags                 String    @default("[]")
+  /// JSON dizi, en fazla 2 oge
+  styles               String    @default("[]")
+  isSupply             Boolean   @default(false)
+  itemWeight           Float?
+  itemLength           Float?
+  itemWidth            Float?
+  itemHeight           Float?
+  itemWeightUnit       String?
+  itemDimensionsUnit   String?
+  shouldAutoRenew      Boolean   @default(true)
+  isTaxable            Boolean   @default(true)
+  /// JSON: kategori ozellikleri [{ propertyId, name, valueIds, values, scaleId }]
+  attributes           String    @default("[]")
+  /// JSON: kisisellestirme ayari { enabled, required, instructions, charLimit, questions[] }
+  personalization      String    @default("{}")
+  /// JSON: beden x renk hucre ayarlari [{ size, color, priceCents?, costCents? }]
+  cellOverrides        String    @default("[]")
   /// Bedenin kendi maliyeti yoksa kullanilan uretim maliyeti, sent
   baseCostCents        Int?
   /// Alicinin odedigi kargo, sent (yalnizca ucret hesabinda kullanilir)
   buyerShippingCents   Int?
   notes                String?
+  /// Drive'daki "Etsy Tasarımları/_Profiller/<Profil adı>" klasoru
+  driveFolderId        String?
+  /// Sabit fotograflarin mockup'lara gore yeri: after | before
+  fixedPhotosPosition  String    @default("after")
   listings             Listing[]
+  media                ProfileMedia[]
+  blankMockups         BlankMockup[]
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
+}
+
+/// Profilden uretilen her ilana eklenen sabit fotograf (olcu tablosu, bakim bilgisi...) veya tek video.
+model ProfileMedia {
+  id           String         @id @default(cuid())
+  profileId    String
+  profile      ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// photo | video
+  kind         String
+  fileName     String
+  originalName String?
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  durationSec  Float?
+  rank         Int
+  driveFileId  String?        @unique
+  /// pending | uploaded | failed
+  status       String         @default("pending")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([profileId])
+}
+
+/// Bos mockup (bos tisort fotografi): tek bir profil rengine baglidir, bir veya daha fazla baski alani kutusu icerir.
+model BlankMockup {
+  id           String         @id @default(cuid())
+  profileId    String
+  profile      ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  colorValue   String
+  viewLabel    String
+  rank         Int
+  fileName     String
+  originalName String?
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  driveFileId  String?        @unique
+  /// pending | uploaded | failed
+  status       String         @default("pending")
+  /// JSON: [{ id, role: front|back|sleeve, x, y, w, h (0..1 goreli), align: top-center|center }]
+  printAreas   String         @default("[]")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([profileId])
 }
 
 /// Etsy magaza bolumu (shop section), ornegin Halloween (HAL). Drive'da "Etsy Tasarımları/<ad>" klasorune karsilik gelir.

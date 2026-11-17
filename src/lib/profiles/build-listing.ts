@@ -1,5 +1,7 @@
 import type { ListingInput } from "@/lib/listing-types";
+import { resolveListingQuestions } from "@/lib/personalization";
 import { compatibleColors } from "./colors";
+import { buildPriceMatrix, minPriceCents } from "./matrix";
 import type { InkTone, ProfileDTO } from "./types";
 
 const NOISE_WORDS = new Set(["final", "copy", "mockup"]);
@@ -29,14 +31,24 @@ export function truncateAtWord(text: string, max: number): string {
 }
 
 /**
- * Profil + tasarim -> ListingInput (dolar). Varyasyonlar: once bedenler (kendi fiyatlariyla),
- * sonra murekkep tonuna uygun renkler; ilan Etsy'ye gonderilirken beden x renk carpimi olusur.
+ * Profil sablonu + SKU -> taslak ListingInput (dolar).
+ *  - Baslik = SKU kodu (profil adi hicbir yerde gecmez; YZ basliklari gelene kadar Toplu Duzenle'de degistirilir).
+ *  - Varyasyonlar: Beden x (murekkep tonuna uyan) Renk; her kombinasyonun fiyati priceMatrix'te.
+ *  - Kisisellestirme: profil ayari + (SKU'da >1 tasarim varsa) otomatik "Design 1..N" acilir listesi.
  */
 export function buildListingInputFromProfile(
   profile: ProfileDTO,
-  opts: { designName: string; inkTone: InkTone | string; sectionId?: string | null; skuId?: string | null },
+  opts: {
+    /** SKU kodu: ilan basligi ve {design} yer tutucusu */
+    skuCode: string;
+    inkTone: InkTone | string;
+    /** SKU'daki tasarim sayisi; > 1 ise kisisellestirmeye tasarim listesi eklenir */
+    designCount: number;
+    sectionId?: string | null;
+    skuId?: string | null;
+  },
 ): ListingInput {
-  const designName = opts.designName.trim();
+  const skuCode = opts.skuCode.trim();
   const colors = compatibleColors(profile.colors, opts.inkTone);
 
   const variations: NonNullable<ListingInput["variations"]> = [
@@ -48,21 +60,36 @@ export function buildListingInputFromProfile(
     ...colors.map((c) => ({ propertyName: profile.colorName, value: c.value, price: null })),
   ];
 
+  const priceMatrix = buildPriceMatrix(profile, colors);
+
   return {
-    title: truncateAtWord(`${designName} ${profile.titleSuffix}`.trim(), 140),
-    description: profile.description.replace(/\{design\}/gi, () => designName),
-    price: profile.price / 100,
+    title: truncateAtWord(skuCode, 140),
+    description: profile.description.replace(/{design}/gi, () => skuCode),
+    price: minPriceCents(priceMatrix, profile.price) / 100,
     quantity: profile.quantity,
-    tags: [],
+    tags: profile.tags,
     materials: profile.materials,
+    styles: profile.styles,
     taxonomyId: profile.taxonomyId,
     whoMade: profile.whoMade,
     whenMade: profile.whenMade,
+    isSupply: profile.isSupply,
     isDigital: profile.isDigital,
     productionPartnerIds: profile.productionPartnerIds,
     shippingProfileId: profile.shippingProfileId,
     returnPolicyId: profile.returnPolicyId,
     readinessStateId: profile.readinessStateId,
+    itemWeight: profile.itemWeight,
+    itemLength: profile.itemLength,
+    itemWidth: profile.itemWidth,
+    itemHeight: profile.itemHeight,
+    itemWeightUnit: profile.itemWeightUnit,
+    itemDimensionsUnit: profile.itemDimensionsUnit,
+    shouldAutoRenew: profile.shouldAutoRenew,
+    isTaxable: profile.isTaxable,
+    attributes: profile.attributes,
+    personalization: resolveListingQuestions(profile.personalization, opts.designCount),
+    priceMatrix,
     state: "draft",
     variations,
     images: [],

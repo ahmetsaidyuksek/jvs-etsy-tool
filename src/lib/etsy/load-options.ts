@@ -1,6 +1,12 @@
 import "server-only";
 import { getEtsy } from "@/lib/etsy";
-import { flattenTaxonomy, type Option, type TaxonomyOption } from "@/lib/etsy/options";
+import {
+  flattenTaxonomy,
+  parseTaxonomyProperties,
+  type Option,
+  type TaxonomyOption,
+  type TaxonomyPropertyOption,
+} from "@/lib/etsy/options";
 import type { DefaultHints } from "@/components/listings/form-values";
 import type { ListingDefaults } from "@/lib/settings";
 
@@ -70,4 +76,18 @@ export function buildDefaultHints(defaults: ListingDefaults, options: EtsyOption
       : null,
     partners: defaults.productionPartnerIds.map((id) => nameOf(options.productionPartners, id) ?? `#${id}`),
   };
+}
+
+export type TaxonomyPropertiesResult =
+  | { ok: true; properties: TaxonomyPropertyOption[] }
+  | { ok: false; error: string };
+
+/** Kategorinin ozelliklerini Etsy'den (yalnizca GET) yukler. */
+export async function loadTaxonomyProperties(taxonomyId: number): Promise<TaxonomyPropertiesResult> {
+  try {
+    const api = await getEtsy();
+    return { ok: true, properties: parseTaxonomyProperties(await api.getTaxonomyNodeProperties(taxonomyId)) };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error && err.message ? err.message : "Bilinmeyen hata" };
+  }
 }

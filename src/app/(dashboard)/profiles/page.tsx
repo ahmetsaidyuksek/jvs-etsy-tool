@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProfileRowActions } from "@/components/profiles/profile-row-actions";
 import { ProfilesToolbar } from "@/components/profiles/profiles-toolbar";
-import { marginRange } from "@/lib/profiles/fees";
+import { cellProfit, listCells, productCount } from "@/lib/profiles/matrix";
 import { listProfiles } from "@/lib/repositories/profiles";
 import { getFeeConfig } from "@/lib/settings";
 
@@ -24,7 +24,7 @@ async function ProfilesContent() {
       <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
         <p className="font-medium">Henüz profil yok.</p>
         <p className="text-sm text-muted-foreground">
-          Profil; bir ürün tipinin (ör. Comfort Colors tişört) bedenlerini, renklerini, fiyatlarını ve Etsy ayarlarını tutar.
+          Profil; yeniden kullanılabilir bir taslak ilan şablonudur: açıklama, beden × renk fiyatları, kişiselleştirme ve Etsy ayarları.
         </p>
         <Link href="/profiles/new" className={buttonVariants()}>
           <Plus /> Yeni Profil
@@ -39,10 +39,10 @@ async function ProfilesContent() {
         <TableHeader>
           <TableRow>
             <TableHead>Ad</TableHead>
-            <TableHead>Başlık eki</TableHead>
             <TableHead>Fiyat</TableHead>
             <TableHead className="text-right">Beden</TableHead>
             <TableHead>Renkler</TableHead>
+            <TableHead className="text-right">Ürün</TableHead>
             <TableHead>Marj</TableHead>
             <TableHead className="text-right">İlan</TableHead>
             <TableHead>Durum</TableHead>
@@ -53,12 +53,17 @@ async function ProfilesContent() {
         </TableHeader>
         <TableBody>
           {profiles.map((p) => {
-            const prices = p.sizes.map((s) => s.priceCents ?? p.price);
-            const min = prices.length ? Math.min(...prices) : p.price;
-            const max = prices.length ? Math.max(...prices) : p.price;
+            const cells = listCells(p, p.colors);
+            const prices = cells.map((c) => c.priceCents);
+            const min = Math.min(...prices);
+            const max = Math.max(...prices);
             const light = p.colors.filter((c) => c.shade === "light").length;
             const dark = p.colors.length - light;
-            const margin = marginRange(p, fees);
+            const margins = cells
+              .map((c) => cellProfit(c, p.buyerShippingCents, fees)?.marginPct)
+              .filter((m): m is number => m != null);
+            const margin = margins.length ? { min: Math.min(...margins), max: Math.max(...margins) } : null;
+            const products = productCount(p.sizes.length, p.colors.length);
             return (
               <TableRow key={p.id}>
                 <TableCell>
@@ -66,14 +71,12 @@ async function ProfilesContent() {
                     {p.name}
                   </Link>
                 </TableCell>
-                <TableCell className="max-w-56 truncate text-muted-foreground" title={p.titleSuffix}>
-                  {p.titleSuffix}
-                </TableCell>
                 <TableCell className="tabular-nums">{min === max ? usd(min) : `${usd(min)}–${usd(max)}`}</TableCell>
                 <TableCell className="text-right tabular-nums">{p.sizes.length}</TableCell>
                 <TableCell className="whitespace-nowrap tabular-nums">
                   {p.colors.length === 0 ? "—" : `${light} açık / ${dark} koyu`}
                 </TableCell>
+                <TableCell className={`text-right tabular-nums ${products > 400 ? "text-destructive" : ""}`}>{products}</TableCell>
                 <TableCell className="tabular-nums">
                   {margin
                     ? `${margin.min.toFixed(0)}%${Math.round(margin.min) === Math.round(margin.max) ? "" : `–${margin.max.toFixed(0)}%`}`
@@ -105,7 +108,7 @@ export default function ProfilesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Profiller</h1>
-          <p className="text-muted-foreground">Ürün tiplerinin beden, renk, fiyat ve Etsy ayarları.</p>
+          <p className="text-muted-foreground">Taslak ilan şablonları: açıklama, beden × renk fiyatları, kişiselleştirme ve Etsy ayarları.</p>
         </div>
         <ProfilesToolbar />
       </div>

@@ -1,3 +1,4 @@
+import { listCells } from "@/lib/profiles/matrix";
 import { Suspense } from "react";
 import { MockupFlow, type MockupSection, type MockupProfile } from "@/components/mockup/mockup-flow";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,11 +34,10 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
   const activeProfiles: MockupProfile[] = profiles
     .filter((p) => p.isActive)
     .map((p) => {
-      const prices = p.sizes.map((s) => s.priceCents ?? p.price);
+      const prices = listCells(p, p.colors).map((c) => c.priceCents);
       return {
         id: p.id,
         name: p.name,
-        titleSuffix: p.titleSuffix,
         minPriceCents: prices.length ? Math.min(...prices) : p.price,
         maxPriceCents: prices.length ? Math.max(...prices) : p.price,
         sizeCount: p.sizes.length,

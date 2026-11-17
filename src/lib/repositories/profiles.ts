@@ -1,9 +1,20 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import type { ListingProfile, Prisma } from "@/generated/prisma/client";
-import { parseJsonArray, toCents, type WhenMade, type WhoMade } from "@/lib/listing-types";
 import {
+  parseJsonArray,
+  toCents,
+  type DimensionUnit,
+  type WeightUnit,
+  type WhenMade,
+  type WhoMade,
+} from "@/lib/listing-types";
+import { parsePersonalizationConfig } from "@/lib/personalization";
+import { renameProfileFolder, trashProfileFolder } from "@/lib/profile-media/service";
+import {
+  parseCellOverrides,
   parseColorOptions,
+  parseProfileAttributes,
   parseSizeOptions,
   profileInputSchema,
   type ParsedProfileInput,
@@ -25,7 +36,6 @@ function toDTO(row: ListingProfile): ProfileDTO {
     id: row.id,
     name: row.name,
     isActive: row.isActive,
-    titleSuffix: row.titleSuffix,
     description: row.description,
     price: row.price,
     quantity: row.quantity,
@@ -42,6 +52,20 @@ function toDTO(row: ListingProfile): ProfileDTO {
     whoMade: row.whoMade as WhoMade,
     whenMade: row.whenMade as WhenMade,
     isDigital: row.isDigital,
+    isSupply: row.isSupply,
+    tags: parseJsonArray(row.tags),
+    styles: parseJsonArray(row.styles),
+    itemWeight: row.itemWeight,
+    itemLength: row.itemLength,
+    itemWidth: row.itemWidth,
+    itemHeight: row.itemHeight,
+    itemWeightUnit: row.itemWeightUnit as WeightUnit | null,
+    itemDimensionsUnit: row.itemDimensionsUnit as DimensionUnit | null,
+    shouldAutoRenew: row.shouldAutoRenew,
+    isTaxable: row.isTaxable,
+    attributes: parseProfileAttributes(row.attributes),
+    personalization: parsePersonalizationConfig(row.personalization),
+    cellOverrides: parseCellOverrides(row.cellOverrides),
     baseCostCents: row.baseCostCents,
     buyerShippingCents: row.buyerShippingCents,
     notes: row.notes,
@@ -52,10 +76,12 @@ function toDTO(row: ListingProfile): ProfileDTO {
 
 /** Dogrulanmis girdiyi (dolar) veritabani alanlarina (sent, JSON) cevirir. */
 function toData(p: ParsedProfileInput): Prisma.ListingProfileUncheckedCreateInput {
+  // Silinmis/yeniden adlandirilmis beden veya renklere ait hucre ayarlari atilir.
+  const sizeSet = new Set(p.sizes.map((x) => x.value));
+  const colorSet = new Set(p.colors.map((x) => x.value));
   return {
     name: p.name,
     isActive: p.isActive,
-    titleSuffix: p.titleSuffix,
     description: p.description,
     price: toCents(p.price),
     quantity: p.quantity,
@@ -78,6 +104,29 @@ function toData(p: ParsedProfileInput): Prisma.ListingProfileUncheckedCreateInpu
     whoMade: p.whoMade,
     whenMade: p.whenMade,
     isDigital: p.isDigital,
+    isSupply: p.isSupply,
+    tags: JSON.stringify(p.tags),
+    styles: JSON.stringify(p.styles),
+    itemWeight: p.itemWeight ?? null,
+    itemLength: p.itemLength ?? null,
+    itemWidth: p.itemWidth ?? null,
+    itemHeight: p.itemHeight ?? null,
+    itemWeightUnit: p.itemWeightUnit ?? null,
+    itemDimensionsUnit: p.itemDimensionsUnit ?? null,
+    shouldAutoRenew: p.shouldAutoRenew,
+    isTaxable: p.isTaxable,
+    attributes: JSON.stringify(p.attributes),
+    personalization: JSON.stringify(p.personalization),
+    cellOverrides: JSON.stringify(
+      p.cells
+        .filter((c) => (c.price != null || c.cost != null) && sizeSet.has(c.size) && colorSet.has(c.color))
+        .map((c) => ({
+          size: c.size,
+          color: c.color,
+          priceCents: c.price == null ? null : toCents(c.price),
+          costCents: c.cost == null ? null : toCents(c.cost),
+        })),
+    ),
     baseCostCents: p.baseCost == null ? null : toCents(p.baseCost),
     buyerShippingCents: p.buyerShipping == null ? null : toCents(p.buyerShipping),
     notes: p.notes || null,
@@ -114,7 +163,10 @@ export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
 export async function updateProfile(id: string, input: ProfileInput): Promise<ProfileDTO | null> {
   const parsed = profileInputSchema.parse(input);
   try {
+    const before = await prisma.listingProfile.findUnique({ where: { id }, select: { name: true, driveFolderId: true } });
     const row = await prisma.listingProfile.update({ where: { id }, data: toData(parsed) });
+    // Profil adi degistiyse Drive klasoru de yeniden adlandirilir (en iyi caba).
+    if (before?.driveFolderId && before.name !== row.name) await renameProfileFolder(before.driveFolderId, row.name);
     return toDTO(row);
   } catch (err) {
     if (isUniqueViolation(err)) throw new ProfileError("Bu isimde bir profil zaten var.");
@@ -125,11 +177,15 @@ export async function updateProfile(id: string, input: ProfileInput): Promise<Pr
 
 /** Profili siler; bagli ilanlar kalir, profileId bosalir. */
 export async function deleteProfile(id: string): Promise<boolean> {
-  return prisma.$transaction(async (tx) => {
+  const before = await prisma.listingProfile.findUnique({ where: { id }, select: { driveFolderId: true } });
+  const deleted = await prisma.$transaction(async (tx) => {
     await tx.listing.updateMany({ where: { profileId: id }, data: { profileId: null } });
     const res = await tx.listingProfile.deleteMany({ where: { id } });
     return res.count > 0;
   });
+  // Drive klasoru COPE tasinir (kalici silme yok; en iyi caba). Medya satirlari cascade ile silinir.
+  if (deleted && before?.driveFolderId) await trashProfileFolder(before.driveFolderId);
+  return deleted;
 }
 
 /** Profili kopyalar: "<ad> (Kopya)", gerekirse "(Kopya 2)"... */
@@ -144,7 +200,8 @@ export async function duplicateProfile(id: string): Promise<ProfileDTO | null> {
     const name = `${src.name.slice(0, 66)} (${n === 1 ? "Kopya" : `Kopya ${n}`})`;
     const exists = await prisma.listingProfile.findUnique({ where: { name }, select: { id: true } });
     if (exists) continue;
-    const row = await prisma.listingProfile.create({ data: { ...rest, name } });
+    // Kopya kendi Drive klasorunu alir; medya kopyalanmaz.
+    const row = await prisma.listingProfile.create({ data: { ...rest, driveFolderId: null, name } });
     return toDTO(row);
   }
   throw new ProfileError("Kopya adı üretilemedi.");
