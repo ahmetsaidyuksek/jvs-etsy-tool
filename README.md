@@ -137,7 +137,7 @@ Notlar: CSV'de ayırıcı (`,` veya `;`) ve UTF-8 BOM otomatik algılanır. Vary
 
 ## Profiller
 
-Profil, bir ürün tipinin (ör. Comfort Colors tişört, Gildan tişört, sweatshirt, çocuk) Etsy ilanı için gereken her şeyini tutar: başlık eki, açıklama şablonu, baz fiyat, bedenler (beden başına fiyat/maliyet), açık ve koyu renkler, Etsy ayarları (kategori, kargo, iade, hazırlık süresi, üretim ortağı, who/when made, malzemeler) ve maliyet bilgisi. Sonraki fazlarda **Niş**'ler (Drive alt klasörleri) ve **Tasarım**'lar (klasördeki PNG dosyaları) ile birleştirilerek taslak ilanlar üretilecektir; veri modeli (`Niche`, `Design`, ilanda `profileId` / `nicheId` / `designId`) şimdiden hazırdır.
+Profil, bir ürün tipinin (ör. Comfort Colors tişört, Gildan tişört, sweatshirt, çocuk) Etsy ilanı için gereken her şeyini tutar: başlık eki, açıklama şablonu, baz fiyat, bedenler (beden başına fiyat/maliyet), açık ve koyu renkler, Etsy ayarları (kategori, kargo, iade, hazırlık süresi, üretim ortağı, who/when made, malzemeler) ve maliyet bilgisi. **Bölüm**'ler ve **SKU**'lar (tasarımlar) ile birleştirilerek taslak ilanlar üretilir (bkz. aşağıdaki "Bölümler ve SKU'lar" ve "Mockup" bölümleri); ilanda `profileId` / `sectionId` / `skuId` alanları tutulur.
 
 ### Profil formu (`/profiles`)
 
@@ -171,51 +171,88 @@ Bir profil silindiğinde o profille oluşturulmuş ilanlar silinmez; yalnızca p
 
 ## Google Drive
 
-Tasarımlar (PNG) Google Drive'dan okunur. **Kök klasörün doğrudan alt klasörleri niştir** (Halloween, Teacher, Dog Mom...), nişin içindeki görseller tasarımdır. Erişim bir **servis hesabıyla ve salt okunurdur**; uygulama Drive'da hiçbir şeyi değiştirmez.
+Tasarım görselleri (PNG) bu siteden yüklenir ve **kendi Google Drive hesabınızda** saklanır. Bağlantı bir **kullanıcı OAuth bağlantısıdır** ("Google ile Bağlan"); servis hesabı kullanılmaz (servis hesaplarının kişisel Drive'da depolama kotası yoktur, dosya sahibi olamazlar). İstenen izinler dardır: `https://www.googleapis.com/auth/drive.file` (uygulama yalnızca **kendi oluşturduğu** klasör ve dosyaları görür; Drive'ınızdaki diğer dosyalara erişemez) ile hesabı göstermek için `openid` ve `email`. Bağlanınca Drive'ınızın kökünde **Etsy Tasarımları** klasörü oluşturulur.
+
+Dosyalar tarayıcıdan doğrudan Google'a yüklenir (sunucu yalnızca yükleme oturumunu açar), bu yüzden Vercel'in 4,5 MB istek sınırına takılmaz.
 
 ### Kurulum
 
 1. [Google Cloud Console](https://console.cloud.google.com/)'da yeni bir proje oluşturun.
-2. **APIs & Services → Library** bölümünde **Google Drive API**'yi etkinleştirin.
-3. **IAM & Admin → Service Accounts** → **Create service account** ile bir servis hesabı oluşturun (rol vermeniz gerekmez).
-4. Servis hesabını açın → **Keys → Add key → Create new key → JSON**. Bir `.json` dosyası inecek; gizli tutun, depoya eklemeyin.
-5. JSON'daki değerleri ortam değişkenlerine kopyalayın:
-   - `client_email` → `GOOGLE_SERVICE_ACCOUNT_EMAIL`
-   - `private_key` → `GOOGLE_PRIVATE_KEY` (çift tırnak içinde, satır sonları `\n` olarak kalacak şekilde, tek satır):
+2. **APIs & Services → Library** bölümünde **Google Drive API**'yi etkinleştirin (Enable).
+3. **APIs & Services → OAuth consent screen**:
+   - User type: **External**; uygulama adı, destek e-postası ve geliştirici e-postası girin.
+   - Scopes: `.../auth/drive.file`, `openid`, `email` ekleyin.
+   - **Publish app → In production** yapın. (Testing modunda yenileme jetonları 7 gün sonra sona erer ve bağlantı kopar.) `drive.file`, `openid` ve `email` hassas olmayan kapsamlar olduğu için Google doğrulaması gerekmez; bağlanırken bir kez "Google bu uygulamayı doğrulamadı" uyarısı görebilirsiniz — kendi hesabınız için **Gelişmiş → (uygulama adı)'na git** diyerek devam edebilirsiniz.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**:
+   - **Authorized redirect URIs** olarak **ikisini de** ekleyin:
+     - `http://localhost:3000/api/google/callback`
+     - `https://jvs-etsy-tool.vercel.app/api/google/callback`
+   - Oluşan **Client ID** ve **Client secret** değerlerini kopyalayın.
+5. `.env` dosyasına yazın:
 
    ```env
-   GOOGLE_SERVICE_ACCOUNT_EMAIL=etsy-drive@proje-adi.iam.gserviceaccount.com
-   GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMIIE...\n-----END PRIVATE KEY-----\n"
+   GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=GOCSPX-...
+   GOOGLE_REDIRECT_URI=http://localhost:3000/api/google/callback
    ```
 
-6. Drive'da tasarımlarınızın bulunduğu **kök klasöre** sağ tıklayın → **Paylaş** → servis hesabının e-postasını **Görüntüleyen** olarak ekleyin. (E-postayı Ayarlar → Google Drive kartından kopyalayabilirsiniz.)
-7. Uygulamayı yeniden başlatın, **Ayarlar → Google Drive**'da kök klasörün bağlantısını (veya kimliğini) yapıştırıp **Kaydet**'e basın, ardından **Nişleri ve tasarımları senkronize et**'e tıklayın. Nişler `/niches` sayfasında listelenir.
+6. Uygulamayı yeniden başlatın, **Ayarlar → Google Drive → Google ile Bağlan**'a tıklayıp hesabınızı seçin ve izni onaylayın. Bağlantı kurulunca kartta hesabınız ve **Etsy Tasarımları** klasörü görünür; **Bağlantıyı test et** klasörü doğrular, **Bağlantıyı kes** erişimi kaldırır (Drive'daki dosyalar silinmez).
+
+> Bağlantı sırasında "yenileme jetonu alınamadı" hatası çıkarsa [myaccount.google.com/permissions](https://myaccount.google.com/permissions) adresinden bu uygulamanın erişimini kaldırıp yeniden bağlanın.
 
 ### Vercel
 
-**Project → Settings → Environment Variables** bölümüne `GOOGLE_SERVICE_ACCOUNT_EMAIL` ve `GOOGLE_PRIVATE_KEY` değerlerini ekleyin. `GOOGLE_PRIVATE_KEY`'i JSON'daki gibi `\n` içeren tek satır olarak yapıştırın (tırnaklar isteğe bağlıdır; `\n` kaçışları uygulama tarafından satır sonuna çevrilir). Kaydettikten sonra yeniden dağıtın (redeploy).
+**Project → Settings → Environment Variables** (Production) bölümüne `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` ve `GOOGLE_REDIRECT_URI=https://jvs-etsy-tool.vercel.app/api/google/callback` değerlerini ekleyin, ardından yeniden dağıtın (redeploy). Veritabanında yeni tablolar (`GoogleConnection`, `Section`, `Sku`, `SkuFile`) için `npm run db:migrate:turso` çalıştırmayı unutmayın (Niş/Tasarım tabloları kaldırıldı).
 
-### Klasör düzeni ve mürekkep tonu
+## Bölümler ve SKU'lar
 
-- Nişin klasöründeki görseller tasarım olur. Tasarımın adı dosya adından temizlenerek üretilir (`spooky-cat_final_v2.png` → "Spooky Cat"); sonradan elle değiştirdiğiniz ad senkronizasyonda ezilmez.
-- **Mürekkep tonu** hangi renk kıyafetlere uygun olduğunu belirler: *açık mürekkep* → koyu kıyafetler, *koyu mürekkep* → açık kıyafetler, *her ikisi* → hepsi. Ton şöyle belirlenir:
-  - Nişin içinde `light`, `açık` veya `white ink` adlı alt klasördeki görseller **açık**; `dark`, `koyu` veya `black ink` adlı alt klasördekiler **koyu** mürekkeptir (büyük/küçük harf fark etmez). Diğer alt klasörler yok sayılır.
-  - Alt klasör yoksa dosya adındaki ipucu kullanılır: `light` / `white` → açık, `dark` / `black` → koyu (ör. `ghost_white.png`). Hiçbiri yoksa "her ikisi".
-  - Tonu nişin sayfasında kart üzerinden elle de değiştirebilirsiniz; yeniden senkronizasyon, dosya açık/koyu alt klasöre taşınmadıkça seçiminizi korur.
-- Drive'dan silinen bir tasarıma bağlı ilan yoksa listeden kaldırılır; ilan varsa **Eksik** rozetiyle saklanır. Drive'dan silinen nişler silinmez, **Pasif** olur.
+**Bölüm**, Etsy mağazanızdaki bir *shop section*'dır (ör. Halloween). **SKU** ise bir tasarımdır (ör. `HAL-0001`); ön / arka / kol / diğer baskı dosyalarından oluşabilir. Arayüzde yalnızca "Bölüm" ve "SKU" kelimeleri kullanılır.
+
+- `/bolumler`: bölüm tablosu (ad, kod, SKU sayısı, sıradaki SKU, Etsy ve Drive durumu). **Yeni Bölüm** ad (en fazla 24 karakter, Etsy sınırı) ve kodu (2-6 karakter, `A-Z0-9`; addan otomatik önerilir, ör. Halloween → `HAL`, Dog Mom → `DM`) alır. Bağlıysa Google Drive'da `Etsy Tasarımları/<Bölüm adı>` klasörü de oluşturulur; oluşamazsa bölüm yine kaydedilir ve satırdaki **Klasör oluştur** ile yeniden denenir.
+- **Etsy'den eşleştir**: mağazanın bölümlerini Etsy'den OKUR (yalnızca GET) ve yerel bölümlerle önce Etsy kimliğine, sonra başlığa (büyük/küçük harf duyarsız) göre eşler; eşleşmeyen Etsy bölümleri yerel bölüm olarak oluşturulur. Etsy'de karşılığı olmayan yerel bölümler "Etsy'de yok" olarak kalır (Etsy'ye yazma şu an kilitlidir; bölümleri Etsy'ye gönderme sonraki fazdadır).
+- **Düzenle / Sil**: yeniden adlandırma Drive klasörünü de günceller. Kod yalnızca ilk SKU oluşturulmadan önce değiştirilebilir. Yalnızca SKU'su olmayan bölüm silinir; Drive klasörü çöpe taşınır (kalıcı silinmez).
+- **SKU kodu** `<BÖLÜM KODU>-<4 haneli sayı>` biçimindedir; numara her bölümde 1'den başlar ve silinse bile asla yeniden kullanılmaz (`HAL-0001`, `HAL-0002`...).
+- Drive düzeni: `Etsy Tasarımları / <Bölüm> / <SKU kodu> / <dosyalar>`.
+- `/bolumler/[id]`: bölümün SKU kartları (küçük resim, dosya rozetleri Ön/Arka/Kol, mürekkep tonu, satır içi ad düzenleme, listelendiği profiller; mürekkep filtresi ve arama). Dosyası yüklenmemiş SKU'larda **Taslak** rozeti görünür; başarısız/bekleyen dosyalar ayrı rozetle gösterilir. İlanı olmayan SKU **Sil** ile kaldırılabilir: Drive klasörü çöpe taşınır (kalıcı silinmez), SKU numarası yeniden kullanılmaz.
+
+Her SKU'nun bir **mürekkep tonu** vardır (açık / koyu / her ikisi); profil renk uyumluluğu bunu kullanır. SKU durumu `draft` (dosya yok) veya `ready` (en az bir dosya yüklendi) olur.
+
+## Tasarım Yükle
+
+`/tasarim-yukle` sayfası çok sayıda baskı dosyasını (PNG, JPG, WEBP; dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) SKU'lara gruplayıp **tarayıcıdan doğrudan Google Drive'a** yükler. Dosya baytları sunucumuzdan geçmez (Vercel'in ~4,5 MB istek sınırına takılmaz); sunucu yalnızca yükleme oturumunu açar ve bitince dosyayı Drive'dan doğrular. Google Drive bağlı değilse veya hiç Bölüm yoksa sayfa uyarı gösterir ve yükleme kapalıdır.
+
+### Dosya adlandırma (otomatik gruplama)
+
+Dosya adının **sonundaki** rol belirteci (`_`, `-`, boşluk veya `.` ile ayrılmış) hangi baskı olduğunu belirler; belirteci atılmış ad aynı olan dosyalar tek SKU olur (büyük/küçük harf ve ayırıcı farkı yok sayılır):
+
+| Rol | Belirteçler |
+| --- | --- |
+| Ön | `front`, `on`, `ön`, `f` |
+| Arka | `back`, `arka`, `b` |
+| Kol | `sleeve`, `kol`, `sleeveleft`, `sleeveright`, `sol`, `sag`, `sağ` |
+
+Örnek: `kedi_front.png`, `kedi_back.png`, `kedi_kol.png` → tek SKU "Kedi" (Ön + Arka + Kol). Belirteçsiz tek dosya (`ghost.png`) Ön olur. Aynı grupta aynı rolde birden fazla dosya varsa ilki kalır, diğerleri **Diğer** olur ve uyarı gösterilir. Roller, ad, Bölüm ve mürekkep tonu yüklemeden önce düzenlenebilir; dosya başka SKU'ya taşınabilir veya yeni SKU'ya ayrılabilir.
+
+### Bölüm ve mürekkep tonu
+
+Üstteki "Tüm SKU'lar için Bölüm" ve "Mürekkep tonu" seçimleri, elle değiştirilmemiş tüm satırlara uygulanır; her satır ayrıca kendi Bölümü/tonuyla ezilebilir. Açık mürekkep koyu kıyafete, koyu mürekkep açık kıyafete basılır. Her satırda ayrılacak SKU kodu **tahmini** olarak (`HAL-0004 – HAL-0009`) gösterilir; gerçek numaralar yükleme anında ayrılır ve asla yeniden kullanılmaz. Drive düzeni: `Etsy Tasarımları / <Bölüm> / <SKU kodu> / <SKU kodu>_front.png` (`_back`, `_sleeve`, `_other1`...).
+
+### Yükleme ve yeniden deneme
+
+SKU'lar 25'lik gruplar halinde sırayla hazırlanır; dosyalar aynı anda en fazla 3 tane olacak şekilde yüklenir. Dosya başına ilerleme çubuğu, SKU durumu (Bekliyor / Yükleniyor / Tamam / Hata) ve genel ilerleme ("34/52 dosya · 12/18 SKU") gösterilir; yükleme sürerken sayfayı kapatmaya çalışırsanız tarayıcı uyarır. Yüklenen her dosya sunucuda doğrulanır (Drive'da var, beklenen SKU klasöründe, boyutu eşleşiyor); en az bir dosyası yüklenen SKU `ready` olur. Başarısız dosyada **Tekrar dene** aynı kayıt için yeni bir yükleme oturumu açar. Bitince oluşan SKU kodları Bölüme göre özetlenir ve Bölüm sayfasına bağlanır; **Yeni yükleme** ekranı sıfırlar. Bu sayfa yalnızca Google Drive ile konuşur, Etsy'ye hiçbir şey yazmaz.
 
 ## Mockup (taslak oluşturma)
 
-`/mockup` sayfası niş, tasarım ve profil seçimini tek sayfada üç adımda birleştirir ve seçilen her tasarım × profil çifti için yerel bir **taslak ilan** oluşturur. Seçili niş `?niche=` adres parametresinde tutulur.
+`/mockup` sayfası bölüm, SKU ve profil seçimini tek sayfada üç adımda birleştirir ve seçilen her SKU × profil çifti için yerel bir **taslak ilan** oluşturur. Seçili bölüm `?section=` adres parametresinde tutulur.
 
-1. **Niş**: aktif nişler (tasarım sayısı, son senkronizasyon). Niş yoksa Nişler ve Ayarlar (Drive kurulumu) sayfalarına yönlendirilirsiniz.
-2. **Tasarımlar**: nişin eksik olmayan tasarımları. Tasarım adı/mürekkep filtresi ve arama, "Tümünü seç" / "Seçimi temizle" ve "Tüm profillerle listelenmişleri gizle" seçeneği vardır. Her kartta tasarımın listelendiği profiller rozet olarak görünür.
+1. **Bölüm**: aktif bölümler (hazır SKU sayısı). Bölüm yoksa Bölümler sayfasına yönlendirilirsiniz.
+2. **SKU'lar**: bölümün yalnızca durumu "hazır" olan (dosyası yüklenmiş) SKU'ları. Ad/SKU araması, mürekkep filtresi, "Tümünü seç" / "Seçimi temizle" ve "Tüm profillerle listelenmişleri gizle" seçeneği vardır. Her kartta SKU'nun listelendiği profiller rozet olarak görünür.
 3. **Profiller**: aktif profiller (fiyat aralığı, açık/koyu renk ve beden sayısı). Birden fazla seçilebilir.
 
-**Özet** kartı "N tasarım × M profil = K kombinasyon" toplamını, zaten var olan (atlanacak) çiftleri, renk uyumsuzluğu nedeniyle atlanacakları (ör. "açık mürekkepli tasarım, profilde koyu renk yok") ve oluşturulacak taslak sayısını gösterir. **Taslakları Oluştur** düğmesi:
+**Özet** kartı "N SKU × M profil = K kombinasyon" toplamını, zaten var olan (atlanacak) çiftleri, renk uyumsuzluğu nedeniyle atlanacakları ve oluşturulacak taslak sayısını gösterir. **Taslakları Oluştur** düğmesi:
 
-- Her çift için ilan `designId` + `profileId` ile kaydedilir; aynı çift zaten varsa atlanır (benzersizlik veritabanında da zorunludur).
-- İlanın başlığı, açıklaması, bedenleri ve tasarımın mürekkep tonuna uygun renkleri profilden alınır; SKU otomatik üretilir (`<PROFİL KODU>-<TASARIM>-<4 haneli karma>`, en fazla 32 karakter, yalnızca `A-Z0-9-`).
+- Her çift için ilan `skuId` + `profileId` ile kaydedilir ve `sectionId` SKU'nun bölümüdür; aynı çift zaten varsa atlanır (benzersizlik veritabanında da zorunludur).
+- İlan SKU'su `<SKU KODU>-<PROFİL KODU>` olur (ör. `HAL-0001-CCT`, en fazla 32 karakter, yalnızca `A-Z0-9-`); aynı SKU'lu ilan varsa `-2`, `-3`... eklenir. Başlık, açıklama, bedenler ve SKU'nun mürekkep tonuna uygun renkler profilden alınır.
 - Taslaklar yalnızca yerel veritabanında oluşturulur; Etsy'ye gönderilmez. Sonuç kartındaki **Toplu Düzenle'de aç** düğmesi, eşitlenmemiş ilanları (`/bulk?filter=unsynced`) açar.
 
-Bir çağrıda en fazla 100 tasarım, 10 profil ve 500 kombinasyon işlenir. Görsel üretimi ve yapay zeka ile ilan görselleri sonraki fazlarda eklenecektir; bu fazda ilanlar görselsiz taslak olarak oluşur.
+Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir. Görsel üretimi ve yapay zeka ile ilan görselleri sonraki fazlarda eklenecektir; bu fazda ilanlar görselsiz taslak olarak oluşur.

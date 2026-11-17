@@ -1,31 +1,34 @@
 import { Suspense } from "react";
-import { MockupFlow, type MockupNiche, type MockupProfile } from "@/components/mockup/mockup-flow";
+import { MockupFlow, type MockupSection, type MockupProfile } from "@/components/mockup/mockup-flow";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { DesignCardDTO } from "@/components/designs/types";
-import { listDesignCards } from "@/lib/repositories/designs";
-import { listNiches } from "@/lib/repositories/niches";
+import type { SkuCardDTO } from "@/lib/sections/types";
+import { prisma } from "@/lib/db";
+import { listSkuCards } from "@/lib/repositories/skus";
 import { listProfiles } from "@/lib/repositories/profiles";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
 async function MockupContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const nicheParam = typeof sp.niche === "string" ? sp.niche : undefined;
+  const sectionParam = typeof sp.section === "string" ? sp.section : undefined;
 
-  const [niches, profiles] = await Promise.all([listNiches(), listProfiles()]);
-  const activeNiches: MockupNiche[] = niches
-    .filter((n) => n.isActive)
-    .map((n) => ({
-      id: n.id,
-      name: n.name,
-      designCount: n.designCount,
-      lastSyncedAt: n.lastSyncedAt ? n.lastSyncedAt.toISOString() : null,
-    }));
+  const [sectionRows, profiles] = await Promise.all([
+    prisma.section.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, code: true, _count: { select: { skus: { where: { status: "ready" } } } } },
+    }),
+    listProfiles(),
+  ]);
+  const sections: MockupSection[] = sectionRows.map((s) => ({
+    id: s.id,
+    name: s.name,
+    code: s.code,
+    readyCount: s._count.skus,
+  }));
 
-  const selected = nicheParam ? activeNiches.find((n) => n.id === nicheParam) : undefined;
-  const designs: DesignCardDTO[] = selected
-    ? (await listDesignCards(selected.id)).filter((d) => !d.isMissing)
-    : [];
+  const selected = sectionParam ? sections.find((n) => n.id === sectionParam) : undefined;
+  const skus: SkuCardDTO[] = selected ? await listSkuCards(selected.id, { readyOnly: true }) : [];
 
   const activeProfiles: MockupProfile[] = profiles
     .filter((p) => p.isActive)
@@ -44,9 +47,9 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
 
   return (
     <MockupFlow
-      niches={activeNiches}
-      selectedNicheId={selected?.id ?? null}
-      designs={designs}
+      sections={sections}
+      selectedSectionId={selected?.id ?? null}
+      skus={skus}
       profiles={activeProfiles}
     />
   );
@@ -58,7 +61,7 @@ export default function MockupPage({ searchParams }: { searchParams: Promise<Sea
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Mockup</h1>
         <p className="text-muted-foreground">
-          Niş ve tasarım seçin, profillerle eşleştirip taslak ilanları tek seferde oluşturun.
+          Bölüm ve tasarım (SKU) seçin, profillerle eşleştirip taslak ilanları tek seferde oluşturun.
         </p>
       </div>
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>

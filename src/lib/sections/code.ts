@@ -1,0 +1,38 @@
+// Bolum kodu / SKU kodu icin saf yardimcilar (istemci ve sunucuda kullanilabilir; "server-only" icermez).
+import { asciiFold } from "@/lib/profiles/sku";
+
+/** Etsy magaza bolumu basligi en fazla 24 karakterdir (Etsy arayuzundeki sinir). */
+export const SECTION_NAME_MAX = 24;
+export const SECTION_CODE_MIN = 2;
+export const SECTION_CODE_MAX = 6;
+export const SECTION_CODE_RE = /^[A-Z0-9]{2,6}$/;
+
+/**
+ * Bolum adindan kod onerir: Turkce harfler ASCII'ye cevrilir, buyuk harf yapilir.
+ * Birden cok kelime -> bas harfler (en fazla 4), tek kelime -> ilk 3 harf.
+ * Mevcut kodlarla cakisirsa 2, 3... eklenir ("HAL" -> "HAL2").
+ */
+export function suggestSectionCode(name: string, existingCodes: Iterable<string> = []): string {
+  const words = asciiFold(name)
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean);
+  let base: string;
+  if (words.length === 0) base = "SEC";
+  else if (words.length >= 2) base = words.map((w) => w[0]).join("").slice(0, 4);
+  else base = words[0].slice(0, 3);
+  if (base.length < SECTION_CODE_MIN) base = base.padEnd(SECTION_CODE_MIN, "X");
+
+  const taken = new Set([...existingCodes].map((c) => c.toUpperCase()));
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const suffix = String(n);
+    const candidate = `${base.slice(0, SECTION_CODE_MAX - suffix.length)}${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/** SKU kodu: <BOLUM KODU>-<4 haneli sayi>; sayi 9999'u gecerse 5 hane. */
+export function formatSkuCode(sectionCode: string, n: number): string {
+  return `${sectionCode}-${n.toString().padStart(4, "0")}`;
+}

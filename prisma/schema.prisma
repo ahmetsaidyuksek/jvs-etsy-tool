@@ -46,10 +46,10 @@ model Listing {
   readinessStateId     String?
   profileId            String?
   profile              ListingProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
-  nicheId              String?
-  niche                Niche?             @relation(fields: [nicheId], references: [id], onDelete: SetNull)
-  designId             String?
-  design               Design?            @relation(fields: [designId], references: [id], onDelete: SetNull)
+  sectionId            String?
+  section              Section?           @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  skuId                String?
+  skuRef               Sku?               @relation(fields: [skuId], references: [id], onDelete: SetNull)
   /// draft | active | inactive | sold_out | expired
   state                String             @default("draft")
   /// local | synced | dirty | error
@@ -61,11 +61,12 @@ model Listing {
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
-  @@unique([designId, profileId])
+  @@unique([skuId, profileId])
   @@index([state])
   @@index([syncStatus])
   @@index([profileId])
-  @@index([designId])
+  @@index([skuId])
+  @@index([sectionId])
 }
 
 model ListingImage {
@@ -114,6 +115,20 @@ model EtsyConnection {
   updatedAt    DateTime @updatedAt
 }
 
+/// Google Drive kullanici baglantisi (OAuth). Tek satir: "default". Jetonlar sifreli saklanir.
+model GoogleConnection {
+  id             String   @id @default("default")
+  email          String?
+  accessToken    String
+  refreshToken   String
+  expiresAt      DateTime
+  scopes         String
+  rootFolderId   String?
+  rootFolderName String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
 model Setting {
   key       String   @id
   value     String
@@ -157,38 +172,61 @@ model ListingProfile {
   updatedAt            DateTime  @updatedAt
 }
 
-/// Konu / niş (ornegin Halloween). Bir Google Drive alt klasorune karsilik gelir.
-model Niche {
+/// Etsy magaza bolumu (shop section), ornegin Halloween (HAL). Drive'da "Etsy Tasarımları/<ad>" klasorune karsilik gelir.
+model Section {
+  id             String    @id @default(cuid())
+  /// Etsy bolum basligi sinirina (24 karakter) uygun ad
+  name           String    @unique
+  /// 2-6 karakter [A-Z0-9]; SKU kodlarinin on eki
+  code           String    @unique
+  etsySectionId  String?   @unique
+  driveFolderId  String?
+  /// Siradaki SKU numarasi; hicbir zaman geri alinmaz
+  nextSkuNumber  Int       @default(1)
+  sortOrder      Int       @default(0)
+  isActive       Boolean   @default(true)
+  skus           Sku[]
+  listings       Listing[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+/// Bir tasarim (ornegin HAL-0001); on/arka/kol baski dosyalarindan olusur.
+model Sku {
   id            String    @id @default(cuid())
-  name          String
-  driveFolderId String    @unique
-  isActive      Boolean   @default(true)
-  lastSyncedAt  DateTime?
-  designs       Design[]
+  sectionId     String
+  section       Section   @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  number        Int
+  code          String    @unique
+  displayName   String
+  /// light = acik renk murekkep (KOYU kiyafete basilir) | dark = koyu murekkep (ACIK kiyafete) | any
+  inkTone       String    @default("any")
+  driveFolderId String?
+  /// draft | ready (ready = en az bir dosya yuklendi)
+  status        String    @default("draft")
+  notes         String?
+  files         SkuFile[]
   listings      Listing[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+
+  @@unique([sectionId, number])
 }
 
-/// Drive klasorundeki bir PNG tasarim dosyasi.
-model Design {
-  id              String    @id @default(cuid())
-  nicheId         String
-  niche           Niche     @relation(fields: [nicheId], references: [id], onDelete: Cascade)
-  driveFileId     String    @unique
-  fileName        String
-  /// Dosya adindan temizlenmis baslik
-  displayName     String
-  mimeType        String
-  thumbnailUrl    String?
-  driveModifiedAt DateTime?
-  /// light = acik renk mürekkep (KOYU kiyafete basilir) | dark = koyu mürekkep (ACIK kiyafete) | any
-  inkTone         String    @default("any")
-  /// Drive'da artik bulunamiyor (bir ilan hala bu tasarima bagli oldugu icin silinmedi)
-  isMissing       Boolean   @default(false)
-  listings        Listing[]
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+model SkuFile {
+  id          String   @id @default(cuid())
+  skuId       String
+  sku         Sku      @relation(fields: [skuId], references: [id], onDelete: Cascade)
+  /// front | back | sleeve | other
+  role        String
+  fileName    String
+  mimeType    String
+  sizeBytes   Int
+  driveFileId String?  @unique
+  /// pending | uploaded | failed
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  @@index([nicheId])
+  @@index([skuId])
 }

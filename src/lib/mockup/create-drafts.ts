@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { buildListingInputFromProfile } from "@/lib/profiles/build-listing";
 import { compatibleColors } from "@/lib/profiles/colors";
-import { generateSku } from "@/lib/profiles/sku";
+import { SKU_MAX_LENGTH, profileCode } from "@/lib/profiles/sku";
 import { INK_TONES, type InkTone, type ProfileDTO } from "@/lib/profiles/types";
 import { createListing } from "@/lib/repositories/listings";
 import { getProfile } from "@/lib/repositories/profiles";
@@ -33,35 +33,46 @@ function noColorsReason(inkTone: InkTone): string {
   return inkTone === "light" ? "açık mürekkepli tasarım, profilde koyu renk yok" : "koyu mürekkepli tasarım, profilde açık renk yok";
 }
 
+/** `<SKU kodu>-<profil kodu>` (en fazla 32 karakter, [A-Z0-9-]); cakismada -2, -3... eklenir. */
+export function baseListingSku(skuCode: string, profileName: string): string {
+  return `${skuCode}-${profileCode(profileName)}`.slice(0, SKU_MAX_LENGTH).replace(/-+$/, "");
+}
+
+export function withSuffix(base: string, n: number): string {
+  if (n <= 1) return base;
+  const suffix = `-${n}`;
+  return `${base.slice(0, SKU_MAX_LENGTH - suffix.length).replace(/-+$/, "")}${suffix}`;
+}
+
 /**
- * Secilen tasarim x profil kombinasyonlari icin taslak ilan olusturur.
- * Sira: (1) ilan zaten varsa atla, (2) profilde renk var ama tasarimin murekkebine uyan yoksa atla,
- * (3) ilan olustur (SKU ile). Benzersizlik (designId, profileId) veritabaninda da zorunludur;
- * yaris durumunda P2002 "zaten var" sayilir.
+ * Secilen SKU x profil kombinasyonlari icin taslak ilan olusturur.
+ * Sira: (1) ilan zaten varsa atla, (2) profilde renk var ama SKU'nun murekkebine uyan yoksa atla,
+ * (3) ilan olustur. Benzersizlik (skuId, profileId) veritabaninda da zorunludur;
+ * yaris durumunda P2002 "zaten var" sayilir. Yalnizca durumu "ready" olan SKU'lar kullanilabilir.
  */
 export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraftsOutcome> {
   const parsed = createDraftsSchema.safeParse(input);
   if (!parsed.success) throw new DraftError(parsed.error.issues[0]?.message ?? "Geçersiz istek.");
-  const { designIds, profileIds } = parsed.data;
+  const { skuIds, profileIds } = parsed.data;
 
-  const [designRows, profileRows] = await Promise.all([
-    prisma.design.findMany({ where: { id: { in: designIds } } }),
+  const [skuRows, profileRows] = await Promise.all([
+    prisma.sku.findMany({ where: { id: { in: skuIds } } }),
     prisma.listingProfile.findMany({ where: { id: { in: profileIds } }, select: { id: true, isActive: true, name: true } }),
   ]);
 
-  if (designRows.length !== designIds.length) throw new DraftError("Bazı tasarımlar bulunamadı. Sayfayı yenileyin.");
+  if (skuRows.length !== skuIds.length) throw new DraftError("Bazı tasarımlar bulunamadı. Sayfayı yenileyin.");
   if (profileRows.length !== profileIds.length) throw new DraftError("Bazı profiller bulunamadı. Sayfayı yenileyin.");
 
-  const missing = designRows.filter((d) => d.isMissing);
-  if (missing.length > 0) {
-    throw new DraftError(`Drive'da bulunamayan tasarımlar seçilemez: ${missing.map((d) => d.displayName).join(", ")}`);
+  const notReady = skuRows.filter((s) => s.status !== "ready");
+  if (notReady.length > 0) {
+    throw new DraftError(`Dosyası yüklenmemiş tasarımlar seçilemez: ${notReady.map((s) => s.code).join(", ")}`);
   }
   const inactive = profileRows.filter((p) => !p.isActive);
   if (inactive.length > 0) {
     throw new DraftError(`Pasif profiller kullanılamaz: ${inactive.map((p) => p.name).join(", ")}`);
   }
 
-  const designs = designIds.map((id) => designRows.find((d) => d.id === id)!);
+  const skus = skuIds.map((id) => skuRows.find((s) => s.id === id)!);
   const profiles: ProfileDTO[] = [];
   for (const id of profileIds) {
     const p = await getProfile(id);
@@ -70,20 +81,20 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
   }
 
   const existing = await prisma.listing.findMany({
-    where: { designId: { in: designIds }, profileId: { in: profileIds } },
-    select: { designId: true, profileId: true },
+    where: { skuId: { in: skuIds }, profileId: { in: profileIds } },
+    select: { skuId: true, profileId: true },
   });
-  const existingKeys = new Set(existing.map((e) => `${e.designId}|${e.profileId}`));
+  const existingKeys = new Set(existing.map((e) => `${e.skuId}|${e.profileId}`));
 
   const outcome: CreateDraftsOutcome = { created: 0, skippedExisting: 0, skippedNoColors: [], failed: [], ids: [] };
   const usedSkus = new Set<string>();
 
-  for (const design of designs) {
-    const inkTone = asInkTone(design.inkTone);
+  for (const sku of skus) {
+    const inkTone = asInkTone(sku.inkTone);
     for (const profile of profiles) {
-      const pair: Omit<SkippedCombination, "reason"> = { designName: design.displayName, profileName: profile.name };
+      const pair: Omit<SkippedCombination, "reason"> = { designName: sku.displayName, profileName: profile.name };
 
-      if (existingKeys.has(`${design.id}|${profile.id}`)) {
+      if (existingKeys.has(`${sku.id}|${profile.id}`)) {
         outcome.skippedExisting++;
         continue;
       }
@@ -94,33 +105,27 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
       }
 
       const base = buildListingInputFromProfile(profile, {
-        designName: design.displayName,
+        designName: sku.displayName,
         inkTone,
-        nicheId: design.nicheId,
-        designId: design.id,
+        sectionId: sku.sectionId,
+        skuId: sku.id,
       });
-      // SKU, Toplu Duzenle'de eslestirme anahtari: veritabaninda ve bu calismada benzersiz olmali.
-      let sku = "";
-      for (let attempt = 0; attempt < 20; attempt++) {
-        sku = generateSku({
-          profileName: profile.name,
-          designName: design.displayName,
-          designId: design.id,
-          profileId: profile.id,
-          attempt,
-        });
-        if (usedSkus.has(sku)) continue;
-        const clash = await prisma.listing.findFirst({ where: { sku }, select: { id: true } });
+      // Listing SKU'su Toplu Duzenle'de eslestirme anahtari: veritabaninda ve bu calismada benzersiz olmali.
+      const root = baseListingSku(sku.code, profile.name);
+      let listingSku = root;
+      for (let n = 1; ; n++) {
+        listingSku = withSuffix(root, n);
+        if (usedSkus.has(listingSku)) continue;
+        const clash = await prisma.listing.findFirst({ where: { sku: listingSku }, select: { id: true } });
         if (!clash) break;
-        usedSkus.add(sku);
       }
-      usedSkus.add(sku);
+      usedSkus.add(listingSku);
 
       try {
-        const created = await createListing({ ...base, sku });
+        const created = await createListing({ ...base, sku: listingSku });
         outcome.created++;
         outcome.ids.push(created.id);
-        existingKeys.add(`${design.id}|${profile.id}`);
+        existingKeys.add(`${sku.id}|${profile.id}`);
       } catch (err) {
         if (isUniqueViolation(err)) {
           outcome.skippedExisting++;

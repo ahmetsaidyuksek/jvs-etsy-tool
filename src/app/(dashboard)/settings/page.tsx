@@ -3,8 +3,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getConnectionStatus, getEtsy } from "@/lib/etsy";
 import { flattenTaxonomy, WHO_MADE_LABELS, whenMadeLabel, type Option, type TaxonomyOption } from "@/lib/etsy/options";
 import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
-import { getServiceAccountEmail, isDriveConfigured } from "@/lib/drive/client";
-import { getDriveRoot, getFeeConfig, getListingDefaults } from "@/lib/settings";
+import { isDriveConfigured } from "@/lib/drive/client";
+import { getConnectionInfo } from "@/lib/drive/connection";
+import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
 import { DriveCard } from "./drive-card";
@@ -19,12 +20,14 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
   const sp = await searchParams;
   const error = typeof sp.error === "string" ? sp.error : null;
   const connected = sp.connected === "1";
+  const gerror = typeof sp.gerror === "string" ? sp.gerror : null;
+  const gconnected = sp.gconnected === "1";
 
-  const [status, defaults, feeConfig, driveRoot] = await Promise.all([
+  const [status, defaults, feeConfig, drive] = await Promise.all([
     getConnectionStatus(),
     getListingDefaults(),
     getFeeConfig(),
-    getDriveRoot(),
+    getConnectionInfo(),
   ]);
   const usable = status.connected;
 
@@ -86,9 +89,11 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       />
       <DriveCard
         configured={isDriveConfigured()}
-        email={getServiceAccountEmail()}
-        rootId={driveRoot?.id ?? null}
-        rootName={driveRoot?.name ?? null}
+        email={drive?.email ?? null}
+        connected={drive !== null}
+        rootId={drive?.rootFolderId ?? null}
+        rootName={drive?.rootFolderName ?? null}
+        flash={{ connected: gconnected, error: gerror }}
       />
       <FeeCard initial={feeConfig} />
       <ImportCard disabled={!usable} />

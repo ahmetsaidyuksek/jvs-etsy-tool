@@ -5,23 +5,23 @@ import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, ChevronDown, Wand2 } from "lucide-react";
 import { createDraftsAction } from "@/app/(dashboard)/mockup/actions";
-import { DesignGrid, type DesignSelection } from "@/components/designs/design-grid";
-import type { DesignCardDTO } from "@/components/designs/types";
+import { SkuGrid, type SkuSelection } from "@/components/skus/sku-grid";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { buildListingTitle } from "@/lib/mockup/title";
-import { MAX_COMBINATIONS_PER_CALL, MAX_DESIGNS_PER_CALL, MAX_PROFILES_PER_CALL, type CreateDraftsOutcome } from "@/lib/mockup/types";
+import { MAX_COMBINATIONS_PER_CALL, MAX_SKUS_PER_CALL, MAX_PROFILES_PER_CALL, type CreateDraftsOutcome } from "@/lib/mockup/types";
 import { compatibleColors } from "@/lib/profiles/colors";
+import type { SkuCardDTO } from "@/lib/sections/types";
 import type { ColorOption, InkTone } from "@/lib/profiles/types";
 import { cn } from "cn";
 
-export type MockupNiche = {
+export type MockupSection = {
   id: string;
   name: string;
-  designCount: number;
-  /** ISO tarih metni */
-  lastSyncedAt: string | null;
+  code: string;
+  /** Dosyası yüklenmiş (hazır) SKU sayısı */
+  readyCount: number;
 };
 
 export type MockupProfile = {
@@ -35,9 +35,9 @@ export type MockupProfile = {
 };
 
 type Props = {
-  niches: MockupNiche[];
-  selectedNicheId: string | null;
-  designs: DesignCardDTO[];
+  sections: MockupSection[];
+  selectedSectionId: string | null;
+  skus: SkuCardDTO[];
   profiles: MockupProfile[];
 };
 
@@ -48,16 +48,14 @@ const EMPTY_SET: ReadonlySet<string> = new Set();
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
-const dateFmt = new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" });
-
 function noColorsReason(inkTone: InkTone): string {
   return inkTone === "light" ? "açık mürekkepli tasarım, profilde koyu renk yok" : "koyu mürekkepli tasarım, profilde açık renk yok";
 }
 
-type PlannedItem = { designId: string; designName: string; profileName: string; title: string; colorCount: number; sizeCount: number };
+type PlannedItem = { skuId: string; designName: string; profileName: string; title: string; colorCount: number; sizeCount: number };
 
 /** Ozet icin plan: istemcide hesaplanir; sunucu islemde her seyi yeniden kontrol eder. */
-function buildPlan(designs: DesignCardDTO[], profiles: MockupProfile[]) {
+function buildPlan(designs: SkuCardDTO[], profiles: MockupProfile[]) {
   let existing = 0;
   const toCreate: PlannedItem[] = [];
   const noColors: { designName: string; profileName: string; reason: string }[] = [];
@@ -74,7 +72,7 @@ function buildPlan(designs: DesignCardDTO[], profiles: MockupProfile[]) {
         continue;
       }
       toCreate.push({
-        designId: d.id,
+        skuId: d.id,
         designName: d.displayName,
         profileName: p.name,
         title: buildListingTitle(d.displayName, p.titleSuffix),
@@ -98,9 +96,9 @@ function Section({ step, title, children, className }: { step: string; title: st
   );
 }
 
-export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props) {
+export function MockupFlow({ sections, selectedSectionId, skus: designs, profiles }: Props) {
   const [hideListed, setHideListed] = useState(false);
-  const [designSel, setDesignSel] = useState<{ nicheId: string | null; ids: Set<string> }>({ nicheId: null, ids: new Set() });
+  const [designSel, setDesignSel] = useState<{ sectionId: string | null; ids: Set<string> }>({ sectionId: null, ids: new Set() });
   const [profileIds, setProfileIds] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<Result | null>(null);
   const [pending, startTransition] = useTransition();
@@ -113,8 +111,8 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
     [designs, profiles, hideListed],
   );
 
-  // Secim yalnizca bu nise aittir; nis degisince onceki secim kendiliginden gecersiz olur.
-  const rawSelected = designSel.nicheId === selectedNicheId ? designSel.ids : EMPTY_SET;
+  // Secim yalnizca bu bolume aittir; bolum degisince onceki secim kendiliginden gecersiz olur.
+  const rawSelected = designSel.sectionId === selectedSectionId ? designSel.ids : EMPTY_SET;
   const selectedDesigns = useMemo(() => visibleDesigns.filter((d) => rawSelected.has(d.id)), [visibleDesigns, rawSelected]);
   const effectiveSelected = useMemo(() => new Set(selectedDesigns.map((d) => d.id)), [selectedDesigns]);
   const selectedProfiles = useMemo(() => profiles.filter((p) => profileIds.has(p.id)), [profiles, profileIds]);
@@ -122,13 +120,13 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
   const plan = useMemo(() => buildPlan(selectedDesigns, selectedProfiles), [selectedDesigns, selectedProfiles]);
   const combos = selectedDesigns.length * selectedProfiles.length;
   const overLimit =
-    selectedDesigns.length > MAX_DESIGNS_PER_CALL ||
+    selectedDesigns.length > MAX_SKUS_PER_CALL ||
     selectedProfiles.length > MAX_PROFILES_PER_CALL ||
     combos > MAX_COMBINATIONS_PER_CALL;
 
-  const selection: DesignSelection = {
+  const selection: SkuSelection = {
     selectedIds: effectiveSelected,
-    onChange: (next) => setDesignSel({ nicheId: selectedNicheId, ids: next }),
+    onChange: (next) => setDesignSel({ sectionId: selectedSectionId, ids: next }),
   };
 
   function toggleProfile(id: string, on: boolean) {
@@ -144,7 +142,7 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
     const designIds = selectedDesigns.map((d) => d.id);
     const ids = selectedProfiles.map((p) => p.id);
     startTransition(async () => {
-      const res = await createDraftsAction({ designIds, profileIds: ids });
+      const res = await createDraftsAction({ skuIds: designIds, profileIds: ids });
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -152,7 +150,7 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
       const { ok: _ok, ...outcome } = res;
       void _ok;
       setResult(outcome);
-      setDesignSel({ nicheId: selectedNicheId, ids: new Set() });
+      setDesignSel({ sectionId: selectedSectionId, ids: new Set() });
       setProfileIds(new Set());
       toast.success(`${outcome.created} taslak oluşturuldu`);
     });
@@ -162,37 +160,33 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
     setResult(null);
   }
 
-  const selectedNiche = niches.find((n) => n.id === selectedNicheId) ?? null;
+  const selectedSection = sections.find((n) => n.id === selectedSectionId) ?? null;
   const submitDisabled = pending || plan.toCreate.length === 0 || overLimit;
 
   return (
     <div className="space-y-6">
       {result && <ResultCard result={result} onNewSelection={resetResult} />}
 
-      <Section step="Adım 1 – Niş" title="Niş seçin">
-        {niches.length === 0 ? (
+      <Section step="Adım 1 – Bölüm" title="Bölüm seçin">
+        {sections.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed p-6 text-sm">
-            <p className="font-medium">Aktif niş yok.</p>
+            <p className="font-medium">Aktif bölüm yok.</p>
             <p className="text-muted-foreground">
-              Tasarımlar Google Drive klasörlerinden gelir. Drive servis hesabını{" "}
-              <Link href="/settings" className="underline underline-offset-4">
-                Ayarlar
-              </Link>
-              &apos;dan bağlayın, sonra{" "}
-              <Link href="/niches" className="underline underline-offset-4">
-                Nişler
-              </Link>
-              &apos;den senkronize edin.
+              Önce{" "}
+              <Link href="/bolumler" className="underline underline-offset-4">
+                Bölümler
+              </Link>{" "}
+              sayfasından bir bölüm oluşturun.
             </p>
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {niches.map((n) => {
-              const isSelected = n.id === selectedNicheId;
+            {sections.map((n) => {
+              const isSelected = n.id === selectedSectionId;
               return (
                 <Link
                   key={n.id}
-                  href={`/mockup?niche=${encodeURIComponent(n.id)}`}
+                  href={`/mockup?section=${encodeURIComponent(n.id)}`}
                   scroll={false}
                   aria-current={isSelected ? "true" : undefined}
                   className={cn(
@@ -200,11 +194,11 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
                     isSelected && "ring-2 ring-primary",
                   )}
                 >
-                  <span className="font-medium">{n.name}</span>
-                  <span className="text-sm text-muted-foreground tabular-nums">{n.designCount} tasarım</span>
-                  <span className="text-xs text-muted-foreground">
-                    Son senkronizasyon: {n.lastSyncedAt ? dateFmt.format(new Date(n.lastSyncedAt)) : "Hiç"}
+                  <span className="flex items-center gap-2 font-medium">
+                    {n.name}
+                    <span className="font-mono text-xs text-muted-foreground">{n.code}</span>
                   </span>
+                  <span className="text-sm text-muted-foreground tabular-nums">{n.readyCount} hazır tasarım</span>
                 </Link>
               );
             })}
@@ -214,18 +208,18 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
         <div className="min-w-0 space-y-6">
-          {!selectedNiche ? (
+          {!selectedSection ? (
             <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-              Tasarım ve profil adımları için önce bir niş seçin.
+              Tasarım ve profil adımları için önce bir bölüm seçin.
             </div>
           ) : (
             <>
-              <Section step="Adım 2 – Tasarımlar" title={`${selectedNiche.name} tasarımları`}>
+              <Section step="Adım 2 – SKU'lar" title={`${selectedSection.name} tasarımları`}>
                 {designs.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Bu nişte eksik olmayan tasarım yok.{" "}
-                    <Link href={`/niches/${selectedNiche.id}`} className="underline underline-offset-4">
-                      Nişe git
+                    Bu bölümde hazır (dosyası yüklenmiş) tasarım yok.{" "}
+                    <Link href={`/bolumler/${selectedSection.id}`} className="underline underline-offset-4">
+                      Bölüme git
                     </Link>
                   </p>
                 ) : (
@@ -243,7 +237,7 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
                         Tüm tasarımlar zaten her profilde listelenmiş.
                       </p>
                     ) : (
-                      <DesignGrid designs={visibleDesigns} selection={selection} />
+                      <SkuGrid skus={visibleDesigns} selection={selection} />
                     )}
                   </div>
                 )}
@@ -298,7 +292,7 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
           )}
         </div>
 
-        {selectedNiche && (
+        {selectedSection && (
           <aside className="mt-6 lg:mt-0 lg:sticky lg:top-20">
             <Card>
               <CardHeader>
@@ -332,7 +326,7 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
 
                 {overLimit && (
                   <p className="text-xs text-destructive">
-                    Bir seferde en fazla {MAX_DESIGNS_PER_CALL} tasarım, {MAX_PROFILES_PER_CALL} profil ve{" "}
+                    Bir seferde en fazla {MAX_SKUS_PER_CALL} tasarım, {MAX_PROFILES_PER_CALL} profil ve{" "}
                     {MAX_COMBINATIONS_PER_CALL} kombinasyon oluşturulabilir.
                   </p>
                 )}
@@ -346,7 +340,7 @@ export function MockupFlow({ niches, selectedNicheId, designs, profiles }: Props
                   ) : (
                     <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">
                       {plan.toCreate.slice(0, PREVIEW_LIMIT).map((item) => (
-                        <li key={`${item.designId}-${item.profileName}`} className="space-y-0.5">
+                        <li key={`${item.skuId}-${item.profileName}`} className="space-y-0.5">
                           <p className="font-medium leading-snug">{item.title}</p>
                           <p className="text-muted-foreground">
                             {item.profileName} · {item.colorCount} renk · {item.sizeCount} beden

@@ -1,7 +1,7 @@
 // Mockup (taslak olusturma) girdi semasi ve sonuc tipleri. Client ve server tarafinda kullanilir.
 import { z } from "zod";
 
-export const MAX_DESIGNS_PER_CALL = 100;
+export const MAX_SKUS_PER_CALL = 100;
 export const MAX_PROFILES_PER_CALL = 10;
 export const MAX_COMBINATIONS_PER_CALL = 500;
 
@@ -13,10 +13,10 @@ function unique(values: string[]): boolean {
 
 export const createDraftsSchema = z
   .object({
-    designIds: z
+    skuIds: z
       .array(idSchema)
-      .min(1, "En az bir tasarım seçin")
-      .max(MAX_DESIGNS_PER_CALL, `En fazla ${MAX_DESIGNS_PER_CALL} tasarım seçilebilir`)
+      .min(1, "En az bir tasarım (SKU) seçin")
+      .max(MAX_SKUS_PER_CALL, `En fazla ${MAX_SKUS_PER_CALL} tasarım seçilebilir`)
       .refine(unique, "Tasarım seçimi tekrar içeriyor"),
     profileIds: z
       .array(idSchema)
@@ -24,7 +24,7 @@ export const createDraftsSchema = z
       .max(MAX_PROFILES_PER_CALL, `En fazla ${MAX_PROFILES_PER_CALL} profil seçilebilir`)
       .refine(unique, "Profil seçimi tekrar içeriyor"),
   })
-  .refine((v) => v.designIds.length * v.profileIds.length <= MAX_COMBINATIONS_PER_CALL, {
+  .refine((v) => v.skuIds.length * v.profileIds.length <= MAX_COMBINATIONS_PER_CALL, {
     message: `Bir seferde en fazla ${MAX_COMBINATIONS_PER_CALL} kombinasyon oluşturulabilir`,
     path: ["profileIds"],
   });

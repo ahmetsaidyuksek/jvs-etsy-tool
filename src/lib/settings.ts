@@ -21,24 +21,6 @@ export const SETTING_KEYS = {
   whenMade: "default_when_made",
 } as const;
 
-export const DRIVE_SETTING_KEYS = {
-  rootFolderId: "drive_root_folder_id",
-  rootFolderName: "drive_root_folder_name",
-} as const;
-
-export async function getDriveRoot(): Promise<{ id: string; name: string | null } | null> {
-  const rows = await prisma.setting.findMany({ where: { key: { in: Object.values(DRIVE_SETTING_KEYS) } } });
-  const map = new Map(rows.map((r) => [r.key, r.value]));
-  const id = map.get(DRIVE_SETTING_KEYS.rootFolderId);
-  if (!id) return null;
-  return { id, name: map.get(DRIVE_SETTING_KEYS.rootFolderName) || null };
-}
-
-export async function saveDriveRoot(id: string, name: string): Promise<void> {
-  await setSetting(DRIVE_SETTING_KEYS.rootFolderId, id);
-  await setSetting(DRIVE_SETTING_KEYS.rootFolderName, name);
-}
-
 export async function getSetting(key: string): Promise<string | null> {
   const row = await prisma.setting.findUnique({ where: { key } });
   return row?.value ?? null;

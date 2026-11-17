@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 import type { InkTone } from "@/lib/profiles/types";
-import { DesignCard } from "./design-card";
-import type { DesignCardDTO } from "./types";
+import type { SkuCardDTO } from "@/lib/sections/types";
+import { SkuCard } from "./sku-card";
 
 const FILTERS: { value: "all" | InkTone; label: string }[] = [
   { value: "all", label: "Tümü" },
@@ -17,23 +17,23 @@ const FILTERS: { value: "all" | InkTone; label: string }[] = [
 ];
 
 /** Seçim modu: verilirse kartlarda seçim kutusu ve "Tümünü seç" / "Seçimi temizle" gösterilir. */
-export type DesignSelection = {
+export type SkuSelection = {
   selectedIds: ReadonlySet<string>;
   onChange: (next: Set<string>) => void;
 };
 
-export function DesignGrid({ designs, selection }: { designs: DesignCardDTO[]; selection?: DesignSelection }) {
+export function SkuGrid({ skus, selection }: { skus: SkuCardDTO[]; selection?: SkuSelection }) {
   const [tone, setTone] = useState<"all" | InkTone>("all");
   const [query, setQuery] = useState("");
 
   const shown = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("tr-TR");
-    return designs.filter(
+    return skus.filter(
       (d) =>
         (tone === "all" || d.inkTone === tone) &&
-        (!q || d.displayName.toLocaleLowerCase("tr-TR").includes(q) || d.fileName.toLocaleLowerCase("tr-TR").includes(q)),
+        (!q || d.displayName.toLocaleLowerCase("tr-TR").includes(q) || d.code.toLowerCase().includes(q)),
     );
-  }, [designs, tone, query]);
+  }, [skus, tone, query]);
 
   return (
     <div className="space-y-4">
@@ -43,7 +43,7 @@ export function DesignGrid({ designs, selection }: { designs: DesignCardDTO[]; s
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tasarım ara..."
+            placeholder="Tasarım veya SKU ara..."
             className="pl-8"
             aria-label="Tasarım ara"
           />
@@ -65,7 +65,7 @@ export function DesignGrid({ designs, selection }: { designs: DesignCardDTO[]; s
           ))}
         </div>
         <span className="text-sm text-muted-foreground tabular-nums">
-          {shown.length === designs.length ? `${designs.length} tasarım` : `${shown.length} / ${designs.length} tasarım`}
+          {shown.length === skus.length ? `${skus.length} tasarım` : `${shown.length} / ${skus.length} tasarım`}
         </span>
         {selection && (
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
@@ -99,9 +99,9 @@ export function DesignGrid({ designs, selection }: { designs: DesignCardDTO[]; s
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {shown.map((d) => (
-            <DesignCard
+            <SkuCard
               key={d.id}
-              design={d}
+              sku={d}
               selectable={!!selection}
               selected={selection?.selectedIds.has(d.id) ?? false}
               onSelectChange={

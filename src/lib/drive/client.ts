@@ -1,80 +1,38 @@
 import "server-only";
-import { JWT } from "google-auth-library";
+import { getAccessToken, getConnectionInfo, setRootFolder } from "./connection";
+import { DriveError, NOT_CONNECTED } from "./errors";
+import { getGoogleConfig } from "./oauth";
 
-const SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+export { DriveError } from "./errors";
+
 const API = "https://www.googleapis.com/drive/v3";
+const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3/files";
 export const FOLDER_MIME = "application/vnd.google-apps.folder";
 export const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+export const UPLOAD_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+export const ROOT_FOLDER_NAME = "Etsy Tasarımları";
 
-export class DriveError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number | null = null,
-  ) {
-    super(message);
-    this.name = "DriveError";
-  }
-}
-
-function privateKey(): string | null {
-  const raw = process.env.GOOGLE_PRIVATE_KEY?.trim();
-  if (!raw) return null;
-  const unquoted = raw.replace(/^"([\s\S]*)"$/, "$1");
-  return unquoted.replace(/\\n/g, "\n");
-}
-
-export function getServiceAccountEmail(): string | null {
-  return process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim() || null;
-}
-
+/** OAuth istemci bilgileri (ortam değişkenleri) tanımlı mı? */
 export function isDriveConfigured(): boolean {
-  return Boolean(getServiceAccountEmail() && privateKey());
-}
-
-const NOT_CONFIGURED =
-  "Google Drive yapılandırılmamış. GOOGLE_SERVICE_ACCOUNT_EMAIL ve GOOGLE_PRIVATE_KEY ortam değişkenlerini ayarlayın.";
-
-let client: { email: string; key: string; jwt: JWT } | null = null;
-let cached: { token: string; expiresAt: number } | null = null;
-
-/** Servis hesabi icin (onbellekli) erisim jetonu. */
-export async function getAccessToken(): Promise<string> {
-  const email = getServiceAccountEmail();
-  const key = privateKey();
-  if (!email || !key) throw new DriveError(NOT_CONFIGURED);
-  if (cached && cached.expiresAt - 60_000 > Date.now()) return cached.token;
-  if (!client || client.email !== email || client.key !== key) {
-    client = { email, key, jwt: new JWT({ email, key, scopes: [SCOPE] }) };
-    cached = null;
-  }
-  try {
-    const creds = await client.jwt.authorize();
-    if (!creds.access_token) throw new Error("jeton alınamadı");
-    cached = { token: creds.access_token, expiresAt: creds.expiry_date ?? Date.now() + 50 * 60_000 };
-    return cached.token;
-  } catch (err) {
-    client = null;
-    cached = null;
-    const detail = err instanceof Error ? err.message.slice(0, 160) : "";
-    throw new DriveError(
-      `Google Drive kimlik doğrulaması başarısız. Servis hesabı e-postasını ve özel anahtarı kontrol edin.${detail ? ` (${detail})` : ""}`,
-    );
-  }
+  return getGoogleConfig() !== null;
 }
 
 function errorFor(status: number): DriveError {
-  const email = getServiceAccountEmail() ?? "servis hesabı";
   if (status === 404) {
-    return new DriveError(`Klasör veya dosya bulunamadı. Klasörü ${email} ile paylaştığınızdan emin olun.`, 404);
+    return new DriveError(
+      "Klasör veya dosya bulunamadı. Uygulama yalnızca kendi oluşturduğu dosyalara erişebilir.",
+      404,
+    );
   }
   if (status === 403) {
     return new DriveError(
-      `Erişim reddedildi. Klasörün ${email} ile paylaşıldığından ve Google Drive API'nin etkin olduğundan emin olun.`,
+      "Erişim reddedildi. Google Drive API'nin etkin olduğundan ve bağlantı izinlerinin verildiğinden emin olun.",
       403,
     );
   }
   if (status === 401) {
-    return new DriveError("Google Drive kimlik doğrulaması reddedildi. Servis hesabı bilgilerini kontrol edin.", 401);
+    return new DriveError("Google Drive kimlik doğrulaması reddedildi. Yeniden bağlanmayı deneyin.", 401);
   }
   if (status === 429) return new DriveError("Google Drive istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.", 429);
   return new DriveError(`Google Drive hatası (${status}).`, status);
@@ -84,17 +42,35 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Query = Record<string, string | number | boolean | undefined>;
 
-/** Drive v3 GET istegi (429/5xx'te en fazla 3 yeniden deneme). Basarisiz yanitta DriveError firlatir. */
-export async function driveFetch(path: string, query: Query = {}): Promise<Response> {
-  const url = new URL(`${API}${path}`);
-  for (const [k, v] of Object.entries(query)) if (v !== undefined) url.searchParams.set(k, String(v));
-  const maxRetries = 3;
+type RequestOptions = {
+  method?: "GET" | "POST" | "PATCH";
+  query?: Query;
+  /** JSON gövde (varsa Content-Type eklenir). */
+  json?: unknown;
+  headers?: Record<string, string>;
+};
+
+/**
+ * Kimlik doğrulamalı Drive isteği. Başarısız yanıtta DriveError fırlatır.
+ * Yalnızca GET, 429/5xx'te en fazla 3 kez yeniden denenir (yazma istekleri tekrarlanmaz).
+ * 401'de jeton bir kez zorla yenilenip istek tekrarlanır.
+ */
+async function request(url: URL, opts: RequestOptions = {}): Promise<Response> {
+  const method = opts.method ?? "GET";
+  const maxRetries = method === "GET" ? 3 : 0;
   let refreshed = false;
   for (let attempt = 0; ; attempt++) {
-    const token = await getAccessToken();
+    const token = await getAccessToken(refreshed);
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}`, ...opts.headers };
+    if (opts.json !== undefined) headers["Content-Type"] = "application/json; charset=UTF-8";
     let res: Response;
     try {
-      res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      res = await fetch(url, {
+        method,
+        headers,
+        body: opts.json !== undefined ? JSON.stringify(opts.json) : undefined,
+        cache: "no-store",
+      });
     } catch {
       if (attempt < maxRetries) {
         await sleep(400 * 2 ** attempt);
@@ -109,46 +85,71 @@ export async function driveFetch(path: string, query: Query = {}): Promise<Respo
       continue;
     }
     if (res.status === 401 && !refreshed) {
-      refreshed = true;
-      cached = null; // jeton gecersiz olmus olabilir; bir kez yenile
+      refreshed = true; // jeton geçersiz olmuş olabilir; bir kez yenile
       continue;
     }
     throw errorFor(res.status);
   }
 }
 
-async function driveJson<T>(path: string, query: Query): Promise<T> {
-  return (await driveFetch(path, query)).json() as Promise<T>;
+function apiUrl(path: string, query: Query = {}): URL {
+  const url = new URL(`${API}${path}`);
+  for (const [k, v] of Object.entries(query)) if (v !== undefined) url.searchParams.set(k, String(v));
+  return url;
+}
+
+/** Drive v3 GET isteği (429/5xx'te en fazla 3 yeniden deneme). Başarısız yanıtta DriveError fırlatır. */
+export function driveFetch(path: string, query: Query = {}): Promise<Response> {
+  return request(apiUrl(path, query));
+}
+
+async function driveJson<T>(path: string, query: Query = {}, opts: Omit<RequestOptions, "query"> = {}): Promise<T> {
+  return (await request(apiUrl(path, query), opts)).json() as Promise<T>;
 }
 
 const LIST_FLAGS = { supportsAllDrives: true, includeItemsFromAllDrives: true } as const;
 
-export type DriveFolder = { id: string; name: string };
-export type DriveImage = { id: string; name: string; mimeType: string; modifiedTime: string | null };
+export type DriveFile = {
+  id: string;
+  name: string;
+  mimeType?: string;
+  size?: string;
+  trashed?: boolean;
+  webViewLink?: string;
+  thumbnailLink?: string;
+  modifiedTime?: string;
+  parents?: string[];
+};
 
 function esc(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 }
 
-export async function getFolder(id: string): Promise<DriveFolder> {
-  const f = await driveJson<{ id: string; name: string; mimeType: string }>(`/files/${encodeURIComponent(id)}`, {
-    fields: "id,name,mimeType",
-    supportsAllDrives: true,
-  });
-  if (f.mimeType !== FOLDER_MIME) throw new DriveError("Bu bağlantı bir klasöre ait değil. Bir klasör bağlantısı girin.");
-  return { id: f.id, name: f.name };
+const DRIVE_ID_RE = /^[A-Za-z0-9_-]{10,200}$/;
+function assertId(id: string): string {
+  if (!DRIVE_ID_RE.test(id)) throw new DriveError("Geçersiz Drive kimliği.", 400);
+  return id;
 }
 
-type ListResponse<T> = { files?: T[]; nextPageToken?: string };
+// --- Okuma ------------------------------------------------------------------------
 
-async function listAll<T>(query: string, fields: string, pageSize: number): Promise<T[]> {
-  const out: T[] = [];
+export async function getFile(id: string, fields = "id,name,mimeType,trashed,webViewLink"): Promise<DriveFile> {
+  return driveJson<DriveFile>(`/files/${encodeURIComponent(assertId(id))}`, { fields, supportsAllDrives: true });
+}
+
+export async function listChildren(
+  parentId: string,
+  opts: { foldersOnly?: boolean; fields?: string } = {},
+): Promise<DriveFile[]> {
+  const q = [`'${esc(assertId(parentId))}' in parents`, "trashed=false"];
+  if (opts.foldersOnly) q.push(`mimeType='${FOLDER_MIME}'`);
+  const out: DriveFile[] = [];
   let pageToken: string | undefined;
   do {
-    const page = await driveJson<ListResponse<T>>("/files", {
-      q: query,
-      fields: `nextPageToken,files(${fields})`,
-      pageSize,
+    const page = await driveJson<{ files?: DriveFile[]; nextPageToken?: string }>("/files", {
+      q: q.join(" and "),
+      fields: `nextPageToken,files(${opts.fields ?? "id,name,mimeType,size,modifiedTime"})`,
+      pageSize: 200,
       pageToken,
       orderBy: "name",
       ...LIST_FLAGS,
@@ -159,29 +160,12 @@ async function listAll<T>(query: string, fields: string, pageSize: number): Prom
   return out;
 }
 
-export async function listSubfolders(parentId: string): Promise<DriveFolder[]> {
-  return listAll<DriveFolder>(
-    `mimeType='${FOLDER_MIME}' and trashed=false and '${esc(parentId)}' in parents`,
-    "id,name",
-    1000,
-  );
-}
-
-export async function listImages(parentId: string): Promise<DriveImage[]> {
-  const files = await listAll<{ id: string; name: string; mimeType: string; modifiedTime?: string }>(
-    `mimeType contains 'image/' and trashed=false and '${esc(parentId)}' in parents`,
-    "id,name,mimeType,modifiedTime",
-    200,
-  );
-  return files.map((f) => ({ id: f.id, name: f.name, mimeType: f.mimeType, modifiedTime: f.modifiedTime ?? null }));
-}
-
-/** Dosyanin Google tarafindan uretilen kucuk resmi (yoksa null). Boyut son ekini istenen boyuta cevirir. */
+/** Dosyanın Google tarafından üretilen küçük resmi (yoksa null). Boyut son ekini istenen boyuta çevirir. */
 export async function getFileThumbnail(
   fileId: string,
   size: number,
 ): Promise<{ body: ArrayBuffer; contentType: string } | null> {
-  const meta = await driveJson<{ thumbnailLink?: string }>(`/files/${encodeURIComponent(fileId)}`, {
+  const meta = await driveJson<{ thumbnailLink?: string }>(`/files/${encodeURIComponent(assertId(fileId))}`, {
     fields: "thumbnailLink",
     supportsAllDrives: true,
   });
@@ -193,7 +177,7 @@ export async function getFileThumbnail(
   } catch {
     return null;
   }
-  // Yalnizca Google'in kendi resim sunucularina istek yapilir.
+  // Yalnızca Google'ın kendi resim sunucularına istek yapılır.
   if (url.protocol !== "https:" || !/(^|\.)(googleusercontent|ggpht)\.com$/.test(url.hostname)) return null;
   const px = Math.min(1600, Math.max(100, Math.round(size)));
   const sized = /=s\d+/.test(link) ? link.replace(/=s\d+/, `=s${px}`) : `${link}=s${px}`;
@@ -206,14 +190,14 @@ export async function getFileThumbnail(
   return { body: await res.arrayBuffer(), contentType: res.headers.get("content-type") ?? "image/png" };
 }
 
-/** Dosya icerigini indirir (alt=media). maxBytes (en fazla 25 MB) asilirsa hata verir. */
+/** Dosya içeriğini indirir (alt=media). maxBytes (en fazla 25 MB) aşılırsa hata verir. */
 export async function downloadFile(
   fileId: string,
   maxBytes: number = MAX_DOWNLOAD_BYTES,
 ): Promise<{ body: Buffer; contentType: string }> {
   const limit = Math.min(maxBytes, MAX_DOWNLOAD_BYTES);
   const tooBig = () => new DriveError(`Dosya çok büyük (en fazla ${Math.round((limit / 1024 / 1024) * 10) / 10} MB).`);
-  const res = await driveFetch(`/files/${encodeURIComponent(fileId)}`, { alt: "media", supportsAllDrives: true });
+  const res = await driveFetch(`/files/${encodeURIComponent(assertId(fileId))}`, { alt: "media", supportsAllDrives: true });
   const declared = Number(res.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > limit) {
     await res.body?.cancel().catch(() => undefined);
@@ -234,4 +218,136 @@ export async function downloadFile(
     chunks.push(value);
   }
   return { body: Buffer.concat(chunks), contentType: res.headers.get("content-type") ?? "application/octet-stream" };
+}
+
+// --- Yazma (drive.file kapsamı: yalnızca uygulamanın oluşturduğu dosya/klasörler) --------
+
+export async function createFolder(name: string, parentId?: string): Promise<DriveFile> {
+  const clean = name.trim();
+  if (!clean || clean.length > 255) throw new DriveError("Klasör adı 1-255 karakter olmalı.", 400);
+  return driveJson<DriveFile>(
+    "/files",
+    { fields: "id,name,webViewLink", supportsAllDrives: true },
+    {
+      method: "POST",
+      json: { name: clean, mimeType: FOLDER_MIME, ...(parentId ? { parents: [assertId(parentId)] } : {}) },
+    },
+  );
+}
+
+export async function renameFile(id: string, name: string): Promise<DriveFile> {
+  const clean = name.trim();
+  if (!clean || clean.length > 255) throw new DriveError("Ad 1-255 karakter olmalı.", 400);
+  return driveJson<DriveFile>(
+    `/files/${encodeURIComponent(assertId(id))}`,
+    { fields: "id,name", supportsAllDrives: true },
+    { method: "PATCH", json: { name: clean } },
+  );
+}
+
+/** Dosya/klasörü çöpe taşır (kalıcı silme yok; Drive çöpünden geri alınabilir). */
+export async function trashFile(id: string): Promise<void> {
+  await driveJson(
+    `/files/${encodeURIComponent(assertId(id))}`,
+    { fields: "id,trashed", supportsAllDrives: true },
+    { method: "PATCH", json: { trashed: true } },
+  );
+}
+
+/** Üst klasörün altında adı eşleşen (çöpte olmayan) klasör; drive.file nedeniyle yalnızca uygulamanın oluşturdukları bulunur. */
+export async function findChildFolderByName(parentId: string, name: string): Promise<DriveFile | null> {
+  const res = await driveJson<{ files?: DriveFile[] }>("/files", {
+    q: `mimeType='${FOLDER_MIME}' and trashed=false and name='${esc(name.trim())}' and '${esc(assertId(parentId))}' in parents`,
+    fields: "files(id,name,webViewLink)",
+    pageSize: 1,
+    ...LIST_FLAGS,
+  });
+  return res.files?.[0] ?? null;
+}
+
+/** Üst klasör altında klasörü bulur, yoksa oluşturur. */
+export async function ensureFolderPath(parentId: string, name: string): Promise<DriveFile> {
+  return (await findChildFolderByName(parentId, name)) ?? (await createFolder(name, parentId));
+}
+
+/**
+ * Kayıtlı kök klasörü döndürür (çöpte değilse). Yoksa/çöpteyse Drive'ın kökünde
+ * "Etsy Tasarımları" klasörünü oluşturup kimliğini bağlantı kaydına yazar.
+ */
+export async function ensureRootFolder(): Promise<{ id: string; name: string; created: boolean }> {
+  const info = await getConnectionInfo();
+  if (!info) throw new DriveError(NOT_CONNECTED);
+  if (info.rootFolderId) {
+    try {
+      const f = await getFile(info.rootFolderId, "id,name,trashed");
+      if (!f.trashed) {
+        if (f.name !== info.rootFolderName) await setRootFolder(f.id, f.name);
+        return { id: f.id, name: f.name, created: false };
+      }
+    } catch (err) {
+      if (!(err instanceof DriveError && err.status === 404)) throw err;
+    }
+  }
+  const folder = await createFolder(ROOT_FOLDER_NAME);
+  await setRootFolder(folder.id, folder.name);
+  return { id: folder.id, name: folder.name, created: true };
+}
+
+/**
+ * Tarayıcıdan doğrudan Drive'a yükleme (resumable upload) akışı:
+ *  1. Sunucu (burası), kullanıcının jetonuyla bir yükleme oturumu açar ve Google'ın verdiği
+ *     `Location` adresini (uploadUrl) tarayıcıya döndürür.
+ *  2. Tarayıcı dosya baytlarını doğrudan bu adrese PUT eder. Bayt trafiği Vercel'den geçmediği için
+ *     4,5 MB istek sınırına takılmaz.
+ *  3. Yükleme bitince uygulama dosya kimliğini sunucuya bildirir; sunucu `getUploadedFile` ile doğrular.
+ *
+ * Oturum açılırken `Origin` başlığı zorunludur: Google, döndürdüğü yükleme adresine tarayıcının
+ * çapraz kaynaktan (CORS) PUT yapabilmesi için bu kaynağı (uygulamanın origin'i) oturuma bağlar.
+ */
+export async function createResumableUpload(args: {
+  name: string;
+  parentId: string;
+  mimeType: string;
+  size: number;
+  /** Uygulamanın origin'i, ör. https://jvs-etsy-tool.vercel.app */
+  origin: string;
+}): Promise<{ uploadUrl: string }> {
+  const name = args.name.trim();
+  if (!name || name.length > 255) throw new DriveError("Dosya adı 1-255 karakter olmalı.", 400);
+  if (!(UPLOAD_MIME_TYPES as readonly string[]).includes(args.mimeType)) {
+    throw new DriveError("Yalnızca PNG, JPEG veya WebP görseller yüklenebilir.", 400);
+  }
+  if (!Number.isInteger(args.size) || args.size <= 0) throw new DriveError("Dosya boş olamaz.", 400);
+  if (args.size > MAX_UPLOAD_BYTES) throw new DriveError("Dosya çok büyük (en fazla 100 MB).", 400);
+  let origin: string;
+  try {
+    origin = new URL(args.origin).origin;
+  } catch {
+    throw new DriveError("Geçersiz istek kaynağı.", 400);
+  }
+
+  const url = new URL(UPLOAD_API);
+  url.searchParams.set("uploadType", "resumable");
+  url.searchParams.set("supportsAllDrives", "true");
+  url.searchParams.set("fields", "id,name,mimeType,size,thumbnailLink");
+  const res = await request(url, {
+    method: "POST",
+    json: { name, parents: [assertId(args.parentId)] },
+    headers: {
+      "X-Upload-Content-Type": args.mimeType,
+      "X-Upload-Content-Length": String(args.size),
+      Origin: origin,
+    },
+  });
+  await res.body?.cancel().catch(() => undefined);
+  const uploadUrl = res.headers.get("location");
+  if (!uploadUrl) throw new DriveError("Google yükleme adresi vermedi.", 502);
+  return { uploadUrl };
+}
+
+/** Yükleme sonrası doğrulama: dosyanın var olduğunu ve çöpte olmadığını kontrol edip meta verisini döndürür. */
+export async function getUploadedFile(fileId: string): Promise<DriveFile> {
+  const f = await getFile(fileId, "id,name,mimeType,size,thumbnailLink,trashed,parents");
+  if (f.trashed) throw new DriveError("Dosya Drive'da çöpe taşınmış.", 404);
+  return f;
 }

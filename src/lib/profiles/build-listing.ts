@@ -34,7 +34,7 @@ export function truncateAtWord(text: string, max: number): string {
  */
 export function buildListingInputFromProfile(
   profile: ProfileDTO,
-  opts: { designName: string; inkTone: InkTone | string; nicheId?: string | null; designId?: string | null },
+  opts: { designName: string; inkTone: InkTone | string; sectionId?: string | null; skuId?: string | null },
 ): ListingInput {
   const designName = opts.designName.trim();
   const colors = compatibleColors(profile.colors, opts.inkTone);
@@ -67,7 +67,7 @@ export function buildListingInputFromProfile(
     variations,
     images: [],
     profileId: profile.id,
-    nicheId: opts.nicheId ?? null,
-    designId: opts.designId ?? null,
+    sectionId: opts.sectionId ?? null,
+    skuId: opts.skuId ?? null,
   };
 }

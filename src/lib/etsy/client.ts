@@ -12,6 +12,7 @@ import type {
   EtsySellerTaxonomyNode,
   EtsyShippingProfile,
   EtsyShop,
+  EtsyShopSection,
   EtsyShopListing,
   EtsyUser,
   UpdateInventoryInput,
@@ -78,6 +79,7 @@ export type UploadImageInput = { data: Buffer; filename: string; contentType?: s
 export interface EtsyApi {
   getMe(): Promise<EtsyUser>;
   getShop(): Promise<EtsyShop>;
+  getShopSections(): Promise<EtsyShopSection[]>;
   getShopListings(q: ListingsQuery): Promise<EtsyListingsPage>;
   getListing(listingId: number): Promise<EtsyShopListing>;
   createDraftListing(input: CreateDraftListingInput): Promise<EtsyShopListing>;
@@ -196,6 +198,11 @@ export class RealEtsyApi implements EtsyApi {
 
   getShop() {
     return this.request<EtsyShop>(`/shops/${this.requireShopId()}`);
+  }
+
+  async getShopSections() {
+    const r = await this.request<{ results?: EtsyShopSection[] }>(`/shops/${this.requireShopId()}/sections`);
+    return r.results ?? [];
   }
 
   getShopListings(q: ListingsQuery) {

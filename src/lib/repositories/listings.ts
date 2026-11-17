@@ -65,8 +65,8 @@ function toBaseDTO(row: Listing): Omit<ListingDTO, "images" | "variations"> {
     returnPolicyId: row.returnPolicyId,
     readinessStateId: row.readinessStateId,
     profileId: row.profileId,
-    nicheId: row.nicheId,
-    designId: row.designId,
+    sectionId: row.sectionId,
+    skuId: row.skuId,
     state: row.state as ListingState,
     syncStatus: row.syncStatus as SyncStatus,
     syncError: row.syncError,
@@ -152,8 +152,8 @@ function buildScalarUpdate(input: Partial<ParsedListingInput>): Prisma.ListingUn
   if (input.returnPolicyId !== undefined) data.returnPolicyId = input.returnPolicyId;
   if (input.readinessStateId !== undefined) data.readinessStateId = input.readinessStateId;
   if (input.profileId !== undefined) data.profileId = input.profileId;
-  if (input.nicheId !== undefined) data.nicheId = input.nicheId;
-  if (input.designId !== undefined) data.designId = input.designId;
+  if (input.sectionId !== undefined) data.sectionId = input.sectionId;
+  if (input.skuId !== undefined) data.skuId = input.skuId;
   if (input.state !== undefined) data.state = input.state;
   return data;
 }
@@ -232,8 +232,8 @@ export async function createListing(input: ListingInput): Promise<ListingDTO> {
       returnPolicyId: parsed.returnPolicyId ?? null,
       readinessStateId: parsed.readinessStateId ?? null,
       profileId: parsed.profileId ?? null,
-      nicheId: parsed.nicheId ?? null,
-      designId: parsed.designId ?? null,
+      sectionId: parsed.sectionId ?? null,
+      skuId: parsed.skuId ?? null,
       state: parsed.state ?? DEFAULT_LISTING_STATE,
       syncStatus: DEFAULT_SYNC_STATUS,
       images: { create: buildImageRows(parsed.images ?? []) },
@@ -326,8 +326,8 @@ export async function duplicateListing(id: string): Promise<ListingDTO | null> {
       shippingProfileId: src.shippingProfileId,
       returnPolicyId: src.returnPolicyId,
       readinessStateId: src.readinessStateId,
-      // profileId/designId kopyalanmaz: (designId, profileId) cifti benzersizdir
-      nicheId: src.nicheId,
+      // profileId/skuId kopyalanmaz: (skuId, profileId) cifti benzersizdir
+      sectionId: src.sectionId,
       state: DEFAULT_LISTING_STATE,
       syncStatus: DEFAULT_SYNC_STATUS,
       syncError: null,

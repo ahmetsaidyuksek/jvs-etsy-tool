@@ -114,8 +114,8 @@ export type ListingDTO = {
   returnPolicyId: string | null;
   readinessStateId: string | null;
   profileId: string | null;
-  nicheId: string | null;
-  designId: string | null;
+  sectionId: string | null;
+  skuId: string | null;
   state: ListingState;
   syncStatus: SyncStatus;
   syncError: string | null;
@@ -192,8 +192,8 @@ export const listingInputSchema = z.object({
   returnPolicyId: z.string().trim().min(1).nullable().optional(),
   readinessStateId: z.string().trim().min(1).nullable().optional(),
   profileId: z.string().trim().min(1).nullable().optional(),
-  nicheId: z.string().trim().min(1).nullable().optional(),
-  designId: z.string().trim().min(1).nullable().optional(),
+  sectionId: z.string().trim().min(1).nullable().optional(),
+  skuId: z.string().trim().min(1).nullable().optional(),
   state: z.enum(LISTING_STATES).optional(),
   variations: z
     .array(listingVariationInputSchema)

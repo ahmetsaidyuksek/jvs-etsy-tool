@@ -2,13 +2,14 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { ImageOff } from "lucide-react";
-import { renameDesignAction, setDesignInkToneAction } from "@/app/(dashboard)/niches/actions";
+import { ImageOff, Trash2 } from "lucide-react";
+import { deleteSkuAction, renameSkuAction, setSkuInkToneAction } from "@/app/(dashboard)/bolumler/actions";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "cn";
 import type { InkTone } from "@/lib/profiles/types";
-import type { DesignCardDTO } from "./types";
+import { FILE_ROLE_LABELS, type SkuCardDTO } from "@/lib/sections/types";
 
 export const INK_TONE_OPTIONS: { value: InkTone; label: string }[] = [
   { value: "light", label: "Açık mürekkep" },
@@ -17,7 +18,7 @@ export const INK_TONE_OPTIONS: { value: InkTone; label: string }[] = [
 ];
 
 type Props = {
-  design: DesignCardDTO;
+  sku: SkuCardDTO;
   /** Mockup sayfasında seçim kutusu göstermek için */
   selectable?: boolean;
   selected?: boolean;
@@ -26,27 +27,31 @@ type Props = {
   editable?: boolean;
 };
 
-export function DesignCard({ design, selectable = false, selected = false, onSelectChange, editable = true }: Props) {
-  const [tone, setTone] = useState<InkTone>(design.inkTone);
-  const [name, setName] = useState(design.displayName);
+export function SkuCard({ sku, selectable = false, selected = false, onSelectChange, editable = true }: Props) {
+  const [tone, setTone] = useState<InkTone>(sku.inkTone);
+  const [name, setName] = useState(sku.displayName);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(design.displayName);
+  const [draft, setDraft] = useState(sku.displayName);
+  const hasFile = sku.files.some((f) => f.status === "uploaded");
   const [imgFailed, setImgFailed] = useState(false);
   const cancelled = useRef(false);
+  const [deleting, setDeleting] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  const canDelete = editable && !selectable && sku.listedWith.length === 0;
 
   // Sunucudan gelen değerler değişirse (ör. yeniden senkronizasyon) yerel durumu eşitle.
-  const [prev, setPrev] = useState({ tone: design.inkTone, name: design.displayName });
-  if (prev.tone !== design.inkTone || prev.name !== design.displayName) {
-    setPrev({ tone: design.inkTone, name: design.displayName });
-    setTone(design.inkTone);
-    setName(design.displayName);
+  const [prev, setPrev] = useState({ tone: sku.inkTone, name: sku.displayName });
+  if (prev.tone !== sku.inkTone || prev.name !== sku.displayName) {
+    setPrev({ tone: sku.inkTone, name: sku.displayName });
+    setTone(sku.inkTone);
+    setName(sku.displayName);
   }
 
   async function changeTone(next: InkTone) {
     if (next === tone) return;
     const before = tone;
     setTone(next);
-    const res = await setDesignInkToneAction(design.id, next);
+    const res = await setSkuInkToneAction(sku.id, next);
     if (!res.ok) {
       setTone(before);
       toast.error(res.error);
@@ -66,7 +71,7 @@ export function DesignCard({ design, selectable = false, selected = false, onSel
     }
     const before = name;
     setName(next);
-    const res = await renameDesignAction(design.id, next);
+    const res = await renameSkuAction(sku.id, next);
     if (!res.ok) {
       setName(before);
       setDraft(before);
@@ -74,23 +79,40 @@ export function DesignCard({ design, selectable = false, selected = false, onSel
     }
   }
 
+  async function remove() {
+    const msg = hasFile
+      ? `"${name}" (${sku.code}) silinsin mi? Drive klasörü çöpe taşınır; ${sku.code} numarası yeniden kullanılmaz.`
+      : `"${name}" (${sku.code}) taslağı silinsin mi? Drive klasörü çöpe taşınır.`;
+    if (!window.confirm(msg)) return;
+    setDeleting(true);
+    const res = await deleteSkuAction(sku.id);
+    setDeleting(false);
+    if (res.ok) {
+      setRemoved(true);
+      toast.success(`${sku.code} silindi.`);
+    } else {
+      toast.error(res.error);
+    }
+  }
+
+  if (removed) return null;
+
   return (
     <div
       className={cn(
         "flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground",
         selected && "ring-2 ring-primary",
-        design.isMissing && "opacity-80",
       )}
     >
       <div className="relative aspect-square bg-[repeating-conic-gradient(var(--muted)_0%_25%,transparent_0%_50%)] bg-[length:16px_16px]">
-        {imgFailed ? (
+        {imgFailed || !hasFile ? (
           <div className="flex size-full items-center justify-center text-muted-foreground">
             <ImageOff className="size-8" />
           </div>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element -- Drive küçük resmi kimlik doğrulamalı kendi rotamızdan gelir
           <img
-            src={`/api/drive/thumbnail/${design.id}?size=400`}
+            src={`/api/drive/thumbnail/sku/${sku.id}?size=400`}
             alt={name}
             loading="lazy"
             onError={() => setImgFailed(true)}
@@ -106,9 +128,9 @@ export function DesignCard({ design, selectable = false, selected = false, onSel
             />
           </label>
         )}
-        {design.isMissing && (
-          <Badge variant="destructive" className="absolute right-2 top-2">
-            Eksik
+        {sku.status === "draft" && (
+          <Badge variant="secondary" className="absolute right-2 top-2">
+            Taslak
           </Badge>
         )}
       </div>
@@ -148,9 +170,28 @@ export function DesignCard({ design, selectable = false, selected = false, onSel
           ) : (
             <p className="truncate px-1.5 py-0.5 text-sm font-medium">{name}</p>
           )}
-          <p className="truncate px-1.5 text-xs text-muted-foreground" title={design.fileName}>
-            {design.fileName}
-          </p>
+          <div className="flex flex-wrap items-center gap-1 px-1.5 pt-0.5">
+            <span className="font-mono text-xs text-muted-foreground">{sku.code}</span>
+            {sku.files
+              .filter((f) => f.status === "uploaded")
+              .map((f) => (
+                <Badge key={f.id} variant="outline" className="h-4 px-1.5 text-[10px] font-normal" title={f.fileName}>
+                  {FILE_ROLE_LABELS[f.role]}
+                </Badge>
+              ))}
+            {sku.files
+              .filter((f) => f.status !== "uploaded")
+              .map((f) => (
+                <Badge
+                  key={f.id}
+                  variant={f.status === "failed" ? "destructive" : "secondary"}
+                  className="h-4 px-1.5 text-[10px] font-normal"
+                  title={`${f.fileName} — ${f.status === "failed" ? "yüklenemedi" : "yükleme bekliyor"}`}
+                >
+                  {FILE_ROLE_LABELS[f.role]} · {f.status === "failed" ? "hata" : "bekliyor"}
+                </Badge>
+              ))}
+          </div>
         </div>
 
         <div role="radiogroup" aria-label="Mürekkep tonu" className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5">
@@ -172,9 +213,22 @@ export function DesignCard({ design, selectable = false, selected = false, onSel
           ))}
         </div>
 
-        {design.listedWith.length > 0 && (
+        {canDelete && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="self-start text-muted-foreground hover:text-destructive"
+            disabled={deleting}
+            onClick={remove}
+          >
+            <Trash2 /> {deleting ? "Siliniyor..." : "Sil"}
+          </Button>
+        )}
+
+        {sku.listedWith.length > 0 && (
           <div className="flex flex-wrap gap-1">
-            {design.listedWith.map((l) => (
+            {sku.listedWith.map((l) => (
               <Badge key={l.profileName} variant="outline" className="font-normal" title="Bu profille ilan var">
                 {l.count > 1 ? `${l.profileName} ×${l.count}` : l.profileName}
               </Badge>

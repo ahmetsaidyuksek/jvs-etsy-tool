@@ -1,0 +1,75 @@
+import { timingSafeEqual } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { requireSession } from "@/lib/auth";
+import { saveGoogleConnection } from "@/lib/drive/connection";
+import { ensureRootFolder } from "@/lib/drive/client";
+import {
+  DRIVE_FILE_SCOPE,
+  emailFromIdToken,
+  exchangeAuthorizationCode,
+  fetchEmail,
+  getGoogleConfig,
+} from "@/lib/drive/oauth";
+
+const COOKIE = "google_oauth";
+
+function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+export async function GET(request: NextRequest) {
+  await requireSession();
+  const origin = request.nextUrl.origin;
+  const done = (query: string) => {
+    const res = NextResponse.redirect(new URL(`/settings?${query}`, origin));
+    res.cookies.delete({ name: COOKIE, path: "/api/google" });
+    return res;
+  };
+  const fail = (code: string) => done(`gerror=${code}`);
+
+  const params = request.nextUrl.searchParams;
+  if (params.get("error")) return fail("denied");
+
+  const code = params.get("code");
+  const state = params.get("state");
+  const raw = request.cookies.get(COOKIE)?.value;
+  if (!code || !state || !raw) return fail("state");
+
+  let saved: { state?: string; verifier?: string };
+  try {
+    saved = JSON.parse(raw);
+  } catch {
+    return fail("state");
+  }
+  if (!saved.state || !saved.verifier || !safeEqual(saved.state, state)) return fail("state");
+
+  const config = getGoogleConfig();
+  if (!config) return fail("config");
+
+  try {
+    const tokens = await exchangeAuthorizationCode(config, code, saved.verifier);
+    if (!tokens.access_token) return fail("exchange");
+    if (!tokens.refresh_token) return fail("norefresh");
+    const scopes = tokens.scope ?? "";
+    if (!scopes.split(" ").includes(DRIVE_FILE_SCOPE)) return fail("scope");
+    const email = emailFromIdToken(tokens.id_token) ?? (await fetchEmail(tokens.access_token));
+    await saveGoogleConnection({
+      email,
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token,
+      expiresInSec: tokens.expires_in ?? 3600,
+      scopes,
+    });
+  } catch {
+    return fail("exchange");
+  }
+
+  try {
+    await ensureRootFolder();
+  } catch {
+    return fail("folder");
+  }
+  return done("gconnected=1");
+}

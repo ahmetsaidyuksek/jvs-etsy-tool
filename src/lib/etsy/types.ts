@@ -20,6 +20,18 @@ export type EtsyShop = {
   url?: string;
 };
 
+/**
+ * Etsy magaza bolumu (GET /shops/{shop_id}/sections).
+ * TODO(verify): alan adlari Etsy dokumanindan (ShopSection) hatirlanarak yazildi; canli yanitla dogrulanmadi.
+ */
+export type EtsyShopSection = {
+  shop_section_id: number;
+  title: string;
+  rank?: number;
+  user_id?: number;
+  active_listing_count?: number;
+};
+
 export type EtsyListingImage = {
   listing_id: number;
   listing_image_id: number;
