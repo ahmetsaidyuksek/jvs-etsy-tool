@@ -3,9 +3,9 @@ import { z } from "zod";
 import { SECTION_CODE_RE, SECTION_NAME_MAX } from "./code";
 import type { InkTone } from "@/lib/profiles/types";
 
-export const FILE_ROLES = ["front", "back", "sleeve", "other"] as const;
+export const FILE_ROLES = ["front", "back", "sleeve"] as const;
 export type FileRole = (typeof FILE_ROLES)[number];
-export const FILE_ROLE_LABELS: Record<FileRole, string> = { front: "Ön", back: "Arka", sleeve: "Kol", other: "Diğer" };
+export const FILE_ROLE_LABELS: Record<FileRole, string> = { front: "Ön", back: "Arka", sleeve: "Kol" };
 
 export const sectionNameSchema = z
   .string()
@@ -32,14 +32,25 @@ export type SectionListItem = {
   driveFolderId: string | null;
 };
 
+export type SkuDesignDTO = {
+  id: string;
+  number: number;
+  inkTone: InkTone;
+  originalName: string | null;
+  /** Ön dosya başta olacak şekilde sıralı */
+  files: { id: string; role: FileRole; fileName: string; status: string }[];
+};
+
 export type SkuCardDTO = {
   id: string;
   code: string;
+  /** Her zaman SKU koduyla aynı */
   displayName: string;
+  /** Türev özet: tüm tasarımlar aynı tonda ise o ton, karışıksa "any" */
   inkTone: InkTone;
   status: "draft" | "ready";
-  /** Ön dosya başta olacak şekilde sıralı */
-  files: { id: string; role: FileRole; fileName: string; status: string }[];
+  designCount: number;
+  designs: SkuDesignDTO[];
   /** Bu SKU'nun hangi profillerle ilana dönüştürüldüğü */
   listedWith: { profileName: string; count: number }[];
   listedProfileIds: string[];
@@ -51,5 +62,4 @@ export type ReservedSku = {
   number: number;
   code: string;
   displayName: string;
-  inkTone: InkTone;
 };

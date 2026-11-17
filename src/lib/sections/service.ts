@@ -2,7 +2,6 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { DriveError, ensureFolderPath, ensureRootFolder, getConnectionInfo, renameFile, trashFile } from "@/lib/drive";
 import { getEtsy } from "@/lib/etsy";
-import { INK_TONES, type InkTone } from "@/lib/profiles/types";
 import { SECTION_CODE_RE, SECTION_NAME_MAX, formatSkuCode, suggestSectionCode } from "./code";
 import { sectionCodeSchema, sectionNameSchema, type ReservedSku } from "./types";
 
@@ -212,13 +211,8 @@ export async function syncSectionsFromEtsy(): Promise<SyncSectionsResult> {
  * Bir bölüm için `count` adet SKU ayırır. Tek işlemde `nextSkuNumber` atomik olarak artırılır ve
  * aralık dönen değerden türetilir; eş zamanlı çağrılar çakışmaz. Numaralar asla yeniden kullanılmaz.
  */
-export async function reserveSkus(
-  sectionId: string,
-  count: number,
-  items: { displayName: string; inkTone?: InkTone }[] = [],
-): Promise<ReservedSku[]> {
+export async function reserveSkus(sectionId: string, count: number): Promise<ReservedSku[]> {
   if (!Number.isInteger(count) || count < 1 || count > 500) throw new SectionError("Bir seferde 1-500 SKU ayrılabilir.");
-  if (items.length > count) throw new SectionError("Ad listesi SKU sayısından uzun.");
   return prisma.$transaction(async (tx) => {
     let updated;
     try {
@@ -236,13 +230,9 @@ export async function reserveSkus(
     for (let i = 0; i < count; i++) {
       const number = first + i;
       const code = formatSkuCode(updated.code, number);
-      const item = items[i];
-      const inkTone: InkTone =
-        item?.inkTone && (INK_TONES as readonly string[]).includes(item.inkTone) ? item.inkTone : "any";
-      const row = await tx.sku.create({
-        data: { sectionId, number, code, displayName: item?.displayName?.trim() || code, inkTone },
-      });
-      out.push({ id: row.id, sectionId, number, code, displayName: row.displayName, inkTone });
+      // Görünen ad her zaman SKU kodudur; ton tasarımlardan türetilir (başlangıçta "any").
+      const row = await tx.sku.create({ data: { sectionId, number, code, displayName: code, inkTone: "any" } });
+      out.push({ id: row.id, sectionId, number, code, displayName: row.displayName });
     }
     return out;
   });

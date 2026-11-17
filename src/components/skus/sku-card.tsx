@@ -1,101 +1,40 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { toast } from "sonner";
-import { ImageOff, Trash2 } from "lucide-react";
-import { deleteSkuAction, renameSkuAction, setSkuInkToneAction } from "@/app/(dashboard)/bolumler/actions";
+import Link from "next/link";
+import { useState } from "react";
+import { ImageOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "cn";
 import type { InkTone } from "@/lib/profiles/types";
-import { FILE_ROLE_LABELS, type SkuCardDTO } from "@/lib/sections/types";
+import type { SkuCardDTO } from "@/lib/sections/types";
+import { INK_TONE_HINTS, INK_TONE_LABELS } from "@/lib/uploads/naming";
 
-export const INK_TONE_OPTIONS: { value: InkTone; label: string }[] = [
-  { value: "light", label: "Açık mürekkep" },
-  { value: "dark", label: "Koyu mürekkep" },
-  { value: "any", label: "Her ikisi" },
-];
+export const INK_TONE_OPTIONS: { value: InkTone; label: string; hint: string }[] = (["light", "dark", "any"] as const).map((value) => ({
+  value,
+  label: INK_TONE_LABELS[value],
+  hint: INK_TONE_HINTS[value],
+}));
 
 type Props = {
   sku: SkuCardDTO;
+  /** Verilirse kart SKU sayfasına bağlanır */
+  href?: string;
   /** Mockup sayfasında seçim kutusu göstermek için */
   selectable?: boolean;
   selected?: boolean;
   onSelectChange?: (selected: boolean) => void;
-  /** Ad ve mürekkep tonu düzenlenebilir mi (varsayılan: evet) */
-  editable?: boolean;
 };
 
-export function SkuCard({ sku, selectable = false, selected = false, onSelectChange, editable = true }: Props) {
-  const [tone, setTone] = useState<InkTone>(sku.inkTone);
-  const [name, setName] = useState(sku.displayName);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(sku.displayName);
-  const hasFile = sku.files.some((f) => f.status === "uploaded");
+export function SkuCard({ sku, href, selectable = false, selected = false, onSelectChange }: Props) {
+  const hasFile = sku.designs.some((d) => d.files.some((f) => f.status === "uploaded"));
   const [imgFailed, setImgFailed] = useState(false);
-  const cancelled = useRef(false);
-  const [deleting, setDeleting] = useState(false);
-  const [removed, setRemoved] = useState(false);
-  const canDelete = editable && !selectable && sku.listedWith.length === 0;
+  const failed = sku.designs.reduce((n, d) => n + d.files.filter((f) => f.status === "failed").length, 0);
+  const pending = sku.designs.reduce((n, d) => n + d.files.filter((f) => f.status === "pending").length, 0);
 
-  // Sunucudan gelen değerler değişirse (ör. yeniden senkronizasyon) yerel durumu eşitle.
-  const [prev, setPrev] = useState({ tone: sku.inkTone, name: sku.displayName });
-  if (prev.tone !== sku.inkTone || prev.name !== sku.displayName) {
-    setPrev({ tone: sku.inkTone, name: sku.displayName });
-    setTone(sku.inkTone);
-    setName(sku.displayName);
-  }
-
-  async function changeTone(next: InkTone) {
-    if (next === tone) return;
-    const before = tone;
-    setTone(next);
-    const res = await setSkuInkToneAction(sku.id, next);
-    if (!res.ok) {
-      setTone(before);
-      toast.error(res.error);
-    }
-  }
-
-  async function commitName() {
-    setEditing(false);
-    if (cancelled.current) {
-      cancelled.current = false;
-      return;
-    }
-    const next = draft.trim();
-    if (!next || next === name) {
-      setDraft(name);
-      return;
-    }
-    const before = name;
-    setName(next);
-    const res = await renameSkuAction(sku.id, next);
-    if (!res.ok) {
-      setName(before);
-      setDraft(before);
-      toast.error(res.error);
-    }
-  }
-
-  async function remove() {
-    const msg = hasFile
-      ? `"${name}" (${sku.code}) silinsin mi? Drive klasörü çöpe taşınır; ${sku.code} numarası yeniden kullanılmaz.`
-      : `"${name}" (${sku.code}) taslağı silinsin mi? Drive klasörü çöpe taşınır.`;
-    if (!window.confirm(msg)) return;
-    setDeleting(true);
-    const res = await deleteSkuAction(sku.id);
-    setDeleting(false);
-    if (res.ok) {
-      setRemoved(true);
-      toast.success(`${sku.code} silindi.`);
-    } else {
-      toast.error(res.error);
-    }
-  }
-
-  if (removed) return null;
+  const title = (
+    <span className="block truncate rounded-md px-1.5 py-0.5 font-mono text-sm font-medium">{sku.code}</span>
+  );
 
   return (
     <div
@@ -113,7 +52,7 @@ export function SkuCard({ sku, selectable = false, selected = false, onSelectCha
           // eslint-disable-next-line @next/next/no-img-element -- Drive küçük resmi kimlik doğrulamalı kendi rotamızdan gelir
           <img
             src={`/api/drive/thumbnail/sku/${sku.id}?size=400`}
-            alt={name}
+            alt={sku.code}
             loading="lazy"
             onError={() => setImgFailed(true)}
             className="size-full object-contain"
@@ -124,7 +63,7 @@ export function SkuCard({ sku, selectable = false, selected = false, onSelectCha
             <Checkbox
               checked={selected}
               onCheckedChange={(v) => onSelectChange?.(v === true)}
-              aria-label={`${name} seç`}
+              aria-label={`${sku.code} seç`}
             />
           </label>
         )}
@@ -133,101 +72,40 @@ export function SkuCard({ sku, selectable = false, selected = false, onSelectCha
             Taslak
           </Badge>
         )}
+        {href && <Link href={href} aria-label={`${sku.code} detayı`} className="absolute inset-0" />}
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-3">
+      <div className="flex flex-1 flex-col gap-1.5 p-3">
         <div className="min-w-0">
-          {editable && editing ? (
-            <input
-              autoFocus
-              value={draft}
-              maxLength={200}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={commitName}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-                if (e.key === "Escape") {
-                  cancelled.current = true;
-                  setDraft(name);
-                  e.currentTarget.blur();
-                }
-              }}
-              className="h-7 w-full rounded-md border border-input bg-transparent px-1.5 text-sm font-medium outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
-              aria-label="Tasarım adı"
-            />
-          ) : editable ? (
-            <button
-              type="button"
-              onClick={() => {
-                setDraft(name);
-                setEditing(true);
-              }}
-              title="Adı düzenlemek için tıklayın"
-              className="block w-full truncate rounded-md px-1.5 py-0.5 text-left text-sm font-medium hover:bg-muted"
-            >
-              {name}
-            </button>
+          {href ? (
+            <Link href={href} className="block hover:underline">
+              {title}
+            </Link>
           ) : (
-            <p className="truncate px-1.5 py-0.5 text-sm font-medium">{name}</p>
+            title
           )}
-          <div className="flex flex-wrap items-center gap-1 px-1.5 pt-0.5">
-            <span className="font-mono text-xs text-muted-foreground">{sku.code}</span>
-            {sku.files
-              .filter((f) => f.status === "uploaded")
-              .map((f) => (
-                <Badge key={f.id} variant="outline" className="h-4 px-1.5 text-[10px] font-normal" title={f.fileName}>
-                  {FILE_ROLE_LABELS[f.role]}
-                </Badge>
-              ))}
-            {sku.files
-              .filter((f) => f.status !== "uploaded")
-              .map((f) => (
-                <Badge
-                  key={f.id}
-                  variant={f.status === "failed" ? "destructive" : "secondary"}
-                  className="h-4 px-1.5 text-[10px] font-normal"
-                  title={`${f.fileName} — ${f.status === "failed" ? "yüklenemedi" : "yükleme bekliyor"}`}
-                >
-                  {FILE_ROLE_LABELS[f.role]} · {f.status === "failed" ? "hata" : "bekliyor"}
-                </Badge>
-              ))}
-          </div>
+          <p className="px-1.5 text-xs text-muted-foreground">{sku.designCount} tasarım</p>
         </div>
-
-        <div role="radiogroup" aria-label="Mürekkep tonu" className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5">
-          {INK_TONE_OPTIONS.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              role="radio"
-              aria-checked={tone === o.value}
-              disabled={!editable}
-              onClick={() => changeTone(o.value)}
-              className={cn(
-                "rounded-md px-1 py-1 text-[11px] leading-tight font-medium transition-colors",
-                tone === o.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {o.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-1 px-1.5">
+          <Badge variant="outline" className="h-4 px-1.5 text-[10px] font-normal" title={INK_TONE_HINTS[sku.inkTone]}>
+            {sku.designs.length > 1 && sku.inkTone === "any" && new Set(sku.designs.map((d) => d.inkTone)).size > 1
+              ? "Karışık"
+              : INK_TONE_LABELS[sku.inkTone]}
+          </Badge>
+          {failed > 0 && (
+            <Badge variant="destructive" className="h-4 px-1.5 text-[10px] font-normal">
+              {failed} dosya hatalı
+            </Badge>
+          )}
+          {pending > 0 && (
+            <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal">
+              {pending} dosya bekliyor
+            </Badge>
+          )}
         </div>
-
-        {canDelete && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            className="self-start text-muted-foreground hover:text-destructive"
-            disabled={deleting}
-            onClick={remove}
-          >
-            <Trash2 /> {deleting ? "Siliniyor..." : "Sil"}
-          </Button>
-        )}
 
         {sku.listedWith.length > 0 && (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1 px-1.5">
             {sku.listedWith.map((l) => (
               <Badge key={l.profileName} variant="outline" className="font-normal" title="Bu profille ilan var">
                 {l.count > 1 ? `${l.profileName} ×${l.count}` : l.profileName}

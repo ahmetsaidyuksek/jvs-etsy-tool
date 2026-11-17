@@ -3,49 +3,83 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, ImageOff, Loader2, RotateCw, Trash2, Upload, X } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  CheckCircle2,
+  Combine,
+  ImageOff,
+  Loader2,
+  Paperclip,
+  RotateCw,
+  Scissors,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import {
   completeFileAction,
   failFileAction,
+  prepareAddDesignsAction,
   prepareUploadAction,
   retryFileAction,
 } from "@/app/(dashboard)/tasarim-yukle/actions";
-import { INK_TONE_OPTIONS } from "@/components/skus/sku-card";
+import { ToneControl } from "@/components/skus/tone-control";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "cn";
 import type { InkTone } from "@/lib/profiles/types";
 import { formatSkuCode } from "@/lib/sections/code";
-import { FILE_ROLES, FILE_ROLE_LABELS, type FileRole } from "@/lib/sections/types";
+import { FILE_ROLE_LABELS, type FileRole } from "@/lib/sections/types";
 import { putFile, runPool } from "@/lib/uploads/browser";
-import { displayNameForKey, groupFileNames, parseFileName, resolveRole } from "@/lib/uploads/grouping";
 import {
+  addFiles,
+  attachOrphan,
+  countDesigns,
+  countFiles,
+  emptyDraft,
+  mergeSkus,
+  moveDesign,
+  orphanToDesign,
+  removeDesign,
+  removeOrphan,
+  removeSku,
+  setDesignFile,
+  splitDesign,
+  type DraftDesign,
+  type DraftFile,
+  type DraftSku,
+  type DraftState,
+} from "@/lib/uploads/draft";
+import { designFileName, extensionOf } from "@/lib/uploads/naming";
+import {
+  MAX_DESIGNS_PER_SKU,
   MAX_FILES_PER_BATCH,
-  MAX_FILES_PER_GROUP,
+  MAX_FILES_PER_CALL,
   MAX_FILE_BYTES,
-  MAX_GROUPS_PER_CALL,
+  MAX_SKUS_PER_CALL,
   UPLOAD_EXTENSIONS,
   UPLOAD_MIME_TYPES,
+  type PreparedSku,
 } from "@/lib/uploads/types";
 
 export type UploadSection = { id: string; name: string; code: string; nextSkuNumber: number };
 
+/** Var olan bir SKU'ya tasarım ekleme kipi */
+export type AddTarget = { id: string; code: string; nextNumber: number; sectionId: string; sectionName: string };
+
 type Mime = (typeof UPLOAD_MIME_TYPES)[number];
-type DFile = { id: string; file: File; mime: Mime; role: FileRole; warning?: string; url: string };
-type DGroup = {
-  id: string;
-  key: string;
-  displayName: string;
-  sectionId: string;
-  sectionTouched: boolean;
-  inkTone: InkTone;
-  toneTouched: boolean;
-  files: DFile[];
-};
+type Handle = { file: File; mime: Mime; ext: string; url: string };
+type DFile = DraftFile<Handle>;
+type DDesign = DraftDesign<Handle>;
+type DSku = DraftSku<Handle>;
+type Draft = DraftState<Handle>;
 
 type RunFile = {
   id: string;
+  /** Gösterilen ad: sunucu adı verince Drive adı, öncesinde özgün ad */
   name: string;
   role: FileRole;
   mime: Mime;
@@ -55,88 +89,52 @@ type RunFile = {
   loaded: number;
   error?: string;
 };
-type RunGroup = {
-  id: string;
-  displayName: string;
-  sectionId: string;
-  skuId: string | null;
-  code: string | null;
-  error?: string;
-  files: RunFile[];
-};
+type RunDesign = { id: string; number: number | null; files: RunFile[] };
+type RunSku = { id: string; sectionId: string; skuId: string | null; code: string | null; error?: string; designs: RunDesign[] };
 
 const MB = 1024 * 1024;
 const fmtMB = (b: number) => `${(b / MB).toFixed(b < 10 * MB ? 2 : 1)} MB`;
 const CONCURRENCY = 3;
 
-function extOf(name: string): string {
-  const m = /\.([a-z0-9]+)$/i.exec(name);
-  return m ? m[1].toLowerCase() : "";
-}
-
 function mimeFor(file: File): Mime | null {
-  const ext = extOf(file.name);
+  const ext = extensionOf(file.name);
   if (!(UPLOAD_EXTENSIONS as readonly string[]).includes(ext)) return null;
   const byExt: Mime = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
-  if (file.type && (UPLOAD_MIME_TYPES as readonly string[]).includes(file.type)) return file.type as Mime;
-  return file.type ? null : byExt;
-}
-
-function chunk<T>(items: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
-  return out;
+  if (file.type && file.type !== byExt) return null;
+  return byExt;
 }
 
 const selectCls =
   "h-8 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 
-function ToneControl({
-  value,
-  onChange,
-  disabled,
-  label,
-}: {
-  value: InkTone;
-  onChange: (v: InkTone) => void;
-  disabled?: boolean;
-  label: string;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5">
-      {INK_TONE_OPTIONS.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          disabled={disabled}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            "rounded-md px-2 py-1 text-xs leading-tight font-medium whitespace-nowrap transition-colors disabled:opacity-50",
-            value === o.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
+function allFiles(d: DDesign): { role: FileRole; f: DFile }[] {
+  const out: { role: FileRole; f: DFile }[] = [{ role: "front", f: d.front }];
+  if (d.back) out.push({ role: "back", f: d.back });
+  if (d.sleeve) out.push({ role: "sleeve", f: d.sleeve });
+  return out;
 }
 
 export function UploadClient({
   sections,
   driveConnected,
+  mode = "new",
+  addTo,
+  onDone,
 }: {
   sections: UploadSection[];
   driveConnected: boolean;
+  mode?: "new" | "add";
+  addTo?: AddTarget;
+  onDone?: () => void;
 }) {
-  const canUpload = driveConnected && sections.length > 0;
-  const [groups, setGroups] = useState<DGroup[]>([]);
+  const adding = mode === "add" && !!addTo;
+  const canUpload = driveConnected && (adding || sections.length > 0);
+  const [draft, setDraft] = useState<Draft>(emptyDraft<Handle>());
   const [defaultSectionId, setDefaultSectionId] = useState<string>(sections[0]?.id ?? "");
   const [defaultTone, setDefaultTone] = useState<InkTone>("any");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [phase, setPhase] = useState<"edit" | "uploading" | "done">("edit");
-  const [run, setRun] = useState<RunGroup[]>([]);
+  const [run, setRun] = useState<RunSku[]>([]);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const idCounter = useRef(0);
@@ -152,7 +150,7 @@ export function UploadClient({
     };
   }, []);
 
-  const busy = phase === "uploading" || run.some((g) => g.files.some((f) => f.status === "uploading"));
+  const busy = phase === "uploading" || run.some((g) => g.designs.some((d) => d.files.some((f) => f.status === "uploading")));
   useEffect(() => {
     if (!busy) return;
     const handler = (e: BeforeUnloadEvent) => {
@@ -163,22 +161,27 @@ export function UploadClient({
     return () => window.removeEventListener("beforeunload", handler);
   }, [busy]);
 
-  const revoke = useCallback((url: string) => {
-    URL.revokeObjectURL(url);
-    urls.current.delete(url);
-  }, []);
+  const baseSectionId = adding ? addTo.sectionId : defaultSectionId;
+  const addOpts = useCallback(
+    () => ({ sectionId: baseSectionId, inkTone: defaultTone, newId: nextId, intoSkuId: adding ? addTo.id : undefined }),
+    [baseSectionId, defaultTone, nextId, adding, addTo],
+  );
 
   // --- Dosya ekleme ---------------------------------------------------------------------
 
-  function addFiles(list: File[]) {
-    if (!canUpload || phase !== "edit" || list.length === 0) return;
-    const existing = groups.reduce((n, g) => n + g.files.length, 0);
+  function makeFile(file: File, mime: Mime): DFile {
+    const url = URL.createObjectURL(file);
+    urls.current.add(url);
+    return { id: nextId("f"), name: file.name, handle: { file, mime, ext: extensionOf(file.name), url } };
+  }
+
+  function acceptFiles(list: File[]): { file: File; mime: Mime }[] {
     const accepted: { file: File; mime: Mime }[] = [];
     let rejected = 0;
     for (const file of list) {
       const mime = mimeFor(file);
       if (!mime) {
-        toast.error(`"${file.name}" desteklenmiyor (yalnızca PNG, JPG, WEBP).`);
+        toast.error(`"${file.name}" desteklenmiyor (yalnızca PNG, JPG, WEBP; uzantı ve tür uyuşmalı).`);
         rejected++;
       } else if (file.size > MAX_FILE_BYTES) {
         toast.error(`"${file.name}" 100 MB sınırını aşıyor.`);
@@ -190,127 +193,70 @@ export function UploadClient({
         accepted.push({ file, mime });
       }
     }
-    const room = MAX_FILES_PER_BATCH - existing;
+    const existing = countFiles(draft) + draft.orphans.length;
+    const room = Math.max(MAX_FILES_PER_BATCH - existing, 0);
     if (accepted.length > room) {
-      toast.error(`Bir seferde en fazla ${MAX_FILES_PER_BATCH} dosya eklenebilir; ${accepted.length - Math.max(room, 0)} dosya alınmadı.`);
-      accepted.length = Math.max(room, 0);
+      toast.error(`Bir seferde en fazla ${MAX_FILES_PER_BATCH} dosya eklenebilir; ${accepted.length - room} dosya alınmadı.`);
+      accepted.length = room;
     }
+    if (rejected > 0 && accepted.length > 0) toast.message(`${accepted.length} dosya eklendi, ${rejected} dosya reddedildi.`);
+    return accepted;
+  }
+
+  function addFilesFromList(list: File[]) {
+    if (!canUpload || phase !== "edit" || list.length === 0) return;
+    const accepted = acceptFiles(list);
     if (accepted.length === 0) return;
-
-    const grouped = groupFileNames(accepted.map((a) => a.file.name));
-    const made = grouped.map((g) => ({
-      key: g.key,
-      displayName: g.displayName,
-      files: g.files.map((f): DFile => {
-        const a = accepted[f.index];
-        const url = URL.createObjectURL(a.file);
-        urls.current.add(url);
-        return { id: nextId("f"), file: a.file, mime: a.mime, role: f.role, warning: f.warning, url };
-      }),
-    }));
-    const newIds = made.map(() => nextId("g"));
-
-    setGroups((prev) => {
-      const next = prev.map((g) => ({ ...g, files: [...g.files] }));
-      made.forEach((m, i) => {
-        const target = next.find((g) => g.key === m.key);
-        if (target) {
-          for (const f of m.files) {
-            const taken = new Set(target.files.map((x) => x.role));
-            const r = resolveRole(parseFileName(f.file.name).role, taken);
-            target.files.push({ ...f, role: r.role, warning: r.warning });
-          }
-        } else {
-          next.push({
-            id: newIds[i],
-            key: m.key,
-            displayName: m.displayName,
-            sectionId: defaultSectionId,
-            sectionTouched: false,
-            inkTone: defaultTone,
-            toneTouched: false,
-            files: m.files,
-          });
-        }
-      });
-      return next;
-    });
-    if (rejected > 0) toast.message(`${accepted.length} dosya eklendi, ${rejected} dosya reddedildi.`);
+    setDraft(
+      addFiles(
+        draft,
+        accepted.map((a) => makeFile(a.file, a.mime)),
+        addOpts(),
+      ),
+    );
   }
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    addFiles(Array.from(e.target.files ?? []));
+    addFilesFromList(Array.from(e.target.files ?? []));
     e.target.value = "";
   }
 
   // --- Düzenleme --------------------------------------------------------------------------
 
-  const patchGroup = (id: string, patch: Partial<DGroup>) =>
-    setGroups((prev) => prev.map((g) => (g.id === id ? { ...g, ...patch } : g)));
+  const mapSku = (id: string, fn: (s: DSku) => DSku) =>
+    setDraft((prev) => ({ ...prev, skus: prev.skus.map((s) => (s.id === id ? fn(s) : s)) }));
+  const mapDesign = (id: string, fn: (d: DDesign) => DDesign) =>
+    setDraft((prev) => ({ ...prev, skus: prev.skus.map((s) => ({ ...s, designs: s.designs.map((d) => (d.id === id ? fn(d) : d)) })) }));
 
   function changeDefaultSection(id: string) {
     setDefaultSectionId(id);
-    setGroups((prev) => prev.map((g) => (g.sectionTouched ? g : { ...g, sectionId: id })));
+    setDraft((prev) => ({ ...prev, skus: prev.skus.map((s) => (s.sectionTouched ? s : { ...s, sectionId: id })) }));
   }
 
   function changeDefaultTone(tone: InkTone) {
     setDefaultTone(tone);
-    setGroups((prev) => prev.map((g) => (g.toneTouched ? g : { ...g, inkTone: tone })));
+    setDraft((prev) => ({
+      ...prev,
+      skus: prev.skus.map((s) => ({ ...s, designs: s.designs.map((d) => (d.toneTouched ? d : { ...d, inkTone: tone })) })),
+    }));
   }
 
-  function setRole(groupId: string, fileId: string, role: FileRole) {
-    setGroups((prev) =>
-      prev.map((g) =>
-        g.id === groupId ? { ...g, files: g.files.map((f) => (f.id === fileId ? { ...f, role, warning: undefined } : f)) } : g,
-      ),
-    );
+  function attachFromPicker(designId: string, role: "back" | "sleeve", list: File[]) {
+    const file = list[0];
+    if (!file) return;
+    const accepted = acceptFiles([file]);
+    if (accepted.length === 0) return;
+    setDraft((prev) => setDesignFile(prev, designId, role, makeFile(accepted[0].file, accepted[0].mime)));
   }
 
-  function removeFile(groupId: string, fileId: string) {
-    setGroups((prev) =>
-      prev
-        .map((g) => {
-          if (g.id !== groupId) return g;
-          const f = g.files.find((x) => x.id === fileId);
-          if (f) revoke(f.url);
-          return { ...g, files: g.files.filter((x) => x.id !== fileId) };
-        })
-        .filter((g) => g.files.length > 0),
-    );
+  function merge() {
+    setDraft((prev) => mergeSkus(prev, selected));
+    setSelected(new Set());
   }
 
-  function removeGroup(groupId: string) {
-    setGroups((prev) => {
-      prev.find((g) => g.id === groupId)?.files.forEach((f) => revoke(f.url));
-      return prev.filter((g) => g.id !== groupId);
-    });
-  }
-
-  function moveFile(fromId: string, fileId: string, target: string) {
-    const newId = nextId("g");
-    setGroups((prev) => {
-      const from = prev.find((g) => g.id === fromId);
-      const file = from?.files.find((f) => f.id === fileId);
-      if (!from || !file || target === fromId) return prev;
-      const moved = { ...file, warning: undefined };
-      let next = prev.map((g) => (g.id === fromId ? { ...g, files: g.files.filter((f) => f.id !== fileId) } : g));
-      if (target === "new") {
-        const base = parseFileName(file.file.name).key || file.file.name;
-        next.push({
-          id: newId,
-          key: `${base}#${newId}`,
-          displayName: displayNameForKey(base),
-          sectionId: from.sectionId,
-          sectionTouched: from.sectionTouched,
-          inkTone: from.inkTone,
-          toneTouched: from.toneTouched,
-          files: [moved],
-        });
-      } else {
-        next = next.map((g) => (g.id === target ? { ...g, files: [...g.files, moved] } : g));
-      }
-      return next.filter((g) => g.files.length > 0);
-    });
+  function split(designId: string) {
+    const id = nextId("s");
+    setDraft((prev) => splitDesign(prev, designId, id));
   }
 
   // --- Doğrulama ve SKU kodu önizlemesi ----------------------------------------------------
@@ -321,200 +267,283 @@ export function UploadClient({
     const counters = new Map<string, number>();
     const codes = new Map<string, string>();
     const ranges = new Map<string, { first: string; last: string; count: number }>();
-    for (const g of groups) {
-      const s = sectionById.get(g.sectionId);
-      if (!s) continue;
-      const n = counters.get(s.id) ?? s.nextSkuNumber;
-      counters.set(s.id, n + 1);
-      const code = formatSkuCode(s.code, n);
-      codes.set(g.id, code);
-      const r = ranges.get(s.id);
-      ranges.set(s.id, { first: r?.first ?? code, last: code, count: (r?.count ?? 0) + 1 });
+    if (adding) {
+      for (const s of draft.skus) codes.set(s.id, addTo.code);
+      return { codes, ranges };
+    }
+    for (const s of draft.skus) {
+      const sec = sectionById.get(s.sectionId);
+      if (!sec) continue;
+      const n = counters.get(sec.id) ?? sec.nextSkuNumber;
+      counters.set(sec.id, n + 1);
+      const code = formatSkuCode(sec.code, n);
+      codes.set(s.id, code);
+      const r = ranges.get(sec.id);
+      ranges.set(sec.id, { first: r?.first ?? code, last: code, count: (r?.count ?? 0) + 1 });
     }
     return { codes, ranges };
-  }, [groups, sectionById]);
+  }, [draft.skus, sectionById, adding, addTo]);
 
   const errors = useMemo(() => {
     const out = new Map<string, string[]>();
-    for (const g of groups) {
+    for (const s of draft.skus) {
       const errs: string[] = [];
-      if (!g.sectionId || !sectionById.has(g.sectionId)) errs.push("Bölüm seçilmeli.");
-      if (!g.displayName.trim()) errs.push("Tasarım adı boş olamaz.");
-      if (g.files.length === 0) errs.push("En az bir dosya olmalı.");
-      if (g.files.length > MAX_FILES_PER_GROUP) errs.push(`En fazla ${MAX_FILES_PER_GROUP} dosya olabilir.`);
-      for (const role of ["front", "back", "sleeve"] as const) {
-        if (g.files.filter((f) => f.role === role).length > 1) {
-          errs.push(`Birden fazla ${FILE_ROLE_LABELS[role]} dosyası var; en fazla bir tane olabilir.`);
-        }
-      }
-      if (errs.length) out.set(g.id, errs);
+      if (!adding && (!s.sectionId || !sectionById.has(s.sectionId))) errs.push("Bölüm seçilmeli.");
+      if (s.designs.length === 0) errs.push("En az bir tasarım olmalı.");
+      const existing = adding ? addTo.nextNumber - 1 : 0;
+      if (s.designs.length + existing > MAX_DESIGNS_PER_SKU) errs.push(`Bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} tasarım olabilir.`);
+      if (errs.length) out.set(s.id, errs);
     }
     return out;
-  }, [groups, sectionById]);
+  }, [draft.skus, sectionById, adding, addTo]);
 
-  const totalFiles = groups.reduce((n, g) => n + g.files.length, 0);
-  const totalBytes = groups.reduce((n, g) => n + g.files.reduce((m, f) => m + f.file.size, 0), 0);
+  const totalFiles = countFiles(draft);
+  const totalDesigns = countDesigns(draft);
+  const totalBytes = draft.skus.reduce(
+    (n, s) => n + s.designs.reduce((m, d) => m + allFiles(d).reduce((k, x) => k + x.f.handle.file.size, 0), 0),
+    0,
+  );
 
   // --- Yükleme ------------------------------------------------------------------------------
 
-  const patchFile = useCallback((groupId: string, fileId: string, patch: Partial<RunFile>) => {
+  const patchFile = useCallback((fileId: string, patch: Partial<RunFile>) => {
     setRun((prev) =>
-      prev.map((g) =>
-        g.id === groupId ? { ...g, files: g.files.map((f) => (f.id === fileId ? { ...f, ...patch } : f)) } : g,
-      ),
+      prev.map((g) => ({
+        ...g,
+        designs: g.designs.map((d) => ({ ...d, files: d.files.map((f) => (f.id === fileId ? { ...f, ...patch } : f)) })),
+      })),
     );
   }, []);
 
   const uploadOne = useCallback(
-    async (groupId: string, f: RunFile, uploadUrl: string) => {
+    async (f: RunFile, uploadUrl: string) => {
       if (!f.skuFileId) return;
-      patchFile(groupId, f.id, { status: "uploading", loaded: 0, error: undefined });
+      patchFile(f.id, { status: "uploading", loaded: 0, error: undefined });
       let lastPct = -1;
       try {
         const { id } = await putFile(uploadUrl, f.file, f.mime, (loaded, total) => {
           const pct = Math.floor((loaded / Math.max(total, 1)) * 100);
           if (pct !== lastPct) {
             lastPct = pct;
-            patchFile(groupId, f.id, { loaded });
+            patchFile(f.id, { loaded });
           }
         });
         const res = await completeFileAction({ skuFileId: f.skuFileId, driveFileId: id });
         if (!res.ok) throw Object.assign(new Error(res.error), { reported: true });
-        patchFile(groupId, f.id, { status: "done", loaded: f.file.size, error: undefined });
+        patchFile(f.id, { status: "done", loaded: f.file.size, error: undefined });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Yükleme başarısız.";
         if (!(err as { reported?: boolean }).reported) {
           await failFileAction(f.skuFileId, msg).catch(() => undefined);
         }
-        patchFile(groupId, f.id, { status: "failed", error: msg });
+        patchFile(f.id, { status: "failed", error: msg });
       }
     },
     [patchFile],
   );
 
-  async function startUpload() {
-    if (!canUpload || errors.size > 0 || groups.length === 0 || phase !== "edit") return;
-    const snapshot = groups;
-    setRun(
-      snapshot.map((g) => ({
-        id: g.id,
-        displayName: g.displayName.trim(),
-        sectionId: g.sectionId,
-        skuId: null,
-        code: null,
-        files: g.files.map((f) => ({
-          id: f.id,
-          name: f.file.name,
-          role: f.role,
-          mime: f.mime,
-          file: f.file,
-          skuFileId: null,
-          status: "pending" as const,
-          loaded: 0,
-        })),
+  function payloadDesign(d: DDesign) {
+    return {
+      clientKey: d.id,
+      inkTone: d.inkTone,
+      originalName: d.front.name,
+      files: allFiles(d).map(({ role, f }) => ({
+        clientKey: f.id,
+        name: f.name,
+        role,
+        ext: f.handle.ext as (typeof UPLOAD_EXTENSIONS)[number],
+        mimeType: f.handle.mime,
+        size: f.handle.file.size,
       })),
-    );
+    };
+  }
+
+  /** Sunucu çağrılarına bölünmüş birimler: yeni kipte SKU grupları, ekleme kipinde tasarım grupları. */
+  function planCalls(snapshot: DSku[]): {
+    designIds: Set<string>;
+    call: () => Promise<{ ok: true; skus: PreparedSku[] } | { ok: false; error: string }>;
+  }[] {
+    const origin = window.location.origin;
+    const fileCount = (d: DDesign) => allFiles(d).length;
+    if (adding) {
+      const sku = snapshot[0];
+      const chunks: DDesign[][] = [];
+      let cur: DDesign[] = [];
+      let n = 0;
+      for (const d of sku.designs) {
+        if (cur.length > 0 && n + fileCount(d) > MAX_FILES_PER_CALL) {
+          chunks.push(cur);
+          cur = [];
+          n = 0;
+        }
+        cur.push(d);
+        n += fileCount(d);
+      }
+      if (cur.length) chunks.push(cur);
+      return chunks.map((designs) => ({
+        designIds: new Set(designs.map((d) => d.id)),
+        call: async () => {
+          const res = await prepareAddDesignsAction({ origin, skuId: addTo!.id, designs: designs.map(payloadDesign) });
+          return res.ok ? { ok: true as const, skus: [{ ...res.data.sku, clientKey: sku.id }] } : res;
+        },
+      }));
+    }
+    const batches: DSku[][] = [];
+    let cur: DSku[] = [];
+    let n = 0;
+    for (const s of snapshot) {
+      const c = s.designs.reduce((m, d) => m + fileCount(d), 0);
+      if (cur.length > 0 && (cur.length >= MAX_SKUS_PER_CALL || n + c > MAX_FILES_PER_CALL)) {
+        batches.push(cur);
+        cur = [];
+        n = 0;
+      }
+      cur.push(s);
+      n += c;
+    }
+    if (cur.length) batches.push(cur);
+    return batches.map((batch) => ({
+      designIds: new Set(batch.flatMap((s) => s.designs.map((d) => d.id))),
+      call: async () => {
+        const res = await prepareUploadAction({
+          origin,
+          skus: batch.map((s) => ({ clientKey: s.id, sectionId: s.sectionId, designs: s.designs.map(payloadDesign) })),
+        });
+        return res.ok ? { ok: true as const, skus: res.data.skus } : res;
+      },
+    }));
+  }
+
+  async function startUpload() {
+    if (!canUpload || errors.size > 0 || draft.skus.length === 0 || phase !== "edit") return;
+    const snapshot = draft.skus;
+    const byFileId = new Map<string, { file: File; mime: Mime; role: FileRole; name: string }>();
+    const initial: RunSku[] = snapshot.map((s) => ({
+      id: s.id,
+      sectionId: adding ? addTo.sectionId : s.sectionId,
+      skuId: adding ? addTo.id : null,
+      code: adding ? addTo.code : null,
+      designs: s.designs.map((d) => ({
+        id: d.id,
+        number: null,
+        files: allFiles(d).map(({ role, f }) => {
+          byFileId.set(f.id, { file: f.handle.file, mime: f.handle.mime, role, name: f.name });
+          return {
+            id: f.id,
+            name: f.name,
+            role,
+            mime: f.handle.mime,
+            file: f.handle.file,
+            skuFileId: null,
+            status: "pending" as const,
+            loaded: 0,
+          };
+        }),
+      })),
+    }));
+    setRun(initial);
     setPhase("uploading");
 
-    for (const batch of chunk(snapshot, MAX_GROUPS_PER_CALL)) {
-      let res;
+    for (const { designIds, call } of planCalls(snapshot)) {
+      let res: Awaited<ReturnType<typeof call>>;
       try {
-        res = await prepareUploadAction({
-          origin: window.location.origin,
-          groups: batch.map((g) => ({
-            clientKey: g.id,
-            sectionId: g.sectionId,
-            displayName: g.displayName.trim(),
-            inkTone: g.inkTone,
-            files: g.files.map((f) => ({
-              clientKey: f.id,
-              name: f.file.name,
-              role: f.role,
-              mimeType: f.mime,
-              size: f.file.size,
-            })),
-          })),
-        });
+        res = await call();
       } catch {
-        res = { ok: false as const, error: "Sunucuya ulaşılamadı." };
+        res = { ok: false, error: "Sunucuya ulaşılamadı." };
       }
 
       if (!res.ok) {
-        const batchIds = new Set(batch.map((g) => g.id));
+        // Bu çağrıdaki tasarımlar hata alır; sonraki çağrılar yine denenir.
+        const errMsg = res.error;
         setRun((prev) =>
-          prev.map((g) =>
-            batchIds.has(g.id)
-              ? { ...g, error: res.error, files: g.files.map((f) => ({ ...f, status: "failed" as const, error: res.error })) }
-              : g,
-          ),
+          prev.map((g) => ({
+            ...g,
+            designs: g.designs.map((d) =>
+              designIds.has(d.id)
+                ? { ...d, files: d.files.map((f) => ({ ...f, status: "failed" as const, error: errMsg })) }
+                : d,
+            ),
+          })),
         );
         continue;
       }
 
-      const tasks: { groupId: string; file: RunFile; url: string }[] = [];
-      const prepared = new Map(res.data.skus.map((s) => [s.clientKey, s]));
+      const tasks: { file: RunFile; url: string }[] = [];
+      for (const s of res.skus) {
+        for (const d of s.designs) {
+          for (const p of d.files) {
+            const src = byFileId.get(p.clientKey);
+            if (!src || !p.uploadUrl || !p.skuFileId) continue;
+            tasks.push({
+              url: p.uploadUrl,
+              file: {
+                id: p.clientKey,
+                name: p.fileName ?? src.name,
+                role: src.role,
+                mime: src.mime,
+                file: src.file,
+                skuFileId: p.skuFileId,
+                status: "pending",
+                loaded: 0,
+              },
+            });
+          }
+        }
+      }
+      const prepared = new Map(res.skus.map((s) => [s.clientKey, s]));
       setRun((prev) =>
         prev.map((g) => {
           const s = prepared.get(g.id);
           if (!s) return g;
-          const byKey = new Map(s.files.map((f) => [f.clientKey, f]));
+          const designs = new Map(s.designs.map((d) => [d.clientKey, d]));
           return {
             ...g,
-            skuId: s.skuId,
-            code: s.code,
-            error: s.error,
-            files: g.files.map((f) => {
-              const p = byKey.get(f.id);
-              if (!p) return s.error ? { ...f, status: "failed" as const, error: s.error } : f;
-              if (p.error || !p.uploadUrl) return { ...f, skuFileId: p.skuFileId, status: "failed" as const, error: p.error ?? "Yükleme adresi alınamadı." };
-              return { ...f, skuFileId: p.skuFileId };
+            skuId: s.skuId ?? g.skuId,
+            code: s.code ?? g.code,
+            error: s.error ?? g.error,
+            designs: g.designs.map((d) => {
+              const pd = designs.get(d.id);
+              if (!pd) return s.error ? { ...d, files: d.files.map((f) => ({ ...f, status: "failed" as const, error: s.error })) } : d;
+              const files = new Map(pd.files.map((f) => [f.clientKey, f]));
+              return {
+                ...d,
+                number: pd.number,
+                files: d.files.map((f) => {
+                  const p = files.get(f.id);
+                  if (!p) return f;
+                  const name = p.fileName ?? f.name;
+                  if (p.error || !p.uploadUrl) {
+                    return { ...f, name, skuFileId: p.skuFileId, status: "failed" as const, error: p.error ?? "Yükleme adresi alınamadı." };
+                  }
+                  return { ...f, name, skuFileId: p.skuFileId };
+                }),
+              };
             }),
           };
         }),
       );
-      for (const g of batch) {
-        const s = prepared.get(g.id);
-        if (!s) continue;
-        const runGroupFiles = g.files;
-        for (const p of s.files) {
-          const df = runGroupFiles.find((f) => f.id === p.clientKey);
-          if (!df || !p.uploadUrl || !p.skuFileId) continue;
-          tasks.push({
-            groupId: g.id,
-            url: p.uploadUrl,
-            file: {
-              id: df.id,
-              name: df.file.name,
-              role: df.role,
-              mime: df.mime,
-              file: df.file,
-              skuFileId: p.skuFileId,
-              status: "pending",
-              loaded: 0,
-            },
-          });
-        }
-      }
-      await runPool(tasks, CONCURRENCY, (t) => uploadOne(t.groupId, t.file, t.url));
+      await runPool(tasks, CONCURRENCY, (t) => uploadOne(t.file, t.url));
     }
     setPhase("done");
+    onDone?.();
   }
 
-  async function retry(groupId: string, f: RunFile) {
+  async function retry(f: RunFile) {
     if (!f.skuFileId) return;
-    patchFile(groupId, f.id, { status: "uploading", loaded: 0, error: undefined });
+    patchFile(f.id, { status: "uploading", loaded: 0, error: undefined });
     const res = await retryFileAction(f.skuFileId);
     if (!res.ok) {
-      patchFile(groupId, f.id, { status: "failed", error: res.error });
+      patchFile(f.id, { status: "failed", error: res.error });
       return;
     }
-    await uploadOne(groupId, f, res.data.uploadUrl);
+    await uploadOne(f, res.data.uploadUrl);
   }
 
   function reset() {
     for (const u of urls.current) URL.revokeObjectURL(u);
     urls.current.clear();
-    setGroups([]);
+    setDraft(emptyDraft<Handle>());
+    setSelected(new Set());
     setRun([]);
     setPhase("edit");
   }
@@ -535,7 +564,7 @@ export function UploadClient({
           </p>
         </div>
       )}
-      {sections.length === 0 && (
+      {!adding && sections.length === 0 && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
           <p>
@@ -554,10 +583,21 @@ export function UploadClient({
     return (
       <div className="space-y-4">
         {notices}
-        <RunView run={run} phase={phase} sections={sectionById} onRetry={retry} onReset={reset} busy={busy} />
+        <RunView run={run} phase={phase} sections={sectionById} addTo={adding ? addTo : undefined} onRetry={retry} onReset={reset} busy={busy} />
       </div>
     );
   }
+
+  const designChoices = (role: "back" | "sleeve") =>
+    draft.skus.flatMap((s) =>
+      s.designs
+        .map((d, i) => ({ s, d, i }))
+        .filter((x) => x.d[role] === null)
+        .map(({ s, d, i }) => ({
+          id: d.id,
+          label: `${estimates.codes.get(s.id) ?? "SKU"} · ${(adding ? addTo.nextNumber - 1 : 0) + i + 1}. tasarım — ${d.front.name}`,
+        })),
+    );
 
   return (
     <div className="space-y-4">
@@ -572,7 +612,7 @@ export function UploadClient({
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          addFiles(Array.from(e.dataTransfer.files));
+          addFilesFromList(Array.from(e.dataTransfer.files));
         }}
         className={cn(
           "flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-8 text-center transition-colors",
@@ -582,11 +622,14 @@ export function UploadClient({
       >
         <Upload className="size-8 text-muted-foreground" />
         <div>
-          <p className="font-medium">Tasarım dosyalarını buraya bırakın</p>
+          <p className="font-medium">
+            {adding ? `${addTo.code} için yeni tasarım dosyalarını buraya bırakın` : "Tasarım dosyalarını buraya bırakın"}
+          </p>
           <p className="text-sm text-muted-foreground">
-            PNG, JPG veya WEBP · en fazla 100 MB · bir seferde {MAX_FILES_PER_BATCH} dosya. Dosya adları
-            (<span className="font-mono">kedi_front.png</span>, <span className="font-mono">kedi_back.png</span>,{" "}
-            <span className="font-mono">kedi_kol.png</span>) otomatik gruplanır.
+            PNG, JPG veya WEBP · en fazla 100 MB · bir seferde {MAX_FILES_PER_BATCH} dosya.{" "}
+            {adding ? "Her ön dosya yeni bir tasarım olur" : "Her ön dosya kendi SKU'su olur"}; arka/kol dosyaları adından eşleşir (
+            <span className="font-mono">kedi.png</span>, <span className="font-mono">kedi_arka.png</span>,{" "}
+            <span className="font-mono">kedi_kol.png</span>).
           </p>
         </div>
         <input
@@ -603,75 +646,165 @@ export function UploadClient({
         </Button>
       </div>
 
-      {groups.length > 0 && (
+      {(draft.skus.length > 0 || draft.orphans.length > 0) && (
         <>
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3 rounded-xl border bg-card p-4">
-            <label className="space-y-1 text-sm">
-              <span className="block text-xs font-medium text-muted-foreground">Tüm SKU&apos;lar için Bölüm</span>
-              <select
-                className={cn(selectCls, "w-52")}
-                value={defaultSectionId}
-                onChange={(e) => changeDefaultSection(e.target.value)}
-                aria-label="Tüm SKU'lar için Bölüm"
-              >
-                {sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.code})
-                  </option>
-                ))}
-              </select>
-            </label>
+            {!adding && (
+              <label className="space-y-1 text-sm">
+                <span className="block text-xs font-medium text-muted-foreground">Tüm SKU&apos;lar için Bölüm</span>
+                <select
+                  className={cn(selectCls, "w-52")}
+                  value={defaultSectionId}
+                  onChange={(e) => changeDefaultSection(e.target.value)}
+                  aria-label="Tüm SKU'lar için Bölüm"
+                >
+                  {sections.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="space-y-1">
-              <span className="block text-xs font-medium text-muted-foreground">Mürekkep tonu</span>
+              <span className="block text-xs font-medium text-muted-foreground">Tüm tasarımlar için mürekkep tonu</span>
               <ToneControl value={defaultTone} onChange={changeDefaultTone} label="Varsayılan mürekkep tonu" />
             </div>
-            <p className="ml-auto text-sm tabular-nums text-muted-foreground">
-              {groups.length} SKU · {totalFiles} dosya · toplam {fmtMB(totalBytes)}
+            <p className="ml-auto text-sm tabular-nums text-muted-foreground" data-testid="counters">
+              {draft.skus.length} SKU · {totalDesigns} tasarım · {totalFiles} dosya · toplam {fmtMB(totalBytes)}
             </p>
           </div>
+
+          {!adding && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={selected.size < 2} onClick={merge}>
+                <Combine /> Tek SKU&apos;da birleştir
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={draft.skus.length === 0 || selected.size === draft.skus.length}
+                onClick={() => setSelected(new Set(draft.skus.map((s) => s.id)))}
+              >
+                Tümünü seç
+              </Button>
+              <Button type="button" variant="ghost" size="sm" disabled={selected.size === 0} onClick={() => setSelected(new Set())}>
+                Seçimi temizle
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                {selected.size} SKU seçili — birleştirince seçilenlerin tasarımları ilk seçilen SKU&apos;da toplanır.
+              </span>
+            </div>
+          )}
 
           {estimates.ranges.size > 0 && (
             <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
               {[...estimates.ranges].map(([sid, r]) => (
                 <Badge key={sid} variant="outline" className="font-normal">
-                  {sectionById.get(sid)?.name}:{" "}
-                  <span className="font-mono">{r.count === 1 ? r.first : `${r.first} – ${r.last}`}</span> · tahmini
+                  {sectionById.get(sid)?.name}: <span className="font-mono">{r.count === 1 ? r.first : `${r.first} – ${r.last}`}</span> · tahmini
                 </Badge>
               ))}
             </div>
           )}
 
+          {draft.orphans.length > 0 && (
+            <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3" data-testid="orphans">
+              <p className="flex items-center gap-2 text-sm font-medium">
+                <AlertTriangle className="size-4 text-amber-600" /> Eşleşmeyen {draft.orphans.length} arka/kol dosyası — bir tasarıma
+                bağlamazsanız yüklenmez.
+              </p>
+              <ul className="space-y-1.5">
+                {draft.orphans.map((o) => {
+                  const choices = designChoices(o.role);
+                  return (
+                    <li key={o.id} className="flex flex-wrap items-center gap-2 text-sm">
+                      <Badge variant="outline">{FILE_ROLE_LABELS[o.role]}</Badge>
+                      <span className="max-w-[16rem] truncate font-mono text-xs" title={o.name}>
+                        {o.name}
+                      </span>
+                      <select
+                        className={cn(selectCls, "h-7 w-64 max-w-full")}
+                        value=""
+                        onChange={(e) => e.target.value && setDraft((prev) => attachOrphan(prev, o.id, e.target.value))}
+                        aria-label={`${o.name} hangi tasarıma eklensin`}
+                        disabled={choices.length === 0}
+                      >
+                        <option value="">{choices.length === 0 ? "Boş tasarım yok" : "Tasarıma ekle…"}</option>
+                        {choices.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                      <Button type="button" size="xs" variant="outline" onClick={() => setDraft((prev) => orphanToDesign(prev, o.id, addOpts()))}>
+                        Ön dosya yap
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => setDraft((prev) => removeOrphan(prev, o.id))}
+                        aria-label={`${o.name} dosyasını kaldır`}
+                      >
+                        <X />
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
           <div className="space-y-3">
-            {groups.map((g, i) => (
-              <GroupRow
-                key={g.id}
-                group={g}
-                index={i}
-                others={groups.filter((x) => x.id !== g.id)}
+            {draft.skus.map((s, si) => (
+              <SkuCard
+                key={s.id}
+                sku={s}
+                index={si}
+                code={estimates.codes.get(s.id)}
                 sections={sections}
-                code={estimates.codes.get(g.id)}
-                errors={errors.get(g.id) ?? []}
-                onName={(v) => patchGroup(g.id, { displayName: v })}
-                onSection={(v) => patchGroup(g.id, { sectionId: v, sectionTouched: true })}
-                onTone={(v) => patchGroup(g.id, { inkTone: v, toneTouched: true })}
-                onRole={(fid, role) => setRole(g.id, fid, role)}
-                onMove={(fid, target) => moveFile(g.id, fid, target)}
-                onRemoveFile={(fid) => removeFile(g.id, fid)}
-                onRemoveGroup={() => removeGroup(g.id)}
+                adding={adding}
+                numberBase={adding ? addTo.nextNumber - 1 : 0}
+                selected={selected.has(s.id)}
+                errors={errors.get(s.id) ?? []}
+                onSelect={(on) =>
+                  setSelected((prev) => {
+                    const next = new Set(prev);
+                    if (on) next.add(s.id);
+                    else next.delete(s.id);
+                    return next;
+                  })
+                }
+                onSection={(v) => mapSku(s.id, (x) => ({ ...x, sectionId: v, sectionTouched: true }))}
+                onRemoveSku={() => {
+                  setDraft((prev) => removeSku(prev, s.id));
+                  setSelected((prev) => {
+                    const next = new Set(prev);
+                    next.delete(s.id);
+                    return next;
+                  });
+                }}
+                onTone={(did, v) => mapDesign(did, (d) => ({ ...d, inkTone: v, toneTouched: true }))}
+                onMove={(did, dir) => setDraft((prev) => moveDesign(prev, did, dir))}
+                onRemoveDesign={(did) => setDraft((prev) => removeDesign(prev, did))}
+                onSplit={(did) => split(did)}
+                onAttach={attachFromPicker}
+                onRemoveFile={(did, role) => setDraft((prev) => setDesignFile(prev, did, role, null))}
               />
             ))}
           </div>
 
           <div className="sticky bottom-0 flex flex-wrap items-center gap-3 rounded-xl border bg-background/95 p-3 backdrop-blur">
-            <Button type="button" onClick={startUpload} disabled={errors.size > 0 || !canUpload}>
-              <Upload /> {groups.length} SKU · {totalFiles} dosyayı Drive&apos;a yükle
+            <Button type="button" onClick={startUpload} disabled={errors.size > 0 || !canUpload || draft.skus.length === 0}>
+              <Upload /> {draft.skus.length} SKU · {totalDesigns} tasarım · {totalFiles} dosyayı Drive&apos;a yükle
             </Button>
             <Button type="button" variant="ghost" onClick={reset}>
               Temizle
             </Button>
-            {errors.size > 0 && (
-              <p className="text-sm text-destructive">{errors.size} SKU&apos;da düzeltilmesi gereken hata var.</p>
-            )}
+            {errors.size > 0 && <p className="text-sm text-destructive">{errors.size} SKU&apos;da düzeltilmesi gereken hata var.</p>}
+            {draft.orphans.length > 0 && <p className="text-sm text-amber-600">{draft.orphans.length} eşleşmeyen dosya yüklenmeyecek.</p>}
           </div>
         </>
       )}
@@ -679,63 +812,76 @@ export function UploadClient({
   );
 }
 
-function GroupRow({
-  group,
-  index,
-  others,
-  sections,
-  code,
-  errors,
-  onName,
-  onSection,
-  onTone,
-  onRole,
-  onMove,
-  onRemoveFile,
-  onRemoveGroup,
-}: {
-  group: DGroup;
-  index: number;
-  others: DGroup[];
-  sections: UploadSection[];
-  code: string | undefined;
-  errors: string[];
-  onName: (v: string) => void;
-  onSection: (v: string) => void;
-  onTone: (v: InkTone) => void;
-  onRole: (fileId: string, role: FileRole) => void;
-  onMove: (fileId: string, target: string) => void;
-  onRemoveFile: (fileId: string) => void;
-  onRemoveGroup: () => void;
-}) {
-  const thumb = (group.files.find((f) => f.role === "front") ?? group.files[0])?.url;
-  const [imgFailed, setImgFailed] = useState(false);
+function Preview({ url, alt, className }: { url: string; alt: string; className?: string }) {
+  const [failed, setFailed] = useState(false);
   return (
-    <div className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3 sm:flex-row", errors.length > 0 && "border-destructive/60")}>
-      <div className="size-24 shrink-0 self-start overflow-hidden rounded-lg bg-[repeating-conic-gradient(var(--muted)_0%_25%,transparent_0%_50%)] bg-[length:16px_16px]">
-        {thumb && !imgFailed ? (
-          // eslint-disable-next-line @next/next/no-img-element -- yerel nesne URL'si
-          <img src={thumb} alt={group.displayName} className="size-full object-contain" onError={() => setImgFailed(true)} />
-        ) : (
-          <div className="flex size-full items-center justify-center text-muted-foreground">
-            <ImageOff className="size-6" />
-          </div>
-        )}
-      </div>
+    <div className={cn("overflow-hidden rounded-lg bg-[repeating-conic-gradient(var(--muted)_0%_25%,transparent_0%_50%)] bg-[length:16px_16px]", className)}>
+      {!failed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- yerel nesne URL'si
+        <img src={url} alt={alt} className="size-full object-contain" onError={() => setFailed(true)} />
+      ) : (
+        <div className="flex size-full items-center justify-center text-muted-foreground">
+          <ImageOff className="size-5" />
+        </div>
+      )}
+    </div>
+  );
+}
 
-      <div className="min-w-0 flex-1 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="w-6 text-sm tabular-nums text-muted-foreground">{index + 1}.</span>
-          <Input
-            value={group.displayName}
-            maxLength={200}
-            onChange={(e) => onName(e.target.value)}
-            className="w-56 max-w-full"
-            aria-label="Tasarım adı"
-          />
+function SkuCard({
+  sku,
+  index,
+  code,
+  sections,
+  adding,
+  numberBase,
+  selected,
+  errors,
+  onSelect,
+  onSection,
+  onRemoveSku,
+  onTone,
+  onMove,
+  onRemoveDesign,
+  onSplit,
+  onAttach,
+  onRemoveFile,
+}: {
+  sku: DSku;
+  index: number;
+  code: string | undefined;
+  sections: UploadSection[];
+  adding: boolean;
+  numberBase: number;
+  selected: boolean;
+  errors: string[];
+  onSelect: (on: boolean) => void;
+  onSection: (v: string) => void;
+  onRemoveSku: () => void;
+  onTone: (designId: string, v: InkTone) => void;
+  onMove: (designId: string, dir: -1 | 1) => void;
+  onRemoveDesign: (designId: string) => void;
+  onSplit: (designId: string) => void;
+  onAttach: (designId: string, role: "back" | "sleeve", files: File[]) => void;
+  onRemoveFile: (designId: string, role: "back" | "sleeve") => void;
+}) {
+  return (
+    <div
+      className={cn("space-y-3 rounded-xl border bg-card p-3", errors.length > 0 && "border-destructive/60", selected && "ring-2 ring-primary")}
+      data-testid="sku-card"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {!adding && <Checkbox checked={selected} onCheckedChange={(v) => onSelect(v === true)} aria-label={`${index + 1}. SKU'yu seç`} />}
+        <span className="text-sm tabular-nums text-muted-foreground">{index + 1}.</span>
+        {code && (
+          <span className="font-mono text-sm font-medium" title={adding ? undefined : "Numara yükleme anında ayrılır; bu nedenle tahminidir."}>
+            {code} {!adding && <span className="font-sans text-xs font-normal text-muted-foreground">· tahmini</span>}
+          </span>
+        )}
+        {!adding && (
           <select
-            className={cn(selectCls, "w-44", !group.sectionId && "border-destructive")}
-            value={group.sectionId}
+            className={cn(selectCls, "w-44", !sku.sectionId && "border-destructive")}
+            value={sku.sectionId}
             onChange={(e) => onSection(e.target.value)}
             aria-label="Bölüm"
           >
@@ -746,96 +892,149 @@ function GroupRow({
               </option>
             ))}
           </select>
-          <ToneControl value={group.inkTone} onChange={onTone} label="Mürekkep tonu" />
-          {code && (
-            <span className="font-mono text-xs text-muted-foreground" title="Numara yükleme anında ayrılır; bu nedenle tahminidir.">
-              {code} <span className="font-sans">· tahmini</span>
-            </span>
-          )}
+        )}
+        <span className="text-xs text-muted-foreground">{sku.designs.length} tasarım</span>
+        {!adding && (
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
             className="ml-auto text-muted-foreground hover:text-destructive"
-            onClick={onRemoveGroup}
+            onClick={onRemoveSku}
             aria-label="SKU'yu kaldır"
             title="SKU'yu kaldır"
           >
             <Trash2 />
           </Button>
-        </div>
-
-        <ul className="space-y-1.5">
-          {group.files.map((f) => (
-            <li key={f.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-sm">
-              <span className="min-w-0 max-w-[16rem] truncate font-mono text-xs" title={f.file.name}>
-                {f.file.name}
-              </span>
-              <span className="text-xs tabular-nums text-muted-foreground">{fmtMB(f.file.size)}</span>
-              <select
-                className={cn(selectCls, "h-7 w-24")}
-                value={f.role}
-                onChange={(e) => onRole(f.id, e.target.value as FileRole)}
-                aria-label={`${f.file.name} rolü`}
-              >
-                {FILE_ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {FILE_ROLE_LABELS[r]}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={cn(selectCls, "h-7 w-36")}
-                value=""
-                onChange={(e) => e.target.value && onMove(f.id, e.target.value)}
-                aria-label={`${f.file.name} başka SKU'ya taşı`}
-              >
-                <option value="">Başka SKU&apos;ya taşı…</option>
-                <option value="new">Yeni SKU</option>
-                {others.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.displayName || "(adsız)"}
-                  </option>
-                ))}
-              </select>
-              {f.warning && (
-                <span className="flex items-center gap-1 text-xs text-amber-600" title={f.warning}>
-                  <AlertTriangle className="size-3.5" /> Aynı rol
-                </span>
-              )}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="ml-auto text-muted-foreground hover:text-destructive"
-                onClick={() => onRemoveFile(f.id)}
-                aria-label={`${f.file.name} dosyasını kaldır`}
-              >
-                <X />
-              </Button>
-            </li>
-          ))}
-        </ul>
-
-        {errors.length > 0 && (
-          <ul className="space-y-0.5 text-sm text-destructive">
-            {errors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
         )}
       </div>
+
+      <ul className="space-y-2">
+        {sku.designs.map((d, i) => {
+          const n = numberBase + i + 1;
+          return (
+            <li key={d.id} className="flex flex-col gap-3 rounded-lg bg-muted/40 p-2 sm:flex-row" data-testid="design-row">
+              <div className="flex shrink-0 gap-2 self-start">
+                <Preview url={d.front.handle.url} alt={d.front.name} className="size-20" />
+                {(d.back || d.sleeve) && (
+                  <div className="flex flex-col gap-1">
+                    {d.back && <Preview url={d.back.handle.url} alt={d.back.name} className="size-9" />}
+                    {d.sleeve && <Preview url={d.sleeve.handle.url} alt={d.sleeve.name} className="size-9" />}
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold tabular-nums">Tasarım {n}</span>
+                  <ToneControl value={d.inkTone} onChange={(v) => onTone(d.id, v)} label={`Tasarım ${n} mürekkep tonu`} />
+                  <div className="ml-auto flex items-center gap-1">
+                    <Button type="button" variant="outline" size="icon-sm" disabled={i === 0} onClick={() => onMove(d.id, -1)} aria-label="Yukarı taşı">
+                      <ArrowUp />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      disabled={i === sku.designs.length - 1}
+                      onClick={() => onMove(d.id, 1)}
+                      aria-label="Aşağı taşı"
+                    >
+                      <ArrowDown />
+                    </Button>
+                    {!adding && sku.designs.length > 1 && (
+                      <Button type="button" variant="outline" size="xs" onClick={() => onSplit(d.id)} title="Bu tasarımı kendi SKU'suna ayır">
+                        <Scissors /> Ayır
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted-foreground hover:text-destructive"
+                      onClick={() => onRemoveDesign(d.id)}
+                      aria-label="Tasarımı kaldır"
+                      title="Tasarımı kaldır"
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </div>
+                <ul className="space-y-1">
+                  {allFiles(d).map(({ role, f }) => (
+                    <li key={f.id} className="flex flex-wrap items-center gap-2 text-xs">
+                      <Badge variant="outline" className="font-normal">
+                        {FILE_ROLE_LABELS[role]}
+                      </Badge>
+                      {code && (
+                        <span className="font-mono" title="Tahmini Drive dosya adı">
+                          {designFileName(code, n, role, f.handle.ext)}
+                          {!adding && <span className="font-sans text-muted-foreground"> · tahmini</span>}
+                        </span>
+                      )}
+                      <span className="max-w-[16rem] truncate text-muted-foreground" title={f.name}>
+                        {f.name}
+                      </span>
+                      <span className="tabular-nums text-muted-foreground">{fmtMB(f.handle.file.size)}</span>
+                      {role !== "front" && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => onRemoveFile(d.id, role)}
+                          aria-label={`${FILE_ROLE_LABELS[role]} dosyasını kaldır`}
+                        >
+                          <X />
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap gap-2">
+                  {(["back", "sleeve"] as const)
+                    .filter((r) => d[r] === null)
+                    .map((r) => (
+                      <label
+                        key={r}
+                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-input px-2 text-xs hover:bg-muted"
+                      >
+                        <Paperclip className="size-3" /> {FILE_ROLE_LABELS[r]} dosyası ekle
+                        <input
+                          type="file"
+                          hidden
+                          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                          aria-label={`Tasarım ${n} ${FILE_ROLE_LABELS[r]} dosyası`}
+                          onChange={(e) => {
+                            onAttach(d.id, r, Array.from(e.target.files ?? []));
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    ))}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      {errors.length > 0 && (
+        <ul className="space-y-0.5 text-sm text-destructive">
+          {errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
-function groupStatus(g: RunGroup): { label: string; tone: "muted" | "busy" | "ok" | "bad" } {
+function skuStatus(g: RunSku): { label: string; tone: "muted" | "busy" | "ok" | "bad" } {
+  const files = g.designs.flatMap((d) => d.files);
   if (g.error) return { label: "Hata", tone: "bad" };
-  if (g.files.every((f) => f.status === "done")) return { label: "Tamam", tone: "ok" };
-  if (g.files.some((f) => f.status === "uploading")) return { label: "Yükleniyor", tone: "busy" };
-  if (g.files.some((f) => f.status === "failed") && !g.files.some((f) => f.status === "pending")) {
-    return { label: "Hata", tone: "bad" };
-  }
+  if (files.every((f) => f.status === "done")) return { label: "Tamam", tone: "ok" };
+  if (files.some((f) => f.status === "uploading")) return { label: "Yükleniyor", tone: "busy" };
+  if (files.some((f) => f.status === "failed") && !files.some((f) => f.status === "pending")) return { label: "Hata", tone: "bad" };
   return { label: "Bekliyor", tone: "muted" };
 }
 
@@ -843,26 +1042,29 @@ function RunView({
   run,
   phase,
   sections,
+  addTo,
   onRetry,
   onReset,
   busy,
 }: {
-  run: RunGroup[];
+  run: RunSku[];
   phase: "uploading" | "done" | "edit";
   sections: Map<string, UploadSection>;
-  onRetry: (groupId: string, f: RunFile) => void;
+  addTo?: AddTarget;
+  onRetry: (f: RunFile) => void;
   onReset: () => void;
   busy: boolean;
 }) {
-  const files = run.flatMap((g) => g.files);
+  const files = run.flatMap((g) => g.designs.flatMap((d) => d.files));
   const doneFiles = files.filter((f) => f.status === "done").length;
   const failedFiles = files.filter((f) => f.status === "failed").length;
-  const doneSkus = run.filter((g) => groupStatus(g).tone === "ok").length;
+  const doneSkus = run.filter((g) => skuStatus(g).tone === "ok").length;
+  const designTotal = run.reduce((n, g) => n + g.designs.length, 0);
   const totalBytes = files.reduce((n, f) => n + f.file.size, 0);
   const loadedBytes = files.reduce((n, f) => n + (f.status === "done" ? f.file.size : f.loaded), 0);
   const pct = totalBytes ? Math.round((loadedBytes / totalBytes) * 100) : 0;
 
-  const bySection = new Map<string, RunGroup[]>();
+  const bySection = new Map<string, RunSku[]>();
   for (const g of run) if (g.skuId && g.code) bySection.set(g.sectionId, [...(bySection.get(g.sectionId) ?? []), g]);
 
   return (
@@ -870,7 +1072,7 @@ function RunView({
       <div className="space-y-2 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="font-medium tabular-nums">
-            {doneFiles}/{files.length} dosya · {doneSkus}/{run.length} SKU
+            {doneFiles}/{files.length} dosya · {designTotal} tasarım · {doneSkus}/{run.length} SKU
             {failedFiles > 0 && <span className="text-destructive"> · {failedFiles} hata</span>}
           </span>
           <span className="tabular-nums text-muted-foreground">
@@ -884,17 +1086,15 @@ function RunView({
 
       <div className="space-y-2">
         {run.map((g) => {
-          const st = groupStatus(g);
+          const st = skuStatus(g);
           return (
             <div key={g.id} className="rounded-xl border bg-card p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{g.displayName}</span>
-                {g.code && <span className="font-mono text-xs text-muted-foreground">{g.code}</span>}
-                <span className="text-xs text-muted-foreground">{sections.get(g.sectionId)?.name}</span>
-                <Badge
-                  variant={st.tone === "bad" ? "destructive" : st.tone === "ok" ? "default" : "secondary"}
-                  className="ml-auto"
-                >
+                <span className="font-mono font-medium">{g.code ?? "SKU"}</span>
+                <span className="text-xs text-muted-foreground">
+                  {g.designs.length} tasarım · {addTo ? addTo.sectionName : sections.get(g.sectionId)?.name}
+                </span>
+                <Badge variant={st.tone === "bad" ? "destructive" : st.tone === "ok" ? "default" : "secondary"} className="ml-auto">
                   {st.tone === "busy" && <Loader2 className="animate-spin" />}
                   {st.tone === "ok" && <CheckCircle2 />}
                   {st.label}
@@ -902,36 +1102,36 @@ function RunView({
               </div>
               {g.error && <p className="mt-1 text-sm text-destructive">{g.error}</p>}
               <ul className="mt-2 space-y-1.5">
-                {g.files.map((f) => {
-                  const fp = f.status === "done" ? 100 : Math.round((f.loaded / Math.max(f.file.size, 1)) * 100);
-                  return (
-                    <li key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
-                      <Badge variant="outline" className="font-normal">
-                        {FILE_ROLE_LABELS[f.role]}
-                      </Badge>
-                      <span className="min-w-0 max-w-[16rem] truncate font-mono text-xs" title={f.name}>
-                        {f.name}
-                      </span>
-                      <div className="h-1.5 min-w-24 flex-1 overflow-hidden rounded-full bg-muted">
-                        <div
-                          className={cn("h-full transition-[width]", f.status === "failed" ? "bg-destructive" : "bg-primary")}
-                          style={{ width: `${f.status === "failed" ? 100 : fp}%` }}
-                        />
-                      </div>
-                      <span className="w-24 text-right text-xs tabular-nums text-muted-foreground">
-                        {f.status === "done" ? "Tamam" : f.status === "uploading" ? `%${fp}` : f.status === "failed" ? "Hata" : "Bekliyor"}
-                      </span>
-                      {f.status === "failed" && f.skuFileId && (
-                        <Button type="button" size="xs" variant="outline" onClick={() => onRetry(g.id, f)}>
-                          <RotateCw /> Tekrar dene
-                        </Button>
-                      )}
-                      {f.status === "failed" && f.error && (
-                        <span className="basis-full pl-1 text-xs text-destructive">{f.error}</span>
-                      )}
-                    </li>
-                  );
-                })}
+                {g.designs.flatMap((d) =>
+                  d.files.map((f) => {
+                    const fp = f.status === "done" ? 100 : Math.round((f.loaded / Math.max(f.file.size, 1)) * 100);
+                    return (
+                      <li key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
+                        <Badge variant="outline" className="font-normal">
+                          {FILE_ROLE_LABELS[f.role]}
+                        </Badge>
+                        <span className="min-w-0 max-w-[18rem] truncate font-mono text-xs" title={f.name}>
+                          {f.name}
+                        </span>
+                        <div className="h-1.5 min-w-24 flex-1 overflow-hidden rounded-full bg-muted">
+                          <div
+                            className={cn("h-full transition-[width]", f.status === "failed" ? "bg-destructive" : "bg-primary")}
+                            style={{ width: `${f.status === "failed" ? 100 : fp}%` }}
+                          />
+                        </div>
+                        <span className="w-24 text-right text-xs tabular-nums text-muted-foreground">
+                          {f.status === "done" ? "Tamam" : f.status === "uploading" ? `%${fp}` : f.status === "failed" ? "Hata" : "Bekliyor"}
+                        </span>
+                        {f.status === "failed" && f.skuFileId && (
+                          <Button type="button" size="xs" variant="outline" onClick={() => onRetry(f)}>
+                            <RotateCw /> Tekrar dene
+                          </Button>
+                        )}
+                        {f.status === "failed" && f.error && <span className="basis-full pl-1 text-xs text-destructive">{f.error}</span>}
+                      </li>
+                    );
+                  }),
+                )}
               </ul>
             </div>
           );
@@ -947,13 +1147,15 @@ function RunView({
             [...bySection].map(([sid, list]) => (
               <div key={sid} className="space-y-1">
                 <Link href={`/bolumler/${sid}`} className="text-sm font-medium underline-offset-4 hover:underline">
-                  {sections.get(sid)?.name ?? "Bölüm"}
+                  {addTo ? addTo.sectionName : (sections.get(sid)?.name ?? "Bölüm")}
                 </Link>
                 <div className="flex flex-wrap gap-1.5">
                   {list.map((g) => (
-                    <Badge key={g.id} variant="outline" className="font-mono font-normal">
-                      {g.code}
-                    </Badge>
+                    <Link key={g.id} href={`/bolumler/${sid}/sku/${g.skuId}`}>
+                      <Badge variant="outline" className="font-mono font-normal">
+                        {g.code} · {g.designs.length} tasarım
+                      </Badge>
+                    </Link>
                   ))}
                 </div>
               </div>
@@ -961,11 +1163,11 @@ function RunView({
           )}
           {failedFiles > 0 && (
             <p className="text-sm text-destructive">
-              {failedFiles} dosya yüklenemedi. Yukarıdan &quot;Tekrar dene&quot; ile yeniden deneyebilir ya da Bölüm sayfasından taslak SKU&apos;yu silebilirsiniz.
+              {failedFiles} dosya yüklenemedi. Yukarıdan &quot;Tekrar dene&quot; ile yeniden deneyebilir ya da SKU sayfasından ilgili tasarımı silebilirsiniz.
             </p>
           )}
           <Button type="button" onClick={onReset} disabled={busy}>
-            Yeni yükleme
+            {addTo ? "Daha fazla ekle" : "Yeni yükleme"}
           </Button>
         </div>
       )}

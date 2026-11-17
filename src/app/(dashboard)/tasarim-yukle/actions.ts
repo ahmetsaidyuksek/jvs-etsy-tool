@@ -4,8 +4,15 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
-import { UploadError, completeFile, failFile, prepareUpload, retryFile } from "@/lib/uploads/service";
-import { prepareUploadSchema, type PrepareUploadInput, type PrepareUploadResult } from "@/lib/uploads/types";
+import { UploadError, addDesigns, completeFile, failFile, prepareUpload, retryFile } from "@/lib/uploads/service";
+import {
+  addDesignsSchema,
+  prepareUploadSchema,
+  type AddDesignsInput,
+  type PrepareUploadInput,
+  type PrepareUploadResult,
+  type PreparedSku,
+} from "@/lib/uploads/types";
 
 export type UploadActionResult<T = undefined> = ({ ok: true } & (T extends undefined ? object : { data: T })) | { ok: false; error: string };
 
@@ -31,26 +38,50 @@ async function requestOrigin(): Promise<string | null> {
   return `${proto}://${host}`;
 }
 
-export async function prepareUploadAction(input: PrepareUploadInput): Promise<UploadActionResult<PrepareUploadResult>> {
-  await requireSession();
-  const parsed = prepareUploadSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+/** İstemcinin bildirdiği origin gerçek istek kaynağıyla eşleşmeli. */
+async function verifiedOrigin(claimedRaw: string): Promise<{ ok: true; origin: string } | { ok: false; error: string }> {
   const origin = await requestOrigin();
   if (!origin) return { ok: false, error: "İstek kaynağı belirlenemedi." };
   let claimed: string;
   try {
-    claimed = new URL(parsed.data.origin).origin;
+    claimed = new URL(claimedRaw).origin;
   } catch {
     return { ok: false, error: "Geçersiz istek kaynağı." };
   }
   if (claimed !== origin) return { ok: false, error: "İstek kaynağı eşleşmiyor." };
+  return { ok: true, origin };
+}
+
+export async function prepareUploadAction(input: PrepareUploadInput): Promise<UploadActionResult<PrepareUploadResult>> {
+  await requireSession();
+  const parsed = prepareUploadSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  const o = await verifiedOrigin(parsed.data.origin);
+  if (!o.ok) return o;
   try {
-    const data = await prepareUpload(parsed.data, origin);
+    const data = await prepareUpload(parsed.data, o.origin);
     revalidatePath("/bolumler");
     revalidatePath("/tasarim-yukle");
     return { ok: true, data };
   } catch (err) {
     return fail(err, "Yükleme hazırlanamadı.");
+  }
+}
+
+/** Var olan SKU'ya yeni tasarımlar ekler (N+1...). */
+export async function prepareAddDesignsAction(input: AddDesignsInput): Promise<UploadActionResult<{ sku: PreparedSku }>> {
+  await requireSession();
+  const parsed = addDesignsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  const o = await verifiedOrigin(parsed.data.origin);
+  if (!o.ok) return o;
+  try {
+    const data = await addDesigns(parsed.data, o.origin);
+    revalidatePath("/bolumler", "layout");
+    revalidatePath("/mockup");
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Tasarımlar eklenemedi.");
   }
 }
 

@@ -5,7 +5,6 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { EtsyApiError, EtsyNotConnectedError } from "@/lib/etsy";
 import { INK_TONES } from "@/lib/profiles/types";
-import { setSkuDisplayName, setSkuInkTone } from "@/lib/repositories/skus";
 import {
   SectionError,
   createSection,
@@ -16,6 +15,7 @@ import {
   type SyncSectionsResult,
 } from "@/lib/sections/service";
 import { sectionCodeSchema, sectionNameSchema } from "@/lib/sections/types";
+import { deleteDesign, reorderDesigns, setDesignTone, syncDriveFileNames } from "@/lib/uploads/designs";
 import { UploadError, deleteSku } from "@/lib/uploads/service";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; warning?: string | null } | { ok: false; error: string };
@@ -33,6 +33,12 @@ function refresh(id?: string) {
   revalidatePath("/bolumler");
   revalidatePath("/mockup");
   if (id) revalidatePath(`/bolumler/${id}`);
+}
+
+/** SKU değişince bölüm listesi, SKU sayfası ve Mockup yenilenir. */
+function revalidateSku() {
+  revalidatePath("/bolumler", "layout");
+  revalidatePath("/mockup");
 }
 
 const createSchema = z.object({ name: sectionNameSchema, code: sectionCodeSchema.optional().or(z.literal("")) });
@@ -104,34 +110,57 @@ export async function syncSectionsAction(): Promise<ActionResult<SyncSectionsRes
 
 const toneSchema = z.object({ id: idSchema, inkTone: z.enum(INK_TONES) });
 
-export async function setSkuInkToneAction(skuId: string, inkTone: string): Promise<ActionResult> {
+/** Tasarımın mürekkep tonunu kaydeder; SKU'nun türev tonu yeniden hesaplanır. */
+export async function setDesignToneAction(designId: string, inkTone: string): Promise<ActionResult> {
   await requireSession();
-  const parsed = toneSchema.safeParse({ id: skuId, inkTone });
+  const parsed = toneSchema.safeParse({ id: designId, inkTone });
   if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
   try {
-    const ok = await setSkuInkTone(parsed.data.id, parsed.data.inkTone);
-    if (!ok) return { ok: false, error: "Tasarım bulunamadı." };
+    await setDesignTone(parsed.data.id, parsed.data.inkTone);
+    revalidateSku();
     return { ok: true };
   } catch (err) {
     return fail(err, "Kaydedilemedi.");
   }
 }
 
-const nameSchema = z.object({
-  id: idSchema,
-  name: z.string().trim().min(1, "Ad boş olamaz").max(200, "Ad en fazla 200 karakter olabilir"),
-});
-
-export async function renameSkuAction(skuId: string, name: string): Promise<ActionResult> {
+/** Drive'daki dosya adlarını uygulamadaki adlarla eşitler. */
+export async function syncDriveNamesAction(skuId: string): Promise<ActionResult> {
   await requireSession();
-  const parsed = nameSchema.safeParse({ id: skuId, name });
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  const parsed = idSchema.safeParse(skuId);
+  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
   try {
-    const ok = await setSkuDisplayName(parsed.data.id, parsed.data.name);
-    if (!ok) return { ok: false, error: "Tasarım bulunamadı." };
-    return { ok: true };
+    const { warnings } = await syncDriveFileNames(parsed.data);
+    return { ok: true, warning: warnings.length ? warnings.join(" · ") : null };
   } catch (err) {
-    return fail(err, "Kaydedilemedi.");
+    return fail(err, "Drive adları güncellenemedi.");
+  }
+}
+
+/** Tasarım sırasını değiştirir (numaralar 1..N yeniden verilir, Drive dosyaları yeniden adlandırılır). */
+export async function reorderDesignsAction(skuId: string, orderedDesignIds: string[]): Promise<ActionResult> {
+  await requireSession();
+  const parsed = z.object({ skuId: idSchema, ids: z.array(idSchema).min(1).max(100) }).safeParse({ skuId, ids: orderedDesignIds });
+  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  try {
+    const { warnings } = await reorderDesigns(parsed.data.skuId, parsed.data.ids);
+    revalidateSku();
+    return { ok: true, warning: warnings.length ? warnings.join(" · ") : null };
+  } catch (err) {
+    return fail(err, "Sıra kaydedilemedi.");
+  }
+}
+
+export async function deleteDesignAction(designId: string): Promise<ActionResult> {
+  await requireSession();
+  const parsed = idSchema.safeParse(designId);
+  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  try {
+    const { warnings } = await deleteDesign(parsed.data);
+    revalidateSku();
+    return { ok: true, warning: warnings.length ? warnings.join(" · ") : null };
+  } catch (err) {
+    return fail(err, "Tasarım silinemedi.");
   }
 }
 

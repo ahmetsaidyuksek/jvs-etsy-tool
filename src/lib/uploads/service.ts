@@ -1,67 +1,23 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { DriveError, createResumableUpload, getConnectionInfo, getUploadedFile, trashFile } from "@/lib/drive";
-import { SectionError, ensureSkuFolder, reserveSkus } from "@/lib/sections/service";
-import type { FileRole } from "@/lib/sections/types";
-import {
-  MIME_EXTENSION,
-  type PrepareUploadInput,
-  type PrepareUploadResult,
-  type PreparedFile,
-  type PreparedSku,
+import { createResumableUpload, getConnectionInfo, getUploadedFile, trashFile, DriveError } from "@/lib/drive";
+import { ensureSkuFolder, reserveSkus } from "@/lib/sections/service";
+import { UploadError, errorMessage as message, mapLimit } from "./core";
+import { refreshSku } from "./designs";
+import { designFileName } from "./naming";
+import type {
+  AddDesignsInput,
+  PrepareUploadInput,
+  PrepareUploadResult,
+  PreparedDesign,
+  PreparedFile,
+  PreparedSku,
 } from "./types";
 
-/** Kullaniciya gosterilebilecek Turkce hata. */
-export class UploadError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "UploadError";
-  }
-}
-
-function message(err: unknown, fallback: string): string {
-  if (err instanceof UploadError || err instanceof SectionError || err instanceof DriveError) return err.message;
-  return fallback;
-}
+export { UploadError };
 
 async function assertConnected(): Promise<void> {
   if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
-}
-
-/** Sinirli es zamanlilikla calistirir; sirayi korur. */
-async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const i = next++;
-        out[i] = await fn(items[i]);
-      }
-    }),
-  );
-  return out;
-}
-
-/** `<SKU kodu>_<rol>.<uzanti>`; "other" dosyalari `_other1`, `_other2`... */
-export function driveFileNames(code: string, files: { role: FileRole; ext: string }[]): string[] {
-  let others = 0;
-  return files.map((f) => {
-    if (f.role === "other") return `${code}_other${++others}.${f.ext}`;
-    return `${code}_${f.role}.${f.ext}`;
-  });
-}
-
-const ROLE_TR: Record<FileRole, string> = { front: "Ön", back: "Arka", sleeve: "Kol", other: "Diğer" };
-
-function validateGroups(input: PrepareUploadInput): void {
-  for (const g of input.groups) {
-    for (const role of ["front", "back", "sleeve"] as const) {
-      if (g.files.filter((f) => f.role === role).length > 1) {
-        throw new UploadError(`"${g.displayName}": en fazla bir ${ROLE_TR[role]} dosyası olabilir.`);
-      }
-    }
-  }
 }
 
 async function openSession(
@@ -85,61 +41,91 @@ async function openSession(
   }
 }
 
+type DesignInput = PrepareUploadInput["skus"][number]["designs"][number];
+
 /**
- * Bölüm başına SKU kodlarını ayırır, Drive klasörlerini hazırlar, SkuFile satırlarını (pending) açar ve her dosya
- * için tarayıcıya verilecek resumable yükleme adresini üretir. Dosya baytları sunucudan geçmez.
+ * Bir SKU'ya `startNumber`'dan başlayarak tasarımlar ekler: SkuDesign + SkuFile (pending) satırları ve her dosya için
+ * resumable oturumu. Dosya adları `designFileName` ile üretilir.
+ */
+async function createDesigns(
+  sku: { id: string; code: string },
+  folderId: string,
+  startNumber: number,
+  designs: DesignInput[],
+  origin: string,
+): Promise<PreparedDesign[]> {
+  const out: PreparedDesign[] = [];
+  for (let i = 0; i < designs.length; i++) {
+    const d = designs[i];
+    const number = startNumber + i;
+    const design = await prisma.skuDesign.create({
+      data: { skuId: sku.id, number, inkTone: d.inkTone, originalName: d.originalName ?? d.files.find((f) => f.role === "front")?.name ?? null },
+    });
+    const rows: Awaited<ReturnType<typeof prisma.skuFile.create>>[] = [];
+    for (const f of d.files) {
+      rows.push(
+        await prisma.skuFile.create({
+          data: {
+            skuId: sku.id,
+            designId: design.id,
+            role: f.role,
+            fileName: designFileName(sku.code, number, f.role, f.ext),
+            originalName: f.name,
+            mimeType: f.mimeType,
+            sizeBytes: f.size,
+            status: "pending",
+          },
+        }),
+      );
+    }
+    const sessions = await mapLimit(rows, 6, (row) => openSession(row, folderId, origin));
+    out.push({
+      clientKey: d.clientKey,
+      designId: design.id,
+      number,
+      files: sessions.map((s, k) => ({ ...s, clientKey: d.files[k].clientKey, fileName: rows[k].fileName })),
+    });
+  }
+  await refreshSku(sku.id);
+  return out;
+}
+
+/**
+ * Bölüm başına SKU kodlarını ayırır, Drive klasörlerini hazırlar, SkuDesign (1..N) ve SkuFile (pending) satırlarını açar
+ * ve her dosya için tarayıcıya verilecek resumable yükleme adresini üretir. Dosya baytları sunucudan geçmez.
  */
 export async function prepareUpload(input: PrepareUploadInput, origin: string): Promise<PrepareUploadResult> {
-  validateGroups(input);
   await assertConnected();
 
-  const sectionIds = [...new Set(input.groups.map((g) => g.sectionId))];
+  const sectionIds = [...new Set(input.skus.map((g) => g.sectionId))];
   const sections = await prisma.section.findMany({ where: { id: { in: sectionIds } }, select: { id: true } });
   if (sections.length !== sectionIds.length) throw new UploadError("Seçilen bölümlerden biri bulunamadı.");
 
   const result = new Map<string, PreparedSku>();
   const reserved = new Map<string, { skuId: string; code: string }>();
 
-  // 1) Bölüm başına SKU ayırma (gruplar giriş sırasıyla numaralanır).
+  // 1) Bölüm başına SKU ayırma (SKU'lar giriş sırasıyla numaralanır).
   for (const sectionId of sectionIds) {
-    const groups = input.groups.filter((g) => g.sectionId === sectionId);
+    const group = input.skus.filter((g) => g.sectionId === sectionId);
     try {
-      const skus = await reserveSkus(
-        sectionId,
-        groups.length,
-        groups.map((g) => ({ displayName: g.displayName, inkTone: g.inkTone })),
-      );
-      groups.forEach((g, i) => reserved.set(g.clientKey, { skuId: skus[i].id, code: skus[i].code }));
+      const skus = await reserveSkus(sectionId, group.length);
+      group.forEach((g, i) => reserved.set(g.clientKey, { skuId: skus[i].id, code: skus[i].code }));
     } catch (err) {
       const error = message(err, "SKU kodları ayrılamadı.");
-      for (const g of groups) {
-        result.set(g.clientKey, { clientKey: g.clientKey, skuId: null, code: null, sectionId, files: [], error });
+      for (const g of group) {
+        result.set(g.clientKey, { clientKey: g.clientKey, skuId: null, code: null, sectionId, designs: [], error });
       }
     }
   }
 
-  // 2) Klasör + SkuFile + yükleme oturumları.
-  const work = input.groups.filter((g) => reserved.has(g.clientKey));
+  // 2) Klasör + tasarımlar + dosyalar + yükleme oturumları.
+  const work = input.skus.filter((g) => reserved.has(g.clientKey));
   await mapLimit(work, 4, async (g) => {
     const { skuId, code } = reserved.get(g.clientKey)!;
-    const base: PreparedSku = { clientKey: g.clientKey, skuId, code, sectionId: g.sectionId, files: [] };
+    const base: PreparedSku = { clientKey: g.clientKey, skuId, code, sectionId: g.sectionId, designs: [] };
     try {
       const folder = await ensureSkuFolder(skuId);
-      const names = driveFileNames(
-        code,
-        g.files.map((f) => ({ role: f.role, ext: MIME_EXTENSION[f.mimeType] })),
-      );
-      const rows = [];
-      for (let i = 0; i < g.files.length; i++) {
-        const f = g.files[i];
-        rows.push(
-          await prisma.skuFile.create({
-            data: { skuId, role: f.role, fileName: names[i], mimeType: f.mimeType, sizeBytes: f.size, status: "pending" },
-          }),
-        );
-      }
-      const sessions = await mapLimit(rows, 6, (row) => openSession(row, folder.driveFolderId, origin));
-      base.files = sessions.map((s, i) => ({ ...s, clientKey: g.files[i].clientKey }));
+      base.designs = await createDesigns({ id: skuId, code }, folder.driveFolderId, 1, g.designs, origin);
     } catch (err) {
       // SKU taslak olarak bölümde kalır; kullanıcı oradan silebilir.
       base.error = message(err, "Tasarım klasörü hazırlanamadı.");
@@ -147,7 +133,27 @@ export async function prepareUpload(input: PrepareUploadInput, origin: string): 
     result.set(g.clientKey, base);
   });
 
-  return { skus: input.groups.map((g) => result.get(g.clientKey)!) };
+  return { skus: input.skus.map((g) => result.get(g.clientKey)!) };
+}
+
+/** Var olan SKU'ya yeni tasarımlar ekler (N+1...); kodlar ve klasör aynı kalır. */
+export async function addDesigns(input: AddDesignsInput, origin: string): Promise<{ sku: PreparedSku }> {
+  await assertConnected();
+  const sku = await prisma.sku.findUnique({ where: { id: input.skuId }, select: { id: true, code: true, sectionId: true } });
+  if (!sku) throw new UploadError("SKU bulunamadı.");
+  const folder = await ensureSkuFolder(sku.id).catch((err) => {
+    throw new UploadError(message(err, "Tasarım klasörü hazırlanamadı."));
+  });
+  const max = await prisma.skuDesign.aggregate({ where: { skuId: sku.id }, _max: { number: true } });
+  const start = (max._max.number ?? 0) + 1;
+  if (start - 1 + input.designs.length > 50) throw new UploadError("Bir SKU'da en fazla 50 tasarım olabilir.");
+  let designs: PreparedDesign[];
+  try {
+    designs = await createDesigns(sku, folder.driveFolderId, start, input.designs, origin);
+  } catch (err) {
+    throw new UploadError(message(err, "Tasarımlar hazırlanamadı (aynı anda başka bir ekleme yapılmış olabilir)."));
+  }
+  return { sku: { clientKey: sku.id, skuId: sku.id, code: sku.code, sectionId: sku.sectionId, designs } };
 }
 
 /** Yüklenen dosyayı Drive'dan doğrular ve SkuFile/Sku durumunu günceller. */
@@ -174,13 +180,12 @@ export async function completeFile(skuFileId: string, driveFileId: string): Prom
   if (Number(meta.size) !== row.sizeBytes) return fail("Dosya boyutu beklenenle eşleşmiyor; yükleme eksik olabilir.");
 
   try {
-    await prisma.$transaction([
-      prisma.skuFile.update({ where: { id: row.id }, data: { status: "uploaded", driveFileId: meta.id } }),
-      prisma.sku.update({ where: { id: row.skuId }, data: { status: "ready" } }),
-    ]);
+    await prisma.skuFile.update({ where: { id: row.id }, data: { status: "uploaded", driveFileId: meta.id } });
   } catch {
     return fail("Dosya kaydedilemedi (bu Drive dosyası başka bir kayda bağlı olabilir).");
   }
+  // SKU, her tasarımın ön dosyası yüklenince "ready" olur.
+  await refreshSku(row.skuId);
   return { skuId: row.skuId };
 }
 

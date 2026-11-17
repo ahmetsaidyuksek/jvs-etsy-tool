@@ -11,9 +11,9 @@ import { SkuCard } from "./sku-card";
 
 const FILTERS: { value: "all" | InkTone; label: string }[] = [
   { value: "all", label: "Tümü" },
-  { value: "light", label: "Açık mürekkep" },
-  { value: "dark", label: "Koyu mürekkep" },
-  { value: "any", label: "Her ikisi" },
+  { value: "light", label: "Koyu tişört için" },
+  { value: "dark", label: "Açık tişört için" },
+  { value: "any", label: "Her ikisi / karışık" },
 ];
 
 /** Seçim modu: verilirse kartlarda seçim kutusu ve "Tümünü seç" / "Seçimi temizle" gösterilir. */
@@ -22,7 +22,16 @@ export type SkuSelection = {
   onChange: (next: Set<string>) => void;
 };
 
-export function SkuGrid({ skus, selection }: { skus: SkuCardDTO[]; selection?: SkuSelection }) {
+export function SkuGrid({
+  skus,
+  selection,
+  sectionId,
+}: {
+  skus: SkuCardDTO[];
+  selection?: SkuSelection;
+  /** Verilirse kartlar SKU sayfasına (/bolumler/<bölüm>/sku/<sku>) bağlanır */
+  sectionId?: string;
+}) {
   const [tone, setTone] = useState<"all" | InkTone>("all");
   const [query, setQuery] = useState("");
 
@@ -31,7 +40,7 @@ export function SkuGrid({ skus, selection }: { skus: SkuCardDTO[]; selection?: S
     return skus.filter(
       (d) =>
         (tone === "all" || d.inkTone === tone) &&
-        (!q || d.displayName.toLocaleLowerCase("tr-TR").includes(q) || d.code.toLowerCase().includes(q)),
+        (!q || d.code.toLowerCase().includes(q)),
     );
   }, [skus, tone, query]);
 
@@ -43,9 +52,9 @@ export function SkuGrid({ skus, selection }: { skus: SkuCardDTO[]; selection?: S
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tasarım veya SKU ara..."
+            placeholder="SKU ara..."
             className="pl-8"
-            aria-label="Tasarım ara"
+            aria-label="SKU ara"
           />
         </div>
         <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-0.5">
@@ -65,7 +74,7 @@ export function SkuGrid({ skus, selection }: { skus: SkuCardDTO[]; selection?: S
           ))}
         </div>
         <span className="text-sm text-muted-foreground tabular-nums">
-          {shown.length === skus.length ? `${skus.length} tasarım` : `${shown.length} / ${skus.length} tasarım`}
+          {shown.length === skus.length ? `${skus.length} SKU` : `${shown.length} / ${skus.length} SKU`}
         </span>
         {selection && (
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
@@ -94,7 +103,7 @@ export function SkuGrid({ skus, selection }: { skus: SkuCardDTO[]; selection?: S
 
       {shown.length === 0 ? (
         <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-          Filtreyle eşleşen tasarım yok.
+          Filtreyle eşleşen SKU yok.
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -102,6 +111,7 @@ export function SkuGrid({ skus, selection }: { skus: SkuCardDTO[]; selection?: S
             <SkuCard
               key={d.id}
               sku={d}
+              href={sectionId ? `/bolumler/${sectionId}/sku/${d.id}` : undefined}
               selectable={!!selection}
               selected={selection?.selectedIds.has(d.id) ?? false}
               onSelectChange={

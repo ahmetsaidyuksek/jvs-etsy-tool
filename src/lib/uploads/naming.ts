@@ -1,0 +1,39 @@
+// Tasarım dosyası adlandırma ve ton özeti. Saf fonksiyonlar; istemci ve sunucuda kullanılabilir.
+import type { InkTone } from "@/lib/profiles/types";
+
+export type DesignRole = "front" | "back" | "sleeve";
+
+const ROLE_SUFFIX: Record<DesignRole, string> = { front: "", back: " - arka", sleeve: " - kol" };
+
+/**
+ * Drive dosya adı: ön `CHR-0001 - 1.png`, arka `CHR-0001 - 1 - arka.png`, kol `CHR-0001 - 1 - kol.png`.
+ * Uzantı küçük harfe çevrilir (baştaki nokta atılır). Ton hiçbir zaman ada girmez.
+ */
+export function designFileName(skuCode: string, designNumber: number, role: DesignRole, ext: string): string {
+  const e = ext.replace(/^\./, "").toLowerCase();
+  return `${skuCode} - ${designNumber}${ROLE_SUFFIX[role]}${e ? `.${e}` : ""}`;
+}
+
+/** Var olan bir dosya adından uzantıyı (küçük harf, noktasız) alır. */
+export function extensionOf(fileName: string): string {
+  const m = /\.([a-z0-9]+)$/i.exec(fileName);
+  return m ? m[1].toLowerCase() : "";
+}
+
+/** SKU'nun türev tonu: tüm tasarımlar aynı tonda ise o ton, karışıksa (veya boşsa) "any". */
+export function deriveSkuTone(tones: readonly InkTone[]): InkTone {
+  if (tones.length === 0) return "any";
+  return tones.every((t) => t === tones[0]) ? tones[0] : "any";
+}
+
+/** Kullanıcıya gösterilen ton etiketleri: hangi TİŞÖRT rengi için olduğu açıkça yazılır. */
+export const INK_TONE_LABELS: Record<InkTone, string> = {
+  light: "Koyu tişört için",
+  dark: "Açık tişört için",
+  any: "Her ikisi",
+};
+export const INK_TONE_HINTS: Record<InkTone, string> = {
+  light: "Açık mürekkep; koyu tişörte basılır",
+  dark: "Koyu mürekkep; açık tişörte basılır",
+  any: "Hem açık hem koyu tişört",
+};

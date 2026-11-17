@@ -191,42 +191,67 @@ model Section {
   updatedAt      DateTime  @updatedAt
 }
 
-/// Bir tasarim (ornegin HAL-0001); on/arka/kol baski dosyalarindan olusur.
+/// Bir SKU (ornegin HAL-0001); 1..N numarali tasarimlar (Etsy "design variations") icerir.
 model Sku {
-  id            String    @id @default(cuid())
+  id            String      @id @default(cuid())
   sectionId     String
-  section       Section   @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  section       Section     @relation(fields: [sectionId], references: [id], onDelete: Restrict)
   number        Int
-  code          String    @unique
+  code          String      @unique
+  /// Her zaman SKU koduyla ayni (gorunen ad = kod); sutun eski kodla uyum icin duruyor
   displayName   String
-  /// light = acik renk murekkep (KOYU kiyafete basilir) | dark = koyu murekkep (ACIK kiyafete) | any
-  inkTone       String    @default("any")
+  /// TUREV ozet: butun tasarimlar ayni tonda ise o ton, karisiksa "any". Tasarimlar degisince yeniden hesaplanir.
+  /// light = acik renk murekkep (KOYU tisorte basilir) | dark = koyu murekkep (ACIK tisorte) | any
+  inkTone       String      @default("any")
   driveFolderId String?
-  /// draft | ready (ready = en az bir dosya yuklendi)
-  status        String    @default("draft")
+  /// draft | ready (ready = her tasarimin on dosyasi yuklendi)
+  status        String      @default("draft")
   notes         String?
+  designs       SkuDesign[]
   files         SkuFile[]
   listings      Listing[]
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 
   @@unique([sectionId, number])
 }
 
-model SkuFile {
-  id          String   @id @default(cuid())
-  skuId       String
-  sku         Sku      @relation(fields: [skuId], references: [id], onDelete: Cascade)
-  /// front | back | sleeve | other
-  role        String
-  fileName    String
-  mimeType    String
-  sizeBytes   Int
-  driveFileId String?  @unique
-  /// pending | uploaded | failed
-  status      String   @default("pending")
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+/// SKU icindeki tasarim (1..N, bitisik numaralar). Murekkep tonu tasarima ozeldir.
+model SkuDesign {
+  id           String    @id @default(cuid())
+  skuId        String
+  sku          Sku       @relation(fields: [skuId], references: [id], onDelete: Cascade)
+  number       Int
+  /// light = acik murekkep (KOYU tisort icin) | dark = koyu murekkep (ACIK tisort icin) | any
+  inkTone      String    @default("any")
+  /// Yuklenen on dosyanin ilk adi (yalnizca bilgi)
+  originalName String?
+  files        SkuFile[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
+  @@unique([skuId, number])
+}
+
+model SkuFile {
+  id           String    @id @default(cuid())
+  skuId        String
+  sku          Sku       @relation(fields: [skuId], references: [id], onDelete: Cascade)
+  designId     String
+  design       SkuDesign @relation(fields: [designId], references: [id], onDelete: Cascade)
+  /// front | back | sleeve
+  role         String
+  /// Drive'daki olusturulan ad, ornegin "CHR-0001 - 2 - arka.png"
+  fileName     String
+  originalName String?
+  mimeType     String
+  sizeBytes    Int
+  driveFileId  String?   @unique
+  /// pending | uploaded | failed
+  status       String    @default("pending")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([designId, role])
   @@index([skuId])
 }

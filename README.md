@@ -219,27 +219,56 @@ Her SKU'nun bir **mürekkep tonu** vardır (açık / koyu / her ikisi); profil r
 
 ## Tasarım Yükle
 
-`/tasarim-yukle` sayfası çok sayıda baskı dosyasını (PNG, JPG, WEBP; dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) SKU'lara gruplayıp **tarayıcıdan doğrudan Google Drive'a** yükler. Dosya baytları sunucumuzdan geçmez (Vercel'in ~4,5 MB istek sınırına takılmaz); sunucu yalnızca yükleme oturumunu açar ve bitince dosyayı Drive'dan doğrular. Google Drive bağlı değilse veya hiç Bölüm yoksa sayfa uyarı gösterir ve yükleme kapalıdır.
+`/tasarim-yukle` sayfası çok sayıda baskı dosyasını (PNG, JPG, WEBP; dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) SKU'lara ve tasarımlara ayırıp **tarayıcıdan doğrudan Google Drive'a** yükler. Dosya baytları sunucumuzdan geçmez (Vercel'in ~4,5 MB istek sınırına takılmaz); sunucu yalnızca yükleme oturumunu açar ve bitince dosyayı Drive'dan doğrular. Google Drive bağlı değilse veya hiç Bölüm yoksa sayfa uyarı gösterir ve yükleme kapalıdır.
 
-### Dosya adlandırma (otomatik gruplama)
+### Veri modeli: SKU > tasarımlar > dosyalar
 
-Dosya adının **sonundaki** rol belirteci (`_`, `-`, boşluk veya `.` ile ayrılmış) hangi baskı olduğunu belirler; belirteci atılmış ad aynı olan dosyalar tek SKU olur (büyük/küçük harf ve ayırıcı farkı yok sayılır):
+- **SKU** (ör. `CHR-0001`) bir Bölüm için ayrılır; numaralar asla yeniden kullanılmaz. Uygulamadaki adı SKU kodudur; yüklenen dosyanın özgün adı yalnızca bilgi olarak saklanır.
+- Bir SKU, **1..N numaralı tasarım** içerir (Etsy'deki "design variations"; ör. aynı SKU'da 10 farklı tasarım). Tek tasarımlı SKU'lar da `- 1` kullanır.
+- Her tasarımın kendi **mürekkep tonu** vardır: **Koyu tişört için** (açık mürekkep), **Açık tişört için** (koyu mürekkep) veya **Her ikisi**. Ton yalnızca üst veridir; SKU kodunda, dosya adında veya klasör adında asla geçmez. SKU'nun `inkTone` alanı türev özettir: tüm tasarımlar aynı tondaysa o ton, karışıksa `any`; tasarımlar değişince yeniden hesaplanır (Mockup bu özeti kullanır).
+- Her tasarımda zorunlu bir **ön**, isteğe bağlı bir **arka** ve bir **kol** dosyası vardır.
+
+### Drive düzeni ve dosya adları
+
+`Etsy Tasarımları / <Bölüm> / <SKU kodu> /` klasöründe dosya adları otomatik üretilir (uzantı küçük harfle korunur):
+
+| Dosya | Ad |
+| --- | --- |
+| Ön | `CHR-0001 - 1.png` |
+| Arka | `CHR-0001 - 1 - arka.png` |
+| Kol | `CHR-0001 - 1 - kol.png` |
+
+### Dosya adlarından otomatik eşleştirme
+
+Varsayılan olarak bırakılan **her ön dosya kendi SKU'sunu** (tek tasarımlı) oluşturur. Arka/kol dosyaları, adın **sonundaki** rol belirteciyle ( `_`, `-`, boşluk veya `.` ile ayrılmış) adı eşleşen tasarıma bağlanır (büyük/küçük harf ve ayırıcı farkı yok sayılır):
 
 | Rol | Belirteçler |
 | --- | --- |
-| Ön | `front`, `on`, `ön`, `f` |
+| Ön | `front`, `on`, `ön`, `f` (belirteçsiz dosya da Ön sayılır) |
 | Arka | `back`, `arka`, `b` |
 | Kol | `sleeve`, `kol`, `sleeveleft`, `sleeveright`, `sol`, `sag`, `sağ` |
 
-Örnek: `kedi_front.png`, `kedi_back.png`, `kedi_kol.png` → tek SKU "Kedi" (Ön + Arka + Kol). Belirteçsiz tek dosya (`ghost.png`) Ön olur. Aynı grupta aynı rolde birden fazla dosya varsa ilki kalır, diğerleri **Diğer** olur ve uyarı gösterilir. Roller, ad, Bölüm ve mürekkep tonu yüklemeden önce düzenlenebilir; dosya başka SKU'ya taşınabilir veya yeni SKU'ya ayrılabilir.
+Örnek: `kedi.png`, `kedi_arka.png`, `kedi_kol.png` → tek SKU, tek tasarım (Ön + Arka + Kol). Eşleşmeyen arka/kol dosyaları uyarıyla ayrı bir listede görünür; bir tasarıma elle bağlanabilir, "Ön dosya yap" ile kendi tasarımı olabilir ya da kaldırılabilir (bağlanmayanlar yüklenmez).
 
-### Bölüm ve mürekkep tonu
+### Birleştirme, ayırma ve düzenleme
 
-Üstteki "Tüm SKU'lar için Bölüm" ve "Mürekkep tonu" seçimleri, elle değiştirilmemiş tüm satırlara uygulanır; her satır ayrıca kendi Bölümü/tonuyla ezilebilir. Açık mürekkep koyu kıyafete, koyu mürekkep açık kıyafete basılır. Her satırda ayrılacak SKU kodu **tahmini** olarak (`HAL-0004 – HAL-0009`) gösterilir; gerçek numaralar yükleme anında ayrılır ve asla yeniden kullanılmaz. Drive düzeni: `Etsy Tasarımları / <Bölüm> / <SKU kodu> / <SKU kodu>_front.png` (`_back`, `_sleeve`, `_other1`...).
+- Satırların onay kutularıyla birden çok SKU seçip **Tek SKU'da birleştir**'e basın: tasarımlar ilk seçilen SKU'da, mevcut sırayla toplanır. **Ayır** bir tasarımı kendi SKU'suna çıkarır. Her tasarım için yukarı/aşağı okları sırayı, tasarım satırı tonu, arka/kol ekleme-kaldırma ve tasarımı kaldırma işlemlerini sağlar.
+- Üstteki **Bölüm** ve **mürekkep tonu** seçimleri elle değiştirilmemiş her SKU/tasarıma uygulanır; her biri ayrıca ezilebilir. Sayaçlar "N SKU · M tasarım · K dosya" gösterir. Her SKU kartında tahmini SKU kodu ve tahmini Drive dosya adları görünür (numaralar yükleme anında ayrıldığından "tahmini" yazar).
+- Doğrulama: her SKU'nun bir Bölümü ve en az bir tasarımı olmalı; her tasarımda tam bir ön, en çok bir arka ve bir kol dosyası bulunur (bir SKU'da en çok 50 tasarım).
 
 ### Yükleme ve yeniden deneme
 
-SKU'lar 25'lik gruplar halinde sırayla hazırlanır; dosyalar aynı anda en fazla 3 tane olacak şekilde yüklenir. Dosya başına ilerleme çubuğu, SKU durumu (Bekliyor / Yükleniyor / Tamam / Hata) ve genel ilerleme ("34/52 dosya · 12/18 SKU") gösterilir; yükleme sürerken sayfayı kapatmaya çalışırsanız tarayıcı uyarır. Yüklenen her dosya sunucuda doğrulanır (Drive'da var, beklenen SKU klasöründe, boyutu eşleşiyor); en az bir dosyası yüklenen SKU `ready` olur. Başarısız dosyada **Tekrar dene** aynı kayıt için yeni bir yükleme oturumu açar. Bitince oluşan SKU kodları Bölüme göre özetlenir ve Bölüm sayfasına bağlanır; **Yeni yükleme** ekranı sıfırlar. Bu sayfa yalnızca Google Drive ile konuşur, Etsy'ye hiçbir şey yazmaz.
+SKU'lar sunucuya gruplar halinde (en çok 25 SKU / 160 dosya) hazırlattırılır; dosyalar aynı anda en fazla 3 tane olacak şekilde yüklenir. Dosya başına ilerleme çubuğu, SKU durumu (Bekliyor / Yükleniyor / Tamam / Hata) ve genel ilerleme gösterilir; yükleme sürerken sayfayı kapatmaya çalışırsanız tarayıcı uyarır. Yüklenen her dosya sunucuda doğrulanır (Drive'da var, beklenen SKU klasöründe, boyutu eşleşiyor); SKU, **her tasarımının ön dosyası yüklenince** `ready` olur. Başarısız dosyada **Tekrar dene** aynı kayıt için yeni bir yükleme oturumu açar. Bitince her SKU kodu tasarım sayısıyla özetlenir ve SKU sayfasına bağlanır. Bu sayfa yalnızca Google Drive ile konuşur, Etsy'ye hiçbir şey yazmaz.
+
+### SKU sayfası (yükleme sonrası düzenleme)
+
+Bölüm sayfasındaki SKU kartı (`/bolumler/<bölüm>/sku/<sku>`) tasarımları küçük resimleriyle listeler (başlık SKU kodu, altyazı "N tasarım"):
+
+- **Mürekkep tonu** anında kaydedilir ve SKU'nun türev tonu yeniden hesaplanır.
+- **Yukarı/aşağı** tasarımları yeniden sıralar: numaralar 1..N olarak bitişik kalır ve Drive dosyaları yeni numaralara göre yeniden adlandırılır (ad çakışmasın diye önce geçici ada, sonra son adına). Veritabanı gerçek kaynaktır; Drive yeniden adlandırması başarısız olursa uyarı gösterilir.
+- **Tasarımı sil**: Drive dosyaları çöpe taşınır (kalıcı silme yok), kalan tasarımlar yeniden numaralanıp adlandırılır. SKU'nun tek tasarımı veya ilanı varsa silinemez.
+- **Tasarım ekle**: aynı tarayıcı-Drive akışıyla N+1... numaralı yeni tasarımlar yükler.
+- **SKU'yu sil**: ilanı olmayan SKU'nun Drive klasörü çöpe taşınır; SKU numarası yeniden kullanılmaz.
 
 ## Mockup (taslak oluşturma)
 

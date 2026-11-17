@@ -27,7 +27,7 @@ async function Skus({ sectionId }: { sectionId: string }) {
       </div>
     );
   }
-  return <SkuGrid skus={skus} />;
+  return <SkuGrid skus={skus} sectionId={sectionId} />;
 }
 
 export default async function SectionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -52,7 +52,7 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
               Bölümlere dön
             </Link>
             {" · "}
-            {section.skuCount} tasarım · sıradaki SKU <span className="font-mono">{section.nextSkuCode}</span>
+            {section.skuCount} SKU · sıradaki SKU <span className="font-mono">{section.nextSkuCode}</span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
