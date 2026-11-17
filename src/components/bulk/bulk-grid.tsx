@@ -54,6 +54,7 @@ import { BulkEditDialog, type BulkEditKind, type PatchFn } from "./bulk-edit-dia
 import { buildColumns, buildGutter } from "./grid-columns";
 import { ImportDialog } from "./import-dialog";
 import { PushDialog, type PushTarget } from "./push-dialog";
+import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
 import { TaxonomyDialog } from "./taxonomy-picker";
 import {
   gridRowFromSaved,
@@ -630,7 +631,12 @@ export function BulkGrid({
           <Button variant="outline" onClick={() => void exportExcel()} disabled={exporting}>
             {exporting ? <Loader2 className="animate-spin" /> : <Download />} Excel&apos;e Aktar
           </Button>
-          <Button variant="outline" onClick={() => setPushOpen(true)} disabled={noSel}>
+          <Button
+            variant="outline"
+            onClick={() => setPushOpen(true)}
+            disabled={noSel || !ETSY_WRITES_ENABLED}
+            title={ETSY_WRITES_ENABLED ? undefined : ETSY_WRITES_DISABLED_MESSAGE}
+          >
             <Send /> Seçilenleri Etsy&apos;ye Gönder
           </Button>
           <Button onClick={() => void saveAll()} disabled={dirtyCount === 0 || saving}>

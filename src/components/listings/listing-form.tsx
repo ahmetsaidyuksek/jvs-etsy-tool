@@ -1,5 +1,7 @@
 "use client";
 
+import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
@@ -485,7 +487,12 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
           <Button type="button" variant="outline" disabled={pending} onClick={() => submit(false)}>
             <Save /> {pending ? "Kaydediliyor..." : "Kaydet"}
           </Button>
-          <Button type="button" disabled={pending} onClick={() => submit(true)}>
+          <Button
+            type="button"
+            disabled={pending || !ETSY_WRITES_ENABLED}
+            title={ETSY_WRITES_ENABLED ? undefined : ETSY_WRITES_DISABLED_MESSAGE}
+            onClick={() => submit(true)}
+          >
             <Send /> {pending ? "Gönderiliyor..." : "Kaydet ve Etsy'ye Gönder"}
           </Button>
         </div>

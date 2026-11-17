@@ -17,6 +17,7 @@ import type {
   UpdateInventoryInput,
   UpdateListingInput,
 } from "./types";
+import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "./write-guard";
 
 export const ETSY_API_BASE = "https://api.etsy.com/v3/application";
 export const ETSY_TOKEN_URL = "https://api.etsy.com/v3/public/oauth/token";
@@ -137,6 +138,13 @@ export class RealEtsyApi implements EtsyApi {
   }
 
   private async request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+    // SALT-OKUNUR KILIT: magazaya yazan hicbir istek (POST/PUT/PATCH/DELETE) gonderilmez.
+    // Bkz. write-guard.ts. Bu kontrol fetch'ten ONCE yapilir; istek agdan hic cikmaz.
+    const method = (opts.method ?? "GET").toUpperCase();
+    if (method !== "GET" && !ETSY_WRITES_ENABLED) {
+      throw new EtsyApiError(403, ETSY_WRITES_DISABLED_MESSAGE);
+    }
+
     const url = new URL(ETSY_API_BASE + path);
     for (const [k, v] of Object.entries(opts.query ?? {})) {
       if (v !== undefined) url.searchParams.set(k, String(v));
@@ -172,7 +180,6 @@ export class RealEtsyApi implements EtsyApi {
 
       // 429: istek islenmedi, her zaman tekrar denenebilir. 5xx: yalnizca idempotent
       // metotlarda tekrar dene; POST/PATCH tekrarlanirsa Etsy'de kopya ilan olusabilir.
-      const method = (opts.method ?? "GET").toUpperCase();
       const idempotent = method === "GET" || method === "PUT" || method === "DELETE";
       const retryable = res.status === 429 || (res.status >= 500 && idempotent);
       if (!retryable || attempt === MAX_TRIES) break;

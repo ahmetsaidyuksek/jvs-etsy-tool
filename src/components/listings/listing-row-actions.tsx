@@ -1,5 +1,7 @@
 "use client";
 
+import { ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -93,8 +95,8 @@ export function ListingRowActions({
           <DropdownMenuItem onClick={copy}>
             <Copy /> Kopyala
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={push}>
-            <Send /> Etsy&apos;ye Gönder
+          <DropdownMenuItem onClick={push} disabled={!ETSY_WRITES_ENABLED}>
+            <Send /> Etsy&apos;ye Gönder{!ETSY_WRITES_ENABLED && " (kapalı)"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
@@ -117,7 +119,7 @@ export function ListingRowActions({
               &quot;{title}&quot; yerel listenizden silinecek. Bu işlem geri alınamaz.
             </DialogDescription>
           </DialogHeader>
-          {etsyListingId && (
+          {etsyListingId && ETSY_WRITES_ENABLED && (
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={alsoEtsy} onCheckedChange={(c) => setAlsoEtsy(c === true)} />
               Etsy&apos;den de sil

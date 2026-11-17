@@ -13,6 +13,7 @@ import type {
 import { fromCents, type ListingDTO, type ListingVariationDTO } from "@/lib/listing-types";
 import { getListing } from "@/lib/repositories/listings";
 import { getListingDefaults } from "@/lib/settings";
+import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
 
 /** Kullaniciya gosterilebilecek Turkce hata. */
 export class SyncError extends Error {
@@ -234,6 +235,8 @@ async function setSyncError(id: string, message: string) {
 // --- Disa acik fonksiyonlar --------------------------------------------------
 
 export async function pushListingToEtsy(localId: string): Promise<void> {
+  // Salt-okunur kilit: yerel kaydin durumunu da degistirmeden hemen reddet.
+  if (!ETSY_WRITES_ENABLED) throw new SyncError(ETSY_WRITES_DISABLED_MESSAGE);
   try {
     const listing = await getListing(localId);
     if (!listing) throw new SyncError("İlan bulunamadı.");
@@ -303,6 +306,7 @@ async function uploadMissingImages(api: EtsyApi, listing: ListingDTO, etsyId: nu
 }
 
 export async function deleteListingOnEtsy(localId: string): Promise<void> {
+  if (!ETSY_WRITES_ENABLED) throw new SyncError(ETSY_WRITES_DISABLED_MESSAGE);
   const listing = await prisma.listing.findUnique({ where: { id: localId } });
   if (!listing) throw new SyncError("İlan bulunamadı.");
   const etsyId = toEtsyId(listing.etsyListingId);
