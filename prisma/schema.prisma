@@ -58,8 +58,10 @@ model Listing {
   itemDimensionsUnit   String?
   /// null = Etsy varsayilani
   shouldAutoRenew      Boolean?
+  /// Profilin videosunun Drive dosyasi (Etsy ilan basina 1 video)
+  videoDriveFileId     String?
   /// null = Etsy varsayilani
-  isTaxable            Boolean?
+  isTaxable           Boolean?
   /// JSON: kategori ozellikleri [{ propertyId, name, valueIds, values, scaleId }]
   attributes           String             @default("[]")
   /// JSON: beden x renk fiyatlari [{ keys: [deger1, deger2?], priceCents }]; varyasyon gruplarinin sirasiyla
@@ -97,9 +99,14 @@ model ListingImage {
   etsyImageId String?
   rank        Int      @default(1)
   altText     String?
+  /// Drive dosyasi (mockup uretimi veya profilin sabit fotografi); doluysa url dahili kucuk resim adresidir
+  driveFileId String?
+  /// url | mockup | fixed
+  source      String   @default("url")
   createdAt   DateTime @default(now())
 
   @@index([listingId])
+  @@index([driveFileId])
 }
 
 model ListingVariation {
@@ -211,6 +218,7 @@ model ListingProfile {
   listings             Listing[]
   media                ProfileMedia[]
   blankMockups         BlankMockup[]
+  generatedMockups     GeneratedMockup[]
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 }
@@ -301,6 +309,7 @@ model Sku {
   notes         String?
   designs       SkuDesign[]
   files         SkuFile[]
+  generatedMockups GeneratedMockup[]
   listings      Listing[]
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
@@ -346,4 +355,34 @@ model SkuFile {
 
   @@unique([designId, role])
   @@index([skuId])
+}
+
+/// Tarayicida uretilip Drive'a yuklenen mockup gorseli (SKU x profil). Yalnizca bu ozelligin olusturdugu dosyalar izlenir
+/// (yeniden uretimde eskileri cope tasimak icin). designId/blankMockupId bilerek FK degildir: tasarim/bos mockup
+/// silinse de Drive dosyasi izlenmeye devam eder.
+model GeneratedMockup {
+  id            String         @id @default(cuid())
+  skuId         String
+  sku           Sku            @relation(fields: [skuId], references: [id], onDelete: Cascade)
+  profileId     String
+  profile       ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  /// Ayni uretim calismasindaki dosyalari gruplar (yeni calisma tamamlaninca eski calismalar cope tasinir)
+  runId         String
+  designId      String
+  designNumber  Int
+  blankMockupId String
+  driveFileId   String?        @unique
+  fileName      String
+  sizeBytes     Int
+  /// Ilana secilen mi (false = yalnizca Drive'a kaydedildi)
+  selected      Boolean        @default(true)
+  /// Ilandaki mockup sirasi (1..n); secilmeyenlerde 0
+  rank          Int            @default(0)
+  /// pending | uploaded | failed | trashed
+  status        String         @default("pending")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([skuId, profileId])
+  @@index([runId])
 }

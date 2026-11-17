@@ -8,7 +8,7 @@ export type PutResult = { id: string };
  */
 export function putFile(
   uploadUrl: string,
-  file: File,
+  file: Blob,
   mimeType: string,
   onProgress: (loaded: number, total: number) => void,
 ): Promise<PutResult> {

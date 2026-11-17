@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, ChevronDown, Wand2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ImagePlus, Wand2 } from "lucide-react";
 import { createDraftsAction } from "@/app/(dashboard)/mockup/actions";
+import { MockupRun, type RunPair } from "@/components/mockup/mockup-run";
 import { SkuGrid, type SkuSelection } from "@/components/skus/sku-grid";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MAX_COMBINATIONS_PER_CALL, MAX_SKUS_PER_CALL, MAX_PROFILES_PER_CALL, type CreateDraftsOutcome } from "@/lib/mockup/types";
+import { missingMockupTones, type InkTone as PlanTone } from "@/lib/mockups/plan";
 import { compatibleColors } from "@/lib/profiles/colors";
 import type { SkuCardDTO } from "@/lib/sections/types";
 import type { ColorOption, InkTone } from "@/lib/profiles/types";
@@ -30,6 +32,13 @@ export type MockupProfile = {
   maxPriceCents: number;
   sizeCount: number;
   colors: ColorOption[];
+  /** Yüklenmiş boş mockup sayısı ve tonlara göre dağılımı (rengi profilde tanımlı olanlar) */
+  mockupCount: number;
+  lightMockups: number;
+  darkMockups: number;
+  /** Yüklenmiş sabit fotoğraf sayısı ve video var mı */
+  fixedCount: number;
+  hasVideo: boolean;
 };
 
 type Props = {
@@ -37,7 +46,11 @@ type Props = {
   selectedSectionId: string | null;
   skus: SkuCardDTO[];
   profiles: MockupProfile[];
+  /** Google Drive bağlantısı var mı (mockup üretimi için gerekli) */
+  googleConnected: boolean;
 };
+
+const MAX_RUN_PAIRS = 10;
 
 type Result = CreateDraftsOutcome;
 
@@ -94,12 +107,22 @@ function Section({ step, title, children, className }: { step: string; title: st
   );
 }
 
-export function MockupFlow({ sections, selectedSectionId, skus: designs, profiles }: Props) {
+const TONE_MISSING_TEXT: Record<PlanTone, string> = {
+  light: "koyu tişört mockup'ı yok (açık mürekkepli tasarım için)",
+  dark: "açık tişört mockup'ı yok (koyu mürekkepli tasarım için)",
+  any: "boş mockup yok",
+};
+
+export function MockupFlow({ sections, selectedSectionId, skus: designs, profiles, googleConnected }: Props) {
   const [hideListed, setHideListed] = useState(false);
   const [designSel, setDesignSel] = useState<{ sectionId: string | null; ids: Set<string> }>({ sectionId: null, ids: new Set() });
   const [profileIds, setProfileIds] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<Result | null>(null);
   const [pending, startTransition] = useTransition();
+  const [run, setRun] = useState<{ id: number; sectionId: string | null; pairs: RunPair[] } | null>(null);
+  const [runBusy, setRunBusy] = useState(false);
+  const runRef = useRef<HTMLDivElement>(null);
+  const onRunBusy = useCallback((b: boolean) => setRunBusy(b), []);
 
   const visibleDesigns = useMemo(
     () =>
@@ -159,6 +182,25 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
   }
 
   const selectedSection = sections.find((n) => n.id === selectedSectionId) ?? null;
+  const selectedTones = useMemo(
+    () => [...new Set(selectedDesigns.flatMap((d) => d.designs.map((x) => x.inkTone)))] as PlanTone[],
+    [selectedDesigns],
+  );
+  const runPairsNow: RunPair[] = useMemo(
+    () => selectedDesigns.flatMap((sku) => selectedProfiles.map((profile) => ({ sku, profile }))),
+    [selectedDesigns, selectedProfiles],
+  );
+  const runPairs = run && run.sectionId === selectedSectionId ? run.pairs : [];
+  const runOverLimit = runPairsNow.length > MAX_RUN_PAIRS;
+  const runId = run?.id ?? 0;
+
+  function startRun() {
+    setRun((prev) => ({ id: (prev?.id ?? 0) + 1, sectionId: selectedSectionId, pairs: runPairsNow }));
+  }
+
+  useEffect(() => {
+    if (runId > 0) runRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [runId]);
   const submitDisabled = pending || plan.toCreate.length === 0 || overLimit;
 
   return (
@@ -279,6 +321,24 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
                               {" · "}
                               {p.sizeCount} beden
                             </span>
+                            <span className="block text-xs text-muted-foreground tabular-nums">
+                              {p.mockupCount} boş mockup, {p.fixedCount} sabit görsel{p.hasVideo ? ", video" : ""}
+                            </span>
+                            {p.mockupCount === 0 ? (
+                              <span className="flex items-center gap-1 text-xs text-destructive">
+                                <AlertTriangle className="size-3" /> Boş mockup yok.{" "}
+                                <Link href={`/profiles/${p.id}`} className="underline underline-offset-4" onClick={(e) => e.stopPropagation()}>
+                                  Profile git
+                                </Link>
+                              </span>
+                            ) : (
+                              checked &&
+                              missingMockupTones(selectedTones, { light: p.lightMockups, dark: p.darkMockups }).map((t) => (
+                                <span key={t} className="flex items-center gap-1 text-xs text-destructive">
+                                  <AlertTriangle className="size-3" /> {TONE_MISSING_TEXT[t]}
+                                </span>
+                              ))
+                            )}
                           </span>
                         </label>
                       );
@@ -286,6 +346,13 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
                   </div>
                 )}
               </Section>
+              {runPairs.length > 0 && run && (
+                <div ref={runRef} className="scroll-mt-20">
+                  <Section step="Adım 4 – Üret" title="Mockup üret, seç ve taslağı oluştur">
+                    <MockupRun key={run.id} pairs={runPairs} onBusyChange={onRunBusy} />
+                  </Section>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -349,9 +416,32 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
                   )}
                 </details>
 
-                <Button type="button" className="w-full" disabled={submitDisabled} onClick={submit}>
+                {!googleConnected && (
+                  <p className="flex items-start gap-1.5 text-xs text-destructive">
+                    <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                    <span>
+                      Mockup üretimi için Google Drive bağlı olmalı.{" "}
+                      <Link href="/settings" className="underline underline-offset-4">
+                        Ayarlar&apos;a git
+                      </Link>
+                    </span>
+                  </p>
+                )}
+                {runOverLimit && (
+                  <p className="text-xs text-destructive">Bir seferde en fazla {MAX_RUN_PAIRS} SKU × profil çifti üretilebilir.</p>
+                )}
+                <Button
+                  type="button"
+                  className="w-full"
+                  disabled={!googleConnected || runPairsNow.length === 0 || runOverLimit || runBusy}
+                  onClick={startRun}
+                >
+                  <ImagePlus />
+                  Mockup üret ({runPairsNow.length})
+                </Button>
+                <Button type="button" variant="outline" className="w-full" disabled={submitDisabled} onClick={submit}>
                   <Wand2 />
-                  {pending ? "Oluşturuluyor..." : `Taslakları Oluştur (${plan.toCreate.length})`}
+                  {pending ? "Oluşturuluyor..." : `Yalnızca taslak oluştur, görselsiz (${plan.toCreate.length})`}
                 </Button>
               </CardContent>
             </Card>

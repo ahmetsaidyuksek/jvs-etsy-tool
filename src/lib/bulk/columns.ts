@@ -12,6 +12,7 @@ import {
   WHEN_MADE,
   WHO_MADE,
   fromCents,
+  isListingImageThumbUrl,
   type ListingDTO,
   type ListingInput,
 } from "@/lib/listing-types";
@@ -43,6 +44,16 @@ const IMAGE_KEY_LIST = [
   "image_8",
   "image_9",
   "image_10",
+  "image_11",
+  "image_12",
+  "image_13",
+  "image_14",
+  "image_15",
+  "image_16",
+  "image_17",
+  "image_18",
+  "image_19",
+  "image_20",
 ] as const;
 const IMAGE_COUNT = IMAGE_KEY_LIST.length;
 
@@ -452,12 +463,15 @@ export function validateRow(
   for (const key of IMAGE_KEYS) {
     const v = row[key].trim();
     if (!v) continue;
-    let ok = false;
-    try {
-      const u = new URL(v);
-      ok = u.protocol === "http:" || u.protocol === "https:";
-    } catch {
-      ok = false;
+    // Drive'a bagli gorsellerin dahili adresi de gecerlidir.
+    let ok = isListingImageThumbUrl(v);
+    if (!ok) {
+      try {
+        const u = new URL(v);
+        ok = u.protocol === "http:" || u.protocol === "https:";
+      } catch {
+        ok = false;
+      }
     }
     if (!ok) e[key] = "Görsel adresi http:// veya https:// ile başlamalı";
   }

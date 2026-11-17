@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { newKey, type ImageRow } from "./form-values";
 
-export const MAX_IMAGES = 10;
+export const MAX_IMAGES = 20;
 
 const urlSchema = z.url({ message: "Geçerli bir görsel adresi girin (https://…)" });
 

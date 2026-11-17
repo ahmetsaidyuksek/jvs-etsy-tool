@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { prisma } from "@/lib/db";
 import { parseListingQuestions } from "@/lib/personalization";
@@ -11,6 +12,7 @@ import {
   DEFAULT_WHO_MADE,
   listingImageInputSchema,
   listingInputSchema,
+  listingImageThumbUrl,
   listingVariationInputSchema,
   parseAttributes,
   parseJsonArray,
@@ -85,6 +87,7 @@ function toBaseDTO(row: Listing): Omit<ListingDTO, "images" | "variations"> {
     sectionId: row.sectionId,
     skuId: row.skuId,
     state: row.state as ListingState,
+    videoDriveFileId: row.videoDriveFileId,
     syncStatus: row.syncStatus as SyncStatus,
     syncError: row.syncError,
     lastSyncedAt: row.lastSyncedAt,
@@ -100,6 +103,8 @@ function toListingDTO(row: ListingWithRelations): ListingDTO {
     etsyImageId: img.etsyImageId,
     rank: img.rank,
     altText: img.altText,
+    driveFileId: img.driveFileId,
+    source: img.source,
   }));
   const variations: ListingVariationDTO[] = row.variations.map((v) => ({
     id: v.id,
@@ -300,18 +305,26 @@ export async function updateListing(id: string, input: Partial<ListingInput>): P
     if (current.syncStatus === "synced") data.syncStatus = "dirty";
 
     if (parsed.images !== undefined) {
-      // Ayni URL'li gorsellerin Etsy kimligini koru; yoksa sonraki gonderimde Etsy'ye tekrar yuklenir.
+      // Ayni URL'li gorsellerin Etsy kimligini ve Drive baglantisini (driveFileId/source) koru.
+      // Drive'a bagli gorselin adresi kendi kimligini icerdigi icin satir ayni kimlikle yeniden yazilir.
       const existing = await tx.listingImage.findMany({
-        where: { listingId: id, etsyImageId: { not: null } },
-        select: { url: true, etsyImageId: true },
+        where: { listingId: id },
+        select: { id: true, url: true, etsyImageId: true, driveFileId: true, source: true },
       });
-      const etsyIdByUrl = new Map(existing.map((e) => [e.url, e.etsyImageId]));
+      const byUrl = new Map(existing.map((e) => [e.url, e]));
       await tx.listingImage.deleteMany({ where: { listingId: id } });
       data.images = {
-        create: buildImageRows(parsed.images).map((row) => ({
-          ...row,
-          etsyImageId: etsyIdByUrl.get(row.url) ?? null,
-        })),
+        create: buildImageRows(parsed.images).map((row) => {
+          const prev = byUrl.get(row.url);
+          if (prev) byUrl.delete(row.url); // ayni adres iki kez gelirse kimlik yalniz bir satirda yeniden kullanilir
+          return {
+            ...row,
+            ...(prev?.driveFileId ? { id: prev.id } : {}),
+            etsyImageId: prev?.etsyImageId ?? null,
+            driveFileId: prev?.driveFileId ?? null,
+            source: prev?.source ?? "url",
+          };
+        }),
       };
     }
     if (parsed.variations !== undefined) {
@@ -406,13 +419,21 @@ export async function duplicateListing(id: string): Promise<ListingDTO | null> {
       syncStatus: DEFAULT_SYNC_STATUS,
       syncError: null,
       lastSyncedAt: null,
+      videoDriveFileId: src.videoDriveFileId,
       images: {
-        create: src.images.map((img) => ({
-          url: img.url,
-          etsyImageId: null,
-          rank: img.rank,
-          altText: img.altText,
-        })),
+        create: src.images.map((img) => {
+          // Drive'a bagli gorselin adresi kimligini icerir: kopya kendi kimligini ve adresini alir.
+          const newId = img.driveFileId ? randomUUID() : undefined;
+          return {
+            ...(newId ? { id: newId } : {}),
+            url: newId ? listingImageThumbUrl(newId) : img.url,
+            etsyImageId: null,
+            rank: img.rank,
+            altText: img.altText,
+            driveFileId: img.driveFileId,
+            source: img.source,
+          };
+        }),
       },
       variations: {
         create: src.variations.map((v) => ({
@@ -471,4 +492,49 @@ export async function findListingIdsBySkus(skus: string[]): Promise<Map<string, 
     result.set(r.sku, arr);
   }
   return result;
+}
+
+// --- Drive'a bagli medya (mockup motoru) --------------------------------------
+
+export type ListingDriveImage = { driveFileId: string; source: "mockup" | "fixed"; altText?: string | null };
+
+/**
+ * Ilanin gorsellerini verilen Drive dosyalariyla (sirayla) degistirir ve videoyu ayarlar.
+ * Gorsel adresi dahili kucuk resim yoludur. Daha once "synced" ise "dirty" olur. Ilan yoksa false doner.
+ */
+export async function replaceListingDriveMedia(
+  listingId: string,
+  images: readonly ListingDriveImage[],
+  videoDriveFileId: string | null,
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const current = await tx.listing.findUnique({ where: { id: listingId }, select: { syncStatus: true } });
+    if (!current) return false;
+    await tx.listingImage.deleteMany({ where: { listingId } });
+    for (const [i, img] of images.entries()) {
+      const id = randomUUID();
+      await tx.listingImage.create({
+        data: {
+          id,
+          listingId,
+          url: listingImageThumbUrl(id),
+          rank: i + 1,
+          altText: img.altText ?? null,
+          driveFileId: img.driveFileId,
+          source: img.source,
+        },
+      });
+    }
+    await tx.listing.update({
+      where: { id: listingId },
+      data: { videoDriveFileId, ...(current.syncStatus === "synced" ? { syncStatus: "dirty" } : {}) },
+    });
+    return true;
+  });
+}
+
+/** Kucuk resim yolu icin: ilan gorselinin Drive dosyasi (yoksa null). */
+export async function getListingImageDriveFileId(imageId: string): Promise<string | null> {
+  const row = await prisma.listingImage.findUnique({ where: { id: imageId }, select: { driveFileId: true } });
+  return row?.driveFileId ?? null;
 }

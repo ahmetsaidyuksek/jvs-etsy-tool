@@ -94,3 +94,19 @@ export function getAccessToken(force = false): Promise<string> {
   }
   return inflight;
 }
+
+/**
+ * Tarayıcının Drive'dan dosya okuması için kısa ömürlü erişim jetonu ve bitiş zamanı.
+ * Kalan süre `minRemainingMs`'den azsa önce yenilenir. Jeton yalnızca drive.file kapsamlıdır.
+ */
+export async function getAccessTokenInfo(minRemainingMs = 5 * 60_000): Promise<{ token: string; expiresAt: Date }> {
+  let token = await getAccessToken();
+  let row = await prisma.googleConnection.findUnique({ where: { id: ID }, select: { expiresAt: true } });
+  if (!row) throw new DriveError(NOT_CONNECTED);
+  if (row.expiresAt.getTime() - Date.now() < minRemainingMs) {
+    token = await getAccessToken(true);
+    row = await prisma.googleConnection.findUnique({ where: { id: ID }, select: { expiresAt: true } });
+    if (!row) throw new DriveError(NOT_CONNECTED);
+  }
+  return { token, expiresAt: row.expiresAt };
+}

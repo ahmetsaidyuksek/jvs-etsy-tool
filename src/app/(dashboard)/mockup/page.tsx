@@ -4,6 +4,7 @@ import { MockupFlow, type MockupSection, type MockupProfile } from "@/components
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SkuCardDTO } from "@/lib/sections/types";
 import { prisma } from "@/lib/db";
+import { getConnectionInfo } from "@/lib/drive";
 import { listSkuCards } from "@/lib/repositories/skus";
 import { listProfiles } from "@/lib/repositories/profiles";
 
@@ -13,13 +14,19 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
   const sp = await searchParams;
   const sectionParam = typeof sp.section === "string" ? sp.section : undefined;
 
-  const [sectionRows, profiles] = await Promise.all([
+  const [sectionRows, profiles, connection, mockupRows, mediaRows] = await Promise.all([
     prisma.section.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, name: true, code: true, _count: { select: { skus: { where: { status: "ready" } } } } },
     }),
     listProfiles(),
+    getConnectionInfo(),
+    prisma.blankMockup.findMany({
+      where: { status: "uploaded", driveFileId: { not: null } },
+      select: { profileId: true, colorValue: true },
+    }),
+    prisma.profileMedia.findMany({ where: { status: "uploaded", driveFileId: { not: null } }, select: { profileId: true, kind: true } }),
   ]);
   const sections: MockupSection[] = sectionRows.map((s) => ({
     id: s.id,
@@ -35,6 +42,9 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
     .filter((p) => p.isActive)
     .map((p) => {
       const prices = listCells(p, p.colors).map((c) => c.priceCents);
+      const shadeOf = new Map(p.colors.map((c) => [c.value, c.shade]));
+      const mine = mockupRows.filter((m) => m.profileId === p.id);
+      const media = mediaRows.filter((m) => m.profileId === p.id);
       return {
         id: p.id,
         name: p.name,
@@ -42,6 +52,11 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
         maxPriceCents: prices.length ? Math.max(...prices) : p.price,
         sizeCount: p.sizes.length,
         colors: p.colors,
+        mockupCount: mine.length,
+        lightMockups: mine.filter((m) => shadeOf.get(m.colorValue) === "light").length,
+        darkMockups: mine.filter((m) => shadeOf.get(m.colorValue) === "dark").length,
+        fixedCount: media.filter((m) => m.kind === "photo").length,
+        hasVideo: media.some((m) => m.kind === "video"),
       };
     });
 
@@ -51,6 +66,7 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
       selectedSectionId={selected?.id ?? null}
       skus={skus}
       profiles={activeProfiles}
+      googleConnected={connection !== null}
     />
   );
 }
@@ -61,7 +77,7 @@ export default function MockupPage({ searchParams }: { searchParams: Promise<Sea
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Mockup</h1>
         <p className="text-muted-foreground">
-          Bölüm ve tasarım (SKU) seçin, profillerle eşleştirip taslak ilanları tek seferde oluşturun.
+          Bölüm, tasarım (SKU) ve profil seçin; mockup görsellerini tarayıcıda üretip ilana girecekleri seçin ve taslak ilanları oluşturun.
         </p>
       </div>
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>

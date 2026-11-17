@@ -139,6 +139,10 @@ export type ListingImageDTO = {
   etsyImageId: string | null;
   rank: number;
   altText: string | null;
+  /** Drive dosyasi (mockup uretimi / profilin sabit fotografi); null = harici adres */
+  driveFileId: string | null;
+  /** url | mockup | fixed */
+  source: string;
 };
 
 export type ListingVariationDTO = {
@@ -192,6 +196,8 @@ export type ListingDTO = {
   sectionId: string | null;
   skuId: string | null;
   state: ListingState;
+  /** Profil videosunun Drive dosyasi */
+  videoDriveFileId: string | null;
   syncStatus: SyncStatus;
   syncError: string | null;
   lastSyncedAt: Date | null;
@@ -261,8 +267,16 @@ export const stylesSchema = z
 
 const positiveNumber = z.number().positive().max(1_000_000);
 
+/** Drive'a bagli ilan gorselinin dahili kucuk resim adresi. */
+export const LISTING_IMAGE_THUMB_PREFIX = "/api/drive/thumbnail/listing-image/";
+export const listingImageThumbUrl = (id: string): string => LISTING_IMAGE_THUMB_PREFIX + encodeURIComponent(id);
+export const isListingImageThumbUrl = (v: string): boolean =>
+  v.startsWith(LISTING_IMAGE_THUMB_PREFIX) && /^[A-Za-z0-9_-]{1,64}$/.test(v.slice(LISTING_IMAGE_THUMB_PREFIX.length));
+/** Etsy ilan basina en fazla 20 gorsel kabul eder. */
+export const MAX_LISTING_IMAGE_COUNT = 20;
+
 export const listingImageInputSchema = z.object({
-  url: z.url(),
+  url: z.string().refine((v) => isListingImageThumbUrl(v) || z.url().safeParse(v).success, { message: "Geçersiz URL" }),
   altText: z.string().trim().max(250).nullable().optional(),
   rank: z.number().int().min(1).optional(),
 });
@@ -314,7 +328,7 @@ export const listingInputSchema = z.object({
       "En fazla 2 varyasyon özelliği (ör. Beden, Renk) kullanılabilir",
     )
     .optional(),
-  images: z.array(listingImageInputSchema).max(10).optional(),
+  images: z.array(listingImageInputSchema).max(MAX_LISTING_IMAGE_COUNT).optional(),
 });
 export type ListingInput = z.input<typeof listingInputSchema>;
 
