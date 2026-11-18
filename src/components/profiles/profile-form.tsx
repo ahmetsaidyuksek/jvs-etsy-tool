@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Info, Plus, RefreshCw, Save, Search, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import {
   WHO_MADE,
   type DimensionUnit,
   type ListingAttribute,
+  type PriceVaryOn,
   type WeightUnit,
   type WhenMade,
   type WhoMade,
@@ -40,8 +41,6 @@ import {
 import { DEFAULT_TEXT_CHAR_LIMIT } from "@/lib/personalization";
 import {
   MATERIAL_MAX,
-  PRICE_MAX_USD,
-  PRICE_MIN_USD,
   QUANTITY_MAX,
   QUANTITY_MIN,
   VARIATION_VALUE_MAX,
@@ -58,7 +57,6 @@ import { cn } from "@/lib/utils";
 import { AttributesEditor, type AttributeLoadState } from "./attributes-editor";
 import {
   FieldError,
-  MoneyInput,
   MoveButtons,
   NONE,
   OptionSelect,
@@ -71,7 +69,19 @@ import {
   num,
   splitList,
 } from "./form-parts";
-import { MatrixEditor, ProductCounter, cellId, type CellMap } from "./matrix-editor";
+import { ProductCounter } from "./matrix-editor";
+import { PriceVarySection } from "./price-vary-section";
+import {
+  buildCellsInput,
+  buildColorsInput,
+  buildSizeGroupsInput,
+  cellsFromDTO,
+  effectivePricesCents,
+  groupsFromDTO,
+  initialPriceMode,
+  type CellMap,
+  type GroupPriceMap,
+} from "./pricing-state";
 import { PersonalizationEditor, type PersonalizationState } from "./personalization-editor";
 import { MediaSection } from "./media-section";
 import { ReadinessCard } from "./readiness-card";
@@ -88,7 +98,7 @@ export type ProfileFormOptions = {
 };
 
 type SizeRow = { key: string; value: string; price: string; cost: string };
-type ColorRow = { key: string; value: string; shade: Shade };
+type ColorRow = { key: string; value: string; shade: Shade; price: string; cost: string };
 
 type Values = {
   name: string;
@@ -102,6 +112,8 @@ type Values = {
   colorName: string;
   colors: ColorRow[];
   cells: CellMap;
+  priceVaryOn: PriceVaryOn;
+  groups: GroupPriceMap;
   taxonomyId: number | null;
   shippingProfileId: string;
   returnPolicyId: string;
@@ -139,13 +151,14 @@ function initialValues(p: ProfileDTO | null): Values {
     price: dollars(s.priceCents),
     cost: dollars(s.costCents),
   }));
-  const colors: ColorRow[] = (p?.colors ?? []).map((c) => ({ key: nextKey(), value: c.value, shade: c.shade }));
-  const cells: CellMap = {};
-  for (const o of p?.cellOverrides ?? []) {
-    const s = sizes.find((x) => x.value === o.size);
-    const c = colors.find((x) => x.value === o.color);
-    if (s && c) cells[cellId(s.key, c.key)] = { price: dollars(o.priceCents), cost: dollars(o.costCents) };
-  }
+  const colors: ColorRow[] = (p?.colors ?? []).map((c) => ({
+    key: nextKey(),
+    value: c.value,
+    shade: c.shade,
+    price: dollars(c.priceCents ?? null),
+    cost: dollars(c.costCents ?? null),
+  }));
+  const cells: CellMap = cellsFromDTO(p?.cellOverrides, sizes, colors);
   const pers = p?.personalization;
   return {
     name: p?.name ?? "",
@@ -159,6 +172,8 @@ function initialValues(p: ProfileDTO | null): Values {
     colorName: p?.colorName ?? "Color",
     colors,
     cells,
+    priceVaryOn: initialPriceMode(p),
+    groups: groupsFromDTO(p?.sizeGroupPrices),
     taxonomyId: p?.taxonomyId ?? null,
     shippingProfileId: p?.shippingProfileId ?? "",
     returnPolicyId: p?.returnPolicyId ?? "",
@@ -194,16 +209,6 @@ function initialValues(p: ProfileDTO | null): Values {
 
 function toInput(v: Values): ProfileInput {
   const qty = num(v.quantity);
-  const sizeOf = new Map(v.sizes.map((s) => [s.key, s.value.trim()]));
-  const colorOf = new Map(v.colors.map((c) => [c.key, c.value.trim()]));
-  const cells: NonNullable<ProfileInput["cells"]> = [];
-  for (const s of v.sizes) {
-    for (const c of v.colors) {
-      const cell = v.cells[cellId(s.key, c.key)];
-      if (!cell || (!cell.price.trim() && !cell.cost.trim())) continue;
-      cells.push({ size: sizeOf.get(s.key) ?? "", color: colorOf.get(c.key) ?? "", price: num(cell.price), cost: num(cell.cost) });
-    }
-  }
   const unit = <T extends string>(x: T | ""): T | null => (x === "" ? null : x);
   return {
     name: v.name,
@@ -214,8 +219,10 @@ function toInput(v: Values): ProfileInput {
     sizeName: v.sizeName,
     sizes: v.sizes.map((s) => ({ value: s.value, price: num(s.price), cost: num(s.cost) })),
     colorName: v.colorName,
-    colors: v.colors.map((c) => ({ value: c.value, shade: c.shade })),
-    cells,
+    colors: buildColorsInput(v.colors),
+    cells: buildCellsInput(v.sizes, v.colors, v.cells),
+    priceVaryOn: v.priceVaryOn,
+    sizeGroups: buildSizeGroupsInput(v.sizes, v.groups),
     taxonomyId: v.taxonomyId,
     shippingProfileId: v.shippingProfileId.trim() || null,
     returnPolicyId: v.returnPolicyId.trim() || null,
@@ -324,6 +331,25 @@ export function ProfileForm({
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
+  const patchSizePrice = useCallback(
+    (key: string, patch: { price?: string; cost?: string }) =>
+      setValues((prev) => ({ ...prev, sizes: prev.sizes.map((s) => (s.key === key ? { ...s, ...patch } : s)) })),
+    [],
+  );
+  const patchColorPrice = useCallback(
+    (key: string, patch: { price?: string; cost?: string }) =>
+      setValues((prev) => ({ ...prev, colors: prev.colors.map((c) => (c.key === key ? { ...c, ...patch } : c)) })),
+    [],
+  );
+  const patchGroups = useCallback(
+    (fn: (prev: GroupPriceMap) => GroupPriceMap) => setValues((prev) => ({ ...prev, groups: fn(prev.groups) })),
+    [],
+  );
+  const patchCells = useCallback(
+    (fn: (prev: CellMap) => CellMap) => setValues((prev) => ({ ...prev, cells: fn(prev.cells) })),
+    [],
+  );
+
   const errors = useMemo<Record<string, string>>(() => {
     if (!showErrors) return {};
     const parsed = profileInputSchema.safeParse(toInput(values));
@@ -407,7 +433,7 @@ export function ProfileForm({
         continue;
       }
       existing.add(v.toLowerCase());
-      added.push({ key: nextKey(), value: v, shade });
+      added.push({ key: nextKey(), value: v, shade, price: "", cost: "" });
     }
     setQuickError(problem);
     if (added.length === 0) return;
@@ -436,17 +462,17 @@ export function ProfileForm({
   // --- Etsy'ye hazirlik (canli)
   const readiness = useMemo(() => {
     const baseP = centsOf(values.price);
-    const prices: number[] = [];
     const sizes = values.sizes.filter((s) => s.value.trim());
     const colors = values.colors.filter((c) => c.value.trim());
-    const rows = sizes.length > 0 ? sizes : [null];
-    const cols = colors.length > 0 ? colors : [null];
-    for (const s of rows) {
-      for (const c of cols) {
-        const cell = s && c ? values.cells[cellId(s.key, c.key)] : undefined;
-        prices.push(centsOf(cell?.price ?? "") ?? (s ? centsOf(s.price) : null) ?? baseP ?? 0);
-      }
-    }
+    const prices = effectivePricesCents({
+      mode: values.priceVaryOn,
+      basePrice: values.price,
+      baseCost: values.baseCost,
+      sizes: values.sizes,
+      colors: values.colors,
+      groups: values.groups,
+      cells: values.cells,
+    });
     const missing =
       attrState.status === "ok"
         ? attrState.properties
@@ -649,11 +675,7 @@ export function ProfileForm({
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="price">Baz fiyat (USD, {PRICE_MIN_USD.toFixed(2)} – {PRICE_MAX_USD.toLocaleString("en-US")})</Label>
-            <MoneyInput id="price" value={values.price} onChange={(v) => set("price", v)} invalid={Boolean(errors.price)} />
-            <FieldError message={errors.price} />
-          </div>
+          {/* Fiyat yalnizca "Fiyat" bolumunde (PriceVarySection) duzenlenir. */}
           <div className="space-y-1.5">
             <Label htmlFor="quantity">Adet ({QUANTITY_MIN}–{QUANTITY_MAX})</Label>
             <Input
@@ -689,7 +711,7 @@ export function ProfileForm({
       <Section
         id="bedenler"
         title="Bedenler"
-        description="İlanda beden varyasyonu olarak görünür (Etsy en fazla 2 varyasyon özelliğine izin verir: Beden ve Renk). Fiyat ve maliyet boşsa baz değerler kullanılır."
+        description="İlanda beden varyasyonu olarak görünür (Etsy en fazla 2 varyasyon özelliğine izin verir: Beden ve Renk). Beden fiyatı ve maliyeti aşağıdaki 'Fiyat ve Maliyet' bölümünden ayarlanır. Modelleri 'Short Sleeve / S' biçiminde yazarsanız 'Short Sleeve' model grubu olur."
       >
         <div className="space-y-1.5 md:max-w-xs">
           <div className="flex items-center justify-between">
@@ -733,26 +755,17 @@ export function ProfileForm({
 
         {values.sizes.length > 0 && (
           <div className="space-y-2">
-            <div className="hidden grid-cols-[1fr_8rem_8rem_6.5rem] gap-2 px-1 text-xs text-muted-foreground sm:grid">
-              <span>Değer</span>
-              <span>Fiyat $ (boş: baz)</span>
-              <span>Maliyet $ (boş: baz)</span>
-              <span />
-            </div>
             {values.sizes.map((s, i) => (
               <div key={s.key} className="space-y-1">
-              <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_8rem_8rem_6.5rem]">
+              <div className="grid grid-cols-[1fr_auto] items-center gap-2">
                 <Input
                   aria-label="Beden değeri"
-                  className="col-span-2 sm:col-span-1"
                   value={s.value}
                   maxLength={VARIATION_VALUE_MAX}
                   aria-invalid={errors[`sizes.${i}.value`] ? true : undefined}
                   onChange={(e) => updateSize(s.key, { value: e.target.value })}
                 />
-                <MoneyInput label="Beden fiyatı" value={s.price} onChange={(v) => updateSize(s.key, { price: v })} placeholder="baz" invalid={Boolean(errors[`sizes.${i}.price`])} />
-                <MoneyInput label="Beden maliyeti" value={s.cost} onChange={(v) => updateSize(s.key, { cost: v })} placeholder="baz" invalid={Boolean(errors[`sizes.${i}.cost`])} />
-                <div className="col-span-2 flex justify-end sm:col-span-1">
+                <div className="flex justify-end">
                   <MoveButtons index={i} count={values.sizes.length} onMove={(a, b) => set("sizes", moveItem(values.sizes, a, b))} />
                   <Button type="button" variant="ghost" size="icon-sm" aria-label="Bedeni kaldır" onClick={() => removeSize(s.key)}>
                     <Trash2 />
@@ -893,36 +906,31 @@ export function ProfileForm({
 
       <Section
         id="fiyat"
-        title="Fiyat ve Maliyet (Beden × Renk)"
-        description="Her beden × renk kombinasyonu için satış fiyatı ve üretim maliyeti. Hücre boşsa beden değeri, o da boşsa baz değer kullanılır. Etsy ücretleri düşüldükten sonra net kâr ve marj gösterilir."
+        title="Fiyat ve Maliyet"
+        description="Fiyatın neye göre değişeceğini seçin; maliyet aynı kipi izler. Kombinasyonları açıp kapatabilirsiniz. Etsy ücretleri düşüldükten sonra net kâr ve marj gösterilir."
       >
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="baseCost">Baz üretim maliyeti ($)</Label>
-            <MoneyInput id="baseCost" value={values.baseCost} onChange={(v) => set("baseCost", v)} invalid={Boolean(errors.baseCost)} />
-            <p className="text-xs text-muted-foreground">Kendi maliyeti olmayan bedenler/hücreler için.</p>
-            <FieldError message={errors.baseCost} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="buyerShipping">Alıcının ödediği kargo ($)</Label>
-            <MoneyInput id="buyerShipping" value={values.buyerShipping} onChange={(v) => set("buyerShipping", v)} invalid={Boolean(errors.buyerShipping)} />
-            <p className="text-xs text-muted-foreground">Yalnızca ücret/kâr hesabında kullanılır.</p>
-            <FieldError message={errors.buyerShipping} />
-          </div>
-        </div>
-        <MatrixEditor
+        <PriceVarySection
+          mode={values.priceVaryOn}
+          onMode={(m) => set("priceVaryOn", m)}
+          sizeName={values.sizeName}
+          colorName={values.colorName}
           sizes={values.sizes}
           colors={values.colors}
+          groups={values.groups}
           cells={values.cells}
-          onCells={(next) => set("cells", next)}
           basePrice={values.price}
           baseCost={values.baseCost}
           buyerShipping={values.buyerShipping}
+          onBasePrice={(v) => set("price", v)}
+          onBaseCost={(v) => set("baseCost", v)}
+          onBuyerShipping={(v) => set("buyerShipping", v)}
           feeConfig={feeConfig}
-          sizeName={values.sizeName}
-          colorName={values.colorName}
+          errors={{ price: errors.price, baseCost: errors.baseCost, buyerShipping: errors.buyerShipping, cells: errors.cells }}
+          onSizePatch={patchSizePrice}
+          onColorPatch={patchColorPrice}
+          onGroups={patchGroups}
+          onCells={patchCells}
         />
-        <FieldError message={errors.cells} />
       </Section>
 
       <Section
