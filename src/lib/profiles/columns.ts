@@ -23,7 +23,7 @@ export type ProfileColumn = {
 
 export const PROFILE_COLUMNS = [
   { key: "name", required: true, width: 28, description: "Profilin benzersiz adı. Aynı adla bir profil varsa güncellenir, yoksa yenisi oluşturulur.", example: "Comfort Colors Tişört" },
-  { key: "description", required: true, width: 50, description: "Ürün açıklaması (İngilizce). {design} yazan yer SKU koduyla değişir. En fazla 13000 karakter.", example: "Soft garment-dyed tee featuring the {design} design." },
+  { key: "description", required: true, width: 50, description: "Ürün açıklaması (İngilizce). Şablon kodları kullanılabilir ({sku}, {title}, {section}, {designs}, {colors}, {sizes}, {price}, {min_price}); Etsy'ye gönderilirken ilanın verisiyle değişir. En fazla 13000 karakter.", example: "Soft garment-dyed tee featuring the {sku} design." },
   { key: "price", required: true, width: 10, numeric: true, description: "Baz satış fiyatı (dolar, 0.20 - 50,000). Bedenin kendi fiyatı yoksa bu kullanılır.", example: "24.99" },
   { key: "quantity", required: false, width: 10, numeric: true, description: "Stok adedi (1-999). Boşsa 999.", example: "999" },
   { key: "size_name", required: false, width: 14, description: "Beden varyasyonunun adı. Boşsa Size.", example: "Size" },

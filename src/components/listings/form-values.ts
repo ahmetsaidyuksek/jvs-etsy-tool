@@ -18,6 +18,7 @@ import {
   type WhoMade,
 } from "@/lib/listing-types";
 
+import { validateTitleTemplate } from "@/lib/templates/listing-template";
 import {
   deriveAxes,
   initialPricing,
@@ -218,7 +219,7 @@ export function buildListingInput(v: ListingFormValues): ListingInput {
 export function validateForm(v: ListingFormValues): { input: ListingInput | null; errors: FormErrors; messages: string[] } {
   const errors: FormErrors = {};
 
-  const titleError = validateTitle(v.title);
+  const titleError = validateTitleTemplate(v.title) ?? validateTitle(v.title);
   if (titleError) errors.title = titleError;
   const price = parseNumber(v.price);
   if (price === undefined) errors.price = "Fiyat gerekli";

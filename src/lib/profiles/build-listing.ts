@@ -73,7 +73,7 @@ export function buildProfilePricing(profile: PricingProfile, inkTone: InkTone | 
 export function buildListingInputFromProfile(
   profile: ProfileDTO,
   opts: {
-    /** SKU kodu: ilan basligi ve {design} yer tutucusu */
+    /** SKU kodu: ilan basligi (sablon kodlari {sku} vb. Etsy'ye gonderirken cozulur) */
     skuCode: string;
     inkTone: InkTone | string;
     /** SKU'daki tasarim sayisi; > 1 ise kisisellestirmeye tasarim listesi eklenir */
@@ -92,7 +92,7 @@ export function buildListingInputFromProfile(
 
   return {
     title: truncateAtWord(skuCode, 140),
-    description: profile.description.replace(/{design}/gi, () => skuCode),
+    description: profile.description,
     price: pricing.priceCents / 100,
     quantity: profile.quantity,
     tags: profile.tags,

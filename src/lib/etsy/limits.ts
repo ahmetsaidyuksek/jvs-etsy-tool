@@ -4,6 +4,8 @@
 
 // --- Baslik ---------------------------------------------------------------------
 export const TITLE_MAX = 140;
+/** Aciklama en fazla karakter (uygulama siniri) */
+export const DESCRIPTION_MAX = 13_000;
 /** Etsy: harf, rakam, noktalama, matematik simgesi, bosluk ve ™©®; emoji yok. */
 export const TITLE_ALLOWED_RE = /^[\p{L}\p{Nd}\p{P}\p{Sm}\p{Zs}™©®]+$/u;
 /** Bu karakterlerin her biri baslikta en fazla bir kez gecebilir. */
@@ -89,6 +91,15 @@ export function validateTitle(raw: string): string | null {
   for (const ch of TITLE_ONCE_CHARS) {
     if (t.split(ch).length - 1 > 1) return `Başlıkta "${ch}" karakteri en fazla bir kez kullanılabilir`;
   }
+  return null;
+}
+
+/** Aciklama (sablon cozulmus hali): bos olamaz, en fazla DESCRIPTION_MAX karakter. */
+export function validateDescription(raw: string): string | null {
+  const t = raw.trim();
+  if (!t) return "Açıklama boş olamaz";
+  const n = charCount(t);
+  if (n > DESCRIPTION_MAX) return `Açıklama en fazla ${DESCRIPTION_MAX} karakter olabilir (şu an ${n})`;
   return null;
 }
 

@@ -4,6 +4,7 @@ import {
   QUESTIONS_MAX,
   validateAltText,
   validateAttributeValue,
+  validateDescription,
   validateMaterials,
   validatePriceCents,
   validateProductCount,
@@ -23,6 +24,7 @@ import {
   type PersonalizationQuestion,
 } from "@/lib/personalization";
 import type { ListingDefaults } from "@/lib/settings";
+import { resolveListingTexts, unknownCodeWarning, type TemplateExtra } from "@/lib/templates/listing-template";
 import { CUSTOM_PROPERTY_IDS, buildInventory, minOfferingPrice } from "./inventory";
 import { SyncError } from "./errors";
 
@@ -36,6 +38,8 @@ export type PayloadContext = {
   defaults: ListingDefaults;
   /** Etsy bolum kimligi (varsa) */
   etsySectionId?: number | string;
+  /** Sablon kodlari icin SKU/bolum bilgisi ({sku}, {section}, {designs}); verilmezse l.sku kullanilir */
+  template?: TemplateExtra;
 };
 
 export type ResolvedListing = {
@@ -44,6 +48,11 @@ export type ResolvedListing = {
   update: UpdateListingInput;
   inventory: UpdateInventoryInput | null;
   errors: string[];
+  /** Engellemeyen uyarilar (ornegin bilinmeyen sablon kodu) */
+  warnings: string[];
+  /** Sablon kodlari cozulmus, Etsy'ye gidecek baslik ve aciklama */
+  title: string;
+  description: string;
 };
 
 /** Ilanin Etsy'ye gidecek tum yuklerini ve engelleyici hatalari hesaplar. */
@@ -55,8 +64,15 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
   };
 
   if (l.origin === "imported") errors.push("Bu ilan mağazadan içe aktarıldı; Etsy'ye gönderilemez.");
-  add(validateTitle(l.title));
+  const warnings: string[] = [];
+  // Sablon kodlari canli cozulur: Etsy'ye giden metin ve sinirlar COZULMUS metin uzerinden dogrulanir.
+  const texts = resolveListingTexts(l, { ...ctx.template, skuCode: ctx.template?.skuCode ?? l.sku });
+  add(texts.titleError);
+  add(validateTitle(texts.title));
   if (!l.description.trim()) errors.push("Açıklama boş olamaz.");
+  else add(validateDescription(texts.description));
+  for (const c of texts.unknown) warnings.push(unknownCodeWarning(c));
+  for (const c of texts.empty) warnings.push(`${c} kodu boş çözüldü (ilgili veri yok).`);
   add(validatePriceCents(l.price));
   add(validateQuantity(l.quantity));
   if (l.sku) add(validateSku(l.sku));
@@ -122,8 +138,8 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
     const shopSection = toEtsyId(ctx.etsySectionId == null ? null : String(ctx.etsySectionId));
     create = {
       quantity: l.quantity,
-      title: l.title,
-      description: l.description,
+      title: texts.title,
+      description: texts.description,
       price: inventory ? minOfferingPrice(inventory) : fromCents(l.price),
       who_made: l.whoMade ?? d.whoMade,
       when_made: l.whenMade ?? d.whenMade,
@@ -156,7 +172,7 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
     if (l.isTaxable != null) create.is_taxable = l.isTaxable;
   }
 
-  return { readinessStateId: readiness ?? null, create, update: create ? toUpdateInput(create) : {}, inventory, errors };
+  return { readinessStateId: readiness ?? null, create, update: create ? toUpdateInput(create) : {}, inventory, errors, warnings, title: texts.title, description: texts.description };
 }
 
 /**

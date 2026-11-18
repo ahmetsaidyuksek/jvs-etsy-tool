@@ -1,5 +1,5 @@
 // Profil fiyat formu durumu: saf yardimcilar (React yok). Form metinleri (dolar string) <-> ProfileInput / matris hesabi.
-import type { PriceVaryOn } from "@/lib/listing-types";
+import type { PriceMatrixEntry, PriceVaryOn } from "@/lib/listing-types";
 import { effectiveCell, enabledCount, resolvePriceVaryOn } from "@/lib/profiles/matrix";
 import {
   listSizeGroups,
@@ -9,6 +9,7 @@ import {
   type ProfileInput,
   type Shade,
 } from "@/lib/profiles/types";
+import type { TemplateListingData } from "@/lib/templates/listing-template";
 import { centsOf, dollars, num } from "./money";
 
 export type PricingSizeRow = { key: string; value: string; price: string; cost: string };
@@ -204,6 +205,29 @@ export function effectivePricesCents(state: PricingState): number[] {
     }
   }
   return out;
+}
+
+/** Sablon onizlemesi icin: profilin beden/renk/hucre ayarlarindan ilan benzeri veri (kapali hucreler matriste enabled:false). */
+export function templatePreviewData(state: PricingState, sizeName: string, colorName: string, title: string): TemplateListingData {
+  const profile = toMatrixProfile(state);
+  const variations = [
+    ...profile.sizes.map((s) => ({ propertyName: sizeName, value: s.value, isEnabled: true })),
+    ...profile.colors.map((c) => ({ propertyName: colorName, value: c.value, isEnabled: true })),
+  ];
+  const priceMatrix: PriceMatrixEntry[] = [];
+  const sizes = profile.sizes.length > 0 ? profile.sizes.map((s) => s.value) : [""];
+  const colors = profile.colors.length > 0 ? profile.colors.map((c) => c.value) : [""];
+  for (const s of sizes) {
+    for (const c of colors) {
+      const cell = effectiveCell(profile, s, c);
+      const keys = [s, c].filter((k) => k !== "");
+      if (keys.length === 0) continue;
+      priceMatrix.push({ keys, priceCents: cell.priceCents, ...(cell.enabled ? {} : { enabled: false as const }) });
+    }
+  }
+  // Taslak ilanin taban fiyati = en dusuk etkin kombinasyon fiyati (build-listing ile ayni)
+  const on = priceMatrix.filter((e) => e.enabled !== false).map((e) => e.priceCents);
+  return { title, price: on.length > 0 ? Math.min(...on) : profile.price, variations, priceMatrix };
 }
 
 export type ValuePair = { priceCents: number; costCents: number | null };

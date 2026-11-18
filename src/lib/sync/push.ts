@@ -224,6 +224,11 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   const row: NonNullable<typeof rowMaybe> = rowMaybe;
   const defaults = await getListingDefaults();
   const sectionRow = listing.sectionId ? await prisma.section.findUnique({ where: { id: listing.sectionId } }) : null;
+  // Sablon kodlari ({sku}, {section}, {designs}) gonderim anindaki guncel SKU/bolum verisiyle cozulur
+  const skuRow = listing.skuId
+    ? await prisma.sku.findUnique({ where: { id: listing.skuId }, select: { code: true, _count: { select: { designs: true } } } })
+    : null;
+  const template = { skuCode: skuRow?.code ?? listing.sku, sectionName: sectionRow?.name ?? null, designCount: skuRow?._count.designs ?? null };
 
   const steps: PlanStep[] = STEP_IDS.map((id) => ({ id, title: STEP_TITLES[id], requests: [], alternatives: [], notes: [] }));
   const stepOf = (id: StepId) => steps.find((s) => s.id === id)!;
@@ -257,6 +262,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   const baseResolved = resolveListing(listing, {
     defaults,
     etsySectionId: sectionRow?.etsySectionId ?? undefined,
+    template,
   });
   if (listing.origin === "imported") {
     if (!dry) throw new SyncError(IMPORTED_LISTING_MESSAGE);
@@ -265,6 +271,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     return plan;
   }
   if (listing.state !== "draft") plan.warnings.push(`Yerel durum "${listing.state}": uygulama ilanı yayınlamaz; Etsy'de taslak kalır (yayınlamayı Etsy panelinden yapın).`);
+  plan.warnings.push(...baseResolved.warnings);
   if (listing.images.length === 0) plan.warnings.push("İlanda görsel yok; taslak olarak gider ama yayınlamak için en az 1 görsel gerekir.");
   if (row.etsyListingId && listing.styles.length) plan.warnings.push("Stiller Etsy'de yalnızca ilan oluşturulurken gönderilebilir; güncellemede gönderilmez.");
   if (listing.videoDriveFileId) plan.warnings.push("Video süresi (5–15 sn) uygulamada doğrulanamaz; Etsy yüklemede doğrular.");
@@ -345,6 +352,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     warnings: [],
   };
   const logStep = (id: StepId) => log.steps.find((s) => s.id === id)!;
+  log.warnings.push(...baseResolved.warnings);
   async function saveLog() {
     if (dry) return;
     await prisma.listing.update({ where: { id: localId }, data: { pushLog: JSON.stringify(log) } });
@@ -419,7 +427,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
       etsySectionId = created;
       if (!dry) await recordEtsySectionCreated(sectionRow.id, created);
     });
-    resolved = withSection(resolveListing(listing, { defaults, etsySectionId: undefined }));
+    resolved = withSection(resolveListing(listing, { defaults, etsySectionId: undefined, template }));
 
     // 2) Ilan (olustur ya da guncelle)
     await runStep("listing", async () => {

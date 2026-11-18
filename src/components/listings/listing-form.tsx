@@ -40,15 +40,20 @@ import {
   MATERIAL_MAX,
   SKU_MAX,
   TITLE_MAX,
+  validateDescription,
   validateMaterial,
+  validateTitle,
   validateTag,
 } from "@/lib/etsy/limits";
 import { updateListingAction } from "@/app/(dashboard)/listings/actions";
+import { TemplateCodeChips, TemplatePreview } from "@/components/templates/template-help";
+import { resolveListingTexts, unknownCodeWarning, type TemplateExtra } from "@/lib/templates/listing-template";
 import { ImagesEditor } from "./images-editor";
 import { TagInput } from "./tag-input";
 import { VariationsEditor } from "./variations-editor";
 import { ListingPricingBlock } from "./listing-pricing-block";
 import { deriveAxes, syncPricingOnVariationChange } from "./listing-pricing-state";
+import { matrixForSave } from "./listing-pricing-state";
 import { axisVariationsOf, basePriceCentsOf, validateForm, type DefaultHints, type FormErrors, type ListingFormValues } from "./form-values";
 
 export type FormOptions = {
@@ -69,6 +74,8 @@ export type ListingFormProps = {
   readOnly?: boolean;
   /** Ilan bir profile bagli ve fiyat grubu henuz kilitli degil: fiyat duzenlemesi ilani profilden koparir (bilgi notu) */
   willDetachFromProfile?: boolean;
+  /** Sablon kodlari icin SKU kodu, bolum adi ve SKU'daki tasarim sayisi */
+  templateInfo?: TemplateExtra;
 };
 
 const NONE = "__none__";
@@ -145,7 +152,7 @@ function Section({
   );
 }
 
-export function ListingForm({ listingId, initial, options, hints, readOnly = false, willDetachFromProfile = false }: ListingFormProps) {
+export function ListingForm({ listingId, initial, options, hints, readOnly = false, willDetachFromProfile = false, templateInfo }: ListingFormProps) {
   const router = useRouter();
   const [values, setValues] = useState<ListingFormValues>(initial);
   const [summary, setSummary] = useState<string[]>([]);
@@ -170,6 +177,38 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
   const axisRows = useMemo(() => axisVariationsOf(values.variations), [values.variations]);
   const pricingActive = useMemo(() => deriveAxes(axisRows) !== null, [axisRows]);
   const basePriceCents = basePriceCentsOf(values);
+
+  // Etsy'ye gidecek hali: sablon kodlari formdaki guncel degerlerle cozulur (sunucudaki gonderim ayni kurali kullanir)
+  const texts = useMemo(() => {
+    const axes = deriveAxes(axisRows);
+    const base = basePriceCents ?? 0;
+    const r = resolveListingTexts(
+      {
+        title: values.title.trim(),
+        description: values.description.trim(),
+        price: base,
+        variations: axisRows.map((v) => ({ ...v, propertyName: v.propertyName.trim(), value: v.value.trim() })),
+        priceMatrix: axes ? matrixForSave(axes, values.pricing, base || 2000) : [],
+      },
+      { skuCode: values.sku.trim() || null, ...templateInfo },
+    );
+    const errs: string[] = [];
+    if (r.titleError) errs.push(r.titleError);
+    else if (values.title.trim()) {
+      const e = validateTitle(r.title);
+      if (e) errs.push(`Gidecek başlık: ${e}`);
+    }
+    if (values.description.trim()) {
+      const e = validateDescription(r.description);
+      if (e) errs.push(`Gidecek açıklama: ${e}`);
+    }
+    return {
+      ...r,
+      errors: errs,
+      warnings: [...r.unknown.map(unknownCodeWarning), ...r.empty.map((c) => `${c} kodu boş çözüldü (ilgili veri yok).`)],
+      hasCodes: /\{[A-Za-z_]+\}/.test(values.title + values.description),
+    };
+  }, [axisRows, basePriceCents, values.title, values.description, values.pricing, values.sku, templateInfo]);
 
   const taxonomyMatches = useMemo(() => {
     const q = taxQuery.trim().toLocaleLowerCase("tr");
@@ -260,6 +299,7 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
             placeholder="Örn. Retro Sunset Graphic Tee"
           />
           <FieldError message={errors.title} />
+          <TemplateCodeChips targetId="title" value={values.title} onChange={(v) => set("title", v)} exclude={["title"]} />
         </div>
 
         <div className="space-y-1.5">
@@ -278,7 +318,15 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
             placeholder="Ürünü, malzemeyi ve baskı süreçlerini anlatın."
           />
           <FieldError message={errors.description} />
+          <TemplateCodeChips targetId="description" value={values.description} onChange={(v) => set("description", v)} />
         </div>
+
+        {texts.hasCodes && (
+          <div className="space-y-2" data-testid="listing-template-preview">
+            <TemplatePreview label="Etsy'ye gidecek başlık" text={texts.title} />
+            <TemplatePreview label="Etsy'ye gidecek açıklama" text={texts.description} errors={texts.errors} warnings={texts.warnings} />
+          </div>
+        )}
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">

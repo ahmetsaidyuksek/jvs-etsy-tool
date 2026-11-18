@@ -1,0 +1,186 @@
+// Ilan sablon kodlari ({title}, {sku}, {colors} ...). Saf ve istemci-guvenli (I/O yok).
+// Sablon metni profilde/ilanda OLDUGU GIBI saklanir; kodlar Etsy'ye gonderilirken (canli) cozulur.
+import { priceMatrixKey, type PriceMatrixEntry } from "@/lib/listing-types";
+import { identifyAxes, type InventoryOpts } from "@/lib/sync/inventory";
+
+export type TemplateCode = "title" | "sku" | "design" | "section" | "designs" | "colors" | "sizes" | "price" | "min_price";
+
+export const TEMPLATE_CODES: { code: TemplateCode; description: string; example: string }[] = [
+  { code: "title", description: "İlanın güncel başlığı (başlıkta kullanılamaz)", example: "Retro Sunset Graphic Tee" },
+  { code: "sku", description: "SKU kodu", example: "CHR-0005" },
+  { code: "design", description: "{sku} ile aynı (eski kod)", example: "CHR-0005" },
+  { code: "section", description: "Bölüm adı", example: "Halloween" },
+  { code: "designs", description: "SKU'daki tasarım sayısı", example: "3" },
+  { code: "colors", description: "Açık renkler (virgülle ayrılmış)", example: "Black, White, Navy" },
+  { code: "sizes", description: "Açık bedenler (virgülle ayrılmış)", example: "S, M, L, XL" },
+  { code: "price", description: "İlanın taban fiyatı", example: "$29.98" },
+  { code: "min_price", description: "Açık kombinasyonlar arasındaki en düşük fiyat", example: "$29.98" },
+];
+
+const KNOWN = new Set<string>(TEMPLATE_CODES.map((c) => c.code));
+const CODE_RE = /\{([A-Za-z_]+)\}/g;
+
+/** Metindeki kodlar (kucuk harfe cevrilmis, tekrarsiz, gorunme sirasiyla; bilinmeyenler dahil). */
+export function extractCodes(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(CODE_RE)) {
+    const c = m[1].toLowerCase();
+    if (!out.includes(c)) out.push(c);
+  }
+  return out;
+}
+
+export type TemplateContext = {
+  title: string;
+  sku: string;
+  section: string;
+  designs: number | null;
+  colors: string[];
+  sizes: string[];
+  /** Sent */
+  priceCents: number | null;
+  /** Sent */
+  minPriceCents: number | null;
+};
+
+export const formatUsdCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+export type TemplateResult = {
+  text: string;
+  /** Taninmayan kodlar, "{foo}" bicimi (kucuk harf, tekrarsiz) */
+  unknown: string[];
+  /** Taninan ama bos cozulen kodlar ("{section}" gibi) */
+  empty: string[];
+};
+
+function valueOf(code: TemplateCode, ctx: TemplateContext): string {
+  switch (code) {
+    case "title":
+      return ctx.title;
+    case "sku":
+    case "design":
+      return ctx.sku;
+    case "section":
+      return ctx.section;
+    case "designs":
+      return ctx.designs == null ? "" : String(ctx.designs);
+    case "colors":
+      return ctx.colors.join(", ");
+    case "sizes":
+      return ctx.sizes.join(", ");
+    case "price":
+      return ctx.priceCents == null ? "" : formatUsdCents(ctx.priceCents);
+    case "min_price":
+      return ctx.minPriceCents == null ? "" : formatUsdCents(ctx.minPriceCents);
+  }
+}
+
+/** Kodlari baglamla cozer; bilinmeyen kodlar metinde aynen kalir ve `unknown`a yazilir. */
+export function resolveTemplate(text: string, ctx: TemplateContext): TemplateResult {
+  const unknown: string[] = [];
+  const empty: string[] = [];
+  const out = text.replace(CODE_RE, (whole, raw: string) => {
+    const code = raw.toLowerCase();
+    if (!KNOWN.has(code)) {
+      if (!unknown.includes(`{${code}}`)) unknown.push(`{${code}}`);
+      return whole;
+    }
+    const v = valueOf(code as TemplateCode, ctx);
+    if (v === "" && !empty.includes(`{${code}}`)) empty.push(`{${code}}`);
+    return v;
+  });
+  return { text: out, unknown, empty };
+}
+
+/** Basliga ozgu kural: {title} baslikta kullanilamaz (kendine gonderme). Hata yoksa null. */
+export function validateTitleTemplate(title: string): string | null {
+  return extractCodes(title).includes("title") ? "Başlıkta {title} kullanılamaz" : null;
+}
+
+export const unknownCodeWarning = (code: string) => `Bilinmeyen kod: ${code}`;
+
+type VariationLike = { propertyName: string; value: string; isEnabled?: boolean; price?: number | null };
+
+export type TemplateListingData = {
+  title: string;
+  /** Sent */
+  price: number;
+  variations: readonly VariationLike[];
+  priceMatrix: readonly PriceMatrixEntry[];
+};
+
+export type TemplateExtra = {
+  skuCode?: string | null;
+  sectionName?: string | null;
+  designCount?: number | null;
+};
+
+/**
+ * Ilan verisinden (sent) baglam uretir. Beden/renk ekseni push envanteriyle ayni kuralla belirlenir (identifyAxes).
+ * Etkin kombinasyon: fiyat matrisinde enabled !== false VE kombinasyondaki her degerin isEnabled'i acik.
+ * Kombinasyon fiyati: matris > varyasyon degeri fiyati > ilan fiyati.
+ */
+export function buildTemplateContext(l: TemplateListingData, extra: TemplateExtra = {}, opts: InventoryOpts = {}): TemplateContext {
+  const groups = new Map<string, VariationLike[]>();
+  for (const v of l.variations) groups.set(v.propertyName, [...(groups.get(v.propertyName) ?? []), v]);
+  const props = [...groups.entries()].map(([name, values]) => ({ name, values }));
+  const matrix = new Map(l.priceMatrix.map((m) => [priceMatrixKey(m.keys), m]));
+
+  let combos: VariationLike[][] = [[]];
+  for (const p of props) combos = combos.flatMap((c) => p.values.map((v) => [...c, v]));
+
+  const enabled: { combo: VariationLike[]; cents: number }[] = [];
+  for (const combo of combos) {
+    const entry = matrix.get(priceMatrixKey(combo.map((v) => v.value)));
+    const on = entry?.enabled !== false && combo.every((v) => v.isEnabled !== false);
+    if (!on) continue;
+    const cents = entry?.priceCents ?? combo.map((v) => v.price).find((p): p is number => p != null) ?? l.price;
+    enabled.push({ combo, cents });
+  }
+
+  const axes = identifyAxes(props, opts);
+  const valuesOf = (idx: number | undefined): string[] => {
+    if (idx === undefined) return [];
+    const out: string[] = [];
+    for (const v of props[idx].values) {
+      if (out.includes(v.value)) continue;
+      if (enabled.some((e) => e.combo[idx]?.value === v.value)) out.push(v.value);
+    }
+    return out;
+  };
+
+  const minPriceCents = props.length === 0 ? l.price : enabled.length > 0 ? Math.min(...enabled.map((e) => e.cents)) : null;
+  return {
+    title: l.title,
+    sku: (extra.skuCode ?? "").trim(),
+    section: (extra.sectionName ?? "").trim(),
+    designs: extra.designCount ?? null,
+    colors: valuesOf(axes.color),
+    sizes: valuesOf(axes.size),
+    priceCents: l.price,
+    minPriceCents,
+  };
+}
+
+/**
+ * Ilanin Etsy'ye gidecek baslik/aciklamasi (canli onizleme ve gonderim ayni fonksiyonu kullanir).
+ * Basliktaki {title} cozulmez (hata olarak ayri bildirilir); baslik icin bos deger kullanilir.
+ */
+export function resolveListingTexts(
+  l: TemplateListingData & { description: string },
+  extra: TemplateExtra = {},
+  opts: InventoryOpts = {},
+): { title: string; description: string; unknown: string[]; empty: string[]; titleError: string | null } {
+  const ctx = buildTemplateContext(l, extra, opts);
+  const titleError = validateTitleTemplate(l.title);
+  const t = resolveTemplate(l.title, { ...ctx, title: "" });
+  // {title} aciklamada COZULMUS basligi verir (baslikta sablon kodu varsa o da cozulmus olur)
+  const d = resolveTemplate(l.description, { ...ctx, title: t.text });
+  return {
+    title: t.text,
+    description: d.text,
+    unknown: [...new Set([...t.unknown, ...d.unknown])],
+    empty: [...new Set([...t.empty.filter((c) => c !== "{title}"), ...d.empty])],
+    titleError,
+  };
+}

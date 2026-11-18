@@ -200,6 +200,9 @@ async function mkListing(
     state?: string;
     attributes?: unknown[];
     tags?: string[];
+    title?: string;
+    description?: string;
+    skuId?: string | null;
   } = {},
 ) {
   const n = ++seq;
@@ -215,8 +218,9 @@ async function mkListing(
   }
   const row = await prisma.listing.create({
     data: {
-      title: `Test Listing ${n}`,
-      description: "Açıklama",
+      title: over.title ?? `Test Listing ${n}`,
+      description: over.description ?? "Açıklama",
+      skuId: over.skuId ?? null,
       price: 2499,
       quantity: 5,
       sku: `SKU-${n}`,
@@ -515,6 +519,64 @@ describe("gönderim hattı", () => {
     const f = newFake();
     f.failures.push({ match: (r) => r.method === "POST" && r.path === "/shops/9/listings", status: 400, body: { error: "Invalid title", errors: { title: ["too long"] } }, times: 1 });
     await assert.rejects(push.runPush(id, depsOf(f)), /İlan oluşturma\/güncelleme: Etsy isteği reddetti \(400\): Invalid title \| title: too long/);
+  });
+});
+
+let tplSeq = 0;
+describe("şablon kodları (canlı çözümleme)", () => {
+  async function mkSku(code: string, designs: number) {
+    const sec = await prisma.section.create({ data: { name: `Sec ${code}`, code: code.slice(0, 3), origin: "imported", etsySectionId: String(900 + ++tplSeq) } });
+    const sku = await prisma.sku.create({
+      data: { sectionId: sec.id, number: 1, code, displayName: code, designs: { create: Array.from({ length: designs }, (_, i) => ({ number: i + 1 })) } },
+    });
+    return { sec, sku };
+  }
+  const createBody = (plan: Awaited<ReturnType<typeof push.buildPushPlan>>) => {
+    const r = plan.steps.flatMap((s) => s.requests).find((x) => !x.read && x.method === "POST" && x.path.endsWith("/listings"));
+    return (r!.body as { fields: Record<string, string> }).fields;
+  };
+
+  test("deneme ve gerçek gönderim açıklamayı çözülmüş gönderir; ilanda şablon kalır", async () => {
+    const { sec, sku } = await mkSku("TPL-0001", 3);
+    const tpl = "{title} / {sku} / {design} / {section} / {designs} designs / {colors} / {sizes} / {price} / {min_price}";
+    const id = await mkListing({ variations: true, sectionId: sec.id, skuId: sku.id, description: tpl, title: "Cool Tee {sku}" });
+    const f = newFake();
+    const plan = await push.buildPushPlan(id, depsOf(f));
+    assert.equal(plan.ok, true, plan.errors.join("; "));
+    const expected = "Cool Tee TPL-0001 / TPL-0001 / TPL-0001 / Sec TPL-0001 / 3 designs / Black, White / S, M / $24.99 / $20.00";
+    assert.equal(createBody(plan).description, expected);
+    assert.equal(createBody(plan).title, "Cool Tee TPL-0001");
+    await push.runPush(id, depsOf(f));
+    const created = f.writes().find((w) => w.method === "POST" && w.path.endsWith("/listings"))!;
+    assert.equal(created.form!.description, expected);
+    const row = await prisma.listing.findUnique({ where: { id } });
+    assert.equal(row!.description, tpl);
+    assert.equal(row!.title, "Cool Tee {sku}");
+  });
+
+  test("bilinmeyen kod uyarı verir, metinde aynen kalır", async () => {
+    const id = await mkListing({ description: "Hello {foo} world" });
+    const plan = await push.buildPushPlan(id, depsOf(newFake()));
+    assert.equal(plan.ok, true, plan.errors.join("; "));
+    assert.ok(plan.warnings.some((w) => w.includes("Bilinmeyen kod: {foo}")));
+    assert.equal(createBody(plan).description, "Hello {foo} world");
+  });
+
+  test("başlıkta {title} engellenir; çözülmüş başlık 140 karakteri aşarsa engellenir", async () => {
+    const a = await push.buildPushPlan(await mkListing({ title: "Hi {title}" }), depsOf(newFake()));
+    assert.equal(a.ok, false);
+    assert.ok(a.errors.some((e) => e.includes("Başlıkta {title} kullanılamaz")));
+    const { sec, sku } = await mkSku("LONGSKU-0001", 1);
+    const long = "x".repeat(135);
+    const b = await push.buildPushPlan(await mkListing({ title: `${long}{sku}`, sectionId: sec.id, skuId: sku.id }), depsOf(newFake()));
+    assert.equal(b.ok, false);
+    assert.ok(b.errors.some((e) => e.includes("140")), b.errors.join("; "));
+  });
+
+  test("çözülmüş açıklama 13000 karakteri aşarsa engellenir", async () => {
+    const plan = await push.buildPushPlan(await mkListing({ description: `${"a".repeat(12_995)}{sku}` }), depsOf(newFake()));
+    assert.equal(plan.ok, false);
+    assert.ok(plan.errors.some((e) => e.includes("13000")), plan.errors.join("; "));
   });
 });
 

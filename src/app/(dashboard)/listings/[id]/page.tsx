@@ -79,10 +79,12 @@ function SyncInfo({ listing }: { listing: ListingDTO }) {
 }
 
 async function EditListingContent({ listing }: { listing: ListingDTO }) {
-  const [defaults, options, profile] = await Promise.all([
+  const [defaults, options, profile, skuRow, sectionRow] = await Promise.all([
     getListingDefaults(),
     loadEtsyOptions(),
     listing.profileId ? prisma.listingProfile.findUnique({ where: { id: listing.profileId }, select: { name: true } }) : null,
+    listing.skuId ? prisma.sku.findUnique({ where: { id: listing.skuId }, select: { code: true, _count: { select: { designs: true } } } }) : null,
+    listing.sectionId ? prisma.section.findUnique({ where: { id: listing.sectionId }, select: { name: true } }) : null,
   ]);
   return (
     <div className="space-y-6">
@@ -97,6 +99,7 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
         initial={formValuesFromListing(listing)}
         options={options}
         hints={buildDefaultHints(defaults, options)}
+        templateInfo={{ skuCode: skuRow?.code ?? listing.sku, sectionName: sectionRow?.name ?? null, designCount: skuRow?._count.designs ?? null }}
       />
     </div>
   );

@@ -78,6 +78,7 @@ import {
   cellsFromDTO,
   effectivePricesCents,
   groupsFromDTO,
+  templatePreviewData,
   initialPriceMode,
   type CellMap,
   type GroupPriceMap,
@@ -85,6 +86,9 @@ import {
 import { PersonalizationEditor, type PersonalizationState } from "./personalization-editor";
 import { MediaSection } from "./media-section";
 import { ReadinessCard } from "./readiness-card";
+import { TemplateCodeChips, TemplatePreview } from "@/components/templates/template-help";
+import { buildTemplateContext, resolveTemplate, unknownCodeWarning } from "@/lib/templates/listing-template";
+import { validateDescription } from "@/lib/etsy/limits";
 import { EMPTY_MEDIA_STATE, type ProfileMediaState } from "@/lib/profile-media/types";
 
 export type ProfileFormOptions = {
@@ -459,6 +463,20 @@ export function ProfileForm({
     );
   }
 
+  // --- Aciklama sablonu onizlemesi: ornek degerlerle (baslik/SKU/bolum/tasarim sayisi) ve profilin etkin kombinasyonlariyla
+  const descriptionPreview = useMemo(() => {
+    const data = templatePreviewData(
+      { mode: values.priceVaryOn, basePrice: values.price, baseCost: values.baseCost, sizes: values.sizes, colors: values.colors, groups: values.groups, cells: values.cells },
+      values.sizeName,
+      values.colorName,
+      "Sample Title",
+    );
+    const ctx = buildTemplateContext(data, { skuCode: "ABC-0001", sectionName: "Halloween", designCount: 3 }, { sizePropertyName: values.sizeName, colorPropertyName: values.colorName });
+    const r = resolveTemplate(values.description, ctx);
+    const limit = values.description.trim() ? validateDescription(r.text) : null;
+    return { text: r.text, errors: limit ? [limit] : [], warnings: r.unknown.map(unknownCodeWarning) };
+  }, [values]);
+
   // --- Etsy'ye hazirlik (canli)
   const readiness = useMemo(() => {
     const baseP = centsOf(values.price);
@@ -669,9 +687,19 @@ export function ProfileForm({
             placeholder="Ürün açıklaması (İngilizce)"
           />
           <p className="text-xs text-muted-foreground">
-            <code>{"{design}"}</code> yer tutucusu SKU koduyla değişir.
+            Şablon kodları Etsy&apos;ye gönderilirken ilanın o anki verisiyle değişir (ilanda kod olarak kalır). Eklemek için tıklayın:
           </p>
+          <TemplateCodeChips targetId="description" value={values.description} onChange={(v) => set("description", v)} />
           <FieldError message={errors.description} />
+          {values.description.trim() && (
+            <TemplatePreview
+              label="Önizleme (örnek değerlerle: başlık “Sample Title”, SKU ABC-0001, bölüm Halloween, 3 tasarım)"
+              text={descriptionPreview.text}
+              errors={descriptionPreview.errors}
+              warnings={descriptionPreview.warnings}
+              testId="description-preview"
+            />
+          )}
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
