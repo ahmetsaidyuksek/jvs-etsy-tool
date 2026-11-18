@@ -4,8 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { FolderOpen, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getDriveReadTokenAction } from "@/app/(dashboard)/drive-actions";
-import { getPickerConfig, mapPickerResponse, PICKER_NOT_CONFIGURED_HINT, type PickedItem } from "@/lib/drive/picker";
+import { getPickerSessionAction } from "@/app/(dashboard)/drive-actions";
+import { mapPickerResponse, type PickedItem } from "@/lib/drive/picker";
 
 export type { PickedItem } from "@/lib/drive/picker";
 
@@ -26,13 +26,8 @@ export type DrivePickerProps = {
   className?: string;
 };
 
-// NEXT_PUBLIC_* değerleri derleme sırasında gömülür; erişim birebir bu biçimde olmalı.
-const CONFIG = getPickerConfig({
-  apiKey: process.env.NEXT_PUBLIC_GOOGLE_PICKER_API_KEY,
-  projectNumber: process.env.NEXT_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER,
-});
-
-export const isPickerConfigured = CONFIG !== null;
+// Picker API anahtarı istemci paketine gömülmez: yalnızca sunucu ortam değişkenidir ve
+// oturum açmış kullanıcıya, seçici açılırken getPickerSessionAction ile verilir.
 
 let loader: Promise<void> | null = null;
 
@@ -70,14 +65,14 @@ export function DrivePicker({
   const [busy, setBusy] = useState(false);
 
   async function open() {
-    if (!CONFIG) return;
     setBusy(true);
     try {
-      const [, tokenRes] = await Promise.all([loadPicker(), getDriveReadTokenAction()]);
-      if (!tokenRes.ok) {
-        toast.error(tokenRes.error);
+      const [, session] = await Promise.all([loadPicker(), getPickerSessionAction()]);
+      if (!session.ok) {
+        toast.error(session.error);
         return;
       }
+      const { token, apiKey, projectNumber } = session.data;
       const view = new google.picker.DocsView(google.picker.ViewId.DOCS).setIncludeFolders(true);
       if (mode === "folder") {
         view.setSelectFolderEnabled(true).setMimeTypes("application/vnd.google-apps.folder");
@@ -87,9 +82,9 @@ export function DrivePicker({
         if (parentFolderId) view.setParent(parentFolderId);
       }
       const builder = new google.picker.PickerBuilder()
-        .setAppId(CONFIG.projectNumber)
-        .setDeveloperKey(CONFIG.apiKey)
-        .setOAuthToken(tokenRes.data.token)
+        .setAppId(projectNumber)
+        .setDeveloperKey(apiKey)
+        .setOAuthToken(token)
         .setLocale("tr")
         .setTitle(title ?? (mode === "folder" ? "Klasör seçin" : "Dosya seçin"))
         .addView(view)
@@ -116,8 +111,7 @@ export function DrivePicker({
       variant={variant}
       className={className}
       onClick={open}
-      disabled={disabled || busy || !CONFIG}
-      title={CONFIG ? undefined : PICKER_NOT_CONFIGURED_HINT}
+      disabled={disabled || busy}
     >
       {busy ? <Loader2 className="animate-spin" /> : <FolderOpen />}
       {label ?? (mode === "folder" ? "Klasör seç" : "Drive'dan seç")}

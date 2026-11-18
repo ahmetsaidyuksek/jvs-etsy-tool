@@ -9,6 +9,7 @@ import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
 import { DriveCard } from "./drive-card";
+import { isPickerConfiguredOnServer } from "@/lib/drive/picker-config";
 
 import { FeeCard } from "./fee-card";
 import { ImportCard } from "./import-card";
@@ -105,6 +106,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
         rootId={drive?.rootFolderId ?? null}
         rootName={drive?.rootFolderName ?? null}
         redirectOrigin={googleRedirectOrigin()}
+        pickerConfigured={isPickerConfiguredOnServer()}
         flash={{ connected: gconnected, error: gerror }}
       />
       <FeeCard initial={feeConfig} />

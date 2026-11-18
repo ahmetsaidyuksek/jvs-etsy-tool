@@ -235,14 +235,16 @@ Uygulama yalnızca `drive.file` kapsamını kullandığı için, kendi oluşturm
 1. OAuth istemcisiyle aynı Google Cloud projesinde **Google Picker API**'yi etkinleştirin.
 2. **Credentials → API key** oluşturun; *HTTP referrers* kısıtına üretim alan adınızı (`https://jvs-etsy-tool.vercel.app/*`) ve `http://localhost:3000/*` adresini, *API restrictions* kısmına yalnızca **Google Picker API**'yi ekleyin.
 3. Cloud console ana sayfasındaki **Project number** değerini alın.
-4. Ortam değişkenleri (tarayıcıya gömülür, derleme sırasında okunur; Vercel'de Production + Preview + Development ve ardından yeniden dağıtım):
+4. Ortam değişkenleri (yalnızca sunucuda okunur; `NEXT_PUBLIC_` öneki **kullanmayın**, yoksa anahtar sitenin herkese açık JavaScript dosyalarına gömülür). Vercel'de Production + Preview + Development için ekleyip yeniden dağıtın:
 
    ```env
-   NEXT_PUBLIC_GOOGLE_PICKER_API_KEY=AIza...
-   NEXT_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER=123456789012
+   GOOGLE_PICKER_API_KEY=AIza...
+   GOOGLE_CLOUD_PROJECT_NUMBER=123456789012
    ```
 
-Bu değişkenler yoksa seçici düğmeleri devre dışı kalır.
+Anahtar sitenin JavaScript dosyalarına gömülmez. Yalnızca giriş yapmış kullanıcıya, seçici açılırken sunucu eylemiyle (`getPickerSessionAction`) verilir. Picker tarayıcıda çalıştığı için anahtar o anda tarayıcıya ulaşır; bu Google'ın tasarımıdır. Bu yüzden 2. adımdaki HTTP referrer ve "yalnızca Picker API" kısıtlarını mutlaka uygulayın.
+
+Bu değişkenler yoksa Ayarlar'daki **Ana klasörü seç** düğmesi kapalı olur; diğer **Drive'dan ekle** düğmeleri ise basınca kurulum uyarısı gösterir.
 
 ### Vercel
 

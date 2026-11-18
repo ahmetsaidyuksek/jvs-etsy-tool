@@ -10,7 +10,7 @@ export type PickedItem = {
 
 export type PickerConfig = { apiKey: string; projectNumber: string };
 
-/** Ortam degiskenlerinden Picker ayari; biri eksikse null. (NEXT_PUBLIC_* degerleri derleme sirasinda gomulur.) */
+/** Ortam degiskenlerinden Picker ayari; biri eksikse null. Yalnizca sunucuda okunur (bkz. picker-config.ts). */
 export function getPickerConfig(env: {
   apiKey?: string | undefined;
   projectNumber?: string | undefined;

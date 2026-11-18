@@ -18,12 +18,12 @@ Canlı site: `https://jvs-etsy-tool.vercel.app`. Giriş tek şifrelidir (`APP_PA
 
 ### Google Picker anahtarları (Vercel)
 
-"Ana klasörü seç" ve "Drive'dan ekle" düğmeleri için Vercel → Project → Settings → Environment Variables bölümüne şu iki değişkeni ekle ve **yeniden deploy et**:
+"Ana klasörü seç" ve "Drive'dan ekle" düğmeleri için Vercel → Project → Settings → Environment Variables bölümüne şu iki değişkeni ekle ve **yeniden deploy et**. Adlarında `NEXT_PUBLIC_` öneki **olmamalı**; önek olursa anahtar sitenin herkese açık dosyalarına gömülür:
 
-- `NEXT_PUBLIC_GOOGLE_PICKER_API_KEY`
-- `NEXT_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER`
+- `GOOGLE_PICKER_API_KEY`
+- `GOOGLE_CLOUD_PROJECT_NUMBER`
 
-Anahtarın nasıl oluşturulacağı README'de ("Google Picker") ve Ayarlar → Drive kartında yazıyor. Bu değişkenler yoksa düğmeler kapalı görünür.
+Anahtarın nasıl oluşturulacağı README'de ("Google Picker") ve Ayarlar → Drive kartında yazıyor. Bu değişkenler yoksa **Ana klasörü seç** kapalı görünür; **Drive'dan ekle** düğmeleri ise basınca uyarı verir.
 
 ---
 
@@ -156,4 +156,4 @@ Her senkron önce plan gösterir. Emin olmadığın maddeleri işaretleme; hiçb
 - **"Bu profilde yüklenmiş boş mockup yok":** önce profilin Medya bölümünden boş mockup yükle.
 - **İlan profil değişikliğini almıyor:** ilan elle düzenlendiği için profilden kopmuştur. İlan sayfasında **Profile geri bağla**'ya bas.
 - **İçe aktarılan ilan düzenlenemiyor:** bu kasıtlı. Mağazadan gelen ilanlar salt okunurdur.
-- **Picker düğmeleri gri:** Vercel'e Picker değişkenleri eklenmemiş ya da eklendikten sonra yeniden deploy edilmemiş.
+- **"Google Picker ayarlı değil" uyarısı / Ana klasörü seç gri:** Vercel'e `GOOGLE_PICKER_API_KEY` ve `GOOGLE_CLOUD_PROJECT_NUMBER` eklenmemiş ya da eklendikten sonra yeniden deploy edilmemiş.

@@ -9,7 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DrivePicker, isPickerConfigured, type PickedItem } from "@/components/drive/drive-picker";
+import { DrivePicker, type PickedItem } from "@/components/drive/drive-picker";
 import {
   checkDriveRootFolderAction,
   disconnectDriveAction,
@@ -37,10 +37,12 @@ type Props = {
   rootName: string | null;
   /** GOOGLE_REDIRECT_URI origin (kurulum adimlarinda gosterilir) */
   redirectOrigin?: string | null;
+  /** GOOGLE_PICKER_API_KEY + GOOGLE_CLOUD_PROJECT_NUMBER sunucuda tanımlı mı */
+  pickerConfigured: boolean;
   flash: { connected: boolean; error: string | null };
 };
 
-export function DriveCard({ configured, connected, email, rootId, rootName, redirectOrigin, flash }: Props) {
+export function DriveCard({ configured, connected, email, rootId, rootName, redirectOrigin, pickerConfigured, flash }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const shown = useRef(false);
@@ -170,12 +172,12 @@ export function DriveCard({ configured, connected, email, rootId, rootName, redi
               <Button variant="outline" onClick={test} disabled={pending}>
                 <PlugZap /> Bağlantıyı test et
               </Button>
-              <DrivePicker mode="folder" title="Ana klasörü seçin" label="Ana klasörü seç" disabled={pending} onPicked={onPicked} />
+              <DrivePicker mode="folder" title="Ana klasörü seçin" label="Ana klasörü seç" disabled={pending || !pickerConfigured} onPicked={onPicked} />
               <Button variant="outline" onClick={disconnect} disabled={pending}>
                 <Link2Off /> Bağlantıyı kes
               </Button>
             </div>
-            {!isPickerConfigured && <PickerSetup origin={redirectOrigin ?? null} />}
+            {!pickerConfigured && <PickerSetup origin={redirectOrigin ?? null} />}
             <p className="text-xs text-muted-foreground">
               Bağlantıyı kesmek Drive&apos;daki dosya ve klasörleri silmez; yalnızca uygulamanın erişimini kaldırır.
             </p>
@@ -233,8 +235,9 @@ function PickerSetup({ origin }: { origin: string | null }) {
           Cloud console ana sayfasındaki <span className="text-foreground">Project number</span> değerini kopyalayın.
         </li>
         <li>
-          Vercel&apos;de (Production + Preview + Development) <code>NEXT_PUBLIC_GOOGLE_PICKER_API_KEY</code> ve{" "}
-          <code>NEXT_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER</code> değişkenlerini ekleyip yeniden dağıtın. Yerelde <code>.env</code> dosyasına
+          Vercel&apos;de (Production + Preview + Development) <code>GOOGLE_PICKER_API_KEY</code> ve{" "}
+          <code>GOOGLE_CLOUD_PROJECT_NUMBER</code> değişkenlerini (<em>NEXT_PUBLIC_ öneki olmadan</em>) ekleyip yeniden dağıtın. Anahtar
+          sitenin JavaScript dosyalarına gömülmez; yalnızca giriş yapmış kullanıcıya, seçici açılırken verilir. Yerelde <code>.env</code> dosyasına
           yazıp uygulamayı yeniden başlatın.
         </li>
       </ol>
