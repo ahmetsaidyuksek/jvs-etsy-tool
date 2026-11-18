@@ -7,6 +7,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  DROPDOWN_OPTIONS_MAX,
+  validateDropdownLabel,
+  validateInstructions,
+  validateQuestionText,
+  validateTextCharLimit,
+} from "@/lib/etsy/limits";
+import {
   DROPDOWN_LABEL_MAX,
   INSTRUCTIONS_MAX,
   MAX_EXTRA_QUESTIONS,
@@ -51,6 +58,9 @@ export function PersonalizationEditor({
   const setQuestion = (key: string, patch: Partial<QuestionRow>) =>
     set({ questions: value.questions.map((q) => (q.key === key ? { ...q, ...patch } : q)) });
   const hasUpload = value.questions.some((q) => isUpload(q.type));
+  const mainInstructionsError = value.enabled ? validateInstructions(value.instructions) : null;
+  const charLimitNum = num(value.charLimit);
+  const charLimitError = value.enabled ? validateTextCharLimit(charLimitNum == null || Number.isNaN(charLimitNum) ? null : charLimitNum) : null;
 
   function changeType(q: QuestionRow, type: PersonalizationQuestionType) {
     // Tip degisince tipe ozgu alanlar sifirlanir; soru metni ve zorunluluk korunur.
@@ -105,7 +115,7 @@ export function PersonalizationEditor({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label htmlFor="persInstructions">Alıcı yönergesi</Label>
-                <span className="text-xs tabular-nums text-muted-foreground">
+                <span className={`text-xs tabular-nums ${value.instructions.length > INSTRUCTIONS_MAX ? "text-destructive" : "text-muted-foreground"}`}>
                   {value.instructions.length}/{INSTRUCTIONS_MAX}
                 </span>
               </div>
@@ -115,8 +125,11 @@ export function PersonalizationEditor({
                 maxLength={INSTRUCTIONS_MAX}
                 placeholder="Örn. Please enter the name exactly as it should be printed."
                 value={value.instructions}
+                aria-invalid={mainInstructionsError ? true : undefined}
                 onChange={(e) => set({ instructions: e.target.value })}
               />
+              <FieldError message={mainInstructionsError ?? undefined} />
+              <p className="text-xs text-muted-foreground">Bir harf veya rakamla başlamalı; en fazla bir kelime 3+ büyük harfle başlayabilir.</p>
             </div>
             <div className="space-y-1.5 md:max-w-xs">
               <Label htmlFor="persCharLimit">Karakter sınırı (1–{TEXT_CHAR_LIMIT_MAX})</Label>
@@ -124,8 +137,10 @@ export function PersonalizationEditor({
                 id="persCharLimit"
                 inputMode="numeric"
                 value={value.charLimit}
+                aria-invalid={charLimitError ? true : undefined}
                 onChange={(e) => set({ charLimit: e.target.value })}
               />
+              <FieldError message={charLimitError ?? undefined} />
             </div>
           </div>
 
@@ -148,7 +163,24 @@ export function PersonalizationEditor({
               </Button>
             </div>
 
-            {value.questions.map((q, i) => (
+            {value.questions.map((q, i) => {
+              const textError = validateQuestionText(q.text);
+              const insError = q.type !== "dropdown" ? validateInstructions(q.instructions) : null;
+              const maxCharsError = q.type === "text_input" ? validateTextCharLimit(q.maxChars) : null;
+              const optionErrors = q.options.map((o) => (o.trim() ? (q.type === "dropdown" ? validateDropdownLabel(o) : null) : "Seçenek boş olamaz"));
+              const optionsError =
+                q.type === "dropdown"
+                  ? q.options.length > DROPDOWN_OPTIONS_MAX
+                    ? `Açılır listede en fazla ${DROPDOWN_OPTIONS_MAX} seçenek olabilir (şu an ${q.options.length})`
+                    : q.options.length < 1
+                      ? "Açılır listede en az 1 seçenek olmalı"
+                      : new Set(q.options.map((o) => o.trim().toLowerCase())).size !== q.options.length
+                        ? "Seçenekler benzersiz olmalı"
+                        : null
+                  : q.type === "labeled_upload" && new Set(q.options.map((o) => o.trim().toLowerCase())).size !== q.options.length
+                    ? "Etiketler benzersiz olmalı"
+                    : null;
+              return (
               <div key={q.key} className="space-y-3 rounded-xl border p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium">Soru {i + 1}</p>
@@ -179,14 +211,21 @@ export function PersonalizationEditor({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor={`q-${q.key}-text`}>Soru metni (en fazla {QUESTION_TEXT_MAX})</Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor={`q-${q.key}-text`}>Soru metni</Label>
+                      <span className={`text-xs tabular-nums ${q.text.length > QUESTION_TEXT_MAX ? "text-destructive" : "text-muted-foreground"}`}>
+                        {q.text.length}/{QUESTION_TEXT_MAX}
+                      </span>
+                    </div>
                     <Input
                       id={`q-${q.key}-text`}
                       maxLength={QUESTION_TEXT_MAX}
                       value={q.text}
                       placeholder="Örn. Font"
+                      aria-invalid={textError ? true : undefined}
                       onChange={(e) => setQuestion(q.key, { text: e.target.value })}
                     />
+                    <FieldError message={textError ?? undefined} />
                   </div>
                 </div>
 
@@ -197,13 +236,20 @@ export function PersonalizationEditor({
 
                 {q.type !== "dropdown" && (
                   <div className="space-y-1.5">
-                    <Label htmlFor={`q-${q.key}-ins`}>Yönerge (isteğe bağlı, en fazla {INSTRUCTIONS_MAX})</Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor={`q-${q.key}-ins`}>Yönerge (isteğe bağlı)</Label>
+                      <span className={`text-xs tabular-nums ${q.instructions.length > INSTRUCTIONS_MAX ? "text-destructive" : "text-muted-foreground"}`}>
+                        {q.instructions.length}/{INSTRUCTIONS_MAX}
+                      </span>
+                    </div>
                     <Input
                       id={`q-${q.key}-ins`}
                       maxLength={INSTRUCTIONS_MAX}
                       value={q.instructions}
+                      aria-invalid={insError ? true : undefined}
                       onChange={(e) => setQuestion(q.key, { instructions: e.target.value })}
                     />
+                    <FieldError message={insError ?? undefined} />
                   </div>
                 )}
 
@@ -214,11 +260,13 @@ export function PersonalizationEditor({
                       id={`q-${q.key}-max`}
                       inputMode="numeric"
                       value={q.maxChars == null ? "" : String(q.maxChars)}
+                      aria-invalid={maxCharsError ? true : undefined}
                       onChange={(e) => {
                         const n = num(e.target.value);
                         setQuestion(q.key, { maxChars: n == null || Number.isNaN(n) ? null : Math.trunc(n) });
                       }}
                     />
+                    <FieldError message={maxCharsError ?? undefined} />
                   </div>
                 )}
 
@@ -250,14 +298,18 @@ export function PersonalizationEditor({
                           aria-label={`Seçenek ${oi + 1}`}
                           maxLength={q.type === "dropdown" ? DROPDOWN_LABEL_MAX : UPLOAD_LABEL_MAX}
                           value={o}
+                          aria-invalid={optionErrors[oi] ? true : undefined}
                           onChange={(e) => setOption(q, oi, e.target.value)}
                         />
+                        <span className="w-12 shrink-0 self-center text-right text-xs tabular-nums text-muted-foreground">
+                          {o.length}/{q.type === "dropdown" ? DROPDOWN_LABEL_MAX : UPLOAD_LABEL_MAX}
+                        </span>
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
                           aria-label="Seçeneği kaldır"
-                          disabled={q.options.length <= 2}
+                          disabled={q.type === "dropdown" ? q.options.length <= 1 : q.options.length <= 2}
                           onClick={() => removeOption(q, oi)}
                         >
                           <X />
@@ -268,15 +320,22 @@ export function PersonalizationEditor({
                       type="button"
                       variant="outline"
                       size="sm"
-                      disabled={q.type === "labeled_upload" && q.options.length >= MAX_UPLOAD_FILES}
+                      disabled={q.type === "labeled_upload" ? q.options.length >= MAX_UPLOAD_FILES : q.options.length >= DROPDOWN_OPTIONS_MAX}
                       onClick={() => addOption(q)}
                     >
                       <Plus /> Seçenek ekle
                     </Button>
+                    {q.type === "dropdown" && (
+                      <span className="ml-2 text-xs tabular-nums text-muted-foreground">
+                        {q.options.length}/{DROPDOWN_OPTIONS_MAX}
+                      </span>
+                    )}
+                    <FieldError message={optionErrors.find((x) => x != null) ?? optionsError ?? undefined} />
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
             <p className="text-xs text-muted-foreground">
               Etsy API tipleri: metin kutusu, açılır liste, dosya yükleme ve etiketli dosya yükleme. Etsy ilanda en fazla
               bir yükleme sorusuna izin verir. Not: Etsy dokümanı çoklu soru/yeni tiplerin hesaplara kademeli açıldığını

@@ -34,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SECTION_NAME_MAX, formatSkuCode, suggestSectionCode } from "@/lib/sections/code";
+import { validateSectionTitle } from "@/lib/etsy/limits";
 import type { SectionListItem } from "@/lib/sections/types";
 
 type Props = {
@@ -266,15 +267,22 @@ function CreateDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="section-name">Bölüm adı</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="section-name">Bölüm adı</Label>
+              <span className={`text-xs tabular-nums ${name.length > SECTION_NAME_MAX ? "text-destructive" : "text-muted-foreground"}`}>
+                {name.length}/{SECTION_NAME_MAX}
+              </span>
+            </div>
             <Input
               id="section-name"
               value={name}
               maxLength={SECTION_NAME_MAX}
               autoFocus
+              aria-invalid={name && validateSectionTitle(name) ? true : undefined}
               onChange={(e) => setName(e.target.value)}
               placeholder="Halloween"
             />
+            {name && validateSectionTitle(name) && <p className="text-xs text-destructive">{validateSectionTitle(name)}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="section-code">Kod</Label>
@@ -296,7 +304,7 @@ function CreateDialog({
           </div>
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>İptal</DialogClose>
-            <Button type="submit" disabled={pending || !name.trim() || effectiveCode.length < 2}>
+            <Button type="submit" disabled={pending || validateSectionTitle(name) != null || effectiveCode.length < 2}>
               {pending ? "Oluşturuluyor..." : "Oluştur"}
             </Button>
           </DialogFooter>
@@ -343,8 +351,20 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
         <DialogDescription>Ad değişince Drive klasörü de yeniden adlandırılır.</DialogDescription>
       </DialogHeader>
       <div className="space-y-2">
-        <Label htmlFor="edit-name">Bölüm adı</Label>
-        <Input id="edit-name" value={name} maxLength={SECTION_NAME_MAX} onChange={(e) => setName(e.target.value)} />
+        <div className="flex items-center justify-between">
+          <Label htmlFor="edit-name">Bölüm adı</Label>
+          <span className={`text-xs tabular-nums ${name.length > SECTION_NAME_MAX ? "text-destructive" : "text-muted-foreground"}`}>
+            {name.length}/{SECTION_NAME_MAX}
+          </span>
+        </div>
+        <Input
+          id="edit-name"
+          value={name}
+          maxLength={SECTION_NAME_MAX}
+          aria-invalid={validateSectionTitle(name) ? true : undefined}
+          onChange={(e) => setName(e.target.value)}
+        />
+        {validateSectionTitle(name) && <p className="text-xs text-destructive">{validateSectionTitle(name)}</p>}
       </div>
       <div className="space-y-2">
         <Label htmlFor="edit-code">Kod</Label>
@@ -362,7 +382,7 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
       </div>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>İptal</DialogClose>
-        <Button type="submit" disabled={pending || !name.trim()}>
+        <Button type="submit" disabled={pending || validateSectionTitle(name) != null}>
           {pending ? "Kaydediliyor..." : "Kaydet"}
         </Button>
       </DialogFooter>

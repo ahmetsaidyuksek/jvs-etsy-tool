@@ -1,5 +1,6 @@
 // Tasarim yukleme: istemci ve sunucu ortak tipleri ve dogrulama semalari.
 import { z } from "zod";
+import { MAX_DESIGNS_PER_SKU } from "@/lib/etsy/limits";
 import { INK_TONES } from "@/lib/profiles/types";
 import { FILE_ROLE_LABELS } from "@/lib/sections/types";
 
@@ -8,7 +9,8 @@ export const UPLOAD_EXTENSIONS = ["png", "jpg", "jpeg", "webp"] as const;
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 export const MAX_FILES_PER_BATCH = 300;
 export const MAX_SKUS_PER_CALL = 25;
-export const MAX_DESIGNS_PER_SKU = 50;
+/** Etsy "Design" acilir listesi en fazla 30 secenek tasir (tek kaynak: etsy/limits.ts). */
+export { MAX_DESIGNS_PER_SKU };
 /** Tek sunucu çağrısında hazırlanabilecek toplam dosya sayısı (oturum açma süresi için) */
 export const MAX_FILES_PER_CALL = 160;
 

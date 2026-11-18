@@ -15,7 +15,6 @@ const EXT_MIME: Record<string, string> = {
   webp: "image/webp",
   mp4: "video/mp4",
   mov: "video/quicktime",
-  webm: "video/webm",
 };
 
 /** Tarayici `type` vermezse uzantidan tahmin eder. */
@@ -30,7 +29,7 @@ export function checkFile(file: File, kind: "image" | "video"): string | null {
   const mime = guessMime(file);
   const allowed: readonly string[] = kind === "video" ? VIDEO_MIME_TYPES : IMAGE_MIME_TYPES;
   if (!allowed.includes(mime)) {
-    return kind === "video" ? `${file.name}: video MP4, MOV veya WebM olmalı.` : `${file.name}: görsel PNG, JPEG veya WebP olmalı.`;
+    return kind === "video" ? `${file.name}: video MP4 veya MOV olmalı.` : `${file.name}: görsel PNG, JPEG veya WebP olmalı.`;
   }
   if (file.size <= 0) return `${file.name}: dosya boş.`;
   if (file.size > MAX_MEDIA_BYTES) return `${file.name}: dosya 100 MB'den büyük.`;
@@ -91,3 +90,31 @@ export function formatBytes(n: number): string {
 }
 
 export const mediaThumbUrl = (id: string, size = 400): string => `/api/drive/thumbnail/media/${encodeURIComponent(id)}?size=${size}`;
+
+/** Etsy'ye yalnizca jpg/png gitsin diye: WebP gorseli tarayicida JPEG'e (kalite 0.92) cevirir. Digerlerini aynen dondurur. */
+export async function convertWebpToJpeg(file: File): Promise<File> {
+  if (guessMime(file) !== "image/webp") return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error(`${file.name}: görsel okunamadı.`));
+      el.src = url;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error(`${file.name}: JPEG'e dönüştürülemedi.`);
+    // JPEG saydamlik tasimaz: beyaz zemin
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    if (!blob) throw new Error(`${file.name}: JPEG'e dönüştürülemedi.`);
+    return new File([blob], file.name.replace(/\.webp$/i, "") + ".jpg", { type: "image/jpeg", lastModified: file.lastModified });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

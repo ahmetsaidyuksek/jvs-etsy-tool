@@ -1,17 +1,15 @@
 // Bolum/SKU DTO ve girdi semalari (istemci ve sunucuda kullanilabilir).
 import { z } from "zod";
-import { SECTION_CODE_RE, SECTION_NAME_MAX } from "./code";
+import { validateSectionTitle } from "@/lib/etsy/limits";
+import { refineWith } from "@/lib/etsy/zod";
+import { SECTION_CODE_RE } from "./code";
 import type { InkTone } from "@/lib/profiles/types";
 
 export const FILE_ROLES = ["front", "back", "sleeve"] as const;
 export type FileRole = (typeof FILE_ROLES)[number];
 export const FILE_ROLE_LABELS: Record<FileRole, string> = { front: "Ön", back: "Arka", sleeve: "Kol" };
 
-export const sectionNameSchema = z
-  .string()
-  .trim()
-  .min(1, "Bölüm adı boş olamaz")
-  .max(SECTION_NAME_MAX, `Bölüm adı en fazla ${SECTION_NAME_MAX} karakter olabilir (Etsy sınırı)`);
+export const sectionNameSchema = z.string().trim().superRefine(refineWith(validateSectionTitle));
 
 export const sectionCodeSchema = z
   .string()

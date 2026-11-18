@@ -31,6 +31,17 @@ import {
   type WhenMade,
   type WhoMade,
 } from "@/lib/listing-types";
+import {
+  PRICE_MAX_USD,
+  PRICE_MIN_USD,
+  QUANTITY_MAX,
+  QUANTITY_MIN,
+  MATERIAL_MAX,
+  SKU_MAX,
+  TITLE_MAX,
+  validateMaterial,
+  validateTag,
+} from "@/lib/etsy/limits";
 import { updateListingAction } from "@/app/(dashboard)/listings/actions";
 import { ImagesEditor } from "./images-editor";
 import { TagInput } from "./tag-input";
@@ -130,10 +141,11 @@ function Section({
 export function ListingForm({ listingId, initial, options, hints }: ListingFormProps) {
   const router = useRouter();
   const [values, setValues] = useState<ListingFormValues>(initial);
-  const [errors, setErrors] = useState<FormErrors>({});
   const [summary, setSummary] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const [taxQuery, setTaxQuery] = useState("");
+  // Canli dogrulama: kayitli veri kurallara uymuyorsa da sayfa acilir ve hata kirmizi gorunur.
+  const errors: FormErrors = useMemo(() => validateForm(values).errors, [values]);
 
   function set<K extends keyof ListingFormValues>(key: K, value: ListingFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -167,7 +179,6 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
 
   function submit(push: boolean) {
     const result = validateForm(values);
-    setErrors(result.errors);
     setSummary(result.messages);
     const input = result.input;
     if (!input) {
@@ -213,12 +224,13 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="title">Başlık</Label>
-            <span className={`text-xs tabular-nums ${titleLen > 140 ? "text-destructive" : "text-muted-foreground"}`}>
-              {titleLen}/140
+            <span className={`text-xs tabular-nums ${titleLen > TITLE_MAX ? "text-destructive" : "text-muted-foreground"}`}>
+              {titleLen}/{TITLE_MAX}
             </span>
           </div>
           <Input
             id="title"
+            maxLength={TITLE_MAX}
             value={values.title}
             aria-invalid={errors.title ? true : undefined}
             onChange={(e) => set("title", e.target.value)}
@@ -247,7 +259,7 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="price">Fiyat (USD)</Label>
+            <Label htmlFor="price">Fiyat (USD, {PRICE_MIN_USD.toFixed(2)} – {PRICE_MAX_USD.toLocaleString("en-US")})</Label>
             <div className="relative">
               <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-sm text-muted-foreground">
                 $
@@ -265,7 +277,7 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
             <FieldError message={errors.price} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="quantity">Adet</Label>
+            <Label htmlFor="quantity">Adet ({QUANTITY_MIN}–{QUANTITY_MAX})</Label>
             <Input
               id="quantity"
               inputMode="numeric"
@@ -276,8 +288,19 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
             <FieldError message={errors.quantity} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="sku">SKU</Label>
-            <Input id="sku" maxLength={32} value={values.sku} onChange={(e) => set("sku", e.target.value)} />
+            <div className="flex items-center justify-between">
+              <Label htmlFor="sku">SKU</Label>
+              <span className={`text-xs tabular-nums ${values.sku.length > SKU_MAX ? "text-destructive" : "text-muted-foreground"}`}>
+                {values.sku.length}/{SKU_MAX}
+              </span>
+            </div>
+            <Input
+              id="sku"
+              maxLength={SKU_MAX}
+              value={values.sku}
+              aria-invalid={errors.sku ? true : undefined}
+              onChange={(e) => set("sku", e.target.value)}
+            />
             <FieldError message={errors.sku} />
           </div>
           <div className="space-y-1.5">
@@ -305,6 +328,7 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
             onChange={(next) => set("tags", next)}
             max={MAX_TAGS}
             noun="etiket"
+            validate={validateTag}
             error={errors.tags}
           />
         </div>
@@ -316,7 +340,9 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
             onChange={(next) => set("materials", next)}
             max={MAX_MATERIALS}
             noun="malzeme"
-            placeholder="Örn. cotton, ceramic"
+            maxLength={MATERIAL_MAX}
+            validate={validateMaterial}
+            placeholder="Örn. cotton, ceramic (yalnızca harf, rakam, boşluk)"
             error={errors.materials}
           />
         </div>
@@ -399,6 +425,7 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
               items={whenMadeItems}
               placeholder="Seçin"
             />
+            <FieldError message={errors.whenMade} />
           </div>
         </div>
 

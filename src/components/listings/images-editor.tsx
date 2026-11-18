@@ -6,9 +6,10 @@ import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ALT_TEXT_MAX, IMAGES_MAX } from "@/lib/etsy/limits";
 import { newKey, type ImageRow } from "./form-values";
 
-export const MAX_IMAGES = 20;
+export const MAX_IMAGES = IMAGES_MAX;
 
 const urlSchema = z.url({ message: "Geçerli bir görsel adresi girin (https://…)" });
 
@@ -109,7 +110,8 @@ export function ImagesEditor({
                 </div>
                 <Input
                   aria-label={`Görsel ${index + 1} alt metni`}
-                  placeholder="Alt metin (isteğe bağlı)"
+                  placeholder={`Alt metin (isteğe bağlı, ${row.altText.length}/${ALT_TEXT_MAX})`}
+                  maxLength={ALT_TEXT_MAX}
                   value={row.altText}
                   onChange={(e) => patch(row.key, e.target.value)}
                 />

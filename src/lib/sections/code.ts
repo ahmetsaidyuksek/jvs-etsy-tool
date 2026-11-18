@@ -2,7 +2,7 @@
 import { asciiFold } from "@/lib/profiles/sku";
 
 /** Etsy magaza bolumu basligi en fazla 24 karakterdir (Etsy arayuzundeki sinir). */
-export const SECTION_NAME_MAX = 24;
+export { SECTION_TITLE_MAX as SECTION_NAME_MAX } from "@/lib/etsy/limits";
 export const SECTION_CODE_MIN = 2;
 export const SECTION_CODE_MAX = 6;
 export const SECTION_CODE_RE = /^[A-Z0-9]{2,6}$/;

@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import type { TaxonomyPropertyOption } from "@/lib/etsy/options";
 import type { ListingAttribute } from "@/lib/listing-types";
+import { validateAttributeValue } from "@/lib/etsy/limits";
 import { NONE, SimpleSelect } from "./form-parts";
 
 export type AttributeLoadState =
@@ -83,6 +84,10 @@ export function AttributesEditor({
         <div className="grid gap-4 md:grid-cols-2">
           {loaded.map((p) => {
             const ids = selectedIds(p.propertyId);
+            // Etsy parantezli kategori degerlerini kabul etmez: secili degilse listelenmez, seciliyse kirmizi uyari verilir.
+            const hidden = p.values.filter((v) => validateAttributeValue(v.name) != null && !ids.includes(v.valueId));
+            const visibleValues = p.values.filter((v) => !hidden.includes(v));
+            const selectedBad = p.values.filter((v) => ids.includes(v.valueId) && validateAttributeValue(v.name) != null);
             return (
               <div key={p.propertyId} className="space-y-1.5 rounded-lg border p-3">
                 <Label>
@@ -93,7 +98,7 @@ export function AttributesEditor({
                   <p className="text-xs text-muted-foreground">Bu özellik için hazır değer listesi yok.</p>
                 ) : p.multivalued ? (
                   <div className="max-h-40 space-y-1 overflow-auto">
-                    {p.values.map((v) => {
+                    {visibleValues.map((v) => {
                       const checked = ids.includes(v.valueId);
                       const atMax = p.maxValues != null && ids.length >= p.maxValues && !checked;
                       return (
@@ -114,8 +119,18 @@ export function AttributesEditor({
                   <SimpleSelect
                     value={ids[0] == null ? NONE : String(ids[0])}
                     onChange={(v) => setValues(p, v === NONE ? [] : [Number(v)])}
-                    items={[{ value: NONE, label: "Seçilmedi" }, ...p.values.map((v) => ({ value: String(v.valueId), label: v.name }))]}
+                    items={[{ value: NONE, label: "Seçilmedi" }, ...visibleValues.map((v) => ({ value: String(v.valueId), label: v.name }))]}
                   />
+                )}
+                {selectedBad.length > 0 && (
+                  <p className="text-xs text-destructive">
+                    {selectedBad.map((v) => validateAttributeValue(v.name)).join(" · ")} Başka bir değer seçin.
+                  </p>
+                )}
+                {hidden.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {hidden.length} değer parantez içerdiği için Etsy tarafından kabul edilmez; listelenmedi.
+                  </p>
                 )}
                 {p.maxValues != null && p.multivalued && (
                   <p className="text-xs text-muted-foreground">En fazla {p.maxValues} değer.</p>

@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PRINT_ROLE_LABELS, type PrintArea } from "@/lib/mockups/geometry";
-import { checkFile, checkVideoDuration, formatBytes, guessMime, mediaThumbUrl, readImageSize, readVideoMeta } from "@/lib/profile-media/client";
+import { checkFile, checkVideoDuration, convertWebpToJpeg, formatBytes, guessMime, mediaThumbUrl, readImageSize, readVideoMeta } from "@/lib/profile-media/client";
 import {
   FIXED_PHOTO_POSITION_LABELS,
   FIXED_PHOTO_POSITIONS,
@@ -117,6 +117,14 @@ export function MediaSection({
     };
     const problem = checkFile(file, kind === "video" ? "video" : "image");
     if (problem) return fail(problem);
+    // Sabit fotograflar: Etsy/Drive'a yalnizca jpg/png gitsin diye WebP tarayicida JPEG'e cevrilir.
+    if (kind === "photo" && guessMime(file) === "image/webp") {
+      try {
+        file = await convertWebpToJpeg(file);
+      } catch (err) {
+        return fail(err instanceof Error ? err.message : "WebP dosyası JPEG'e dönüştürülemedi.");
+      }
+    }
     let meta: { width: number; height: number; durationSec?: number };
     try {
       if (kind === "video") {
@@ -256,7 +264,7 @@ export function MediaSection({
           <div>
             <h3 className="text-sm font-semibold">Sabit fotoğraflar</h3>
             <p className="text-xs text-muted-foreground">
-              Ölçü tablosu, bakım bilgisi gibi her ilanda aynı kalan görseller ({uploadedPhotos}/{MAX_FIXED_PHOTOS}).
+              Ölçü tablosu, bakım bilgisi gibi her ilanda aynı kalan görseller; WebP yüklenirse tarayıcıda JPEG’e çevrilir ({uploadedPhotos}/{MAX_FIXED_PHOTOS}).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -324,13 +332,13 @@ export function MediaSection({
           <div>
             <h3 className="text-sm font-semibold">Video</h3>
             <p className="text-xs text-muted-foreground">
-              Tek video; {VIDEO_MIN_SEC}–{VIDEO_MAX_SEC} saniye, en fazla 100 MB (MP4, MOV, WebM).
+              Tek video; {VIDEO_MIN_SEC}–{VIDEO_MAX_SEC} saniye, en fazla 100 MB (MP4 veya MOV).
             </p>
           </div>
           <input
             ref={videoInput}
             type="file"
-            accept="video/mp4,video/quicktime,video/webm"
+            accept="video/mp4,video/quicktime,.mp4,.mov"
             hidden
             data-testid="video-input"
             onChange={(e) => {

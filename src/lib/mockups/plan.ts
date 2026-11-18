@@ -2,6 +2,7 @@
 // Hangi tasarim hangi bos mockup'a, hangi kutuya hangi dosyayla basilacak; varsayilan secim, 20 gorsel butcesi,
 // dosya adlari ve cikti boyutu burada hesaplanir. Canvas cizimi render.ts'dedir.
 import { MAX_LISTING_IMAGES, sanitizeName } from "../profile-media/types";
+import { MOCKUP_OUTPUT_MAX_SIDE } from "../etsy/limits";
 import type { PrintArea, PrintRole } from "./geometry";
 
 export type Shade = "light" | "dark";
@@ -9,7 +10,7 @@ export type InkTone = "any" | "light" | "dark";
 
 /** Cikti JPEG kalitesi ve uzun kenar ust siniri (piksel). */
 export const JPEG_QUALITY = 0.92;
-export const OUTPUT_MAX_SIDE = 4000;
+export const OUTPUT_MAX_SIDE = MOCKUP_OUTPUT_MAX_SIDE;
 /** Bir SKU x profil icin uretilebilecek en fazla gorsel (tasarim x uyumlu mockup). */
 export const MAX_RENDERS_PER_PAIR = 120;
 

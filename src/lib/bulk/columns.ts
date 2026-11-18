@@ -6,9 +6,19 @@
 //   rowToListingInput(row)   BulkRow            -> ListingInput (dolar)
 import { LISTING_STATE_LABELS, WHO_MADE_LABELS, whenMadeLabel } from "@/lib/etsy/options";
 import {
+  MAX_PRODUCTS,
+  validateMaterials,
+  validatePriceUsd,
+  validateQuantity,
+  validateSku,
+  validateTags,
+  validateTitle,
+  validateVariationOptions,
+  validateVariationValue,
+  VARIATION_OPTIONS_MAX,
+} from "@/lib/etsy/limits";
+import {
   LISTING_STATES,
-  MAX_TAGS,
-  MAX_TAG_LENGTH,
   WHEN_MADE,
   WHO_MADE,
   fromCents,
@@ -376,12 +386,12 @@ export function validateRow(
 ): CellErrors {
   const e: CellErrors = {};
 
-  if (isBlank(row.sku)) e.sku = "SKU gerekli";
-  else if (row.sku.trim().length > 32) e.sku = "SKU en fazla 32 karakter olabilir";
+  const skuError = validateSku(row.sku);
+  if (skuError) e.sku = skuError;
   else if ((skuCounts.get(normSku(row.sku)) ?? 0) > 1) e.sku = "Bu SKU birden fazla satırda var";
 
-  if (isBlank(row.title)) e.title = "Başlık gerekli";
-  else if (row.title.trim().length > 140) e.title = `Başlık en fazla 140 karakter (şu an ${row.title.trim().length})`;
+  const titleError = validateTitle(row.title);
+  if (titleError) e.title = titleError;
 
   if (isBlank(row.description)) e.description = "Açıklama gerekli";
   else if (row.description.trim().length > 13000) e.description = "Açıklama çok uzun (en fazla 13000)";
@@ -389,26 +399,21 @@ export function validateRow(
   if (isBlank(row.price)) e.price = "Fiyat gerekli";
   else {
     const p = parseNumber(row.price);
-    if (p == null) e.price = "Fiyat geçerli bir sayı olmalı";
-    else if (p <= 0) e.price = "Fiyat sıfırdan büyük olmalı";
-    else if (p > 100000) e.price = "Fiyat en fazla 100000 olabilir";
+    const priceError = validatePriceUsd(p, "Fiyat");
+    if (priceError) e.price = priceError;
   }
 
   if (!isBlank(row.quantity)) {
     const q = parseNumber(row.quantity);
-    if (q == null || !Number.isInteger(q)) e.quantity = "Adet tam sayı olmalı";
-    else if (q < 0 || q > 999) e.quantity = "Adet 0 ile 999 arasında olmalı";
+    const qtyError = validateQuantity(q);
+    if (qtyError) e.quantity = qtyError;
   }
 
-  const tags = parseList(row.tags).map((t) => t.toLowerCase());
-  if (tags.length > MAX_TAGS) e.tags = `En fazla ${MAX_TAGS} etiket (şu an ${tags.length})`;
-  else {
-    const long = tags.find((t) => t.length > MAX_TAG_LENGTH);
-    if (long) e.tags = `Etiket en fazla ${MAX_TAG_LENGTH} karakter olabilir: "${long}"`;
-    else if (new Set(tags).size !== tags.length) e.tags = "Etiketler benzersiz olmalı";
-  }
+  const tagsError = validateTags(parseList(row.tags));
+  if (tagsError) e.tags = tagsError;
 
-  if (parseList(row.materials).length > 13) e.materials = "En fazla 13 malzeme eklenebilir";
+  const materialsError = validateMaterials(parseList(row.materials));
+  if (materialsError) e.materials = materialsError;
 
   if (!isBlank(row.taxonomy_id)) {
     const t = parseNumber(row.taxonomy_id);
@@ -433,31 +438,47 @@ export function validateRow(
   const name2 = row.variation_2_name.trim();
   const values2 = parseList(row.variation_2_values);
 
-  if (name1.length > 40) e.variation_1_name = "Varyasyon adı en fazla 40 karakter";
+  if (name1) {
+    const err = validateVariationValue(name1, "Varyasyon adı");
+    if (err) e.variation_1_name = err;
+  }
   if (name1 && values1.length === 0) e.variation_1_values = "Varyasyon değerleri gerekli";
   if (!name1 && values1.length > 0) e.variation_1_name = "Varyasyon adı gerekli";
-  if (values1.some((v) => v.length > 100)) e.variation_1_values = "Değer en fazla 100 karakter";
+  {
+    const err = validateVariationOptions(values1);
+    if (err) e.variation_1_values = err;
+  }
   if (new Set(values1).size !== values1.length) e.variation_1_values = "Varyasyon değerleri benzersiz olmalı";
   if (prices1.length > 0) {
     if (prices1.length !== values1.length) {
       e.variation_1_prices = `Fiyat sayısı (${prices1.length}) değer sayısıyla (${values1.length}) aynı olmalı`;
-    } else if (prices1.some((p) => {
-      const n = parseNumber(p);
-      return n == null || n <= 0 || n > 100000;
-    })) {
-      e.variation_1_prices = "Fiyatlar sıfırdan büyük sayılar olmalı";
+    } else {
+      for (const p of prices1) {
+        const err = validatePriceUsd(parseNumber(p), "Varyasyon fiyatı");
+        if (err) {
+          e.variation_1_prices = err;
+          break;
+        }
+      }
     }
   }
 
-  if (name2.length > 40) e.variation_2_name = "Varyasyon adı en fazla 40 karakter";
+  if (name2) {
+    const err = validateVariationValue(name2, "Varyasyon adı");
+    if (err) e.variation_2_name = err;
+  }
   if (name2 && values2.length === 0) e.variation_2_values = "Varyasyon değerleri gerekli";
   if (!name2 && values2.length > 0) e.variation_2_name = "Varyasyon adı gerekli";
+  {
+    const err = validateVariationOptions(values2);
+    if (err) e.variation_2_values = err;
+  }
   if (new Set(values2).size !== values2.length) e.variation_2_values = "Varyasyon değerleri benzersiz olmalı";
   if (name1 && name2 && name1.toLowerCase() === name2.toLowerCase()) {
     e.variation_2_name = "İki varyasyon adı farklı olmalı";
   }
-  if (values1.length * Math.max(values2.length, 1) > 70) {
-    e.variation_1_values = "Toplam varyasyon sayısı çok fazla (en fazla 70)";
+  if (values1.length > 0 && values1.length * Math.max(values2.length, 1) > MAX_PRODUCTS && !e.variation_1_values) {
+    e.variation_1_values = `Toplam ürün sayısı en fazla ${MAX_PRODUCTS} olabilir (şu an ${values1.length * Math.max(values2.length, 1)}; her varyasyonda en fazla ${VARIATION_OPTIONS_MAX} seçenek)`;
   }
 
   for (const key of IMAGE_KEYS) {

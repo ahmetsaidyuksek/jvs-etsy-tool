@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cellProfit, isOverProductLimit, productCount } from "@/lib/profiles/matrix";
 import type { EtsyFeeConfig } from "@/lib/profiles/fees";
 import { MAX_PRODUCTS } from "@/lib/profiles/types";
+import { validatePriceCents } from "@/lib/etsy/limits";
 import { cn } from "@/lib/utils";
 import { MoneyInput, SimpleSelect, centsOf, marginClass, usd } from "./form-parts";
 
@@ -130,6 +131,11 @@ export function MatrixEditor({
       setMessage("Geçerli bir sayı girin.");
       return;
     }
+    const priceProblem = p ? validatePriceCents(centsOf(p), "Hücre fiyatı") : null;
+    if (priceProblem) {
+      setMessage(priceProblem);
+      return;
+    }
     const n = patchCells((cur) => ({ price: p || cur.price, cost: c || cur.cost }));
     setMessage(`${n} hücre güncellendi.`);
   }
@@ -143,13 +149,13 @@ export function MatrixEditor({
     let skipped = 0;
     const n = patchCells((cur, s, c) => {
       const { priceCents } = compute(s, c);
-      if (priceCents == null || priceCents + d <= 0) {
+      if (priceCents == null || validatePriceCents(priceCents + d) != null) {
         skipped++;
         return null;
       }
       return { ...cur, price: ((priceCents + d) / 100).toFixed(2) };
     });
-    setMessage(`${n} hücre güncellendi${skipped ? `, ${skipped} hücre atlandı (fiyat belirsiz veya sıfırın altında)` : ""}.`);
+    setMessage(`${n} hücre güncellendi${skipped ? `, ${skipped} hücre atlandı (fiyat belirsiz veya 0.20 – 50,000 aralığı dışında kalır)` : ""}.`);
   }
 
   function clearScope() {
@@ -158,6 +164,9 @@ export function MatrixEditor({
   }
 
   const over = isOverProductLimit(namedSizes.length, namedColors.length);
+  const invalidPriceCells = Object.values(cells).filter(
+    (c) => c.price.trim() !== "" && validatePriceCents(centsOf(c.price), "Hücre fiyatı") != null,
+  ).length;
 
   return (
     <div className="space-y-4">
@@ -268,7 +277,7 @@ export function MatrixEditor({
                               value={cell.price}
                               placeholder={v.defPrice == null ? "fiyat" : (v.defPrice / 100).toFixed(2)}
                               onChange={(val) => set({ price: val })}
-                              invalid={cell.price.trim() !== "" && centsOf(cell.price) == null}
+                              invalid={cell.price.trim() !== "" && validatePriceCents(centsOf(cell.price), "Hücre fiyatı") != null}
                             />
                             <MoneyInput
                               className="h-7 px-1 pl-5 text-xs"
@@ -309,6 +318,11 @@ export function MatrixEditor({
               </TableBody>
             </Table>
           </div>
+          {invalidPriceCells > 0 && (
+            <p className="text-xs text-destructive" role="alert">
+              {invalidPriceCells} hücrenin fiyatı geçersiz: hücre fiyatı $0.20 – $50,000 arasında olmalı.
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">
             Her hücrede üst kutu satış fiyatı, alt kutu üretim maliyetidir; boş bırakılan kutu gri yer tutucudaki
             (beden → baz) değeri kullanır. Altındaki satır net kâr ve marjdır (Etsy ücretleri düşülmüş; ücret oranları

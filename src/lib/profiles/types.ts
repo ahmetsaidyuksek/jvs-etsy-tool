@@ -3,13 +3,15 @@
 import { z } from "zod";
 import {
   DIMENSION_UNITS,
-  MAX_MATERIALS,
   WEIGHT_UNITS,
   WHEN_MADE,
   WHO_MADE,
   attributeInputSchema,
+  materialsSchema,
+  quantityNumber,
   stylesSchema,
   tagsSchema,
+  usdPrice,
   type DimensionUnit,
   type ListingAttribute,
   type WeightUnit,
@@ -21,11 +23,13 @@ import {
   personalizationConfigSchema,
   type PersonalizationConfig,
 } from "@/lib/personalization";
+import { MAX_PRODUCTS, QUANTITY_MAX, VARIATION_OPTIONS_MAX, validateVariationValue } from "@/lib/etsy/limits";
+import { refineWith } from "@/lib/etsy/zod";
 
 export const MAX_SIZES = 30;
-export const MAX_COLORS = 70;
-/** Etsy: bir ilanda en fazla 400 urun (beden x renk). */
-export const MAX_PRODUCTS = 400;
+export const MAX_COLORS = VARIATION_OPTIONS_MAX;
+/** Etsy: bir ilanda en fazla 400 urun (beden x renk). Tek kaynak: etsy/limits.ts */
+export { MAX_PRODUCTS };
 
 export const SHADES = ["light", "dark"] as const;
 export type Shade = (typeof SHADES)[number];
@@ -156,20 +160,15 @@ export { parsePersonalizationConfig };
 // --- Dogrulama ---------------------------------------------------------------
 
 const sizeInputSchema = z.object({
-  value: z.string().trim().min(1, "Beden adı boş olamaz").max(100, "Beden adı en fazla 100 karakter"),
+  value: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Beden adı"))),
   /** Dolar; bos ise baz fiyat */
-  price: z
-    .number("Beden fiyatı sayı olmalı")
-    .positive("Beden fiyatı sıfırdan büyük olmalı")
-    .max(100000)
-    .nullable()
-    .optional(),
+  price: usdPrice("Beden fiyatı").nullable().optional(),
   /** Dolar; bos ise baz maliyet */
   cost: z.number("Beden maliyeti sayı olmalı").min(0, "Maliyet negatif olamaz").max(100000).nullable().optional(),
 });
 
 const colorInputSchema = z.object({
-  value: z.string().trim().min(1, "Renk adı boş olamaz").max(100, "Renk adı en fazla 100 karakter"),
+  value: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Renk adı"))),
   shade: z.enum(SHADES, "Ton açık veya koyu olmalı"),
 });
 
@@ -177,7 +176,7 @@ const cellInputSchema = z.object({
   size: z.string().trim().min(1),
   color: z.string().trim().min(1),
   /** Dolar; bos ise beden/baz fiyat */
-  price: z.number("Hücre fiyatı sayı olmalı").positive("Hücre fiyatı sıfırdan büyük olmalı").max(100000).nullable().optional(),
+  price: usdPrice("Hücre fiyatı").nullable().optional(),
   /** Dolar; bos ise beden/baz maliyet */
   cost: z.number("Hücre maliyeti sayı olmalı").min(0, "Maliyet negatif olamaz").max(100000).nullable().optional(),
 });
@@ -193,20 +192,15 @@ export const profileInputSchema = z
     name: z.string().trim().min(1, "Profil adı gerekli").max(80, "Profil adı en fazla 80 karakter"),
     isActive: z.boolean().default(true),
     description: z.string().trim().min(1, "Açıklama gerekli").max(13000, "Açıklama en fazla 13000 karakter"),
-    price: z.number("Baz fiyat gerekli").positive("Baz fiyat sıfırdan büyük olmalı").max(100000, "Baz fiyat çok yüksek"),
-    quantity: z
-      .number()
-      .int("Adet tam sayı olmalı")
-      .min(0, "Adet 0 ile 999 arasında olmalı")
-      .max(999, "Adet 0 ile 999 arasında olmalı")
-      .default(999),
-    sizeName: z.string().trim().min(1, "Beden özelliği adı gerekli").max(40).default("Size"),
+    price: usdPrice("Baz fiyat"),
+    quantity: quantityNumber().default(QUANTITY_MAX),
+    sizeName: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Beden özelliği adı"))).default("Size"),
     sizes: z
       .array(sizeInputSchema)
       .max(MAX_SIZES, `En fazla ${MAX_SIZES} beden eklenebilir`)
       .refine((rows) => !hasDuplicates(rows.map((r) => r.value)), "Beden adları benzersiz olmalı")
       .default([]),
-    colorName: z.string().trim().min(1, "Renk özelliği adı gerekli").max(40).default("Color"),
+    colorName: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Renk özelliği adı"))).default("Color"),
     colors: z
       .array(colorInputSchema)
       .max(MAX_COLORS, `En fazla ${MAX_COLORS} renk eklenebilir`)
@@ -217,10 +211,7 @@ export const profileInputSchema = z
     returnPolicyId: z.string().trim().min(1).nullable().optional(),
     readinessStateId: z.string().trim().min(1).nullable().optional(),
     productionPartnerIds: z.array(z.string().trim().min(1)).max(20).default([]),
-    materials: z
-      .array(z.string().trim().min(1).max(45))
-      .max(MAX_MATERIALS, `En fazla ${MAX_MATERIALS} malzeme eklenebilir`)
-      .default([]),
+    materials: materialsSchema.default([]),
     whoMade: z.enum(WHO_MADE, "Geçersiz 'kim yaptı' değeri").default("i_did"),
     whenMade: z.enum(WHEN_MADE, "Geçersiz 'ne zaman yapıldı' değeri").default("made_to_order"),
     isDigital: z.boolean().default(false),

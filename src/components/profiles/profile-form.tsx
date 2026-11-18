@@ -38,6 +38,18 @@ import {
   type WhoMade,
 } from "@/lib/listing-types";
 import { DEFAULT_TEXT_CHAR_LIMIT } from "@/lib/personalization";
+import {
+  MATERIAL_MAX,
+  PRICE_MAX_USD,
+  PRICE_MIN_USD,
+  QUANTITY_MAX,
+  QUANTITY_MIN,
+  VARIATION_VALUE_MAX,
+  validateMaterial,
+  validateStyle,
+  validateTag,
+  validateVariationValue,
+} from "@/lib/etsy/limits";
 import type { EtsyFeeConfig } from "@/lib/profiles/fees";
 import { isOverProductLimit } from "@/lib/profiles/matrix";
 import { computeReadiness, type ReadinessDefaults } from "@/lib/profiles/readiness";
@@ -246,6 +258,7 @@ function toInput(v: Values): ProfileInput {
   };
 }
 
+const WHEN_MADE_ITEMS: Option[] = WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabel(v) }));
 const WEIGHT_ITEMS: Option[] = [{ value: NONE, label: "Seçilmedi" }, ...WEIGHT_UNITS.map((u) => ({ value: u, label: u }))];
 const DIM_ITEMS: Option[] = [{ value: NONE, label: "Seçilmedi" }, ...DIMENSION_UNITS.map((u) => ({ value: u, label: u }))];
 
@@ -273,7 +286,9 @@ export function ProfileForm({
 }) {
   const router = useRouter();
   const [values, setValues] = useState<Values>(() => initialValues(profile));
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  // Kayitli profil acilirken kurallara uymayan veri hemen kirmizi gorunur; yeni profilde ilk kayit denemesine kadar sessiz.
+  const [showErrors, setShowErrors] = useState(profile != null);
+  const [quickError, setQuickError] = useState<string | null>(null);
   const [summary, setSummary] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const [taxOpen, setTaxOpen] = useState(false);
@@ -309,6 +324,20 @@ export function ProfileForm({
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
+  const errors = useMemo<Record<string, string>>(() => {
+    if (!showErrors) return {};
+    const parsed = profileInputSchema.safeParse(toInput(values));
+    if (parsed.success) return {};
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = issue.path.map(String).join(".");
+      const top = String(issue.path[0] ?? "");
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+      if (!fieldErrors[top]) fieldErrors[top] = issue.message;
+    }
+    return fieldErrors;
+  }, [values, showErrors]);
+
   const connected = options.error === null;
   const lightCount = values.colors.filter((c) => c.shade === "light").length;
   const darkCount = values.colors.length - lightCount;
@@ -338,14 +367,21 @@ export function ProfileForm({
   function addSizes() {
     const existing = new Set(values.sizes.map((s) => s.value.trim().toLowerCase()));
     const added: SizeRow[] = [];
+    let problem: string | null = null;
     for (const v of splitList(sizeQuick)) {
       if (existing.has(v.toLowerCase())) continue;
+      const bad = validateVariationValue(v, "Beden adı");
+      if (bad) {
+        problem ??= bad;
+        continue;
+      }
       existing.add(v.toLowerCase());
       added.push({ key: nextKey(), value: v, price: "", cost: "" });
     }
+    setQuickError(problem);
     if (added.length === 0) return;
     set("sizes", [...values.sizes, ...added]);
-    setSizeQuick("");
+    setSizeQuick(problem ? sizeQuick : "");
   }
   function updateSize(key: string, patch: Partial<SizeRow>) {
     set("sizes", values.sizes.map((s) => (s.key === key ? { ...s, ...patch } : s)));
@@ -362,11 +398,18 @@ export function ProfileForm({
   function addColors(text: string, shade: Shade) {
     const existing = new Set(values.colors.map((c) => c.value.trim().toLowerCase()));
     const added: ColorRow[] = [];
+    let problem: string | null = null;
     for (const v of splitList(text)) {
       if (existing.has(v.toLowerCase())) continue;
+      const bad = validateVariationValue(v, "Renk adı");
+      if (bad) {
+        problem ??= bad;
+        continue;
+      }
       existing.add(v.toLowerCase());
       added.push({ key: nextKey(), value: v, shade });
     }
+    setQuickError(problem);
     if (added.length === 0) return;
     set("colors", [...values.colors, ...added]);
     if (shade === "light") setLightQuick("");
@@ -440,23 +483,17 @@ export function ProfileForm({
   }, [values, defaults, attrState, media, profile]);
 
   function submit() {
+    setShowErrors(true);
     const parsed = profileInputSchema.safeParse(toInput(values));
     if (!parsed.success) {
-      const fieldErrors: Record<string, string> = {};
       const messages: string[] = [];
       for (const issue of parsed.error.issues) {
-        const key = issue.path.map(String).join(".");
-        const top = String(issue.path[0] ?? "");
-        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-        if (!fieldErrors[top]) fieldErrors[top] = issue.message;
         if (!messages.includes(issue.message)) messages.push(issue.message);
       }
-      setErrors(fieldErrors);
       setSummary(messages);
       toast.error("Lütfen formdaki hataları düzeltin.");
       return;
     }
-    setErrors({});
     setSummary([]);
     startTransition(async () => {
       // Bagli ilan varsa once neyin degisecegi onizlenir.
@@ -613,12 +650,12 @@ export function ProfileForm({
 
         <div className="grid gap-4 md:grid-cols-3">
           <div className="space-y-1.5">
-            <Label htmlFor="price">Baz fiyat (USD)</Label>
+            <Label htmlFor="price">Baz fiyat (USD, {PRICE_MIN_USD.toFixed(2)} – {PRICE_MAX_USD.toLocaleString("en-US")})</Label>
             <MoneyInput id="price" value={values.price} onChange={(v) => set("price", v)} invalid={Boolean(errors.price)} />
             <FieldError message={errors.price} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="quantity">Adet</Label>
+            <Label htmlFor="quantity">Adet ({QUANTITY_MIN}–{QUANTITY_MAX})</Label>
             <Input
               id="quantity"
               inputMode="numeric"
@@ -655,8 +692,17 @@ export function ProfileForm({
         description="İlanda beden varyasyonu olarak görünür (Etsy en fazla 2 varyasyon özelliğine izin verir: Beden ve Renk). Fiyat ve maliyet boşsa baz değerler kullanılır."
       >
         <div className="space-y-1.5 md:max-w-xs">
-          <Label htmlFor="sizeName">Varyasyon adı</Label>
-          <Input id="sizeName" value={values.sizeName} maxLength={40} onChange={(e) => set("sizeName", e.target.value)} />
+          <div className="flex items-center justify-between">
+            <Label htmlFor="sizeName">Varyasyon adı</Label>
+            <span className="text-xs tabular-nums text-muted-foreground">{values.sizeName.length}/{VARIATION_VALUE_MAX}</span>
+          </div>
+          <Input
+            id="sizeName"
+            value={values.sizeName}
+            maxLength={VARIATION_VALUE_MAX}
+            aria-invalid={errors.sizeName ? true : undefined}
+            onChange={(e) => set("sizeName", e.target.value)}
+          />
           <FieldError message={errors.sizeName} />
         </div>
 
@@ -667,7 +713,10 @@ export function ProfileForm({
               id="sizeQuick"
               value={sizeQuick}
               placeholder="S, M, L, XL, 2XL"
-              onChange={(e) => setSizeQuick(e.target.value)}
+              onChange={(e) => {
+                setSizeQuick(e.target.value);
+                setQuickError(null);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -679,6 +728,7 @@ export function ProfileForm({
               <Plus /> Ekle
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground">Her değer en fazla {VARIATION_VALUE_MAX} karakter; parantez ( ) kullanılamaz.</p>
         </div>
 
         {values.sizes.length > 0 && (
@@ -690,12 +740,14 @@ export function ProfileForm({
               <span />
             </div>
             {values.sizes.map((s, i) => (
-              <div key={s.key} className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_8rem_8rem_6.5rem]">
+              <div key={s.key} className="space-y-1">
+              <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_8rem_8rem_6.5rem]">
                 <Input
                   aria-label="Beden değeri"
                   className="col-span-2 sm:col-span-1"
                   value={s.value}
-                  maxLength={100}
+                  maxLength={VARIATION_VALUE_MAX}
+                  aria-invalid={errors[`sizes.${i}.value`] ? true : undefined}
                   onChange={(e) => updateSize(s.key, { value: e.target.value })}
                 />
                 <MoneyInput label="Beden fiyatı" value={s.price} onChange={(v) => updateSize(s.key, { price: v })} placeholder="baz" invalid={Boolean(errors[`sizes.${i}.price`])} />
@@ -707,19 +759,30 @@ export function ProfileForm({
                   </Button>
                 </div>
               </div>
+              <FieldError message={errors[`sizes.${i}.value`] ?? errors[`sizes.${i}.price`] ?? errors[`sizes.${i}.cost`]} />
+              </div>
             ))}
           </div>
         )}
         <p className="text-xs text-muted-foreground tabular-nums">
           {values.sizes.length}/{MAX_SIZES} beden
         </p>
-        <FieldError message={errors.sizes} />
+        <FieldError message={quickError ?? errors.sizes} />
       </Section>
 
       <Section id="renkler" title="Renkler" description="İlanda renk varyasyonu olarak görünür.">
         <div className="space-y-1.5 md:max-w-xs">
-          <Label htmlFor="colorName">Varyasyon adı</Label>
-          <Input id="colorName" value={values.colorName} maxLength={40} onChange={(e) => set("colorName", e.target.value)} />
+          <div className="flex items-center justify-between">
+            <Label htmlFor="colorName">Varyasyon adı</Label>
+            <span className="text-xs tabular-nums text-muted-foreground">{values.colorName.length}/{VARIATION_VALUE_MAX}</span>
+          </div>
+          <Input
+            id="colorName"
+            value={values.colorName}
+            maxLength={VARIATION_VALUE_MAX}
+            aria-invalid={errors.colorName ? true : undefined}
+            onChange={(e) => set("colorName", e.target.value)}
+          />
           <FieldError message={errors.colorName} />
         </div>
 
@@ -740,7 +803,10 @@ export function ProfileForm({
                 id="lightQuick"
                 value={lightQuick}
                 placeholder="White, Ivory, Butter"
-                onChange={(e) => setLightQuick(e.target.value)}
+                onChange={(e) => {
+                  setLightQuick(e.target.value);
+                  setQuickError(null);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -760,7 +826,10 @@ export function ProfileForm({
                 id="darkQuick"
                 value={darkQuick}
                 placeholder="Black, Navy, Forest Green"
-                onChange={(e) => setDarkQuick(e.target.value)}
+                onChange={(e) => {
+                  setDarkQuick(e.target.value);
+                  setQuickError(null);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -778,11 +847,13 @@ export function ProfileForm({
         {values.colors.length > 0 && (
           <div className="space-y-2">
             {values.colors.map((c, i) => (
-              <div key={c.key} className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
+              <div key={c.key} className="space-y-1">
+              <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
                 <Input
                   aria-label="Renk adı"
                   value={c.value}
-                  maxLength={100}
+                  maxLength={VARIATION_VALUE_MAX}
+                  aria-invalid={errors[`colors.${i}.value`] ? true : undefined}
                   onChange={(e) => updateColor(c.key, { value: e.target.value })}
                 />
                 <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="Ton">
@@ -808,6 +879,8 @@ export function ProfileForm({
                   </Button>
                 </div>
               </div>
+              <FieldError message={errors[`colors.${i}.value`]} />
+              </div>
             ))}
           </div>
         )}
@@ -815,7 +888,7 @@ export function ProfileForm({
           {lightCount} açık / {darkCount} koyu · toplam {values.colors.length}/{MAX_COLORS} renk
         </p>
         <ProductCounter sizeCount={namedSizes} colorCount={namedColors} />
-        <FieldError message={errors.colors} />
+        <FieldError message={quickError ?? errors.colors} />
       </Section>
 
       <Section
@@ -946,7 +1019,8 @@ export function ProfileForm({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="whenmade">Ne zaman yapıldı?</Label>
-            <SimpleSelect id="whenmade" value={values.whenMade} onChange={(v) => set("whenMade", v as WhenMade)} items={WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabel(v) }))} />
+            <SimpleSelect id="whenmade" value={values.whenMade} onChange={(v) => set("whenMade", v as WhenMade)} items={WHEN_MADE_ITEMS} />
+            <FieldError message={errors.whenMade} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="type">Ürün tipi</Label>
@@ -1014,6 +1088,7 @@ export function ProfileForm({
             onChange={(next) => set("tags", next)}
             max={MAX_TAGS}
             noun="etiket"
+            validate={validateTag}
             placeholder="Örn. funny shirt"
             error={errors.tags}
           />
@@ -1028,6 +1103,7 @@ export function ProfileForm({
             onChange={(next) => set("styles", next)}
             max={MAX_STYLES}
             maxLength={MAX_STYLE_LENGTH}
+            validate={validateStyle}
             noun="stil"
             placeholder="Örn. Casual"
             error={errors.styles}
@@ -1041,9 +1117,10 @@ export function ProfileForm({
             value={values.materials}
             onChange={(next) => set("materials", next)}
             max={MAX_MATERIALS}
-            maxLength={45}
+            maxLength={MATERIAL_MAX}
+            validate={validateMaterial}
             noun="malzeme"
-            placeholder="Örn. cotton, ink"
+            placeholder="Örn. cotton, ink (yalnızca harf, rakam, boşluk)"
             error={errors.materials}
           />
         </div>

@@ -141,12 +141,12 @@ test("dosya adı: <SKU> - <no> - <renk> - <görünüm>.jpg, temizlenir, çakış
   assert.equal(generatedFileName("CHR-0001", 1, "Black", "Ön", pre), "CHR-0001 - 1 - Black - Ön - 3.jpg");
 });
 
-test("çıktı boyutu: yerel boyut, uzun kenar 4000 ile sınırlı, büyütme yok", () => {
+test("çıktı boyutu: yerel boyut, uzun kenar 3000 ile sınırlı, büyütme yok", () => {
   assert.deepEqual(outputSize(2000, 2400), { width: 2000, height: 2400 });
-  assert.deepEqual(outputSize(4000, 3000), { width: 4000, height: 3000 });
-  assert.deepEqual(outputSize(8000, 6000), { width: 4000, height: 3000 });
-  assert.deepEqual(outputSize(3000, 6000), { width: 2000, height: 4000 });
-  assert.deepEqual(outputSize(5000, 4000), { width: 4000, height: 3200 });
+  assert.deepEqual(outputSize(3000, 2000), { width: 3000, height: 2000 });
+  assert.deepEqual(outputSize(8000, 6000), { width: 3000, height: 2250 });
+  assert.deepEqual(outputSize(3000, 6000), { width: 1500, height: 3000 });
+  assert.deepEqual(outputSize(5000, 4000), { width: 3000, height: 2400 });
 });
 
 test("profilde eksik mockup tonları", () => {

@@ -24,6 +24,7 @@ import {
 } from "@/lib/bulk/columns";
 import { SYNC_STATUS_LABELS } from "@/lib/etsy/options";
 import { LOCK_LABELS } from "@/lib/profiles/propagate";
+import { SKU_MAX, TITLE_MAX, VARIATION_VALUE_MAX } from "@/lib/etsy/limits";
 import { cn } from "@/lib/utils";
 import type { ErrorsByKey, GridRow } from "./types";
 
@@ -45,12 +46,21 @@ function setCell(row: GridRow, key: ColumnKey, value: string): GridRow {
 
 // --- Metin / sayi / liste / url ----------------------------------------------------
 
+/** Metin hucreleri icin Etsy karakter sinirlari (canli sayac + maxLength). */
+const TEXT_LIMITS: Partial<Record<ColumnKey, number>> = {
+  sku: SKU_MAX,
+  title: TITLE_MAX,
+  variation_1_name: VARIATION_VALUE_MAX,
+  variation_2_name: VARIATION_VALUE_MAX,
+};
+
 function TextCell({ rowData, setRowData, focus, active, columnData }: Props) {
   const { key, errors } = columnData;
   const spec = COLUMN_BY_KEY[key];
   const value = rowData[key];
   const ref = useRef<HTMLInputElement>(null);
   const error = errors[rowData._key]?.[key];
+  const limit = TEXT_LIMITS[key];
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -76,11 +86,19 @@ function TextCell({ rowData, setRowData, focus, active, columnData }: Props) {
         ref={ref}
         defaultValue={value}
         tabIndex={-1}
+        maxLength={limit}
         className={cn("dsg-input", spec.type === "number" && "dsg-input-align-right")}
         placeholder={active && spec.required ? "zorunlu" : undefined}
         style={{ pointerEvents: focus ? "auto" : "none" }}
         onChange={(e) => setRowData(setCell(rowData, key, e.target.value))}
       />
+      {limit != null && (focus || value.length > limit) && (
+        <span
+          className={cn("pointer-events-none shrink-0 px-1 text-[10px] tabular-nums", value.length > limit ? "text-destructive" : "text-muted-foreground")}
+        >
+          {value.length}/{limit}
+        </span>
+      )}
     </div>
   );
 }

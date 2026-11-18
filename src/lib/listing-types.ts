@@ -5,6 +5,31 @@
 // listingInputSchema DOLAR (ondalikli sayi) kabul eder; donusum toCents/fromCents ile yapilir.
 import { z } from "zod";
 import { listingQuestionsSchema, type ListingQuestion } from "@/lib/personalization";
+import {
+  ALT_TEXT_MAX,
+  IMAGES_MAX,
+  MATERIALS_MAX,
+  MAX_PRODUCTS,
+  PRICE_MAX_USD,
+  PRICE_MIN_USD,
+  QUANTITY_MAX,
+  QUANTITY_MIN,
+  SKU_MAX,
+  STYLES_MAX,
+  STYLE_MAX,
+  TAGS_MAX,
+  TAG_MAX,
+  usdToCents,
+  validateAttributeValue,
+  validateMaterial,
+  validatePriceUsd,
+  validateStyle,
+  validateTag,
+  validateTitle,
+  validateVariationValue,
+  VARIATION_OPTIONS_MAX,
+} from "@/lib/etsy/limits";
+import { refineWith } from "@/lib/etsy/zod";
 
 export const LISTING_STATES = ["draft", "active", "inactive", "sold_out", "expired"] as const;
 export type ListingState = (typeof LISTING_STATES)[number];
@@ -19,13 +44,14 @@ export type LockGroup = (typeof LOCK_GROUPS)[number];
 export const WHO_MADE = ["i_did", "someone_else", "collective"] as const;
 export type WhoMade = (typeof WHO_MADE)[number];
 
-// Etsy "when_made" degerleri
+// Etsy "when_made" degerleri (Etsy'nin guncel listesi; 2000_2009 ve before_2000 kaldirildi)
 export const WHEN_MADE = [
   "made_to_order",
   "2020_2026",
   "2010_2019",
-  "2000_2009",
-  "before_2000",
+  "2007_2009",
+  "before_2007",
+  "2000_2006",
   "1990s",
   "1980s",
   "1970s",
@@ -47,11 +73,12 @@ export type WeightUnit = (typeof WEIGHT_UNITS)[number];
 export const DIMENSION_UNITS = ["in", "ft", "mm", "cm", "m", "yd", "inches"] as const;
 export type DimensionUnit = (typeof DIMENSION_UNITS)[number];
 
-export const MAX_STYLES = 2;
-export const MAX_STYLE_LENGTH = 45;
-export const MAX_TAGS = 13;
-export const MAX_TAG_LENGTH = 20;
-export const MAX_MATERIALS = 13;
+// Sinirlarin tek kaynagi: src/lib/etsy/limits.ts (burada eski adlarla yeniden disa aktarilir).
+export const MAX_STYLES = STYLES_MAX;
+export const MAX_STYLE_LENGTH = STYLE_MAX;
+export const MAX_TAGS = TAGS_MAX;
+export const MAX_TAG_LENGTH = TAG_MAX;
+export const MAX_MATERIALS = MATERIALS_MAX;
 
 export const DEFAULT_WHO_MADE: WhoMade = "someone_else";
 export const DEFAULT_WHEN_MADE: WhenMade = "made_to_order";
@@ -223,12 +250,7 @@ export type ListingListItemDTO = Omit<ListingDTO, "images" | "variations"> & {
 
 // --- Zod semalari ------------------------------------------------------------
 
-const tagSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .min(1, "Etiket boş olamaz")
-  .max(MAX_TAG_LENGTH, `Etiket en fazla ${MAX_TAG_LENGTH} karakter olabilir`);
+const tagSchema = z.string().trim().toLowerCase().superRefine(refineWith(validateTag));
 
 export const tagsSchema = z
   .array(tagSchema)
@@ -236,16 +258,30 @@ export const tagsSchema = z
   .refine((tags) => new Set(tags).size === tags.length, "Etiketler benzersiz olmalı");
 
 export const materialsSchema = z
-  .array(z.string().trim().min(1).max(45))
+  .array(z.string().trim().superRefine(refineWith(validateMaterial)))
   .max(MAX_MATERIALS, `En fazla ${MAX_MATERIALS} malzeme eklenebilir`);
 
+/** Dolar cinsinden Etsy fiyat araligi (0.20 - 50,000). */
+export function usdPrice(label: string) {
+  return z.number(`${label} geçerli bir sayı olmalı`).superRefine(refineWith((v: number) => validatePriceUsd(v, label)));
+}
+
+/** Etsy adet araligi (1 - 999). */
+export function quantityNumber() {
+  return z
+    .number()
+    .int("Adet tam sayı olmalı")
+    .min(QUANTITY_MIN, `Adet ${QUANTITY_MIN} ile ${QUANTITY_MAX} arasında olmalı`)
+    .max(QUANTITY_MAX, `Adet ${QUANTITY_MIN} ile ${QUANTITY_MAX} arasında olmalı`);
+}
+
 export const listingVariationInputSchema = z.object({
-  propertyName: z.string().trim().min(1).max(40),
-  value: z.string().trim().min(1).max(100),
+  propertyName: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Varyasyon adı"))),
+  value: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v))),
   /** Dolar cinsinden; null/undefined ise ilan fiyati kullanilir */
-  price: z.number().positive().max(100000).nullable().optional(),
-  quantity: z.number().int().min(0).max(999).nullable().optional(),
-  sku: z.string().trim().max(32).nullable().optional(),
+  price: usdPrice("Varyasyon fiyatı").nullable().optional(),
+  quantity: quantityNumber().nullable().optional(),
+  sku: z.string().trim().max(SKU_MAX, `SKU en fazla ${SKU_MAX} karakter olabilir`).nullable().optional(),
   isEnabled: z.boolean().optional(),
 });
 
@@ -253,22 +289,29 @@ export const attributeInputSchema = z.object({
   propertyId: z.number().int().positive(),
   name: z.string().trim().max(120).default(""),
   valueIds: z.array(z.number().int().positive()).max(50).default([]),
-  values: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
+  values: z
+    .array(z.string().trim().min(1).max(120).superRefine(refineWith(validateAttributeValue)))
+    .max(50)
+    .default([]),
   scaleId: z.number().int().positive().nullable().default(null),
 });
 
 export const priceMatrixInputSchema = z
   .array(
     z.object({
-      keys: z.array(z.string().trim().min(1).max(100)).min(1).max(2),
+      keys: z.array(z.string().trim().superRefine(refineWith((v) => validateVariationValue(v)))).min(1).max(2),
       /** Sent */
-      priceCents: z.number().int().positive().max(10_000_000),
+      priceCents: z
+        .number()
+        .int()
+        .min(usdToCents(PRICE_MIN_USD), `Fiyat en az $${PRICE_MIN_USD.toFixed(2)} olmalı (Etsy)`)
+        .max(usdToCents(PRICE_MAX_USD), `Fiyat en fazla $${PRICE_MAX_USD.toLocaleString("en-US")} olabilir (Etsy)`),
     }),
   )
-  .max(400, "En fazla 400 beden × renk fiyatı olabilir");
+  .max(MAX_PRODUCTS, `En fazla ${MAX_PRODUCTS} beden × renk fiyatı olabilir`);
 
 export const stylesSchema = z
-  .array(z.string().trim().min(1).max(MAX_STYLE_LENGTH, `Stil en fazla ${MAX_STYLE_LENGTH} karakter`))
+  .array(z.string().trim().superRefine(refineWith(validateStyle)))
   .max(MAX_STYLES, `En fazla ${MAX_STYLES} stil eklenebilir`);
 
 const positiveNumber = z.number().positive().max(1_000_000);
@@ -279,11 +322,11 @@ export const listingImageThumbUrl = (id: string): string => LISTING_IMAGE_THUMB_
 export const isListingImageThumbUrl = (v: string): boolean =>
   v.startsWith(LISTING_IMAGE_THUMB_PREFIX) && /^[A-Za-z0-9_-]{1,64}$/.test(v.slice(LISTING_IMAGE_THUMB_PREFIX.length));
 /** Etsy ilan basina en fazla 20 gorsel kabul eder. */
-export const MAX_LISTING_IMAGE_COUNT = 20;
+export const MAX_LISTING_IMAGE_COUNT = IMAGES_MAX;
 
 export const listingImageInputSchema = z.object({
   url: z.string().refine((v) => isListingImageThumbUrl(v) || z.url().safeParse(v).success, { message: "Geçersiz URL" }),
-  altText: z.string().trim().max(250).nullable().optional(),
+  altText: z.string().trim().max(ALT_TEXT_MAX, `Alt metin en fazla ${ALT_TEXT_MAX} karakter olabilir`).nullable().optional(),
   rank: z.number().int().min(1).optional(),
 });
 
@@ -293,12 +336,12 @@ export const listingImageInputSchema = z.object({
  */
 export const listingInputSchema = z.object({
   etsyListingId: z.string().trim().min(1).nullable().optional(),
-  title: z.string().trim().min(1, "Başlık gerekli").max(140, "Başlık en fazla 140 karakter"),
+  title: z.string().trim().superRefine(refineWith(validateTitle)),
   description: z.string().trim().min(1, "Açıklama gerekli").max(13000),
-  price: z.number().positive("Fiyat sıfırdan büyük olmalı").max(100000),
+  price: usdPrice("Fiyat"),
   currencyCode: z.string().trim().length(3).optional(),
-  quantity: z.number().int().min(0).max(999).optional(),
-  sku: z.string().trim().max(32).nullable().optional(),
+  quantity: quantityNumber().optional(),
+  sku: z.string().trim().max(SKU_MAX, `SKU en fazla ${SKU_MAX} karakter olabilir`).nullable().optional(),
   tags: tagsSchema.optional(),
   materials: materialsSchema.optional(),
   taxonomyId: z.number().int().positive().nullable().optional(),
@@ -328,11 +371,22 @@ export const listingInputSchema = z.object({
   state: z.enum(LISTING_STATES).optional(),
   variations: z
     .array(listingVariationInputSchema)
-    .max(100)
+    .max(VARIATION_OPTIONS_MAX * 2, `En fazla ${VARIATION_OPTIONS_MAX * 2} varyasyon satırı olabilir`)
     .refine(
       (rows) => new Set(rows.map((r) => r.propertyName)).size <= 2,
       "En fazla 2 varyasyon özelliği (ör. Beden, Renk) kullanılabilir",
     )
+    .refine((rows) => {
+      const counts = new Map<string, number>();
+      for (const r of rows) counts.set(r.propertyName, (counts.get(r.propertyName) ?? 0) + 1);
+      return [...counts.values()].every((n) => n <= VARIATION_OPTIONS_MAX);
+    }, `Bir varyasyonda en fazla ${VARIATION_OPTIONS_MAX} seçenek olabilir`)
+    .refine((rows) => {
+      const counts = new Map<string, number>();
+      for (const r of rows) counts.set(r.propertyName, (counts.get(r.propertyName) ?? 0) + 1);
+      const sizes = [...counts.values()];
+      return sizes.reduce((a, n) => a * n, 1) <= MAX_PRODUCTS;
+    }, `Toplam ürün sayısı en fazla ${MAX_PRODUCTS} olabilir`)
     .optional(),
   images: z.array(listingImageInputSchema).max(MAX_LISTING_IMAGE_COUNT).optional(),
 });

@@ -1,18 +1,22 @@
 // Profil medyasi (sabit fotograf/video, bos mockup): istemci ve sunucu ortak sabitleri, tipleri ve adlandirma.
 import { z } from "zod";
+import {
+  IMAGES_MAX,
+  VIDEO_MAX_SEC,
+  VIDEO_MIME_TYPES,
+  VIDEO_MIN_SEC,
+  isVideoDurationOk,
+} from "@/lib/etsy/limits";
 import { PRINT_ALIGNS, PRINT_ROLES, type PrintArea } from "@/lib/mockups/geometry";
 
 export const IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
-export const VIDEO_MIME_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
+export { VIDEO_MIME_TYPES, VIDEO_MIN_SEC, VIDEO_MAX_SEC, isVideoDurationOk };
 export const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 /** Etsy bir ilanda en fazla 20 gorsel (mockup + sabit fotograf) ve 1 video kabul eder. */
-export const MAX_LISTING_IMAGES = 20;
+export const MAX_LISTING_IMAGES = IMAGES_MAX;
 /** En az 1 mockup'a yer birakmak icin sabit fotograf ust siniri. */
 export const MAX_FIXED_PHOTOS = MAX_LISTING_IMAGES - 1;
 export const MAX_BLANK_MOCKUPS = 60;
-/** Etsy video suresi siniri (saniye) */
-export const VIDEO_MIN_SEC = 5;
-export const VIDEO_MAX_SEC = 15;
 
 export const MEDIA_KINDS = ["photo", "video", "mockup"] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
@@ -35,13 +39,9 @@ const MIME_EXT: Record<string, string> = {
   "image/webp": "webp",
   "video/mp4": "mp4",
   "video/quicktime": "mov",
-  "video/webm": "webm",
 };
 export const mimeExtension = (mime: string): string => MIME_EXT[mime] ?? "bin";
 
-export function isVideoDurationOk(sec: number | null | undefined): boolean {
-  return typeof sec === "number" && Number.isFinite(sec) && sec >= VIDEO_MIN_SEC && sec <= VIDEO_MAX_SEC;
-}
 
 // --- Adlandirma ------------------------------------------------------------------
 
@@ -150,7 +150,7 @@ export const prepareMediaSchema = z
     if (!allowed.includes(v.mimeType)) {
       ctx.addIssue({
         code: "custom",
-        message: isVideo ? "Video MP4, MOV veya WebM olmalı." : "Görsel PNG, JPEG veya WebP olmalı.",
+        message: isVideo ? "Video MP4 veya MOV olmalı." : "Görsel PNG, JPEG veya WebP olmalı.",
       });
     }
     if (isVideo && !isVideoDurationOk(v.durationSec)) {

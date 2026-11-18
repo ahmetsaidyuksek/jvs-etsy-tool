@@ -1,5 +1,13 @@
 // Ilan formunun durumu ve donusumleri. Client ve server tarafinda kullanilir (saf fonksiyonlar).
 import {
+  SKU_MAX,
+  charCount,
+  validatePriceUsd,
+  validateQuantity,
+  validateTitle,
+  validateVariationValue,
+} from "@/lib/etsy/limits";
+import {
   listingInputSchema,
   fromCents,
   type ListingDTO,
@@ -106,6 +114,25 @@ export function parseNumber(s: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** Satir bazli Etsy kurali hatalari (mevcut kayitlar dahil; gecersiz alan kirmizi gosterilir). */
+export function variationRowErrors(r: VariationRow): Partial<Record<"propertyName" | "value" | "price" | "quantity" | "sku", string>> {
+  const e: Partial<Record<"propertyName" | "value" | "price" | "quantity" | "sku", string>> = {};
+  const pn = validateVariationValue(r.propertyName, "Özellik adı");
+  if (pn) e.propertyName = pn;
+  const v = validateVariationValue(r.value, "Değer");
+  if (v) e.value = v;
+  if (r.price.trim() !== "") {
+    const p = validatePriceUsd(parseNumber(r.price) ?? null, "Fiyat");
+    if (p) e.price = p;
+  }
+  if (r.quantity.trim() !== "") {
+    const q = validateQuantity(parseNumber(r.quantity) ?? null, "Stok");
+    if (q) e.quantity = q;
+  }
+  if (charCount(r.sku.trim()) > SKU_MAX) e.sku = `SKU en fazla ${SKU_MAX} karakter olabilir`;
+  return e;
+}
+
 /** Form metinlerini API girdisine (dolar, sayi) cevirir. Dogrulama yapmaz. */
 export function buildListingInput(v: ListingFormValues): ListingInput {
   return {
@@ -143,24 +170,24 @@ export function buildListingInput(v: ListingFormValues): ListingInput {
 export function validateForm(v: ListingFormValues): { input: ListingInput | null; errors: FormErrors; messages: string[] } {
   const errors: FormErrors = {};
 
+  const titleError = validateTitle(v.title);
+  if (titleError) errors.title = titleError;
   const price = parseNumber(v.price);
   if (price === undefined) errors.price = "Fiyat gerekli";
+  else {
+    const e = validatePriceUsd(price, "Fiyat");
+    if (e) errors.price = e;
+  }
   const quantity = parseNumber(v.quantity);
   if (quantity === undefined) errors.quantity = "Adet gerekli";
-  else if (!Number.isInteger(quantity) || quantity < 0 || quantity > 999) {
-    errors.quantity = "Adet 0 ile 999 arasında tam sayı olmalı";
+  else {
+    const e = validateQuantity(quantity);
+    if (e) errors.quantity = e;
   }
 
   v.variations.forEach((r, i) => {
-    if (!r.propertyName.trim() || !r.value.trim()) {
-      errors.variations ??= "Her varyasyon satırında özellik adı ve değer olmalı";
-    }
-    if (r.price.trim() !== "" && !((parseNumber(r.price) ?? 0) > 0)) {
-      errors.variations ??= `Varyasyon ${i + 1}: fiyat sıfırdan büyük bir sayı olmalı`;
-    }
-    if (r.quantity.trim() !== "" && parseNumber(r.quantity) === undefined) {
-      errors.variations ??= `Varyasyon ${i + 1}: stok geçerli bir sayı olmalı`;
-    }
+    const rowErrors = Object.values(variationRowErrors(r));
+    if (rowErrors.length > 0) errors.variations ??= `Varyasyon ${i + 1}: ${rowErrors[0]}`;
   });
 
   const input = buildListingInput(v);

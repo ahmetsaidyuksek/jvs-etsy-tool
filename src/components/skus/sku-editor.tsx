@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { MAX_DESIGNS_PER_SKU } from "@/lib/etsy/limits";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ImageOff, Plus, Trash2 } from "lucide-react";
 import {
@@ -176,9 +177,17 @@ export function SkuEditor({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" onClick={() => setAdding((v) => !v)} disabled={busy}>
+        <Button
+          type="button"
+          onClick={() => setAdding((v) => !v)}
+          disabled={busy || (!adding && sku.designs.length >= MAX_DESIGNS_PER_SKU)}
+          title={sku.designs.length >= MAX_DESIGNS_PER_SKU ? `Bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} tasarım olabilir (Etsy "Design" listesi sınırı)` : undefined}
+        >
           <Plus /> Tasarım ekle
         </Button>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {sku.designs.length}/{MAX_DESIGNS_PER_SKU} tasarım
+        </span>
         <Button
           type="button"
           variant="outline"

@@ -249,6 +249,8 @@ export function UploadClient({
     setDraft((prev) => setDesignFile(prev, designId, role, makeFile(accepted[0].file, accepted[0].mime)));
   }
 
+  const mergedDesignCount = draft.skus.filter((s) => selected.has(s.id)).reduce((n, s) => n + s.designs.length, 0);
+
   function merge() {
     setDraft((prev) => mergeSkus(prev, selected));
     setSelected(new Set());
@@ -677,7 +679,7 @@ export function UploadClient({
 
           {!adding && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={selected.size < 2} onClick={merge}>
+              <Button type="button" variant="outline" size="sm" disabled={selected.size < 2 || mergedDesignCount > MAX_DESIGNS_PER_SKU} onClick={merge} title={mergedDesignCount > MAX_DESIGNS_PER_SKU ? `Birleşince ${mergedDesignCount} tasarım olur; bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} olabilir` : undefined}>
                 <Combine /> Tek SKU&apos;da birleştir
               </Button>
               <Button
@@ -893,7 +895,11 @@ function SkuCard({
             ))}
           </select>
         )}
-        <span className="text-xs text-muted-foreground">{sku.designs.length} tasarım</span>
+        <span
+          className={cn("text-xs tabular-nums", sku.designs.length > MAX_DESIGNS_PER_SKU ? "font-medium text-destructive" : "text-muted-foreground")}
+        >
+          {sku.designs.length}/{MAX_DESIGNS_PER_SKU} tasarım
+        </span>
         {!adding && (
           <Button
             type="button"

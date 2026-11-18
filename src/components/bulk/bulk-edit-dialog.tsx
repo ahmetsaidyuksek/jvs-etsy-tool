@@ -22,6 +22,7 @@ import {
   type TaxonomyOption,
 } from "@/lib/etsy/options";
 import { LISTING_STATES, MAX_TAGS, WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
+import { PRICE_MAX_USD, PRICE_MIN_USD, QUANTITY_MAX, QUANTITY_MIN, validatePriceUsd, validateQuantity, validateTag } from "@/lib/etsy/limits";
 import { TaxonomyPicker } from "./taxonomy-picker";
 import type { GridRow } from "./types";
 
@@ -192,7 +193,7 @@ function EditBody({
   let body: React.ReactNode = null;
 
   if (kind === "price") {
-    valid = amountNum != null && (priceMode !== "set" || amountNum > 0);
+    valid = amountNum != null && (priceMode !== "set" || validatePriceUsd(amountNum) == null);
     const transform = (p: number): number => {
       let r = priceMode === "set" ? (amountNum ?? 0) : priceMode === "pct" ? p * (1 + (amountNum ?? 0) / 100) : p + (amountNum ?? 0);
       if (round99) r = Math.floor(r) + 0.99;
@@ -203,7 +204,8 @@ function EditBody({
         const current = parseNumber(row.price);
         if (priceMode !== "set" && current == null) return { skip: "Fiyat okunamadı" };
         const next = transform(current ?? 0);
-        if (next <= 0) return { skip: "Yeni fiyat sıfır veya altında" };
+        const priceProblem = validatePriceUsd(next);
+        if (priceProblem) return { skip: `Yeni fiyat: ${priceProblem}` };
         const patch: Partial<BulkRow> = { price: money(next) };
         const vp = parsePriceList(row.variation_1_prices);
         if (applyVariations && vp.length > 0) {
@@ -212,7 +214,7 @@ function EditBody({
             const n = parseNumber(v);
             if (n == null) return { skip: "Varyasyon fiyatı okunamadı" };
             const t = transform(n);
-            if (t <= 0) return { skip: "Yeni varyasyon fiyatı sıfır veya altında" };
+            if (validatePriceUsd(t) != null) return { skip: `Yeni varyasyon fiyatı $${PRICE_MIN_USD.toFixed(2)} – $${PRICE_MAX_USD.toLocaleString("en-US")} dışında` };
             out.push(money(t));
           }
           patch.variation_1_prices = formatList(out);
@@ -249,18 +251,18 @@ function EditBody({
     );
   } else if (kind === "quantity") {
     const q = parseNumber(qty);
-    valid = q != null && Number.isInteger(q) && q >= 0 && q <= 999;
+    valid = validateQuantity(q) == null;
     apply = () => finish(() => ({ quantity: String(q) }));
     body = (
       <div className="space-y-1.5">
-        <Label htmlFor="bulk-qty">Adet (0–999)</Label>
+        <Label htmlFor="bulk-qty">Adet ({QUANTITY_MIN}–{QUANTITY_MAX})</Label>
         <Input id="bulk-qty" autoFocus inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
       </div>
     );
   } else if (kind === "tags") {
     const list = parseList(tagText).map((t) => t.toLowerCase());
-    const tooLong = list.find((t) => t.length > 20);
-    valid = (list.length > 0 || tagMode === "replace") && list.length <= MAX_TAGS && !tooLong;
+    const badTag = list.map((t) => validateTag(t)).find((e) => e != null);
+    valid = (list.length > 0 || tagMode === "replace") && list.length <= MAX_TAGS && !badTag;
     apply = () =>
       finish((row) => {
         const existing = parseList(row.tags).map((t) => t.toLowerCase());
@@ -290,7 +292,7 @@ function EditBody({
         <div className="space-y-1.5">
           <Label htmlFor="bulk-tags">Etiketler (virgülle ayırın)</Label>
           <Input id="bulk-tags" autoFocus value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="retro shirt, gift for her" />
-          {tooLong && <p className="text-xs text-destructive">&quot;{tooLong}&quot; 20 karakterden uzun.</p>}
+          {badTag && <p className="text-xs text-destructive">{badTag}</p>}
           {list.length > MAX_TAGS && <p className="text-xs text-destructive">En fazla {MAX_TAGS} etiket.</p>}
           {tagMode === "add" && (
             <p className="text-xs text-muted-foreground">

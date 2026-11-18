@@ -29,8 +29,11 @@ export const SYNC_STATUS_LABELS: Record<SyncStatus, string> = {
 
 export function whenMadeLabel(v: WhenMade | string): string {
   if (v === "made_to_order") return "Siparişe göre üretilir";
-  if (v === "before_2000") return "2000 öncesi";
+  if (v === "before_2007") return "2007 öncesi";
   if (v === "before_1700") return "1700 öncesi";
+  // Etsy'nin kaldırdığı eski değerler (veri düzeltme migration'ı bunları taşır; görünürse elle düzeltilmeli)
+  if (v === "before_2000") return "2000 öncesi (Etsy'de kaldırıldı)";
+  if (v === "2000_2009") return "2000–2009 (Etsy'de kaldırıldı)";
   if (/^\d{4}_\d{4}$/.test(v)) return v.replace("_", "–");
   return v.replace("_", " ");
 }

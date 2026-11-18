@@ -1,5 +1,6 @@
 // "Etsy'ye hazirlik" kontrol listesi. Saf fonksiyon; formda canli, sunucuda da kullanilabilir.
 import { MAX_PRODUCTS } from "./types";
+import { validatePriceCents } from "@/lib/etsy/limits";
 import { productCount } from "./matrix";
 import { MAX_LISTING_IMAGES, isVideoDurationOk } from "@/lib/profile-media/types";
 import { personalizationConfigSchema, type PersonalizationConfigInput } from "@/lib/personalization";
@@ -89,9 +90,9 @@ export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefau
     },
     {
       key: "prices",
-      label: "Tüm fiyatlar > 0",
-      ok: (input.basePriceCents ?? 0) > 0 && input.cellPricesCents.every((p) => p > 0),
-      hint: "Baz fiyatı ve hücre fiyatlarını kontrol edin.",
+      label: "Tüm fiyatlar $0.20 – $50,000 aralığında",
+      ok: validatePriceCents(input.basePriceCents) == null && input.cellPricesCents.every((p) => validatePriceCents(p) == null),
+      hint: "Baz fiyatı ve hücre fiyatlarını kontrol edin (Etsy: en az $0.20, en fazla $50,000).",
     },
     {
       key: "personalization",

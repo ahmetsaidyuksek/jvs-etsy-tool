@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MAX_TAG_LENGTH } from "@/lib/listing-types";
+import { charCount } from "@/lib/etsy/limits";
 
 export type TagInputProps = {
   id: string;
@@ -15,6 +16,8 @@ export type TagInputProps = {
   /** Tekil ad, hata mesajinda kullanilir: "etiket" / "malzeme" */
   noun: string;
   maxLength?: number;
+  /** Oge basina Etsy kurali: hata metni ya da null. Yeni ogeler reddedilir; mevcut gecersiz ogeler kirmizi gosterilir. */
+  validate?: (item: string) => string | null;
   placeholder?: string;
   /** Formdan gelen dis hata (ornegin zod) */
   error?: string;
@@ -31,6 +34,7 @@ export function TagInput({
   max,
   noun,
   maxLength = MAX_TAG_LENGTH,
+  validate,
   placeholder,
   error,
 }: TagInputProps) {
@@ -45,9 +49,15 @@ export function TagInput({
     for (const part of parts) {
       const tag = part.trim().toLowerCase();
       if (!tag) continue;
-      if (tag.length > maxLength) {
+      if (charCount(tag) > maxLength) {
         rejected.push(part);
         problems.push(`"${tag}" en fazla ${maxLength} karakter olabilir`);
+        continue;
+      }
+      const invalid = validate?.(tag) ?? null;
+      if (invalid) {
+        rejected.push(part);
+        problems.push(invalid);
         continue;
       }
       if (next.includes(tag)) {
@@ -107,7 +117,10 @@ export function TagInput({
     setLocalError(null);
   }
 
-  const shownError = error ?? localError;
+  // Veritabanindan gelen ve kurala uymayan mevcut ogeler: kirmizi isaretle, duzeltilene kadar hata goster
+  const invalidExisting = validate ? value.map((v) => ({ v, e: validate(v) })).filter((x) => x.e != null) : [];
+  const shownError = error ?? localError ?? invalidExisting[0]?.e ?? null;
+  const invalidSet = new Set(invalidExisting.map((x) => x.v));
   const atLimit = value.length >= max;
 
   return (
@@ -117,7 +130,11 @@ export function TagInput({
           {value.map((tag) => (
             <li
               key={tag}
-              className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground"
+              className={
+                invalidSet.has(tag)
+                  ? "inline-flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-0.5 text-xs text-destructive ring-1 ring-destructive/50"
+                  : "inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs text-secondary-foreground"
+              }
             >
               <span>{tag}</span>
               <Button
@@ -139,13 +156,19 @@ export function TagInput({
           value={draft}
           placeholder={atLimit ? `En fazla ${max} ${noun}` : (placeholder ?? "Yazıp Enter veya virgül ile ekleyin")}
           disabled={atLimit}
+          maxLength={maxLength}
           aria-invalid={shownError ? true : undefined}
           onChange={(e) => handleChange(e.target.value)}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           onBlur={commitDraft}
         />
-        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+        {draft && (
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title="Yazılan öğenin karakter sayısı">
+            {charCount(draft.trim())}/{maxLength}
+          </span>
+        )}
+        <span className={`shrink-0 text-xs tabular-nums ${value.length > max ? "text-destructive" : "text-muted-foreground"}`}>
           {value.length}/{max}
         </span>
       </div>

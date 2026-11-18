@@ -13,6 +13,7 @@ import type {
   PreparedFile,
   PreparedSku,
 } from "./types";
+import { MAX_DESIGNS_PER_SKU } from "./types";
 
 export { UploadError };
 
@@ -146,7 +147,7 @@ export async function addDesigns(input: AddDesignsInput, origin: string): Promis
   });
   const max = await prisma.skuDesign.aggregate({ where: { skuId: sku.id }, _max: { number: true } });
   const start = (max._max.number ?? 0) + 1;
-  if (start - 1 + input.designs.length > 50) throw new UploadError("Bir SKU'da en fazla 50 tasarım olabilir.");
+  if (start - 1 + input.designs.length > MAX_DESIGNS_PER_SKU) throw new UploadError(`Bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} tasarım olabilir.`);
   let designs: PreparedDesign[];
   try {
     designs = await createDesigns(sku, folder.driveFolderId, start, input.designs, origin);
