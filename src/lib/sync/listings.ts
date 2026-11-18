@@ -12,9 +12,10 @@ import type {
 } from "@/lib/etsy/types";
 import { fromCents, priceMatrixKey, type ListingDTO, type ListingVariationDTO } from "@/lib/listing-types";
 import { toEtsyQuestions, toLegacyPersonalization } from "@/lib/personalization";
-import { getListing } from "@/lib/repositories/listings";
+import { getListing, recordEtsyListingCreated } from "@/lib/repositories/listings";
 import { getListingDefaults } from "@/lib/settings";
 import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
+import { EtsyOwnershipError, IMPORTED_LISTING_MESSAGE } from "@/lib/etsy/ownership-core";
 
 /** Kullaniciya gosterilebilecek Turkce hata. */
 export class SyncError extends Error {
@@ -36,7 +37,7 @@ function toEtsyId(value: string | null | undefined): number | undefined {
 }
 
 function describeError(err: unknown): string {
-  if (err instanceof SyncError) return err.message;
+  if (err instanceof SyncError || err instanceof EtsyOwnershipError) return err.message;
   if (err instanceof EtsyApiError) return `Etsy hatası (${err.status}): ${err.message}`.slice(0, 300);
   if (err instanceof Error) return `Beklenmeyen hata: ${err.message}`.slice(0, 300);
   return "Bilinmeyen hata";
@@ -279,7 +280,18 @@ async function setSyncError(id: string, message: string) {
 
 // --- Disa acik fonksiyonlar --------------------------------------------------
 
+/**
+ * Magazadan iceri aktarilan ilana Etsy'de yazma/silme KALICI olarak yasaktir. Hicbir yerel degisiklik yapmadan,
+ * Etsy istemcisine hic ulasmadan reddeder (istemci katmaninda ayrica ikinci bir sahiplik kilidi vardir).
+ */
+async function assertNotImported(localId: string): Promise<void> {
+  const row = await prisma.listing.findUnique({ where: { id: localId }, select: { origin: true } });
+  if (row?.origin === "imported") throw new SyncError(IMPORTED_LISTING_MESSAGE);
+}
+
 export async function pushListingToEtsy(localId: string): Promise<void> {
+  // Iceri aktarilan ilanlar: yerel kaydin durumunu da degistirmeden hemen reddet.
+  await assertNotImported(localId);
   // Salt-okunur kilit: yerel kaydin durumunu da degistirmeden hemen reddet.
   if (!ETSY_WRITES_ENABLED) throw new SyncError(ETSY_WRITES_DISABLED_MESSAGE);
   try {
@@ -294,7 +306,7 @@ export async function pushListingToEtsy(localId: string): Promise<void> {
       remote = await api.createDraftListing(payload);
       etsyId = remote.listing_id;
       // Sonraki adimlar basarisiz olsa da tekrarda kopya olusmasin
-      await prisma.listing.update({ where: { id: localId }, data: { etsyListingId: String(etsyId) } });
+      await recordEtsyListingCreated(localId, etsyId);
     } else {
       remote = await api.updateListing(etsyId, payload);
     }
@@ -366,6 +378,7 @@ async function uploadMissingImages(api: EtsyApi, listing: ListingDTO, etsyId: nu
 }
 
 export async function deleteListingOnEtsy(localId: string): Promise<void> {
+  await assertNotImported(localId);
   if (!ETSY_WRITES_ENABLED) throw new SyncError(ETSY_WRITES_DISABLED_MESSAGE);
   const listing = await prisma.listing.findUnique({ where: { id: localId } });
   if (!listing) throw new SyncError("İlan bulunamadı.");
@@ -385,7 +398,7 @@ export async function deleteListingOnEtsy(localId: string): Promise<void> {
     prisma.listingImage.updateMany({ where: { listingId: localId }, data: { etsyImageId: null } }),
     prisma.listing.update({
       where: { id: localId },
-      data: { etsyListingId: null, syncStatus: "local", syncError: null, lastSyncedAt: null, state: "draft" },
+      data: { etsyListingId: null, etsyCreatedAt: null, syncStatus: "local", syncError: null, lastSyncedAt: null, state: "draft" },
     }),
   ]);
 }
@@ -415,7 +428,7 @@ export async function importListingsFromEtsy(opts: {
 }
 
 /** @returns true ise kayit zaten vardi (guncellendi) */
-async function upsertFromEtsy(r: EtsyShopListing): Promise<boolean> {
+export async function upsertFromEtsy(r: EtsyShopListing): Promise<boolean> {
   const etsyListingId = String(r.listing_id);
   const data = {
     title: r.title,
@@ -426,6 +439,7 @@ async function upsertFromEtsy(r: EtsyShopListing): Promise<boolean> {
     sku: r.skus?.[0] ?? null,
     tags: JSON.stringify(r.tags ?? []),
     materials: JSON.stringify(r.materials ?? []),
+    origin: "imported" as const,
     state: LOCAL_STATES.has(r.state) ? r.state : "inactive",
     taxonomyId: r.taxonomy_id ?? null,
     whoMade: r.who_made,
@@ -448,11 +462,19 @@ async function upsertFromEtsy(r: EtsyShopListing): Promise<boolean> {
       altText: i.alt_text ?? null,
     }));
 
-  const existing = await prisma.listing.findUnique({ where: { etsyListingId }, select: { id: true } });
+  const existing = await prisma.listing.findUnique({
+    where: { etsyListingId },
+    select: { id: true, origin: true, etsyCreatedAt: true },
+  });
   if (existing) {
+    // Uygulamanin kendi olusturdugu ilan (etsyCreatedAt dolu) tekrar okunsa bile "app" kalir; digerleri "imported" olur.
+    const appCreated = existing.origin === "app" && existing.etsyCreatedAt !== null;
     await prisma.$transaction([
       prisma.listingImage.deleteMany({ where: { listingId: existing.id } }),
-      prisma.listing.update({ where: { id: existing.id }, data: { ...data, images: { create: images } } }),
+      prisma.listing.update({
+        where: { id: existing.id },
+        data: { ...data, ...(appCreated ? { origin: "app" as const } : {}), images: { create: images } },
+      }),
     ]);
     return true;
   }

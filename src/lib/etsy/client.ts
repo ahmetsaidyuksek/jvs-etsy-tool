@@ -21,7 +21,14 @@ import type {
   UpdateListingPropertyInput,
   UpdatePersonalizationInput,
 } from "./types";
-import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "./write-guard";
+import { assertAppOwnedListing, assertAppOwnedSection } from "./ownership";
+import { EtsyOwnershipError, UNKNOWN_WRITE_MESSAGE, classifyEtsyWritePath, requestsActiveState } from "./ownership-core";
+import {
+  ETSY_ALLOW_PUBLISH,
+  ETSY_PUBLISH_BLOCKED_MESSAGE,
+  ETSY_WRITES_DISABLED_MESSAGE,
+  ETSY_WRITES_ENABLED,
+} from "./write-guard";
 
 export const ETSY_API_BASE = "https://api.etsy.com/v3/application";
 export const ETSY_TOKEN_URL = "https://api.etsy.com/v3/public/oauth/token";
@@ -130,15 +137,56 @@ function extractMessage(body: unknown, fallback: string): string {
   return fallback;
 }
 
+/**
+ * YALNIZCA TESTLER ICIN: yazma kilidini/yayin kilidini gecersiz kilar ve sahte fetch enjekte eder.
+ * Uretimde hic gecirilmez; ayrica yalnizca node test calistiricisinin icinde (NODE_TEST_CONTEXT) dikkate alinir.
+ */
+export type EtsyTestOverrides = {
+  writesEnabled?: boolean;
+  allowPublish?: boolean;
+  fetch?: typeof fetch;
+};
+
 export class RealEtsyApi implements EtsyApi {
+  private readonly testOverrides: EtsyTestOverrides | undefined;
+
   constructor(
     private readonly store: EtsyTokenStore,
     private readonly shopId: string | null,
-  ) {}
+    testOverrides?: EtsyTestOverrides,
+  ) {
+    this.testOverrides = process.env.NODE_TEST_CONTEXT ? testOverrides : undefined;
+  }
 
   private requireShopId(): string {
     if (!this.shopId) throw new EtsyNotConnectedError("Etsy mağaza bilgisi bulunamadı. Bağlantıyı yeniden kurun.");
     return this.shopId;
+  }
+
+  /**
+   * SAHIPLIK KILIDI (global kilidin ALTINDA): Etsy'ye yazan her istek fetch'ten once buradan gecer.
+   * Magazadan iceri aktarilan ilan/bolumlere yazma/silme kalici olarak yasaktir; yalnizca uygulamanin kendi
+   * olusturdugu kayitlar degistirilebilir. Taninmayan hedef reddedilir. Bkz. ownership.ts.
+   */
+  private async assertWriteAllowed(method: string, path: string, opts: RequestOptions): Promise<void> {
+    const allowPublish: boolean = this.testOverrides?.allowPublish ?? ETSY_ALLOW_PUBLISH;
+    if (
+      !allowPublish &&
+      requestsActiveState({ query: opts.query, json: opts.json, urlencoded: opts.urlencoded, form: opts.form })
+    ) {
+      throw new EtsyApiError(403, ETSY_PUBLISH_BLOCKED_MESSAGE);
+    }
+    const target = classifyEtsyWritePath(method, path);
+    switch (target.kind) {
+      case "create":
+        return;
+      case "listing":
+        return assertAppOwnedListing(target.id);
+      case "section":
+        return assertAppOwnedSection(target.id);
+      default:
+        throw new EtsyOwnershipError(UNKNOWN_WRITE_MESSAGE);
+    }
   }
 
   private async getAccessToken(): Promise<string> {
@@ -154,8 +202,10 @@ export class RealEtsyApi implements EtsyApi {
     // SALT-OKUNUR KILIT: magazaya yazan hicbir istek (POST/PUT/PATCH/DELETE) gonderilmez.
     // Bkz. write-guard.ts. Bu kontrol fetch'ten ONCE yapilir; istek agdan hic cikmaz.
     const method = (opts.method ?? "GET").toUpperCase();
-    if (method !== "GET" && !ETSY_WRITES_ENABLED) {
-      throw new EtsyApiError(403, ETSY_WRITES_DISABLED_MESSAGE);
+    if (method !== "GET") {
+      const writesEnabled: boolean = this.testOverrides?.writesEnabled ?? ETSY_WRITES_ENABLED;
+      if (!writesEnabled) throw new EtsyApiError(403, ETSY_WRITES_DISABLED_MESSAGE);
+      await this.assertWriteAllowed(method, path, opts);
     }
 
     const url = new URL(ETSY_API_BASE + path);
@@ -178,7 +228,8 @@ export class RealEtsyApi implements EtsyApi {
         body = opts.urlencoded;
       }
 
-      const res = await fetch(url, { method: opts.method ?? "GET", headers, body, cache: "no-store" });
+      const doFetch = this.testOverrides?.fetch ?? fetch;
+      const res = await doFetch(url, { method: opts.method ?? "GET", headers, body, cache: "no-store" });
       if (res.ok) {
         if (res.status === 204) return undefined as T;
         const text = await res.text();

@@ -27,6 +27,8 @@ export type SectionListItem = {
   nextSkuCode: string;
   nextSkuNumber: number;
   etsySectionId: string | null;
+  /** app | imported: magazadan gelen bolum Etsy'de degistirilemez/silinemez (yeniden adlandirma/silme yalnizca yerel) */
+  origin: "app" | "imported";
   driveFolderId: string | null;
 };
 

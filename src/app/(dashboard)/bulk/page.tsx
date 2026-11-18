@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { BulkGridLoader } from "@/components/bulk/bulk-grid-loader";
-import type { BulkFilter, InitialRow } from "@/components/bulk/bulk-grid";
+import type { BulkFilter, BulkOrigin, InitialRow } from "@/components/bulk/bulk-grid";
 import { Skeleton } from "@/components/ui/skeleton";
 import { rowFromListing } from "@/lib/bulk/columns";
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
-import type { SyncStatus } from "@/lib/listing-types";
+import { LISTING_ORIGINS, type SyncStatus } from "@/lib/listing-types";
 import { listListingsFull } from "@/lib/repositories/listings";
 
 const MAX_ROWS = 1000;
@@ -16,6 +16,10 @@ function parseFilter(sp: SearchParams): BulkFilter {
   return f === "unsynced" || f === "error" ? f : "all";
 }
 
+function parseOrigin(sp: SearchParams): BulkOrigin {
+  return LISTING_ORIGINS.find((o) => o === sp.origin) ?? "all";
+}
+
 const FILTER_STATUSES: Record<BulkFilter, SyncStatus[] | undefined> = {
   all: undefined,
   unsynced: ["local", "dirty", "error"],
@@ -23,9 +27,15 @@ const FILTER_STATUSES: Record<BulkFilter, SyncStatus[] | undefined> = {
 };
 
 async function BulkContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const filter = parseFilter(await searchParams);
+  const sp = await searchParams;
+  const filter = parseFilter(sp);
+  const origin = parseOrigin(sp);
   const [listings, options] = await Promise.all([
-    listListingsFull({ syncStatuses: FILTER_STATUSES[filter], take: MAX_ROWS }),
+    listListingsFull({
+      syncStatuses: FILTER_STATUSES[filter],
+      origin: origin === "all" ? undefined : origin,
+      take: MAX_ROWS,
+    }),
     loadEtsyOptions(),
   ]);
 
@@ -36,13 +46,15 @@ async function BulkContent({ searchParams }: { searchParams: Promise<SearchParam
     syncError: l.syncError,
     locks: l.lockedGroups,
     profileId: l.profileId,
+    origin: l.origin,
   }));
 
   return (
     <BulkGridLoader
-      key={filter}
+      key={`${filter}:${origin}`}
       initialRows={initialRows}
       filter={filter}
+      origin={origin}
       options={{
         shipping: options.shippingProfiles,
         returns: options.returnPolicies,

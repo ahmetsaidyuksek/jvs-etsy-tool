@@ -51,7 +51,7 @@ import {
   type ColumnKey,
 } from "@/lib/bulk/columns";
 import type { Option, TaxonomyOption } from "@/lib/etsy/options";
-import type { LockGroup, SyncStatus } from "@/lib/listing-types";
+import { LISTING_ORIGIN_LABELS, type ListingOrigin, type LockGroup, type SyncStatus } from "@/lib/listing-types";
 import { cn } from "@/lib/utils";
 import { BulkEditDialog, type BulkEditKind, type PatchFn } from "./bulk-edit-dialog";
 import { buildColumns, buildGutter } from "./grid-columns";
@@ -75,7 +75,11 @@ export type InitialRow = {
   syncError: string | null;
   locks: LockGroup[];
   profileId: string | null;
+  origin: ListingOrigin;
 };
+
+/** Kaynak filtresi: all = tumu */
+export type BulkOrigin = ListingOrigin | "all";
 
 export type BulkFilter = "all" | "unsynced" | "error";
 
@@ -89,6 +93,12 @@ export type BulkOptions = {
 const HIDDEN_STORAGE_KEY = "bulk-hidden-columns-v1";
 const SAVE_CHUNK = 25;
 const EXPORT_GET_LIMIT = 150;
+
+const ORIGIN_ITEMS: { value: BulkOrigin; label: string }[] = [
+  { value: "all", label: "Kaynak: Tümü" },
+  { value: "app", label: `Kaynak: ${LISTING_ORIGIN_LABELS.app}` },
+  { value: "imported", label: `Kaynak: ${LISTING_ORIGIN_LABELS.imported}` },
+];
 
 const FILTER_ITEMS: { value: BulkFilter; label: string }[] = [
   { value: "all", label: "Tümü" },
@@ -121,10 +131,12 @@ function copySku(sku: string): string {
 export function BulkGrid({
   initialRows,
   filter,
+  origin,
   options,
 }: {
   initialRows: InitialRow[];
   filter: BulkFilter;
+  origin: BulkOrigin;
   options: BulkOptions;
 }) {
   const router = useRouter();
@@ -132,11 +144,12 @@ export function BulkGrid({
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const [rows, setRows] = useState<GridRow[]>(() =>
-    initialRows.map((r) => gridRowFromSaved(r.id, r.values, r.sync, r.syncError, r.locks, r.profileId)),
+    initialRows.map((r) => gridRowFromSaved(r.id, r.values, r.sync, r.syncError, r.locks, r.profileId, r.origin)),
   );
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [hidden, setHidden] = useState<Set<ColumnKey>>(loadHidden);
   const [filterValue, setFilterValue] = useState<BulkFilter>(filter);
+  const [originValue, setOriginValue] = useState<BulkOrigin>(origin);
   const [gridHeight, setGridHeight] = useState(520);
   const [wide, setWide] = useState(true);
 
@@ -172,10 +185,13 @@ export function BulkGrid({
     () => Object.values(errors).reduce((n, e) => n + Object.keys(e).length, 0),
     [errors],
   );
-  const dirtyRows = useMemo(() => rows.filter((r) => r._status !== "clean"), [rows]);
+  // Magazadan iceri aktarilan satirlar salt okunur: kaydedilmez, toplu degisikliklere ve Etsy gonderimine girmez.
+  const dirtyRows = useMemo(() => rows.filter((r) => r._status !== "clean" && r._origin !== "imported"), [rows]);
+  const importedTotal = useMemo(() => rows.filter((r) => r._origin === "imported").length, [rows]);
   const dirtyCount = dirtyRows.length;
   const selectedRows = useMemo(() => rows.filter((r) => selected.has(r._key)), [rows, selected]);
   const selectedUnsaved = selectedRows.filter((r) => r._status !== "clean" || !r._id);
+  const selectedEditable = useMemo(() => selectedRows.filter((r) => r._origin !== "imported"), [selectedRows]);
   const lockedSelected = useMemo(() => selectedRows.filter((r) => r._id && r._locks.length > 0), [selectedRows]);
   const lockedTotal = useMemo(() => rows.filter((r) => r._locks.length > 0).length, [rows]);
   const taxonomyPaths = useMemo(() => new Map(options.taxonomy.map((t) => [t.id, t.path])), [options.taxonomy]);
@@ -270,6 +286,7 @@ export function BulkGrid({
     const processed = next.map((r) => {
       const prev = prevByKey.get(r._key);
       if (!prev || prev === r || sameValues(prev, r)) return r;
+      if (prev._origin === "imported") return prev; // salt okunur: her turlu degisiklik (yapistirma, silme) geri alinir
       return { ...r, _status: r._status === "clean" ? ("modified" as const) : r._status, _saveError: null };
     });
 
@@ -379,11 +396,16 @@ export function BulkGrid({
       const touched = new Set<string>();
       let updated = 0;
       let added = 0;
+      let skippedImported = 0;
       for (const values of imported) {
         const k = normSku(values.sku);
         const idx = k ? indexBySku.get(k) : undefined;
         if (idx !== undefined && !touched.has(next[idx]._key)) {
           const cur = next[idx];
+          if (cur._origin === "imported") {
+            skippedImported++;
+            continue;
+          }
           next[idx] = { ...cur, ...values, _status: cur._status === "new" ? "new" : "modified", _saveError: null };
           touched.add(cur._key);
           updated++;
@@ -394,6 +416,9 @@ export function BulkGrid({
       }
       setRows(next);
       toast.success(`İçe aktarıldı: ${added} yeni, ${updated} güncellenen satır. Kaydetmeyi unutmayın.`);
+      if (skippedImported > 0) {
+        toast.warning(`${skippedImported} satır atlandı: SKU'su mağazadan içe aktarılan (salt okunur) bir ilanla eşleşiyor.`);
+      }
     }
   }
 
@@ -404,6 +429,10 @@ export function BulkGrid({
     let changed = 0;
     const nextRows = rowsRef.current.map((r) => {
         if (!keys.has(r._key)) return r;
+        if (r._origin === "imported") {
+          skipped.push(`${r.sku || r.title || "(adsız)"}: mağazadan içe aktarıldı (salt okunur)`);
+          return r;
+        }
         const res = patch(r);
         if ("skip" in res) {
           skipped.push(`${r.sku || r.title || "(adsız)"}: ${res.skip}`);
@@ -427,7 +456,7 @@ export function BulkGrid({
 
   // --- Kaydet ---
   const saveAll = useCallback(async (): Promise<boolean> => {
-    const pending = rowsRef.current.filter((r) => r._status !== "clean");
+    const pending = rowsRef.current.filter((r) => r._status !== "clean" && r._origin !== "imported");
     if (pending.length === 0) {
       toast.info("Kaydedilecek değişiklik yok.");
       return true;
@@ -545,7 +574,7 @@ export function BulkGrid({
   }
 
   // --- Etsy'ye gonderme ---
-  const pushTargets: PushTarget[] = selectedRows
+  const pushTargets: PushTarget[] = selectedEditable
     .filter((r) => r._id)
     .map((r) => ({ id: r._id as string, sku: r.sku, title: r.title, state: r.state.trim().toLowerCase() || "draft" }));
 
@@ -561,18 +590,25 @@ export function BulkGrid({
     );
   }, []);
 
-  function changeFilter(next: BulkFilter) {
-    if (next === filterValue) return;
+  function navigate(nextFilter: BulkFilter, nextOrigin: BulkOrigin) {
+    if (nextFilter === filterValue && nextOrigin === originValue) return;
     if (dirtyCount > 0 && !window.confirm("Kaydedilmemiş değişiklikler var; filtre değişirse kaybolacak. Devam edilsin mi?")) {
       return;
     }
-    setFilterValue(next);
-    router.replace(next === "all" ? "/bulk" : `/bulk?filter=${next}`);
+    setFilterValue(nextFilter);
+    setOriginValue(nextOrigin);
+    const params = new URLSearchParams();
+    if (nextFilter !== "all") params.set("filter", nextFilter);
+    if (nextOrigin !== "all") params.set("origin", nextOrigin);
+    const qs = params.toString();
+    router.replace(qs ? `/bulk?${qs}` : "/bulk");
   }
+  const changeFilter = (next: BulkFilter) => navigate(next, originValue);
 
   const pickerRow = pickerFor ? rows.find((r) => r._key === pickerFor) : undefined;
   const deleteRows = deleteKeys ? rows.filter((r) => deleteKeys.includes(r._key)) : [];
   const deleteSavedCount = deleteRows.filter((r) => r._id).length;
+  const deleteImportedCount = deleteRows.filter((r) => r._origin === "imported").length;
 
   const selCount = selectedRows.length;
   const noSel = selCount === 0;
@@ -598,6 +634,23 @@ export function BulkGrid({
           </SelectContent>
         </Select>
 
+        <Select
+          value={originValue}
+          onValueChange={(v) => v && navigate(filterValue, v as BulkOrigin)}
+          items={ORIGIN_ITEMS}
+        >
+          <SelectTrigger aria-label="Kaynak filtresi" className="w-48">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            {ORIGIN_ITEMS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
         <Button variant="outline" onClick={() => setImportOpen(true)}>
           <Upload /> Dosya İçe Aktar
         </Button>
@@ -607,7 +660,12 @@ export function BulkGrid({
         <Button variant="outline" onClick={duplicateSelected} disabled={noSel}>
           <Copy /> Seçilenleri çoğalt
         </Button>
-        <Button variant="outline" onClick={requestDelete} disabled={noSel}>
+        <Button
+          variant="outline"
+          onClick={requestDelete}
+          disabled={noSel}
+          title="İçe aktarılan ilanlar yalnızca uygulamadan kaldırılır; Etsy'deki ilana dokunulmaz"
+        >
           <Trash2 /> Seçilenleri sil
         </Button>
         <Button
@@ -678,8 +736,8 @@ export function BulkGrid({
           <Button
             variant="outline"
             onClick={() => setPushOpen(true)}
-            disabled={noSel || !ETSY_WRITES_ENABLED}
-            title={ETSY_WRITES_ENABLED ? undefined : ETSY_WRITES_DISABLED_MESSAGE}
+            disabled={selectedEditable.length === 0 || !ETSY_WRITES_ENABLED}
+            title={ETSY_WRITES_ENABLED ? "İçe aktarılan (salt okunur) ilanlar Etsy'ye gönderilmez" : ETSY_WRITES_DISABLED_MESSAGE}
           >
             <Send /> Seçilenleri Etsy&apos;ye Gönder
           </Button>
@@ -692,6 +750,14 @@ export function BulkGrid({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span className="tabular-nums">{rows.length} satır</span>
         <span className="tabular-nums">{selCount} seçili</span>
+        {importedTotal > 0 && (
+          <span
+            className="inline-flex items-center gap-1 tabular-nums"
+            title="Mağazadan içe aktarılan ilanlar salt okunurdur: kaydedilmez, toplu değişiklik ve Etsy gönderimi dışında tutulur (yalnızca dışa aktarılabilir)"
+          >
+            <Lock className="size-3.5" /> {importedTotal} içe aktarıldı (salt okunur)
+          </span>
+        )}
         {lockedTotal > 0 && (
           <span className="inline-flex items-center gap-1 tabular-nums text-amber-700 dark:text-amber-400" title="Elle düzenlendiği için profil değişikliklerinden korunan ilanlar">
             <Lock className="size-3.5" /> {lockedTotal} kilitli
@@ -734,6 +800,7 @@ export function BulkGrid({
             cn(
               rowData._status === "new" && "bulk-row-new",
               rowData._status === "modified" && "bulk-row-modified",
+              rowData._origin === "imported" && "opacity-75",
               selected.has(rowData._key) && "bulk-row-selected",
             ) || undefined
           }
@@ -779,8 +846,13 @@ export function BulkGrid({
       <Dialog open={deleteKeys !== null} onOpenChange={(o) => !o && !deleting && setDeleteKeys(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{deleteRows.length} satır silinsin mi?</DialogTitle>
+            <DialogTitle>
+              {deleteRows.length} satır {deleteImportedCount > 0 ? "kaldırılsın mı?" : "silinsin mi?"}
+            </DialogTitle>
             <DialogDescription>
+              {deleteImportedCount > 0
+                ? `${deleteImportedCount} içe aktarılmış ilan yalnızca bu uygulamadaki kayıttan kaldırılır; Etsy mağazanızdaki ilanlara HİÇBİR ŞEY olmaz. `
+                : ""}
               {deleteSavedCount > 0
                 ? `${deleteSavedCount} kayıtlı ilan veritabanından kalıcı olarak silinir (Etsy'deki ilanlara dokunulmaz). `
                 : ""}

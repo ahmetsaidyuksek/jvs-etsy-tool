@@ -23,6 +23,7 @@ import {
   type ListingImageDTO,
   type ListingInput,
   type ListingListItemDTO,
+  type ListingOrigin,
   type ListingState,
   type DimensionUnit,
   type ListingVariationDTO,
@@ -55,6 +56,7 @@ function toBaseDTO(row: Listing): Omit<ListingDTO, "images" | "variations"> {
   return {
     id: row.id,
     etsyListingId: row.etsyListingId,
+    origin: row.origin === "imported" ? "imported" : "app",
     title: row.title,
     description: row.description,
     price: row.price,
@@ -156,7 +158,6 @@ function buildVariationRows(
 /** Yalnizca girdide bulunan alanlari update verisine cevirir. */
 function buildScalarUpdate(input: Partial<ParsedListingInput>): Prisma.ListingUncheckedUpdateInput {
   const data: Prisma.ListingUncheckedUpdateInput = {};
-  if (input.etsyListingId !== undefined) data.etsyListingId = input.etsyListingId;
   if (input.title !== undefined) data.title = input.title;
   if (input.description !== undefined) data.description = input.description;
   if (input.price !== undefined) data.price = toCents(input.price);
@@ -197,6 +198,8 @@ function buildScalarUpdate(input: Partial<ParsedListingInput>): Prisma.ListingUn
 // --- Okuma -------------------------------------------------------------------
 
 export type ListListingsParams = {
+  /** Kaynak: uygulamada olusturulan ya da magazadan iceri aktarilan */
+  origin?: ListingOrigin;
   state?: ListingState;
   syncStatus?: SyncStatus;
   /** Baslik, SKU ya da Etsy ilan numarasinda arar */
@@ -207,6 +210,7 @@ export type ListListingsParams = {
 
 function buildListWhere(params: ListListingsParams): Prisma.ListingWhereInput {
   const where: Prisma.ListingWhereInput = {};
+  if (params.origin) where.origin = params.origin;
   if (params.state) where.state = params.state;
   if (params.syncStatus) where.syncStatus = params.syncStatus;
   const q = params.search?.trim();
@@ -249,7 +253,8 @@ export async function createListing(input: ListingInput): Promise<ListingDTO> {
   const parsed = listingInputSchema.parse(input);
   const row = await prisma.listing.create({
     data: {
-      etsyListingId: parsed.etsyListingId ?? null,
+      etsyListingId: null,
+      origin: "app",
       title: parsed.title,
       description: parsed.description,
       price: toCents(parsed.price),
@@ -299,6 +304,14 @@ export async function createListing(input: ListingInput): Promise<ListingDTO> {
  */
 export type UpdateSource = "manual" | "system";
 
+/** Magazadan iceri aktarilan ilan uygulamada da salt okunurdur; duzenleme/kaydetme reddedilir. */
+export class ImportedListingReadOnlyError extends Error {
+  constructor(message = "Bu ilan mağazadan içe aktarıldı ve salt okunurdur; değiştirilemez.") {
+    super(message);
+    this.name = "ImportedListingReadOnlyError";
+  }
+}
+
 /**
  * Kismi guncelleme. images/variations gonderilirse mevcut kayitlar silinip yenileri yazilir.
  * Ilan daha once "synced" durumdaysa syncStatus "dirty" olur. Ilan yoksa null doner.
@@ -314,6 +327,7 @@ export async function updateListing(
     const current = await tx.listing.findUnique({
       where: { id },
       select: {
+        origin: true,
         syncStatus: true,
         price: true,
         priceMatrix: true,
@@ -323,6 +337,7 @@ export async function updateListing(
       },
     });
     if (!current) return false;
+    if (current.origin === "imported") throw new ImportedListingReadOnlyError();
 
     const data = buildScalarUpdate(parsed);
     if (current.syncStatus === "synced") data.syncStatus = "dirty";
@@ -407,6 +422,22 @@ export async function updateListing(
   return found ? getListing(id) : null;
 }
 
+/**
+ * Etsy'de uygulamanin olusturdugu ilani yerele baglar. YALNIZCA push kodu cagirir (etsyListingId sunucu-sahiplidir).
+ * Yalnizca origin "app" ve etsyListingId henuz bos olan ilanda calisir; Etsy kimligi ile olusturulma zamani birlikte yazilir.
+ */
+export async function recordEtsyListingCreated(listingId: string, etsyListingId: string | number): Promise<void> {
+  const etsyId = String(etsyListingId).trim();
+  if (!/^[1-9][0-9]{0,18}$/.test(etsyId)) throw new Error("Geçersiz Etsy ilan kimliği.");
+  const res = await prisma.listing.updateMany({
+    where: { id: listingId, origin: "app", etsyListingId: null },
+    data: { etsyListingId: etsyId, etsyCreatedAt: new Date() },
+  });
+  if (res.count !== 1) {
+    throw new Error("Etsy ilan kimliği yazılamadı: ilan yok, içe aktarılmış ya da zaten bir Etsy ilanına bağlı.");
+  }
+}
+
 /** Ilani ve iliskili gorsel/varyasyonlarini siler. Silinen kayit sayisini doner. */
 export async function deleteListings(ids: string[]): Promise<number> {
   if (ids.length === 0) return 0;
@@ -431,6 +462,8 @@ export async function duplicateListing(id: string): Promise<ListingDTO | null> {
   const copy = await prisma.listing.create({
     data: {
       etsyListingId: null,
+      origin: "app",
+      etsyCreatedAt: null,
       title: `${src.title} (Kopya)`.slice(0, 140),
       description: src.description,
       price: src.price,
@@ -502,6 +535,7 @@ export async function duplicateListing(id: string): Promise<ListingDTO | null> {
 // --- Toplu duzenleme ---------------------------------------------------------
 
 export type ListListingsFullParams = {
+  origin?: ListingOrigin;
   /** Birden fazla durumu birlikte filtreler (or. local|dirty|error) */
   syncStatuses?: SyncStatus[];
   ids?: string[];
@@ -511,6 +545,7 @@ export type ListListingsFullParams = {
 /** Gorsel ve varyasyonlariyla birlikte tam ilanlar (toplu duzenleme / disa aktarma). */
 export async function listListingsFull(params: ListListingsFullParams = {}): Promise<ListingDTO[]> {
   const where: Prisma.ListingWhereInput = {};
+  if (params.origin) where.origin = params.origin;
   if (params.syncStatuses?.length) where.syncStatus = { in: params.syncStatuses };
   if (params.ids) where.id = { in: params.ids };
   const rows = await prisma.listing.findMany({
@@ -555,8 +590,9 @@ export async function replaceListingDriveMedia(
   videoDriveFileId: string | null,
 ): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
-    const current = await tx.listing.findUnique({ where: { id: listingId }, select: { syncStatus: true, lockedGroups: true } });
+    const current = await tx.listing.findUnique({ where: { id: listingId }, select: { origin: true, syncStatus: true, lockedGroups: true } });
     if (!current) return false;
+    if (current.origin === "imported") throw new ImportedListingReadOnlyError();
     // Yeni mockup'lar bilerek uretildi: gorsel kilidi kalkar, ilan gorselleri yeniden profile baglanir.
     const lockedGroups = JSON.stringify(parseJsonArray(current.lockedGroups).filter((g) => g !== "media"));
     await tx.listingImage.deleteMany({ where: { listingId } });
@@ -586,4 +622,14 @@ export async function replaceListingDriveMedia(
 export async function getListingImageDriveFileId(imageId: string): Promise<string | null> {
   const row = await prisma.listingImage.findUnique({ where: { id: imageId }, select: { driveFileId: true } });
   return row?.driveFileId ?? null;
+}
+
+/** Ilan kimligi -> kaynak (app | imported). Yalnizca var olan ilanlar donulur. */
+export async function getListingOrigins(ids: string[]): Promise<Map<string, ListingOrigin>> {
+  const out = new Map<string, ListingOrigin>();
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return out;
+  const rows = await prisma.listing.findMany({ where: { id: { in: unique } }, select: { id: true, origin: true } });
+  for (const r of rows) out.set(r.id, r.origin === "imported" ? "imported" : "app");
+  return out;
 }

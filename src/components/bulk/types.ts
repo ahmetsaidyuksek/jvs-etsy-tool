@@ -4,7 +4,7 @@ import {
   type BulkRow,
   type CellErrors,
 } from "@/lib/bulk/columns";
-import type { LockGroup, SyncStatus } from "@/lib/listing-types";
+import type { ListingOrigin, LockGroup, SyncStatus } from "@/lib/listing-types";
 
 /** new = henuz kaydedilmemis yeni satir, modified = kayitli satirda kaydedilmemis degisiklik */
 export type RowStatus = "clean" | "new" | "modified";
@@ -20,6 +20,8 @@ export type GridRow = BulkRow & {
   _locks: LockGroup[];
   /** Ilanin bagli oldugu profil (yoksa null) */
   _profileId: string | null;
+  /** imported = magazadan iceri aktarildi: salt okunur (kaydedilmez, toplu degisiklik/Etsy gonderimi disinda) */
+  _origin: ListingOrigin;
   _status: RowStatus;
   /** Son kaydetme denemesinin hatasi */
   _saveError: string | null;
@@ -43,6 +45,7 @@ export function newGridRow(values: Partial<BulkRow> = {}): GridRow {
     _syncError: null,
     _locks: [],
     _profileId: null,
+    _origin: "app",
     _status: "new",
     _saveError: null,
   };
@@ -55,6 +58,7 @@ export function gridRowFromSaved(
   syncError: string | null,
   locks: LockGroup[] = [],
   profileId: string | null = null,
+  origin: ListingOrigin = "app",
 ): GridRow {
   return {
     ...values,
@@ -64,6 +68,7 @@ export function gridRowFromSaved(
     _syncError: syncError,
     _locks: locks,
     _profileId: profileId,
+    _origin: origin,
     _status: "clean",
     _saveError: null,
   };

@@ -1,13 +1,21 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ImageIcon, Sheet, Upload } from "lucide-react";
+import { ImageIcon, Lock, Sheet, Upload } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ListingRowActions } from "@/components/listings/listing-row-actions";
 import { ListingsFilters } from "@/components/listings/listings-filters";
 import { StateBadge, SyncBadge } from "@/components/listings/status-badges";
-import { LISTING_STATES, SYNC_STATUSES, type ListingState, type SyncStatus } from "@/lib/listing-types";
+import {
+  LISTING_ORIGINS,
+  LISTING_STATES,
+  SYNC_STATUSES,
+  type ListingOrigin,
+  type ListingState,
+  type SyncStatus,
+} from "@/lib/listing-types";
 import { countListings, listListings } from "@/lib/repositories/listings";
 
 const PAGE_SIZE = 20;
@@ -23,17 +31,19 @@ function parseFilters(sp: SearchParams) {
   const q = (firstParam(sp.q) ?? "").trim();
   const state = LISTING_STATES.find((s) => s === firstParam(sp.state)) as ListingState | undefined;
   const sync = SYNC_STATUSES.find((s) => s === firstParam(sp.sync)) as SyncStatus | undefined;
+  const origin = LISTING_ORIGINS.find((o) => o === firstParam(sp.origin)) as ListingOrigin | undefined;
   const pageNum = Number(firstParam(sp.page));
   const page = Number.isInteger(pageNum) && pageNum > 0 ? pageNum : 1;
-  return { q, state, sync, page };
+  return { q, state, sync, origin, page };
 }
 
 /** Sayfa baglantisi; mevcut filtreleri korur. */
-function pageHref(f: { q: string; state?: string; sync?: string }, page: number): string {
+function pageHref(f: { q: string; state?: string; sync?: string; origin?: string }, page: number): string {
   const params = new URLSearchParams();
   if (f.q) params.set("q", f.q);
   if (f.state) params.set("state", f.state);
   if (f.sync) params.set("sync", f.sync);
+  if (f.origin) params.set("origin", f.origin);
   if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `/listings?${qs}` : "/listings";
@@ -47,22 +57,22 @@ const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
 
 async function ListingsContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const { q, state, sync, page } = parseFilters(sp);
-  const filters = { state, syncStatus: sync, search: q || undefined };
+  const { q, state, sync, origin, page } = parseFilters(sp);
+  const filters = { state, syncStatus: sync, origin, search: q || undefined };
 
   const total = await countListings(filters);
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const listings = await listListings({ ...filters, take: PAGE_SIZE, skip: (currentPage - 1) * PAGE_SIZE });
 
-  const hasFilters = Boolean(q || state || sync);
+  const hasFilters = Boolean(q || state || sync || origin);
   const from = total === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
   const to = Math.min(currentPage * PAGE_SIZE, total);
-  const filterParams = { q, state, sync };
+  const filterParams = { q, state, sync, origin };
 
   return (
     <div className="space-y-4">
-      <ListingsFilters initialQ={q} initialState={state ?? "all"} initialSync={sync ?? "all"} />
+      <ListingsFilters initialQ={q} initialState={state ?? "all"} initialSync={sync ?? "all"} initialOrigin={origin ?? "all"} />
 
       {listings.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
@@ -114,6 +124,11 @@ async function ListingsContent({ searchParams }: { searchParams: Promise<SearchP
                     <Link href={`/listings/${l.id}`} className="block truncate font-medium hover:underline" title={l.title}>
                       {l.title}
                     </Link>
+                    {l.origin === "imported" && (
+                      <Badge variant="outline" className="mt-0.5" title="Mağazadan içe aktarıldı; Etsy'ye karşı salt okunur">
+                        <Lock /> İçe aktarıldı
+                      </Badge>
+                    )}
                     {l.sku && <span className="block truncate text-xs text-muted-foreground">SKU: {l.sku}</span>}
                   </TableCell>
                   <TableCell className="tabular-nums">${(l.price / 100).toFixed(2)}</TableCell>
@@ -129,7 +144,7 @@ async function ListingsContent({ searchParams }: { searchParams: Promise<SearchP
                   </TableCell>
                   <TableCell className="text-muted-foreground">{dateFormatter.format(l.updatedAt)}</TableCell>
                   <TableCell>
-                    <ListingRowActions id={l.id} title={l.title} etsyListingId={l.etsyListingId} />
+                    <ListingRowActions id={l.id} title={l.title} etsyListingId={l.etsyListingId} origin={l.origin} />
                   </TableCell>
                 </TableRow>
               ))}

@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { DriveError, ensureFolderPath, ensureRootFolder, getConnectionInfo, renameFile, trashFile } from "@/lib/drive";
 import { getEtsy } from "@/lib/etsy";
+import type { EtsyApi } from "@/lib/etsy/client";
 import { SECTION_CODE_RE, SECTION_NAME_MAX, formatSkuCode, suggestSectionCode } from "./code";
 import { sectionCodeSchema, sectionNameSchema, type ReservedSku } from "./types";
 
@@ -162,7 +163,11 @@ const norm = (s: string) => s.trim().toLowerCase();
  * harf duyarsız başlık. Eşleşmeyen Etsy bölümü yerel bölüm olarak oluşturulur. Etsy'ye hiçbir şey yazılmaz.
  */
 export async function syncSectionsFromEtsy(): Promise<SyncSectionsResult> {
-  const api = await getEtsy();
+  return syncSectionsFromEtsyWith(await getEtsy());
+}
+
+/** syncSectionsFromEtsy'nin istemci enjekte edilebilen hali (testler icin). Yalnizca GET kullanir. */
+export async function syncSectionsFromEtsyWith(api: EtsyApi): Promise<SyncSectionsResult> {
   const remote = await api.getShopSections();
   const result: SyncSectionsResult = { linked: 0, created: 0, localOnly: 0, unchanged: 0, warnings: [] };
 
@@ -180,7 +185,8 @@ export async function syncSectionsFromEtsy(): Promise<SyncSectionsResult> {
     }
     const match = byTitle.get(norm(title));
     if (match) {
-      await prisma.section.update({ where: { id: match.id }, data: { etsySectionId: etsyId } });
+      // Magazadaki bolumle eslesen yerel bolum de "imported" olur: Etsy'deki bolum degistirilemez/silinemez.
+      await prisma.section.update({ where: { id: match.id }, data: { etsySectionId: etsyId, origin: "imported" } });
       byTitle.delete(norm(title));
       result.linked++;
       continue;
@@ -192,7 +198,7 @@ export async function syncSectionsFromEtsy(): Promise<SyncSectionsResult> {
     try {
       const last = await prisma.section.aggregate({ _max: { sortOrder: true } });
       const created = await prisma.section.create({
-        data: { name, code, etsySectionId: etsyId, sortOrder: (last._max.sortOrder ?? -1) + 1 },
+        data: { name, code, etsySectionId: etsyId, origin: "imported", sortOrder: (last._max.sortOrder ?? -1) + 1 },
       });
       result.created++;
       const warning = await tryCreateFolder(created.id);

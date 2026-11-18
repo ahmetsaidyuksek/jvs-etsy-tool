@@ -94,6 +94,16 @@ Etsy, API anahtarının `x-api-key: <keystring>:<shared_secret>` biçiminde gön
 4. "Varsayılan Listeleme Ayarları"nda kargo profili, iade politikası, hazırlık süresi, kategori vb. seçip kaydedin; bunlar ilanlar Etsy'ye gönderilirken kullanılır.
 5. İsterseniz "Etsy'den İçe Aktar" ile mevcut ilanlarınızı getirin.
 
+## Güvenlik: mağazadaki ilanlar
+
+Uygulama, Etsy mağazanızdaki **mevcut ilan ve bölümlere asla yazmaz**. Bu birkaç katmanda zorlanır:
+
+- **Kaynak (`origin`)**: "Etsy'den İçe Aktar" ile gelen ilanlar ve "Etsy'den eşleştir" ile gelen/eşlenen bölümler `origin = "imported"` olur ve Etsy'ye karşı **kalıcı olarak salt okunurdur**. Yalnızca uygulamanın kendi oluşturduğu kayıtlar (`origin = "app"`, `etsyCreatedAt` dolu) Etsy'de değiştirilebilir. Migration `20261119000000_import_origin` bugün var olan tüm Etsy kimlikli satırları `imported` olarak işaretler.
+- **Etsy kimliği sunucu-sahiplidir**: `etsyListingId` / `etsySectionId` hiçbir form, toplu düzenleme ya da içe aktarma sütunundan yazılamaz; yalnızca Etsy'de ilan/bölüm oluşturan kod (`recordEtsyListingCreated`, `recordEtsySectionCreated`) yazabilir.
+- **Merkezi sahiplik kilidi**: `src/lib/etsy/client.ts` içindeki her yazma isteği (POST/PUT/PATCH/DELETE), ağa çıkmadan önce hedef ilan/bölümün uygulamaya ait olup olmadığını denetler (`src/lib/etsy/ownership.ts`). Mağaza düzeyinde *oluşturma* serbesttir; tanınmayan yazma yolları reddedilir. Bu kilit, genel yazma kilidinin (`write-guard.ts`) **altında** çalışır; ikisi birlikte geçerlidir.
+- **Taslak zorunluluğu**: `state: "active"` içeren her yazma isteği reddedilir (`ETSY_ALLOW_PUBLISH = false`). Yeni ilanlar Etsy'ye yalnızca taslak olarak gider.
+- **Arayüz**: içe aktarılan ilanlar "Mağazadan içe aktarıldı — salt okunur" olarak gösterilir; düzenlenemez, toplu kayda/toplu değişikliğe/Etsy gönderimine girmez. "Uygulamadan kaldır" yalnızca uygulamadaki kaydı siler, Etsy'ye dokunmaz. İçe aktarılan bölümlerin yeniden adlandırılması/silinmesi de yalnızca yereldir. Listede ve Toplu Düzenle'de "Kaynak" filtresi vardır.
+
 ## Toplu Düzenleme ve İçe Aktarma
 
 İlanları tek tek oluşturmak yerine **Toplu Düzenle** (`/bulk`) sayfasını kullanın. Sayfa Excel benzeri bir tablodur (hücre düzenleme, ok/Tab/Enter ile gezinme, Excel'den çok hücreli kopyala-yapıştır).

@@ -45,7 +45,7 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
             <Badge variant="outline" className="font-mono">
               {section.code}
             </Badge>
-            <EtsyBadge linked={section.etsySectionId !== null} />
+            <EtsyBadge linked={section.etsySectionId !== null} origin={section.origin} />
           </h1>
           <p className="text-muted-foreground">
             <Link href="/bolumler" className="hover:underline">

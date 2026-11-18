@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Copy, MoreHorizontal, Pencil, Send, Trash2 } from "lucide-react";
+import { Copy, Eye, MoreHorizontal, Pencil, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -35,11 +35,15 @@ export function ListingRowActions({
   id,
   title,
   etsyListingId,
+  origin,
 }: {
   id: string;
   title: string;
   etsyListingId: string | null;
+  /** imported = magazadan iceri aktarildi: Etsy'ye gonderme/Etsy'den silme yok; yalnizca yerel kayit kaldirilir */
+  origin: "app" | "imported";
 }) {
+  const imported = origin === "imported";
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -68,12 +72,12 @@ export function ListingRowActions({
 
   function remove() {
     startTransition(async () => {
-      const res = await deleteListingAction(id, { alsoEtsy: alsoEtsy && Boolean(etsyListingId) });
+      const res = await deleteListingAction(id, { alsoEtsy: !imported && alsoEtsy && Boolean(etsyListingId) });
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
-      toast.success("İlan silindi.");
+      toast.success(imported ? "İlan uygulamadan kaldırıldı (Etsy'deki ilana dokunulmadı)." : "İlan silindi.");
       setDeleteOpen(false);
       setAlsoEtsy(false);
       router.refresh();
@@ -90,17 +94,27 @@ export function ListingRowActions({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem render={<Link href={`/listings/${id}`} />}>
-            <Pencil /> Düzenle
+            {imported ? (
+              <>
+                <Eye /> Görüntüle
+              </>
+            ) : (
+              <>
+                <Pencil /> Düzenle
+              </>
+            )}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={copy}>
             <Copy /> Kopyala
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={push} disabled={!ETSY_WRITES_ENABLED}>
-            <Send /> Etsy&apos;ye Gönder{!ETSY_WRITES_ENABLED && " (kapalı)"}
-          </DropdownMenuItem>
+          {!imported && (
+            <DropdownMenuItem onClick={push} disabled={!ETSY_WRITES_ENABLED}>
+              <Send /> Etsy&apos;ye Gönder{!ETSY_WRITES_ENABLED && " (kapalı)"}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-            <Trash2 /> Sil
+            <Trash2 /> {imported ? "Uygulamadan kaldır" : "Sil"}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -114,12 +128,14 @@ export function ListingRowActions({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>İlan silinsin mi?</DialogTitle>
+            <DialogTitle>{imported ? "İlan uygulamadan kaldırılsın mı?" : "İlan silinsin mi?"}</DialogTitle>
             <DialogDescription>
-              &quot;{title}&quot; yerel listenizden silinecek. Bu işlem geri alınamaz.
+              {imported
+                ? `"${title}" yalnızca bu uygulamadaki listeden kaldırılacak. Etsy mağazanızdaki ilana HİÇBİR ŞEY olmaz (silinmez, değişmez); istediğinizde "Etsy'den İçe Aktar" ile yeniden getirilebilir.`
+                : `"${title}" yerel listenizden silinecek. Bu işlem geri alınamaz.`}
             </DialogDescription>
           </DialogHeader>
-          {etsyListingId && ETSY_WRITES_ENABLED && (
+          {!imported && etsyListingId && ETSY_WRITES_ENABLED && (
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={alsoEtsy} onCheckedChange={(c) => setAlsoEtsy(c === true)} />
               Etsy&apos;den de sil
@@ -128,7 +144,7 @@ export function ListingRowActions({
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>İptal</DialogClose>
             <Button variant="destructive" onClick={remove} disabled={pending}>
-              <Trash2 /> {pending ? "Siliniyor..." : "Sil"}
+              <Trash2 /> {pending ? "Siliniyor..." : imported ? "Uygulamadan kaldır" : "Sil"}
             </Button>
           </DialogFooter>
         </DialogContent>

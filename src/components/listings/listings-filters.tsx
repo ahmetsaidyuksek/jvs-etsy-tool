@@ -6,12 +6,12 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { LISTING_STATE_LABELS, SYNC_STATUS_LABELS } from "@/lib/etsy/options";
-import { LISTING_STATES, SYNC_STATUSES } from "@/lib/listing-types";
+import { LISTING_ORIGINS, LISTING_ORIGIN_LABELS, LISTING_STATES, SYNC_STATUSES } from "@/lib/listing-types";
 
 const ALL = "all";
 const SEARCH_DEBOUNCE_MS = 300;
 
-type FilterState = { q: string; state: string; sync: string };
+type FilterState = { q: string; state: string; sync: string; origin: string };
 
 /** URL sorgu dizgisi. Varsayilan degerler (bos arama, "Tumu") yazilmaz. */
 function buildQuery(f: FilterState): string {
@@ -20,6 +20,7 @@ function buildQuery(f: FilterState): string {
   if (q) params.set("q", q);
   if (f.state !== ALL) params.set("state", f.state);
   if (f.sync !== ALL) params.set("sync", f.sync);
+  if (f.origin !== ALL) params.set("origin", f.origin);
   const qs = params.toString();
   return qs ? `/listings?${qs}` : "/listings";
 }
@@ -27,25 +28,33 @@ function buildQuery(f: FilterState): string {
 const STATE_ITEMS = [{ value: ALL, label: "Tümü" }, ...LISTING_STATES.map((s) => ({ value: s, label: LISTING_STATE_LABELS[s] }))];
 const SYNC_ITEMS = [{ value: ALL, label: "Tümü" }, ...SYNC_STATUSES.map((s) => ({ value: s, label: SYNC_STATUS_LABELS[s] }))];
 
+const ORIGIN_ITEMS = [
+  { value: ALL, label: "Kaynak: Tümü" },
+  ...LISTING_ORIGINS.map((o) => ({ value: o, label: `Kaynak: ${LISTING_ORIGIN_LABELS[o]}` })),
+];
+
 export function ListingsFilters({
   initialQ,
   initialState,
   initialSync,
+  initialOrigin,
 }: {
   initialQ: string;
   initialState: string;
   initialSync: string;
+  initialOrigin: string;
 }) {
   const router = useRouter();
   const [q, setQ] = useState(initialQ);
   const [state, setState] = useState(initialState);
   const [sync, setSync] = useState(initialSync);
+  const [origin, setOrigin] = useState(initialOrigin);
 
   // Arama kutusu: yazma durduktan sonra URL'i gunceller (sayfa 1'e doner)
   useEffect(() => {
     if (q.trim() === initialQ.trim()) return;
     const t = setTimeout(() => {
-      router.replace(buildQuery({ q, state, sync }));
+      router.replace(buildQuery({ q, state, sync, origin }));
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
     // Yalnizca arama metni degistiginde zamanlayici kurulur
@@ -53,14 +62,15 @@ export function ListingsFilters({
   }, [q]);
 
   function changeFilter(next: Partial<FilterState>) {
-    const merged: FilterState = { q, state, sync, ...next };
+    const merged: FilterState = { q, state, sync, origin, ...next };
     if (next.state !== undefined) setState(next.state);
     if (next.sync !== undefined) setSync(next.sync);
+    if (next.origin !== undefined) setOrigin(next.origin);
     router.replace(buildQuery(merged));
   }
 
   return (
-    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_12rem]">
+    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_12rem_12rem]">
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -89,6 +99,18 @@ export function ListingsFilters({
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           {SYNC_ITEMS.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={origin} onValueChange={(v) => v && changeFilter({ origin: String(v) })} items={ORIGIN_ITEMS}>
+        <SelectTrigger aria-label="Kaynak filtresi" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          {ORIGIN_ITEMS.map((o) => (
             <SelectItem key={o.value} value={o.value}>
               {o.label}
             </SelectItem>

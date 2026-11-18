@@ -146,7 +146,7 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
                   <TableCell className="text-right tabular-nums">{s.skuCount}</TableCell>
                   <TableCell className="font-mono text-muted-foreground">{s.nextSkuCode}</TableCell>
                   <TableCell>
-                    <EtsyBadge linked={s.etsySectionId !== null} />
+                    <EtsyBadge linked={s.etsySectionId !== null} origin={s.origin} />
                   </TableCell>
                   <TableCell>
                     {s.driveFolderId ? (
@@ -181,7 +181,7 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem variant="destructive" disabled={s.skuCount > 0} onClick={() => setDeleting(s)}>
-                          <Trash2 /> {s.skuCount > 0 ? "Sil (tasarım var)" : "Sil"}
+                          <Trash2 /> {s.skuCount > 0 ? "Sil (tasarım var)" : s.origin === "imported" ? "Uygulamadan kaldır" : "Sil"}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -200,7 +200,14 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
   );
 }
 
-export function EtsyBadge({ linked }: { linked: boolean }) {
+export function EtsyBadge({ linked, origin }: { linked: boolean; origin?: "app" | "imported" }) {
+  if (origin === "imported") {
+    return (
+      <Badge variant="secondary" title="Mağazadan içe aktarıldı; uygulama Etsy'deki bu bölümü hiçbir zaman değiştirmez/silmez">
+        Etsy&apos;den
+      </Badge>
+    );
+  }
   return linked ? (
     <Badge variant="default">Etsy ile eşli</Badge>
   ) : (
@@ -350,6 +357,12 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
         <DialogTitle>Bölümü düzenle</DialogTitle>
         <DialogDescription>Ad değişince Drive klasörü de yeniden adlandırılır.</DialogDescription>
       </DialogHeader>
+      {section.origin === "imported" && (
+        <p role="note" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
+          Bu bölüm Etsy mağazanızdan alındı. Yeniden adlandırma <strong>yalnızca bu uygulamada</strong> geçerlidir;
+          Etsy&apos;deki bölüm adı değişmez.
+        </p>
+      )}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <Label htmlFor="edit-name">Bölüm adı</Label>
@@ -413,16 +426,18 @@ function DeleteDialog({ section, onClose }: { section: SectionListItem | null; o
     <Dialog open={section !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Bölüm silinsin mi?</DialogTitle>
+          <DialogTitle>{section?.origin === "imported" ? "Bölüm uygulamadan kaldırılsın mı?" : "Bölüm silinsin mi?"}</DialogTitle>
           <DialogDescription>
-            &quot;{section?.name}&quot; bölümü silinecek. Drive klasörü çöp kutusuna taşınır (kalıcı silinmez). Etsy&apos;deki
-            bölüm etkilenmez.
+            {section?.origin === "imported"
+              ? `"${section.name}" bölümü yalnızca bu uygulamadan kaldırılır; Etsy mağazanızdaki bölüm silinmez ve değişmez. `
+              : `"${section?.name}" bölümü silinecek. `}
+            Drive klasörü çöp kutusuna taşınır (kalıcı silinmez). Etsy&apos;deki bölüm etkilenmez.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>İptal</DialogClose>
           <Button variant="destructive" onClick={remove} disabled={pending}>
-            <Trash2 /> {pending ? "Siliniyor..." : "Sil"}
+            <Trash2 /> {pending ? "Siliniyor..." : section?.origin === "imported" ? "Uygulamadan kaldır" : "Sil"}
           </Button>
         </DialogFooter>
       </DialogContent>

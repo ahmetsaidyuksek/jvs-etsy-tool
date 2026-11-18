@@ -8,3 +8,11 @@ export const ETSY_WRITES_ENABLED = false as const;
 
 export const ETSY_WRITES_DISABLED_MESSAGE =
   "Etsy'ye gönderim şu an kapalı: uygulama mağazadan yalnızca veri okuyor, ilanlarınıza dokunmuyor.";
+
+// Yayinlama (state: "active") kilidi. Yeni ilanlar Etsy'ye YALNIZCA taslak olarak gider; aktif etmek
+// (yayinlamak, $0,20 ilan ucreti) Etsy panelinden yapilir. Gelecekte bilerek acilana kadar `false` kalmali;
+// istemci katmani (RealEtsyApi.request) `state: "active"` iceren her yazma istegini bu deger false iken reddeder.
+export const ETSY_ALLOW_PUBLISH = false as const;
+
+export const ETSY_PUBLISH_BLOCKED_MESSAGE =
+  "Etsy'de ilan yayınlama (state: active) kapalı: yeni ilanlar yalnızca taslak olarak gönderilir.";

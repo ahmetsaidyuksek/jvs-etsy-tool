@@ -332,8 +332,16 @@ function StatusCell({ rowData, columnData }: Props) {
   );
 }
 
-/** Elle duzenlenen (profil degisikliklerinden korunan) gruplar icin kilit simgesi. */
+/** Elle duzenlenen (profil degisikliklerinden korunan) gruplar icin kilit simgesi; iceri aktarilan satirlarda "Içe aktarıldı" rozeti. */
 function LockCell({ rowData }: Props) {
+  if (rowData._origin === "imported") {
+    const title = "Mağazadan içe aktarıldı — salt okunur. Kaydedilmez, toplu değişiklik ve Etsy gönderimi dışında tutulur.";
+    return (
+      <Badge variant="outline" className="h-5 shrink-0 gap-1 px-1.5 text-[0.7rem]" title={title} aria-label={title}>
+        <Lock className="size-3" /> İçe aktarıldı
+      </Badge>
+    );
+  }
   if (rowData._locks.length === 0) return <span className="w-3.5 shrink-0" />;
   const title = [
     ...rowData._locks.map((g) => LOCK_LABELS[g]),
@@ -422,6 +430,8 @@ function dataColumn(spec: ColumnSpec, args: BuildColumnsArgs): Column<GridRow, C
       openTaxonomy: args.openTaxonomy,
     },
     keepFocus: spec.key === "description",
+    // Magazadan iceri aktarilan ilanlar salt okunur: hucreler duzenlenemez, yapistirma/silme uygulanmaz.
+    disabled: ({ rowData }) => rowData._origin === "imported",
     cellClassName: ({ rowData }) =>
       args.errors[rowData._key]?.[key] ? "bulk-cell-error" : undefined,
     copyValue: ({ rowData }) => rowData[key],

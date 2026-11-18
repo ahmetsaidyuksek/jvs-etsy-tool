@@ -62,6 +62,8 @@ export type ListingFormProps = {
   initial: ListingFormValues;
   options: FormOptions;
   hints: DefaultHints;
+  /** Magazadan iceri aktarilan ilan: tum alanlar devre disi, kaydetme/gonderme yok */
+  readOnly?: boolean;
 };
 
 const NONE = "__none__";
@@ -138,7 +140,7 @@ function Section({
   );
 }
 
-export function ListingForm({ listingId, initial, options, hints }: ListingFormProps) {
+export function ListingForm({ listingId, initial, options, hints, readOnly = false }: ListingFormProps) {
   const router = useRouter();
   const [values, setValues] = useState<ListingFormValues>(initial);
   const [summary, setSummary] = useState<string[]>([]);
@@ -178,6 +180,7 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
   }
 
   function submit(push: boolean) {
+    if (readOnly) return;
     const result = validateForm(values);
     setSummary(result.messages);
     const input = result.input;
@@ -204,11 +207,13 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
   return (
     <form
       className="space-y-6"
+      data-readonly={readOnly ? "true" : undefined}
       onSubmit={(e) => {
         e.preventDefault();
         submit(false);
       }}
     >
+      <fieldset disabled={readOnly} inert={readOnly} className={readOnly ? "min-w-0 space-y-6 opacity-70" : "min-w-0 space-y-6"}>
       {summary.length > 0 && (
         <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           <p className="font-medium">Kaydedilemedi, lütfen şunları düzeltin:</p>
@@ -506,22 +511,37 @@ export function ListingForm({ listingId, initial, options, hints }: ListingFormP
         <p className="text-xs text-muted-foreground">Görseller URL ile eklenir.</p>
       </Section>
 
+      </fieldset>
+
       <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 backdrop-blur md:-mx-6">
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 md:px-6">
-          <Link href="/listings" className={buttonVariants({ variant: "ghost" })}>
-            İptal
-          </Link>
-          <Button type="button" variant="outline" disabled={pending} onClick={() => submit(false)}>
-            <Save /> {pending ? "Kaydediliyor..." : "Kaydet"}
-          </Button>
-          <Button
-            type="button"
-            disabled={pending || !ETSY_WRITES_ENABLED}
-            title={ETSY_WRITES_ENABLED ? undefined : ETSY_WRITES_DISABLED_MESSAGE}
-            onClick={() => submit(true)}
-          >
-            <Send /> {pending ? "Gönderiliyor..." : "Kaydet ve Etsy'ye Gönder"}
-          </Button>
+          {readOnly ? (
+            <>
+              <span className="mr-auto text-sm text-muted-foreground">
+                Mağazadan içe aktarıldı — salt okunur. Düzenleme ve kaydetme kapalı.
+              </span>
+              <Link href="/listings" className={buttonVariants({ variant: "outline" })}>
+                Listelemelere dön
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href="/listings" className={buttonVariants({ variant: "ghost" })}>
+                İptal
+              </Link>
+              <Button type="button" variant="outline" disabled={pending} onClick={() => submit(false)}>
+                <Save /> {pending ? "Kaydediliyor..." : "Kaydet"}
+              </Button>
+              <Button
+                type="button"
+                disabled={pending || !ETSY_WRITES_ENABLED}
+                title={ETSY_WRITES_ENABLED ? undefined : ETSY_WRITES_DISABLED_MESSAGE}
+                onClick={() => submit(true)}
+              >
+                <Send /> {pending ? "Gönderiliyor..." : "Kaydet ve Etsy'ye Gönder"}
+              </Button>
+            </>
+          )}
         </div>
       </div>
     </form>

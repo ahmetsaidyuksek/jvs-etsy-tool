@@ -20,6 +20,10 @@ datasource db {
 model Listing {
   id                   String             @id @default(cuid())
   etsyListingId        String?            @unique
+  /// "app" | "imported". Magazadan iceri aktarilan ("imported") ilan Etsy'ye karsi KALICI olarak salt okunurdur.
+  origin               String             @default("app")
+  /// Uygulamanin ilani Etsy'de olusturdugu an (etsyListingId ile birlikte yalnizca push kodu yazar)
+  etsyCreatedAt        DateTime?
   title                String
   description          String
   /// Fiyat, sent cinsinden (ör. 1999 = $19.99)
@@ -88,6 +92,7 @@ model Listing {
   @@unique([skuId, profileId])
   @@index([state])
   @@index([syncStatus])
+  @@index([origin])
   @@index([profileId])
   @@index([skuId])
   @@index([sectionId])
@@ -282,6 +287,9 @@ model Section {
   /// 2-6 karakter [A-Z0-9]; SKU kodlarinin on eki
   code           String    @unique
   etsySectionId  String?   @unique
+  /// "app" | "imported" (Etsy magazasindan gelen bolum Etsy'de degistirilemez/silinemez)
+  origin         String    @default("app")
+  etsyCreatedAt  DateTime?
   driveFolderId  String?
   /// Siradaki SKU numarasi; hicbir zaman geri alinmaz
   nextSkuNumber  Int       @default(1)

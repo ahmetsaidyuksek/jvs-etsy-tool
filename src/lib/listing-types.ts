@@ -187,9 +187,15 @@ export type ListingVariationDTO = {
   isEnabled: boolean;
 };
 
+/** app = uygulamada olusturuldu; imported = magazadan iceri aktarildi (Etsy'ye karsi kalici salt okunur) */
+export const LISTING_ORIGINS = ["app", "imported"] as const;
+export type ListingOrigin = (typeof LISTING_ORIGINS)[number];
+export const LISTING_ORIGIN_LABELS: Record<ListingOrigin, string> = { app: "Uygulama", imported: "İçe aktarılan" };
+
 export type ListingDTO = {
   id: string;
   etsyListingId: string | null;
+  origin: ListingOrigin;
   title: string;
   description: string;
   /** Sent cinsinden */
@@ -335,7 +341,8 @@ export const listingImageInputSchema = z.object({
  * Fiyat DOLAR cinsindendir.
  */
 export const listingInputSchema = z.object({
-  etsyListingId: z.string().trim().min(1).nullable().optional(),
+  // etsyListingId BILEREK yok: Etsy kimligi yalnizca sunucuda, Etsy'de ilan olusturulurken yazilir
+  // (recordEtsyListingCreated). Istemciden gelen etsyListingId zod tarafindan sessizce atilir.
   title: z.string().trim().superRefine(refineWith(validateTitle)),
   description: z.string().trim().min(1, "Açıklama gerekli").max(13000),
   price: usdPrice("Fiyat"),

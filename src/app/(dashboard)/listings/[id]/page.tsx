@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Lock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ListingLocks } from "@/components/listings/listing-locks";
@@ -27,6 +27,23 @@ const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
 function SyncInfo({ listing }: { listing: ListingDTO }) {
   return (
     <>
+      {listing.origin === "imported" && (
+        <div
+          role="note"
+          className="flex items-start gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
+          data-testid="imported-banner"
+        >
+          <Lock className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" />
+          <div>
+            <p className="font-medium">Mağazadan içe aktarıldı — salt okunur</p>
+            <p className="mt-0.5 text-muted-foreground">
+              Bu ilan Etsy mağazanızdan okundu. Uygulama Etsy&apos;deki bu ilanı hiçbir zaman değiştirmez, göndermez ya da
+              silmez; burada da düzenlenemez. İlan listesinden &quot;Uygulamadan kaldır&quot; yalnızca bu uygulamadaki
+              kaydı siler.
+            </p>
+          </div>
+        </div>
+      )}
       <Card>
         <CardContent className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
@@ -70,8 +87,11 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
   return (
     <div className="space-y-6">
       <SyncInfo listing={listing} />
-      <ListingLocks listingId={listing.id} locks={listing.lockedGroups} profileName={profile?.name ?? null} />
+      {listing.origin !== "imported" && (
+        <ListingLocks listingId={listing.id} locks={listing.lockedGroups} profileName={profile?.name ?? null} />
+      )}
       <ListingForm
+        readOnly={listing.origin === "imported"}
         listingId={listing.id}
         initial={formValuesFromListing(listing)}
         options={options}
