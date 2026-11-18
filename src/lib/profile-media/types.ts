@@ -162,6 +162,7 @@ export const prepareMediaSchema = z
   });
 export type PrepareMediaInput = z.input<typeof prepareMediaSchema>;
 
+const printPointSchema = z.object({ x: z.number().min(-0.25).max(1.25), y: z.number().min(-0.25).max(1.25) });
 export const printAreaSchema = z.object({
   id: z.string().min(1).max(40),
   role: z.enum(PRINT_ROLES),
@@ -170,6 +171,10 @@ export const printAreaSchema = z.object({
   w: z.number().min(0).max(1),
   h: z.number().min(0).max(1),
   align: z.enum(PRINT_ALIGNS),
+  rotation: z.number().min(-360).max(360).optional(),
+  shading: z.number().min(0).max(1).optional(),
+  warp: z.number().min(0).max(1).optional(),
+  quad: z.tuple([printPointSchema, printPointSchema, printPointSchema, printPointSchema]).nullable().optional(),
 });
 
 export const mediaIdSchema = id64;

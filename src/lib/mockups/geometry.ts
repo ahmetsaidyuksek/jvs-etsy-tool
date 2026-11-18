@@ -10,8 +10,22 @@ export const PRINT_ROLE_LABELS: Record<PrintRole, string> = { front: "Ön", back
 export const PRINT_ALIGN_LABELS: Record<PrintAlign, string> = { "top-center": "Üst-orta", center: "Orta" };
 
 export type Rect = { x: number; y: number; w: number; h: number };
-export type PrintArea = Rect & { id: string; role: PrintRole; align: PrintAlign };
 export type Point = { x: number; y: number };
+/** Dort kose, goreli 0..1: sira TL, TR, BR, BL (TL = tasarimin sol-ust kosesinin gidecegi yer). */
+export type Quad = [Point, Point, Point, Point];
+export type PrintArea = Rect & {
+  id: string;
+  role: PrintRole;
+  align: PrintAlign;
+  /** Derece, (-180,180]; dikdortgen merkezi etrafinda, PIKSEL uzayinda. Varsayilan 0. */
+  rotation?: number;
+  /** Varsa rect+rotation yerine yerlesimi belirler; rect = quadin sinir kutusu olarak senkron tutulur. */
+  quad?: Quad | null;
+  /** 0..1 kumas golge/isik siddeti. */
+  shading?: number;
+  /** 0..1 kirisik (displacement) siddeti. */
+  warp?: number;
+};
 export type Handle = "nw" | "ne" | "sw" | "se";
 
 /** Bir kutunun gorselin genislik/yuksekligine gore alabilecegi en kucuk boyut. */
@@ -91,6 +105,282 @@ export function placeDesign(
   return { x, y, w, h };
 }
 
+// --- Donme, perspektif, gercekcilik ------------------------------------------------
+
+export const DEFAULT_SHADING = 0.6;
+export const DEFAULT_WARP = 0.35;
+/** Quad koselerinin goreli uzayda gidebilecegi aralik (gorsel disina hafif tasmaya izin). */
+export const QUAD_MIN = -0.25;
+export const QUAD_MAX = 1.25;
+
+export const areaShading = (a: { shading?: number }): number =>
+  typeof a.shading === "number" && Number.isFinite(a.shading) ? a.shading : DEFAULT_SHADING;
+export const areaWarp = (a: { warp?: number }): number =>
+  typeof a.warp === "number" && Number.isFinite(a.warp) ? a.warp : DEFAULT_WARP;
+export const areaRotation = (a: { rotation?: number }): number =>
+  typeof a.rotation === "number" && Number.isFinite(a.rotation) ? a.rotation : 0;
+
+const clampQ = (n: number): number => (Number.isFinite(n) ? Math.min(QUAD_MAX, Math.max(QUAD_MIN, n)) : 0);
+const clampUnit = (n: number): number => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
+
+/** Aciyi (-180, 180] araligina getirir; sonlu degilse 0. */
+export function normalizeAngle(deg: number): number {
+  if (!Number.isFinite(deg)) return 0;
+  let a = deg % 360;
+  if (a > 180) a -= 360;
+  else if (a <= -180) a += 360;
+  return a === 0 ? 0 : a; // -0 -> 0
+}
+
+/** `p` noktasini `center` etrafinda `deg` derece doner (ekran koordinati, y asagi: pozitif = saat yonu). */
+export function rotatePoint(p: Point, center: Point, deg: number): Point {
+  const r = (deg * Math.PI) / 180;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  const dx = p.x - center.x;
+  const dy = p.y - center.y;
+  return { x: center.x + dx * c - dy * s, y: center.y + dx * s + dy * c };
+}
+
+/** Kutunun piksel uzayindaki koseleri (TL, TR, BR, BL): quad varsa quad, yoksa dondurulmus dikdortgen. */
+export function areaCornersPx(area: PrintArea, imageW: number, imageH: number): Quad {
+  if (area.quad) {
+    return area.quad.map((p) => ({ x: p.x * imageW, y: p.y * imageH })) as Quad;
+  }
+  const bx = area.x * imageW;
+  const by = area.y * imageH;
+  const bw = area.w * imageW;
+  const bh = area.h * imageH;
+  const c = { x: bx + bw / 2, y: by + bh / 2 };
+  const rot = areaRotation(area);
+  const pts: Quad = [
+    { x: bx, y: by },
+    { x: bx + bw, y: by },
+    { x: bx + bw, y: by + bh },
+    { x: bx, y: by + bh },
+  ];
+  if (rot === 0) return pts;
+  return pts.map((p) => rotatePoint(p, c, rot)) as Quad;
+}
+
+/** 3x3 homografi (satir-oncelikli, h[8]=1): src -> dst. Dejenere/tekil ise null. */
+export function computeHomography(src: Point[], dst: Point[]): number[] | null {
+  if (src.length !== 4 || dst.length !== 4) return null;
+  const A: number[][] = [];
+  for (let i = 0; i < 4; i++) {
+    const { x, y } = src[i];
+    const { x: X, y: Y } = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -x * X, -y * X, X]);
+    A.push([0, 0, 0, x, y, 1, -x * Y, -y * Y, Y]);
+  }
+  if (!A.every((row) => row.every(Number.isFinite))) return null;
+  const n = 8;
+  let scale = 0;
+  for (const row of A) for (let j = 0; j < n; j++) scale = Math.max(scale, Math.abs(row[j]));
+  const eps = 1e-12 * Math.max(1, scale);
+  for (let col = 0; col < n; col++) {
+    let piv = col;
+    for (let r = col + 1; r < n; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+    if (Math.abs(A[piv][col]) < eps) return null;
+    [A[col], A[piv]] = [A[piv], A[col]];
+    for (let r = col + 1; r < n; r++) {
+      const f = A[r][col] / A[col][col];
+      if (f === 0) continue;
+      for (let c = col; c <= n; c++) A[r][c] -= f * A[col][c];
+    }
+  }
+  const h = new Array<number>(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) {
+    let sum = A[r][n];
+    for (let c = r + 1; c < n; c++) sum -= A[r][c] * h[c];
+    h[r] = sum / A[r][r];
+  }
+  if (!h.every(Number.isFinite)) return null;
+  return [...h, 1];
+}
+
+/** Homografiyi noktaya uygular (perspektif bolmesiyle). Payda 0 ise sonuc sonsuz/NaN olabilir. */
+export function applyHomography(H: number[], p: Point): Point {
+  const w = H[6] * p.x + H[7] * p.y + H[8];
+  return { x: (H[0] * p.x + H[1] * p.y + H[2]) / w, y: (H[3] * p.x + H[4] * p.y + H[5]) / w };
+}
+
+/** 3x3 tersi (adjugate / determinant), h[8]=1'e normalize. Tekil ise null. */
+export function invertHomography(H: number[]): number[] | null {
+  const [a, b, c, d, e, f, g, h, i] = H;
+  const A = e * i - f * h;
+  const B = -(d * i - f * g);
+  const C = d * h - e * g;
+  const det = a * A + b * B + c * C;
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-14) return null;
+  const inv = [
+    A, -(b * i - c * h), b * f - c * e,
+    B, a * i - c * g, -(a * f - c * d),
+    C, -(a * h - b * g), a * e - b * d,
+  ].map((v) => v / det);
+  if (!inv.every(Number.isFinite)) return null;
+  const k = inv[8] !== 0 ? inv[8] : 1;
+  return inv.map((v) => v / k);
+}
+
+const UNIT_SQUARE: Quad = [
+  { x: 0, y: 0 },
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+  { x: 0, y: 1 },
+];
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/**
+ * Tasarimin 4 kosesinin (TL, TR, BR, BL) piksel uzayindaki yeri. Kutunun kendi yerel cercevesinde
+ * contain-fit + align uygular; sonra donme (rect) veya homografi (quad) ile piksele tasir.
+ * Dejenere girdide null.
+ */
+export function placeDesignCorners(
+  area: PrintArea,
+  imageW: number,
+  imageH: number,
+  designW: number,
+  designH: number,
+): Quad | null {
+  if (!(designW > 0) || !(designH > 0) || !(imageW > 0) || !(imageH > 0)) return null;
+  const corners = areaCornersPx(area, imageW, imageH);
+  let bw: number;
+  let bh: number;
+  if (area.quad) {
+    if (!isConvexQuad(area.quad)) return null;
+    bw = (dist(corners[0], corners[1]) + dist(corners[3], corners[2])) / 2;
+    bh = (dist(corners[0], corners[3]) + dist(corners[1], corners[2])) / 2;
+  } else {
+    bw = area.w * imageW;
+    bh = area.h * imageH;
+  }
+  if (!(bw > 0) || !(bh > 0)) return null;
+  const scale = Math.min(bw / designW, bh / designH);
+  const uw = (designW * scale) / bw;
+  const uh = (designH * scale) / bh;
+  const u0 = (1 - uw) / 2;
+  const v0 = area.align === "top-center" ? 0 : (1 - uh) / 2;
+  const local: Quad = [
+    { x: u0, y: v0 },
+    { x: u0 + uw, y: v0 },
+    { x: u0 + uw, y: v0 + uh },
+    { x: u0, y: v0 + uh },
+  ];
+  if (area.quad) {
+    const H = computeHomography(UNIT_SQUARE, corners);
+    if (!H) return null;
+    const out = local.map((p) => applyHomography(H, p));
+    return out.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)) ? (out as Quad) : null;
+  }
+  const bx = area.x * imageW;
+  const by = area.y * imageH;
+  const center = { x: bx + bw / 2, y: by + bh / 2 };
+  const rot = areaRotation(area);
+  return local.map((p) => {
+    const px = { x: bx + p.x * bw, y: by + p.y * bh };
+    return rot === 0 ? px : rotatePoint(px, center, rot);
+  }) as Quad;
+}
+
+/**
+ * Dortgen konveks, kendini kesmeyen, tutarli sarimli ve yeterince buyuk mu?
+ * En kucuk alan: MIN_BOX_SIZE^2 (goreli uzayda; en kucuk kutunun alani) — bundan kucuk quad "cokmus" sayilir.
+ * Iki sarim yonu de kabul edilir (yalnizca tutarlilik aranir).
+ */
+export function isConvexQuad(q: readonly Point[]): boolean {
+  if (!Array.isArray(q) || q.length !== 4) return false;
+  if (!q.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))) return false;
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i];
+    const b = q[(i + 1) % 4];
+    const c = q[(i + 2) % 4];
+    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    if (Math.abs(cross) < 1e-12) return false; // dogrusal / cakisik
+    const s = cross > 0 ? 1 : -1;
+    if (sign === 0) sign = s;
+    else if (s !== sign) return false; // bow-tie veya konkav
+  }
+  let area = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = q[i];
+    const b = q[(i + 1) % 4];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(area) / 2 >= MIN_BOX_SIZE * MIN_BOX_SIZE;
+}
+
+/** Mevcut (donmus) dikdortgenin koselerini goreli quad olarak verir (her kose [-0.25,1.25]'e kirpilir). Mevcut quad'i yok sayar. */
+export function rectToQuad(area: PrintArea, imageW: number, imageH: number): Quad {
+  const c = areaCornersPx(
+    { id: area.id, role: area.role, align: area.align, x: area.x, y: area.y, w: area.w, h: area.h, rotation: area.rotation },
+    imageW,
+    imageH,
+  );
+  return c.map((p) => ({ x: clampQ(p.x / imageW), y: clampQ(p.y / imageH) })) as Quad;
+}
+
+/** Quad'in sinir kutusu (0..1 icine kirpilmis, en kucuk boyut korunur). */
+export function quadBounds(q: readonly Point[]): Rect {
+  const xs = q.map((p) => p.x);
+  const ys = q.map((p) => p.y);
+  const x0 = clampUnit(Math.min(...xs));
+  const y0 = clampUnit(Math.min(...ys));
+  const x1 = clampUnit(Math.max(...xs));
+  const y1 = clampUnit(Math.max(...ys));
+  return clampRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+}
+
+/** Tum koseleri kaydirir; sinir kutusu [-0.25,1.25] icinde kalacak sekilde kaydirma sinirlanir. */
+export function moveQuad(q: Quad, dx: number, dy: number): Quad {
+  const xs = q.map((p) => p.x);
+  const ys = q.map((p) => p.y);
+  const sx = Math.min(QUAD_MAX - Math.max(...xs), Math.max(QUAD_MIN - Math.min(...xs), Number.isFinite(dx) ? dx : 0));
+  const sy = Math.min(QUAD_MAX - Math.max(...ys), Math.max(QUAD_MIN - Math.min(...ys), Number.isFinite(dy) ? dy : 0));
+  return q.map((p) => ({ x: p.x + sx, y: p.y + sy })) as Quad;
+}
+
+/** Tek kosesini tasir (kirpilir); sonuc konveks degilse ORIJINAL quad doner. */
+export function setQuadCorner(q: Quad, index: number, p: Point): Quad {
+  if (!Number.isInteger(index) || index < 0 || index > 3) return q;
+  const next = q.map((c, i) => (i === index ? { x: clampQ(p.x), y: clampQ(p.y) } : { ...c })) as Quad;
+  return isConvexQuad(next) ? next : q;
+}
+
+/** Imlec merkezin tam USTUNDEYKEN 0, saat yonu pozitif (ekran koordinati, y asagi). Sonuc (-180,180]. */
+export function rotationFromPointer(centerPx: Point, pointerPx: Point): number {
+  const dx = pointerPx.x - centerPx.x;
+  const dy = pointerPx.y - centerPx.y;
+  if (dx === 0 && dy === 0) return 0;
+  return normalizeAngle((Math.atan2(dx, -dy) * 180) / Math.PI);
+}
+
+export function snapAngle(deg: number, step: number = 15): number {
+  if (!Number.isFinite(deg) || !(step > 0)) return 0;
+  return normalizeAngle(Math.round(deg / step) * step);
+}
+
+/** Quad'i kaldirir, donmeyi sifirlar; rect = mevcut sinir kutusu olarak kalir. */
+export function resetToRect(area: PrintArea): PrintArea {
+  const rest = { ...area };
+  delete rest.quad;
+  delete rest.rotation;
+  return rest;
+}
+
+function sanitizeQuad(raw: unknown): Quad | null {
+  if (!Array.isArray(raw) || raw.length !== 4) return null;
+  const pts: Point[] = [];
+  for (const p of raw) {
+    if (typeof p !== "object" || p === null) return null;
+    const { x, y } = p as Record<string, unknown>;
+    if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    pts.push({ x: clampQ(x), y: clampQ(y) });
+  }
+  return isConvexQuad(pts) ? (pts as Quad) : null;
+}
+
 // --- Saklama bicimi ----------------------------------------------------------------
 
 export function newBoxId(): string {
@@ -123,12 +413,25 @@ export function sanitizePrintAreas(raw: unknown): PrintArea[] {
     let id = typeof o.id === "string" && o.id.length > 0 && o.id.length <= 40 ? o.id : newBoxId();
     if (seen.has(id)) id = newBoxId();
     seen.add(id);
-    out.push({
+    const box: PrintArea = {
       id,
       role: o.role as PrintRole,
       ...rect,
       align: PRINT_ALIGNS.includes(o.align as PrintAlign) ? (o.align as PrintAlign) : "top-center",
-    });
+    };
+    // 0 derece yazilmaz (varsayilan); gecersiz/sonlu olmayan alanlar tamamen birakilir.
+    if (typeof o.rotation === "number" && Number.isFinite(o.rotation)) {
+      const rot = normalizeAngle(o.rotation);
+      if (rot !== 0) box.rotation = rot;
+    }
+    if (typeof o.shading === "number" && Number.isFinite(o.shading)) box.shading = clampUnit(o.shading);
+    if (typeof o.warp === "number" && Number.isFinite(o.warp)) box.warp = clampUnit(o.warp);
+    const quad = sanitizeQuad(o.quad);
+    if (quad) {
+      box.quad = quad;
+      Object.assign(box, quadBounds(quad));
+    }
+    out.push(box);
     if (out.length >= MAX_PRINT_AREAS) break;
   }
   return out;
