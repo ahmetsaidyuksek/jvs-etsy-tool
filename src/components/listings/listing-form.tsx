@@ -47,7 +47,9 @@ import { updateListingAction } from "@/app/(dashboard)/listings/actions";
 import { ImagesEditor } from "./images-editor";
 import { TagInput } from "./tag-input";
 import { VariationsEditor } from "./variations-editor";
-import { validateForm, type DefaultHints, type FormErrors, type ListingFormValues } from "./form-values";
+import { ListingPricingBlock } from "./listing-pricing-block";
+import { deriveAxes, syncPricingOnVariationChange } from "./listing-pricing-state";
+import { axisVariationsOf, basePriceCentsOf, validateForm, type DefaultHints, type FormErrors, type ListingFormValues } from "./form-values";
 
 export type FormOptions = {
   shippingProfiles: Option[];
@@ -65,6 +67,8 @@ export type ListingFormProps = {
   hints: DefaultHints;
   /** Magazadan iceri aktarilan ilan: tum alanlar devre disi, kaydetme/gonderme yok */
   readOnly?: boolean;
+  /** Ilan bir profile bagli ve fiyat grubu henuz kilitli degil: fiyat duzenlemesi ilani profilden koparir (bilgi notu) */
+  willDetachFromProfile?: boolean;
 };
 
 const NONE = "__none__";
@@ -141,7 +145,7 @@ function Section({
   );
 }
 
-export function ListingForm({ listingId, initial, options, hints, readOnly = false }: ListingFormProps) {
+export function ListingForm({ listingId, initial, options, hints, readOnly = false, willDetachFromProfile = false }: ListingFormProps) {
   const router = useRouter();
   const [values, setValues] = useState<ListingFormValues>(initial);
   const [summary, setSummary] = useState<string[]>([]);
@@ -154,6 +158,18 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
   function set<K extends keyof ListingFormValues>(key: K, value: ListingFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
   }
+
+  function setVariations(next: ListingFormValues["variations"]) {
+    setValues((prev) => ({
+      ...prev,
+      variations: next,
+      pricing: syncPricingOnVariationChange(prev.variations, next, prev.pricing),
+    }));
+  }
+
+  const axisRows = useMemo(() => axisVariationsOf(values.variations), [values.variations]);
+  const pricingActive = useMemo(() => deriveAxes(axisRows) !== null, [axisRows]);
+  const basePriceCents = basePriceCentsOf(values);
 
   const taxonomyMatches = useMemo(() => {
     const q = taxQuery.trim().toLocaleLowerCase("tr");
@@ -503,10 +519,28 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
       <Section title="Varyasyonlar" description="Boyut, renk gibi seçenekler. En fazla 2 farklı özellik kullanılabilir.">
         <VariationsEditor
           rows={values.variations}
-          onChange={(next) => set("variations", next)}
+          onChange={setVariations}
           error={errors.variations}
+          hidePrice={pricingActive}
         />
       </Section>
+
+      {pricingActive && (
+        <Section
+          title="Varyasyon Fiyatları"
+          description="Beden × renk fiyatları ve hangi kombinasyonların satışta olacağı. Varyasyon satırlarındaki tekil fiyatlar yerine bu blok kullanılır."
+        >
+          <ListingPricingBlock
+            variations={axisRows}
+            value={values.pricing}
+            onChange={(next) => set("pricing", next)}
+            basePriceCents={basePriceCents}
+            disabled={readOnly}
+            willDetachFromProfile={willDetachFromProfile}
+            error={errors.pricing}
+          />
+        </Section>
+      )}
 
       <Section title="Görseller">
         <ImagesEditor rows={values.images} onChange={(next) => set("images", next)} error={errors.images} />

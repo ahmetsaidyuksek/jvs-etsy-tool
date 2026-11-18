@@ -10,12 +10,22 @@ import {
 import {
   listingInputSchema,
   fromCents,
+  normalizePriceMatrix,
   type ListingDTO,
   type ListingInput,
   type ListingState,
   type WhenMade,
   type WhoMade,
 } from "@/lib/listing-types";
+
+import {
+  deriveAxes,
+  initialPricing,
+  matrixForSave,
+  pricingProblem,
+  type AxisVariation,
+  type ListingPricingValue,
+} from "./listing-pricing-state";
 
 export type VariationRow = {
   key: string;
@@ -50,6 +60,8 @@ export type ListingFormValues = {
   returnPolicyId: string | null;
   productionPartnerIds: string[];
   variations: VariationRow[];
+  /** Beden x renk fiyat kipi ve matrisi (yalnizca tam iki ozellik varken kullanilir) */
+  pricing: ListingPricingValue;
   images: ImageRow[];
 };
 
@@ -76,6 +88,15 @@ export function emptyVariationRow(): VariationRow {
 
 /** Mevcut ilani forma cevirir (fiyatlar sent -> dolar). */
 export function formValuesFromListing(l: ListingDTO): ListingFormValues {
+  const variations = l.variations.map((v) => ({
+    key: newKey(),
+    propertyName: v.propertyName,
+    value: v.value,
+    price: v.price == null ? "" : fromCents(v.price).toFixed(2),
+    quantity: v.quantity == null ? "" : String(v.quantity),
+    sku: v.sku ?? "",
+    isEnabled: v.isEnabled,
+  }));
   return {
     title: l.title,
     description: l.description,
@@ -93,15 +114,13 @@ export function formValuesFromListing(l: ListingDTO): ListingFormValues {
     shippingProfileId: l.shippingProfileId,
     returnPolicyId: l.returnPolicyId,
     productionPartnerIds: l.productionPartnerIds,
-    variations: l.variations.map((v) => ({
-      key: newKey(),
-      propertyName: v.propertyName,
-      value: v.value,
-      price: v.price == null ? "" : fromCents(v.price).toFixed(2),
-      quantity: v.quantity == null ? "" : String(v.quantity),
-      sku: v.sku ?? "",
-      isEnabled: v.isEnabled,
-    })),
+    variations,
+    pricing: initialPricing(
+      l.variations.map((v) => ({ propertyName: v.propertyName, value: v.value, isEnabled: v.isEnabled, price: v.price })),
+      l.priceMatrix,
+      l.priceVaryOn,
+      l.price,
+    ),
     images: l.images.map((img) => ({ key: newKey(), url: img.url, altText: img.altText ?? "" })),
   };
 }
@@ -133,9 +152,38 @@ export function variationRowErrors(r: VariationRow): Partial<Record<"propertyNam
   return e;
 }
 
+/** Varyasyon satirlari -> fiyat blogu girdisi (sent). */
+export function axisVariationsOf(rows: readonly VariationRow[]): AxisVariation[] {
+  return rows.map((r) => {
+    const p = parseNumber(r.price);
+    return {
+      propertyName: r.propertyName,
+      value: r.value,
+      isEnabled: r.isEnabled,
+      price: p === undefined ? null : Math.round(p * 100),
+    };
+  });
+}
+
+/** Ilan fiyati (sent) ya da gecersizse null. */
+export function basePriceCentsOf(v: Pick<ListingFormValues, "price">): number | null {
+  const p = parseNumber(v.price);
+  return p === undefined ? null : Math.round(p * 100);
+}
+
 /** Form metinlerini API girdisine (dolar, sayi) cevirir. Dogrulama yapmaz. */
 export function buildListingInput(v: ListingFormValues): ListingInput {
+  // Fiyat blogu: yalnizca tam iki ozellik varken ve kullanici dokunduysa gonderilir (dokunmazsa sunucudaki saklanan kalir)
+  const axes = deriveAxes(axisVariationsOf(v.variations));
+  const pricingPart =
+    axes && v.pricing.touched
+      ? {
+          priceVaryOn: v.pricing.mode,
+          priceMatrix: normalizePriceMatrix(matrixForSave(axes, v.pricing, basePriceCentsOf(v) ?? 2000)),
+        }
+      : {};
   return {
+    ...pricingPart,
     title: v.title.trim(),
     description: v.description.trim(),
     price: parseNumber(v.price) ?? 0,
@@ -190,11 +238,18 @@ export function validateForm(v: ListingFormValues): { input: ListingInput | null
     if (rowErrors.length > 0) errors.variations ??= `Varyasyon ${i + 1}: ${rowErrors[0]}`;
   });
 
+  const problem = v.pricing.touched ? pricingProblem(axisVariationsOf(v.variations), v.pricing, basePriceCentsOf(v) ?? 2000) : null;
+  if (problem) errors.pricing = problem;
+
   const input = buildListingInput(v);
   const parsed = listingInputSchema.safeParse(input);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       const key = String(issue.path[0] ?? "form");
+      if (key === "priceMatrix") {
+        errors.pricing ??= issue.message;
+        continue;
+      }
       errors[key] ??= issue.message;
     }
   }

@@ -92,6 +92,7 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
       )}
       <ListingForm
         readOnly={listing.origin === "imported"}
+        willDetachFromProfile={listing.profileId != null && !listing.lockedGroups.includes("pricing")}
         listingId={listing.id}
         initial={formValuesFromListing(listing)}
         options={options}

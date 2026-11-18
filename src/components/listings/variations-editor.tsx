@@ -15,11 +15,20 @@ export function VariationsEditor({
   rows,
   onChange,
   error,
+  hidePrice = false,
 }: {
   rows: VariationRow[];
   onChange: (next: VariationRow[]) => void;
   error?: string;
+  /** Fiyat bloku gosteriliyorsa tekil deger fiyati girisi gizlenir (matris tek kaynak) */
+  hidePrice?: boolean;
 }) {
+  const headCols = hidePrice
+    ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_minmax(0,1fr)_auto_auto]"
+    : "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_6rem_minmax(0,1fr)_auto_auto]";
+  const rowCols = hidePrice
+    ? "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_minmax(0,1fr)_auto_auto]"
+    : "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_6rem_minmax(0,1fr)_auto_auto]";
   const [quickName, setQuickName] = useState("");
   const [quickValues, setQuickValues] = useState("");
   const [quickError, setQuickError] = useState<string | null>(null);
@@ -112,10 +121,10 @@ export function VariationsEditor({
 
       {rows.length > 0 && (
         <div className="space-y-2">
-          <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_6rem_minmax(0,1fr)_auto_auto] gap-2 px-1 text-xs font-medium text-muted-foreground md:grid">
+          <div className={`hidden gap-2 px-1 text-xs font-medium text-muted-foreground md:grid ${headCols}`}>
             <span>Özellik adı</span>
             <span>Değer</span>
-            <span>Fiyat ($)</span>
+            {!hidePrice && <span>Fiyat ($)</span>}
             <span>Stok</span>
             <span>SKU</span>
             <span className="w-16 text-center">Aktif</span>
@@ -127,7 +136,7 @@ export function VariationsEditor({
             return (
             <div key={r.key} className="space-y-1">
             <div
-              className="grid grid-cols-1 gap-2 rounded-lg border p-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_6rem_minmax(0,1fr)_auto_auto] md:items-center md:border-0 md:p-0"
+              className={`grid grid-cols-1 gap-2 rounded-lg border p-2 md:items-center md:border-0 md:p-0 ${rowCols}`}
             >
               <Input
                 aria-label="Özellik adı"
@@ -145,14 +154,16 @@ export function VariationsEditor({
                 value={r.value}
                 onChange={(e) => update(r.key, { value: e.target.value })}
               />
-              <Input
-                aria-label="Fiyat (dolar)"
-                inputMode="decimal"
-                placeholder="İlan fiyatı"
-                aria-invalid={re.price ? true : undefined}
-                value={r.price}
-                onChange={(e) => update(r.key, { price: e.target.value })}
-              />
+              {!hidePrice && (
+                <Input
+                  aria-label="Fiyat (dolar)"
+                  inputMode="decimal"
+                  placeholder="İlan fiyatı"
+                  aria-invalid={re.price ? true : undefined}
+                  value={r.price}
+                  onChange={(e) => update(r.key, { price: e.target.value })}
+                />
+              )}
               <Input
                 aria-label="Stok"
                 inputMode="numeric"
@@ -200,7 +211,7 @@ export function VariationsEditor({
           <Plus /> Satır ekle
         </Button>
         <p className="text-xs text-muted-foreground">
-          Fiyat ve stok boş bırakılırsa ilanın fiyatı ve adedi kullanılır. Ad ve değerler en fazla {VARIATION_VALUE_MAX} karakter, parantez içermez.
+          {hidePrice ? "Fiyatlar aşağıdaki \"Varyasyon Fiyatları\" bloğundan yönetilir; stok boş bırakılırsa ilanın adedi kullanılır." : "Fiyat ve stok boş bırakılırsa ilanın fiyatı ve adedi kullanılır."} Ad ve değerler en fazla {VARIATION_VALUE_MAX} karakter, parantez içermez.
         </p>
       </div>
       {error && <p className="text-xs text-destructive">{error}</p>}
