@@ -1,9 +1,10 @@
 "use client";
 
-import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Move3d, Square, Trash2 } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { AlertTriangle, Move3d, Square, Trash2, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DETECT_MAX_SIDE, LOW_CONFIDENCE, detectPrintArea, roleForViewLabel } from "@/lib/mockups/detect";
 import { MockupLivePreview } from "@/components/profiles/mockup-live-preview";
 import {
   MAX_PRINT_AREAS,
@@ -76,8 +77,11 @@ export function MockupBoxEditor({
   fallbackAspect,
   areas,
   onChange,
+  viewLabel,
 }: {
   imageUrl: string;
+  /** Gorunum etiketi (Ön/Arka/Kol): otomatik onerinin rolunu belirler */
+  viewLabel?: string;
   /** Gorsel yuklenene kadar kullanilacak genislik/yukseklik orani */
   fallbackAspect: number;
   areas: PrintArea[];
@@ -89,6 +93,11 @@ export function MockupBoxEditor({
   const [draft, setDraft] = useState<Rect | null>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [imgError, setImgError] = useState(false);
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const [detecting, setDetecting] = useState(false);
+  const [detectMsg, setDetectMsg] = useState<string | null>(null);
+  const detectSeq = useRef(0);
+  const autoTried = useRef(false);
 
   const aspect = natural ? natural.w / natural.h : fallbackAspect > 0 ? fallbackAspect : 0.75;
   const selected = areas.find((a) => a.id === selectedId) ?? null;
@@ -105,6 +114,50 @@ export function MockupBoxEditor({
   /** Quad'i uygular ve x/y/w/h'i sinir kutusuyla senkron tutar. */
   function quadPatch(quad: Quad): Partial<PrintArea> {
     return { quad, ...quadBounds(quad) };
+  }
+
+  async function runDetect() {
+    const seq = ++detectSeq.current;
+    setDetectMsg(null);
+    const role = roleForViewLabel(viewLabel);
+    if (role === null) {
+      setSuggestion(null);
+      setDetectMsg("Kol görünümü için otomatik öneri yapılmaz; kutuyu elle çizin.");
+      return;
+    }
+    setDetecting(true);
+    try {
+      const px = await loadPixels(imageUrl);
+      if (seq !== detectSeq.current) return;
+      const res = detectPrintArea(px.data, px.w, px.h);
+      if (!res.ok) {
+        setSuggestion(null);
+        setDetectMsg(`Baskı alanı bulunamadı${res.reason ? `: ${res.reason}` : ""}. Kutuyu elle çizin.`);
+        return;
+      }
+      setSuggestion({ box: res.box, rotation: res.rotationDeg, role, confidence: res.confidence, reason: res.reason });
+    } catch {
+      if (seq === detectSeq.current) setDetectMsg("Görsel okunamadı; otomatik öneri yapılamadı.");
+    } finally {
+      if (seq === detectSeq.current) setDetecting(false);
+    }
+  }
+
+  // Kutusu olmayan mockup acildiginda bir kez otomatik oner (kaydetmez; kullanici onaylar).
+  useEffect(() => {
+    if (autoTried.current || areas.length > 0) return;
+    autoTried.current = true;
+    void runDetect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function applySuggestion(select: boolean) {
+    if (!suggestion || areas.length >= MAX_PRINT_AREAS) return;
+    const id = newBoxId();
+    const rot = suggestion.rotation;
+    onChange([...areas, { id, role: suggestion.role, ...suggestion.box, align: "top-center", ...(rot !== 0 ? { rotation: rot } : {}) }]);
+    if (select) setSelectedId(id);
+    setSuggestion(null);
   }
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
@@ -348,6 +401,23 @@ export function MockupBoxEditor({
                 </div>
               );
             })}
+            {suggestion && (
+              <div
+                data-testid="suggested-box"
+                className="pointer-events-none absolute"
+                style={{
+                  left: `${suggestion.box.x * 100}%`,
+                  top: `${suggestion.box.y * 100}%`,
+                  width: `${suggestion.box.w * 100}%`,
+                  height: `${suggestion.box.h * 100}%`,
+                  transform: suggestion.rotation ? `rotate(${suggestion.rotation}deg)` : undefined,
+                  transformOrigin: "50% 50%",
+                  border: `2px dashed ${ROLE_COLOR[suggestion.role]}`,
+                  background: `${ROLE_COLOR[suggestion.role]}14`,
+                  zIndex: 12,
+                }}
+              />
+            )}
             {draft && (
               <div
                 className="pointer-events-none absolute border-2 border-dashed border-primary bg-primary/10"
@@ -359,6 +429,37 @@ export function MockupBoxEditor({
 
         <div className="space-y-4">
           <div className="rounded-lg border p-3" data-testid="box-panel">
+            <div className="mb-3 space-y-2 border-b pb-3">
+              <Button type="button" size="sm" variant="outline" disabled={detecting} onClick={() => void runDetect()} data-testid="auto-detect">
+                <Wand2 /> {detecting ? "Aranıyor…" : "Otomatik bul"}
+              </Button>
+              {detectMsg && <p className="text-xs text-muted-foreground">{detectMsg}</p>}
+              {suggestion && (
+                <div className="space-y-2 rounded-md border border-dashed p-2" data-testid="suggestion-panel">
+                  <p className="text-xs font-medium">
+                    Önerilen {PRINT_ROLE_LABELS[suggestion.role].toLocaleLowerCase("tr")} baskı alanı (kesikli kutu)
+                  </p>
+                  {suggestion.confidence < LOW_CONFIDENCE && (
+                    <p className="flex items-start gap-1 text-xs text-destructive">
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> Emin değilim, kontrol edin.
+                      {suggestion.reason ? ` (${suggestion.reason})` : ""}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button type="button" size="sm" disabled={areas.length >= MAX_PRINT_AREAS} onClick={() => applySuggestion(false)}>
+                      Onayla
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" disabled={areas.length >= MAX_PRINT_AREAS} onClick={() => applySuggestion(true)}>
+                      Düzelt
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setSuggestion(null)}>
+                      Yok say
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Onayladığınızda kutu eklenir; kaydetmek için Kaydet&apos;e basın.</p>
+                </div>
+              )}
+            </div>
             {selected ? (
               <div className="space-y-3">
                 <div className="space-y-1.5">
@@ -487,4 +588,29 @@ function RangeField({ id, label, value, onChange }: { id: string; label: string;
       />
     </div>
   );
+}
+
+type Suggestion = { box: Rect; rotation: number; role: PrintRole; confidence: number; reason?: string };
+
+/** Ayni kaynakli gorseli canvas'a cizip piksellerini okur (uzun kenar DETECT_MAX_SIDE'a indirilir). */
+function loadPixels(url: string): Promise<{ data: Uint8ClampedArray; w: number; h: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const long = Math.max(img.naturalWidth, img.naturalHeight);
+      if (long <= 0) return reject(new Error("Görsel boyutu okunamadı."));
+      const s = Math.min(1, DETECT_MAX_SIDE / long);
+      const w = Math.max(1, Math.round(img.naturalWidth * s));
+      const h = Math.max(1, Math.round(img.naturalHeight * s));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return reject(new Error("Canvas kullanılamıyor."));
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve({ data: ctx.getImageData(0, 0, w, h).data, w, h });
+    };
+    img.onerror = () => reject(new Error("Görsel yüklenemedi."));
+    img.src = url;
+  });
 }

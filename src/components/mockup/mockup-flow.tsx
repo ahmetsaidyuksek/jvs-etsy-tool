@@ -348,7 +348,7 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
               </Section>
               {runPairs.length > 0 && run && (
                 <div ref={runRef} className="scroll-mt-20">
-                  <Section step="Adım 4 – Üret" title="Mockup üret, seç ve taslağı oluştur">
+                  <Section step="Adım 4 – Üret" title="Hepsini çiz, seç ve taslakları oluştur">
                     <MockupRun key={run.id} pairs={runPairs} onBusyChange={onRunBusy} />
                   </Section>
                 </div>

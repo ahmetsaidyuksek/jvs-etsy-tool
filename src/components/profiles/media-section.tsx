@@ -659,7 +659,7 @@ function MockupEditorDialog({
             </p>
           )}
         </div>
-        <MockupBoxEditor imageUrl={mediaThumbUrl(mockup.id, 1600)} fallbackAspect={mockup.width && mockup.height ? mockup.width / mockup.height : 0.8} areas={areas} onChange={setAreas} />
+        <MockupBoxEditor imageUrl={mediaThumbUrl(mockup.id, 1600)} fallbackAspect={mockup.width && mockup.height ? mockup.width / mockup.height : 0.8} areas={areas} onChange={setAreas} viewLabel={view} />
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
             {dirty ? "Vazgeç" : "Kapat"}
