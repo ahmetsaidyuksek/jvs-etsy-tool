@@ -94,3 +94,29 @@ export function classifyKeyProbe(status: number, body: unknown, origin: string):
       return { level: "warn", text: `Google beklenmeyen bir yanıt verdi (HTTP ${status}${reason ? `, ${reason}` : ""}).` };
   }
 }
+
+/** Google hata yanitindaki ErrorInfo.metadata.consumer ("projects/123") -> anahtarin ait oldugu proje numarasi. */
+export function keyConsumerProject(body: unknown): string | null {
+  const details = (body as { error?: { details?: unknown } } | null)?.error?.details;
+  if (!Array.isArray(details)) return null;
+  for (const d of details) {
+    const c = (d as { metadata?: { consumer?: unknown } })?.metadata?.consumer;
+    if (typeof c === "string") {
+      const m = c.match(/^projects\/(\d+)$/);
+      if (m) return m[1];
+    }
+  }
+  return null;
+}
+
+/** Anahtarin projesi ile GOOGLE_CLOUD_PROJECT_NUMBER karsilastirmasi. */
+export function compareKeyProject(keyProject: string | null, projectNumber: string | undefined): DiagnoseLine {
+  const num = projectNumber?.trim() ?? "";
+  if (!keyProject)
+    return { level: "warn", text: "Anahtarın hangi projeye ait olduğu Google yanıtından okunamadı." };
+  if (keyProject === num) return { level: "ok", text: `Anahtar, proje numarasıyla aynı projede (${keyProject}).` };
+  return {
+    level: "error",
+    text: `Anahtar BAŞKA bir projeye ait: anahtarın projesi ${keyProject}, GOOGLE_CLOUD_PROJECT_NUMBER ise ${num || "boş"}. Picker bu yüzden "geliştirici anahtarı geçersiz" der. Anahtarı ${num || "OAuth istemcisinin"} projesinde oluşturun (veya o projenin anahtarını kullanın).`,
+  };
+}

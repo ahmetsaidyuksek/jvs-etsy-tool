@@ -37,3 +37,13 @@ test("googleErrorReason + classifyKeyProbe", () => {
   assert.equal(classifyKeyProbe(401, { error: { errors: [{ reason: "required" }] } }, "o").level, "ok");
   assert.equal(classifyKeyProbe(500, null, "o").level, "warn");
 });
+
+test("keyConsumerProject + compareKeyProject", async () => {
+  const { keyConsumerProject, compareKeyProject } = await import("./picker-diagnose");
+  const body = { error: { details: [{ reason: "API_KEY_SERVICE_BLOCKED", metadata: { consumer: "projects/555", service: "drive.googleapis.com" } }] } };
+  assert.equal(keyConsumerProject(body), "555");
+  assert.equal(keyConsumerProject({ error: { details: [{ reason: "API_KEY_INVALID" }] } }), null);
+  assert.equal(compareKeyProject("555", "555").level, "ok");
+  assert.equal(compareKeyProject("555", "777").level, "error");
+  assert.equal(compareKeyProject(null, "777").level, "warn");
+});

@@ -17,7 +17,14 @@ import {
 } from "@/lib/drive/client";
 import { disconnectGoogle, getConnectionInfo, setRootFolder } from "@/lib/drive/connection";
 import { buildMovePlan, type MoveCandidate } from "@/lib/drive/root-move-plan";
-import { checkPickerShape, classifyKeyProbe, type DiagnoseLine } from "@/lib/drive/picker-diagnose";
+import {
+  checkPickerShape,
+  classifyKeyProbe,
+  compareKeyProject,
+  googleErrorReason,
+  keyConsumerProject,
+  type DiagnoseLine,
+} from "@/lib/drive/picker-diagnose";
 import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
 import { resetFeeConfig, saveFeeConfig, saveListingDefaults } from "@/lib/settings";
 import { syncAllListingsFromEtsy } from "@/lib/sync/sync-all";
@@ -265,6 +272,20 @@ export async function diagnosePickerAction(): Promise<ActionResult<{ lines: Diag
     );
     const body: unknown = await res.json().catch(() => null);
     lines.push(classifyKeyProbe(res.status, body, origin));
+    let keyProject = keyConsumerProject(body);
+    const codes = [`Drive: HTTP ${res.status}${googleErrorReason(body) ? ` ${googleErrorReason(body)}` : ""}`];
+    if (!keyProject) {
+      // Projede kapali bir API: yanit anahtarin projesini (consumer) icerir.
+      const res2 = await fetch(
+        `https://translation.googleapis.com/language/translate/v2/languages?key=${encodeURIComponent(apiKey)}`,
+        { headers: { Referer: `${origin}/` }, cache: "no-store", signal: AbortSignal.timeout(10_000) },
+      );
+      const body2: unknown = await res2.json().catch(() => null);
+      keyProject = keyConsumerProject(body2);
+      codes.push(`Translate: HTTP ${res2.status}${googleErrorReason(body2) ? ` ${googleErrorReason(body2)}` : ""}`);
+    }
+    lines.push(compareKeyProject(keyProject, process.env.GOOGLE_CLOUD_PROJECT_NUMBER));
+    lines.push({ level: "warn", text: `Google yanıt kodları (teşhis için): ${codes.join(" · ")}` });
   } catch {
     lines.push({ level: "warn", text: "Google'a deneme isteği atılamadı (ağ hatası)." });
   }
