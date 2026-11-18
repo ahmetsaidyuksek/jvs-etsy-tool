@@ -5,8 +5,19 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { deleteConnection, getEtsy } from "@/lib/etsy";
 import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
-import { DriveError, ensureRootFolder, isDriveConfigured } from "@/lib/drive/client";
-import { disconnectGoogle } from "@/lib/drive/connection";
+import { prisma } from "@/lib/db";
+import {
+  DriveError,
+  ensureRootFolder,
+  findChildFolderByName,
+  FOLDER_MIME,
+  getFile,
+  isDriveConfigured,
+  moveFile,
+} from "@/lib/drive/client";
+import { disconnectGoogle, getConnectionInfo, setRootFolder } from "@/lib/drive/connection";
+import { buildMovePlan, type MoveCandidate } from "@/lib/drive/root-move-plan";
+import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
 import { resetFeeConfig, saveFeeConfig, saveListingDefaults } from "@/lib/settings";
 import { syncAllListingsFromEtsy } from "@/lib/sync/sync-all";
 
@@ -148,5 +159,81 @@ export async function disconnectDriveAction(): Promise<ActionResult> {
     return { ok: true };
   } catch (err) {
     return fail(err, "Bağlantı kesilemedi.");
+  }
+}
+
+export type RootFolderCandidate = { id: string; name: string; webViewLink: string | null; isCurrent: boolean };
+
+async function verifyFolder(folderId: string): Promise<{ id: string; name: string; webViewLink: string | null }> {
+  const f = await getFile(folderId, "id,name,mimeType,trashed,webViewLink");
+  if (f.mimeType !== FOLDER_MIME) throw new DriveError("Seçilen öğe bir klasör değil.", 400);
+  if (f.trashed) throw new DriveError("Seçilen klasör Drive'da çöpte.", 400);
+  return { id: f.id, name: f.name, webViewLink: f.webViewLink ?? null };
+}
+
+/** Picker'dan seçilen klasörü doğrular (erişilebilir, klasör, çöpte değil); onay penceresi için bilgi döndürür. */
+export async function checkDriveRootFolderAction(folderId: string): Promise<ActionResult<RootFolderCandidate>> {
+  await requireSession();
+  try {
+    const info = await getConnectionInfo();
+    if (!info) return { ok: false, error: "Google Drive bağlı değil." };
+    const f = await verifyFolder(String(folderId));
+    return { ok: true, data: { ...f, isCurrent: f.id === info.rootFolderId } };
+  } catch (err) {
+    return fail(err, "Klasör doğrulanamadı.");
+  }
+}
+
+export type SetRootResult = { name: string; moved: string[]; skipped: string[]; failed: string[] };
+
+/**
+ * Ana klasörü değiştirir. move=true ise uygulamanın eski kökteki üst düzey klasörleri
+ * (her Bölüm klasörü ve _Profiller) yeni köke taşınır (addParents/removeParents); hiçbir şey silinmez,
+ * eski kök klasör olduğu gibi (boş) kalır.
+ */
+export async function setDriveRootFolderAction(folderId: string, opts: { move: boolean }): Promise<ActionResult<SetRootResult>> {
+  await requireSession();
+  try {
+    const info = await getConnectionInfo();
+    if (!info) return { ok: false, error: "Google Drive bağlı değil." };
+    const target = await verifyFolder(String(folderId));
+    if (target.id === info.rootFolderId) return { ok: false, error: "Bu klasör zaten ana klasör." };
+
+    const result: SetRootResult = { name: target.name, moved: [], skipped: [], failed: [] };
+    const oldRootId = info.rootFolderId;
+    if (opts.move && oldRootId) {
+      const candidates: MoveCandidate[] = [];
+      const sections = await prisma.section.findMany({ where: { driveFolderId: { not: null } }, select: { name: true, driveFolderId: true } });
+      for (const s of sections) candidates.push({ label: s.name, folderId: s.driveFolderId!, parents: null });
+      try {
+        const profiles = await findChildFolderByName(oldRootId, PROFILES_FOLDER_NAME);
+        if (profiles) candidates.push({ label: PROFILES_FOLDER_NAME, folderId: profiles.id, parents: null });
+      } catch {
+        result.failed.push(PROFILES_FOLDER_NAME);
+      }
+      for (const c of candidates) {
+        try {
+          const f = await getFile(c.folderId, "id,trashed,parents");
+          c.parents = f.trashed ? [] : (f.parents ?? []);
+        } catch {
+          c.parents = null;
+        }
+      }
+      const plan = buildMovePlan({ oldRootId, newRootId: target.id, candidates });
+      for (const s of plan.skip) result.skipped.push(s.label);
+      for (const m of plan.move) {
+        try {
+          await moveFile(m.folderId, target.id, oldRootId);
+          result.moved.push(m.label);
+        } catch {
+          result.failed.push(m.label);
+        }
+      }
+    }
+    await setRootFolder(target.id, target.name);
+    revalidatePath("/settings");
+    return { ok: true, data: result };
+  } catch (err) {
+    return fail(err, "Ana klasör değiştirilemedi.");
   }
 }

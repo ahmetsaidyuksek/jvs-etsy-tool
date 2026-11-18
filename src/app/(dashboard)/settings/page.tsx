@@ -9,9 +9,19 @@ import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
 import { DriveCard } from "./drive-card";
+
 import { FeeCard } from "./fee-card";
 import { ImportCard } from "./import-card";
 import { SyncCard } from "./sync-card";
+
+/** GOOGLE_REDIRECT_URI origin (Picker API anahtari kisiti ipucu). */
+function googleRedirectOrigin(): string | null {
+  try {
+    return new URL(process.env.GOOGLE_REDIRECT_URI ?? "").origin;
+  } catch {
+    return null;
+  }
+}
 
 function formatDate(d: Date): string {
   return new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(d);
@@ -94,6 +104,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
         connected={drive !== null}
         rootId={drive?.rootFolderId ?? null}
         rootName={drive?.rootFolderName ?? null}
+        redirectOrigin={googleRedirectOrigin()}
         flash={{ connected: gconnected, error: gerror }}
       />
       <FeeCard initial={feeConfig} />

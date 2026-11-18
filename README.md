@@ -210,6 +210,22 @@ Dosyalar tarayıcıdan doğrudan Google'a yüklenir (sunucu yalnızca yükleme o
 
 > Bağlantı sırasında "yenileme jetonu alınamadı" hatası çıkarsa [myaccount.google.com/permissions](https://myaccount.google.com/permissions) adresinden bu uygulamanın erişimini kaldırıp yeniden bağlanın.
 
+### Google Picker (ana klasör / elle eklenen dosyaları seçme)
+
+Uygulama yalnızca `drive.file` kapsamını kullandığı için, kendi oluşturmadığı klasör ve dosyalara ancak Google Picker ile siz seçince erişir (ör. **Ayarlar → Drive → Ana klasörü seç**). Bunun için:
+
+1. OAuth istemcisiyle aynı Google Cloud projesinde **Google Picker API**'yi etkinleştirin.
+2. **Credentials → API key** oluşturun; *HTTP referrers* kısıtına üretim alan adınızı (`https://jvs-etsy-tool.vercel.app/*`) ve `http://localhost:3000/*` adresini, *API restrictions* kısmına yalnızca **Google Picker API**'yi ekleyin.
+3. Cloud console ana sayfasındaki **Project number** değerini alın.
+4. Ortam değişkenleri (tarayıcıya gömülür, derleme sırasında okunur; Vercel'de Production + Preview + Development ve ardından yeniden dağıtım):
+
+   ```env
+   NEXT_PUBLIC_GOOGLE_PICKER_API_KEY=AIza...
+   NEXT_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER=123456789012
+   ```
+
+Bu değişkenler yoksa seçici düğmeleri devre dışı kalır.
+
 ### Vercel
 
 **Project → Settings → Environment Variables** (Production) bölümüne `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` ve `GOOGLE_REDIRECT_URI=https://jvs-etsy-tool.vercel.app/api/google/callback` değerlerini ekleyin, ardından yeniden dağıtın (redeploy). Veritabanında yeni tablolar (`GoogleConnection`, `Section`, `Sku`, `SkuFile`) için `npm run db:migrate:turso` çalıştırmayı unutmayın (Niş/Tasarım tabloları kaldırıldı).

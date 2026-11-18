@@ -248,6 +248,20 @@ export async function renameFile(id: string, name: string): Promise<DriveFile> {
   );
 }
 
+/** Dosya/klasörü bir üst klasörden diğerine taşır (addParents/removeParents). Silme yok; drive.file: yalnızca uygulamanın oluşturdukları. */
+export async function moveFile(id: string, newParentId: string, oldParentId: string): Promise<void> {
+  await driveJson(
+    `/files/${encodeURIComponent(assertId(id))}`,
+    {
+      addParents: assertId(newParentId),
+      removeParents: assertId(oldParentId),
+      fields: "id,parents",
+      supportsAllDrives: true,
+    },
+    { method: "PATCH", json: {} },
+  );
+}
+
 /** Dosya/klasörü çöpe taşır (kalıcı silme yok; Drive çöpünden geri alınabilir). */
 export async function trashFile(id: string): Promise<void> {
   await driveJson(

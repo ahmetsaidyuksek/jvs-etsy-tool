@@ -1,13 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ExternalLink, Link2, Link2Off, PlugZap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { disconnectDriveAction, testDriveAction } from "./actions";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DrivePicker, isPickerConfigured, type PickedItem } from "@/components/drive/drive-picker";
+import {
+  checkDriveRootFolderAction,
+  disconnectDriveAction,
+  setDriveRootFolderAction,
+  testDriveAction,
+  type RootFolderCandidate,
+} from "./actions";
 
 const ERROR_MESSAGES: Record<string, string> = {
   config: "Google yapılandırması eksik (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI).",
@@ -26,13 +35,43 @@ type Props = {
   email: string | null;
   rootId: string | null;
   rootName: string | null;
+  /** GOOGLE_REDIRECT_URI origin (kurulum adimlarinda gosterilir) */
+  redirectOrigin?: string | null;
   flash: { connected: boolean; error: string | null };
 };
 
-export function DriveCard({ configured, connected, email, rootId, rootName, flash }: Props) {
+export function DriveCard({ configured, connected, email, rootId, rootName, redirectOrigin, flash }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const shown = useRef(false);
+  const [candidate, setCandidate] = useState<RootFolderCandidate | null>(null);
+  const [moveExisting, setMoveExisting] = useState(true);
+
+  function onPicked(items: PickedItem[]) {
+    const item = items[0];
+    if (!item) return;
+    startTransition(async () => {
+      const res = await checkDriveRootFolderAction(item.id);
+      if (!res.ok) return void toast.error(res.error);
+      if (res.data!.isCurrent) return void toast.info("Bu klasör zaten ana klasör.");
+      setMoveExisting(true);
+      setCandidate(res.data!);
+    });
+  }
+
+  function applyRoot() {
+    if (!candidate) return;
+    const id = candidate.id;
+    startTransition(async () => {
+      const res = await setDriveRootFolderAction(id, { move: moveExisting });
+      setCandidate(null);
+      if (!res.ok) return void toast.error(res.error);
+      const d = res.data!;
+      toast.success(`Ana klasör: ${d.name}.${moveExisting ? ` Taşınan: ${d.moved.length}.` : ""}`);
+      if (d.failed.length) toast.warning(`Taşınamayan klasörler (olduğu yerde kaldı): ${d.failed.join(", ")}`);
+      else if (d.skipped.length) toast.message(`Atlanan (zaten yeni klasörde ya da elle taşınmış): ${d.skipped.join(", ")}`);
+    });
+  }
 
   // ?gconnected=1 / ?gerror=... bilgisini bir kez göster, sonra adresi temizle.
   useEffect(() => {
@@ -131,16 +170,74 @@ export function DriveCard({ configured, connected, email, rootId, rootName, flas
               <Button variant="outline" onClick={test} disabled={pending}>
                 <PlugZap /> Bağlantıyı test et
               </Button>
+              <DrivePicker mode="folder" title="Ana klasörü seçin" label="Ana klasörü seç" disabled={pending} onPicked={onPicked} />
               <Button variant="outline" onClick={disconnect} disabled={pending}>
                 <Link2Off /> Bağlantıyı kes
               </Button>
             </div>
+            {!isPickerConfigured && <PickerSetup origin={redirectOrigin ?? null} />}
             <p className="text-xs text-muted-foreground">
               Bağlantıyı kesmek Drive&apos;daki dosya ve klasörleri silmez; yalnızca uygulamanın erişimini kaldırır.
             </p>
           </>
         )}
       </CardContent>
+      <Dialog open={candidate !== null} onOpenChange={(o) => !o && !pending && setCandidate(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Ana klasör değiştirilsin mi?</DialogTitle>
+            <DialogDescription>
+              Yeni ana klasör: <span className="font-medium text-foreground">{candidate?.name}</span>. Yeni bölümler ve klasörler
+              buraya açılır.
+            </DialogDescription>
+          </DialogHeader>
+          <label className="flex items-start gap-2 text-sm">
+            <Checkbox checked={moveExisting} onCheckedChange={(v) => setMoveExisting(v === true)} className="mt-0.5" />
+            <span>
+              Mevcut klasörleri yeni ana klasöre taşı
+              <span className="block text-xs text-muted-foreground">
+                Bölüm klasörleri ve _Profiller taşınır; hiçbir şey silinmez. Eski ana klasör Drive&apos;da boş olarak kalır. Seçmezseniz
+                mevcut klasörler olduğu yerde kalır.
+              </span>
+            </span>
+          </label>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCandidate(null)} disabled={pending}>
+              Vazgeç
+            </Button>
+            <Button onClick={applyRoot} disabled={pending}>
+              Onayla
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Card>
+  );
+}
+
+/** Picker ortam değişkenleri yokken gösterilen kurulum adımları. */
+function PickerSetup({ origin }: { origin: string | null }) {
+  const referrers = [origin ? `${origin}/*` : null, "http://localhost:3000/*"].filter(Boolean).join(" , ");
+  return (
+    <details className="rounded-lg border border-dashed p-3 text-sm">
+      <summary className="cursor-pointer font-medium">Kurulum adımları (Google Picker)</summary>
+      <ol className="mt-2 list-inside list-decimal space-y-1 text-muted-foreground">
+        <li>
+          OAuth istemcisiyle <span className="text-foreground">aynı Google Cloud projesinde</span> &quot;Google Picker API&quot;yi etkinleştirin.
+        </li>
+        <li>
+          Credentials → Create credentials → API key oluşturun. Application restrictions: <em>HTTP referrers</em> ve şu adresler:{" "}
+          <code>{referrers}</code>. API restrictions: yalnızca <em>Google Picker API</em>.
+        </li>
+        <li>
+          Cloud console ana sayfasındaki <span className="text-foreground">Project number</span> değerini kopyalayın.
+        </li>
+        <li>
+          Vercel&apos;de (Production + Preview + Development) <code>NEXT_PUBLIC_GOOGLE_PICKER_API_KEY</code> ve{" "}
+          <code>NEXT_PUBLIC_GOOGLE_CLOUD_PROJECT_NUMBER</code> değişkenlerini ekleyip yeniden dağıtın. Yerelde <code>.env</code> dosyasına
+          yazıp uygulamayı yeniden başlatın.
+        </li>
+      </ol>
+    </details>
   );
 }

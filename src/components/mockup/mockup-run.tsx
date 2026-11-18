@@ -8,10 +8,10 @@ import {
   completeMockupFileAction,
   failMockupFileAction,
   finalizeMockupRunAction,
-  getDriveReadTokenAction,
   getRenderPlanAction,
   prepareMockupRunAction,
 } from "@/app/(dashboard)/mockup/actions";
+import { getDriveReadTokenAction } from "@/app/(dashboard)/drive-actions";
 import type { MockupProfile } from "@/components/mockup/mockup-flow";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";

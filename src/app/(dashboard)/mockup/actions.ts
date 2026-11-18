@@ -5,7 +5,7 @@ import { requireSession } from "@/lib/auth";
 import { createDrafts, DraftError } from "@/lib/mockup/create-drafts";
 import { createDraftsSchema, type CreateDraftsInput, type CreateDraftsResult } from "@/lib/mockup/types";
 import { prisma } from "@/lib/db";
-import { DriveError, getAccessTokenInfo } from "@/lib/drive";
+import { DriveError } from "@/lib/drive";
 import { completeGenerated, failGenerated, finalizeRun, getRenderPlan, prepareRun, UploadError } from "@/lib/mockup/generate";
 import {
   completeFileSchema,
@@ -48,20 +48,6 @@ export async function createDraftsAction(input: CreateDraftsInput): Promise<Crea
 function failure(err: unknown, fallback: string): { ok: false; error: string } {
   if (err instanceof UploadError || err instanceof DriveError) return { ok: false, error: err.message.slice(0, 300) };
   return { ok: false, error: fallback };
-}
-
-/**
- * Tarayicinin Drive'dan tasarim/bos mockup dosyalarini dogrudan okumasi icin kisa omurlu erisim jetonu (yalnizca drive.file kapsami).
- * Dosya baytlari sunucudan gecmez (Vercel yanit siniri). Jeton asla loglanmaz.
- */
-export async function getDriveReadTokenAction(): Promise<ActionResult<{ token: string; expiresAt: number }>> {
-  await requireSession();
-  try {
-    const { token, expiresAt } = await getAccessTokenInfo();
-    return { ok: true, data: { token, expiresAt: expiresAt.getTime() } };
-  } catch (err) {
-    return failure(err, "Google Drive erişim jetonu alınamadı.");
-  }
 }
 
 /** Bir SKU x profil icin cizim plani girdileri (yalnizca bu kayitlara ait Drive kimlikleri). */
