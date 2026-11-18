@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ExternalLink, Link2, Link2Off, PlugZap } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Link2, Link2Off, PlugZap, Stethoscope, XCircle } from "lucide-react";
+import type { DiagnoseLine } from "@/lib/drive/picker-diagnose";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DrivePicker, type PickedItem } from "@/components/drive/drive-picker";
 import {
   checkDriveRootFolderAction,
+  diagnosePickerAction,
   disconnectDriveAction,
   setDriveRootFolderAction,
   testDriveAction,
@@ -48,6 +50,7 @@ export function DriveCard({ configured, connected, email, rootId, rootName, redi
   const shown = useRef(false);
   const [candidate, setCandidate] = useState<RootFolderCandidate | null>(null);
   const [moveExisting, setMoveExisting] = useState(true);
+  const [diagnosis, setDiagnosis] = useState<DiagnoseLine[] | null>(null);
 
   function onPicked(items: PickedItem[]) {
     const item = items[0];
@@ -93,6 +96,14 @@ export function DriveCard({ configured, connected, email, rootId, rootName, redi
     startTransition(async () => {
       const res = await testDriveAction();
       if (res.ok) toast.success(`Bağlantı başarılı. Kök klasör: ${res.data?.name}`);
+      else toast.error(res.error);
+    });
+  }
+
+  function diagnose() {
+    startTransition(async () => {
+      const res = await diagnosePickerAction();
+      if (res.ok) setDiagnosis(res.data!.lines);
       else toast.error(res.error);
     });
   }
@@ -177,6 +188,29 @@ export function DriveCard({ configured, connected, email, rootId, rootName, redi
                 <Link2Off /> Bağlantıyı kes
               </Button>
             </div>
+            {pickerConfigured && (
+              <div className="space-y-2">
+                <Button variant="ghost" size="sm" onClick={diagnose} disabled={pending}>
+                  <Stethoscope /> Picker anahtarını test et
+                </Button>
+                {diagnosis && (
+                  <ul className="space-y-1 rounded-lg border p-3 text-sm" data-testid="picker-diagnosis">
+                    {diagnosis.map((l, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        {l.level === "ok" ? (
+                          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                        ) : l.level === "error" ? (
+                          <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                        ) : (
+                          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                        )}
+                        <span>{l.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             {!pickerConfigured && <PickerSetup origin={redirectOrigin ?? null} />}
             <p className="text-xs text-muted-foreground">
               Bağlantıyı kesmek Drive&apos;daki dosya ve klasörleri silmez; yalnızca uygulamanın erişimini kaldırır.

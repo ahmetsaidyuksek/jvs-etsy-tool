@@ -17,6 +17,7 @@ import {
 } from "@/lib/drive/client";
 import { disconnectGoogle, getConnectionInfo, setRootFolder } from "@/lib/drive/connection";
 import { buildMovePlan, type MoveCandidate } from "@/lib/drive/root-move-plan";
+import { checkPickerShape, classifyKeyProbe, type DiagnoseLine } from "@/lib/drive/picker-diagnose";
 import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
 import { resetFeeConfig, saveFeeConfig, saveListingDefaults } from "@/lib/settings";
 import { syncAllListingsFromEtsy } from "@/lib/sync/sync-all";
@@ -236,4 +237,40 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
   } catch (err) {
     return fail(err, "Ana klasör değiştirilemedi.");
   }
+}
+
+/**
+ * Google Picker anahtarini sunucuda denetler: bicim, proje numarasi ve Google'a anahtarla (OAuth'suz)
+ * atilan bir deneme istegi (Referer = sitenin adresi). Anahtarin kendisi sonuca yazilmaz.
+ */
+export async function diagnosePickerAction(): Promise<ActionResult<{ lines: DiagnoseLine[] }>> {
+  await requireSession();
+  const apiKey = process.env.GOOGLE_PICKER_API_KEY?.trim();
+  const lines = checkPickerShape({
+    apiKey,
+    projectNumber: process.env.GOOGLE_CLOUD_PROJECT_NUMBER,
+    clientId: process.env.GOOGLE_CLIENT_ID,
+  });
+  if (!apiKey) return { ok: true, data: { lines } };
+  let origin = "https://jvs-etsy-tool.vercel.app";
+  try {
+    origin = new URL(process.env.GOOGLE_REDIRECT_URI ?? "").origin;
+  } catch {
+    // varsayilan kalir
+  }
+  try {
+    const res = await fetch(
+      `https://www.googleapis.com/drive/v3/files?pageSize=1&key=${encodeURIComponent(apiKey)}`,
+      { headers: { Referer: `${origin}/` }, cache: "no-store", signal: AbortSignal.timeout(10_000) },
+    );
+    const body: unknown = await res.json().catch(() => null);
+    lines.push(classifyKeyProbe(res.status, body, origin));
+  } catch {
+    lines.push({ level: "warn", text: "Google'a deneme isteği atılamadı (ağ hatası)." });
+  }
+  lines.push({
+    level: "warn",
+    text: "Bu test Google Picker API'nin etkin olup olmadığını göremez: anahtarın projesinde APIs & Services → Library → Google Picker API → Enable olduğundan emin olun. API restrictions kullanıyorsanız listede Google Picker API işaretli olmalı.",
+  });
+  return { ok: true, data: { lines } };
 }
