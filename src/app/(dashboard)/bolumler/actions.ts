@@ -16,6 +16,7 @@ import {
 } from "@/lib/sections/service";
 import { sectionCodeSchema, sectionNameSchema } from "@/lib/sections/types";
 import { deleteDesign, reorderDesigns, setDesignTone, syncDriveFileNames } from "@/lib/uploads/designs";
+import { importDesignFiles } from "@/lib/uploads/import";
 import { UploadError, deleteSku } from "@/lib/uploads/service";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; warning?: string | null } | { ok: false; error: string };
@@ -175,5 +176,34 @@ export async function deleteSkuAction(skuId: string): Promise<ActionResult> {
     return { ok: true };
   } catch (err) {
     return fail(err, "Tasarım silinemedi.");
+  }
+}
+
+const importDesignsSchema = z.object({
+  skuId: idSchema,
+  moveIntoFolder: z.boolean(),
+  files: z
+    .array(
+      z.object({
+        driveFileId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/),
+        designNumber: z.number().int().min(1).max(999),
+        role: z.enum(["front", "back", "sleeve"]),
+      }),
+    )
+    .min(1)
+    .max(90),
+});
+
+/** Drive Picker ile secilen dosyalari SKU'ya tasarim olarak baglar (dosya adlari kurala gore duzenlenir). */
+export async function importDesignFilesAction(input: z.input<typeof importDesignsSchema>): Promise<ActionResult<{ added: number }>> {
+  await requireSession();
+  const parsed = importDesignsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const r = await importDesignFiles(parsed.data);
+    revalidateSku();
+    return { ok: true, data: { added: r.added }, warning: r.warnings.length ? r.warnings.join(" · ") : null };
+  } catch (err) {
+    return fail(err, "Tasarımlar eklenemedi.");
   }
 }

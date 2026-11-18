@@ -1,3 +1,4 @@
+import { SyncButton } from "@/components/sync/sync-button";
 import { listCells } from "@/lib/profiles/matrix";
 import { Suspense } from "react";
 import { MockupFlow, type MockupSection, type MockupProfile } from "@/components/mockup/mockup-flow";
@@ -74,11 +75,14 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
 export default function MockupPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Mockup</h1>
-        <p className="text-muted-foreground">
-          Bölüm, tasarım (SKU) ve profil seçin; mockup görsellerini tarayıcıda üretip ilana girecekleri seçin ve taslak ilanları oluşturun.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Mockup</h1>
+          <p className="text-muted-foreground">
+            Bölüm, tasarım (SKU) ve profil seçin; mockup görsellerini tarayıcıda üretip ilana girecekleri seçin ve taslak ilanları oluşturun.
+          </p>
+        </div>
+        <SyncButton kind="generated-mockups" label="Üretilen mockupları Drive'da kontrol et" />
       </div>
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
         <MockupContent searchParams={searchParams} />

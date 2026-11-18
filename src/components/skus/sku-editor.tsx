@@ -12,6 +12,8 @@ import {
   setDesignToneAction,
   syncDriveNamesAction,
 } from "@/app/(dashboard)/bolumler/actions";
+import { DriveImportDesigns } from "@/components/skus/drive-import-designs";
+import { SyncButton } from "@/components/sync/sync-button";
 import { ToneControl } from "@/components/skus/tone-control";
 import { UploadClient } from "@/components/uploads/upload-client";
 import { Badge } from "@/components/ui/badge";
@@ -197,6 +199,13 @@ export function SkuEditor({
         >
           Drive adlarını güncelle
         </Button>
+        <DriveImportDesigns
+          skuId={sku.id}
+          skuCode={sku.code}
+          existing={sku.designs.map((d) => ({ number: d.number, roles: d.files.filter((f) => f.status === "uploaded").map((f) => f.role) }))}
+          disabled={busy || !driveConnected || sku.designs.length >= MAX_DESIGNS_PER_SKU}
+        />
+        <SyncButton kind="designs" scope={`sku:${sku.id}`} label="Drive dosyalarını kontrol et" disabledReason={driveConnected ? null : "Drive bağlı değil."} />
         {sku.listedWith.length === 0 && (
           <Button type="button" variant="ghost" className="text-muted-foreground hover:text-destructive" disabled={busy} onClick={removeSku}>
             <Trash2 /> SKU&apos;yu sil

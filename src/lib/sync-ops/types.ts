@@ -1,7 +1,7 @@
 // Senkron cercevesi: istemci ve sunucuda kullanilabilir tipler (server-only kod YOK).
 
 /** Yeni faz yeni tur eklerken: buraya yaz + registry.ts'e kayit ekle (TS eksigi gosterir). */
-export const SYNC_KINDS = ["sections-etsy", "etsy-refs", "drive-folders"] as const;
+export const SYNC_KINDS = ["sections-etsy", "etsy-refs", "drive-folders", "profile-blank-mockups", "profile-media", "designs", "generated-mockups"] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
 
 export type SyncAction = "create" | "recreate" | "rename" | "link" | "mark-missing" | "update" | "unchanged";

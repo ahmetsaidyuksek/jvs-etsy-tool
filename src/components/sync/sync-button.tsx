@@ -60,7 +60,7 @@ export function SyncButton({ kind, label, scope, disabledReason, variant = "outl
       <span className="inline-flex flex-col items-start gap-1">
         <Button type="button" variant={variant} size={size} onClick={start} disabled={Boolean(disabledReason) || planning || applying}>
           <RefreshCw className={planning ? "animate-spin" : undefined} />
-          {planning ? "Plan hazırlanıyor..." : label}
+          {planning ? "Kontrol ediliyor…" : label}
         </Button>
         {disabledReason && <span className="text-xs text-muted-foreground">{disabledReason}</span>}
       </span>

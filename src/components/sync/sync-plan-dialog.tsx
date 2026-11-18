@@ -57,10 +57,6 @@ function PlanView({
   onCancel: () => void;
 }) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set(plan.items.filter(isSelectableItem).map((i) => i.id)));
-  const groups = useMemo(
-    () => SYNC_ACTION_ORDER.map((a) => ({ action: a, items: plan.items.filter((i) => i.action === a) })).filter((g) => g.items.length > 0),
-    [plan],
-  );
   const selectableCount = plan.items.filter(isSelectableItem).length;
 
   function toggle(id: string, on: boolean) {
@@ -79,6 +75,38 @@ function PlanView({
         <DialogDescription>Hiçbir şey kalıcı olarak silinmez. Uygulamadan önce aşağıdaki listeyi inceleyin.</DialogDescription>
       </DialogHeader>
 
+      <PlanBody plan={plan} selected={selected} onToggle={toggle} disabled={applying} />
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={applying}>
+          İptal
+        </Button>
+        <Button type="button" onClick={() => onApply([...selected])} disabled={applying || selected.size === 0}>
+          {applying ? "Uygulanıyor..." : `Uygula (${selected.size}/${selectableCount})`}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+/** Plan govdesi: sayac rozetleri, uyarilar ve eylem gruplari (secim disaridan kontrol edilir). */
+export function PlanBody({
+  plan,
+  selected,
+  onToggle,
+  disabled,
+}: {
+  plan: SyncPlan;
+  selected: Set<string>;
+  onToggle: (id: string, on: boolean) => void;
+  disabled: boolean;
+}) {
+  const groups = useMemo(
+    () => SYNC_ACTION_ORDER.map((a) => ({ action: a, items: plan.items.filter((i) => i.action === a) })).filter((g) => g.items.length > 0),
+    [plan],
+  );
+  return (
+    <>
       <div className="flex flex-wrap gap-1.5">
         {SYNC_ACTION_ORDER.filter((a) => plan.counts[a] > 0).map((a) => (
           <Badge key={a} variant={a === "unchanged" ? "outline" : "secondary"}>
@@ -111,8 +139,8 @@ function PlanView({
                       <Checkbox
                         className="mt-0.5"
                         checked={selected.has(it.id)}
-                        onCheckedChange={(v) => toggle(it.id, Boolean(v))}
-                        disabled={applying}
+                        onCheckedChange={(v) => onToggle(it.id, Boolean(v))}
+                        disabled={disabled}
                         aria-label={it.label}
                       />
                     ) : (
@@ -130,14 +158,6 @@ function PlanView({
         ))}
       </div>
 
-      <DialogFooter>
-        <Button type="button" variant="outline" onClick={onCancel} disabled={applying}>
-          İptal
-        </Button>
-        <Button type="button" onClick={() => onApply([...selected])} disabled={applying || selected.size === 0}>
-          {applying ? "Uygulanıyor..." : `Uygula (${selected.size}/${selectableCount})`}
-        </Button>
-      </DialogFooter>
     </>
   );
 }

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ExternalLink } from "lucide-react";
 import { EtsyBadge } from "@/components/sections/sections-manager";
+import { SyncButton } from "@/components/sync/sync-button";
 import { SkuGrid } from "@/components/skus/sku-grid";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +57,7 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <SyncButton kind="designs" scope={`section:${section.id}`} label="Tasarım dosyalarını senkronla" disabledReason={section.driveFolderId ? null : "Drive klasörü yok."} />
           {section.driveFolderId ? (
             <a
               href={`https://drive.google.com/drive/folders/${section.driveFolderId}`}

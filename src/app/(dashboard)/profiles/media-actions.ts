@@ -2,12 +2,14 @@
 
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
+import { importBlankMockups, importProfileMedia, type ImportResult } from "@/lib/profile-media/import";
 import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
 import {
   UploadError,
   completeMedia,
   deleteMedia,
   failMedia,
+  getProfileMediaState,
   moveMedia,
   prepareMedia,
   retryMedia,
@@ -132,5 +134,45 @@ export async function setFixedPhotosPositionAction(profileId: string, position: 
     return { ok: true, data: await setFixedPhotosPosition(parsed.data.profileId, parsed.data.position) };
   } catch (err) {
     return fail(err, "Ayar kaydedilemedi.");
+  }
+}
+
+export type ImportOutcome = { state: ProfileMediaState; result: ImportResult };
+
+/** Drive Picker ile secilen gorselleri bos mockup olarak kaydeder (renk + gorunum kullanicidan). */
+export async function importBlankMockupsAction(input: {
+  profileId: string;
+  moveIntoFolder: boolean;
+  files: { driveFileId: string; colorValue: string; viewLabel: string }[];
+}): Promise<MediaResult<ImportOutcome>> {
+  await requireSession();
+  const parsed = z
+    .object({
+      profileId: mediaIdSchema,
+      moveIntoFolder: z.boolean(),
+      files: z.array(z.object({ driveFileId: driveIdSchema, colorValue: z.string().min(1).max(100), viewLabel: z.string().min(1).max(40) })).min(1).max(60),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
+  try {
+    const result = await importBlankMockups(parsed.data);
+    return { ok: true, data: { result, state: (await getProfileMediaState(parsed.data.profileId))! } };
+  } catch (err) {
+    return fail(err, "Mockuplar eklenemedi.");
+  }
+}
+
+/** Drive Picker ile secilen foto/videoyu sabit medya olarak kaydeder. */
+export async function importProfileMediaAction(input: { profileId: string; moveIntoFolder: boolean; driveFileIds: string[] }): Promise<MediaResult<ImportOutcome>> {
+  await requireSession();
+  const parsed = z
+    .object({ profileId: mediaIdSchema, moveIntoFolder: z.boolean(), driveFileIds: z.array(driveIdSchema).min(1).max(20) })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
+  try {
+    const result = await importProfileMedia(parsed.data);
+    return { ok: true, data: { result, state: (await getProfileMediaState(parsed.data.profileId))! } };
+  } catch (err) {
+    return fail(err, "Dosyalar eklenemedi.");
   }
 }

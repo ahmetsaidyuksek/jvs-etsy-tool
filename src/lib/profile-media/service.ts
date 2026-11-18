@@ -61,6 +61,7 @@ function mediaDTO(r: MediaRow): ProfileMediaDTO {
     durationSec: r.durationSec,
     rank: r.rank,
     status: r.status as MediaStatus,
+    driveMissing: r.status === "failed" && Boolean(r.driveFileId),
   };
 }
 
@@ -77,6 +78,7 @@ function mockupDTO(r: MockupRow): BlankMockupDTO {
     width: r.width,
     height: r.height,
     status: r.status as MediaStatus,
+    driveMissing: r.status === "failed" && Boolean(r.driveFileId),
     printAreas: parsePrintAreas(r.printAreas),
   };
 }
@@ -86,6 +88,7 @@ export async function getProfileMediaState(profileId: string): Promise<ProfileMe
   const profile = await prisma.listingProfile.findUnique({
     where: { id: profileId },
     select: {
+      driveFolderId: true,
       fixedPhotosPosition: true,
       media: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },
       blankMockups: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },
@@ -94,6 +97,7 @@ export async function getProfileMediaState(profileId: string): Promise<ProfileMe
   if (!profile) return null;
   const media = profile.media.map(mediaDTO);
   return {
+    profileFolderId: profile.driveFolderId,
     fixedPhotosPosition: profile.fixedPhotosPosition === "before" ? "before" : "after",
     photos: media.filter((m) => m.kind === "photo"),
     video: media.find((m) => m.kind === "video") ?? null,
@@ -425,4 +429,9 @@ export async function getMediaDriveInfo(id: string): Promise<{ driveFileId: stri
   if (m) return m.driveFileId && m.kind === "photo" ? { driveFileId: m.driveFileId, mimeType: m.mimeType } : null;
   const b = await prisma.blankMockup.findUnique({ where: { id }, select: { driveFileId: true, mimeType: true } });
   return b?.driveFileId ? { driveFileId: b.driveFileId, mimeType: b.mimeType } : null;
+}
+
+/** Profil alt klasoru (Sabit gorseller / Bos mockuplar): yoksa olusturur. Ice aktarma icin. */
+export async function ensureMediaSubfolder(profileId: string, which: "fixed" | "mockups"): Promise<string> {
+  return ensureSubfolder(profileId, which);
 }

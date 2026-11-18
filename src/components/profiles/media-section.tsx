@@ -37,6 +37,8 @@ import type { ColorOption } from "@/lib/profiles/types";
 import { putFile } from "@/lib/uploads/browser";
 import { cn } from "@/lib/utils";
 import { Section, SimpleSelect } from "./form-parts";
+import { SyncButton } from "@/components/sync/sync-button";
+import { DriveImportMedia, DriveImportMockups } from "./drive-import";
 import { MockupBoxEditor } from "./mockup-box-editor";
 
 type Upload = { key: string; name: string; pct: number; phase: "hazırlanıyor" | "yükleniyor" | "doğrulanıyor" | "hata"; error?: string; canRetry?: boolean };
@@ -54,11 +56,11 @@ function ShadeDot({ shade }: { shade: ColorOption["shade"] }) {
   );
 }
 
-function StatusBadge({ status }: { status: string }) {
+function StatusBadge({ status, driveMissing }: { status: string; driveMissing?: boolean }) {
   if (status === "uploaded") return null;
   return (
     <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
-      {status === "pending" ? "Yükleme tamamlanmadı" : "Yükleme başarısız"}
+      {driveMissing ? "Drive'da bulunamadı" : status === "pending" ? "Yükleme tamamlanmadı" : "Yükleme başarısız"}
     </span>
   );
 }
@@ -258,6 +260,11 @@ export function MediaSection({
         </p>
       )}
 
+      <div className="flex flex-wrap items-start gap-2" data-testid="media-sync">
+        <SyncButton kind="profile-media" scope={profileId} label="Fotoğraf/video: Drive'ı kontrol et" size="sm" disabledReason={driveConnected ? null : "Drive bağlı değil."} />
+        <SyncButton kind="profile-blank-mockups" scope={profileId} label="Boş mockuplar: Drive'ı kontrol et" size="sm" disabledReason={driveConnected ? null : "Drive bağlı değil."} />
+      </div>
+
       {/* Sabit fotograflar */}
       <div className="space-y-3" data-testid="fixed-photos">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -294,6 +301,7 @@ export function MediaSection({
             <Button type="button" size="sm" variant="outline" disabled={busy || !driveConnected || state.photos.length >= MAX_FIXED_PHOTOS} onClick={() => photoInput.current?.click()}>
               <ImagePlus /> Fotoğraf ekle
             </Button>
+            <DriveImportMedia profileId={profileId} folderId={state.profileFolderId} disabled={busy || !driveConnected} onChange={onChange} />
           </div>
         </div>
         {state.photos.length === 0 ? (
@@ -307,7 +315,7 @@ export function MediaSection({
                   <span className="truncate text-xs" title={p.fileName}>
                     {i + 1}. {p.fileName}
                   </span>
-                  <StatusBadge status={p.status} />
+                  <StatusBadge status={p.status} driveMissing={p.driveMissing} />
                 </div>
                 <div className="flex items-center gap-1">
                   <Button type="button" size="icon-xs" variant="outline" aria-label="Yukarı taşı" disabled={busy || i === 0} onClick={() => void move("photo", p.id, "up")}>
@@ -370,7 +378,7 @@ export function MediaSection({
                 <p className="text-xs text-destructive">Süre {VIDEO_MIN_SEC}–{VIDEO_MAX_SEC} sn dışında; Etsy reddeder.</p>
               )}
             </div>
-            <StatusBadge status={state.video.status} />
+            <StatusBadge status={state.video.status} driveMissing={state.video.driveMissing} />
             <Button type="button" size="icon-sm" variant="outline" className="text-destructive" aria-label="Videoyu sil" disabled={busy} onClick={() => void remove("video", state.video!.id, state.video!.fileName)}>
               <Trash2 />
             </Button>
@@ -423,6 +431,7 @@ export function MediaSection({
             <Button type="button" size="sm" disabled={busy || !driveConnected || !effectiveColor || !mockView.trim()} onClick={() => mockInput.current?.click()}>
               <Upload /> Mockup yükle
             </Button>
+            <DriveImportMockups profileId={profileId} folderId={state.profileFolderId} colors={colors} disabled={busy || !driveConnected} onChange={onChange} />
           </div>
         )}
 
@@ -562,7 +571,7 @@ function MockupCard({
         <span className="truncate text-xs font-medium" title={m.fileName}>
           {m.viewLabel}
         </span>
-        <StatusBadge status={m.status} />
+        <StatusBadge status={m.status} driveMissing={m.driveMissing} />
       </div>
       <p className={cn("text-[11px]", m.printAreas.length === 0 ? "text-destructive" : "text-muted-foreground")}>
         {m.printAreas.length === 0 ? "Baskı kutusu yok" : roles}

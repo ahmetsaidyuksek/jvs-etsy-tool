@@ -97,6 +97,8 @@ export type ProfileMediaDTO = {
   durationSec: number | null;
   rank: number;
   status: MediaStatus;
+  /** status=failed + Drive kimligi var: dosya Drive'da bulunamadi (senkron isaretledi) */
+  driveMissing?: boolean;
 };
 
 export type BlankMockupDTO = {
@@ -111,10 +113,13 @@ export type BlankMockupDTO = {
   width: number | null;
   height: number | null;
   status: MediaStatus;
+  driveMissing?: boolean;
   printAreas: PrintArea[];
 };
 
 export type ProfileMediaState = {
+  /** Profilin Drive klasoru (Picker acilis klasoru icin; yoksa null) */
+  profileFolderId?: string | null;
   fixedPhotosPosition: FixedPhotosPosition;
   photos: ProfileMediaDTO[];
   video: ProfileMediaDTO | null;

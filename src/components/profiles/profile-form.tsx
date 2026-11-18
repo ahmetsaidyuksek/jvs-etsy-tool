@@ -308,6 +308,12 @@ export function ProfileForm({
   const [darkQuick, setDarkQuick] = useState("");
   const [attrState, setAttrState] = useState<AttributeLoadState>({ status: "idle" });
   const [media, setMedia] = useState<ProfileMediaState>(initialMedia ?? EMPTY_MEDIA_STATE);
+  // Senkron/yenileme sonrasi sunucudan yeni medya gelirse state'i tazele (medya degisiklikleri aninda kaydedilir)
+  const [seenMedia, setSeenMedia] = useState(initialMedia);
+  if (initialMedia !== seenMedia) {
+    setSeenMedia(initialMedia);
+    if (initialMedia) setMedia(initialMedia);
+  }
   // Profil -> ilan yayilimi: kayit onizlemesi (dialog) ve kayitli profille ilanlar arasindaki fark (afis)
   const [savePreview, setSavePreview] = useState<PropagationPreview | null>(null);
   const [dialog, setDialog] = useState<"save" | "apply" | null>(null);

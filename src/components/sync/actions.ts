@@ -7,12 +7,13 @@ import { EtsyApiError, EtsyNotConnectedError } from "@/lib/etsy";
 import { DriveError } from "@/lib/drive";
 import { SectionError } from "@/lib/sections/service";
 import { SyncOpError } from "@/lib/sync-ops/define";
-import { applySync, planSync } from "@/lib/sync-ops/registry";
+import { applyAllSync, applySync, planAllSync, planSync } from "@/lib/sync-ops/registry";
+import type { AllPlan, AllResult } from "@/lib/sync-ops/all";
 import { SYNC_KINDS, type SyncActionResult, type SyncPlan, type SyncResult } from "@/lib/sync-ops/types";
 
 const inputSchema = z.object({
   kind: z.enum(SYNC_KINDS),
-  scope: z.string().min(1).max(64).optional(),
+  scope: z.string().min(1).max(80).optional(),
 });
 const applySchema = inputSchema.extend({ itemIds: z.array(z.string().min(1).max(300)).max(5000) });
 
@@ -48,6 +49,34 @@ export async function applySyncAction(kind: string, scope: string | undefined, i
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
   try {
     const data = await applySync(parsed.data.kind, parsed.data.scope, parsed.data.itemIds);
+    revalidatePath("/", "layout");
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Senkron uygulanamadı.");
+  }
+}
+
+const applyAllSchema = z.object({
+  selections: z.array(z.object({ kind: z.enum(SYNC_KINDS), ids: z.array(z.string().min(1).max(300)).max(5000) })).max(SYNC_KINDS.length),
+});
+
+/** Tum turlerin plani (yalnizca okur); bir turun hatasi digerlerini engellemez. */
+export async function planAllSyncAction(): Promise<SyncActionResult<AllPlan>> {
+  await requireSession();
+  try {
+    return { ok: true, data: await planAllSync() };
+  } catch (err) {
+    return fail(err, "Senkron planı hazırlanamadı.");
+  }
+}
+
+/** Her tur sunucuda yeniden hesaplanir ve yeniden dogrulanir; guvenli sirayla uygulanir. */
+export async function applyAllSyncAction(selections: { kind: string; ids: string[] }[]): Promise<SyncActionResult<AllResult>> {
+  await requireSession();
+  const parsed = applyAllSchema.safeParse({ selections });
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const data = await applyAllSync(parsed.data.selections);
     revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (err) {
