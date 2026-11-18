@@ -6,9 +6,9 @@
 // Bilerek bir ortam değişkenine bağlanmadı: yanlışlıkla açılamasın, açmak kod değişikliği gerektirsin.
 export const ETSY_WRITES_ENABLED: boolean = true;
 
-// Toplu gönderim (ızgaradan "Seçilenleri Etsy'ye Gönder"): ilk test taslağı Etsy'de birlikte
-// doğrulanana kadar kapalı.
-export const ETSY_BULK_PUSH_ENABLED: boolean = false;
+// Toplu gönderim (ızgaradan "Seçilenleri Etsy'ye Gönder"). İlk test taslağı (CHR-0008) Etsy'de
+// sorunsuz oluştuktan sonra açıldı (2026-11-18). Kapatmak için `false` yapın.
+export const ETSY_BULK_PUSH_ENABLED: boolean = true;
 
 export const ETSY_BULK_PUSH_DISABLED_MESSAGE =
   "Toplu gönderim şimdilik kapalı: önce tek bir test taslağı Etsy'de doğrulanacak. İlanları tek tek gönderebilirsiniz.";

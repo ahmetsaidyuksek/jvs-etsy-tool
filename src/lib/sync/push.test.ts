@@ -607,9 +607,9 @@ describe("hız sınırı", () => {
 });
 
 describe("kilitler", () => {
-  test("aşama D: tekli yazma açık; toplu gönderim ve yayınlama kapalı", () => {
+  test("aşama D: yazma ve toplu gönderim açık; yayınlama kapalı", () => {
     assert.equal(guard.ETSY_WRITES_ENABLED, true);
-    assert.equal(guard.ETSY_BULK_PUSH_ENABLED, false);
+    assert.equal(guard.ETSY_BULK_PUSH_ENABLED, true);
     assert.equal(guard.ETSY_ALLOW_PUBLISH, false);
   });
 });
