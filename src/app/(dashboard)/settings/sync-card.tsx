@@ -12,8 +12,8 @@ export function SyncCard({ etsyConnected, driveConnected }: Props) {
       <CardHeader>
         <CardTitle>Senkron</CardTitle>
         <CardDescription>
-          Her senkron önce &quot;ne değişecek&quot; listesini gösterir; onayınızdan sonra uygular. Hiçbir şey kalıcı olarak
-          silinmez; Etsy&apos;den içe aktarılan öğelere Etsy&apos;de yazılmaz.
+          Her senkron önce &quot;ne değişecek&quot; listesini gösterir; onayınızdan sonra uygular. Drive&apos;da silinmiş dosyaların
+          kayıtları (onayınızla, önceden seçili) veritabanından silinir; Drive ve Etsy&apos;de hiçbir şey silinmez; Etsy&apos;den içe aktarılan öğelere Etsy&apos;de yazılmaz.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-start gap-3">

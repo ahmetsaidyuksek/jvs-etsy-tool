@@ -6,12 +6,14 @@ export type TrackedFile = {
   dbId: string;
   label: string;
   driveFileId: string;
-  /** DB'deki durum: uploaded | failed (+driveFileId = daha once eksik isaretlenmis) */
+  /** DB'deki durum: uploaded | failed | trashed (+driveFileId = daha once eksik isaretlenmis) */
   status: string;
   /** Verilirse Drive adi buna esit olmali (uygulamanin adlandirdigi dosyalar) */
   expectedName?: string;
   /** Verilirse dosya bu klasorde olmali; null/undefined: klasor denetlenmez */
   expectedParentId?: string | null;
+  /** Silinecekse ayrintiyi aciklar (ornek: tum tasarim silinir). Verilmezse "kayit veritabanindan silinir." */
+  deleteNote?: string;
 };
 
 export type RemoteFileState = { name: string; trashed: boolean; parents?: string[] } | "missing" | { error: string };
@@ -44,25 +46,16 @@ export function planTrackedFiles(input: FilesPlanInput): SyncPlan {
       continue;
     }
     if (r === "missing" || r.trashed) {
-      const already = f.status === "failed";
-      if (already) {
-        items.push({
-          id: `${f.dbId}:still-missing`,
-          action: "mark-missing",
-          label: f.label,
-          detail: `Drive'da ${r === "missing" ? "bulunamıyor" : "çöpte"} (zaten eksik işaretli).`,
-          informational: true,
-        });
-      } else {
-        missing++;
-        items.push({
-          id: `${f.dbId}:missing`,
-          action: "mark-missing",
-          label: f.label,
-          detail: `Drive'da ${r === "missing" ? "bulunamıyor" : "çöpte"}; eksik olarak işaretlenir (kayıt silinmez).`,
-          payload: { ...base, ops: "missing" },
-        });
-      }
+      const already = f.status === "failed" || f.status === "trashed";
+      missing++;
+      const where = r === "missing" ? "bulunamıyor" : "çöpte";
+      items.push({
+        id: `${f.dbId}:delete`,
+        action: "delete",
+        label: f.label,
+        detail: `Drive'da ${where}${already ? " (daha önce eksik işaretlenmişti)" : ""}; ${f.deleteNote ?? "kayıt veritabanından silinir."}`,
+        payload: { ...base, ops: "delete" },
+      });
       continue;
     }
     const ops: string[] = [];
@@ -93,24 +86,28 @@ export function planTrackedFiles(input: FilesPlanInput): SyncPlan {
       payload: { ...base, ops: ops.join(",") },
     });
   }
-  if (missing > 0) warnings.push(`${missing} dosya Drive'da yok. Kayıtlar silinmez; "eksik" olarak işaretlenir ve yeniden yükleyebilirsiniz.`);
+  if (missing > 0) warnings.push(`${missing} dosya Drive'da yok veya çöpte; ilgili kayıtlar veritabanından silinir (Drive'de bir şey silinmez). İstemediklerinizin işaretini kaldırın.`);
   return buildPlan(input.kind, input.title, items, warnings);
 }
 
-/** Eksik dosyalara bagli taslak ilan gorselleri icin uyari metinleri. images: driveFileId -> ilan basliklari */
+/** Silinecek dosyalara bagli ilan gorselleri icin uyari metinleri. images: driveFileId -> ilan basliklari */
 export function affectedListingWarnings(
   missingDriveIds: readonly string[],
-  images: readonly { driveFileId: string; listingId: string; listingTitle: string }[],
+  images: readonly { driveFileId: string; listingId: string; listingTitle: string; origin?: string }[],
 ): string[] {
   const wanted = new Set(missingDriveIds);
-  const byListing = new Map<string, { title: string; n: number }>();
+  const byListing = new Map<string, { title: string; n: number; imported: boolean }>();
   for (const im of images) {
     if (!wanted.has(im.driveFileId)) continue;
-    const e = byListing.get(im.listingId) ?? { title: im.listingTitle, n: 0 };
+    const e = byListing.get(im.listingId) ?? { title: im.listingTitle, n: 0, imported: im.origin === "imported" };
     e.n++;
     byListing.set(im.listingId, e);
   }
-  return [...byListing.values()].map((e) => `Taslak "${e.title}" ilanının ${e.n} görseli Drive'da yok.`);
+  return [...byListing.values()].map((e) =>
+    e.imported
+      ? `İçe aktarılan ilan "${e.title}" değiştirilmez; ${e.n} görseli Drive'da yok ama ilanda kalır.`
+      : `İlan "${e.title}" ilanının ${e.n} görseli de ilandan çıkarılır (Etsy'de yayındaysa "değişti" olarak işaretlenir).`,
+  );
 }
 
 export function opsOf(payload: SyncPlanItem["payload"]): Set<string> {

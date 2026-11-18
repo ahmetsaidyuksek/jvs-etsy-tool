@@ -67,7 +67,7 @@ type NumberedDesign = {
  * önce numaralar/adlar DB'de değişir, sonra Drive dosyaları yeniden adlandırılır. Adlar çakışmasın diye değişen
  * dosyalar önce geçici bir ada, sonra son adına taşınır. Drive hataları uyarı olarak döner.
  */
-async function applyNumbering(skuCode: string, ordered: NumberedDesign[]): Promise<string[]> {
+export async function applyNumbering(skuCode: string, ordered: NumberedDesign[]): Promise<string[]> {
   const dbOps = [];
   const renames: { skuFileId: string; driveFileId: string; tmp: string; to: string }[] = [];
   const nameChanges = new Map<string, string>();

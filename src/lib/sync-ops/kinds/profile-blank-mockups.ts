@@ -32,8 +32,7 @@ export const profileBlankMockupsKind = defineSyncKind({
   plan: computePlan,
   async applyItems(_scope, items) {
     return applyFileOps(items, {
-      // Silme yok: eksik dosya "failed" (arayuzde uyari rozeti) olarak isaretlenir
-      missing: async (id) => void (await prisma.blankMockup.updateMany({ where: { id, status: "uploaded" }, data: { status: "failed" } })),
+      delete: async (id) => void (await prisma.blankMockup.deleteMany({ where: { id } })),
       restore: async (id) =>
         void (await prisma.blankMockup.updateMany({ where: { id, status: "failed", driveFileId: { not: null } }, data: { status: "uploaded" } })),
       move: async (id) => {

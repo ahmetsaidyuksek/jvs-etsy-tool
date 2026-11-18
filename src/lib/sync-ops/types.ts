@@ -4,9 +4,9 @@
 export const SYNC_KINDS = ["sections-etsy", "etsy-refs", "drive-folders", "profile-blank-mockups", "profile-media", "designs", "generated-mockups"] as const;
 export type SyncKind = (typeof SYNC_KINDS)[number];
 
-export type SyncAction = "create" | "recreate" | "rename" | "link" | "mark-missing" | "update" | "unchanged";
+export type SyncAction = "create" | "recreate" | "rename" | "link" | "mark-missing" | "delete" | "update" | "unchanged";
 
-export const SYNC_ACTION_ORDER: SyncAction[] = ["create", "recreate", "rename", "link", "update", "mark-missing", "unchanged"];
+export const SYNC_ACTION_ORDER: SyncAction[] = ["create", "recreate", "rename", "link", "update", "delete", "mark-missing", "unchanged"];
 
 export const SYNC_ACTION_LABELS: Record<SyncAction, string> = {
   create: "Oluşturulacak",
@@ -15,6 +15,7 @@ export const SYNC_ACTION_LABELS: Record<SyncAction, string> = {
   link: "Bağlanacak",
   update: "Güncellenecek",
   "mark-missing": "Eksik (dikkat)",
+  delete: "Veritabanından silinecek",
   unchanged: "Değişmeyecek",
 };
 
@@ -52,7 +53,7 @@ export function isSelectableItem(item: SyncPlanItem): boolean {
 }
 
 export function emptyCounts(): Record<SyncAction, number> {
-  return { create: 0, recreate: 0, rename: 0, link: 0, "mark-missing": 0, update: 0, unchanged: 0 };
+  return { create: 0, recreate: 0, rename: 0, link: 0, "mark-missing": 0, delete: 0, update: 0, unchanged: 0 };
 }
 
 export function buildPlan(kind: SyncKind, title: string, items: SyncPlanItem[], warnings: string[] = []): SyncPlan {

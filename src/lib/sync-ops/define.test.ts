@@ -13,12 +13,14 @@ describe("selectApplicable / apply yeniden dogrulama", () => {
     item("b", "unchanged"),
     item("c", "mark-missing", { informational: true }),
     item("d", "rename"),
+    item("e", "delete"),
   ]);
 
   test("counts dogru, varsayilan secim unchanged/informational haric", () => {
     assert.equal(plan.counts.create, 1);
     assert.equal(plan.counts.unchanged, 1);
-    assert.deepEqual(plan.items.filter(isSelectableItem).map((i) => i.id), ["a", "d"]);
+    assert.deepEqual(plan.items.filter(isSelectableItem).map((i) => i.id), ["a", "d", "e"]);
+    assert.equal(plan.counts.delete, 1);
   });
 
   test("planda olmayan, unchanged ve informational kimlikler uygulanmaz (stale)", () => {

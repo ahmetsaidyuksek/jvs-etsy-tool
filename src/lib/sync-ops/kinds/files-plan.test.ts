@@ -3,6 +3,7 @@ import "../../../test-support/server-only-stub";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { defineSyncKind } from "../define";
+import { isSelectableItem } from "../types";
 import { affectedListingWarnings, opsOf, planTrackedFiles, type RemoteFileState, type TrackedFile } from "./files-plan";
 
 const f = (over: Partial<TrackedFile>): TrackedFile => ({ dbId: "a", label: "A", driveFileId: "D1", status: "uploaded", ...over });
@@ -10,21 +11,31 @@ const plan = (files: TrackedFile[], remote: Record<string, RemoteFileState>, ext
   planTrackedFiles({ kind: "designs", title: "t", files, remote, extraWarnings: extra });
 
 describe("izlenen dosya plani", () => {
-  test("404 ve cop -> mark-missing (secilebilir); tamam -> unchanged", () => {
+  test("404 ve cop -> delete (secilebilir, onceden secili); tamam -> unchanged", () => {
     const p = plan(
       [f({ dbId: "a", driveFileId: "D1" }), f({ dbId: "b", driveFileId: "D2" }), f({ dbId: "c", driveFileId: "D3" })],
       { D1: "missing", D2: { name: "x", trashed: true }, D3: { name: "x", trashed: false } },
     );
-    assert.deepEqual(p.items.map((i) => [i.id, i.action]), [["a:missing", "mark-missing"], ["b:missing", "mark-missing"], ["c:ok", "unchanged"]]);
-    assert.ok(!p.items[0].informational);
+    assert.deepEqual(p.items.map((i) => [i.id, i.action]), [["a:delete", "delete"], ["b:delete", "delete"], ["c:ok", "unchanged"]]);
+    assert.ok(p.items.slice(0, 2).every((i) => isSelectableItem(i)));
+    assert.equal(p.counts.delete, 2);
     assert.equal(p.warnings.length, 1);
-    assert.deepEqual([...opsOf(p.items[0].payload)], ["missing"]);
+    assert.doesNotMatch(p.warnings[0], /Kayıtlar silinmez/);
+    assert.deepEqual([...opsOf(p.items[0].payload)], ["delete"]);
   });
 
-  test("zaten eksik isaretli ve hala yok -> yalnizca bilgi", () => {
-    const p = plan([f({ status: "failed" })], { D1: "missing" });
-    assert.equal(p.items[0].informational, true);
-    assert.equal(p.warnings.length, 0);
+  test("daha once failed/trashed isaretli ve hala yok -> yine delete (secilebilir)", () => {
+    for (const status of ["failed", "trashed"]) {
+      const p = plan([f({ status })], { D1: "missing" });
+      assert.equal(p.items[0].action, "delete");
+      assert.ok(isSelectableItem(p.items[0]));
+      assert.match(p.items[0].detail ?? "", /daha önce eksik/);
+    }
+  });
+
+  test("deleteNote ayrintiya yazilir", () => {
+    const p = plan([f({ deleteNote: "tum tasarim silinir." })], { D1: "missing" });
+    assert.match(p.items[0].detail ?? "", /tum tasarim silinir/);
   });
 
   test("ad farki -> rename; yanlis klasor -> update(move); ikisi -> tek oge, iki islem", () => {
@@ -70,13 +81,19 @@ describe("izlenen dosya plani", () => {
     assert.ok(p.items.every((i) => i.informational));
   });
 
-  test("etkilenen taslak ilan uyarilari ilan basina toplanir", () => {
+  test("etkilenen ilan uyarilari ilan basina toplanir", () => {
     const w = affectedListingWarnings(["D1", "D2"], [
       { driveFileId: "D1", listingId: "L1", listingTitle: "Hoodie" },
       { driveFileId: "D2", listingId: "L1", listingTitle: "Hoodie" },
       { driveFileId: "D9", listingId: "L2", listingTitle: "Diger" },
     ]);
-    assert.deepEqual(w, [`Taslak "Hoodie" ilanının 2 görseli Drive'da yok.`]);
+    assert.equal(w.length, 1);
+    assert.match(w[0], /"Hoodie".*2 görseli de ilandan çıkarılır/);
+  });
+
+  test("imported ilanin gorseli degistirilmez uyarisi", () => {
+    const w = affectedListingWarnings(["D1"], [{ driveFileId: "D1", listingId: "L1", listingTitle: "Eski", origin: "imported" }]);
+    assert.match(w[0], /değiştirilmez/);
   });
 });
 

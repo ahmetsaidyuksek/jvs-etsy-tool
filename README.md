@@ -74,6 +74,15 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 
 İkisini de `.env` dosyasına yazın. Vercel'de aynı değişkenleri proje ayarlarındaki Environment Variables bölümüne de ekleyin. Biri eksikse (veya `SESSION_SECRET` 32 karakterden kısaysa) kimse giriş yapamaz ve giriş sayfasında yapılandırma hatası görünür. Oturum 30 gün geçerlidir.
 
+## Admin paneli
+
+`/admin` adresinde, sitede hiçbir yerden bağlantı verilmeyen basit bir veritabanı yöneticisi vardır (arama motorlarına kapalıdır). Tabloları listeler, satırları arar/sıralar, düzenler ve siler; serbest SQL yoktur.
+
+- `ADMIN_PASSWORD` ortam değişkeni gerekir (en az 12 karakter). Ana giriş şifresinden (`APP_PASSWORD`) ve ana oturumdan bağımsızdır; eksik veya kısaysa kimse giriş yapamaz. Vercel'de Environment Variables'a da ekleyin.
+- Oturum 8 saat geçerlidir (`admin_session` çerezi, httpOnly, sameSite=strict) ve `SESSION_SECRET` ile imzalanır; `ADMIN_PASSWORD` değişirse açık oturumlar düşer.
+- `token`, `secret`, `password`, `api key` gibi adlı sütunlar maskelidir; değer yalnızca "göster" tıklamasıyla sunucudan istenir.
+- Tablolar Prisma şemasından otomatik çıkarılır; yeni model eklenince listeye kendiliğinden gelir. Silme işlemi şemadaki cascade/restrict kurallarını izler.
+
 ## Etsy Bağlantısı
 
 ### 1. Etsy uygulaması oluşturma

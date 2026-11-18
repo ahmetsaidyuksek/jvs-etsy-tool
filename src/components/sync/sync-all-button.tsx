@@ -94,7 +94,7 @@ export function SyncAllButton({ disabledReason }: { disabledReason?: string | nu
               <DialogHeader>
                 <DialogTitle>Hepsini senkron et: ne değişecek?</DialogTitle>
                 <DialogDescription>
-                  Hiçbir şey kalıcı olarak silinmez. Seçilenler güvenli sırayla uygulanır: bölümler, Drive klasörleri, dosyalar, Etsy referansları.
+                  Drive&apos;da bulunamayan dosyaların kayıtları veritabanından silinir (&quot;Veritabanından silinecek&quot; grubu; işaretini kaldırarak koruyabilirsiniz); Drive ve Etsy&apos;de hiçbir şey silinmez. Seçilenler güvenli sırayla uygulanır: bölümler, Drive klasörleri, dosyalar, Etsy referansları.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-2">

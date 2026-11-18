@@ -5,11 +5,20 @@ import { opsOf } from "./files-plan";
 
 type OpItem = { label: string; payload?: Record<string, string | null> };
 
-/** Plan ogelerindeki islemleri (missing/restore/rename/move) sirayla uygular; hata ogeyi basarisiz sayar. */
+/** Prisma yabanci anahtar (Restrict) hatalarini Turkce acikla; digerlerini kisalt. */
+export function opErrorMessage(err: unknown): string {
+  const code = typeof err === "object" && err !== null && "code" in err ? String((err as { code: unknown }).code) : "";
+  if (code === "P2003" || code === "P2014") return "Bu kayda bağlı başka kayıtlar olduğu için silinemedi.";
+  if (code === "P2025") return "Kayıt zaten yok.";
+  return err instanceof Error ? err.message.slice(0, 300) : "Bilinmeyen hata";
+}
+
+/** Plan ogelerindeki islemleri (delete/restore/rename/move) sirayla uygular; hata ogeyi basarisiz sayar. */
 export async function applyFileOps(
   items: OpItem[],
   handlers: {
-    missing(dbId: string): Promise<void>;
+    /** Drive'da hala yok: kaydi siler; uyari metinleri dondurebilir */
+    delete(dbId: string): Promise<string[] | void>;
     restore(dbId: string): Promise<void>;
     move(dbId: string): Promise<void>;
     rename?(dbId: string): Promise<void>;
@@ -20,13 +29,18 @@ export async function applyFileOps(
     const dbId = it.payload?.dbId ?? "";
     const ops = opsOf(it.payload);
     try {
-      if (ops.has("missing")) await handlers.missing(dbId);
+      if (ops.has("delete")) {
+        const w = await handlers.delete(dbId);
+        if (w) res.warnings.push(...w);
+        res.applied++;
+        continue;
+      }
       if (ops.has("restore")) await handlers.restore(dbId);
       if (ops.has("rename") && handlers.rename) await handlers.rename(dbId);
       if (ops.has("move")) await handlers.move(dbId);
       res.applied++;
     } catch (err) {
-      res.failed.push({ label: it.label, error: err instanceof Error ? err.message.slice(0, 300) : "Bilinmeyen hata" });
+      res.failed.push({ label: it.label, error: opErrorMessage(err) });
     }
   }
   return res;

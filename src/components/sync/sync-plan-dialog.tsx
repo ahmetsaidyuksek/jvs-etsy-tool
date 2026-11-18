@@ -72,7 +72,11 @@ function PlanView({
     <>
       <DialogHeader>
         <DialogTitle>{plan.title}: ne değişecek?</DialogTitle>
-        <DialogDescription>Hiçbir şey kalıcı olarak silinmez. Uygulamadan önce aşağıdaki listeyi inceleyin.</DialogDescription>
+        <DialogDescription>
+          {plan.counts.delete > 0
+            ? "Drive'da bulunamayan dosyaların kayıtları veritabanından silinir (Drive'da hiçbir şey silinmez). Silinmesini istemediklerinizin işaretini kaldırın."
+            : "Drive ve Etsy'de hiçbir şey silinmez. Uygulamadan önce aşağıdaki listeyi inceleyin."}
+        </DialogDescription>
       </DialogHeader>
 
       <PlanBody plan={plan} selected={selected} onToggle={toggle} disabled={applying} />

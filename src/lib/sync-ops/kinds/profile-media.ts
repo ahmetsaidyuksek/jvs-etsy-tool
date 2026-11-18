@@ -32,7 +32,7 @@ export const profileMediaKind = defineSyncKind({
   plan: computePlan,
   async applyItems(_scope, items) {
     return applyFileOps(items, {
-      missing: async (id) => void (await prisma.profileMedia.updateMany({ where: { id, status: "uploaded" }, data: { status: "failed" } })),
+      delete: async (id) => void (await prisma.profileMedia.deleteMany({ where: { id } })),
       restore: async (id) =>
         void (await prisma.profileMedia.updateMany({ where: { id, status: "failed", driveFileId: { not: null } }, data: { status: "uploaded" } })),
       move: async (id) => {
