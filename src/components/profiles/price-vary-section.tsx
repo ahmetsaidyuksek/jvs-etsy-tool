@@ -1,19 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, ChevronRight, Info } from "lucide-react";
+import { Info } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { PRICE_VARY_LABELS, PRICE_VARY_ON, type PriceVaryOn } from "@/lib/listing-types";
 import { PRICE_MAX_USD, PRICE_MIN_USD } from "@/lib/etsy/limits";
 import type { EtsyFeeConfig } from "@/lib/profiles/fees";
-import { ColorPricesTable } from "./color-prices-table";
-import { ComboToggleGrid } from "./combo-toggle-grid";
 import { FieldError, MoneyInput, SimpleSelect } from "./form-parts";
 import { centsOf } from "./money";
-import { MatrixEditor } from "./matrix-editor";
 import {
   hiddenOverrideCount,
-  namedSizesOf,
   type CellMap,
   type GroupPriceMap,
   type PricingColorRow,
@@ -21,7 +16,7 @@ import {
   type PricingState,
 } from "./pricing-state";
 import { ProfitBadge } from "./profit-badge";
-import { SizeGroupsTable } from "./size-groups-table";
+import { ProfilePriceTable } from "./profile-price-table";
 
 export type PriceVarySectionProps = {
   mode: PriceVaryOn;
@@ -50,9 +45,9 @@ export type PriceVarySectionProps = {
 
 const MODE_HELP: Record<PriceVaryOn, string> = {
   none: "Tüm bedenler ve renkler aynı fiyat ve maliyeti kullanır.",
-  size: "Her beden aynı fiyatı tüm renklerde kullanır. Model grubu (örn. Short Sleeve) fiyatı girin; gerekirse tek tek bedenleri ayrıca değiştirin.",
+  size: "Her beden aynı fiyatı tüm renklerde kullanır. Model grubu (örn. Short Sleeve) veya tek tek beden fiyatı girin.",
   color: "Her renk kendi fiyatını tüm bedenlerde kullanır. Boş bırakılan renk baz fiyatı kullanır.",
-  both: "Her beden × renk hücresi kendi fiyatını alabilir. Sıra: hücre → beden → model grubu → renk → baz.",
+  both: "Her beden × renk hücresi kendi fiyatını alır. Grup, satır ve sütun başlıkları altındaki tüm hücrelere toplu fiyat yazar.",
 };
 
 function etsyNote(mode: PriceVaryOn, sizeName: string, colorName: string): string {
@@ -71,7 +66,7 @@ function etsyNote(mode: PriceVaryOn, sizeName: string, colorName: string): strin
 }
 
 /**
- * Profil fiyat bolumunun icerigi: kip secici + kipe gore girdiler + kombinasyon ac/kapat izgarasi.
+ * Profil fiyat bolumunun icerigi: kip secici + baz degerler + birlesik fiyat tablosu (fiyat/maliyet + ac/kapat).
  * Saf sunum: durum yukari tasinir, sunucu cagrisi yoktur. Form bunu <Section> icine yerlestirir.
  */
 export function PriceVarySection(props: PriceVarySectionProps) {
@@ -79,12 +74,9 @@ export function PriceVarySection(props: PriceVarySectionProps) {
     mode, onMode, sizeName, colorName, sizes, colors, groups, cells,
     basePrice, baseCost, buyerShipping, feeConfig, errors = {},
   } = props;
-  const [groupsOpen, setGroupsOpen] = useState(false);
 
   const state: PricingState = { mode, basePrice, baseCost, buyerShipping, sizes, colors, groups, cells };
   const hidden = hiddenOverrideCount(state);
-  const hasSizes = namedSizesOf(sizes).length > 0;
-  const hasColors = namedSizesOf(colors).length > 0;
   const ship = centsOf(buyerShipping);
   const baseValues = { priceCents: centsOf(basePrice), costCents: centsOf(baseCost) };
   const modeItems = PRICE_VARY_ON.map((m) => ({ value: m, label: PRICE_VARY_LABELS[m] }));
@@ -142,101 +134,35 @@ export function PriceVarySection(props: PriceVarySectionProps) {
         </div>
       )}
 
-      {mode === "size" && (
-        <div className="space-y-2">
-          <p className="text-sm font-medium">Model grupları ve bedenler</p>
-          <p className="text-xs text-muted-foreground">
-            Grup fiyatı boşsa baz fiyat kullanılır. Bir grubu açıp tek tek bedenlere özel fiyat verebilirsiniz; boş
-            bırakılan beden grup fiyatını alır.
-          </p>
-          <SizeGroupsTable
-            state={state}
-            feeConfig={feeConfig}
-            sizeName={sizeName}
-            onGroups={props.onGroups}
-            onSizePatch={props.onSizePatch}
-          />
-        </div>
-      )}
-
-      {mode === "color" && (
-        <div className="space-y-2">
-          <p className="text-sm font-medium">Renk fiyatları</p>
-          <ColorPricesTable state={state} feeConfig={feeConfig} colorName={colorName} onColorPatch={props.onColorPatch} />
-        </div>
-      )}
-
-      {mode === "both" && (
-        <div className="space-y-4">
-          <div className="space-y-2 rounded-xl border p-3">
-            <button
-              type="button"
-              className="flex w-full items-center gap-1 text-left text-sm font-medium"
-              aria-expanded={groupsOpen}
-              onClick={() => setGroupsOpen((o) => !o)}
-            >
-              {groupsOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-              Model grubu ve beden fiyatları (isteğe bağlı)
-            </button>
-            {groupsOpen && (
-              <>
-                <p className="text-xs text-muted-foreground">
-                  Hücresi boş olan kombinasyonlar önce bedenin, sonra grubun, sonra rengin fiyatını kullanır.
-                </p>
-                <SizeGroupsTable
-                  state={state}
-                  feeConfig={feeConfig}
-                  sizeName={sizeName}
-                  onGroups={props.onGroups}
-                  onSizePatch={props.onSizePatch}
-                />
-              </>
-            )}
-          </div>
-          <div className="space-y-2 rounded-xl border p-3">
-            <p className="text-sm font-medium">Renk fiyatları (isteğe bağlı)</p>
-            <ColorPricesTable state={state} feeConfig={feeConfig} colorName={colorName} onColorPatch={props.onColorPatch} />
-          </div>
-          <MatrixEditor
-            sizes={sizes}
-            colors={colors}
-            groups={groups}
-            cells={cells}
-            onCells={props.onCells}
-            basePrice={basePrice}
-            baseCost={baseCost}
-            buyerShipping={buyerShipping}
-            feeConfig={feeConfig}
-            sizeName={sizeName}
-            colorName={colorName}
-          />
-        </div>
-      )}
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Fiyat tablosu</p>
+        <ProfilePriceTable
+          mode={mode}
+          sizeName={sizeName}
+          colorName={colorName}
+          sizes={sizes}
+          colors={colors}
+          groups={groups}
+          cells={cells}
+          basePrice={basePrice}
+          baseCost={baseCost}
+          buyerShipping={buyerShipping}
+          feeConfig={feeConfig}
+          onBasePrice={props.onBasePrice}
+          onBaseCost={props.onBaseCost}
+          onSizePatch={props.onSizePatch}
+          onColorPatch={props.onColorPatch}
+          onGroups={props.onGroups}
+          onCells={props.onCells}
+        />
+        <FieldError message={errors.cells} />
+      </div>
 
       {hidden > 0 && (
         <p className="text-xs text-muted-foreground" role="note" data-testid="hidden-overrides-note">
           Bu kipte kullanılmayan {hidden} fiyat ayarı saklanıyor (kipi değiştirince geri gelir, silinmez).
         </p>
       )}
-
-      <div className="space-y-2 border-t pt-4">
-        <p className="text-sm font-medium">Kombinasyonlar (aç / kapat)</p>
-        {hasSizes && hasColors ? (
-          <ComboToggleGrid
-            sizes={sizes}
-            colors={colors}
-            cells={cells}
-            onCells={props.onCells}
-            sizeName={sizeName}
-            colorName={colorName}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Kombinasyonları açıp kapatmak için en az bir beden ve bir renk ekleyin.
-          </p>
-        )}
-        <FieldError message={errors.cells} />
-      </div>
     </div>
   );
 }

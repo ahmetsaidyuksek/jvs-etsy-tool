@@ -38,7 +38,8 @@ const filled = (s: string | undefined) => (s ?? "").trim() !== "";
 // --- DTO -> form ---------------------------------------------------------------------------
 
 export function initialPriceMode(p: ProfileDTO | null): PriceVaryOn {
-  return p ? (p.priceVaryOn ?? resolvePriceVaryOn(p)) : "none";
+  // Yeni profil: "Beden ve renge gore" (her kombinasyona fiyat girilebilir); mevcut profil kayitli/cikarilan kipi korur
+  return p ? (p.priceVaryOn ?? resolvePriceVaryOn(p)) : "both";
 }
 
 export function groupsFromDTO(list: ProfileDTO["sizeGroupPrices"] | undefined): GroupPriceMap {

@@ -69,7 +69,7 @@ import {
   num,
   splitList,
 } from "./form-parts";
-import { ProductCounter } from "./matrix-editor";
+import { ProductCounter } from "./product-counter";
 import { PriceVarySection } from "./price-vary-section";
 import {
   buildCellsInput,
