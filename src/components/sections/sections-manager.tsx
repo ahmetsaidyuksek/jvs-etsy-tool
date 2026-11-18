@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ExternalLink, FolderPlus, MoreHorizontal, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ExternalLink, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   createSectionAction,
   createSectionFolderAction,
   deleteSectionAction,
   renameSectionAction,
-  syncSectionsAction,
 } from "@/app/(dashboard)/bolumler/actions";
+import { SyncButton } from "@/components/sync/sync-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,22 +51,6 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
   const [pending, startTransition] = useTransition();
   const codes = useMemo(() => sections.map((s) => s.code), [sections]);
 
-  function sync() {
-    startTransition(async () => {
-      const res = await syncSectionsAction();
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      const d = res.data!;
-      toast.success(
-        `Etsy'den eşleştirildi: ${d.linked} eşlendi, ${d.created} yeni oluşturuldu, ${d.localOnly} Etsy'de yok.`,
-      );
-      for (const w of d.warnings) toast.warning(w);
-      router.refresh();
-    });
-  }
-
   function createFolder(id: string) {
     startTransition(async () => {
       const res = await createSectionFolderAction(id);
@@ -95,18 +79,7 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
         <Button type="button" onClick={() => setCreateOpen(true)}>
           <Plus /> Yeni Bölüm
         </Button>
-        <Button type="button" variant="outline" onClick={sync} disabled={!etsyConnected || pending}>
-          <RefreshCw className={pending ? "animate-spin" : undefined} />
-          Etsy&apos;den eşleştir
-        </Button>
-        {!etsyConnected && (
-          <span className="text-sm text-muted-foreground">
-            Etsy bağlı değil.{" "}
-            <Link href="/settings" className="underline underline-offset-4">
-              Ayarlar
-            </Link>
-          </span>
-        )}
+        <SyncButton kind="sections-etsy" label="Etsy ile senkronla" disabledReason={etsyConnected ? null : "Etsy bağlı değil."} />
       </div>
 
       {sections.length === 0 ? (

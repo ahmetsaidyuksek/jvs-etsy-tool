@@ -1,0 +1,177 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Info } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  SYNC_ACTION_LABELS,
+  SYNC_ACTION_ORDER,
+  isSelectableItem,
+  type SyncPlan,
+  type SyncResult,
+} from "@/lib/sync-ops/types";
+
+type Props = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  plan: SyncPlan | null;
+  result: SyncResult | null;
+  applying: boolean;
+  onApply: (itemIds: string[]) => void;
+};
+
+export function SyncPlanDialog({ open, onOpenChange, plan, result, applying, onApply }: Props) {
+  return (
+    <Dialog open={open} onOpenChange={(o) => !applying && onOpenChange(o)}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        {plan &&
+          (result ? (
+            <ResultView plan={plan} result={result} onClose={() => onOpenChange(false)} />
+          ) : (
+            // key: plan degisince secim durumu sifirlanir
+            <PlanView
+              key={plan.items.map((i) => i.id).join("|")}
+              plan={plan}
+              applying={applying}
+              onApply={onApply}
+              onCancel={() => onOpenChange(false)}
+            />
+          ))}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PlanView({
+  plan,
+  applying,
+  onApply,
+  onCancel,
+}: {
+  plan: SyncPlan;
+  applying: boolean;
+  onApply: (ids: string[]) => void;
+  onCancel: () => void;
+}) {
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(plan.items.filter(isSelectableItem).map((i) => i.id)));
+  const groups = useMemo(
+    () => SYNC_ACTION_ORDER.map((a) => ({ action: a, items: plan.items.filter((i) => i.action === a) })).filter((g) => g.items.length > 0),
+    [plan],
+  );
+  const selectableCount = plan.items.filter(isSelectableItem).length;
+
+  function toggle(id: string, on: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{plan.title}: ne değişecek?</DialogTitle>
+        <DialogDescription>Hiçbir şey kalıcı olarak silinmez. Uygulamadan önce aşağıdaki listeyi inceleyin.</DialogDescription>
+      </DialogHeader>
+
+      <div className="flex flex-wrap gap-1.5">
+        {SYNC_ACTION_ORDER.filter((a) => plan.counts[a] > 0).map((a) => (
+          <Badge key={a} variant={a === "unchanged" ? "outline" : "secondary"}>
+            {SYNC_ACTION_LABELS[a]}: {plan.counts[a]}
+          </Badge>
+        ))}
+        {plan.items.length === 0 && <span className="text-muted-foreground">Gösterilecek öğe yok.</span>}
+      </div>
+
+      {plan.warnings.length > 0 && (
+        <ul className="space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+          {plan.warnings.map((w, i) => (
+            <li key={i}>{w}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className="space-y-4">
+        {groups.map((g) => (
+          <section key={g.action} className="space-y-1.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {SYNC_ACTION_LABELS[g.action]} ({g.items.length})
+            </h3>
+            <ul className="divide-y rounded-lg border">
+              {g.items.map((it) => {
+                const selectable = isSelectableItem(it);
+                return (
+                  <li key={it.id} className="flex items-start gap-2.5 p-2.5">
+                    {selectable ? (
+                      <Checkbox
+                        className="mt-0.5"
+                        checked={selected.has(it.id)}
+                        onCheckedChange={(v) => toggle(it.id, Boolean(v))}
+                        disabled={applying}
+                        aria-label={it.label}
+                      />
+                    ) : (
+                      <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{it.label}</div>
+                      {it.detail && <div className="text-xs text-muted-foreground">{it.detail}</div>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={applying}>
+          İptal
+        </Button>
+        <Button type="button" onClick={() => onApply([...selected])} disabled={applying || selected.size === 0}>
+          {applying ? "Uygulanıyor..." : `Uygula (${selected.size}/${selectableCount})`}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function ResultView({ plan, result, onClose }: { plan: SyncPlan; result: SyncResult; onClose: () => void }) {
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{plan.title}: sonuç</DialogTitle>
+        <DialogDescription>
+          {result.applied} öğe uygulandı{result.failed.length > 0 ? `, ${result.failed.length} öğe başarısız` : ""}.
+        </DialogDescription>
+      </DialogHeader>
+      {result.failed.length > 0 && (
+        <ul className="space-y-1 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs">
+          {result.failed.map((f, i) => (
+            <li key={i}>
+              <span className="font-medium">{f.label}:</span> {f.error}
+            </li>
+          ))}
+        </ul>
+      )}
+      {result.warnings.length > 0 && (
+        <ul className="space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+          {result.warnings.map((w, i) => (
+            <li key={i}>{w}</li>
+          ))}
+        </ul>
+      )}
+      <DialogFooter>
+        <Button type="button" onClick={onClose}>
+          Kapat
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}

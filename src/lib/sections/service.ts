@@ -213,6 +213,38 @@ export async function syncSectionsFromEtsyWith(api: EtsyApi): Promise<SyncSectio
   return result;
 }
 
+/** Yerel bolumu mevcut bir Etsy bolumune baglar; bolum "imported" olur (Etsy'de degistirilemez). Yalnizca henuz bagsiz bolumde calisir. */
+export async function linkSectionToEtsy(sectionId: string, etsySectionId: string): Promise<boolean> {
+  const res = await prisma.section.updateMany({
+    where: { id: sectionId, etsySectionId: null },
+    data: { etsySectionId, origin: "imported" },
+  });
+  return res.count === 1;
+}
+
+/** Etsy'de olup yerelde olmayan bolumden yerel "imported" bolum olusturur (+ Drive klasoru en iyi cabayla). */
+export async function createImportedSectionFromEtsy(
+  etsySectionId: string,
+  title: string,
+): Promise<{ id: string; warning: string | null }> {
+  const name = title.trim().slice(0, SECTION_NAME_MAX);
+  const existing = await prisma.section.findMany({ select: { code: true } });
+  const code = suggestSectionCode(
+    name,
+    existing.map((s) => s.code),
+  );
+  try {
+    const last = await prisma.section.aggregate({ _max: { sortOrder: true } });
+    const created = await prisma.section.create({
+      data: { name, code, etsySectionId, origin: "imported", sortOrder: (last._max.sortOrder ?? -1) + 1 },
+    });
+    return { id: created.id, warning: await tryCreateFolder(created.id) };
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new SectionError(`"${name}" oluşturulamadı: ad veya kod çakışıyor.`);
+    throw err;
+  }
+}
+
 /**
  * Bir bölüm için `count` adet SKU ayırır. Tek işlemde `nextSkuNumber` atomik olarak artırılır ve
  * aralık dönen değerden türetilir; eş zamanlı çağrılar çakışmaz. Numaralar asla yeniden kullanılmaz.

@@ -11,6 +11,7 @@ import { DefaultsForm } from "./defaults-form";
 import { DriveCard } from "./drive-card";
 import { FeeCard } from "./fee-card";
 import { ImportCard } from "./import-card";
+import { SyncCard } from "./sync-card";
 
 function formatDate(d: Date): string {
   return new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(d);
@@ -97,6 +98,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       />
       <FeeCard initial={feeConfig} />
       <ImportCard disabled={!usable} />
+      <SyncCard etsyConnected={usable} driveConnected={drive !== null} />
     </div>
   );
 }
