@@ -1,6 +1,11 @@
 # Etsy Listeleme Aracı
 
-Etsy mağazanızdaki ilanları tek bir panelden yönetmek için geliştirilmiş bir Next.js uygulaması. Yeni ilan oluşturma, mevcut ilanları düzenleme, toplu işlemler ve ilan şablonları gibi özellikler bu projede adım adım eklenecek.
+Etsy mağazanızdaki ilanları tek bir panelden yönetmek için geliştirilmiş bir Next.js uygulaması. Tasarımları Google Drive'a yükler, ürün profilleriyle (beden, renk, fiyat, Etsy ayarları) birleştirip tarayıcıda mockup üretir ve ilanları Etsy'ye **taslak** olarak gönderir.
+
+- Özellik listesi: [features.md](features.md)
+- Adım adım kullanım: [how-to-use.md](how-to-use.md)
+
+Bu dosya kurulumu ve teknik ayrıntıları anlatır.
 
 Teknolojiler: Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui.
 
@@ -114,7 +119,7 @@ Uygulama, Etsy mağazanızdaki **mevcut ilan ve bölümlere asla yazmaz**. Bu bi
 3. **Hataları düzeltin**: Geçersiz hücreler kırmızı görünür, üzerine gelince açıklama çıkar; araç çubuğunda hata sayısı yazar. Hatalı satırlar kaydedilmez.
 4. **Toplu değişiklik uygulayın**: Satırları seçip `Toplu Değişiklik` menüsünden fiyat (sabit / yüzde / tutar, .99'a yuvarlama), adet, etiket (ekle / kaldır / değiştir), kategori, durum, kim yaptı, ne zaman yapıldı, kargo profili ve iade politikası değerlerini toplu atayın. Değişiklikler `Kaydet` denene kadar yalnızca tabloda kalır (Ctrl+S de kaydeder).
 5. **Kaydedin**: `Kaydet (n)` yeni ve değişen satırları veritabanına yazar. Satır kimliği varsa o ilan güncellenir; yoksa **SKU eşleşen ilan güncellenir**; hiçbiri yoksa yeni ilan oluşturulur.
-6. **Etsy'ye gönderin**: Satırları seçip `Seçilenleri Etsy'ye Gönder`'e basın. Kaydedilmemiş değişiklik varsa önce kaydetmeniz istenir. `state=active` satırlar Etsy'de yayınlanır (her aktif ilan için Etsy'nin $0,20 ilan ücreti); `draft` satırlar taslak kalır. Gönderim aynı anda 2 ilanla ilerler, iptal edilebilir ve hatalı satırlar "Hatalıları tekrar dene" ile yeniden gönderilebilir.
+6. **Etsy'ye gönderin**: Satırları seçip `Seçilenleri Etsy'ye Gönder`'e basın. Kaydedilmemiş değişiklik varsa önce kaydetmeniz istenir. Yayınlama kapalıdır (`ETSY_ALLOW_PUBLISH = false`): yerel durum `active` olsa bile ilan Etsy'de **taslak** kalır, yayına almayı Etsy panelinden yaparsınız. Yalnızca uygulamanın oluşturduğu ilanlar gönderilebilir; içe aktarılanlar gönderime girmez. Gönderim aynı anda 2 ilanla ilerler, iptal edilebilir ve hatalı satırlar "Hatalıları tekrar dene" ile yeniden gönderilebilir.
 7. **Dışa aktarın**: `Excel'e Aktar` seçili (seçim yoksa tüm) ilanları şablonla aynı başlıklara sahip bir `.xlsx` olarak indirir (`GET /api/bulk/export?ids=...`).
 
 Kaydedilmemiş değişiklik varken sayfadan ayrılırsanız tarayıcı uyarır. `Sütunlar` menüsü isteğe bağlı sütunları gösterir/gizler (tercih tarayıcıda saklanır).
@@ -135,7 +140,7 @@ Bir satır = bir ilan. Başlık satırı aşağıdaki anahtarlarla (bu sırayla)
 | `who_made` | hayır | `i_did`, `someone_else` (varsayılan), `collective` |
 | `when_made` | hayır | `made_to_order` (varsayılan), `2020_2026`, `before_2000` vb. |
 | `is_digital` | hayır | `TRUE` / `FALSE` (varsayılan `FALSE`) |
-| `state` | hayır | `draft` (varsayılan) veya `active` |
+| `state` | hayır | `draft` (varsayılan) veya `active` (yalnızca yerel; Etsy'ye her zaman taslak gider) |
 | `shipping_profile_id`, `return_policy_id` | hayır | Boşsa Ayarlar'daki varsayılan gönderim sırasında kullanılır |
 | `production_partner_ids` | hayır | Virgülle ayrılmış ID'ler (boşsa varsayılan) |
 | `variation_1_name`, `variation_1_values` | hayır | Örn. `Size` ve `S, M, L, XL` |
@@ -147,15 +152,26 @@ Notlar: CSV'de ayırıcı (`,` veya `;`) ve UTF-8 BOM otomatik algılanır. Vary
 
 ## Profiller
 
-Profil, bir ürün tipinin (ör. Comfort Colors tişört, Gildan tişört, sweatshirt, çocuk) Etsy ilanı için gereken her şeyini tutar: başlık eki, açıklama şablonu, baz fiyat, bedenler (beden başına fiyat/maliyet), açık ve koyu renkler, Etsy ayarları (kategori, kargo, iade, hazırlık süresi, üretim ortağı, who/when made, malzemeler) ve maliyet bilgisi. **Bölüm**'ler ve **SKU**'lar (tasarımlar) ile birleştirilerek taslak ilanlar üretilir (bkz. aşağıdaki "Bölümler ve SKU'lar" ve "Mockup" bölümleri); ilanda `profileId` / `sectionId` / `skuId` alanları tutulur.
+Profil, bir ürün tipinin (ör. Comfort Colors tişört, Gildan tişört, sweatshirt, çocuk) Etsy ilanı için gereken her şeyini tutar: başlık eki, açıklama şablonu, fiyat kipi ve fiyat tablosu, bedenler, açık ve koyu renkler, sabit medya ve boş mockup'lar, kişiselleştirme, Etsy ayarları (kategori, kargo, iade, hazırlık süresi, üretim ortağı, who/when made, malzemeler) ve maliyet bilgisi. **Bölüm**'ler ve **SKU**'lar (tasarımlar) ile birleştirilerek taslak ilanlar üretilir (bkz. aşağıdaki "Bölümler ve SKU'lar" ve "Mockup" bölümleri); ilanda `profileId` / `sectionId` / `skuId` alanları tutulur.
 
 ### Profil formu (`/profiles`)
 
-- **Genel**: ad, başlık eki (canlı önizleme: "Spooky Cat Comfort Colors T-Shirt"), açıklama (`{design}` yer tutucusu tasarım adıyla değişir), baz fiyat, adet, not, aktif/pasif.
-- **Bedenler**: sıralı liste; her bedenin kendi fiyatı ve maliyeti olabilir, boşsa baz değer kullanılır. "S, M, L, XL, 2XL" gibi hızlı ekleme.
+- **Genel**: ad, başlık eki (canlı önizleme: "Spooky Cat Comfort Colors T-Shirt"), İngilizce açıklama, adet, not, aktif/pasif.
+- **Şablon kodları**: başlık ve açıklamada `{title}` `{sku}` `{design}` `{section}` `{designs}` `{colors}` `{sizes}` `{price}` `{min_price}` kullanılabilir. Kodlar Etsy'ye gönderim anında çözülür (`src/lib/sync/payload.ts` → `resolveListing`); şablon ilanda olduğu gibi saklanır, önizlemede çözülmüş hâli görünür. Açıklama en fazla 13.000 karakter olabilir.
+- **Bedenler**: sıralı liste, "S, M, L, XL, 2XL" gibi hızlı ekleme. Beden adında " / " varsa öncesi **beden grubu** olur (`Short Sleeve / M` → `Short Sleeve`). Gruplar yalnızca fiyat girişi içindir; Etsy'ye her beden ayrı gider.
+- **Fiyat neye göre değişsin** (`priceVaryOn`): `none` / `size` / `color` / `both`. Eski kayıtlarda `null` değeri, kipin verilerden çıkarılacağı anlamına gelir. Etsy'deki `price_on_property` bu kipten üretilir; maliyet de aynı kipi izler.
+- **Birleşik fiyat tablosu**: her beden × renk hücresine fiyat, maliyet ve aç/kapat (Etsy `is_enabled`) girilir. Grup, satır ve sütun başlıkları altlarındaki hücrelere toplu yazar. Öncelik sırası: hücre > beden > grup > renk > baz. Kipte kullanılmayan değerler silinmez, saklanır.
 - **Renkler**: her renk *açık* veya *koyu* tonda. Kural: **açık mürekkepli** tasarım yalnızca **koyu** kıyafetlere, **koyu mürekkepli** tasarım yalnızca **açık** kıyafetlere basılır; "her ikisi" ise tüm renkler kullanılır. Beden × renk en fazla 400 olabilir (Etsy sınırı).
 - **Etsy Ayarları**: Etsy bağlıysa seçim kutuları, bağlı değilse elle numerik ID girişi. Boş bırakılan alanlarda **Ayarlar**'daki varsayılanlar kullanılır.
-- **Maliyet ve Kâr**: beden başına satış fiyatı, maliyet, Etsy kesintisi, net kâr ve marj (%15 altı kırmızı, %30 altı sarı).
+- **Maliyet ve Kâr**: hücre başına satış fiyatı, maliyet, Etsy kesintisi, net kâr ve marj (%15 altı kırmızı, %30 altı sarı).
+- **Kişiselleştirme**: çok tasarımlı SKU'larda "Design" açılır listesi denenir. Etsy reddederse tek bir metin sorusu kullanılır: "Design number" / "Enter the design number (1-N)".
+- **Medya** (profil kaydedildikten sonra): sabit fotoğraf/video ve her biri bir renge bağlı **boş mockup**'lar.
+  - Her boş mockup'ta ön/arka/kol için birden çok **baskı kutusu** olabilir.
+  - Kutular taşınır, boyutlandırılır ve döndürülür; 4 köşe perspektif modu (homografi) vardır.
+  - Kutu başına gölge ve kırışıklık kaydırıcıları, örnek tasarımla canlı önizleme.
+  - **Otomatik bul**: fotoğraftaki tişörtü bulup göğüs bölgesi için bir kutu önerir.
+  - Drive'a elle konan dosyalar **Drive'dan ekle** (Picker) ile alınır.
+- **İlanlara yayma**: profil kaydedilince bağlı ilanlarda nelerin değişeceği önizlenir. Elle düzenlenen ilan profilden kopar; ilan sayfasındaki **Profile geri bağla** ile yeniden bağlanır.
 
 ### Etsy ücretleri
 
@@ -164,6 +180,8 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört, Gildan tişört, sweat
 ### İçe / dışa aktarma
 
 `/profiles` sayfasındaki **Şablonu indir** düğmesi boş bir `.xlsx` (başlık satırı, who_made / when_made / is_digital açılır listeleri ve her sütunu açıklayan **Rehber** sayfası) indirir. **İçe Aktar** dosyayı önizler (satır başına hatalar, "N yeni, M güncellenecek") ve onaydan sonra kaydeder. **Excel'e Aktar** tüm profilleri aynı sütunlarla dışa aktarır; dosya tekrar içe aktarılabilir.
+
+> Not: fiyat kipi (`priceVaryOn`), grup/renk/hücre fiyatları ve kombinasyonların açık/kapalı bilgisi henüz içe/dışa aktarmaya dahil değildir.
 
 Bir satır = bir profil; `name` ile eşleşen profil güncellenir. Listeler virgülle ayrılır; `size_prices` ve `size_costs` bedenlerle sırayla eşleşir (boş girdilere izin verilir).
 
@@ -181,7 +199,7 @@ Bir profil silindiğinde o profille oluşturulmuş ilanlar silinmez; yalnızca p
 
 ## Google Drive
 
-Tasarım görselleri (PNG) bu siteden yüklenir ve **kendi Google Drive hesabınızda** saklanır. Bağlantı bir **kullanıcı OAuth bağlantısıdır** ("Google ile Bağlan"); servis hesabı kullanılmaz (servis hesaplarının kişisel Drive'da depolama kotası yoktur, dosya sahibi olamazlar). İstenen izinler dardır: `https://www.googleapis.com/auth/drive.file` (uygulama yalnızca **kendi oluşturduğu** klasör ve dosyaları görür; Drive'ınızdaki diğer dosyalara erişemez) ile hesabı göstermek için `openid` ve `email`. Bağlanınca Drive'ınızın kökünde **Etsy Tasarımları** klasörü oluşturulur.
+Tasarım görselleri (PNG) bu siteden yüklenir ve **kendi Google Drive hesabınızda** saklanır. Bağlantı bir **kullanıcı OAuth bağlantısıdır** ("Google ile Bağlan"); servis hesabı kullanılmaz (servis hesaplarının kişisel Drive'da depolama kotası yoktur, dosya sahibi olamazlar). İstenen izinler dardır: `https://www.googleapis.com/auth/drive.file` (uygulama yalnızca **kendi oluşturduğu** klasör ve dosyaları görür; Drive'ınızdaki diğer dosyalara erişemez) ile hesabı göstermek için `openid` ve `email`. Bağlanınca Drive'ınızın kökünde **Etsy Tasarımları** klasörü oluşturulur. **Ayarlar → Drive → Ana klasörü seç** ile başka bir ana klasör seçilebilir; istenirse mevcut bölüm klasörleri yeni klasöre taşınır. Aşağıda "Etsy Tasarımları" geçen yerler seçili ana klasör anlamındadır.
 
 Dosyalar tarayıcıdan doğrudan Google'a yüklenir (sunucu yalnızca yükleme oturumunu açar), bu yüzden Vercel'in 4,5 MB istek sınırına takılmaz.
 
@@ -235,7 +253,7 @@ Bu değişkenler yoksa seçici düğmeleri devre dışı kalır.
 **Bölüm**, Etsy mağazanızdaki bir *shop section*'dır (ör. Halloween). **SKU** ise bir tasarımdır (ör. `HAL-0001`); ön / arka / kol / diğer baskı dosyalarından oluşabilir. Arayüzde yalnızca "Bölüm" ve "SKU" kelimeleri kullanılır.
 
 - `/bolumler`: bölüm tablosu (ad, kod, SKU sayısı, sıradaki SKU, Etsy ve Drive durumu). **Yeni Bölüm** ad (en fazla 24 karakter, Etsy sınırı) ve kodu (2-6 karakter, `A-Z0-9`; addan otomatik önerilir, ör. Halloween → `HAL`, Dog Mom → `DM`) alır. Bağlıysa Google Drive'da `Etsy Tasarımları/<Bölüm adı>` klasörü de oluşturulur; oluşamazsa bölüm yine kaydedilir ve satırdaki **Klasör oluştur** ile yeniden denenir.
-- **Etsy'den eşleştir**: mağazanın bölümlerini Etsy'den OKUR (yalnızca GET) ve yerel bölümlerle önce Etsy kimliğine, sonra başlığa (büyük/küçük harf duyarsız) göre eşler; eşleşmeyen Etsy bölümleri yerel bölüm olarak oluşturulur. Etsy'de karşılığı olmayan yerel bölümler "Etsy'de yok" olarak kalır (Etsy'ye yazma şu an kilitlidir; bölümleri Etsy'ye gönderme sonraki fazdadır).
+- **Etsy'den eşleştir** / **Bölümler ↔ Etsy** senkronu: mağazanın bölümlerini Etsy'den OKUR ve yerel bölümlerle önce Etsy kimliğine, sonra başlığa (büyük/küçük harf duyarsız) göre eşler. Eşleşmeyen Etsy bölümleri yerel bölüm olarak oluşturulur (içe aktarılmış, salt okunur). Etsy'de karşılığı olmayan yerel bölümler, ilk ilanları Etsy'ye gönderilirken Etsy'de otomatik oluşturulur.
 - **Düzenle / Sil**: yeniden adlandırma Drive klasörünü de günceller. Kod yalnızca ilk SKU oluşturulmadan önce değiştirilebilir. Yalnızca SKU'su olmayan bölüm silinir; Drive klasörü çöpe taşınır (kalıcı silinmez).
 - **SKU kodu** `<BÖLÜM KODU>-<4 haneli sayı>` biçimindedir; numara her bölümde 1'den başlar ve silinse bile asla yeniden kullanılmaz (`HAL-0001`, `HAL-0002`...).
 - Drive düzeni: `Etsy Tasarımları / <Bölüm> / <SKU kodu> / <dosyalar>`.
@@ -284,7 +302,17 @@ Varsayılan olarak bırakılan **her ön dosya kendi SKU'sunu** (tek tasarımlı
 
 ### Yükleme ve yeniden deneme
 
-SKU'lar sunucuya gruplar halinde (en çok 25 SKU / 160 dosya) hazırlattırılır; dosyalar aynı anda en fazla 3 tane olacak şekilde yüklenir. Dosya başına ilerleme çubuğu, SKU durumu (Bekliyor / Yükleniyor / Tamam / Hata) ve genel ilerleme gösterilir; yükleme sürerken sayfayı kapatmaya çalışırsanız tarayıcı uyarır. Yüklenen her dosya sunucuda doğrulanır (Drive'da var, beklenen SKU klasöründe, boyutu eşleşiyor); SKU, **her tasarımının ön dosyası yüklenince** `ready` olur. Başarısız dosyada **Tekrar dene** aynı kayıt için yeni bir yükleme oturumu açar. Bitince her SKU kodu tasarım sayısıyla özetlenir ve SKU sayfasına bağlanır. Bu sayfa yalnızca Google Drive ile konuşur, Etsy'ye hiçbir şey yazmaz.
+SKU'lar sunucuya gruplar halinde (en çok 25 SKU / 160 dosya) hazırlattırılır; dosyalar aynı anda en fazla 3 tane olacak şekilde yüklenir. Dosya başına ilerleme çubuğu, SKU durumu (Bekliyor / Yükleniyor / Tamam / Hata) ve genel ilerleme gösterilir; yükleme sürerken sayfayı kapatmaya çalışırsanız tarayıcı uyarır. Yüklenen her dosya sunucuda doğrulanır (Drive'da var, beklenen SKU klasöründe, boyutu eşleşiyor); SKU, **her tasarımının ön dosyası yüklenince** `ready` olur. Başarısız dosyada **Tekrar dene** aynı kayıt için yeni bir yükleme oturumu açar. Bitince her SKU kodu tasarım sayısıyla özetlenir ve SKU sayfasına bağlanır. **Bu SKU'lar için mockup üret** düğmesi, Mockup sayfasını o SKU'lar seçili açar (`/mockup?section=&skus=`). Bu sayfa yalnızca Google Drive ile konuşur, Etsy'ye hiçbir şey yazmaz.
+
+### Klasör yükleme ve otomatik kontroller
+
+- **Klasör sürükle / Klasör seç**: alt klasörler de okunur. "Her alt klasör ayrı SKU" düzeninde bir klasördeki tasarımlar tek SKU olur; 30'u aşan tasarımlar otomatik olarak yeni SKU'lara bölünür. Rol ekleri `_front/_back/_sleeve` ve `ön/arka/kol` da tanınır.
+- **Kontroller** (`src/lib/uploads/checks/`, tarayıcıda Web Worker içinde çalışır):
+  - Mürekkep tonu önerisi; seçimle uyuşmazsa uyarı.
+  - Çözünürlük ve baskı kalitesi uyarıları.
+  - Şeffaf kenar kırpma.
+  - İçerik özetiyle (`SkuFile.contentHash`) **kopya tespiti**; "Yine de yükle" ile geçilebilir.
+- **Tişört önizlemesi**: her tasarım koyu ve açık tişört zemininde gösterilir.
 
 ### SKU sayfası (yükleme sonrası düzenleme)
 
@@ -294,6 +322,10 @@ Bölüm sayfasındaki SKU kartı (`/bolumler/<bölüm>/sku/<sku>`) tasarımları
 - **Yukarı/aşağı** tasarımları yeniden sıralar: numaralar 1..N olarak bitişik kalır ve Drive dosyaları yeni numaralara göre yeniden adlandırılır (ad çakışmasın diye önce geçici ada, sonra son adına). Veritabanı gerçek kaynaktır; Drive yeniden adlandırması başarısız olursa uyarı gösterilir.
 - **Tasarımı sil**: Drive dosyaları çöpe taşınır (kalıcı silme yok), kalan tasarımlar yeniden numaralanıp adlandırılır. SKU'nun tek tasarımı veya ilanı varsa silinemez.
 - **Tasarım ekle**: aynı tarayıcı-Drive akışıyla N+1... numaralı yeni tasarımlar yükler.
+- **Değiştir**: bir dosyayı yenisiyle değiştirir; aynı kalite ve kopya kontrolleri uygulanır.
+- **Arka/kol ekle veya kaldır**: kaldırılan dosya Drive'da çöpe taşınır.
+- **Not**: SKU'ya yalnızca sizin göreceğiniz bir not.
+- **Başka bölüme taşı**: önce önizleme gösterilir. SKU hedef bölümde yeni numara alır, Drive klasörü taşınır ve dosyalar yeniden adlandırılır. Bağlı uygulama ilanlarının bölümü değişir; Etsy'de olanlar "değişti" olarak işaretlenir. İlanın Etsy SKU alanı ve üretilmiş mockup dosya adları ise henüz eski kodla kalır.
 - **SKU'yu sil**: ilanı olmayan SKU'nun Drive klasörü çöpe taşınır; SKU numarası yeniden kullanılmaz.
 
 ## Mockup (taslak oluşturma)
@@ -304,10 +336,49 @@ Bölüm sayfasındaki SKU kartı (`/bolumler/<bölüm>/sku/<sku>`) tasarımları
 2. **SKU'lar**: bölümün yalnızca durumu "hazır" olan (dosyası yüklenmiş) SKU'ları. Ad/SKU araması, mürekkep filtresi, "Tümünü seç" / "Seçimi temizle" ve "Tüm profillerle listelenmişleri gizle" seçeneği vardır. Her kartta SKU'nun listelendiği profiller rozet olarak görünür.
 3. **Profiller**: aktif profiller (fiyat aralığı, açık/koyu renk ve beden sayısı). Birden fazla seçilebilir.
 
-**Özet** kartı "N SKU × M profil = K kombinasyon" toplamını, zaten var olan (atlanacak) çiftleri, renk uyumsuzluğu nedeniyle atlanacakları ve oluşturulacak taslak sayısını gösterir. **Taslakları Oluştur** düğmesi:
+**Özet** kartı "N SKU × M profil = K kombinasyon" toplamını, zaten var olan (atlanacak) çiftleri, renk uyumsuzluğu nedeniyle atlanacakları ve oluşturulacak taslak sayısını gösterir. **Mockup üret** görselli, **Yalnızca taslak oluştur, görselsiz** ise görselsiz taslaklar oluşturur:
 
 - Her çift için ilan `skuId` + `profileId` ile kaydedilir ve `sectionId` SKU'nun bölümüdür; aynı çift zaten varsa atlanır (benzersizlik veritabanında da zorunludur).
 - İlan SKU'su `<SKU KODU>-<PROFİL KODU>` olur (ör. `HAL-0001-CCT`, en fazla 32 karakter, yalnızca `A-Z0-9-`); aynı SKU'lu ilan varsa `-2`, `-3`... eklenir. Başlık, açıklama, bedenler ve SKU'nun mürekkep tonuna uygun renkler profilden alınır.
 - Taslaklar yalnızca yerel veritabanında oluşturulur; Etsy'ye gönderilmez. Sonuç kartındaki **Toplu Düzenle'de aç** düğmesi, eşitlenmemiş ilanları (`/bulk?filter=unsynced`) açar.
 
-Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir. Görsel üretimi ve yapay zeka ile ilan görselleri sonraki fazlarda eklenecektir; bu fazda ilanlar görselsiz taslak olarak oluşur.
+Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
+
+### Mockup görselleri
+
+- Görseller **tarayıcıda canvas ile** çizilir (`src/lib/mockups/`). Tasarım, SKU'nun tonuna uyan renkteki boş mockup'ın baskı kutularına yerleştirilir: döndürme, 4 köşe perspektif (mesh warp + homografi), kumaş gölgesi ve kırışıklık uygulanır.
+- Önce tüm kombinasyonlar çizilip tek ekranda gösterilir. Her ilana girecek görseller seçilir; beğenilmeyenler **Tekrar çiz** ile yenilenir.
+- **Hepsini sırayla Drive'a yükle**: görseller `<SKU klasörü> / <profil adı>` altına sırayla yüklenir ve taslak ilanlara bağlanır. Yarıda kalırsa kaldığı yerden devam eder. **Seçilmeyenleri de Drive'a kaydet** ve **Önceki mockup'ları çöpe taşı** seçenekleri vardır.
+
+## Senkron
+
+`src/lib/sync-ops/` altındaki senkronlar **plan → seçim → uygula** düzeninde çalışır:
+
+1. Önce ne değişeceği listelenir.
+2. Yalnızca işaretlenen maddeler uygulanır.
+3. Uygulamadan önce plan yeniden hesaplanıp doğrulanır.
+
+Hiçbir senkron kalıcı silme yapmaz; en fazla Drive'da çöpe taşır.
+
+Senkron türleri:
+
+- Bölümler ↔ Etsy
+- Etsy kargo / iade / hazırlık
+- Drive klasörleri
+- Profil boş mockup'ları
+- Profil sabit medyası
+- Tasarım dosyaları
+- Üretilen mockuplar
+
+**Ayarlar → Hepsini senkron et** hepsini bir arada çalıştırır.
+
+**Listelemeler → Tüm listeleri senkron et** (`src/lib/sync/sync-all.ts`) Etsy'den ilanları okur ve Etsy'ye hiçbir şey yazmaz:
+
+- Yeni ilanları içe aktarılmış (salt okunur) olarak ekler.
+- İçe aktarılan ilanları günceller.
+- Uygulama ilanlarının yalnızca durumunu yeniler.
+- Etsy'de bulunamayanları `etsyMissingAt` ile işaretler.
+
+## Etsy Ads
+
+Etsy API'sinde Ads uç noktası yoktur. İlan sayfasındaki **Ads** anahtarı yalnızca yerel bir takip alanıdır (`Listing.adsEnabled`). Anahtar Etsy Ads sayfasına (`https://www.etsy.com/your/shops/me/advertising`) bağlantı verir; reklamı Etsy panelinden açarsınız. Listede Ads filtresi, Panel'de Ads sayacı vardır.
