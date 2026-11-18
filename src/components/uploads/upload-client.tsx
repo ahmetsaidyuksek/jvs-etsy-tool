@@ -9,7 +9,9 @@ import {
   ArrowUp,
   CheckCircle2,
   Combine,
+  FolderOpen,
   ImageOff,
+  Layers,
   Loader2,
   Paperclip,
   RotateCw,
@@ -28,14 +30,17 @@ import {
 } from "@/app/(dashboard)/tasarim-yukle/actions";
 import { ToneControl } from "@/components/skus/tone-control";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AutoToneBadge, ChecksSummary, FileChecks } from "@/components/uploads/checks/file-checks";
+import { TeePreview } from "@/components/uploads/tee-preview";
 import { cn } from "cn";
 import type { InkTone } from "@/lib/profiles/types";
 import { formatSkuCode } from "@/lib/sections/code";
+import { mockupHref } from "@/lib/mockup/preselect";
 import { FILE_ROLE_LABELS, type FileRole } from "@/lib/sections/types";
 import { putFile, runPool } from "@/lib/uploads/browser";
+import { fromFileList, readDrop, type PickedFile } from "@/lib/uploads/folder-drop";
 import { describeKnownDuplicate, findBatchDuplicates, type KnownDuplicate } from "@/lib/uploads/checks/duplicates";
 import { countIssues } from "@/lib/uploads/checks/quality";
 import { analyzeFile, finalizeFile } from "@/lib/uploads/checks/runner";
@@ -44,12 +49,17 @@ import type { ToneSuggestion } from "@/lib/uploads/checks/pixels";
 import {
   addFiles,
   attachOrphan,
+  changeFileRole,
   countDesigns,
   countFiles,
+  detachFile,
   emptyDraft,
   mergeSkus,
   moveDesign,
+  moveDesignToSku,
+  moveFile,
   orphanToDesign,
+  regroupByFolder,
   removeDesign,
   removeOrphan,
   removeSku,
@@ -78,7 +88,9 @@ export type UploadSection = { id: string; name: string; code: string; nextSkuNum
 export type AddTarget = { id: string; code: string; nextNumber: number; sectionId: string; sectionName: string };
 
 type Mime = (typeof UPLOAD_MIME_TYPES)[number];
-type Handle = { file: File; mime: Mime; ext: string; url: string };
+/** folder: klasörden gelen dosyanın klasör yolu (düz dosya seçiminde null) */
+type Handle = { file: File; mime: Mime; ext: string; url: string; folder: string | null };
+type FolderMode = "single" | "perFolder";
 type DFile = DraftFile<Handle>;
 type DDesign = DraftDesign<Handle>;
 type DSku = DraftSku<Handle>;
@@ -143,6 +155,8 @@ export function UploadClient({
   const adding = mode === "add" && !!addTo;
   const canUpload = driveConnected && (adding || sections.length > 0);
   const [draft, setDraft] = useState<Draft>(emptyDraft<Handle>());
+  const draftRef = useRef(draft);
+  const [folderMode, setFolderMode] = useState<FolderMode>("single");
   const [defaultSectionId, setDefaultSectionId] = useState<string>(sections[0]?.id ?? "");
   const [defaultTone, setDefaultTone] = useState<InkTone>("any");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -158,9 +172,14 @@ export function UploadClient({
   const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
   const finals = useRef(new Map<string, Final>());
   const inputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   const idCounter = useRef(0);
   const urls = useRef(new Set<string>());
   const nextId = useCallback((p: string) => `${p}${++idCounter.current}`, []);
+
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
 
   // Nesne URL'leri bileşen kapanırken serbest bırakılır.
   useEffect(() => {
@@ -212,12 +231,12 @@ export function UploadClient({
     });
   }
 
-  function makeFile(file: File, mime: Mime): DFile {
+  function makeFile(file: File, mime: Mime, folder: string | null = null): DFile {
     const url = URL.createObjectURL(file);
     urls.current.add(url);
     const id = nextId("f");
     startAnalysis(id, file);
-    return { id, name: file.name, handle: { file, mime, ext: extensionOf(file.name), url } };
+    return { id, name: file.name, handle: { file, mime, ext: extensionOf(file.name), url, folder } };
   }
 
   function acceptFiles(list: File[]): { file: File; mime: Mime }[] {
@@ -248,23 +267,88 @@ export function UploadClient({
     return accepted;
   }
 
-  function addFilesFromList(list: File[]) {
-    if (!canUpload || phase !== "edit" || list.length === 0) return;
-    const accepted = acceptFiles(list);
+  const folderOfDesign = (d: DDesign) => d.front.handle.folder;
+
+  /** Klasör düzeni (tek SKU / alt klasör = SKU) uygulanır; 30'u aşan tasarımlar yeni SKU'ya bölünür. */
+  function applyFolderLayout(state: Draft, mode: FolderMode): Draft {
+    const r = regroupByFolder(state, folderOfDesign, { perFolder: mode === "perFolder", maxPerSku: MAX_DESIGNS_PER_SKU, newId: nextId });
+    for (const n of r.notices) toast.message(n, { duration: 10000 });
+    return r.state;
+  }
+
+  /** Seçilen/bırakılan dosyaları (klasör bilgisiyle) taslağa ekler; klasörden gelenler adlarına göre tasarımlara gruplanır. */
+  function addPicked(picked: PickedFile[]) {
+    if (!canUpload || phase !== "edit" || picked.length === 0) return;
+    const fromFolder = picked.some((p) => p.folder !== null);
+    let list = picked;
+    if (fromFolder) {
+      // Klasörlerde görsel olmayan dosyalar olağandır: tek tek hata vermek yerine sessizce atlanır, sayısı bildirilir.
+      list = picked.filter((p) => mimeFor(p.file) !== null);
+      if (list.length < picked.length) toast.message(`${picked.length - list.length} dosya (PNG/JPG/WEBP dışı) atlandı.`);
+    }
+    const accepted = acceptFiles(list.map((p) => p.file));
     if (accepted.length === 0) return;
-    setDraft(
-      addFiles(
-        draft,
-        accepted.map((a) => makeFile(a.file, a.mime)),
-        addOpts(),
-      ),
+    const folderByFile = new Map(list.map((p) => [p.file, p.folder]));
+    let next = addFiles(
+      draftRef.current,
+      accepted.map((a) => makeFile(a.file, a.mime, folderByFile.get(a.file) ?? null)),
+      { ...addOpts(), keyScope: (f) => (f.handle as Handle).folder ?? "" },
     );
+    if (fromFolder && !adding) next = applyFolderLayout(next, folderMode);
+    setDraft(next);
+    setSelected(new Set());
+  }
+
+  function addFilesFromList(list: File[]) {
+    addPicked(list.map((file) => ({ file, folder: null })));
   }
 
   function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     addFilesFromList(Array.from(e.target.files ?? []));
     e.target.value = "";
   }
+
+  function onPickFolder(e: React.ChangeEvent<HTMLInputElement>) {
+    const r = fromFileList(e.target.files ?? []);
+    if (r.truncated) toast.error("Klasörde çok fazla dosya var; ilk 2000 dosya okundu.");
+    addPicked(r.picked);
+    e.target.value = "";
+  }
+
+  function changeFolderMode(mode: FolderMode) {
+    setFolderMode(mode);
+    setDraft(applyFolderLayout(draftRef.current, mode));
+    setSelected(new Set());
+  }
+
+  function onDropFiles(dt: DataTransfer) {
+    // webkitGetAsEntry yalnızca bu (senkron) çağrıda geçerlidir; readDrop girdileri hemen toplar.
+    void readDrop(dt).then((r) => {
+      if (r.truncated) toast.error("Klasörde çok fazla dosya var; ilk 2000 dosya okundu.");
+      addPicked(r.picked);
+    });
+  }
+
+  // --- Önizleme düzenleme: dosya taşıma, ayırma, tasarımı başka SKU'ya taşıma --------------------
+
+  function onMoveFile(fileId: string, designId: string, role: FileRole, target: string) {
+    const [tid, trole] = target.split(":") as [string, "back" | "sleeve"];
+    if (tid === designId && role !== "front") setDraft((prev) => changeFileRole(prev, designId, role as "back" | "sleeve", trole));
+    else setDraft((prev) => moveFile(prev, fileId, tid, trole));
+  }
+
+  function onDetachFile(designId: string, role: "back" | "sleeve", fileId: string) {
+    const id = nextId("d");
+    setDraft((prev) => detachFile(prev, designId, role, id));
+    const c = checks.get(fileId);
+    if (c?.state === "done" && !c.a.empty) applyAutoTone(fileId, c.a.suggestion);
+  }
+
+  function onMoveDesignToSku(designId: string, skuId: string) {
+    setDraft((prev) => moveDesignToSku(prev, designId, skuId, MAX_DESIGNS_PER_SKU));
+  }
+
+  const hasFolderDesigns = draft.skus.some((s) => s.designs.some((d) => d.front.handle.folder !== null));
 
   // --- Düzenleme --------------------------------------------------------------------------
 
@@ -330,6 +414,23 @@ export function UploadClient({
     }
     return { codes, ranges };
   }, [draft.skus, sectionById, adding, addTo]);
+
+  /** Dosyanın taşınabileceği boş arka/kol yuvaları (aynı tasarımın diğer yuvası dahil). */
+  function moveTargets(designId: string, role: FileRole): { value: string; label: string }[] {
+    const out: { value: string; label: string }[] = [];
+    const src = draft.skus.flatMap((s) => s.designs).find((d) => d.id === designId);
+    if (role === "front" && (src?.back || src?.sleeve)) return out;
+    draft.skus.forEach((s, si) => {
+      const code = estimates.codes.get(s.id) ?? `${si + 1}. SKU`;
+      s.designs.forEach((t, ti) => {
+        for (const r of ["back", "sleeve"] as const) {
+          if (t[r] !== null || (t.id === designId && (role === "front" || r === role))) continue;
+          out.push({ value: `${t.id}:${r}`, label: `${code} · ${(adding ? addTo.nextNumber - 1 : 0) + ti + 1}. tasarım → ${FILE_ROLE_LABELS[r]}` });
+        }
+      });
+    });
+    return out;
+  }
 
   const errors = useMemo(() => {
     const out = new Map<string, string[]>();
@@ -778,7 +879,7 @@ export function UploadClient({
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          addFilesFromList(Array.from(e.dataTransfer.files));
+          onDropFiles(e.dataTransfer);
         }}
         className={cn(
           "flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed p-8 text-center transition-colors",
@@ -792,10 +893,11 @@ export function UploadClient({
             {adding ? `${addTo.code} için yeni tasarım dosyalarını buraya bırakın` : "Tasarım dosyalarını buraya bırakın"}
           </p>
           <p className="text-sm text-muted-foreground">
-            PNG, JPG veya WEBP · en fazla 100 MB · bir seferde {MAX_FILES_PER_BATCH} dosya.{" "}
-            {adding ? "Her ön dosya yeni bir tasarım olur" : "Her ön dosya kendi SKU'su olur"}; arka/kol dosyaları adından eşleşir (
+            PNG, JPG veya WEBP · en fazla 100 MB · bir seferde {MAX_FILES_PER_BATCH} dosya · klasör de bırakabilirsiniz.{" "}
+            {adding ? "Her ön dosya yeni bir tasarım olur" : "Dosyalar tek tek bırakılırsa her ön dosya kendi SKU'su olur"}; arka/kol dosyaları adından eşleşir (
             <span className="font-mono">kedi.png</span>, <span className="font-mono">kedi_arka.png</span>,{" "}
-            <span className="font-mono">kedi_kol.png</span>).
+            <span className="font-mono">kedi_kol.png</span>; ek: <span className="font-mono">front/ön/f</span>,{" "}
+            <span className="font-mono">back/arka/b</span>, <span className="font-mono">sleeve/kol/s</span>).
           </p>
         </div>
         <input
@@ -807,9 +909,23 @@ export function UploadClient({
           onChange={onPick}
           data-testid="file-input"
         />
-        <Button type="button" disabled={!canUpload} onClick={() => inputRef.current?.click()}>
-          Dosya seç
-        </Button>
+        <input
+          ref={folderInputRef}
+          type="file"
+          multiple
+          hidden
+          onChange={onPickFolder}
+          data-testid="folder-input"
+          {...({ webkitdirectory: "" } as Record<string, string>)}
+        />
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button type="button" disabled={!canUpload} onClick={() => inputRef.current?.click()}>
+            Dosya seç
+          </Button>
+          <Button type="button" variant="outline" disabled={!canUpload} onClick={() => folderInputRef.current?.click()}>
+            <FolderOpen /> Klasör seç
+          </Button>
+        </div>
       </div>
 
       {(draft.skus.length > 0 || draft.orphans.length > 0) && (
@@ -836,6 +952,21 @@ export function UploadClient({
               <span className="block text-xs font-medium text-muted-foreground">Tüm tasarımlar için mürekkep tonu</span>
               <ToneControl value={defaultTone} onChange={changeDefaultTone} label="Varsayılan mürekkep tonu" />
             </div>
+            {!adding && hasFolderDesigns && (
+              <label className="space-y-1 text-sm">
+                <span className="block text-xs font-medium text-muted-foreground">Klasör düzeni</span>
+                <select
+                  className={cn(selectCls, "w-64")}
+                  value={folderMode}
+                  onChange={(e) => changeFolderMode(e.target.value as FolderMode)}
+                  aria-label="Klasör düzeni"
+                  title="Değiştirince klasörden gelen tasarımlar yeniden gruplanır (elle yaptığınız birleştirmeler sıfırlanır)."
+                >
+                  <option value="single">Hepsi tek SKU (30&apos;dan sonra yeni SKU)</option>
+                  <option value="perFolder">Her alt klasör ayrı SKU</option>
+                </select>
+              </label>
+            )}
             <p className="ml-auto text-sm tabular-nums text-muted-foreground" data-testid="counters">
               {draft.skus.length} SKU · {totalDesigns} tasarım · {totalFiles} dosya · toplam {fmtMB(totalBytes)}
             </p>
@@ -984,6 +1115,11 @@ export function UploadClient({
                   });
                 }}
                 onSkipDup={skipDup}
+                moveTargets={moveTargets}
+                onMoveFile={onMoveFile}
+                onDetachFile={onDetachFile}
+                skuTargets={draft.skus.filter((o) => o.id !== s.id && o.designs.length < MAX_DESIGNS_PER_SKU).map((o) => ({ id: o.id, label: `${estimates.codes.get(o.id) ?? `${draft.skus.indexOf(o) + 1}. SKU`} (${o.designs.length} tasarım)` }))}
+                onMoveDesignToSku={onMoveDesignToSku}
               />
             ))}
           </div>
@@ -1054,6 +1190,11 @@ function SkuCard({
   onTrim,
   onAllowDup,
   onSkipDup,
+  moveTargets,
+  onMoveFile,
+  onDetachFile,
+  skuTargets,
+  onMoveDesignToSku,
 }: {
   sku: DSku;
   index: number;
@@ -1079,6 +1220,11 @@ function SkuCard({
   onTrim: (fileId: string, on: boolean) => void;
   onAllowDup: (fileId: string) => void;
   onSkipDup: (designId: string, role: FileRole) => void;
+  moveTargets: (designId: string, role: FileRole) => { value: string; label: string }[];
+  onMoveFile: (fileId: string, designId: string, role: FileRole, target: string) => void;
+  onDetachFile: (designId: string, role: "back" | "sleeve", fileId: string) => void;
+  skuTargets: { id: string; label: string }[];
+  onMoveDesignToSku: (designId: string, skuId: string) => void;
 }) {
   return (
     <div
@@ -1142,9 +1288,15 @@ function SkuCard({
                   </div>
                 )}
               </div>
+              <TeePreview src={d.front.handle.url} tone={d.inkTone} suggested={autoTone.get(d.front.id)?.tone ?? null} className="self-start" />
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold tabular-nums">Tasarım {n}</span>
+                  {d.front.handle.folder && (
+                    <span className="inline-flex max-w-[12rem] items-center gap-1 truncate text-xs text-muted-foreground" title={d.front.handle.folder}>
+                      <FolderOpen className="size-3 shrink-0" /> {d.front.handle.folder.split("/").pop()}
+                    </span>
+                  )}
                   <ToneControl value={d.inkTone} onChange={(v) => onTone(d.id, v)} label={`Tasarım ${n} mürekkep tonu`} />
                   {!d.toneTouched && autoTone.get(d.front.id)?.tone === d.inkTone && <AutoToneBadge confidence={autoTone.get(d.front.id)!.confidence} />}
                   <div className="ml-auto flex items-center gap-1">
@@ -1165,6 +1317,22 @@ function SkuCard({
                       <Button type="button" variant="outline" size="xs" onClick={() => onSplit(d.id)} title="Bu tasarımı kendi SKU'suna ayır">
                         <Scissors /> Ayır
                       </Button>
+                    )}
+                    {!adding && skuTargets.length > 0 && (
+                      <select
+                        className={cn(selectCls, "h-6 w-32 text-xs")}
+                        value=""
+                        onChange={(e) => e.target.value && onMoveDesignToSku(d.id, e.target.value)}
+                        aria-label={`Tasarım ${n} başka SKU'ya taşınsın`}
+                        title="Bu tasarımı başka bir SKU'ya taşı"
+                      >
+                        <option value="">SKU&apos;ya taşı…</option>
+                        {skuTargets.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
                     )}
                     <Button
                       type="button"
@@ -1205,6 +1373,32 @@ function SkuCard({
                         onAllowDup={() => onAllowDup(f.id)}
                         onSkipDup={() => onSkipDup(d.id, role)}
                       />
+                      {(() => {
+                        const targets = moveTargets(d.id, role);
+                        return (
+                          targets.length > 0 && (
+                            <select
+                              className={cn(selectCls, "h-6 w-28 text-xs")}
+                              value=""
+                              onChange={(e) => e.target.value && onMoveFile(f.id, d.id, role, e.target.value)}
+                              aria-label={`${f.name} dosyasını taşı`}
+                              title={role === "front" ? "Bu ön dosyayı başka bir tasarıma arka/kol olarak birleştir" : "Bu dosyayı başka bir tasarıma / role taşı"}
+                            >
+                              <option value="">{role === "front" ? "Birleştir…" : "Taşı…"}</option>
+                              {targets.map((t) => (
+                                <option key={t.value} value={t.value}>
+                                  {t.label}
+                                </option>
+                              ))}
+                            </select>
+                          )
+                        );
+                      })()}
+                      {role !== "front" && (
+                        <Button type="button" variant="outline" size="xs" onClick={() => onDetachFile(d.id, role, f.id)} title="Bu dosyayı kendi tasarımına ayır">
+                          <Scissors /> Ayrı tasarım
+                        </Button>
+                      )}
                       {role !== "front" && (
                         <Button
                           type="button"
@@ -1388,6 +1582,16 @@ function RunView({
                     </Link>
                   ))}
                 </div>
+                {(() => {
+                  const okIds = list.filter((g) => skuStatus(g).tone === "ok" && g.skuId).map((g) => g.skuId!);
+                  return (
+                    okIds.length > 0 && (
+                      <Link href={mockupHref(sid, okIds)} className={buttonVariants({ variant: "default", size: "sm" })} data-testid="to-mockup">
+                        <Layers /> Bu SKU&apos;lar için mockup üret ({okIds.length})
+                      </Link>
+                    )
+                  );
+                })()}
               </div>
             ))
           )}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SkuEditor } from "@/components/skus/sku-editor";
 import { requireSession } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive";
 import { getSkuDetail } from "@/lib/repositories/skus";
 
@@ -11,7 +12,15 @@ export const instant = false;
 export default async function SkuPage({ params }: { params: Promise<{ id: string; skuId: string }> }) {
   await requireSession();
   const { id, skuId } = await params;
-  const [detail, drive] = await Promise.all([getSkuDetail(skuId), getConnectionInfo()]);
+  const [detail, drive, sections] = await Promise.all([
+    getSkuDetail(skuId),
+    getConnectionInfo(),
+    prisma.section.findMany({
+      where: { isActive: true, id: { not: id } },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, code: true },
+    }),
+  ]);
   if (!detail || detail.sectionId !== id) notFound();
   const { sku } = detail;
 
@@ -27,7 +36,14 @@ export default async function SkuPage({ params }: { params: Promise<{ id: string
           {sku.designCount} tasarım
         </p>
       </div>
-      <SkuEditor sku={sku} sectionId={detail.sectionId} sectionName={detail.sectionName} driveConnected={drive !== null} />
+      <SkuEditor
+        sku={sku}
+        sectionId={detail.sectionId}
+        sectionName={detail.sectionName}
+        driveConnected={drive !== null}
+        notes={detail.notes}
+        moveTargets={sections}
+      />
     </div>
   );
 }

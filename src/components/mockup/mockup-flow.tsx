@@ -48,6 +48,8 @@ type Props = {
   profiles: MockupProfile[];
   /** Google Drive bağlantısı var mı (mockup üretimi için gerekli) */
   googleConnected: boolean;
+  /** URL'den (?skus=) gelen, sunucuda dogrulanmis on secili SKU kimlikleri */
+  preselectedSkuIds?: string[];
 };
 
 const MAX_RUN_PAIRS = 10;
@@ -113,9 +115,12 @@ const TONE_MISSING_TEXT: Record<PlanTone, string> = {
   any: "boş mockup yok",
 };
 
-export function MockupFlow({ sections, selectedSectionId, skus: designs, profiles, googleConnected }: Props) {
+export function MockupFlow({ sections, selectedSectionId, skus: designs, profiles, googleConnected, preselectedSkuIds }: Props) {
   const [hideListed, setHideListed] = useState(false);
-  const [designSel, setDesignSel] = useState<{ sectionId: string | null; ids: Set<string> }>({ sectionId: null, ids: new Set() });
+  const [designSel, setDesignSel] = useState<{ sectionId: string | null; ids: Set<string> }>(() => ({
+    sectionId: selectedSectionId,
+    ids: new Set(preselectedSkuIds ?? []),
+  }));
   const [profileIds, setProfileIds] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<Result | null>(null);
   const [pending, startTransition] = useTransition();

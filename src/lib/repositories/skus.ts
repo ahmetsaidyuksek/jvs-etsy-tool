@@ -69,10 +69,10 @@ export async function listSkuCards(sectionId: string, opts: { readyOnly?: boolea
 }
 
 /** Tek SKU (SKU sayfası için); bölümüyle birlikte. */
-export async function getSkuDetail(skuId: string): Promise<{ sku: SkuCardDTO; sectionId: string; sectionName: string } | null> {
+export async function getSkuDetail(skuId: string): Promise<{ sku: SkuCardDTO; sectionId: string; sectionName: string; notes: string | null } | null> {
   const row = await prisma.sku.findUnique({ where: { id: skuId }, include: { ...skuInclude, section: { select: { id: true, name: true } } } });
   if (!row) return null;
-  return { sku: toCard(row), sectionId: row.section.id, sectionName: row.section.name };
+  return { sku: toCard(row), sectionId: row.section.id, sectionName: row.section.name, notes: row.notes };
 }
 
 /** Küçük resim için: SKU'nun ilk tasarımının ön dosyası, yoksa ilk yüklenmiş dosyası. */

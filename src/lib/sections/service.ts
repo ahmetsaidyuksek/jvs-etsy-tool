@@ -291,3 +291,22 @@ export async function ensureSkuFolder(skuId: string): Promise<{ driveFolderId: s
     throw err;
   }
 }
+
+/**
+ * Bir bolumde yeni bir SKU numarasi ayirir (satir olusturmaz): nextSkuNumber atomik artar, numara asla yeniden kullanilmaz.
+ * Var olan bir SKU'yu baska bolume tasirken yeni kodu bu belirler.
+ */
+export async function reserveSkuNumber(sectionId: string): Promise<{ number: number; code: string; sectionCode: string }> {
+  try {
+    const updated = await prisma.section.update({
+      where: { id: sectionId },
+      data: { nextSkuNumber: { increment: 1 } },
+      select: { code: true, nextSkuNumber: true },
+    });
+    const number = updated.nextSkuNumber - 1;
+    return { number, code: formatSkuCode(updated.code, number), sectionCode: updated.code };
+  } catch (err) {
+    if ((err as { code?: unknown } | null)?.code === "P2025") throw new SectionError("Bölüm bulunamadı.");
+    throw err;
+  }
+}

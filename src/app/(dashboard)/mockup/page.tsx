@@ -1,5 +1,6 @@
 import { SyncButton } from "@/components/sync/sync-button";
 import { listCells } from "@/lib/profiles/matrix";
+import { filterKnownIds, parseSkuIdsParam } from "@/lib/mockup/preselect";
 import { Suspense } from "react";
 import { MockupFlow, type MockupSection, type MockupProfile } from "@/components/mockup/mockup-flow";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -61,8 +62,16 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
       };
     });
 
+  // On secim (?skus=a,b): yalnizca bu bolumdeki hazir SKU'lar kabul edilir; bilinmeyen kimlikler yok sayilir.
+  const preselectedSkuIds = filterKnownIds(
+    parseSkuIdsParam(sp.skus),
+    skus.map((k) => k.id),
+  );
+
   return (
     <MockupFlow
+      key={`${selected?.id ?? "-"}:${preselectedSkuIds.join(",")}`}
+      preselectedSkuIds={preselectedSkuIds}
       sections={sections}
       selectedSectionId={selected?.id ?? null}
       skus={skus}

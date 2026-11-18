@@ -5,8 +5,11 @@ import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { HASH_RE, type KnownDuplicate } from "@/lib/uploads/checks/duplicates";
 import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
+import { completeReplace, prepareDesignFile, type PreparedDesignFile } from "@/lib/uploads/sku-edit";
 import { UploadError, addDesigns, completeFile, failFile, findDuplicateHashes, prepareUpload, retryFile } from "@/lib/uploads/service";
 import {
+  MAX_FILE_BYTES,
+  UPLOAD_MIME_TYPES,
   addDesignsSchema,
   prepareUploadSchema,
   type AddDesignsInput,
@@ -107,5 +110,51 @@ export async function findDuplicateHashesAction(hashes: string[]): Promise<Uploa
     return { ok: true, data: { matches } };
   } catch (err) {
     return fail(err, "Tekrar kontrolü yapılamadı.");
+  }
+}
+
+const replaceSchema = z.object({
+  designId: idSchema,
+  role: z.enum(["front", "back", "sleeve"]),
+  mode: z.enum(["replace", "add"]),
+  mimeType: z.enum(UPLOAD_MIME_TYPES),
+  size: z.number().int().min(1, "Boş dosya yüklenemez").max(MAX_FILE_BYTES, "Dosya çok büyük (en fazla 100 MB)"),
+  origin: z.string().min(1).max(300),
+});
+
+/** SKU düzenleme: tasarımın bir dosyasını değiştirmek / arka-kol eklemek için Drive yükleme oturumu açar. */
+export async function prepareDesignFileAction(input: z.input<typeof replaceSchema>): Promise<UploadActionResult<PreparedDesignFile>> {
+  await requireSession();
+  const parsed = replaceSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  const o = await verifiedOrigin(parsed.data.origin);
+  if (!o.ok) return o;
+  try {
+    const data = await prepareDesignFile({ ...parsed.data, origin: o.origin });
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Yükleme hazırlanamadı.");
+  }
+}
+
+/** Değiştirme yüklemesini tamamlar: kayıt güncellenir, eski Drive dosyası çöpe taşınır. */
+export async function completeReplaceAction(input: {
+  skuFileId: string;
+  driveFileId: string;
+  contentHash?: string | null;
+  originalName?: string | null;
+}): Promise<UploadActionResult<{ warning: string | null }>> {
+  await requireSession();
+  const parsed = z
+    .object({ skuFileId: idSchema, driveFileId: driveIdSchema, contentHash: z.string().regex(HASH_RE).nullish(), originalName: z.string().max(255).nullish() })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  try {
+    const r = await completeReplace(parsed.data);
+    revalidatePath("/bolumler", "layout");
+    revalidatePath("/mockup");
+    return { ok: true, data: { warning: r.warnings.length ? r.warnings.join(" · ") : null } };
+  } catch (err) {
+    return fail(err, "Dosya değiştirilemedi.");
   }
 }

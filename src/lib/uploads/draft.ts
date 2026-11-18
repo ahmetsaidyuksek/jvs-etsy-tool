@@ -1,7 +1,7 @@
 // Yükleme taslağı (SKU -> tasarımlar -> dosyalar) için saf durum işlemleri. İstemci bileşeni `F` olarak File tutar;
 // burada dosya baytlarına dokunulmaz, böylece mantık Node'da test edilebilir.
 import type { InkTone } from "@/lib/profiles/types";
-import { parseFileName } from "./grouping";
+import { chunk, groupByFolder, naturalCompare, parseFileName } from "./grouping";
 
 export type DraftFile<F> = { id: string; handle: F; name: string };
 export type DraftDesign<F> = {
@@ -28,6 +28,8 @@ export type AddOpts = {
   newId: IdGen;
   /** Verilirse her ön dosya bu SKU'ya yeni tasarım olarak eklenir (yoksa her ön dosya kendi SKU'su olur) */
   intoSkuId?: string;
+  /** Verilirse eslestirme anahtari bu kapsamla oneklenir (klasor birakma: farkli klasordeki ayni ad ayni tasarim olmaz) */
+  keyScope?: (file: DraftFile<unknown>) => string;
 };
 
 function newDesign<F>(file: DraftFile<F>, key: string, opts: AddOpts): DraftDesign<F> {
@@ -41,7 +43,11 @@ function newDesign<F>(file: DraftFile<F>, key: string, opts: AddOpts): DraftDesi
 export function addFiles<F>(state: DraftState<F>, files: DraftFile<F>[], opts: AddOpts): DraftState<F> {
   const skus = state.skus.map((s) => ({ ...s, designs: s.designs.map((d) => ({ ...d })) }));
   const orphans = [...state.orphans];
-  const parsed = files.map((f) => ({ f, p: parseFileName(f.name) }));
+  const parsed = files.map((f) => {
+    const p = parseFileName(f.name);
+    const scope = opts.keyScope?.(f as DraftFile<unknown>);
+    return { f, p: scope ? { ...p, key: `${scope}\u0000${p.key}` } : p };
+  });
 
   for (const { f, p } of parsed) {
     if (p.role !== null && p.role !== "front") continue;
@@ -193,4 +199,118 @@ export function countDesigns<F>(state: DraftState<F>): number {
 
 export function countFiles<F>(state: DraftState<F>): number {
   return state.skus.reduce((n, s) => n + s.designs.reduce((m, d) => m + 1 + (d.back ? 1 : 0) + (d.sleeve ? 1 : 0), 0), 0);
+}
+
+// --- Klasor bazli yeniden gruplama ve duzenleme -------------------------------------------
+
+/**
+ * Klasor bilgisi olan (folderOf != null) tasarimlari SKU'lardan cikarip yeniden gruplar. perFolder: her klasor ayri SKU;
+ * degilse hepsi tek SKU. Her grup `maxPerSku` tasarimlik SKU'lara bolunur (tasma uyarisi `notices` icinde).
+ * Klasoru olmayan tasarimlar oldugu SKU'da kalir. Grup ici sira: on dosya adina gore dogal sira.
+ */
+export function regroupByFolder<F>(
+  state: DraftState<F>,
+  folderOf: (d: DraftDesign<F>) => string | null,
+  o: { perFolder: boolean; maxPerSku: number; newId: IdGen },
+): { state: DraftState<F>; notices: string[] } {
+  const pulled: DraftDesign<F>[] = [];
+  let template: DraftSku<F> | null = null;
+  const kept: DraftSku<F>[] = [];
+  for (const s of state.skus) {
+    const stay = s.designs.filter((d) => folderOf(d) === null);
+    const out = s.designs.filter((d) => folderOf(d) !== null);
+    if (out.length > 0 && !template) template = s;
+    pulled.push(...out);
+    if (stay.length > 0) kept.push({ ...s, designs: stay });
+  }
+  if (pulled.length === 0 || !template) return { state, notices: [] };
+  const sorted = [...pulled].sort((a, b) => naturalCompare(a.front.name, b.front.name));
+  const notices: string[] = [];
+  const created: DraftSku<F>[] = [];
+  for (const g of groupByFolder(sorted, (d) => folderOf(d) ?? "", o.perFolder)) {
+    const parts = chunk(g.items, o.maxPerSku);
+    if (parts.length > 1) {
+      const label = g.folder ? `"${g.folder.split("/").pop()}" klasörü` : "Klasör";
+      notices.push(`${label} ${g.items.length} tasarım içeriyor; SKU başına en fazla ${o.maxPerSku} olabildiği için ${parts.length} SKU'ya bölündü.`);
+    }
+    for (const designs of parts) {
+      created.push({ id: o.newId("s"), sectionId: template.sectionId, sectionTouched: template.sectionTouched, designs });
+    }
+  }
+  return { state: { ...state, skus: [...kept, ...created] }, notices };
+}
+
+function locateFile<F>(state: DraftState<F>, fileId: string) {
+  for (const s of state.skus) {
+    for (const d of s.designs) {
+      if (d.front.id === fileId) return { design: d, role: "front" as const, file: d.front };
+      if (d.back?.id === fileId) return { design: d, role: "back" as const, file: d.back };
+      if (d.sleeve?.id === fileId) return { design: d, role: "sleeve" as const, file: d.sleeve };
+    }
+  }
+  return null;
+}
+
+/**
+ * Dosyayı başka bir tasarımın boş arka/kol yuvasına taşır. Ön dosya yalnızca tasarımda başka dosya yoksa taşınabilir
+ * (tasarım birleştirme: kaynak tasarım kalkar). Hedef yuva boş değilse durum değişmez.
+ */
+export function moveFile<F>(state: DraftState<F>, fileId: string, targetDesignId: string, targetRole: "back" | "sleeve"): DraftState<F> {
+  const src = locateFile(state, fileId);
+  const target = findDesign(state, targetDesignId);
+  if (!src || !target || src.design.id === targetDesignId || target.design[targetRole] !== null) return state;
+  if (src.role === "front" && (src.design.back || src.design.sleeve)) return state;
+  const moved: DraftFile<F> = { id: src.file.id, handle: src.file.handle, name: src.file.name };
+  let next = state;
+  if (src.role === "front") next = removeDesign(next, src.design.id);
+  else next = setDesignFile(next, src.design.id, src.role, null);
+  return setDesignFile(next, targetDesignId, targetRole, moved);
+}
+
+/** Aynı tasarımda arka <-> kol rolünü değiştirir (hedef yuva boşsa). */
+export function changeFileRole<F>(state: DraftState<F>, designId: string, from: "back" | "sleeve", to: "back" | "sleeve"): DraftState<F> {
+  const found = findDesign(state, designId);
+  if (!found || from === to || !found.design[from] || found.design[to]) return state;
+  const file = found.design[from]!;
+  return setDesignFile(setDesignFile(state, designId, from, null), designId, to, file);
+}
+
+/** Tasarımın arka/kol dosyasını ayırıp aynı SKU'da kendi (ön dosyalı) tasarımı yapar (kaynağın hemen sonrasına). */
+export function detachFile<F>(state: DraftState<F>, designId: string, role: "back" | "sleeve", newDesignId: string): DraftState<F> {
+  const found = findDesign(state, designId);
+  const file = found?.design[role];
+  if (!found || !file) return state;
+  const src = found.design;
+  const design: DraftDesign<F> = {
+    id: newDesignId,
+    key: parseFileName(file.name).key,
+    inkTone: src.inkTone,
+    toneTouched: false,
+    front: file,
+    back: null,
+    sleeve: null,
+  };
+  return {
+    ...state,
+    skus: state.skus.map((s) => {
+      if (s.id !== found.sku.id) return s;
+      const designs = s.designs.flatMap((d) => (d.id === designId ? [{ ...d, [role]: null }, design] : [d]));
+      return { ...s, designs };
+    }),
+  };
+}
+
+/** Tasarımı başka bir SKU'nun sonuna taşır (hedef doluysa durum değişmez); kaynak SKU boşalırsa kalkar. */
+export function moveDesignToSku<F>(state: DraftState<F>, designId: string, targetSkuId: string, maxPerSku: number): DraftState<F> {
+  const found = findDesign(state, designId);
+  const target = state.skus.find((s) => s.id === targetSkuId);
+  if (!found || !target || found.sku.id === targetSkuId || target.designs.length >= maxPerSku) return state;
+  const skus = state.skus
+    .map((s) => {
+      if (s.id === found.sku.id) return { ...s, designs: s.designs.filter((d) => d.id !== designId) };
+      if (s.id === targetSkuId) return { ...s, designs: [...s.designs, found.design] };
+      return s;
+    })
+    .filter((s) => s.designs.length > 0);
+  return { ...state, skus };
 }

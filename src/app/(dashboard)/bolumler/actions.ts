@@ -15,9 +15,10 @@ import {
   type SyncSectionsResult,
 } from "@/lib/sections/service";
 import { sectionCodeSchema, sectionNameSchema } from "@/lib/sections/types";
-import { deleteDesign, reorderDesigns, setDesignTone, syncDriveFileNames } from "@/lib/uploads/designs";
+import { deleteDesign, reorderDesigns, setDesignTone } from "@/lib/uploads/designs";
 import { importDesignFiles } from "@/lib/uploads/import";
 import { UploadError, deleteSku } from "@/lib/uploads/service";
+import { moveSku, previewMoveSku, removeDesignFile, syncSkuDrive, updateSkuNotes, type MovePreview } from "@/lib/uploads/sku-edit";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; warning?: string | null } | { ok: false; error: string };
 
@@ -125,13 +126,13 @@ export async function setDesignToneAction(designId: string, inkTone: string): Pr
   }
 }
 
-/** Drive'daki dosya adlarını uygulamadaki adlarla eşitler. */
+/** Drive'daki SKU klasörünü (konum + ad) ve dosya adlarını uygulamadaki durumla eşitler. */
 export async function syncDriveNamesAction(skuId: string): Promise<ActionResult> {
   await requireSession();
   const parsed = idSchema.safeParse(skuId);
   if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
   try {
-    const { warnings } = await syncDriveFileNames(parsed.data);
+    const { warnings } = await syncSkuDrive(parsed.data);
     return { ok: true, warning: warnings.length ? warnings.join(" · ") : null };
   } catch (err) {
     return fail(err, "Drive adları güncellenemedi.");
@@ -205,5 +206,61 @@ export async function importDesignFilesAction(input: z.input<typeof importDesign
     return { ok: true, data: { added: r.added }, warning: r.warnings.length ? r.warnings.join(" · ") : null };
   } catch (err) {
     return fail(err, "Tasarımlar eklenemedi.");
+  }
+}
+
+export async function updateSkuNotesAction(skuId: string, notes: string): Promise<ActionResult> {
+  await requireSession();
+  const parsed = z.object({ skuId: idSchema, notes: z.string().max(2000, "Not en fazla 2000 karakter olabilir.") }).safeParse({ skuId, notes });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  try {
+    await updateSkuNotes(parsed.data.skuId, parsed.data.notes);
+    revalidateSku();
+    return { ok: true };
+  } catch (err) {
+    return fail(err, "Not kaydedilemedi.");
+  }
+}
+
+/** Arka/kol dosyasını kaldırır (Drive dosyası çöpe taşınır). */
+export async function removeDesignFileAction(skuFileId: string): Promise<ActionResult> {
+  await requireSession();
+  const parsed = idSchema.safeParse(skuFileId);
+  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  try {
+    await removeDesignFile(parsed.data);
+    revalidateSku();
+    return { ok: true };
+  } catch (err) {
+    return fail(err, "Dosya kaldırılamadı.");
+  }
+}
+
+const moveSchema = z.object({ skuId: idSchema, targetSectionId: idSchema });
+
+/** SKU'yu başka bölüme taşımanın önizlemesi (yeni kod tahmini, dosya adları, ilanlar). Hiçbir şey değişmez. */
+export async function previewMoveSkuAction(skuId: string, targetSectionId: string): Promise<ActionResult<MovePreview>> {
+  await requireSession();
+  const parsed = moveSchema.safeParse({ skuId, targetSectionId });
+  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  try {
+    return { ok: true, data: await previewMoveSku(parsed.data.skuId, parsed.data.targetSectionId) };
+  } catch (err) {
+    return fail(err, "Önizleme hazırlanamadı.");
+  }
+}
+
+/** SKU'yu başka bölüme taşır (yeni numara, Drive klasörü/dosya adları, uygulama ilanları). */
+export async function moveSkuAction(skuId: string, targetSectionId: string): Promise<ActionResult<{ sectionId: string; newCode: string; skuId: string }>> {
+  await requireSession();
+  const parsed = moveSchema.safeParse({ skuId, targetSectionId });
+  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  try {
+    const r = await moveSku(parsed.data.skuId, parsed.data.targetSectionId);
+    revalidateSku();
+    revalidatePath("/listings", "layout");
+    return { ok: true, data: { sectionId: r.sectionId, newCode: r.newCode, skuId: parsed.data.skuId }, warning: r.warnings.length ? r.warnings.join(" · ") : null };
+  } catch (err) {
+    return fail(err, "SKU taşınamadı.");
   }
 }
