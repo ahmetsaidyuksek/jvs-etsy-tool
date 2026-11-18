@@ -369,7 +369,14 @@ Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 2. Yalnızca işaretlenen maddeler uygulanır.
 3. Uygulamadan önce plan yeniden hesaplanıp doğrulanır.
 
-Hiçbir senkron kalıcı silme yapmaz; en fazla Drive'da çöpe taşır.
+Hiçbir senkron Drive'da dosya silmez. Drive'da artık olmayan ya da çöpte olan dosyaların kayıtları ise planda "Veritabanından silinecek" (`delete`) olarak, baştan seçili gelir ve uygulanınca veritabanından silinir:
+
+- Arka/kol dosyası: yalnızca o dosya kaydı.
+- Ön dosya: tasarımın tamamı; kalan tasarımlar 1..N yeniden numaralanır ve Drive dosyaları yeniden adlandırılır. Son tasarımsa SKU da silinir (ilanı varsa SKU kalır, taslak olur).
+- Boş mockup ve sabit medya: satır silinir.
+- Üretilen mockup: satır ve uygulama ilanlarındaki aynı görsel silinir; Etsy'ye gönderilmiş ilan "değişti" olur. İçe aktarılan ilanlara dokunulmaz.
+
+Klasörü silinen bölüm/SKU kayıtları silinmez; klasör yeniden oluşturulur.
 
 Senkron türleri:
 

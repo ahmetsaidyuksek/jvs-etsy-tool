@@ -145,13 +145,13 @@ Son olarak Etsy panelinde taslakları kontrol et ve **yayına al**. Uygulama ila
 | Etsy'de kargo profili veya iade politikası değişti | **Etsy kargo / iade / hazırlık** senkronu |
 | Genel temizlik | **Ayarlar → Hepsini senkron et** |
 
-Her senkron önce plan gösterir. Emin olmadığın maddeleri işaretleme; hiçbir şey kalıcı olarak silinmez.
+Her senkron önce plan gösterir. Emin olmadığın maddelerin işaretini kaldır. Drive'da artık olmayan dosyaların kayıtları "Veritabanından silinecek" olarak işaretli gelir; uygulayınca veritabanından silinir. Drive'da hiçbir şey silinmez.
 
 ---
 
 ## Sık karşılaşılanlar
 
-- **"Drive'da bulunamadı":** dosya elle silinmiş ya da taşınmış olabilir. İlgili senkronu çalıştır ya da dosyayı **Drive'dan ekle** ile yeniden seç.
+- **"Drive'da bulunamadı":** dosya elle silinmiş ya da taşınmış olabilir. İlgili senkronu çalıştır: kayıt silinir. Dosyayı tutmak istiyorsan senkrondan önce **Drive'dan ekle** ile yeniden seç.
 - **"Uyumlu boş mockup bulunamadı":** profilde, SKU'nun mürekkep tonuna uyan renkte boş mockup yok. Örneğin açık mürekkepli tasarım için koyu tişört mockup'ı gerekir.
 - **"Bu profilde yüklenmiş boş mockup yok":** önce profilin Medya bölümünden boş mockup yükle.
 - **İlan profil değişikliğini almıyor:** ilan elle düzenlendiği için profilden kopmuştur. İlan sayfasında **Profile geri bağla**'ya bas.

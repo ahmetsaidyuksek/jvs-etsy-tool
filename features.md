@@ -12,7 +12,8 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Yalnızca uygulamanın oluşturduğu ilanlar** Etsy'ye gönderilebilir.
 - **Yayınlama kapalıdır:** yeni ilanlar Etsy'ye her zaman **taslak** gider. Yayına almayı Etsy panelinden sen yaparsın.
 - Kilitler kodda tek yerde durur: `src/lib/etsy/write-guard.ts` (yazma açık, toplu gönderim açık, yayınlama kapalı) ve `src/lib/etsy/ownership.ts` (sahiplik kilidi).
-- **Senkronlar hiçbir şeyi kalıcı olarak silmez.** Drive'da silinmesi gereken dosyalar çöpe taşınır. Her senkron önce bir önizleme gösterir; yalnızca işaretlediğin maddeler uygulanır.
+- **Senkronlar Drive'da hiçbir dosyayı silmez.** Her senkron önce bir önizleme gösterir; yalnızca işaretlediğin maddeler uygulanır.
+- **Drive'dan elle sildiğin dosyaların kayıtları** senkronda "Veritabanından silinecek" olarak işaretli gelir ve uygulayınca veritabanından silinir. Ön dosyası silinen tasarım tümüyle silinir ve kalan tasarımlar yeniden numaralanır. Son tasarımı giden SKU, ilanı yoksa SKU olarak da silinir.
 
 ---
 
@@ -143,6 +144,14 @@ Her senkron önce bir plan gösterir: oluşturulacak, güncellenecek, yeniden ad
 Uygulama yalnızca `drive.file` iznini kullanır, yani Drive'a **elle** koyduğun dosyaları kendiliğinden göremez. Bunlar **Drive'dan ekle** (Google Picker) düğmeleriyle uygulamaya alınır.
 
 ---
+
+## Admin paneli (`/admin`)
+
+- Sitede bağlantısı yoktur; adres çubuğuna `/admin` yazınca açılır, arama motorlarına kapalıdır.
+- Ayrı şifreyle girilir (`ADMIN_PASSWORD`, en az 12 karakter). Oturum 8 saat sürer.
+- Tüm veritabanı tabloları satır sayılarıyla listelenir. Satırlarda arama, sıralama ve sayfalama yapılır; bir satır düzenlenebilir ya da onayla silinebilir.
+- Token ve secret gibi gizli alanlar maskeli gelir; görmek için ayrıca "göster"e tıklamak gerekir.
+- Canlı sitede yapılan değişiklikler doğrudan gerçek veritabanına (Turso) yazılır.
 
 ## Bilinen eksikler
 
