@@ -1,27 +1,39 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { Trash2 } from "lucide-react";
+import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Move3d, Square, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { MockupLivePreview } from "@/components/profiles/mockup-live-preview";
 import {
   MAX_PRINT_AREAS,
   PRINT_ALIGNS,
   PRINT_ALIGN_LABELS,
   PRINT_ROLES,
   PRINT_ROLE_LABELS,
+  areaRotation,
+  areaShading,
+  areaWarp,
   isValidRect,
+  moveQuad,
   moveRect,
   newBoxId,
+  normalizeAngle,
   normalizeRect,
-  placeDesign,
-  resizeRect,
+  quadBounds,
+  rectToQuad,
+  resetToRect,
+  resizeRotatedRect,
+  rotationFromPointer,
+  setQuadCorner,
+  snapAngle,
   type Handle,
   type Point,
   type PrintArea,
   type PrintRole,
+  type Quad,
   type Rect,
 } from "@/lib/mockups/geometry";
-import { cn } from "@/lib/utils";
 
 const ROLE_COLOR: Record<PrintRole, string> = {
   front: "#2563eb",
@@ -36,17 +48,23 @@ const HANDLES: { h: Handle; style: React.CSSProperties; cursor: string }[] = [
   { h: "se", style: { left: "100%", top: "100%" }, cursor: "nwse-resize" },
 ];
 
-/** Ornek tasarim oranlari (genislik / yukseklik); canli onizlemede kutulara yerlestirilir. */
-const SAMPLE_ASPECTS = [
-  { key: "square", label: "1:1", ratio: 1 },
-  { key: "portrait", label: "4:5", ratio: 0.8 },
-  { key: "landscape", label: "3:2", ratio: 1.5 },
-] as const;
-
 type Drag =
   | { mode: "draw"; start: Point }
   | { mode: "move"; id: string; start: Point; orig: Rect }
-  | { mode: "resize"; id: string; handle: Handle; orig: Rect };
+  | { mode: "resize"; id: string; handle: Handle; orig: PrintArea }
+  | { mode: "rotate"; id: string }
+  | { mode: "qcorner"; id: string; index: number }
+  | { mode: "qmove"; id: string; start: Point; orig: Quad };
+
+const HANDLE_LABELS: Record<Handle, string> = { nw: "sol üst", ne: "sağ üst", sw: "sol alt", se: "sağ alt" };
+const QUAD_LABELS = ["sol üst", "sağ üst", "sağ alt", "sol alt"];
+
+/** Kismi guncelleme; degeri undefined olan anahtarlar kutudan silinir (ör. rotation: 0 yazilmaz). */
+function mergeArea(a: PrintArea, p: Partial<Record<keyof PrintArea, unknown>>): PrintArea {
+  const n: Record<string, unknown> = { ...a, ...p };
+  for (const k of Object.keys(p)) if (p[k as keyof PrintArea] === undefined) delete n[k];
+  return n as PrintArea;
+}
 
 /**
  * Baski alani kutusu editoru. Bagimliliksiz: pointer olaylari + mutlak konumlu div'ler.
@@ -71,7 +89,6 @@ export function MockupBoxEditor({
   const [draft, setDraft] = useState<Rect | null>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [imgError, setImgError] = useState(false);
-  const [sampleKey, setSampleKey] = useState<(typeof SAMPLE_ASPECTS)[number]["key"]>("portrait");
 
   const aspect = natural ? natural.w / natural.h : fallbackAspect > 0 ? fallbackAspect : 0.75;
   const selected = areas.find((a) => a.id === selectedId) ?? null;
@@ -81,8 +98,13 @@ export function MockupBoxEditor({
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   }
 
-  function patch(id: string, p: Partial<PrintArea>) {
-    onChange(areas.map((a) => (a.id === id ? { ...a, ...p } : a)));
+  function patch(id: string, p: Partial<Record<keyof PrintArea, unknown>>) {
+    onChange(areas.map((a) => (a.id === id ? mergeArea(a, p) : a)));
+  }
+
+  /** Quad'i uygular ve x/y/w/h'i sinir kutusuyla senkron tutar. */
+  function quadPatch(quad: Quad): Partial<PrintArea> {
+    return { quad, ...quadBounds(quad) };
   }
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
@@ -96,13 +118,17 @@ export function MockupBoxEditor({
       const box = areas.find((a) => a.id === id);
       if (!box) return;
       setSelectedId(id);
-      dragRef.current = { mode: "resize", id, handle: handleEl.dataset.handle as Handle, orig: box };
+      const hv = handleEl.dataset.handle!;
+      if (hv === "rotate" && !box.quad) dragRef.current = { mode: "rotate", id };
+      else if (/^q[0-3]$/.test(hv) && box.quad) dragRef.current = { mode: "qcorner", id, index: Number(hv[1]) };
+      else if (hv === "nw" || hv === "ne" || hv === "sw" || hv === "se") dragRef.current = { mode: "resize", id, handle: hv, orig: box };
+      else return;
     } else if (boxEl) {
       const id = boxEl.dataset.box!;
       const box = areas.find((a) => a.id === id);
       if (!box) return;
       setSelectedId(id);
-      dragRef.current = { mode: "move", id, start: p, orig: box };
+      dragRef.current = box.quad ? { mode: "qmove", id, start: p, orig: box.quad } : { mode: "move", id, start: p, orig: box };
     } else {
       setSelectedId(null);
       dragRef.current = { mode: "draw", start: p };
@@ -119,11 +145,25 @@ export function MockupBoxEditor({
     const p = toRel(e);
     if (d.mode === "draw") setDraft(normalizeRect(d.start, p));
     else if (d.mode === "move") {
-      const r = moveRect(d.orig, p.x - d.start.x, p.y - d.start.y);
-      onChange(areas.map((a) => (a.id === d.id ? { ...a, ...r } : a)));
+      patch(d.id, moveRect(d.orig, p.x - d.start.x, p.y - d.start.y));
+    } else if (d.mode === "resize") {
+      // Donmus kutuda imlec yerel (donmemis) cerceveye cevrilir; karsi kose dunyada sabit kalir.
+      patch(d.id, resizeRotatedRect(d.orig, d.handle, p, aspect, 1));
+    } else if (d.mode === "rotate") {
+      const box = areas.find((a) => a.id === d.id);
+      const r = surfaceRef.current!.getBoundingClientRect();
+      if (!box) return;
+      const center = { x: (box.x + box.w / 2) * r.width, y: (box.y + box.h / 2) * r.height };
+      let deg = rotationFromPointer(center, { x: e.clientX - r.left, y: e.clientY - r.top });
+      deg = e.shiftKey ? snapAngle(deg, 15) : Math.round(deg * 10) / 10; // 0,1 derece yeterli
+      patch(d.id, { rotation: deg === 0 ? undefined : deg });
+    } else if (d.mode === "qmove") {
+      patch(d.id, quadPatch(moveQuad(d.orig, p.x - d.start.x, p.y - d.start.y)));
     } else {
-      const r = resizeRect(d.orig, d.handle, p);
-      onChange(areas.map((a) => (a.id === d.id ? { ...a, ...r } : a)));
+      const box = areas.find((a) => a.id === d.id);
+      if (!box?.quad) return;
+      const next = setQuadCorner(box.quad, d.index, p);
+      if (next !== box.quad) patch(d.id, quadPatch(next)); // gecersiz (konveks olmayan) hareket uygulanmaz
     }
   }
 
@@ -156,13 +196,22 @@ export function MockupBoxEditor({
     const m = d[e.key];
     if (m) {
       e.preventDefault();
-      patch(selected.id, moveRect(selected, m[0], m[1]));
+      patch(selected.id, selected.quad ? quadPatch(moveQuad(selected.quad, m[0], m[1])) : moveRect(selected, m[0], m[1]));
     }
   }
 
   function remove(id: string) {
     onChange(areas.filter((a) => a.id !== id));
     setSelectedId(null);
+  }
+
+  function toQuadMode(a: PrintArea) {
+    // Yalnizca oran onemli (donme piksel uzayinda): genislik = aspect, yukseklik = 1.
+    patch(a.id, { rotation: undefined, ...quadPatch(rectToQuad(a, aspect, 1)) });
+  }
+
+  function backToRect(a: PrintArea) {
+    onChange(areas.map((x) => (x.id === a.id ? resetToRect(x) : x)));
   }
 
   return (
@@ -207,6 +256,48 @@ export function MockupBoxEditor({
             {areas.map((a) => {
               const active = a.id === selectedId;
               const color = ROLE_COLOR[a.role];
+              const z = active ? 10 : 1;
+              if (a.quad) {
+                const q = a.quad;
+                return (
+                  <Fragment key={a.id}>
+                    <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" style={{ zIndex: z }} aria-hidden="true">
+                      <polygon
+                        data-box={a.id}
+                        data-testid="print-box"
+                        data-role={a.role}
+                        points={q.map((pt) => `${pt.x * 100},${pt.y * 100}`).join(" ")}
+                        fill={color}
+                        fillOpacity={active ? 0.2 : 0.12}
+                        stroke={color}
+                        strokeWidth={2}
+                        strokeDasharray={active ? undefined : "5 4"}
+                        vectorEffect="non-scaling-stroke"
+                        style={{ pointerEvents: "all", cursor: "move" }}
+                      />
+                    </svg>
+                    <span
+                      className="pointer-events-none absolute rounded-br px-1 text-[10px] font-semibold text-white"
+                      style={{ left: `${q[0].x * 100}%`, top: `${q[0].y * 100}%`, background: color, zIndex: z }}
+                    >
+                      {PRINT_ROLE_LABELS[a.role]}
+                    </span>
+                    {active &&
+                      q.map((pt, i) => (
+                        <span
+                          key={i}
+                          data-box={a.id}
+                          data-handle={`q${i}`}
+                          role="button"
+                          aria-label={`Köşe: ${QUAD_LABELS[i]}`}
+                          className="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow sm:size-3.5"
+                          style={{ left: `${pt.x * 100}%`, top: `${pt.y * 100}%`, background: color, cursor: "crosshair", touchAction: "none", zIndex: 11 }}
+                        />
+                      ))}
+                  </Fragment>
+                );
+              }
+              const rot = areaRotation(a);
               return (
                 <div
                   key={a.id}
@@ -215,6 +306,8 @@ export function MockupBoxEditor({
                   data-role={a.role}
                   className="absolute"
                   style={{
+                    transform: rot ? `rotate(${rot}deg)` : undefined,
+                    transformOrigin: "50% 50%",
                     left: `${a.x * 100}%`,
                     top: `${a.y * 100}%`,
                     width: `${a.w * 100}%`,
@@ -229,11 +322,25 @@ export function MockupBoxEditor({
                   <span className="pointer-events-none absolute left-0 top-0 rounded-br px-1 text-[10px] font-semibold text-white" style={{ background: color }}>
                     {PRINT_ROLE_LABELS[a.role]}
                   </span>
+                  {active && (
+                    <>
+                      <span className="pointer-events-none absolute left-1/2 w-0.5 -translate-x-1/2" style={{ top: -22, height: 22, background: color }} />
+                      <span
+                        data-handle="rotate"
+                        role="button"
+                        aria-label="Döndür (Shift: 15 derece adım)"
+                        className="absolute left-1/2 size-4 -translate-x-1/2 rounded-full border-2 border-white shadow"
+                        style={{ top: -30, background: color, cursor: "grab", touchAction: "none" }}
+                      />
+                    </>
+                  )}
                   {active &&
                     HANDLES.map((hd) => (
                       <span
                         key={hd.h}
                         data-handle={hd.h}
+                        role="button"
+                        aria-label={`Boyutlandır: ${HANDLE_LABELS[hd.h]}`}
                         className="absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow sm:size-3"
                         style={{ ...hd.style, background: color, cursor: hd.cursor, touchAction: "none" }}
                       />
@@ -293,6 +400,48 @@ export function MockupBoxEditor({
                     Üst-orta: tasarım göğüs alanının üstüne yaslanır. Orta: kutunun tam ortasına yerleşir.
                   </p>
                 </div>
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium">Şekil</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {selected.quad ? (
+                      <Button type="button" size="sm" variant="outline" onClick={() => backToRect(selected)} data-testid="quad-off">
+                        <Square /> Düz dikdörtgene dön
+                      </Button>
+                    ) : (
+                      <>
+                        <Button type="button" size="sm" variant="outline" onClick={() => toQuadMode(selected)} data-testid="quad-on">
+                          <Move3d /> 4 köşe
+                        </Button>
+                        <label className="flex items-center gap-1.5 text-xs" htmlFor="box-angle">
+                          Açı
+                          <Input
+                            id="box-angle"
+                            type="number"
+                            min={-180}
+                            max={180}
+                            step={1}
+                            className="h-7 w-20"
+                            value={Math.round(areaRotation(selected))}
+                            onChange={(e) => {
+                              const v = Number(e.target.value);
+                              if (e.target.value === "" || !Number.isFinite(v)) return;
+                              const n = normalizeAngle(v);
+                              patch(selected.id, { rotation: n === 0 ? undefined : n });
+                            }}
+                          />
+                          °
+                        </label>
+                      </>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {selected.quad
+                      ? "Köşeleri sürükleyerek perspektif verin; gövdeyi sürükleyerek taşıyın."
+                      : "Üstteki yuvarlak tutamaçla döndürün (Shift: 15° adım). Perspektif için “4 köşe”."}
+                  </p>
+                </div>
+                <RangeField id="box-shading" label="Gölge şiddeti" value={areaShading(selected)} onChange={(v) => patch(selected.id, { shading: v })} />
+                <RangeField id="box-warp" label="Kıvrım şiddeti" value={areaWarp(selected)} onChange={(v) => patch(selected.id, { warp: v })} />
                 <Button type="button" size="sm" variant="outline" className="text-destructive" onClick={() => remove(selected.id)} data-testid="delete-box">
                   <Trash2 /> Kutuyu sil
                 </Button>
@@ -308,120 +457,34 @@ export function MockupBoxEditor({
             </p>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium">Canlı önizleme</p>
-              <div className="flex items-center gap-1" role="group" aria-label="Örnek tasarım oranı">
-                <span className="mr-1 text-xs text-muted-foreground">Örnek oran</span>
-                {SAMPLE_ASPECTS.map((s) => (
-                  <Button key={s.key} type="button" size="xs" variant={sampleKey === s.key ? "default" : "outline"} onClick={() => setSampleKey(s.key)}>
-                    {s.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-            <PlacementPreview
-              imageUrl={imageUrl}
-              aspect={aspect}
-              areas={areas}
-              sampleRatio={SAMPLE_ASPECTS.find((s) => s.key === sampleKey)!.ratio}
-              onNatural={(w, h) => setNatural((n) => n ?? { w, h })}
-            />
-            <p className="text-xs text-muted-foreground">
-              Tasarım dosyası kutuya &quot;sığdır&quot; (contain) ile yerleşir; burada örnek bir yer tutucu gösterilir.
-            </p>
-          </div>
+          <MockupLivePreview imageUrl={imageUrl} aspect={aspect} areas={areas} onNatural={(w, h) => setNatural((n) => n ?? { w, h })} />
         </div>
       </div>
     </div>
   );
 }
 
-/** Mockup gorselini ve her kutuya yerlestirilmis ornek tasarimi (damali yer tutucu + rol etiketi) canvas'a cizer. */
-function PlacementPreview({
-  imageUrl,
-  aspect,
-  areas,
-  sampleRatio,
-  onNatural,
-}: {
-  imageUrl: string;
-  aspect: number;
-  areas: PrintArea[];
-  sampleRatio: number;
-  onNatural: (w: number, h: number) => void;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const el = new Image();
-    el.onload = () => {
-      if (cancelled) return;
-      setImg(el);
-      onNatural(el.naturalWidth, el.naturalHeight);
-    };
-    el.onerror = () => {
-      if (!cancelled) setImg(null);
-    };
-    el.src = imageUrl;
-    return () => {
-      cancelled = true;
-    };
-    // onNatural yalnizca ilk olcum icin kullanilir.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imageUrl]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const W = 640;
-    const H = Math.round(W / aspect);
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = "#e5e7eb";
-    ctx.fillRect(0, 0, W, H);
-    if (img) ctx.drawImage(img, 0, 0, W, H);
-    for (const a of areas) {
-      // Ornek tasarim: orani sampleRatio olan damali dikdortgen; kutuya contain + hizalama ile yerlesir.
-      const r = placeDesign(a, W, H, sampleRatio * 1000, 1000, a.align);
-      if (r.w <= 0) continue;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(r.x, r.y, r.w, r.h);
-      ctx.clip();
-      const cell = Math.max(6, Math.round(r.w / 12));
-      for (let yy = 0, row = 0; yy < r.h; yy += cell, row++) {
-        for (let xx = 0, col = 0; xx < r.w; xx += cell, col++) {
-          ctx.fillStyle = (row + col) % 2 === 0 ? "rgba(255,255,255,0.85)" : "rgba(148,163,184,0.85)";
-          ctx.fillRect(r.x + xx, r.y + yy, cell, cell);
-        }
-      }
-      ctx.restore();
-      ctx.strokeStyle = ROLE_COLOR[a.role];
-      ctx.lineWidth = 2;
-      ctx.strokeRect(r.x, r.y, r.w, r.h);
-      ctx.font = `600 ${Math.max(11, Math.min(22, Math.round(r.w / 5)))}px system-ui, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      const label = PRINT_ROLE_LABELS[a.role];
-      const tw = ctx.measureText(label).width;
-      ctx.fillStyle = "rgba(15,23,42,0.75)";
-      ctx.fillRect(r.x + r.w / 2 - tw / 2 - 6, r.y + r.h / 2 - 11, tw + 12, 22);
-      ctx.fillStyle = "#fff";
-      ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2);
-    }
-  }, [img, areas, aspect, sampleRatio]);
-
+/** 0..1 degeri %0-100 kaydirici olarak gosterir (adim %5). */
+function RangeField({ id, label, value, onChange }: { id: string; label: string; value: number; onChange: (v: number) => void }) {
+  const pct = Math.round(value * 100);
   return (
-    <canvas
-      ref={canvasRef}
-      data-testid="placement-preview"
-      className={cn("mx-auto block h-auto rounded-md border bg-muted")}
-      style={{ width: `min(100%, calc(50vh * ${aspect}))` }}
-    />
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-xs">
+        <label htmlFor={id} className="font-medium">
+          {label}
+        </label>
+        <span className="tabular-nums text-muted-foreground">%{pct}</span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={pct}
+        onChange={(e) => onChange(Math.min(1, Math.max(0, Number(e.target.value) / 100)))}
+        className="h-2 w-full cursor-pointer accent-primary"
+      />
+    </div>
   );
 }

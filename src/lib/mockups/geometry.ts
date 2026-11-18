@@ -361,6 +361,36 @@ export function snapAngle(deg: number, step: number = 15): number {
   return normalizeAngle(Math.round(deg / step) * step);
 }
 
+/**
+ * Donmus dikdortgeni kose tutamacindan boyutlandirir. Imlec, kutunun donmemis yerel cercevesine (merkez etrafinda
+ * -rotation) cevrilir; karsi kose DUNYA uzayinda sabit kalir (kayma yok). Sonuc 0..1 icine kirpilir (kirpma
+ * kosenin biraz kaymasina yol acabilir). `pointer` goreli koordinattir; donme PIKSEL uzayinda yapilir.
+ */
+export function resizeRotatedRect(
+  orig: Rect & { rotation?: number },
+  handle: Handle,
+  pointer: Point,
+  imageW: number,
+  imageH: number,
+  min: number = MIN_BOX_SIZE,
+): Rect {
+  const rot = areaRotation(orig);
+  if (rot === 0 || !(imageW > 0) || !(imageH > 0)) return resizeRect(orig, handle, pointer, min);
+  const left = handle === "nw" || handle === "sw";
+  const top = handle === "nw" || handle === "ne";
+  const oc = { x: (orig.x + orig.w / 2) * imageW, y: (orig.y + orig.h / 2) * imageH };
+  const pl = rotatePoint({ x: pointer.x * imageW, y: pointer.y * imageH }, oc, -rot);
+  const ax = (left ? orig.x + orig.w : orig.x) * imageW; // sabit kose (yerel cerceve)
+  const ay = (top ? orig.y + orig.h : orig.y) * imageH;
+  const minW = min * imageW;
+  const minH = min * imageH;
+  const w = left ? Math.max(minW, ax - pl.x) : Math.max(minW, pl.x - ax);
+  const h = top ? Math.max(minH, ay - pl.y) : Math.max(minH, pl.y - ay);
+  const cLocal = { x: ax + (left ? -w / 2 : w / 2), y: ay + (top ? -h / 2 : h / 2) };
+  const c = rotatePoint(cLocal, oc, rot);
+  return clampRect({ x: (c.x - w / 2) / imageW, y: (c.y - h / 2) / imageH, w: w / imageW, h: h / imageH }, min);
+}
+
 /** Quad'i kaldirir, donmeyi sifirlar; rect = mevcut sinir kutusu olarak kalir. */
 export function resetToRect(area: PrintArea): PrintArea {
   const rest = { ...area };

@@ -23,6 +23,7 @@ import {
   rectToQuad,
   resetToRect,
   resizeRect,
+  resizeRotatedRect,
   rotatePoint,
   rotationFromPointer,
   sanitizePrintAreas,
@@ -331,4 +332,28 @@ test("sanitizePrintAreas: gecerli quad kirpilir, rect = sinir kutusu; kotu quad 
     assert.ok(!("quad" in r));
     assert.equal(r.x, 0.3);
   }
+});
+
+test("resizeRotatedRect: donme 0 iken resizeRect ile ayni", () => {
+  const r = { x: 0.2, y: 0.2, w: 0.3, h: 0.3 };
+  assert.deepEqual(resizeRotatedRect(r, "se", { x: 0.7, y: 0.6 }, 1000, 1000), resizeRect(r, "se", { x: 0.7, y: 0.6 }));
+});
+
+test("resizeRotatedRect: karsi kose dunya uzayinda sabit kalir", () => {
+  const W = 1000;
+  const H = 800;
+  const orig = { x: 0.3, y: 0.3, w: 0.2, h: 0.2, rotation: 30 };
+  const oc = { x: 0.4 * W, y: 0.4 * H };
+  // Sabit kose: nw (se tutamaci suruklenirken)
+  const anchorBefore = rotatePoint({ x: 0.3 * W, y: 0.3 * H }, oc, 30);
+  const rect = resizeRotatedRect(orig, "se", { x: 0.6, y: 0.6 }, W, H);
+  const nc = { x: (rect.x + rect.w / 2) * W, y: (rect.y + rect.h / 2) * H };
+  const anchorAfter = rotatePoint({ x: rect.x * W, y: rect.y * H }, nc, 30);
+  assert.ok(Math.abs(anchorBefore.x - anchorAfter.x) < 1e-6);
+  assert.ok(Math.abs(anchorBefore.y - anchorAfter.y) < 1e-6);
+});
+
+test("resizeRotatedRect: en kucuk boyut korunur", () => {
+  const rect = resizeRotatedRect({ x: 0.3, y: 0.3, w: 0.2, h: 0.2, rotation: 45 }, "se", { x: 0, y: 0 }, 500, 500);
+  assert.ok(rect.w >= 0.03 - 1e-9 && rect.h >= 0.03 - 1e-9);
 });
