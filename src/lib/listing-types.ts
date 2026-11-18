@@ -119,11 +119,107 @@ export type ListingAttribute = {
   scaleId: number | null;
 };
 
-/** Beden x renk fiyati. keys: varyasyon gruplarinin sirasiyla degerler (1. grup = beden). */
-export type PriceMatrixEntry = { keys: string[]; priceCents: number };
+/** Fiyat neye gore degisir (Etsy: "Prices vary for each ..."). Maliyet de ayni kipi izler. */
+export const PRICE_VARY_ON = ["none", "size", "color", "both"] as const;
+export type PriceVaryOn = (typeof PRICE_VARY_ON)[number];
+export const PRICE_VARY_LABELS: Record<PriceVaryOn, string> = {
+  none: "Değişmesin",
+  size: "Bedene göre",
+  color: "Renge göre",
+  both: "Beden ve renge göre",
+};
+
+/** Veritabani degeri -> kip; gecersiz/bos ise null (= mevcut fiyatlardan cikar). */
+export function parsePriceVaryOn(value: unknown): PriceVaryOn | null {
+  return typeof value === "string" && (PRICE_VARY_ON as readonly string[]).includes(value) ? (value as PriceVaryOn) : null;
+}
+
+/**
+ * Beden x renk fiyatlarindan kip cikarir: hepsi esit -> none; fiyat yalnizca bedene bagli -> size;
+ * yalnizca renge bagli -> color; aksi halde both. Bos liste -> none.
+ */
+export function inferPriceVaryOnFromGrid(rows: readonly { size: string; color: string; price: number }[]): PriceVaryOn {
+  if (rows.length === 0) return "none";
+  if (rows.every((r) => r.price === rows[0].price)) return "none";
+  const bySize = new Map<string, number>();
+  const byColor = new Map<string, number>();
+  let sizeOnly = true;
+  let colorOnly = true;
+  for (const r of rows) {
+    if ((bySize.get(r.size) ?? r.price) !== r.price) sizeOnly = false;
+    bySize.set(r.size, r.price);
+    if ((byColor.get(r.color) ?? r.price) !== r.price) colorOnly = false;
+    byColor.set(r.color, r.price);
+  }
+  return sizeOnly ? "size" : colorOnly ? "color" : "both";
+}
+
+/** Beden x renk fiyati. keys: varyasyon gruplarinin sirasiyla degerler (1. grup = beden). enabled:false = kombinasyon sunulmaz (yoksa etkin). */
+export type PriceMatrixEntry = { keys: string[]; priceCents: number; enabled?: boolean };
 
 export function priceMatrixKey(keys: readonly string[]): string {
   return keys.join("\u0001");
+}
+
+/** Kaydederken: enabled anahtari yalnizca false iken yazilir (JSON temiz kalir). */
+export function normalizePriceMatrix(entries: readonly PriceMatrixEntry[]): PriceMatrixEntry[] {
+  return entries.map((e) => (e.enabled === false ? { keys: e.keys, priceCents: e.priceCents, enabled: false } : { keys: e.keys, priceCents: e.priceCents }));
+}
+
+/**
+ * Ilanin fiyat matrisinden kip cikarir (priceVaryOn null ise kullanilir). Devre disi kombinasyonlar sayilmaz.
+ * Tek anahtarli matriste (tek ozellik) o ozellik `singleAxis` ile belirtilen eksen sayilir (varsayilan beden).
+ */
+export function inferListingPriceVaryOn(
+  entries: readonly PriceMatrixEntry[],
+  singleAxis: "size" | "color" = "size",
+): PriceVaryOn {
+  const rows = entries
+    .filter((e) => e.enabled !== false)
+    .map((e) =>
+      e.keys.length >= 2
+        ? { size: e.keys[0], color: e.keys[1], price: e.priceCents }
+        : singleAxis === "size"
+          ? { size: e.keys[0] ?? "", color: "", price: e.priceCents }
+          : { size: "", color: e.keys[0] ?? "", price: e.priceCents },
+    );
+  return inferPriceVaryOnFromGrid(rows);
+}
+
+export const NO_ENABLED_COMBINATION_MESSAGE = "En az bir beden/renk kombinasyonu etkin olmalı.";
+
+/** Kullaniciya gosterilebilecek dogrulama hatasi (Turkce). */
+export class ListingValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ListingValidationError";
+  }
+}
+
+/** Varyasyon kombinasyonlarindan kaci etkin (deger isEnabled ve matris enabled !== false). Varyasyonsuz ilan = 1. */
+export function countEnabledCombos(
+  variations: readonly { propertyName: string; value: string; isEnabled?: boolean }[],
+  matrix: readonly PriceMatrixEntry[],
+): number {
+  const groups = new Map<string, { value: string; isEnabled?: boolean }[]>();
+  for (const v of variations) groups.set(v.propertyName, [...(groups.get(v.propertyName) ?? []), v]);
+  if (groups.size === 0) return 1;
+  const disabled = new Set(matrix.filter((m) => m.enabled === false).map((m) => priceMatrixKey(m.keys)));
+  let combos: { keys: string[]; ok: boolean }[] = [{ keys: [], ok: true }];
+  for (const values of groups.values()) {
+    combos = combos.flatMap((c) => values.map((v) => ({ keys: [...c.keys, v.value], ok: c.ok && v.isEnabled !== false })));
+  }
+  return combos.filter((c) => c.ok && !disabled.has(priceMatrixKey(c.keys))).length;
+}
+
+/** Varyasyon varsa en az bir kombinasyon etkin olmali; degilse ListingValidationError. */
+export function assertAtLeastOneEnabled(
+  variations: readonly { propertyName: string; value: string; isEnabled?: boolean }[],
+  matrix: readonly PriceMatrixEntry[],
+): void {
+  if (variations.length > 0 && countEnabledCombos(variations, matrix) === 0) {
+    throw new ListingValidationError(NO_ENABLED_COMBINATION_MESSAGE);
+  }
 }
 
 function parseJsonObjects(value: string | null | undefined): Record<string, unknown>[] {
@@ -157,7 +253,9 @@ export function parsePriceMatrix(value: string | null | undefined): PriceMatrixE
   for (const o of parseJsonObjects(value)) {
     if (!Array.isArray(o.keys) || !o.keys.every((k) => typeof k === "string")) continue;
     if (typeof o.priceCents !== "number" || !Number.isFinite(o.priceCents) || o.priceCents <= 0) continue;
-    out.push({ keys: o.keys as string[], priceCents: Math.round(o.priceCents) });
+    const entry: PriceMatrixEntry = { keys: o.keys as string[], priceCents: Math.round(o.priceCents) };
+    if (o.enabled === false) entry.enabled = false;
+    out.push(entry);
   }
   return out;
 }
@@ -229,6 +327,8 @@ export type ListingDTO = {
   attributes: ListingAttribute[];
   /** Beden x renk fiyatlari; bos ise varyasyon/ilan fiyatlari kullanilir */
   priceMatrix: PriceMatrixEntry[];
+  /** Fiyat neye gore degisir; null = fiyat matrisinden cikar (eski ilanlar) */
+  priceVaryOn: PriceVaryOn | null;
   profileId: string | null;
   sectionId: string | null;
   skuId: string | null;
@@ -312,6 +412,8 @@ export const priceMatrixInputSchema = z
         .int()
         .min(usdToCents(PRICE_MIN_USD), `Fiyat en az $${PRICE_MIN_USD.toFixed(2)} olmalı (Etsy)`)
         .max(usdToCents(PRICE_MAX_USD), `Fiyat en fazla $${PRICE_MAX_USD.toLocaleString("en-US")} olabilir (Etsy)`),
+      /** false = bu kombinasyon sunulmaz; yoksa etkin */
+      enabled: z.boolean().optional(),
     }),
   )
   .max(MAX_PRODUCTS, `En fazla ${MAX_PRODUCTS} beden × renk fiyatı olabilir`);
@@ -372,6 +474,7 @@ export const listingInputSchema = z.object({
   isTaxable: z.boolean().nullable().optional(),
   attributes: z.array(attributeInputSchema).max(60).optional(),
   priceMatrix: priceMatrixInputSchema.optional(),
+  priceVaryOn: z.enum(PRICE_VARY_ON, "Geçersiz fiyat kipi").nullable().optional(),
   profileId: z.string().trim().min(1).nullable().optional(),
   sectionId: z.string().trim().min(1).nullable().optional(),
   skuId: z.string().trim().min(1).nullable().optional(),

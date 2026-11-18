@@ -70,6 +70,8 @@ model Listing {
   attributes           String             @default("[]")
   /// JSON: beden x renk fiyatlari [{ keys: [deger1, deger2?], priceCents }]; varyasyon gruplarinin sirasiyla
   priceMatrix          String             @default("[]")
+  /// Fiyat neye gore degisir: none | size | color | both. null = mevcut fiyatlardan cikar (eski satirlar)
+  priceVaryOn          String?
   /// JSON dizi: elle duzenlendigi icin profil degisikliklerinden korunan gruplar ("pricing" | "media")
   lockedGroups         String             @default("[]")
   profileId            String?
@@ -190,7 +192,7 @@ model ListingProfile {
   /// JSON: [{ value, priceCents?: number|null, costCents?: number|null }]
   sizeOptions          String    @default("[]")
   colorName            String    @default("Color")
-  /// JSON: [{ value, shade: "light" | "dark" }]
+  /// JSON: [{ value, shade: "light" | "dark", priceCents?, costCents? }]
   colorOptions         String    @default("[]")
   taxonomyId           Int?
   shippingProfileId    String?
@@ -218,8 +220,12 @@ model ListingProfile {
   attributes           String    @default("[]")
   /// JSON: kisisellestirme ayari { enabled, required, instructions, charLimit, questions[] }
   personalization      String    @default("{}")
-  /// JSON: beden x renk hucre ayarlari [{ size, color, priceCents?, costCents? }]
+  /// JSON: beden x renk hucre ayarlari [{ size, color, priceCents?, costCents?, enabled? }] (enabled:false = kombinasyon sunulmaz)
   cellOverrides        String    @default("[]")
+  /// Fiyat neye gore degisir: none | size | color | both. null = mevcut fiyatlardan cikar (eski satirlar; hucre > beden > baz)
+  priceVaryOn          String?
+  /// JSON: beden grubu fiyatlari [{ group, priceCents: number|null, costCents: number|null }]; grup = "Short Sleeve / S" -> "Short Sleeve"
+  sizeGroupPrices      String    @default("[]")
   /// Bedenin kendi maliyeti yoksa kullanilan uretim maliyeti, sent
   baseCostCents        Int?
   /// Alicinin odedigi kargo, sent (yalnizca ucret hesabinda kullanilir)

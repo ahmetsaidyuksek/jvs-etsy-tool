@@ -295,3 +295,65 @@ test("kilit listesi serilestirme", () => {
   assert.deepEqual(parseLockedGroups("bozuk"), []);
   assert.equal(serializeLockedGroups(["media", "pricing"]), '["pricing","media"]');
 });
+
+// --- Fiyat kipi ve etkin/devre disi kombinasyonlar ---------------------------------------------
+
+test("yayilim: kip degisimi Turkce satirla bildirilir ve kilitsiz ilana uygulanir", () => {
+  const l = listingFor(profile());
+  const same = diffPricing(profile(), l);
+  assert.equal(same.changed, false);
+  assert.equal(same.modeChanged, false);
+  const d = diffPricing(profile({ priceVaryOn: "none" }), l);
+  assert.equal(d.modeChanged, true);
+  assert.equal(d.changed, true);
+  assert.equal(d.priceChanged, true);
+  assert.ok(d.lines.includes("Fiyat kipi: Otomatik → Değişmesin"));
+  const l2 = listingFor(profile({ priceVaryOn: "none" }), "any", { priceVaryOn: "none" });
+  const d2 = diffPricing(profile({ priceVaryOn: "size" }), l2);
+  assert.ok(d2.lines.includes("Fiyat kipi: Değişmesin → Bedene göre"));
+  assert.equal(planListing(profile({ priceVaryOn: "size" }), media(), l2).pricing.apply, true);
+});
+
+test("yayilim: etkin/devre disi sayisi degisimi bildirilir", () => {
+  const l = listingFor(profile());
+  const off = { size: "S", color: "Black", priceCents: null, costCents: null, enabled: false };
+  const d = diffPricing(profile({ cellOverrides: [off] }), l);
+  assert.equal(d.enabledChanged, true);
+  assert.equal(d.priceChanged, true);
+  assert.ok(d.lines.includes("Etkin kombinasyon 6 → 5"));
+  assert.equal(d.desired.priceMatrix.filter((e) => e.enabled === false).length, 1);
+  // Ayni sayida ama farkli kombinasyon
+  const l2 = listingFor(profile({ cellOverrides: [off] }));
+  const d2 = diffPricing(profile({ cellOverrides: [{ ...off, size: "M" }] }), l2);
+  assert.ok(d2.lines.includes("2 kombinasyonun etkin durumu değişiyor"));
+  // Hicbiri etkin degilse engellenir
+  const all = profile().sizes.flatMap((s) => profile().colors.map((c) => ({ size: s.value, color: c.value, priceCents: null, costCents: null, enabled: false })));
+  const blocked = planListing(profile({ cellOverrides: all }), media(), l);
+  assert.equal(blocked.pricing.apply, false);
+  assert.equal(blocked.blockedReasons.length, 1);
+});
+
+test("yayilim: kilitli ilanda kip/etkin degisimi atlanir", () => {
+  const l = listingFor(profile(), "any", { lockedGroups: ["pricing"] });
+  const plan = planListing(profile({ priceVaryOn: "both", cellOverrides: [{ size: "S", color: "Black", priceCents: null, costCents: null, enabled: false }] }), media(), l);
+  assert.equal(plan.pricing.apply, false);
+  assert.equal(plan.pricing.skippedLocked, true);
+  assert.equal(plan.hasLockedSkip, true);
+});
+
+test("kilit: kip ve etkin degisikligi fiyat grubunu kilitler; degismeyen/ayni-cikarim kilitlemez", () => {
+  const l = listingFor(profile());
+  const stored = { price: l.price, variations: l.variations, priceMatrix: l.priceMatrix, imageUrls: l.images.map((i) => i.url) };
+  // Kayitli kip yok: matristen cikarilan "none" ile ayni sey acikca yazilirsa kilit yok
+  assert.deepEqual(detectManualEdits(stored, { priceVaryOn: "none" }), []);
+  assert.deepEqual(detectManualEdits(stored, { priceVaryOn: null }), []);
+  assert.deepEqual(detectManualEdits(stored, { priceVaryOn: "size" }), ["pricing"]);
+  assert.deepEqual(detectManualEdits({ ...stored, priceVaryOn: "size" }, { priceVaryOn: "size" }), []);
+  assert.deepEqual(detectManualEdits({ ...stored, priceVaryOn: "size" }, { priceVaryOn: "both" }), ["pricing"]);
+  // enabled degisimi
+  assert.deepEqual(
+    detectManualEdits(stored, { priceMatrix: l.priceMatrix.map((e, i) => (i === 0 ? { ...e, enabled: false } : e)) }),
+    ["pricing"],
+  );
+  assert.deepEqual(detectManualEdits(stored, { priceMatrix: l.priceMatrix.map((e) => ({ ...e, enabled: true })) }), []);
+});

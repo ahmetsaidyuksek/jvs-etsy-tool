@@ -8,12 +8,15 @@ import {
   WHO_MADE,
   attributeInputSchema,
   materialsSchema,
+  PRICE_VARY_ON,
+  parsePriceVaryOn,
   quantityNumber,
   stylesSchema,
   tagsSchema,
   usdPrice,
   type DimensionUnit,
   type ListingAttribute,
+  type PriceVaryOn,
   type WeightUnit,
   type WhenMade,
   type WhoMade,
@@ -45,10 +48,50 @@ export type SizeOption = {
   costCents: number | null;
 };
 
-export type ColorOption = { value: string; shade: Shade };
+/** Fiyat kipi tipleri tek kaynaktan (listing-types.ts) gelir. */
+export { PRICE_VARY_ON, PRICE_VARY_LABELS, type PriceVaryOn } from "@/lib/listing-types";
 
-/** Beden x renk hucresi icin fiyat/maliyet gecersiz kilma (null = beden/baz degeri). */
-export type CellOverride = { size: string; color: string; priceCents: number | null; costCents: number | null };
+export type ColorOption = {
+  value: string;
+  shade: Shade;
+  /** Renge gore fiyat kipinde bu rengin satis fiyati (sent); yoksa/null ise baz fiyat */
+  priceCents?: number | null;
+  /** Renge gore fiyat kipinde bu rengin uretim maliyeti (sent) */
+  costCents?: number | null;
+};
+
+/**
+ * Beden x renk hucresi icin fiyat/maliyet gecersiz kilma (null = beden/baz degeri).
+ * enabled:false = bu kombinasyon sunulmaz (yoksa etkin).
+ */
+export type CellOverride = {
+  size: string;
+  color: string;
+  priceCents: number | null;
+  costCents: number | null;
+  enabled?: boolean;
+};
+
+/** Beden grubu: "Short Sleeve / S" -> "Short Sleeve". " / " yoksa grup yok (null). */
+export function sizeGroupOf(value: string): string | null {
+  const i = value.indexOf(" / ");
+  if (i < 0) return null;
+  const group = value.slice(0, i).trim();
+  return group || null;
+}
+
+/** Beden grubu fiyati/maliyeti (null = baz). Gruptaki bedenin kendi degeri yoksa kullanilir. */
+export type SizeGroupPrice = { group: string; priceCents: number | null; costCents: number | null };
+
+/** Bedenlerdeki benzersiz gruplar (ilk gorunme sirasiyla). */
+export function listSizeGroups(sizes: readonly { value: string }[]): string[] {
+  const out: string[] = [];
+  for (const s of sizes) {
+    const g = sizeGroupOf(s.value);
+    if (g && !out.includes(g)) out.push(g);
+  }
+  return out;
+}
 
 export type ProfileDTO = {
   id: string;
@@ -85,6 +128,9 @@ export type ProfileDTO = {
   attributes: ListingAttribute[];
   personalization: PersonalizationConfig;
   cellOverrides: CellOverride[];
+  /** Fiyat neye gore degisir; null = eski davranis (hucre > beden > baz) / fiyatlardan cikar */
+  priceVaryOn: PriceVaryOn | null;
+  sizeGroupPrices: SizeGroupPrice[];
   baseCostCents: number | null;
   buyerShippingCents: number | null;
   notes: string | null;
@@ -127,9 +173,40 @@ export function parseColorOptions(json: string | null | undefined): ColorOption[
     if (!item || typeof item !== "object") continue;
     const o = item as Record<string, unknown>;
     if (typeof o.value !== "string" || !o.value.trim()) continue;
-    out.push({ value: o.value, shade: o.shade === "dark" ? "dark" : "light" });
+    const color: ColorOption = { value: o.value, shade: o.shade === "dark" ? "dark" : "light" };
+    const price = centsOrNull(o.priceCents);
+    const cost = centsOrNull(o.costCents);
+    if (price != null && price > 0) color.priceCents = price;
+    if (cost != null) color.costCents = cost;
+    out.push(color);
   }
   return out;
+}
+
+/** Beden grubu fiyatlarini okur; fiyati ve maliyeti bos satirlar ile ayni grubun tekrarlari atilir. */
+export function parseSizeGroupPrices(json: string | null | undefined): SizeGroupPrice[] {
+  const out: SizeGroupPrice[] = [];
+  for (const item of parseArray(json)) {
+    if (!item || typeof item !== "object") continue;
+    const o = item as Record<string, unknown>;
+    if (typeof o.group !== "string" || !o.group.trim()) continue;
+    const group = o.group.trim();
+    if (out.some((g) => g.group === group)) continue;
+    const price = centsOrNull(o.priceCents);
+    const cost = centsOrNull(o.costCents);
+    if (price == null && cost == null) continue;
+    out.push({ group, priceCents: price != null && price > 0 ? price : null, costCents: cost });
+  }
+  return out;
+}
+
+/** Yalnizca bedenlerde gercekten var olan gruplarin fiyatlarini tutar (silinen/yeniden adlandirilan bedenler icin). */
+export function sanitizeSizeGroupPrices(
+  groups: readonly SizeGroupPrice[],
+  sizes: readonly { value: string }[],
+): SizeGroupPrice[] {
+  const present = new Set(listSizeGroups(sizes));
+  return parseSizeGroupPrices(JSON.stringify(groups)).filter((g) => present.has(g.group));
 }
 
 export function parseCellOverrides(json: string | null | undefined): CellOverride[] {
@@ -140,8 +217,11 @@ export function parseCellOverrides(json: string | null | undefined): CellOverrid
     if (typeof o.size !== "string" || typeof o.color !== "string") continue;
     const price = centsOrNull(o.priceCents);
     const cost = centsOrNull(o.costCents);
-    if (price == null && cost == null) continue;
-    out.push({ size: o.size, color: o.color, priceCents: price != null && price > 0 ? price : null, costCents: cost });
+    const disabled = o.enabled === false;
+    if (price == null && cost == null && !disabled) continue;
+    const cell: CellOverride = { size: o.size, color: o.color, priceCents: price != null && price > 0 ? price : null, costCents: cost };
+    if (disabled) cell.enabled = false;
+    out.push(cell);
   }
   return out;
 }
@@ -155,7 +235,7 @@ export function parseProfileAttributes(json: string | null | undefined): Listing
   return out;
 }
 
-export { parsePersonalizationConfig };
+export { parsePersonalizationConfig, parsePriceVaryOn };
 
 // --- Dogrulama ---------------------------------------------------------------
 
@@ -170,6 +250,18 @@ const sizeInputSchema = z.object({
 const colorInputSchema = z.object({
   value: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Renk adı"))),
   shade: z.enum(SHADES, "Ton açık veya koyu olmalı"),
+  /** Dolar; renge gore fiyat kipinde. Bos ise baz fiyat */
+  price: usdPrice("Renk fiyatı").nullable().optional(),
+  /** Dolar; renge gore fiyat kipinde. Bos ise baz maliyet */
+  cost: z.number("Renk maliyeti sayı olmalı").min(0, "Maliyet negatif olamaz").max(100000).nullable().optional(),
+});
+
+const sizeGroupInputSchema = z.object({
+  group: z.string().trim().min(1),
+  /** Dolar; bos ise baz fiyat */
+  price: usdPrice("Grup fiyatı").nullable().optional(),
+  /** Dolar; bos ise baz maliyet */
+  cost: z.number("Grup maliyeti sayı olmalı").min(0, "Maliyet negatif olamaz").max(100000).nullable().optional(),
 });
 
 const cellInputSchema = z.object({
@@ -179,6 +271,8 @@ const cellInputSchema = z.object({
   price: usdPrice("Hücre fiyatı").nullable().optional(),
   /** Dolar; bos ise beden/baz maliyet */
   cost: z.number("Hücre maliyeti sayı olmalı").min(0, "Maliyet negatif olamaz").max(100000).nullable().optional(),
+  /** false = bu kombinasyon sunulmaz; yoksa etkin */
+  enabled: z.boolean().optional(),
 });
 
 const optionalPositive = z.number("Sayı olmalı").positive("Sıfırdan büyük olmalı").max(1_000_000).nullable().optional();
@@ -235,6 +329,10 @@ export const profileInputSchema = z
       questions: [],
     }),
     cells: z.array(cellInputSchema).max(MAX_PRODUCTS).default([]),
+    /** Fiyat kipi; verilmezse (undefined) mevcut deger korunur, null = eski davranis */
+    priceVaryOn: z.enum(PRICE_VARY_ON, "Geçersiz fiyat kipi").nullable().optional(),
+    /** Beden grubu fiyatlari; verilmezse (undefined) mevcut deger korunur */
+    sizeGroups: z.array(sizeGroupInputSchema).max(MAX_SIZES).optional(),
     baseCost: z.number("Baz maliyet sayı olmalı").min(0, "Baz maliyet negatif olamaz").max(100000).nullable().optional(),
     buyerShipping: z
       .number("Kargo ücreti sayı olmalı")
@@ -255,7 +353,20 @@ export const profileInputSchema = z
   .refine((p) => p.sizes.length === 0 || p.colors.length === 0 || p.sizes.length * p.colors.length <= MAX_PRODUCTS, {
     message: `Beden × renk sayısı en fazla ${MAX_PRODUCTS} olabilir (Etsy sınırı)`,
     path: ["colors"],
-  });
+  })
+  .refine(
+    (p) => {
+      if (p.sizes.length === 0 && p.colors.length === 0) return true;
+      const sizes = p.sizes.length > 0 ? p.sizes.map((s) => s.value) : [""];
+      const colors = p.colors.length > 0 ? p.colors.map((c) => c.value) : [""];
+      const off = new Set(p.cells.filter((c) => c.enabled === false).map((c) => `${c.size}${c.color}`));
+      return sizes.length * colors.length > [...off].filter((k) => {
+        const [s, c] = k.split("");
+        return sizes.includes(s) && colors.includes(c);
+      }).length;
+    },
+    { message: "En az bir beden/renk kombinasyonu etkin olmalı", path: ["cells"] },
+  );
 
 /** Dolar cinsinden ham girdi (varsayilanlar uygulanmadan). */
 export type ProfileInput = z.input<typeof profileInputSchema>;

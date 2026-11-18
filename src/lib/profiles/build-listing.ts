@@ -2,7 +2,7 @@ import type { ListingInput, PriceMatrixEntry } from "@/lib/listing-types";
 import { resolveListingQuestions } from "@/lib/personalization";
 import { compatibleColors } from "./colors";
 import { buildPriceMatrix, minPriceCents } from "./matrix";
-import type { InkTone, ProfileDTO } from "./types";
+import type { InkTone, PriceVaryOn, ProfileDTO } from "./types";
 
 const NOISE_WORDS = new Set(["final", "copy", "mockup"]);
 
@@ -35,6 +35,8 @@ export type ProfilePricing = {
   priceCents: number;
   variations: { propertyName: string; value: string; priceCents: number | null }[];
   priceMatrix: PriceMatrixEntry[];
+  /** Profil kipi (null = eski davranis); ilana aynen kopyalanir */
+  priceVaryOn: PriceVaryOn | null;
   /** Murekkep tonuna uyan renk sayisi (profilde renk var ama hicbiri uymuyorsa 0) */
   colorCount: number;
 };
@@ -42,20 +44,24 @@ export type ProfilePricing = {
 export type PricingProfile = Pick<
   ProfileDTO,
   "price" | "sizeName" | "sizes" | "colorName" | "colors" | "cellOverrides" | "baseCostCents"
->;
+> &
+  Partial<Pick<ProfileDTO, "priceVaryOn" | "sizeGroupPrices">>;
 
 export function buildProfilePricing(profile: PricingProfile, inkTone: InkTone | string): ProfilePricing {
   const colors = compatibleColors(profile.colors, inkTone);
+  const mode = profile.priceVaryOn ?? null;
+  // Degerin kendi fiyati yalnizca eski kipte ve beden-temelli kiplerde (size/both) tasinir; matris zaten tum kombinasyonlari kapsar.
+  const keepSizePrice = mode === null || mode === "size" || mode === "both";
   const variations: ProfilePricing["variations"] = [
     ...profile.sizes.map((s) => ({
       propertyName: profile.sizeName,
       value: s.value,
-      priceCents: s.priceCents != null && s.priceCents > 0 ? s.priceCents : null,
+      priceCents: keepSizePrice && s.priceCents != null && s.priceCents > 0 ? s.priceCents : null,
     })),
     ...colors.map((c) => ({ propertyName: profile.colorName, value: c.value, priceCents: null })),
   ];
   const priceMatrix = buildPriceMatrix(profile, colors);
-  return { priceCents: minPriceCents(priceMatrix, profile.price), variations, priceMatrix, colorCount: colors.length };
+  return { priceCents: minPriceCents(priceMatrix, profile.price), variations, priceMatrix, priceVaryOn: mode, colorCount: colors.length };
 }
 
 /**
@@ -112,6 +118,7 @@ export function buildListingInputFromProfile(
     attributes: profile.attributes,
     personalization: resolveListingQuestions(profile.personalization, opts.designCount),
     priceMatrix: pricing.priceMatrix,
+    priceVaryOn: pricing.priceVaryOn,
     state: "draft",
     variations,
     images: [],

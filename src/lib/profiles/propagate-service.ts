@@ -2,7 +2,14 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { listingImageThumbUrl, parsePriceMatrix, type LockGroup, type SyncStatus } from "@/lib/listing-types";
+import {
+  listingImageThumbUrl,
+  normalizePriceMatrix,
+  parsePriceMatrix,
+  parsePriceVaryOn,
+  type LockGroup,
+  type SyncStatus,
+} from "@/lib/listing-types";
 import type { ProfileDTO } from "@/lib/profiles/types";
 import {
   LOCK_GROUPS,
@@ -51,6 +58,7 @@ function toLoaded(row: Row): Loaded {
         isEnabled: v.isEnabled,
       })),
       priceMatrix: parsePriceMatrix(row.priceMatrix),
+      priceVaryOn: parsePriceVaryOn(row.priceVaryOn),
       images: row.images.map((i) => ({ id: i.id, url: i.url, driveFileId: i.driveFileId, source: i.source, rank: i.rank })),
       videoDriveFileId: row.videoDriveFileId,
       lockedGroups: parseLockedGroups(row.lockedGroups),
@@ -213,7 +221,8 @@ async function writePlan(tx: Db, loaded: Loaded, plan: ListingPlan, only?: reado
   if (doPricing) {
     const d = plan.pricing.diff.desired;
     data.price = d.priceCents;
-    data.priceMatrix = JSON.stringify(d.priceMatrix);
+    data.priceMatrix = JSON.stringify(normalizePriceMatrix(d.priceMatrix));
+    data.priceVaryOn = d.priceVaryOn;
     // Kalan degerlerin stok/SKU/aktiflik ayari korunur; yeni degerler varsayilanla gelir.
     const prev = new Map(loaded.listing.variations.map((v) => [`${v.propertyName}\u0001${v.value}`, v]));
     await tx.listingVariation.deleteMany({ where: { listingId: id } });

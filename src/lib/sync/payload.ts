@@ -24,6 +24,7 @@ import {
 } from "@/lib/personalization";
 import type { ListingDefaults } from "@/lib/settings";
 import { CUSTOM_PROPERTY_IDS, buildInventory, minOfferingPrice } from "./inventory";
+import { SyncError } from "./errors";
 
 export function toEtsyId(value: string | null | undefined): number | undefined {
   if (!value) return undefined;
@@ -87,7 +88,15 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
   for (const v of l.variations) add(validateVariationValue(v.value));
   for (const v of l.variations) if (v.price != null) add(validatePriceCents(v.price, "Varyasyon fiyatı"));
 
-  const inventory = names.size <= CUSTOM_PROPERTY_IDS.length ? buildInventory(l, readiness ?? null) : null;
+  let inventory: ReturnType<typeof buildInventory> | null = null;
+  if (names.size <= CUSTOM_PROPERTY_IDS.length) {
+    try {
+      inventory = buildInventory(l, readiness ?? null);
+    } catch (err) {
+      if (!(err instanceof SyncError)) throw err;
+      errors.push(err.message);
+    }
+  }
   if (inventory) {
     add(validateProductCount(inventory.products.length));
     if (!inventory.products.some((p) => p.offerings.some((o) => o.is_enabled))) errors.push("En az bir ürün seçeneği etkin olmalı.");

@@ -1,10 +1,18 @@
 // Profil -> ilan yayilimi: SAF plan/fark modulu (veritabani yok; istemci ve sunucuda kullanilabilir).
 //
 // Yayilan gruplar yalnizca ikisidir:
-//   pricing : baz fiyat, Beden x Renk varyasyonlari (SKU murekkep tonuna gore suzulmus), hucre fiyatlari (priceMatrix), ilan fiyati
+//   pricing : baz fiyat, fiyat kipi (priceVaryOn), beden grubu/renk/hucre fiyatlari ve etkin-devre disi kombinasyonlar (hepsi
+//             priceMatrix'e islenir), Beden x Renk varyasyonlari (SKU murekkep tonuna gore suzulmus), ilan fiyati
 //   media   : sabit gorseller (source="fixed") + ilan videosu
 // Baslik, aciklama, etiketler, Etsy ayarlari vb. yayilmaz. Elle duzenlenen grup ilanda KILITLIDIR ve atlanir.
-import { LOCK_GROUPS, type LockGroup, type PriceMatrixEntry } from "@/lib/listing-types";
+import {
+  LOCK_GROUPS,
+  PRICE_VARY_LABELS,
+  inferListingPriceVaryOn,
+  type LockGroup,
+  type PriceMatrixEntry,
+  type PriceVaryOn,
+} from "@/lib/listing-types";
 import { buildProfilePricing, type PricingProfile, type ProfilePricing } from "./build-listing";
 
 // --- Kilit gruplari --------------------------------------------------------------------
@@ -67,6 +75,8 @@ export type PropagationListing = {
   price: number;
   variations: PropagationVariation[];
   priceMatrix: PriceMatrixEntry[];
+  /** Ilanin fiyat kipi; yok/null = fiyat matrisinden cikar (eski ilan) */
+  priceVaryOn?: PriceVaryOn | null;
   images: PropagationImage[];
   videoDriveFileId: string | null;
   lockedGroups: readonly LockGroup[];
@@ -115,12 +125,22 @@ function matrixMap(entries: readonly PriceMatrixEntry[]): Map<string, number> {
   return new Map(entries.map((e) => [e.keys.join(SEP), e.priceCents]));
 }
 
+/** Anahtar -> etkin mi (enabled yoksa etkin). */
+function enabledMap(entries: readonly PriceMatrixEntry[]): Map<string, boolean> {
+  return new Map(entries.map((e) => [e.keys.join(SEP), e.enabled !== false]));
+}
+
+/** Fiyat kipi gosterimi (null = otomatik/eski). */
+const modeLabel = (m: PriceVaryOn | null): string => (m ? PRICE_VARY_LABELS[m] : "Otomatik");
+
 // --- Elle duzenleme tespiti ----------------------------------------------------------------
 
 export type StoredEditState = {
   price: number;
   variations: readonly { propertyName: string; value: string; price: number | null }[];
   priceMatrix: readonly PriceMatrixEntry[];
+  /** Saklanan fiyat kipi (yok = null) */
+  priceVaryOn?: PriceVaryOn | null;
   /** Rank sirasiyla gorsel adresleri */
   imageUrls: readonly string[];
 };
@@ -129,6 +149,8 @@ export type IncomingEdit = {
   priceCents?: number;
   variations?: readonly { propertyName: string; value: string; price: number | null }[];
   priceMatrix?: readonly PriceMatrixEntry[];
+  /** Gelen fiyat kipi (undefined = degismiyor) */
+  priceVaryOn?: PriceVaryOn | null;
   imageUrls?: readonly string[];
 };
 
@@ -152,6 +174,18 @@ export function detectManualEdits(stored: StoredEditState, incoming: IncomingEdi
     const a = matrixMap(stored.priceMatrix);
     const b = matrixMap(incoming.priceMatrix);
     pricingEdited = a.size !== b.size || [...a].some(([k, v]) => b.get(k) !== v);
+    if (!pricingEdited) {
+      // Etkin/devre disi degisimi de fiyat duzenlemesidir
+      const ea = enabledMap(stored.priceMatrix);
+      const eb = enabledMap(incoming.priceMatrix);
+      pricingEdited = [...ea].some(([k, v]) => eb.get(k) !== v);
+    }
+  }
+  if (!pricingEdited && incoming.priceVaryOn !== undefined) {
+    // Kayitli kip yoksa matristen cikarilan kip esas alinir: "ayni sey" acikca yazilirsa kilit olusmaz.
+    const storedEff = stored.priceVaryOn ?? inferListingPriceVaryOn(stored.priceMatrix);
+    const incomingEff = incoming.priceVaryOn ?? inferListingPriceVaryOn(incoming.priceMatrix ?? stored.priceMatrix);
+    pricingEdited = storedEff !== incomingEff;
   }
   if (pricingEdited) out.push("pricing");
 
@@ -170,8 +204,12 @@ export type PricingDiff = {
   desired: ProfilePricing;
   /** Ilanin degeri istenenden farkli mi */
   changed: boolean;
-  /** Ilan fiyati / hucre fiyatlari degisiyor */
+  /** Ilan fiyati / hucre fiyatlari / fiyat kipi / etkin-devre disi kombinasyonlar degisiyor */
   priceChanged: boolean;
+  /** Fiyat kipi degisiyor */
+  modeChanged: boolean;
+  /** Etkin/devre disi kombinasyonlar degisiyor */
+  enabledChanged: boolean;
   /** Beden/renk eklenip cikiyor ya da sirasi/grup adi degisiyor */
   variationsChanged: boolean;
   /** Uygulanamaz (ornegin SKU tonuna uyan renk kalmadi) */
@@ -227,7 +265,33 @@ export function diffPricing(profile: PricingProfile, listing: PropagationListing
         desired.priceCents,
       ),
     );
-  const priceChanged = listingPriceChanged || cellChanges.length > 0 || matrixShapeDiffers || variationPriceChanged;
+
+  // Fiyat kipi
+  const fromMode = listing.priceVaryOn ?? null;
+  const toMode = desired.priceVaryOn ?? null;
+  const modeChanged = fromMode !== toMode;
+  if (modeChanged) lines.push(`Fiyat kipi: ${modeLabel(fromMode)} → ${modeLabel(toMode)}`);
+
+  // Etkin / devre disi kombinasyonlar (yalnizca iki tarafta da bulunan kombinasyonlar karsilastirilir)
+  const storedEnabled = enabledMap(listing.priceMatrix);
+  const desiredEnabled = enabledMap(desired.priceMatrix);
+  let enabledDiffCount = 0;
+  for (const [k, on] of desiredEnabled) {
+    const was = storedEnabled.get(k);
+    if (was !== undefined && was !== on) enabledDiffCount++;
+  }
+  const enabledChanged = enabledDiffCount > 0;
+  if (enabledChanged) {
+    const fromOn = [...storedEnabled.values()].filter(Boolean).length;
+    const toOn = [...desiredEnabled.values()].filter(Boolean).length;
+    lines.push(
+      fromOn !== toOn
+        ? `Etkin kombinasyon ${fromOn} → ${toOn}`
+        : `${enabledDiffCount} kombinasyonun etkin durumu değişiyor`,
+    );
+  }
+  const priceChanged =
+    listingPriceChanged || cellChanges.length > 0 || matrixShapeDiffers || variationPriceChanged || modeChanged || enabledChanged;
 
   if (listingPriceChanged) lines.push(`Fiyat ${money(listing.price)} → ${money(desired.priceCents)}`);
   for (const c of cellChanges.slice(0, MAX_CELL_LINES)) lines.push(`${keyLabel(c.keys)} ${money(c.from)} → ${money(c.to)}`);
@@ -235,9 +299,22 @@ export function diffPricing(profile: PricingProfile, listing: PropagationListing
   if (lines.length === 0 && (matrixShapeDiffers || variationPriceChanged)) lines.push("Fiyat tablosu yeniden oluşturulacak");
 
   const blockedReason =
-    profile.colors.length > 0 && desired.colorCount === 0 ? "SKU mürekkebine uyan renk kalmadı" : null;
+    profile.colors.length > 0 && desired.colorCount === 0
+      ? "SKU mürekkebine uyan renk kalmadı"
+      : desired.priceMatrix.length > 0 && !desired.priceMatrix.some((e) => e.enabled !== false)
+        ? "Etkin beden/renk kombinasyonu kalmadı"
+        : null;
 
-  return { desired, changed: priceChanged || variationsChanged, priceChanged, variationsChanged, blockedReason, lines };
+  return {
+    desired,
+    changed: priceChanged || variationsChanged,
+    priceChanged,
+    modeChanged,
+    enabledChanged,
+    variationsChanged,
+    blockedReason,
+    lines,
+  };
 }
 
 // --- Medya grubu --------------------------------------------------------------------------

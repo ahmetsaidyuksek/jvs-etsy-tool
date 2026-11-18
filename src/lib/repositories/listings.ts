@@ -18,6 +18,9 @@ import {
   parseAttributes,
   parseJsonArray,
   parsePriceMatrix,
+  parsePriceVaryOn,
+  normalizePriceMatrix,
+  assertAtLeastOneEnabled,
   toCents,
   type ListingDTO,
   type ListingImageDTO,
@@ -86,6 +89,7 @@ function toBaseDTO(row: Listing): Omit<ListingDTO, "images" | "variations"> {
     isTaxable: row.isTaxable,
     attributes: parseAttributes(row.attributes),
     priceMatrix: parsePriceMatrix(row.priceMatrix),
+    priceVaryOn: parsePriceVaryOn(row.priceVaryOn),
     profileId: row.profileId,
     sectionId: row.sectionId,
     skuId: row.skuId,
@@ -187,7 +191,8 @@ function buildScalarUpdate(input: Partial<ParsedListingInput>): Prisma.ListingUn
   if (input.shouldAutoRenew !== undefined) data.shouldAutoRenew = input.shouldAutoRenew;
   if (input.isTaxable !== undefined) data.isTaxable = input.isTaxable;
   if (input.attributes !== undefined) data.attributes = JSON.stringify(input.attributes);
-  if (input.priceMatrix !== undefined) data.priceMatrix = JSON.stringify(input.priceMatrix);
+  if (input.priceMatrix !== undefined) data.priceMatrix = JSON.stringify(normalizePriceMatrix(input.priceMatrix));
+  if (input.priceVaryOn !== undefined) data.priceVaryOn = input.priceVaryOn;
   if (input.profileId !== undefined) data.profileId = input.profileId;
   if (input.sectionId !== undefined) data.sectionId = input.sectionId;
   if (input.skuId !== undefined) data.skuId = input.skuId;
@@ -251,6 +256,10 @@ export async function getListing(id: string): Promise<ListingDTO | null> {
 
 export async function createListing(input: ListingInput): Promise<ListingDTO> {
   const parsed = listingInputSchema.parse(input);
+  assertAtLeastOneEnabled(
+    (parsed.variations ?? []).map((v) => ({ propertyName: v.propertyName, value: v.value, isEnabled: v.isEnabled ?? true })),
+    parsed.priceMatrix ?? [],
+  );
   const row = await prisma.listing.create({
     data: {
       etsyListingId: null,
@@ -283,7 +292,8 @@ export async function createListing(input: ListingInput): Promise<ListingDTO> {
       shouldAutoRenew: parsed.shouldAutoRenew ?? null,
       isTaxable: parsed.isTaxable ?? null,
       attributes: JSON.stringify(parsed.attributes ?? []),
-      priceMatrix: JSON.stringify(parsed.priceMatrix ?? []),
+      priceMatrix: JSON.stringify(normalizePriceMatrix(parsed.priceMatrix ?? [])),
+      priceVaryOn: parsed.priceVaryOn ?? null,
       profileId: parsed.profileId ?? null,
       sectionId: parsed.sectionId ?? null,
       skuId: parsed.skuId ?? null,
@@ -331,8 +341,9 @@ export async function updateListing(
         syncStatus: true,
         price: true,
         priceMatrix: true,
+        priceVaryOn: true,
         lockedGroups: true,
-        variations: { select: { propertyName: true, value: true, price: true }, orderBy: [{ position: "asc" }, { id: "asc" }] },
+        variations: { select: { propertyName: true, value: true, price: true, isEnabled: true }, orderBy: [{ position: "asc" }, { id: "asc" }] },
         images: { select: { url: true }, orderBy: { rank: "asc" } },
       },
     });
@@ -342,12 +353,20 @@ export async function updateListing(
     const data = buildScalarUpdate(parsed);
     if (current.syncStatus === "synced") data.syncStatus = "dirty";
 
+    if (parsed.variations !== undefined || parsed.priceMatrix !== undefined) {
+      assertAtLeastOneEnabled(
+        parsed.variations?.map((v) => ({ propertyName: v.propertyName, value: v.value, isEnabled: v.isEnabled ?? true })) ?? current.variations,
+        parsed.priceMatrix ?? parsePriceMatrix(current.priceMatrix),
+      );
+    }
+
     if (opts.source === "manual") {
       const edited = detectManualEdits(
         {
           price: current.price,
           variations: current.variations,
           priceMatrix: parsePriceMatrix(current.priceMatrix),
+          priceVaryOn: parsePriceVaryOn(current.priceVaryOn),
           imageUrls: current.images.map((i) => i.url),
         },
         {
@@ -358,6 +377,7 @@ export async function updateListing(
             price: v.price == null ? null : toCents(v.price),
           })),
           priceMatrix: parsed.priceMatrix,
+          priceVaryOn: parsed.priceVaryOn,
           imageUrls: parsed.images?.map((i) => i.url),
         },
       );
@@ -493,6 +513,7 @@ export async function duplicateListing(id: string): Promise<ListingDTO | null> {
       isTaxable: src.isTaxable,
       attributes: src.attributes,
       priceMatrix: src.priceMatrix,
+      priceVaryOn: src.priceVaryOn,
       // profileId/skuId kopyalanmaz: (skuId, profileId) cifti benzersizdir
       sectionId: src.sectionId,
       state: DEFAULT_LISTING_STATE,

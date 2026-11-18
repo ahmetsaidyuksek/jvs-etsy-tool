@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import type { ListingProfile, Prisma } from "@/generated/prisma/client";
 import {
   parseJsonArray,
+  parsePriceVaryOn,
   toCents,
   type DimensionUnit,
   type WeightUnit,
@@ -16,6 +17,8 @@ import {
   parseColorOptions,
   parseProfileAttributes,
   parseSizeOptions,
+  parseSizeGroupPrices,
+  sanitizeSizeGroupPrices,
   profileInputSchema,
   type ParsedProfileInput,
   type ProfileDTO,
@@ -66,6 +69,8 @@ function toDTO(row: ListingProfile): ProfileDTO {
     attributes: parseProfileAttributes(row.attributes),
     personalization: parsePersonalizationConfig(row.personalization),
     cellOverrides: parseCellOverrides(row.cellOverrides),
+    priceVaryOn: parsePriceVaryOn(row.priceVaryOn),
+    sizeGroupPrices: parseSizeGroupPrices(row.sizeGroupPrices),
     baseCostCents: row.baseCostCents,
     buyerShippingCents: row.buyerShippingCents,
     notes: row.notes,
@@ -94,7 +99,14 @@ function toData(p: ParsedProfileInput): Prisma.ListingProfileUncheckedCreateInpu
       })),
     ),
     colorName: p.colorName,
-    colorOptions: JSON.stringify(p.colors.map((c) => ({ value: c.value, shade: c.shade }))),
+    colorOptions: JSON.stringify(
+      p.colors.map((c) => ({
+        value: c.value,
+        shade: c.shade,
+        ...(c.price != null ? { priceCents: toCents(c.price) } : {}),
+        ...(c.cost != null ? { costCents: toCents(c.cost) } : {}),
+      })),
+    ),
     taxonomyId: p.taxonomyId ?? null,
     shippingProfileId: p.shippingProfileId ?? null,
     returnPolicyId: p.returnPolicyId ?? null,
@@ -119,14 +131,31 @@ function toData(p: ParsedProfileInput): Prisma.ListingProfileUncheckedCreateInpu
     personalization: JSON.stringify(p.personalization),
     cellOverrides: JSON.stringify(
       p.cells
-        .filter((c) => (c.price != null || c.cost != null) && sizeSet.has(c.size) && colorSet.has(c.color))
+        .filter((c) => (c.price != null || c.cost != null || c.enabled === false) && sizeSet.has(c.size) && colorSet.has(c.color))
         .map((c) => ({
           size: c.size,
           color: c.color,
           priceCents: c.price == null ? null : toCents(c.price),
           costCents: c.cost == null ? null : toCents(c.cost),
+          ...(c.enabled === false ? { enabled: false } : {}),
         })),
     ),
+    // Verilmeyen (undefined) alanlar yazilmaz: mevcut kip/grup fiyatlari korunur (yeni profilde varsayilan: null / []).
+    ...(p.priceVaryOn !== undefined ? { priceVaryOn: p.priceVaryOn } : {}),
+    ...(p.sizeGroups !== undefined
+      ? {
+          sizeGroupPrices: JSON.stringify(
+            sanitizeSizeGroupPrices(
+              p.sizeGroups.map((g) => ({
+                group: g.group,
+                priceCents: g.price == null ? null : toCents(g.price),
+                costCents: g.cost == null ? null : toCents(g.cost),
+              })),
+              p.sizes,
+            ),
+          ),
+        }
+      : {}),
     baseCostCents: p.baseCost == null ? null : toCents(p.baseCost),
     buyerShippingCents: p.buyerShipping == null ? null : toCents(p.buyerShipping),
     notes: p.notes || null,
