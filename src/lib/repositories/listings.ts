@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { prisma } from "@/lib/db";
 import { parseListingQuestions } from "@/lib/personalization";
+import { detectManualEdits, parseLockedGroups, serializeLockedGroups } from "@/lib/profiles/propagate";
 import type { Listing, Prisma } from "@/generated/prisma/client";
 import {
   DEFAULT_CURRENCY,
@@ -88,6 +89,7 @@ function toBaseDTO(row: Listing): Omit<ListingDTO, "images" | "variations"> {
     skuId: row.skuId,
     state: row.state as ListingState,
     videoDriveFileId: row.videoDriveFileId,
+    lockedGroups: parseLockedGroups(row.lockedGroups),
     syncStatus: row.syncStatus as SyncStatus,
     syncError: row.syncError,
     lastSyncedAt: row.lastSyncedAt,
@@ -291,18 +293,63 @@ export async function createListing(input: ListingInput): Promise<ListingDTO> {
 }
 
 /**
+ * Guncellemenin kaynagi. "manual" = kullanici (toplu duzenleme / ilan formu): fiyat veya gorsel grubunda
+ * anlamli bir degisiklik varsa o grup profil degisikliklerinden KILITLENIR. "system" = profil yayilimi,
+ * taslak olusturma, mockup motoru: asla kilit olusturmaz.
+ */
+export type UpdateSource = "manual" | "system";
+
+/**
  * Kismi guncelleme. images/variations gonderilirse mevcut kayitlar silinip yenileri yazilir.
  * Ilan daha once "synced" durumdaysa syncStatus "dirty" olur. Ilan yoksa null doner.
  */
-export async function updateListing(id: string, input: Partial<ListingInput>): Promise<ListingDTO | null> {
+export async function updateListing(
+  id: string,
+  input: Partial<ListingInput>,
+  opts: { source: UpdateSource },
+): Promise<ListingDTO | null> {
   const parsed = listingInputSchema.partial().parse(input);
 
   const found = await prisma.$transaction(async (tx) => {
-    const current = await tx.listing.findUnique({ where: { id }, select: { syncStatus: true } });
+    const current = await tx.listing.findUnique({
+      where: { id },
+      select: {
+        syncStatus: true,
+        price: true,
+        priceMatrix: true,
+        lockedGroups: true,
+        variations: { select: { propertyName: true, value: true, price: true }, orderBy: [{ position: "asc" }, { id: "asc" }] },
+        images: { select: { url: true }, orderBy: { rank: "asc" } },
+      },
+    });
     if (!current) return false;
 
     const data = buildScalarUpdate(parsed);
     if (current.syncStatus === "synced") data.syncStatus = "dirty";
+
+    if (opts.source === "manual") {
+      const edited = detectManualEdits(
+        {
+          price: current.price,
+          variations: current.variations,
+          priceMatrix: parsePriceMatrix(current.priceMatrix),
+          imageUrls: current.images.map((i) => i.url),
+        },
+        {
+          priceCents: parsed.price === undefined ? undefined : toCents(parsed.price),
+          variations: parsed.variations?.map((v) => ({
+            propertyName: v.propertyName,
+            value: v.value,
+            price: v.price == null ? null : toCents(v.price),
+          })),
+          priceMatrix: parsed.priceMatrix,
+          imageUrls: parsed.images?.map((i) => i.url),
+        },
+      );
+      const locked = parseLockedGroups(current.lockedGroups);
+      const merged = [...new Set([...locked, ...edited])];
+      if (merged.length !== locked.length) data.lockedGroups = serializeLockedGroups(merged);
+    }
 
     if (parsed.images !== undefined) {
       // Ayni URL'li gorsellerin Etsy kimligini ve Drive baglantisini (driveFileId/source) koru.
@@ -508,8 +555,10 @@ export async function replaceListingDriveMedia(
   videoDriveFileId: string | null,
 ): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
-    const current = await tx.listing.findUnique({ where: { id: listingId }, select: { syncStatus: true } });
+    const current = await tx.listing.findUnique({ where: { id: listingId }, select: { syncStatus: true, lockedGroups: true } });
     if (!current) return false;
+    // Yeni mockup'lar bilerek uretildi: gorsel kilidi kalkar, ilan gorselleri yeniden profile baglanir.
+    const lockedGroups = JSON.stringify(parseJsonArray(current.lockedGroups).filter((g) => g !== "media"));
     await tx.listingImage.deleteMany({ where: { listingId } });
     for (const [i, img] of images.entries()) {
       const id = randomUUID();
@@ -527,7 +576,7 @@ export async function replaceListingDriveMedia(
     }
     await tx.listing.update({
       where: { id: listingId },
-      data: { videoDriveFileId, ...(current.syncStatus === "synced" ? { syncStatus: "dirty" } : {}) },
+      data: { videoDriveFileId, lockedGroups, ...(current.syncStatus === "synced" ? { syncStatus: "dirty" } : {}) },
     });
     return true;
   });

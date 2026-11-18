@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Info, Plus, Save, Search, Trash2 } from "lucide-react";
+import { Info, Plus, RefreshCw, Save, Search, Trash2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { TagInput } from "@/components/listings/tag-input";
 import { TaxonomyDialog } from "@/components/bulk/taxonomy-picker";
 import { createProfileAction, loadTaxonomyPropertiesAction, updateProfileAction } from "@/app/(dashboard)/profiles/actions";
+import {
+  applyProfilePropagationAction,
+  previewProfileDiffAction,
+  previewProfileSaveAction,
+} from "@/app/(dashboard)/profiles/propagate-actions";
+import type { ApplyResult, PropagationPreview } from "@/lib/profiles/propagate-service";
+import { PropagationDialog } from "./propagation-dialog";
 import { WHO_MADE_LABELS, whenMadeLabel, type Option, type TaxonomyOption } from "@/lib/etsy/options";
 import {
   DIMENSION_UNITS,
@@ -251,7 +258,10 @@ export function ProfileForm({
   defaults,
   media: initialMedia = null,
   driveConnected = false,
+  linkedCount = 0,
 }: {
+  /** Profile bagli ilan sayisi (kayitli profil icin) */
+  linkedCount?: number;
   profile: ProfileDTO | null;
   /** Profil medyasi (kayitli profil icin); yeni profilde null */
   media?: ProfileMediaState | null;
@@ -272,6 +282,28 @@ export function ProfileForm({
   const [darkQuick, setDarkQuick] = useState("");
   const [attrState, setAttrState] = useState<AttributeLoadState>({ status: "idle" });
   const [media, setMedia] = useState<ProfileMediaState>(initialMedia ?? EMPTY_MEDIA_STATE);
+  // Profil -> ilan yayilimi: kayit onizlemesi (dialog) ve kayitli profille ilanlar arasindaki fark (afis)
+  const [savePreview, setSavePreview] = useState<PropagationPreview | null>(null);
+  const [dialog, setDialog] = useState<"save" | "apply" | null>(null);
+  const [diffPreview, setDiffPreview] = useState<PropagationPreview | null>(null);
+  const [applying, setApplying] = useState(false);
+
+  const profileId = profile?.id ?? null;
+  const mediaKey = JSON.stringify([
+    media.fixedPhotosPosition,
+    media.photos.map((p) => [p.id, p.status, p.rank]),
+    media.video ? [media.video.id, media.video.status] : null,
+  ]);
+  useEffect(() => {
+    if (!profileId || linkedCount === 0) return;
+    let alive = true;
+    void previewProfileDiffAction(profileId).then((res) => {
+      if (alive && res.ok) setDiffPreview(res.preview);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [profileId, linkedCount, mediaKey]);
 
   function set<K extends keyof Values>(key: K, value: Values[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -427,16 +459,74 @@ export function ProfileForm({
     setErrors({});
     setSummary([]);
     startTransition(async () => {
-      const input = toInput(values);
-      const res = profile ? await updateProfileAction(profile.id, input) : await createProfileAction(input);
+      // Bagli ilan varsa once neyin degisecegi onizlenir.
+      if (profile && linkedCount > 0) {
+        const prev = await previewProfileSaveAction(profile.id, toInput(values));
+        if (prev.ok && (prev.preview.summary.affected > 0 || prev.preview.summary.lockedSkipped > 0 || prev.preview.summary.blocked > 0)) {
+          setSavePreview(prev.preview);
+          setDialog("save");
+          return;
+        }
+      }
+      await save(false);
+    });
+  }
+
+  function reportPropagation(r: ApplyResult | undefined) {
+    if (!r) return "";
+    const skipped = r.lockedSkipped > 0 ? `, ${r.lockedSkipped} ilan kilitli olduğu için atlandı` : "";
+    return ` ${r.updated} ilan güncellendi${skipped}.`;
+  }
+
+  /** Profili kaydeder; propagate ise bagli ilanlara da uygular. Hata olursa false doner. */
+  async function save(propagate: boolean): Promise<boolean> {
+    const input = toInput(values);
+    if (!profile) {
+      const created = await createProfileAction(input);
+      if (!created.ok) {
+        toast.error(created.error);
+        return false;
+      }
+      toast.success("Profil kaydedildi.");
+      router.push(`/profiles/${created.id}`);
+      return true;
+    }
+    const res = await updateProfileAction(profile.id, input, { propagate });
+    if (!res.ok) {
+      toast.error(res.error);
+      return false;
+    }
+    toast.success(`Profil kaydedildi.${reportPropagation(res.propagated)}`);
+    router.refresh();
+    return true;
+  }
+
+  async function confirmSave(propagate: boolean) {
+    setApplying(true);
+    try {
+      if (await save(propagate)) setDialog(null);
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  async function applyDiff() {
+    if (!profile) return;
+    setApplying(true);
+    try {
+      const res = await applyProfilePropagationAction(profile.id);
       if (!res.ok) {
         toast.error(res.error);
         return;
       }
-      toast.success("Profil kaydedildi.");
-      if (!profile) router.push(`/profiles/${res.id}`);
-      else router.refresh();
-    });
+      const r = res.result;
+      toast.success(`${r.updated} ilan profilden güncellendi.${r.lockedSkipped > 0 ? ` ${r.lockedSkipped} ilan kilitli olduğu için atlandı.` : ""}`);
+      setDialog(null);
+      setDiffPreview(null);
+      router.refresh();
+    } finally {
+      setApplying(false);
+    }
   }
 
   return (
@@ -447,6 +537,21 @@ export function ProfileForm({
         submit();
       }}
     >
+      {diffPreview && diffPreview.summary.affected > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm"
+          data-testid="propagation-banner"
+        >
+          <RefreshCw className="size-4 shrink-0 text-primary" />
+          <p className="min-w-0 flex-1">
+            Bağlı ilanlardan {diffPreview.summary.affected} tanesi profilin güncel halinden farklı.
+          </p>
+          <Button type="button" size="sm" onClick={() => setDialog("apply")}>
+            Önizle ve uygula
+          </Button>
+        </div>
+      )}
+
       {summary.length > 0 && (
         <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           <p className="font-medium">Kaydedilemedi, lütfen şunları düzeltin:</p>
@@ -1007,6 +1112,16 @@ export function ProfileForm({
           <Save /> {pending ? "Kaydediliyor..." : "Kaydet"}
         </Button>
       </div>
+
+      <PropagationDialog
+        open={dialog !== null}
+        onOpenChange={(o) => !o && setDialog(null)}
+        preview={dialog === "save" ? savePreview : diffPreview}
+        mode={dialog === "apply" ? "apply" : "save"}
+        busy={applying}
+        onApply={() => void (dialog === "apply" ? applyDiff() : confirmSave(true))}
+        onSaveOnly={() => void confirmSave(false)}
+      />
     </form>
   );
 }

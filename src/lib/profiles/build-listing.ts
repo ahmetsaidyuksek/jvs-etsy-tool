@@ -1,4 +1,4 @@
-import type { ListingInput } from "@/lib/listing-types";
+import type { ListingInput, PriceMatrixEntry } from "@/lib/listing-types";
 import { resolveListingQuestions } from "@/lib/personalization";
 import { compatibleColors } from "./colors";
 import { buildPriceMatrix, minPriceCents } from "./matrix";
@@ -30,6 +30,34 @@ export function truncateAtWord(text: string, max: number): string {
   return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trim();
 }
 
+/** Profilin fiyat/varyasyon tarafi: ilan fiyati, Beden x (murekkep tonuna uyan) Renk varyasyonlari ve fiyat matrisi (sent). */
+export type ProfilePricing = {
+  priceCents: number;
+  variations: { propertyName: string; value: string; priceCents: number | null }[];
+  priceMatrix: PriceMatrixEntry[];
+  /** Murekkep tonuna uyan renk sayisi (profilde renk var ama hicbiri uymuyorsa 0) */
+  colorCount: number;
+};
+
+export type PricingProfile = Pick<
+  ProfileDTO,
+  "price" | "sizeName" | "sizes" | "colorName" | "colors" | "cellOverrides" | "baseCostCents"
+>;
+
+export function buildProfilePricing(profile: PricingProfile, inkTone: InkTone | string): ProfilePricing {
+  const colors = compatibleColors(profile.colors, inkTone);
+  const variations: ProfilePricing["variations"] = [
+    ...profile.sizes.map((s) => ({
+      propertyName: profile.sizeName,
+      value: s.value,
+      priceCents: s.priceCents != null && s.priceCents > 0 ? s.priceCents : null,
+    })),
+    ...colors.map((c) => ({ propertyName: profile.colorName, value: c.value, priceCents: null })),
+  ];
+  const priceMatrix = buildPriceMatrix(profile, colors);
+  return { priceCents: minPriceCents(priceMatrix, profile.price), variations, priceMatrix, colorCount: colors.length };
+}
+
 /**
  * Profil sablonu + SKU -> taslak ListingInput (dolar).
  *  - Baslik = SKU kodu (profil adi hicbir yerde gecmez; YZ basliklari gelene kadar Toplu Duzenle'de degistirilir).
@@ -49,23 +77,17 @@ export function buildListingInputFromProfile(
   },
 ): ListingInput {
   const skuCode = opts.skuCode.trim();
-  const colors = compatibleColors(profile.colors, opts.inkTone);
-
-  const variations: NonNullable<ListingInput["variations"]> = [
-    ...profile.sizes.map((s) => ({
-      propertyName: profile.sizeName,
-      value: s.value,
-      price: s.priceCents != null && s.priceCents > 0 ? s.priceCents / 100 : null,
-    })),
-    ...colors.map((c) => ({ propertyName: profile.colorName, value: c.value, price: null })),
-  ];
-
-  const priceMatrix = buildPriceMatrix(profile, colors);
+  const pricing = buildProfilePricing(profile, opts.inkTone);
+  const variations: NonNullable<ListingInput["variations"]> = pricing.variations.map((v) => ({
+    propertyName: v.propertyName,
+    value: v.value,
+    price: v.priceCents == null ? null : v.priceCents / 100,
+  }));
 
   return {
     title: truncateAtWord(skuCode, 140),
     description: profile.description.replace(/{design}/gi, () => skuCode),
-    price: minPriceCents(priceMatrix, profile.price) / 100,
+    price: pricing.priceCents / 100,
     quantity: profile.quantity,
     tags: profile.tags,
     materials: profile.materials,
@@ -89,7 +111,7 @@ export function buildListingInputFromProfile(
     isTaxable: profile.isTaxable,
     attributes: profile.attributes,
     personalization: resolveListingQuestions(profile.personalization, opts.designCount),
-    priceMatrix,
+    priceMatrix: pricing.priceMatrix,
     state: "draft",
     variations,
     images: [],

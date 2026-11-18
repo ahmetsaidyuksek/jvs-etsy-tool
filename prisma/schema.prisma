@@ -66,6 +66,8 @@ model Listing {
   attributes           String             @default("[]")
   /// JSON: beden x renk fiyatlari [{ keys: [deger1, deger2?], priceCents }]; varyasyon gruplarinin sirasiyla
   priceMatrix          String             @default("[]")
+  /// JSON dizi: elle duzenlendigi icin profil degisikliklerinden korunan gruplar ("pricing" | "media")
+  lockedGroups         String             @default("[]")
   profileId            String?
   profile              ListingProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
   sectionId            String?

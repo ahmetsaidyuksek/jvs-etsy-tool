@@ -12,6 +12,10 @@ export type ListingState = (typeof LISTING_STATES)[number];
 export const SYNC_STATUSES = ["local", "synced", "dirty", "error"] as const;
 export type SyncStatus = (typeof SYNC_STATUSES)[number];
 
+/** Profilden gelen degisikliklere karsi elle duzenlenerek kilitlenebilen gruplar. */
+export const LOCK_GROUPS = ["pricing", "media"] as const;
+export type LockGroup = (typeof LOCK_GROUPS)[number];
+
 export const WHO_MADE = ["i_did", "someone_else", "collective"] as const;
 export type WhoMade = (typeof WHO_MADE)[number];
 
@@ -198,6 +202,8 @@ export type ListingDTO = {
   state: ListingState;
   /** Profil videosunun Drive dosyasi */
   videoDriveFileId: string | null;
+  /** Elle duzenlendigi icin profil degisikliklerinden korunan gruplar */
+  lockedGroups: LockGroup[];
   syncStatus: SyncStatus;
   syncError: string | null;
   lastSyncedAt: Date | null;

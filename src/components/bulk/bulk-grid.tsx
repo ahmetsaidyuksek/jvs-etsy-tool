@@ -15,6 +15,8 @@ import {
   Plus,
   Save,
   Send,
+  Link2,
+  Lock,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -39,6 +41,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { deleteBulkListingsAction, saveBulkRowsAction } from "@/app/(dashboard)/bulk/actions";
+import { relinkListingsAction } from "@/app/(dashboard)/listings/actions";
 import {
   COLUMNS,
   COLUMN_KEYS,
@@ -48,7 +51,7 @@ import {
   type ColumnKey,
 } from "@/lib/bulk/columns";
 import type { Option, TaxonomyOption } from "@/lib/etsy/options";
-import type { SyncStatus } from "@/lib/listing-types";
+import type { LockGroup, SyncStatus } from "@/lib/listing-types";
 import { cn } from "@/lib/utils";
 import { BulkEditDialog, type BulkEditKind, type PatchFn } from "./bulk-edit-dialog";
 import { buildColumns, buildGutter } from "./grid-columns";
@@ -70,6 +73,8 @@ export type InitialRow = {
   values: BulkRow;
   sync: SyncStatus;
   syncError: string | null;
+  locks: LockGroup[];
+  profileId: string | null;
 };
 
 export type BulkFilter = "all" | "unsynced" | "error";
@@ -127,7 +132,7 @@ export function BulkGrid({
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const [rows, setRows] = useState<GridRow[]>(() =>
-    initialRows.map((r) => gridRowFromSaved(r.id, r.values, r.sync, r.syncError)),
+    initialRows.map((r) => gridRowFromSaved(r.id, r.values, r.sync, r.syncError, r.locks, r.profileId)),
   );
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [hidden, setHidden] = useState<Set<ColumnKey>>(loadHidden);
@@ -142,6 +147,9 @@ export function BulkGrid({
   const [deleting, setDeleting] = useState(false);
   const [pushOpen, setPushOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [relinkOpen, setRelinkOpen] = useState(false);
+  const [relinkApply, setRelinkApply] = useState(true);
+  const [relinking, setRelinking] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   const rowsRef = useRef(rows);
@@ -168,6 +176,8 @@ export function BulkGrid({
   const dirtyCount = dirtyRows.length;
   const selectedRows = useMemo(() => rows.filter((r) => selected.has(r._key)), [rows, selected]);
   const selectedUnsaved = selectedRows.filter((r) => r._status !== "clean" || !r._id);
+  const lockedSelected = useMemo(() => selectedRows.filter((r) => r._id && r._locks.length > 0), [selectedRows]);
+  const lockedTotal = useMemo(() => rows.filter((r) => r._locks.length > 0).length, [rows]);
   const taxonomyPaths = useMemo(() => new Map(options.taxonomy.map((t) => [t.id, t.path])), [options.taxonomy]);
   const gridSkus = useMemo(() => new Set(rows.map((r) => normSku(r.sku)).filter(Boolean)), [rows]);
 
@@ -332,6 +342,31 @@ export function BulkGrid({
     }
   }
 
+  async function confirmRelink() {
+    const ids = lockedSelected.map((r) => r._id as string);
+    if (ids.length === 0) return;
+    setRelinking(true);
+    try {
+      const res = await relinkListingsAction(ids, undefined, relinkApply);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(
+        relinkApply && res.applied
+          ? `${res.unlocked} ilanın kilidi kaldırıldı, ${res.applied.updated} ilan profilden güncellendi.`
+          : `${res.unlocked} ilanın kilidi kaldırıldı.`,
+      );
+      setRelinkOpen(false);
+      // Degerler sunucuda degisti; tablo temiz oldugu icin yeniden yuklenir
+      window.location.reload();
+    } catch {
+      toast.error("Profile geri bağlanamadı.");
+    } finally {
+      setRelinking(false);
+    }
+  }
+
   // --- Ice aktarma ---
   function mergeImported(imported: BulkRow[]) {
     {
@@ -435,6 +470,7 @@ export function BulkGrid({
                 _id: x.id,
                 _sync: x.syncStatus ?? r._sync ?? "local",
                 _syncError: x.syncError ?? null,
+                _locks: x.lockedGroups ?? r._locks,
                 _status: "clean" as const,
                 _saveError: null,
               };
@@ -574,6 +610,14 @@ export function BulkGrid({
         <Button variant="outline" onClick={requestDelete} disabled={noSel}>
           <Trash2 /> Seçilenleri sil
         </Button>
+        <Button
+          variant="outline"
+          onClick={() => setRelinkOpen(true)}
+          disabled={lockedSelected.length === 0}
+          title="Elle düzenlenip kilitlenen fiyat/görsel gruplarını yeniden profile bağlar"
+        >
+          <Link2 /> Profile geri bağla{lockedSelected.length > 0 ? ` (${lockedSelected.length})` : ""}
+        </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" disabled={noSel} />}>
@@ -648,6 +692,11 @@ export function BulkGrid({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span className="tabular-nums">{rows.length} satır</span>
         <span className="tabular-nums">{selCount} seçili</span>
+        {lockedTotal > 0 && (
+          <span className="inline-flex items-center gap-1 tabular-nums text-amber-700 dark:text-amber-400" title="Elle düzenlendiği için profil değişikliklerinden korunan ilanlar">
+            <Lock className="size-3.5" /> {lockedTotal} kilitli
+          </span>
+        )}
         <span
           className={cn("tabular-nums", errorRowCount > 0 && "font-medium text-destructive")}
           title="Kırmızı hücrelerin üzerine gelince hata açıklaması görünür"
@@ -747,6 +796,35 @@ export function BulkGrid({
             </Button>
             <Button variant="destructive" disabled={deleting} onClick={() => void confirmDelete()}>
               {deleting && <Loader2 className="animate-spin" />} Sil
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={relinkOpen} onOpenChange={(o) => !o && !relinking && setRelinkOpen(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{lockedSelected.length} ilan profile geri bağlansın mı?</DialogTitle>
+            <DialogDescription>
+              Elle düzenlenen fiyat/görsel grupları kilitlidir; profildeki değişiklikler bu ilanlara yansımaz. Kilit kaldırılınca
+              bu gruplar yeniden profili izler.
+            </DialogDescription>
+          </DialogHeader>
+          {dirtyCount > 0 && (
+            <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
+              Kaydedilmemiş değişiklikler var; önce Kaydet&apos;e basın.
+            </p>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={relinkApply} onChange={(e) => setRelinkApply(e.target.checked)} />
+            Profilin güncel fiyat ve görsellerini şimdi uygula
+          </label>
+          <DialogFooter>
+            <Button variant="outline" disabled={relinking} onClick={() => setRelinkOpen(false)}>
+              Vazgeç
+            </Button>
+            <Button disabled={relinking || dirtyCount > 0} onClick={() => void confirmRelink()}>
+              {relinking && <Loader2 className="animate-spin" />} Geri bağla
             </Button>
           </DialogFooter>
         </DialogContent>

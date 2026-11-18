@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
-import { listingInputSchema, type ListingInput } from "@/lib/listing-types";
+import { z } from "zod";
+import { LOCK_GROUPS, listingInputSchema, type ListingInput } from "@/lib/listing-types";
+import { relinkListings, type ApplyResult } from "@/lib/profiles/propagate-service";
 import {
   deleteListings,
   duplicateListing,
@@ -48,7 +50,7 @@ export async function updateListingAction(
   const parsed = parseListing(input);
   if (!parsed.ok) return parsed;
   try {
-    const updated = await updateListing(id, parsed.data);
+    const updated = await updateListing(id, parsed.data, { source: "manual" });
     if (!updated) return { ok: false, error: "İlan bulunamadı." };
     const pushError = opts.push ? await tryPush(id) : undefined;
     revalidatePath("/listings");
@@ -101,5 +103,36 @@ export async function pushListingAction(id: string): Promise<SimpleResult> {
   } finally {
     revalidatePath("/listings");
     revalidatePath(`/listings/${id}`);
+  }
+}
+
+const relinkSchema = z.object({
+  ids: z.array(z.string().min(1).max(64)).min(1).max(1000),
+  groups: z.array(z.enum(LOCK_GROUPS)).max(LOCK_GROUPS.length).optional(),
+  applyNow: z.boolean(),
+});
+
+export type RelinkResult =
+  | { ok: true; unlocked: number; applied: ApplyResult | null }
+  | { ok: false; error: string };
+
+/** "Profile geri bagla": secili ilanlarda elle duzenleme kilidini kaldirir; istenirse profil degerlerini hemen uygular. */
+export async function relinkListingsAction(
+  ids: string[],
+  groups: ("pricing" | "media")[] | undefined,
+  applyNow: boolean,
+): Promise<RelinkResult> {
+  await requireSession();
+  const parsed = relinkSchema.safeParse({ ids, groups, applyNow });
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const res = await relinkListings(parsed.data.ids, parsed.data.groups, parsed.data.applyNow);
+    revalidatePath("/listings");
+    for (const id of parsed.data.ids.slice(0, 50)) revalidatePath(`/listings/${id}`);
+    revalidatePath("/bulk");
+    revalidatePath("/profiles/[id]", "page");
+    return { ok: true, ...res };
+  } catch (err) {
+    return { ok: false, error: messageOf(err, "Profile geri bağlanamadı.") };
   }
 }

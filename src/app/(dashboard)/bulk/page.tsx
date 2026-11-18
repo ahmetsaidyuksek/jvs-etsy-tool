@@ -34,6 +34,8 @@ async function BulkContent({ searchParams }: { searchParams: Promise<SearchParam
     values: rowFromListing(l),
     sync: l.syncStatus,
     syncError: l.syncError,
+    locks: l.lockedGroups,
+    profileId: l.profileId,
   }));
 
   return (

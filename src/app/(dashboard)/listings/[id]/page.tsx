@@ -4,12 +4,14 @@ import { Suspense } from "react";
 import { ExternalLink } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListingLocks } from "@/components/listings/listing-locks";
 import { ListingForm } from "@/components/listings/listing-form";
 import { formValuesFromListing } from "@/components/listings/form-values";
 import { StateBadge, SyncBadge } from "@/components/listings/status-badges";
 import { buildDefaultHints, loadEtsyOptions } from "@/lib/etsy/load-options";
 import type { ListingDTO } from "@/lib/listing-types";
 import { requireSession } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { getListing } from "@/lib/repositories/listings";
 import { getListingDefaults } from "@/lib/settings";
 
@@ -60,10 +62,15 @@ function SyncInfo({ listing }: { listing: ListingDTO }) {
 }
 
 async function EditListingContent({ listing }: { listing: ListingDTO }) {
-  const [defaults, options] = await Promise.all([getListingDefaults(), loadEtsyOptions()]);
+  const [defaults, options, profile] = await Promise.all([
+    getListingDefaults(),
+    loadEtsyOptions(),
+    listing.profileId ? prisma.listingProfile.findUnique({ where: { id: listing.profileId }, select: { name: true } }) : null,
+  ]);
   return (
     <div className="space-y-6">
       <SyncInfo listing={listing} />
+      <ListingLocks listingId={listing.id} locks={listing.lockedGroups} profileName={profile?.name ?? null} />
       <ListingForm
         listingId={listing.id}
         initial={formValuesFromListing(listing)}

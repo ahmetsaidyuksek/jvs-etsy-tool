@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { loadTaxonomyProperties } from "@/lib/etsy/load-options";
+import { applyProfilePropagation, type ApplyResult } from "@/lib/profiles/propagate-service";
 import type { TaxonomyPropertyOption } from "@/lib/etsy/options";
 import { parseProfileRow } from "@/lib/profiles/columns";
 import { MAX_PROFILE_IMPORT_ROWS, parseProfilesBuffer } from "@/lib/profiles/parse-file";
@@ -20,6 +21,7 @@ import {
 
 export type SimpleResult = { ok: true } | { ok: false; error: string };
 export type IdResult = { ok: true; id: string } | { ok: false; error: string };
+export type UpdateProfileResult = { ok: true; id: string; propagated?: ApplyResult } | { ok: false; error: string };
 
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
@@ -30,6 +32,13 @@ function messageOf(err: unknown, fallback: string): string {
 
 function firstIssue(error: z.ZodError): string {
   return error.issues[0]?.message ?? "Geçersiz değerler";
+}
+
+function revalidateAll(id: string) {
+  revalidatePath("/profiles");
+  revalidatePath(`/profiles/${id}`);
+  revalidatePath("/listings");
+  revalidatePath("/bulk");
 }
 
 function validId(id: unknown): id is string {
@@ -49,7 +58,15 @@ export async function createProfileAction(input: ProfileInput): Promise<IdResult
   }
 }
 
-export async function updateProfileAction(id: string, input: ProfileInput): Promise<IdResult> {
+/**
+ * Profili kaydeder. `propagate` true ise bagli ilanlara fiyat/varyasyon ve sabit gorsel/video degisiklikleri
+ * (kilitsiz gruplar) uygulanir; plan kayit sonrasi yeniden hesaplanir.
+ */
+export async function updateProfileAction(
+  id: string,
+  input: ProfileInput,
+  opts: { propagate?: boolean } = {},
+): Promise<UpdateProfileResult> {
   await requireSession();
   if (!validId(id)) return { ok: false, error: "Geçersiz istek." };
   const parsed = profileInputSchema.safeParse(input);
@@ -57,9 +74,17 @@ export async function updateProfileAction(id: string, input: ProfileInput): Prom
   try {
     const updated = await updateProfile(id, input);
     if (!updated) return { ok: false, error: "Profil bulunamadı." };
-    revalidatePath("/profiles");
-    revalidatePath(`/profiles/${id}`);
-    return { ok: true, id };
+    let propagated: ApplyResult | undefined;
+    if (opts.propagate === true) {
+      try {
+        propagated = (await applyProfilePropagation(id)) ?? undefined;
+      } catch (err) {
+        revalidateAll(id);
+        return { ok: false, error: `Profil kaydedildi ancak ilanlar güncellenemedi: ${messageOf(err, "bilinmeyen hata")}` };
+      }
+    }
+    revalidateAll(id);
+    return { ok: true, id, propagated };
   } catch (err) {
     return { ok: false, error: messageOf(err, "Profil kaydedilemedi.") };
   }

@@ -2,12 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LinkedListings } from "@/components/profiles/linked-listings";
 import { ProfileForm } from "@/components/profiles/profile-form";
 import { requireSession } from "@/lib/auth";
 import { getConnectionInfo } from "@/lib/drive";
 import { getProfileMediaState } from "@/lib/profile-media/service";
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
 import type { ProfileDTO } from "@/lib/profiles/types";
+import { listLinkedListings } from "@/lib/profiles/propagate-service";
 import { getProfile } from "@/lib/repositories/profiles";
 import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 
@@ -15,23 +17,28 @@ import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 export const instant = false;
 
 async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
-  const [options, feeConfig, defaults, media, drive] = await Promise.all([
+  const [options, feeConfig, defaults, media, drive, linked] = await Promise.all([
     loadEtsyOptions(),
     getFeeConfig(),
     getListingDefaults(),
     getProfileMediaState(profile.id),
     getConnectionInfo(),
+    listLinkedListings(profile.id),
   ]);
   return (
-    <ProfileForm
-      key={profile.updatedAt.getTime()}
-      profile={profile}
-      options={options}
-      feeConfig={feeConfig}
-      defaults={defaults}
-      media={media}
-      driveConnected={drive !== null}
-    />
+    <div className="space-y-6">
+      <ProfileForm
+        key={profile.updatedAt.getTime()}
+        profile={profile}
+        options={options}
+        feeConfig={feeConfig}
+        defaults={defaults}
+        media={media}
+        driveConnected={drive !== null}
+        linkedCount={linked.length}
+      />
+      <LinkedListings items={linked} />
+    </div>
   );
 }
 

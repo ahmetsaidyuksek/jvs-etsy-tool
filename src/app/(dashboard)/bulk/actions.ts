@@ -12,7 +12,7 @@ import {
   type BulkRow,
 } from "@/lib/bulk/columns";
 import { MAX_IMPORT_BYTES, parseImportBuffer } from "@/lib/bulk/parse-file";
-import { listingInputSchema, type SyncStatus } from "@/lib/listing-types";
+import { listingInputSchema, type LockGroup, type SyncStatus } from "@/lib/listing-types";
 import {
   createListing,
   deleteListings,
@@ -71,6 +71,8 @@ export type SaveRowResult = {
   row?: BulkRow;
   syncStatus?: SyncStatus;
   syncError?: string | null;
+  /** Elle duzenleme kilitleri (profil degisikliklerinden korunan gruplar) */
+  lockedGroups?: LockGroup[];
   created?: boolean;
 };
 
@@ -125,7 +127,7 @@ export async function saveBulkRowsAction(items: SaveRowItem[]): Promise<SaveBulk
 
         if (targetId) {
           claimed.add(targetId);
-          const dto = await updateListing(targetId, parsed.data);
+          const dto = await updateListing(targetId, parsed.data, { source: "manual" });
           if (dto) {
             results.push({
               clientKey: item.clientKey,
@@ -134,6 +136,7 @@ export async function saveBulkRowsAction(items: SaveRowItem[]): Promise<SaveBulk
               row: rowFromListing(dto),
               syncStatus: dto.syncStatus,
               syncError: dto.syncError,
+              lockedGroups: dto.lockedGroups,
               created: false,
             });
             continue;
@@ -153,6 +156,7 @@ export async function saveBulkRowsAction(items: SaveRowItem[]): Promise<SaveBulk
           row: rowFromListing(dto),
           syncStatus: dto.syncStatus,
           syncError: dto.syncError,
+          lockedGroups: dto.lockedGroups,
           created: true,
         });
       } catch (err) {

@@ -150,6 +150,14 @@ export async function getProfile(id: string): Promise<ProfileDTO | null> {
   return row ? toDTO(row) : null;
 }
 
+/** Kaydedilmeden once: onerilen girdinin (dolar) profil DTO'su. Yayilim onizlemesi icin; hicbir sey yazmaz. */
+export async function previewProfileFromInput(id: string, input: ProfileInput): Promise<ProfileDTO | null> {
+  const parsed = profileInputSchema.parse(input);
+  const row = await prisma.listingProfile.findUnique({ where: { id } });
+  if (!row) return null;
+  return toDTO({ ...row, ...(toData(parsed) as unknown as Partial<ListingProfile>) } as ListingProfile);
+}
+
 export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
   const parsed = profileInputSchema.parse(input);
   try {

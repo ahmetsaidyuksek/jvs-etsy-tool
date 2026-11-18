@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CellProps, Column } from "react-datasheet-grid";
-import { Pencil, Search } from "lucide-react";
+import { Lock, Pencil, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +23,7 @@ import {
   type ColumnSpec,
 } from "@/lib/bulk/columns";
 import { SYNC_STATUS_LABELS } from "@/lib/etsy/options";
+import { LOCK_LABELS } from "@/lib/profiles/propagate";
 import { cn } from "@/lib/utils";
 import type { ErrorsByKey, GridRow } from "./types";
 
@@ -313,6 +314,20 @@ function StatusCell({ rowData, columnData }: Props) {
   );
 }
 
+/** Elle duzenlenen (profil degisikliklerinden korunan) gruplar icin kilit simgesi. */
+function LockCell({ rowData }: Props) {
+  if (rowData._locks.length === 0) return <span className="w-3.5 shrink-0" />;
+  const title = [
+    ...rowData._locks.map((g) => LOCK_LABELS[g]),
+    "Profil değişiklikleri bu grubu güncellemez. Kaldırmak için Profile geri bağla'yı kullanın.",
+  ].join("\n");
+  return (
+    <span className="flex shrink-0 items-center text-amber-600 dark:text-amber-400" title={title} aria-label={title}>
+      <Lock className="size-3.5" />
+    </span>
+  );
+}
+
 // Sola yapisik "gutter": satir no, secim kutusu, durum ve SKU (react-datasheet-grid yalnizca bu sutunu dondurur)
 function GutterCell(props: Props) {
   const { rowData, rowIndex, columnData } = props;
@@ -321,6 +336,7 @@ function GutterCell(props: Props) {
       <span className="w-6 shrink-0 text-right text-[0.7rem] tabular-nums text-muted-foreground">{rowIndex + 1}</span>
       <SelectCell {...props} />
       <StatusCell {...props} />
+      <LockCell {...props} />
       {columnData.showSku && (
         <span className="min-w-0 flex-1 truncate text-left text-xs font-medium" title={rowData.sku}>
           {rowData.sku}
