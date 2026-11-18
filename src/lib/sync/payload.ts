@@ -193,11 +193,12 @@ export type FallbackPersonalization = {
   dropped: string[];
 };
 
-export const FALLBACK_QUESTION_TEXT = "Tasarım numarası";
+// Alici (ABD) bu metni gorur: ilan dili Ingilizce.
+export const FALLBACK_QUESTION_TEXT = "Design number";
 
 /**
  * Coklu soru/acilir liste reddedilirse tek zorunlu metin sorusu:
- * tasarim listesi varsa "Tasarım numarası" (en fazla 2 karakter); yoksa ilk metin kutusu. Digerleri atilir ve bildirilir.
+ * tasarim listesi varsa "Design number" (en fazla 2 karakter); yoksa ilk metin kutusu. Digerleri atilir ve bildirilir.
  * Ana metin kutusuyla birlestirmek mumkun degildir (Etsy tek metin sorusu kabul eder): tasarim sorusu korunur.
  */
 export function buildFallbackPersonalization(questions: PersonalizationQuestion[]): FallbackPersonalization | null {
@@ -208,7 +209,7 @@ export function buildFallbackPersonalization(questions: PersonalizationQuestion[
       body: [
         {
           question_text: FALLBACK_QUESTION_TEXT,
-          instructions: `Tasarım numarasını yazın (1-${n})`,
+          instructions: `Enter the design number (1-${n})`,
           question_type: "text_input",
           required: true,
           max_allowed_characters: 2,

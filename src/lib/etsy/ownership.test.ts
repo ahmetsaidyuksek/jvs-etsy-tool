@@ -87,9 +87,9 @@ function listingCalls(api: EtsyApi, id: number): { name: string; run: () => Prom
   ];
 }
 
-describe("global yazma kilidi (varsayılan) her şeyden önce çalışır", () => {
-  test("kilit açılmadan hiçbir yazma fetch'e ulaşmaz", async () => {
-    const { api, calls } = makeApi({ writesEnabled: undefined });
+describe("global yazma kilidi her şeyden önce çalışır", () => {
+  test("kilit kapalıyken hiçbir yazma fetch'e ulaşmaz", async () => {
+    const { api, calls } = makeApi({ writesEnabled: false });
     for (const c of listingCalls(api, Number(APP_ID))) {
       await assert.rejects(c.run(), (e: unknown) => e instanceof EtsyApiError && e.status === 403, c.name);
     }

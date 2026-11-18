@@ -16,7 +16,6 @@ let RateLimiter: typeof import("@/lib/etsy/rate-limit").RateLimiter;
 let push: typeof import("./push");
 let invMod: typeof import("./inventory");
 let payload: typeof import("./payload");
-let listingsSync: typeof import("./listings");
 let reqMod: typeof import("@/lib/etsy/requests");
 let encode: typeof import("@/lib/etsy/encode");
 let guard: typeof import("@/lib/etsy/write-guard");
@@ -31,7 +30,6 @@ before(async () => {
   push = await import("./push");
   invMod = await import("./inventory");
   payload = await import("./payload");
-  listingsSync = await import("./listings");
   reqMod = await import("@/lib/etsy/requests");
   encode = await import("@/lib/etsy/encode");
   guard = await import("@/lib/etsy/write-guard");
@@ -428,7 +426,7 @@ describe("gönderim hattı", () => {
     assert.equal(posts[0].query.supports_multiple_personalization_questions, "true");
     const fb = (posts[1].json as { personalization_questions: Record<string, unknown>[] }).personalization_questions;
     assert.deepEqual(fb, [
-      { question_text: "Tasarım numarası", instructions: "Tasarım numarasını yazın (1-12)", question_type: "text_input", required: true, max_allowed_characters: 2 },
+      { question_text: "Design number", instructions: "Enter the design number (1-12)", question_type: "text_input", required: true, max_allowed_characters: 2 },
     ]);
     const row = await prisma.listing.findUnique({ where: { id } });
     assert.equal(row!.lastPushMode, "fallback");
@@ -609,10 +607,9 @@ describe("hız sınırı", () => {
 });
 
 describe("kilitler", () => {
-  test("yazma ve yayın kilitleri kapalı; pushListingToEtsy kilitliyken reddeder", async () => {
-    assert.equal(guard.ETSY_WRITES_ENABLED, false);
+  test("aşama D: tekli yazma açık; toplu gönderim ve yayınlama kapalı", () => {
+    assert.equal(guard.ETSY_WRITES_ENABLED, true);
+    assert.equal(guard.ETSY_BULK_PUSH_ENABLED, false);
     assert.equal(guard.ETSY_ALLOW_PUBLISH, false);
-    const id = await mkListing({});
-    await assert.rejects(listingsSync.pushListingToEtsy(id), /kapalı/);
   });
 });

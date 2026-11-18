@@ -59,7 +59,12 @@ import { buildColumns, buildGutter } from "./grid-columns";
 import { ImportDialog } from "./import-dialog";
 import { PushDialog, type PushTarget } from "./push-dialog";
 import { PlanDialog } from "@/components/listings/plan-dialog";
-import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
+import {
+  ETSY_BULK_PUSH_DISABLED_MESSAGE,
+  ETSY_BULK_PUSH_ENABLED,
+  ETSY_WRITES_DISABLED_MESSAGE,
+  ETSY_WRITES_ENABLED,
+} from "@/lib/etsy/write-guard";
 import { TaxonomyDialog } from "./taxonomy-picker";
 import {
   gridRowFromSaved,
@@ -747,8 +752,14 @@ export function BulkGrid({
           <Button
             variant="outline"
             onClick={() => setPushOpen(true)}
-            disabled={selectedEditable.length === 0 || !ETSY_WRITES_ENABLED}
-            title={ETSY_WRITES_ENABLED ? "İçe aktarılan (salt okunur) ilanlar Etsy'ye gönderilmez" : ETSY_WRITES_DISABLED_MESSAGE}
+            disabled={selectedEditable.length === 0 || !ETSY_WRITES_ENABLED || !ETSY_BULK_PUSH_ENABLED}
+            title={
+              !ETSY_WRITES_ENABLED
+                ? ETSY_WRITES_DISABLED_MESSAGE
+                : !ETSY_BULK_PUSH_ENABLED
+                  ? ETSY_BULK_PUSH_DISABLED_MESSAGE
+                  : "İçe aktarılan (salt okunur) ilanlar Etsy'ye gönderilmez"
+            }
           >
             <Send /> Seçilenleri Etsy&apos;ye Gönder
           </Button>

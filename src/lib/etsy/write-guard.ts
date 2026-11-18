@@ -1,10 +1,17 @@
 // Etsy'ye YAZMA kilidi (istemci ve sunucu tarafinda kullanilabilir).
 //
-// Mağaza bağlandı ve mevcut ilanlara kesinlikle dokunulmamalı. Bu yüzden uygulama şu an
-// Etsy'den yalnızca VERİ OKUR: ilan oluşturma/güncelleme/silme, varyasyon ve görsel
-// gönderimi kapalıdır. Yükleme kodları yeniden yazılana kadar bu değer `false` kalmalıdır.
+// Mağazadan içe aktarılan ilanlara yazma her zaman yasaktır (ownership.ts + Listing.origin).
+// Kademeli açılış (aşama D, 2026-11-18): yalnızca uygulamanın oluşturduğu ilanlar, TASLAK olarak,
+// tek tek gönderilebilir. Kapatmak için `false` yapın.
 // Bilerek bir ortam değişkenine bağlanmadı: yanlışlıkla açılamasın, açmak kod değişikliği gerektirsin.
-export const ETSY_WRITES_ENABLED = false as const;
+export const ETSY_WRITES_ENABLED: boolean = true;
+
+// Toplu gönderim (ızgaradan "Seçilenleri Etsy'ye Gönder"): ilk test taslağı Etsy'de birlikte
+// doğrulanana kadar kapalı.
+export const ETSY_BULK_PUSH_ENABLED: boolean = false;
+
+export const ETSY_BULK_PUSH_DISABLED_MESSAGE =
+  "Toplu gönderim şimdilik kapalı: önce tek bir test taslağı Etsy'de doğrulanacak. İlanları tek tek gönderebilirsiniz.";
 
 export const ETSY_WRITES_DISABLED_MESSAGE =
   "Etsy'ye gönderim şu an kapalı: uygulama mağazadan yalnızca veri okuyor, ilanlarınıza dokunmuyor.";
