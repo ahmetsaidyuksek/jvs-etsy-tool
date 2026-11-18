@@ -10,7 +10,8 @@ import {
   duplicateListing,
   updateListing,
 } from "@/lib/repositories/listings";
-import { deleteListingOnEtsy, pushListingToEtsy } from "@/lib/sync/listings";
+import { deleteListingOnEtsy, previewPushPlan, pushListingToEtsy } from "@/lib/sync/listings";
+import type { PushPlan } from "@/lib/sync/push";
 
 export type SaveResult =
   | { ok: true; id: string; pushed: boolean; pushError?: string }
@@ -103,6 +104,20 @@ export async function pushListingAction(id: string): Promise<SimpleResult> {
   } finally {
     revalidatePath("/listings");
     revalidatePath(`/listings/${id}`);
+  }
+}
+
+export type PlanResult = { ok: true; plan: PushPlan } | { ok: false; error: string };
+
+/** "Deneme": Etsy'ye ne gidecegini hesaplar (yazma yok; yalniz okuma ve Drive meta). Yazma kilidi acik olmasa da calisir. */
+export async function previewPushPlanAction(id: string): Promise<PlanResult> {
+  await requireSession();
+  const parsed = z.string().min(1).max(64).safeParse(id);
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    return { ok: true, plan: await previewPushPlan(parsed.data) };
+  } catch (err) {
+    return { ok: false, error: messageOf(err, "Deneme hesaplanamadı.") };
   }
 }
 

@@ -84,6 +84,13 @@ model Listing {
   syncStatus           String             @default("local")
   syncError            String?
   lastSyncedAt         DateTime?
+  /// JSON: son Etsy gonderiminin adim gunlugu { runId, startedAt, fingerprint, steps: [{ id, status, at, error? }], warnings }
+  pushLog              String?
+  /// Son gonderimde kisisellestirme modu: multi | fallback | none
+  lastPushMode         String?
+  /// Etsy'ye yuklenen videonun Etsy kimligi ve kaynagi (Drive dosyasi); kaynak degisince video degistirilir
+  etsyVideoId          String?
+  etsyVideoDriveFileId String?
   images               ListingImage[]
   variations           ListingVariation[]
   createdAt            DateTime           @default(now())

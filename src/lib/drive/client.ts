@@ -9,6 +9,9 @@ const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3/files";
 export const FOLDER_MIME = "application/vnd.google-apps.folder";
 export const MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024;
+/** Etsy gonderimi: gorsel en fazla 20 MB, video en fazla 100 MB (indirme ust siniri 100 MB). */
+export const MAX_IMAGE_DOWNLOAD_BYTES = 20 * 1024 * 1024;
+export const MAX_VIDEO_DOWNLOAD_BYTES = 100 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const UPLOAD_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const ROOT_FOLDER_NAME = "Etsy Tasarımları";
@@ -190,12 +193,12 @@ export async function getFileThumbnail(
   return { body: await res.arrayBuffer(), contentType: res.headers.get("content-type") ?? "image/png" };
 }
 
-/** Dosya içeriğini indirir (alt=media). maxBytes (en fazla 25 MB) aşılırsa hata verir. */
+/** Dosya içeriğini indirir (alt=media). maxBytes (en fazla 100 MB; varsayılan 25 MB) aşılırsa hata verir. */
 export async function downloadFile(
   fileId: string,
   maxBytes: number = MAX_DOWNLOAD_BYTES,
 ): Promise<{ body: Buffer; contentType: string }> {
-  const limit = Math.min(maxBytes, MAX_DOWNLOAD_BYTES);
+  const limit = Math.min(maxBytes, MAX_VIDEO_DOWNLOAD_BYTES);
   const tooBig = () => new DriveError(`Dosya çok büyük (en fazla ${Math.round((limit / 1024 / 1024) * 10) / 10} MB).`);
   const res = await driveFetch(`/files/${encodeURIComponent(assertId(fileId))}`, { alt: "media", supportsAllDrives: true });
   const declared = Number(res.headers.get("content-length"));

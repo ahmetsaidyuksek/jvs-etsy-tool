@@ -14,6 +14,7 @@ import {
   PencilRuler,
   Plus,
   Save,
+  Search,
   Send,
   Link2,
   Lock,
@@ -57,6 +58,7 @@ import { BulkEditDialog, type BulkEditKind, type PatchFn } from "./bulk-edit-dia
 import { buildColumns, buildGutter } from "./grid-columns";
 import { ImportDialog } from "./import-dialog";
 import { PushDialog, type PushTarget } from "./push-dialog";
+import { PlanDialog } from "@/components/listings/plan-dialog";
 import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
 import { TaxonomyDialog } from "./taxonomy-picker";
 import {
@@ -159,6 +161,7 @@ export function BulkGrid({
   const [deleteKeys, setDeleteKeys] = useState<string[] | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [pushOpen, setPushOpen] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [relinkOpen, setRelinkOpen] = useState(false);
   const [relinkApply, setRelinkApply] = useState(true);
@@ -735,6 +738,14 @@ export function BulkGrid({
           </Button>
           <Button
             variant="outline"
+            onClick={() => setPlanOpen(true)}
+            disabled={selectedEditable.filter((r) => r._id).length === 0 || dirtyCount > 0}
+            title="Etsy'ye hiçbir şey göndermeden, gidecek istekleri gösterir (kaydedilmiş ilanlar)"
+          >
+            <Search /> Deneme: Etsy&apos;ye ne gidecek?
+          </Button>
+          <Button
+            variant="outline"
             onClick={() => setPushOpen(true)}
             disabled={selectedEditable.length === 0 || !ETSY_WRITES_ENABLED}
             title={ETSY_WRITES_ENABLED ? "İçe aktarılan (salt okunur) ilanlar Etsy'ye gönderilmez" : ETSY_WRITES_DISABLED_MESSAGE}
@@ -901,6 +912,12 @@ export function BulkGrid({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PlanDialog
+        open={planOpen}
+        onOpenChange={setPlanOpen}
+        targets={selectedEditable.filter((r) => r._id).map((r) => ({ id: r._id as string, label: r.sku || r.title || "(adsız)" }))}
+      />
 
       <PushDialog
         open={pushOpen}

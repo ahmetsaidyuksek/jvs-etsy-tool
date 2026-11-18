@@ -176,42 +176,69 @@ export type EtsyShopReceipt = {
 export type EtsyReceiptsPage = { count: number; results: EtsyShopReceipt[] };
 
 // --- Yazma yukleri -----------------------------------------------------------
+// Kaynak: Etsy OpenAPI v3 (createDraftListing / updateListing gövde şemaları). Yalnızca şemanın izin verdiği alanlar.
 
+/**
+ * createDraftListing govdesi (application/x-www-form-urlencoded). Etsy: SKU, state ve (eski) kisisellestirme
+ * alanlari bu uc noktada YOKTUR; fiyat/adet/SKU envanterle (updateListingInventory), kisisellestirme kendi
+ * ucuyla gonderilir. Yeni ilan her zaman taslaktir.
+ */
 export type CreateDraftListingInput = {
+  quantity: number;
   title: string;
   description: string;
-  /** Ondalik dolar */
+  /** Ondalik dolar. TODO(verify): Etsy ornekleri tamsayi gosterebilir; fiyat zaten envanterle kesinlesir. */
   price: number;
-  quantity: number;
   who_made: string;
   when_made: string;
   taxonomy_id: number;
   shipping_profile_id?: number;
   return_policy_id?: number;
   readiness_state_id?: number;
-  production_partner_ids?: number[];
-  tags?: string[];
+  shop_section_id?: number;
   materials?: string[];
-  is_supply: boolean;
-  type?: "physical" | "download";
-  sku?: string[];
+  tags?: string[];
   styles?: string[];
+  production_partner_ids?: number[];
   item_weight?: number;
   item_length?: number;
   item_width?: number;
   item_height?: number;
   item_weight_unit?: "oz" | "lb" | "g" | "kg";
   item_dimensions_unit?: "in" | "ft" | "mm" | "cm" | "m" | "yd" | "inches";
+  is_supply: boolean;
   should_auto_renew?: boolean;
   is_taxable?: boolean;
-  /**
-   * ESKI tek-alanli kisisellestirme. TODO(verify): Etsy bu alanlari kullanimdan kaldirdi (olusturma/guncellemede hata
-   * verebilir); varsayilan olarak GONDERILMEZ, bkz. buildPayload(legacyPersonalization).
-   */
-  is_personalizable?: boolean;
-  personalization_is_required?: boolean;
-  personalization_char_count_max?: number;
-  personalization_instructions?: string;
+  type?: "physical" | "download" | "both";
+};
+
+/**
+ * updateListing govdesi (PATCH, form-urlencoded). Etsy'de guncellemede price/quantity/sku/styles/readiness_state_id
+ * YOK; onlar envanter ya da olusturma ile gider. `state` bilerek yok: uygulama ilani yayinlamaz.
+ */
+export type UpdateListingInput = {
+  image_ids?: number[];
+  title?: string;
+  description?: string;
+  materials?: string[];
+  should_auto_renew?: boolean;
+  shipping_profile_id?: number;
+  return_policy_id?: number;
+  shop_section_id?: number;
+  item_weight?: number;
+  item_length?: number;
+  item_width?: number;
+  item_height?: number;
+  item_weight_unit?: "oz" | "lb" | "g" | "kg";
+  item_dimensions_unit?: "in" | "ft" | "mm" | "cm" | "m" | "yd" | "inches";
+  is_taxable?: boolean;
+  taxonomy_id?: number;
+  tags?: string[];
+  who_made?: string;
+  when_made?: string;
+  is_supply?: boolean;
+  production_partner_ids?: number[];
+  type?: "physical" | "download" | "both";
 };
 
 /** getSellerTaxonomyNodeProperties yaniti (GET /seller-taxonomy/nodes/{taxonomy_id}/properties). */
@@ -236,7 +263,7 @@ export type EtsyTaxonomyProperty = {
   selected_values?: EtsyTaxonomyPropertyValue[];
 };
 
-/** updateListingPersonalization govdesi. */
+/** updateListingPersonalization govdesi (JSON). */
 export type UpdatePersonalizationInput = {
   personalization_questions: {
     question_text: string;
@@ -249,11 +276,22 @@ export type UpdatePersonalizationInput = {
   }[];
 };
 
-/** updateListingProperty govdesi (application/x-www-form-urlencoded). */
+export type EtsyPersonalizationQuestion = UpdatePersonalizationInput["personalization_questions"][number] & {
+  question_id?: number;
+};
+export type EtsyListingPersonalization = { personalization_questions: EtsyPersonalizationQuestion[] };
+
+/** updateListingProperty govdesi (application/x-www-form-urlencoded; diziler virgulle ayrilir). */
 export type UpdateListingPropertyInput = { value_ids: number[]; values: string[]; scale_id?: number };
 
-export type UpdateListingInput = Partial<CreateDraftListingInput> & {
-  state?: "active" | "inactive" | "draft";
+export type EtsyListingVideo = {
+  video_id: number;
+  listing_id?: number;
+  height?: number;
+  width?: number;
+  thumbnail_url?: string;
+  video_url?: string;
+  video_state?: string;
 };
 
 export type UpdateInventoryInput = {
@@ -264,10 +302,12 @@ export type UpdateInventoryInput = {
       property_name: string;
       value_ids: number[];
       values: string[];
+      scale_id?: number | null;
     }[];
-    offerings: { price: number; quantity: number; is_enabled: boolean }[];
+    offerings: { price: number; quantity: number; is_enabled: boolean; readiness_state_id: number | null }[];
   }[];
   price_on_property?: number[];
   quantity_on_property?: number[];
   sku_on_property?: number[];
+  readiness_state_on_property?: number[];
 };

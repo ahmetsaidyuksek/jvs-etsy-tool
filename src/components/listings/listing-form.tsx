@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Save, Send, Search, X } from "lucide-react";
+import { FlaskConical, Save, Send, Search, X } from "lucide-react";
+import { PlanDialog } from "@/components/listings/plan-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -144,6 +145,7 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
   const router = useRouter();
   const [values, setValues] = useState<ListingFormValues>(initial);
   const [summary, setSummary] = useState<string[]>([]);
+  const [planOpen, setPlanOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [taxQuery, setTaxQuery] = useState("");
   // Canli dogrulama: kayitli veri kurallara uymuyorsa da sayfa acilir ve hata kirmizi gorunur.
@@ -529,6 +531,9 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
               <Link href="/listings" className={buttonVariants({ variant: "ghost" })}>
                 İptal
               </Link>
+              <Button type="button" variant="outline" disabled={pending} onClick={() => setPlanOpen(true)} title="Kayıtlı hâlini gösterir; önce Kaydet'e basın">
+                <FlaskConical /> Deneme: Etsy&apos;ye ne gidecek?
+              </Button>
               <Button type="button" variant="outline" disabled={pending} onClick={() => submit(false)}>
                 <Save /> {pending ? "Kaydediliyor..." : "Kaydet"}
               </Button>
@@ -544,6 +549,7 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
           )}
         </div>
       </div>
+      <PlanDialog open={planOpen} onOpenChange={setPlanOpen} targets={[{ id: listingId, label: values.title || "İlan" }]} />
     </form>
   );
 }

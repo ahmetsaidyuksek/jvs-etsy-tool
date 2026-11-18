@@ -151,23 +151,19 @@ describe("uygulamanın oluşturduğu ilan (origin app + etsyCreatedAt)", () => {
   });
 });
 
-describe("state: active varsayılan olarak reddedilir", () => {
-  test("uygulama ilanında bile aktif yapma reddedilir (fetch yok)", async () => {
+describe("state hiçbir gövdede gönderilmez", () => {
+  test("state içeren güncelleme (active/draft/inactive) istek oluşturulmadan reddedilir (fetch yok)", async () => {
     const { api, calls } = makeApi();
-    await assert.rejects(
-      api.updateListing(Number(APP_ID), { state: "active" }),
-      (e: unknown) => e instanceof EtsyApiError && e.status === 403,
-    );
+    for (const state of ["active", "draft", "inactive"]) {
+      await assert.rejects(api.updateListing(Number(APP_ID), { state } as never), /state/);
+    }
     assert.equal(calls.length, 0);
-    await api.updateListing(Number(APP_ID), { state: "draft" });
-    await api.updateListing(Number(APP_ID), { state: "inactive" });
-    assert.equal(calls.length, 2);
   });
 
-  test("yayın bayrağı (yalnızca test geçersiz kılmasıyla) açılırsa geçer", async () => {
+  test("yayın bayrağı (yalnızca test geçersiz kılmasıyla) açılsa bile state oluşturulamaz", async () => {
     const { api, calls } = makeApi({ allowPublish: true });
-    await api.updateListing(Number(APP_ID), { state: "active" });
-    assert.equal(calls.length, 1);
+    await assert.rejects(api.updateListing(Number(APP_ID), { state: "active" } as never), /state/);
+    assert.equal(calls.length, 0);
   });
 });
 

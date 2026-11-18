@@ -23,7 +23,8 @@ export type PushTarget = {
 
 type Outcome = { ok: boolean; error?: string };
 
-const CONCURRENCY = 2;
+// Etsy hiz siniri ve kopya riskine karsi eszamanlilik 1
+const CONCURRENCY = 1;
 
 export function PushDialog({
   open,
@@ -51,7 +52,6 @@ export function PushDialog({
 
   const byId = new Map(targets.map((t) => [t.id, t]));
   const activeCount = targets.filter((t) => t.state === "active").length;
-  const draftCount = targets.length - activeCount;
 
   const finished = runIds.filter((id) => results[id]).length;
   const errored = runIds.filter((id) => results[id] && !results[id].ok).length;
@@ -138,12 +138,8 @@ export function PushDialog({
         {phase === "confirm" && unsavedCount === 0 && (
           <div className="space-y-2 text-sm">
             <p>
-              <strong>{activeCount}</strong> satırın durumu <code>active</code>: bunlar Etsy&apos;de yayınlanacak ve her
-              aktif ilan için Etsy&apos;nin <strong>$0,20</strong> ilan ücreti alınır (toplam yaklaşık $
-              {(activeCount * 0.2).toFixed(2)}).
-            </p>
-            <p>
-              <strong>{draftCount}</strong> satır taslak (<code>draft</code>) olarak kalır; ücretsizdir.
+              Tüm ilanlar Etsy&apos;de <strong>taslak</strong> olarak oluşturulur; uygulama ilan yayınlamaz (yayınlamayı Etsy
+              panelinden yaparsınız). {activeCount > 0 && <>Durumu <code>active</code> olan {activeCount} satır da taslak kalır.</>}
             </p>
           </div>
         )}

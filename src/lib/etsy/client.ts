@@ -1,6 +1,8 @@
 import "server-only";
 import type {
   CreateDraftListingInput,
+  EtsyListingPersonalization,
+  EtsyListingVideo,
   EtsyListingInventory,
   EtsyListingImage,
   EtsyListingState,
@@ -21,6 +23,10 @@ import type {
   UpdateListingPropertyInput,
   UpdatePersonalizationInput,
 } from "./types";
+import { EtsyApiError, parseEtsyErrorBody } from "./errors";
+import { DailyLimitError, etsyRateLimiter, type RateLimiter } from "./rate-limit";
+import { req, type EtsyRequestSpec } from "./requests";
+import { toUrlSearchParams } from "./encode";
 import { assertAppOwnedListing, assertAppOwnedSection } from "./ownership";
 import { EtsyOwnershipError, UNKNOWN_WRITE_MESSAGE, classifyEtsyWritePath, requestsActiveState } from "./ownership-core";
 import {
@@ -33,15 +39,7 @@ import {
 export const ETSY_API_BASE = "https://api.etsy.com/v3/application";
 export const ETSY_TOKEN_URL = "https://api.etsy.com/v3/public/oauth/token";
 
-/** Etsy'den gelen hata. Mesaj, Etsy'nin dondurdugu hata metnidir. */
-export class EtsyApiError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = "EtsyApiError";
-    this.status = status;
-  }
-}
+export { EtsyApiError };
 
 /** Bagli bir Etsy hesabi yokken firlatilir. */
 export class EtsyNotConnectedError extends Error {
@@ -84,6 +82,7 @@ export type ReceiptsQuery = {
 };
 
 export type UploadImageInput = { data: Buffer; filename: string; contentType?: string; rank?: number; altText?: string };
+export type UploadVideoInput = { data: Buffer; filename: string; contentType?: string };
 
 /** Etsy API arayuzu. */
 export interface EtsyApi {
@@ -99,6 +98,14 @@ export interface EtsyApi {
   updateListingInventory(listingId: number, input: UpdateInventoryInput): Promise<EtsyListingInventory>;
   uploadListingImage(listingId: number, input: UploadImageInput): Promise<EtsyListingImage>;
   deleteListingImage(listingId: number, imageId: number): Promise<void>;
+  getListingImages(listingId: number): Promise<EtsyListingImage[]>;
+  getListingVideos(listingId: number): Promise<EtsyListingVideo[]>;
+  getListingPersonalization(listingId: number): Promise<EtsyListingPersonalization>;
+  /** POST /shops/{shop}/sections (yazma). Donus: olusan bolum. */
+  createShopSection(title: string): Promise<EtsyShopSection>;
+  uploadListingVideo(listingId: number, input: UploadVideoInput): Promise<EtsyListingVideo>;
+  deleteListingVideo(listingId: number, videoId: number): Promise<void>;
+  deleteListingPersonalization(listingId: number): Promise<void>;
   getShippingProfiles(): Promise<EtsyShippingProfile[]>;
   getReturnPolicies(): Promise<EtsyReturnPolicy[]>;
   getReadinessStateDefinitions(): Promise<EtsyReadinessStateDefinition[]>;
@@ -113,8 +120,8 @@ export interface EtsyApi {
   getShopReceipts(q: ReceiptsQuery): Promise<EtsyReceiptsPage>;
 }
 
-const MAX_TRIES = 3;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const MAX_TRIES = 5;
+const MAX_RETRY_WAIT_MS = 30_000;
 
 type RequestOptions = {
   method?: string;
@@ -127,7 +134,7 @@ type RequestOptions = {
   skipAuth?: boolean;
 };
 
-function extractMessage(body: unknown, fallback: string): string {
+export function extractMessage(body: unknown, fallback: string): string {
   if (body && typeof body === "object") {
     const b = body as Record<string, unknown>;
     if (typeof b.error === "string") return b.error;
@@ -145,6 +152,7 @@ export type EtsyTestOverrides = {
   writesEnabled?: boolean;
   allowPublish?: boolean;
   fetch?: typeof fetch;
+  rateLimiter?: RateLimiter;
 };
 
 export class RealEtsyApi implements EtsyApi {
@@ -174,7 +182,7 @@ export class RealEtsyApi implements EtsyApi {
       !allowPublish &&
       requestsActiveState({ query: opts.query, json: opts.json, urlencoded: opts.urlencoded, form: opts.form })
     ) {
-      throw new EtsyApiError(403, ETSY_PUBLISH_BLOCKED_MESSAGE);
+      throw new EtsyApiError(403, ETSY_PUBLISH_BLOCKED_MESSAGE, { source: "local" });
     }
     const target = classifyEtsyWritePath(method, path);
     switch (target.kind) {
@@ -204,7 +212,7 @@ export class RealEtsyApi implements EtsyApi {
     const method = (opts.method ?? "GET").toUpperCase();
     if (method !== "GET") {
       const writesEnabled: boolean = this.testOverrides?.writesEnabled ?? ETSY_WRITES_ENABLED;
-      if (!writesEnabled) throw new EtsyApiError(403, ETSY_WRITES_DISABLED_MESSAGE);
+      if (!writesEnabled) throw new EtsyApiError(403, ETSY_WRITES_DISABLED_MESSAGE, { source: "local" });
       await this.assertWriteAllowed(method, path, opts);
     }
 
@@ -213,8 +221,15 @@ export class RealEtsyApi implements EtsyApi {
       if (v !== undefined) url.searchParams.set(k, String(v));
     }
 
+    const limiter = this.testOverrides?.rateLimiter ?? etsyRateLimiter;
     let lastError: EtsyApiError | undefined;
     for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+      try {
+        await limiter.acquire();
+      } catch (err) {
+        if (err instanceof DailyLimitError) throw new EtsyApiError(429, err.message, { source: "local" });
+        throw err;
+      }
       const headers: Record<string, string> = { "x-api-key": buildApiKeyHeader(), Accept: "application/json" };
       if (!opts.skipAuth) headers.Authorization = `Bearer ${await this.getAccessToken()}`;
       let body: BodyInit | undefined;
@@ -229,32 +244,51 @@ export class RealEtsyApi implements EtsyApi {
       }
 
       const doFetch = this.testOverrides?.fetch ?? fetch;
-      const res = await doFetch(url, { method: opts.method ?? "GET", headers, body, cache: "no-store" });
+      const res = await doFetch(url, {
+        method: opts.method ?? "GET",
+        headers,
+        body,
+        cache: "no-store",
+        signal: AbortSignal.timeout(opts.form ? 300_000 : 60_000),
+      });
+      limiter.noteResponse(res.headers);
       if (res.ok) {
         if (res.status === 204) return undefined as T;
         const text = await res.text();
         return (text ? JSON.parse(text) : undefined) as T;
       }
 
-      let parsed: unknown;
       const text = await res.text().catch(() => "");
-      try {
-        parsed = text ? JSON.parse(text) : undefined;
-      } catch {
-        parsed = undefined;
-      }
-      lastError = new EtsyApiError(res.status, extractMessage(parsed, text.slice(0, 200) || res.statusText));
+      const parsed = parseEtsyErrorBody(text, res.statusText);
+      const retryAfter = Number(res.headers.get("retry-after"));
+      const retryAfterSec = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined;
+      lastError = new EtsyApiError(res.status, parsed.message, { details: parsed.details, retryAfterSec });
 
-      // 429: istek islenmedi, her zaman tekrar denenebilir. 5xx: yalnizca idempotent
-      // metotlarda tekrar dene; POST/PATCH tekrarlanirsa Etsy'de kopya ilan olusabilir.
+      // 429: istek islenmedi, her zaman tekrar denenebilir (retry-after kadar bekle). 5xx: yalnizca idempotent
+      // metotlarda tekrar dene; POST/PATCH tekrarlanirsa Etsy'de kopya olusabilir.
       const idempotent = method === "GET" || method === "PUT" || method === "DELETE";
       const retryable = res.status === 429 || (res.status >= 500 && idempotent);
       if (!retryable || attempt === MAX_TRIES) break;
-      const retryAfter = Number(res.headers.get("retry-after"));
-      const delay = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 500 * 2 ** (attempt - 1);
-      await sleep(Math.min(delay, 10_000));
+      const delay = retryAfterSec ? retryAfterSec * 1000 : 500 * 2 ** (attempt - 1);
+      limiter.pauseFor(Math.min(delay, MAX_RETRY_WAIT_MS));
     }
     throw lastError ?? new EtsyApiError(0, "Bilinmeyen Etsy hatası");
+  }
+
+  /** Bir istek tanimini (requests.ts) gonderir; govde bicimine gore kodlar. */
+  private send<T>(spec: EtsyRequestSpec, file?: { data: Buffer }): Promise<T> {
+    const opts: RequestOptions = { method: spec.method, query: spec.query };
+    if (spec.body.kind === "json") opts.json = spec.body.json;
+    else if (spec.body.kind === "form") opts.urlencoded = toUrlSearchParams(spec.body.fields);
+    else if (spec.body.kind === "multipart") {
+      if (!file) throw new Error("Dosya verisi eksik.");
+      const form = new FormData();
+      for (const [k, v] of Object.entries(spec.body.fields)) form.set(k, v);
+      const blob = new Blob([new Uint8Array(file.data)], { type: spec.body.file.contentType });
+      form.set(spec.body.file.field, blob, spec.body.file.filename);
+      opts.form = form;
+    }
+    return this.request<T>(spec.path, opts);
   }
 
   getMe() {
@@ -280,22 +314,12 @@ export class RealEtsyApi implements EtsyApi {
     return this.request<EtsyShopListing>(`/listings/${listingId}`, { query: { includes: "Images" } });
   }
 
-  createDraftListing(input: CreateDraftListingInput) {
-    // TODO(verify): Etsy bu uc noktada application/x-www-form-urlencoded da kabul eder; JSON govdesi kullaniliyor.
-    // legacy=false: islem suresi readiness_state_id (processing profile) ile verilir (Etsy migration dokumani).
-    return this.request<EtsyShopListing>(`/shops/${this.requireShopId()}/listings`, {
-      method: "POST",
-      json: input,
-      query: { legacy: "false" },
-    });
+  async createDraftListing(input: CreateDraftListingInput) {
+    return this.send<EtsyShopListing>(req.createDraftListing(this.requireShopId(), input));
   }
 
-  updateListing(listingId: number, input: UpdateListingInput) {
-    return this.request<EtsyShopListing>(`/shops/${this.requireShopId()}/listings/${listingId}`, {
-      method: "PATCH",
-      json: input,
-      query: { legacy: "false" },
-    });
+  async updateListing(listingId: number, input: UpdateListingInput) {
+    return this.send<EtsyShopListing>(req.updateListing(this.requireShopId(), listingId, input));
   }
 
   async deleteListing(listingId: number) {
@@ -303,29 +327,66 @@ export class RealEtsyApi implements EtsyApi {
   }
 
   getListingInventory(listingId: number) {
-    return this.request<EtsyListingInventory>(`/listings/${listingId}/inventory`);
+    return this.send<EtsyListingInventory>(req.getListingInventory(listingId));
   }
 
   updateListingInventory(listingId: number, input: UpdateInventoryInput) {
-    return this.request<EtsyListingInventory>(`/listings/${listingId}/inventory`, { method: "PUT", json: input });
+    return this.send<EtsyListingInventory>(req.updateListingInventory(listingId, input));
   }
 
   uploadListingImage(listingId: number, input: UploadImageInput) {
-    const form = new FormData();
-    const blob = new Blob([new Uint8Array(input.data)], { type: input.contentType ?? "application/octet-stream" });
-    form.set("image", blob, input.filename);
-    if (input.rank) form.set("rank", String(input.rank));
-    if (input.altText) form.set("alt_text", input.altText); // TODO(verify): alt_text alani
-    return this.request<EtsyListingImage>(`/shops/${this.requireShopId()}/listings/${listingId}/images`, {
-      method: "POST",
-      form,
-    });
+    return this.send<EtsyListingImage>(
+      req.uploadListingImage(this.requireShopId(), listingId, {
+        filename: input.filename,
+        contentType: input.contentType ?? "application/octet-stream",
+        size: input.data.byteLength,
+        rank: input.rank,
+        altText: input.altText,
+      }),
+      { data: input.data },
+    );
   }
 
   async deleteListingImage(listingId: number, imageId: number) {
-    await this.request<void>(`/shops/${this.requireShopId()}/listings/${listingId}/images/${imageId}`, {
-      method: "DELETE",
-    });
+    await this.send<void>(req.deleteListingImage(this.requireShopId(), listingId, imageId));
+  }
+
+  async getListingImages(listingId: number) {
+    const r = await this.send<{ results?: EtsyListingImage[] }>(req.getListingImages(listingId));
+    return r.results ?? [];
+  }
+
+  async getListingVideos(listingId: number) {
+    const r = await this.send<{ results?: EtsyListingVideo[] }>(req.getListingVideos(listingId));
+    return r.results ?? [];
+  }
+
+  async getListingPersonalization(listingId: number) {
+    const r = await this.send<EtsyListingPersonalization | undefined>(req.getListingPersonalization(listingId));
+    return r ?? { personalization_questions: [] };
+  }
+
+  createShopSection(title: string) {
+    return this.send<EtsyShopSection>(req.createShopSection(this.requireShopId(), title));
+  }
+
+  uploadListingVideo(listingId: number, input: UploadVideoInput) {
+    return this.send<EtsyListingVideo>(
+      req.uploadListingVideo(this.requireShopId(), listingId, {
+        filename: input.filename,
+        contentType: input.contentType ?? "video/mp4",
+        size: input.data.byteLength,
+      }),
+      { data: input.data },
+    );
+  }
+
+  async deleteListingVideo(listingId: number, videoId: number) {
+    await this.send<void>(req.deleteListingVideo(this.requireShopId(), listingId, videoId));
+  }
+
+  async deleteListingPersonalization(listingId: number) {
+    await this.send<void>(req.deleteListingPersonalization(this.requireShopId(), listingId));
   }
 
   async getShippingProfiles() {
@@ -366,24 +427,12 @@ export class RealEtsyApi implements EtsyApi {
   }
 
   async updateListingPersonalization(listingId: number, input: UpdatePersonalizationInput) {
-    // Etsy: bu istek mevcut kisisellestirmeyi TAMAMEN degistirir. Parametre, coklu soru/yeni tip destegini bildirir.
-    await this.request<void>(`/shops/${this.requireShopId()}/listings/${listingId}/personalization`, {
-      method: "POST",
-      json: input,
-      query: { supports_multiple_personalization_questions: "true" },
-    });
+    // Etsy: bu istek mevcut kisisellestirmeyi TAMAMEN degistirir.
+    await this.send<void>(req.updateListingPersonalization(this.requireShopId(), listingId, input));
   }
 
   async updateListingProperty(listingId: number, propertyId: number, input: UpdateListingPropertyInput) {
-    // TODO(verify): dizilerin urlencoded gosterimi (virgulle ayrilmis) Etsy dokumaninda acik degil.
-    const body = new URLSearchParams();
-    body.set("value_ids", input.value_ids.join(","));
-    body.set("values", input.values.join(","));
-    if (input.scale_id) body.set("scale_id", String(input.scale_id));
-    await this.request<void>(`/shops/${this.requireShopId()}/listings/${listingId}/properties/${propertyId}`, {
-      method: "PUT",
-      urlencoded: body,
-    });
+    await this.send<void>(req.updateListingProperty(this.requireShopId(), listingId, propertyId, input));
   }
 
   getShopReceipts(q: ReceiptsQuery) {
