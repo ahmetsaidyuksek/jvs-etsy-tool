@@ -377,11 +377,14 @@ model SkuFile {
   driveFileId  String?   @unique
   /// pending | uploaded | failed
   status       String    @default("pending")
+  /// Yuklenen (kirpma sonrasi) baytlarin SHA-256 ozeti, kucuk harf hex; Drive'dan ice aktarilanlarda NULL
+  contentHash  String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
   @@unique([designId, role])
   @@index([skuId])
+  @@index([contentHash])
 }
 
 /// Tarayicida uretilip Drive'a yuklenen mockup gorseli (SKU x profil). Yalnizca bu ozelligin olusturdugu dosyalar izlenir

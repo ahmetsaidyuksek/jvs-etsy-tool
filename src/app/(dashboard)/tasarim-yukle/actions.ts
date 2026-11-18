@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
+import { HASH_RE, type KnownDuplicate } from "@/lib/uploads/checks/duplicates";
 import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
-import { UploadError, addDesigns, completeFile, failFile, prepareUpload, retryFile } from "@/lib/uploads/service";
+import { UploadError, addDesigns, completeFile, failFile, findDuplicateHashes, prepareUpload, retryFile } from "@/lib/uploads/service";
 import {
   addDesignsSchema,
   prepareUploadSchema,
@@ -57,12 +58,12 @@ export async function prepareAddDesignsAction(input: AddDesignsInput): Promise<U
 const idSchema = z.string().min(1).max(64);
 const driveIdSchema = z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, "Geçersiz Drive kimliği.");
 
-export async function completeFileAction(input: { skuFileId: string; driveFileId: string }): Promise<UploadActionResult> {
+export async function completeFileAction(input: { skuFileId: string; driveFileId: string; contentHash?: string | null }): Promise<UploadActionResult> {
   await requireSession();
-  const parsed = z.object({ skuFileId: idSchema, driveFileId: driveIdSchema }).safeParse(input);
+  const parsed = z.object({ skuFileId: idSchema, driveFileId: driveIdSchema, contentHash: z.string().regex(HASH_RE).nullish() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
   try {
-    await completeFile(parsed.data.skuFileId, parsed.data.driveFileId);
+    await completeFile(parsed.data.skuFileId, parsed.data.driveFileId, parsed.data.contentHash);
     return { ok: true };
   } catch (err) {
     return fail(err, "Dosya doğrulanamadı.");
@@ -93,5 +94,18 @@ export async function retryFileAction(skuFileId: string): Promise<UploadActionRe
     return { ok: true, data };
   } catch (err) {
     return fail(err, "Yeniden deneme başlatılamadı.");
+  }
+}
+
+/** Yükleme öncesi: bu SHA-256 özetlerine sahip dosyalar daha önce yüklenmiş mi? */
+export async function findDuplicateHashesAction(hashes: string[]): Promise<UploadActionResult<{ matches: KnownDuplicate[] }>> {
+  await requireSession();
+  const parsed = z.array(z.string().regex(HASH_RE)).max(1000).safeParse(hashes);
+  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  try {
+    const matches = await findDuplicateHashes([...new Set(parsed.data)]);
+    return { ok: true, data: { matches } };
+  } catch (err) {
+    return fail(err, "Tekrar kontrolü yapılamadı.");
   }
 }

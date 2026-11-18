@@ -21,6 +21,7 @@ import {
 import {
   completeFileAction,
   failFileAction,
+  findDuplicateHashesAction,
   prepareAddDesignsAction,
   prepareUploadAction,
   retryFileAction,
@@ -29,11 +30,17 @@ import { ToneControl } from "@/components/skus/tone-control";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { AutoToneBadge, ChecksSummary, FileChecks } from "@/components/uploads/checks/file-checks";
 import { cn } from "cn";
 import type { InkTone } from "@/lib/profiles/types";
 import { formatSkuCode } from "@/lib/sections/code";
 import { FILE_ROLE_LABELS, type FileRole } from "@/lib/sections/types";
 import { putFile, runPool } from "@/lib/uploads/browser";
+import { describeKnownDuplicate, findBatchDuplicates, type KnownDuplicate } from "@/lib/uploads/checks/duplicates";
+import { countIssues } from "@/lib/uploads/checks/quality";
+import { analyzeFile, finalizeFile } from "@/lib/uploads/checks/runner";
+import { fileIssues, trimOffer, type DupInfo, type FileCheckState } from "@/lib/uploads/checks/state";
+import type { ToneSuggestion } from "@/lib/uploads/checks/pixels";
 import {
   addFiles,
   attachOrphan,
@@ -83,7 +90,10 @@ type RunFile = {
   name: string;
   role: FileRole;
   mime: Mime;
-  file: File;
+  /** Yüklenecek baytlar (kırpıldıysa kırpılmış PNG) */
+  file: Blob;
+  /** Yüklenecek baytların SHA-256 özeti (kaydedilmek üzere sunucuya iletilir) */
+  hash: string | null;
   skuFileId: string | null;
   status: "pending" | "uploading" | "done" | "failed";
   loaded: number;
@@ -95,6 +105,9 @@ type RunSku = { id: string; sectionId: string; skuId: string | null; code: strin
 const MB = 1024 * 1024;
 const fmtMB = (b: number) => `${(b / MB).toFixed(b < 10 * MB ? 2 : 1)} MB`;
 const CONCURRENCY = 3;
+
+/** Yüklenecek son baytlar (kırpma sonrası); `key` kırpma ayarı değişince önbelleği geçersiz kılar. */
+type Final = { key: string; blob: Blob | null; size: number; hash: string | null };
 
 function mimeFor(file: File): Mime | null {
   const ext = extensionOf(file.name);
@@ -136,6 +149,14 @@ export function UploadClient({
   const [phase, setPhase] = useState<"edit" | "uploading" | "done">("edit");
   const [run, setRun] = useState<RunSku[]>([]);
   const [dragging, setDragging] = useState(false);
+  // Yükleme öncesi kontroller (dosya kimliğine göre)
+  const [checks, setChecks] = useState<Map<string, FileCheckState>>(new Map());
+  const [trimOff, setTrimOff] = useState<Set<string>>(new Set());
+  const [autoTone, setAutoTone] = useState<Map<string, ToneSuggestion>>(new Map());
+  const [dupReport, setDupReport] = useState<Map<string, DupInfo>>(new Map());
+  const [dupAllowed, setDupAllowed] = useState<Set<string>>(new Set());
+  const [preparing, setPreparing] = useState<{ done: number; total: number } | null>(null);
+  const finals = useRef(new Map<string, Final>());
   const inputRef = useRef<HTMLInputElement>(null);
   const idCounter = useRef(0);
   const urls = useRef(new Set<string>());
@@ -169,10 +190,34 @@ export function UploadClient({
 
   // --- Dosya ekleme ---------------------------------------------------------------------
 
+  /** Ön dosyası `fileId` olan ve tonu elle değiştirilmemiş tasarımın tonunu otomatik öneriyle doldurur. */
+  function applyAutoTone(fileId: string, suggestion: ToneSuggestion) {
+    setAutoTone((prev) => new Map(prev).set(fileId, suggestion));
+    setDraft((prev) => ({
+      ...prev,
+      skus: prev.skus.map((s) => ({
+        ...s,
+        designs: s.designs.map((d) => (d.front.id === fileId && !d.toneTouched ? { ...d, inkTone: suggestion.tone } : d)),
+      })),
+    }));
+  }
+
+  /** Dosyayı arka planda (Web Worker) analiz eder; sonuç `checks` içine yazılır. */
+  function startAnalysis(fileId: string, file: File) {
+    setChecks((prev) => new Map(prev).set(fileId, { state: "analyzing" }));
+    void analyzeFile(file).then((res) => {
+      const next: FileCheckState = res.ok ? { state: "done", a: res } : { state: "error", error: res.error };
+      setChecks((prev) => new Map(prev).set(fileId, next));
+      if (res.ok && !res.empty) applyAutoTone(fileId, res.suggestion);
+    });
+  }
+
   function makeFile(file: File, mime: Mime): DFile {
     const url = URL.createObjectURL(file);
     urls.current.add(url);
-    return { id: nextId("f"), name: file.name, handle: { file, mime, ext: extensionOf(file.name), url } };
+    const id = nextId("f");
+    startAnalysis(id, file);
+    return { id, name: file.name, handle: { file, mime, ext: extensionOf(file.name), url } };
   }
 
   function acceptFiles(list: File[]): { file: File; mime: Mime }[] {
@@ -299,6 +344,33 @@ export function UploadClient({
     return out;
   }, [draft.skus, sectionById, adding, addTo]);
 
+  /** Taslaktaki her dosya: rol + kontrol sonucu + sorunlar (analiz sürerken kısmi) */
+  const fileInfos = useMemo(() => {
+    const out: { id: string; role: FileRole; file: File; mime: Mime; check: FileCheckState | undefined; issues: ReturnType<typeof fileIssues> }[] = [];
+    for (const s of draft.skus) {
+      for (const d of s.designs) {
+        for (const { role, f } of allFiles(d)) {
+          const check = checks.get(f.id);
+          out.push({ id: f.id, role, file: f.handle.file, mime: f.handle.mime, check, issues: fileIssues(role, f.handle.mime, f.handle.file.size, check) });
+        }
+      }
+    }
+    return out;
+  }, [draft.skus, checks]);
+
+  const checkTotals = useMemo(() => {
+    let warn = 0;
+    let block = 0;
+    let analyzing = 0;
+    for (const i of fileInfos) {
+      const c = countIssues(i.issues);
+      warn += c.warn;
+      block += c.block;
+      if (!i.check || i.check.state === "analyzing") analyzing++;
+    }
+    return { warn, block, analyzing, dup: dupReport.size };
+  }, [fileInfos, dupReport]);
+
   const totalFiles = countFiles(draft);
   const totalDesigns = countDesigns(draft);
   const totalBytes = draft.skus.reduce(
@@ -330,7 +402,7 @@ export function UploadClient({
             patchFile(f.id, { loaded });
           }
         });
-        const res = await completeFileAction({ skuFileId: f.skuFileId, driveFileId: id });
+        const res = await completeFileAction({ skuFileId: f.skuFileId, driveFileId: id, contentHash: f.hash });
         if (!res.ok) throw Object.assign(new Error(res.error), { reported: true });
         patchFile(f.id, { status: "done", loaded: f.file.size, error: undefined });
       } catch (err) {
@@ -355,7 +427,7 @@ export function UploadClient({
         role,
         ext: f.handle.ext as (typeof UPLOAD_EXTENSIONS)[number],
         mimeType: f.handle.mime,
-        size: f.handle.file.size,
+        size: finals.current.get(f.id)?.size ?? f.handle.file.size,
       })),
     };
   }
@@ -416,10 +488,92 @@ export function UploadClient({
     }));
   }
 
+  /**
+   * Yüklemeden önce: (1) her dosyanın yüklenecek son baytlarını üretir (kırpma açıksa tam çözünürlükte kırpar),
+   * (2) SHA-256 özetlerini hesaplar, (3) aynı yüklemedeki ve daha önce yüklenmiş tekrarları arar.
+   * Karar bekleyen tekrar varsa false döner (kullanıcı "Yine de yükle" / "Atla" der, sonra tekrar yükler).
+   */
+  async function prepareFinals(): Promise<boolean> {
+    const items = fileInfos;
+    setPreparing({ done: 0, total: items.length });
+    try {
+      let done = 0;
+      for (const it of items) {
+        const offer = trimOffer(it.mime, it.check);
+        const trim = offer && !trimOff.has(it.id) ? offer : null;
+        const key = trim ? `${trim.x},${trim.y},${trim.width},${trim.height}` : "orig";
+        if (finals.current.get(it.id)?.key !== key) {
+          const fin = await finalizeFile(it.file, trim);
+          if (fin.size > MAX_FILE_BYTES) {
+            toast.error(`"${it.file.name}" kırpıldıktan sonra 100 MB sınırını aşıyor.`);
+            return false;
+          }
+          finals.current.set(it.id, { key, blob: fin.blob, size: fin.size, hash: fin.hash });
+        }
+        setPreparing({ done: ++done, total: items.length });
+      }
+
+      const hashed = items.map((it) => ({ id: it.id, hash: finals.current.get(it.id)?.hash ?? null }));
+      const batch = findBatchDuplicates(hashed);
+      const known = new Map<string, KnownDuplicate[]>();
+      const hashes = [...new Set(hashed.flatMap((h) => (h.hash ? [h.hash] : [])))];
+      if (hashes.length > 0) {
+        try {
+          const res = await findDuplicateHashesAction(hashes);
+          if (res.ok) for (const m of res.data.matches) known.set(m.hash, [...(known.get(m.hash) ?? []), m]);
+          else toast.warning(`Tekrar kontrolü yapılamadı: ${res.error}`);
+        } catch {
+          toast.warning("Tekrar kontrolü yapılamadı; yükleme devam ediyor.");
+        }
+      }
+
+      const nameOf = new Map(items.map((i) => [i.id, i.file.name]));
+      const report = new Map<string, DupInfo>();
+      for (const h of hashed) {
+        if (!h.hash || dupAllowed.has(h.id)) continue;
+        const k = known.get(h.hash);
+        if (k && k.length > 0) {
+          report.set(h.id, { kind: "known", text: describeKnownDuplicate(k[0]) + (k.length > 1 ? ` (+${k.length - 1})` : "") });
+        } else if (batch.has(h.id)) {
+          report.set(h.id, { kind: "batch", text: nameOf.get(batch.get(h.id)!) ?? "başka dosya" });
+        }
+      }
+      setDupReport(report);
+      if (report.size > 0) {
+        toast.warning(`${report.size} dosya tekrar görünüyor; her biri için "Yine de yükle" veya "Atla" seçin.`);
+        return false;
+      }
+      return true;
+    } catch {
+      toast.error("Dosyalar yüklemeye hazırlanamadı.");
+      return false;
+    } finally {
+      setPreparing(null);
+    }
+  }
+
+  function skipDup(designId: string, role: FileRole) {
+    const design = draft.skus.flatMap((s) => s.designs).find((d) => d.id === designId);
+    if (design) {
+      setDupReport((prev) => {
+        const next = new Map(prev);
+        if (role === "front") for (const x of allFiles(design)) next.delete(x.f.id);
+        else {
+          const f = design[role];
+          if (f) next.delete(f.id);
+        }
+        return next;
+      });
+    }
+    setDraft((prev) => (role === "front" ? removeDesign(prev, designId) : setDesignFile(prev, designId, role, null)));
+  }
+
   async function startUpload() {
-    if (!canUpload || errors.size > 0 || draft.skus.length === 0 || phase !== "edit") return;
+    if (!canUpload || errors.size > 0 || draft.skus.length === 0 || phase !== "edit" || preparing) return;
+    if (checkTotals.block > 0 || checkTotals.analyzing > 0) return;
+    if (!(await prepareFinals())) return;
     const snapshot = draft.skus;
-    const byFileId = new Map<string, { file: File; mime: Mime; role: FileRole; name: string }>();
+    const byFileId = new Map<string, { file: Blob; hash: string | null; mime: Mime; role: FileRole; name: string }>();
     const initial: RunSku[] = snapshot.map((s) => ({
       id: s.id,
       sectionId: adding ? addTo.sectionId : s.sectionId,
@@ -429,13 +583,16 @@ export function UploadClient({
         id: d.id,
         number: null,
         files: allFiles(d).map(({ role, f }) => {
-          byFileId.set(f.id, { file: f.handle.file, mime: f.handle.mime, role, name: f.name });
+          const fin = finals.current.get(f.id);
+          const blob = fin?.blob ?? f.handle.file;
+          byFileId.set(f.id, { file: blob, hash: fin?.hash ?? null, mime: f.handle.mime, role, name: f.name });
           return {
             id: f.id,
             name: f.name,
             role,
             mime: f.handle.mime,
-            file: f.handle.file,
+            file: blob,
+            hash: fin?.hash ?? null,
             skuFileId: null,
             status: "pending" as const,
             loaded: 0,
@@ -484,6 +641,7 @@ export function UploadClient({
                 role: src.role,
                 mime: src.mime,
                 file: src.file,
+                hash: src.hash,
                 skuFileId: p.skuFileId,
                 status: "pending",
                 loaded: 0,
@@ -545,6 +703,12 @@ export function UploadClient({
     for (const u of urls.current) URL.revokeObjectURL(u);
     urls.current.clear();
     setDraft(emptyDraft<Handle>());
+    setChecks(new Map());
+    setTrimOff(new Set());
+    setAutoTone(new Map());
+    setDupReport(new Map());
+    setDupAllowed(new Set());
+    finals.current.clear();
     setSelected(new Set());
     setRun([]);
     setPhase("edit");
@@ -739,7 +903,12 @@ export function UploadClient({
                           </option>
                         ))}
                       </select>
-                      <Button type="button" size="xs" variant="outline" onClick={() => setDraft((prev) => orphanToDesign(prev, o.id, addOpts()))}>
+                      <Button type="button" size="xs" variant="outline" onClick={() => {
+                          setDraft((prev) => orphanToDesign(prev, o.id, addOpts()));
+                          const c = checks.get(o.id);
+                          if (c?.state === "done" && !c.a.empty) applyAutoTone(o.id, c.a.suggestion);
+                        }}
+                      >
                         Ön dosya yap
                       </Button>
                       <Button
@@ -794,14 +963,44 @@ export function UploadClient({
                 onSplit={(did) => split(did)}
                 onAttach={attachFromPicker}
                 onRemoveFile={(did, role) => setDraft((prev) => setDesignFile(prev, did, role, null))}
+                checks={checks}
+                trimOff={trimOff}
+                autoTone={autoTone}
+                dupReport={dupReport}
+                onTrim={(fid, on) =>
+                  setTrimOff((prev) => {
+                    const next = new Set(prev);
+                    if (on) next.delete(fid);
+                    else next.add(fid);
+                    return next;
+                  })
+                }
+                onAllowDup={(fid) => {
+                  setDupAllowed((prev) => new Set(prev).add(fid));
+                  setDupReport((prev) => {
+                    const next = new Map(prev);
+                    next.delete(fid);
+                    return next;
+                  });
+                }}
+                onSkipDup={skipDup}
               />
             ))}
           </div>
 
           <div className="sticky bottom-0 flex flex-wrap items-center gap-3 rounded-xl border bg-background/95 p-3 backdrop-blur">
-            <Button type="button" onClick={startUpload} disabled={errors.size > 0 || !canUpload || draft.skus.length === 0}>
-              <Upload /> {draft.skus.length} SKU · {totalDesigns} tasarım · {totalFiles} dosyayı Drive&apos;a yükle
+            <Button
+              type="button"
+              onClick={startUpload}
+              disabled={errors.size > 0 || !canUpload || draft.skus.length === 0 || checkTotals.block > 0 || checkTotals.analyzing > 0 || !!preparing}
+            >
+              {preparing ? <Loader2 className="animate-spin" /> : <Upload />}{" "}
+              {preparing
+                ? `Dosyalar hazırlanıyor ${preparing.done}/${preparing.total}…`
+                : `${draft.skus.length} SKU · ${totalDesigns} tasarım · ${totalFiles} dosyayı Drive'a yükle`}
             </Button>
+            <ChecksSummary warn={checkTotals.warn} block={checkTotals.block} dup={checkTotals.dup} analyzing={checkTotals.analyzing} />
+            {checkTotals.block > 0 && <p className="text-sm text-destructive">Engel olan dosyaları kaldırmadan yüklenemez.</p>}
             <Button type="button" variant="ghost" onClick={reset}>
               Temizle
             </Button>
@@ -848,6 +1047,13 @@ function SkuCard({
   onSplit,
   onAttach,
   onRemoveFile,
+  checks,
+  trimOff,
+  autoTone,
+  dupReport,
+  onTrim,
+  onAllowDup,
+  onSkipDup,
 }: {
   sku: DSku;
   index: number;
@@ -866,6 +1072,13 @@ function SkuCard({
   onSplit: (designId: string) => void;
   onAttach: (designId: string, role: "back" | "sleeve", files: File[]) => void;
   onRemoveFile: (designId: string, role: "back" | "sleeve") => void;
+  checks: Map<string, FileCheckState>;
+  trimOff: Set<string>;
+  autoTone: Map<string, ToneSuggestion>;
+  dupReport: Map<string, DupInfo>;
+  onTrim: (fileId: string, on: boolean) => void;
+  onAllowDup: (fileId: string) => void;
+  onSkipDup: (designId: string, role: FileRole) => void;
 }) {
   return (
     <div
@@ -933,6 +1146,7 @@ function SkuCard({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold tabular-nums">Tasarım {n}</span>
                   <ToneControl value={d.inkTone} onChange={(v) => onTone(d.id, v)} label={`Tasarım ${n} mürekkep tonu`} />
+                  {!d.toneTouched && autoTone.get(d.front.id)?.tone === d.inkTone && <AutoToneBadge confidence={autoTone.get(d.front.id)!.confidence} />}
                   <div className="ml-auto flex items-center gap-1">
                     <Button type="button" variant="outline" size="icon-sm" disabled={i === 0} onClick={() => onMove(d.id, -1)} aria-label="Yukarı taşı">
                       <ArrowUp />
@@ -981,6 +1195,16 @@ function SkuCard({
                         {f.name}
                       </span>
                       <span className="tabular-nums text-muted-foreground">{fmtMB(f.handle.file.size)}</span>
+                      <FileChecks
+                        check={checks.get(f.id)}
+                        issues={fileIssues(role, f.handle.mime, f.handle.file.size, checks.get(f.id))}
+                        trim={trimOffer(f.handle.mime, checks.get(f.id))}
+                        trimOn={!trimOff.has(f.id)}
+                        onTrim={(on) => onTrim(f.id, on)}
+                        dup={dupReport.get(f.id)}
+                        onAllowDup={() => onAllowDup(f.id)}
+                        onSkipDup={() => onSkipDup(d.id, role)}
+                      />
                       {role !== "front" && (
                         <Button
                           type="button"

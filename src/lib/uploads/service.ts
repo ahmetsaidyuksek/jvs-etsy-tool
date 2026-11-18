@@ -5,6 +5,7 @@ import { ensureSkuFolder, reserveSkus } from "@/lib/sections/service";
 import { UploadError, errorMessage as message, mapLimit } from "./core";
 import { refreshSku } from "./designs";
 import { designFileName } from "./naming";
+import type { KnownDuplicate } from "./checks/duplicates";
 import type {
   AddDesignsInput,
   PrepareUploadInput,
@@ -158,7 +159,7 @@ export async function addDesigns(input: AddDesignsInput, origin: string): Promis
 }
 
 /** Yüklenen dosyayı Drive'dan doğrular ve SkuFile/Sku durumunu günceller. */
-export async function completeFile(skuFileId: string, driveFileId: string): Promise<{ skuId: string }> {
+export async function completeFile(skuFileId: string, driveFileId: string, contentHash?: string | null): Promise<{ skuId: string }> {
   await assertConnected();
   const row = await prisma.skuFile.findUnique({ where: { id: skuFileId }, include: { sku: true } });
   if (!row) throw new UploadError("Dosya kaydı bulunamadı.");
@@ -181,13 +182,35 @@ export async function completeFile(skuFileId: string, driveFileId: string): Prom
   if (Number(meta.size) !== row.sizeBytes) return fail("Dosya boyutu beklenenle eşleşmiyor; yükleme eksik olabilir.");
 
   try {
-    await prisma.skuFile.update({ where: { id: row.id }, data: { status: "uploaded", driveFileId: meta.id } });
+    await prisma.skuFile.update({ where: { id: row.id }, data: { status: "uploaded", driveFileId: meta.id, ...(contentHash ? { contentHash } : {}) },
+    });
   } catch {
     return fail("Dosya kaydedilemedi (bu Drive dosyası başka bir kayda bağlı olabilir).");
   }
   // SKU, her tasarımın ön dosyası yüklenince "ready" olur.
   await refreshSku(row.skuId);
   return { skuId: row.skuId };
+}
+
+/** Verilen SHA-256 ozetlerine sahip, daha once yuklenmis dosyalari doner (ozet basina bir eslesme yeterli degil: hepsi). */
+export async function findDuplicateHashes(hashes: string[]): Promise<KnownDuplicate[]> {
+  if (hashes.length === 0) return [];
+  const rows = await prisma.skuFile.findMany({
+    where: { contentHash: { in: hashes }, status: "uploaded" },
+    select: {
+      contentHash: true,
+      role: true,
+      design: { select: { number: true } },
+      sku: { select: { code: true, section: { select: { name: true } } } },
+    },
+    orderBy: { createdAt: "asc" },
+    take: 500,
+  });
+  return rows.flatMap((r) =>
+    r.contentHash && (r.role === "front" || r.role === "back" || r.role === "sleeve")
+      ? [{ hash: r.contentHash, skuCode: r.sku.code, designNumber: r.design.number, role: r.role, sectionName: r.sku.section.name }]
+      : [],
+  );
 }
 
 export async function failFile(skuFileId: string): Promise<void> {
