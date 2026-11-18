@@ -8,7 +8,7 @@ import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { DriveError, ensureRootFolder, isDriveConfigured } from "@/lib/drive/client";
 import { disconnectGoogle } from "@/lib/drive/connection";
 import { resetFeeConfig, saveFeeConfig, saveListingDefaults } from "@/lib/settings";
-import { importListingsFromEtsy } from "@/lib/sync/listings";
+import { syncAllListingsFromEtsy } from "@/lib/sync/sync-all";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -66,12 +66,13 @@ export async function saveDefaultsAction(input: DefaultsInput): Promise<ActionRe
   }
 }
 
-export async function importListingsAction(): Promise<ActionResult<{ created: number; updated: number }>> {
+export async function importListingsAction(): Promise<ActionResult<{ created: number; updated: number; appStatusUpdated: number; missing: number }>> {
   await requireSession();
   try {
-    const data = await importListingsFromEtsy({ states: ["active", "draft", "inactive"] });
+    // Tek kod yolu: ana listedeki "Tum listeleri senkron et" ile ayni (uygulama ilanlarinin icerigini ezmez)
+    const s = await syncAllListingsFromEtsy();
     revalidatePath("/listings");
-    return { ok: true, data };
+    return { ok: true, data: { created: s.created, updated: s.updated, appStatusUpdated: s.appStatusUpdated, missing: s.missing } };
   } catch (err) {
     return fail(err, "İçe aktarma başarısız.");
   }

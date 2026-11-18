@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { ImageIcon, Lock, Sheet, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -7,7 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ListingRowActions } from "@/components/listings/listing-row-actions";
 import { ListingsFilters } from "@/components/listings/listings-filters";
-import { StateBadge, SyncBadge } from "@/components/listings/status-badges";
+import { AdsSwitch } from "@/components/listings/ads-switch";
+import { SyncAllButton } from "@/components/listings/sync-all-button";
+import { MissingBadge, StateBadge, SyncBadge } from "@/components/listings/status-badges";
 import {
   LISTING_ORIGINS,
   LISTING_STATES,
@@ -16,6 +19,7 @@ import {
   type ListingState,
   type SyncStatus,
 } from "@/lib/listing-types";
+import { getConnectionStatus } from "@/lib/etsy";
 import { countListings, listListings } from "@/lib/repositories/listings";
 
 const PAGE_SIZE = 20;
@@ -34,16 +38,21 @@ function parseFilters(sp: SearchParams) {
   const origin = LISTING_ORIGINS.find((o) => o === firstParam(sp.origin)) as ListingOrigin | undefined;
   const pageNum = Number(firstParam(sp.page));
   const page = Number.isInteger(pageNum) && pageNum > 0 ? pageNum : 1;
-  return { q, state, sync, origin, page };
+  const adsParam = firstParam(sp.ads);
+  const ads: "on" | "off" | undefined = adsParam === "on" || adsParam === "off" ? adsParam : undefined;
+  const missing = firstParam(sp.missing) === "1" ? "1" : undefined;
+  return { q, state, sync, origin, ads, missing, page };
 }
 
 /** Sayfa baglantisi; mevcut filtreleri korur. */
-function pageHref(f: { q: string; state?: string; sync?: string; origin?: string }, page: number): string {
+function pageHref(f: { q: string; state?: string; sync?: string; origin?: string; ads?: string; missing?: string }, page: number): string {
   const params = new URLSearchParams();
   if (f.q) params.set("q", f.q);
   if (f.state) params.set("state", f.state);
   if (f.sync) params.set("sync", f.sync);
   if (f.origin) params.set("origin", f.origin);
+  if (f.ads) params.set("ads", f.ads);
+  if (f.missing) params.set("missing", f.missing);
   if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `/listings?${qs}` : "/listings";
@@ -57,22 +66,29 @@ const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
 
 async function ListingsContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const { q, state, sync, origin, page } = parseFilters(sp);
-  const filters = { state, syncStatus: sync, origin, search: q || undefined };
+  const { q, state, sync, origin, ads, missing, page } = parseFilters(sp);
+  const filters = { state, syncStatus: sync, origin, ads, missing: missing === "1", search: q || undefined };
 
   const total = await countListings(filters);
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const listings = await listListings({ ...filters, take: PAGE_SIZE, skip: (currentPage - 1) * PAGE_SIZE });
 
-  const hasFilters = Boolean(q || state || sync || origin);
+  const hasFilters = Boolean(q || state || sync || origin || ads || missing);
   const from = total === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
   const to = Math.min(currentPage * PAGE_SIZE, total);
-  const filterParams = { q, state, sync, origin };
+  const filterParams = { q, state, sync, origin, ads, missing };
 
   return (
     <div className="space-y-4">
-      <ListingsFilters initialQ={q} initialState={state ?? "all"} initialSync={sync ?? "all"} initialOrigin={origin ?? "all"} />
+      <ListingsFilters
+        initialQ={q}
+        initialState={state ?? "all"}
+        initialSync={sync ?? "all"}
+        initialOrigin={origin ?? "all"}
+        initialAds={ads ?? "all"}
+        initialMissing={missing ?? "all"}
+      />
 
       {listings.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
@@ -99,6 +115,7 @@ async function ListingsContent({ searchParams }: { searchParams: Promise<SearchP
                 <TableHead className="text-right">Adet</TableHead>
                 <TableHead>Durum</TableHead>
                 <TableHead>Senkron</TableHead>
+                <TableHead>Ads</TableHead>
                 <TableHead>Etiket</TableHead>
                 <TableHead>Güncellendi</TableHead>
                 <TableHead className="w-12">
@@ -137,7 +154,13 @@ async function ListingsContent({ searchParams }: { searchParams: Promise<SearchP
                     <StateBadge state={l.state} />
                   </TableCell>
                   <TableCell>
-                    <SyncBadge status={l.syncStatus} error={l.syncError} />
+                    <div className="flex flex-col items-start gap-1">
+                      <SyncBadge status={l.syncStatus} error={l.syncError} />
+                      <MissingBadge at={l.etsyMissingAt} />
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <AdsSwitch id={l.id} initial={l.adsEnabled} />
                   </TableCell>
                   <TableCell className="tabular-nums text-muted-foreground">
                     {l.tags.length}/{MAX_TAGS}
@@ -199,6 +222,12 @@ function ListingsSkeleton() {
   );
 }
 
+async function SyncSlot() {
+  await connection();
+  const status = await getConnectionStatus();
+  return <SyncAllButton connected={status.connected} />;
+}
+
 export default function ListingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -208,6 +237,9 @@ export default function ListingsPage({ searchParams }: { searchParams: Promise<S
           <p className="text-muted-foreground">Etsy ilanlarınızı yönetin ve Etsy&apos;ye gönderin.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Suspense fallback={null}>
+            <SyncSlot />
+          </Suspense>
           <Link href="/bulk" className={buttonVariants({ variant: "outline" })}>
             <Sheet /> Toplu Düzenle
           </Link>

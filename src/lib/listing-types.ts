@@ -293,6 +293,10 @@ export const LISTING_ORIGIN_LABELS: Record<ListingOrigin, string> = { app: "Uygu
 export type ListingDTO = {
   id: string;
   etsyListingId: string | null;
+  /** Etsy Ads takibi (yalnizca yerel) */
+  adsEnabled: boolean;
+  /** Senkronda Etsy'de bulunamadigi an; null = sorun yok */
+  etsyMissingAt: Date | null;
   origin: ListingOrigin;
   title: string;
   description: string;

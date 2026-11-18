@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { getEtsy, EtsyApiError } from "@/lib/etsy";
-import type { EtsyListingState, EtsyShopListing } from "@/lib/etsy/types";
+import type { EtsyShopListing } from "@/lib/etsy/types";
 import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
 import { IMPORTED_LISTING_MESSAGE } from "@/lib/etsy/ownership-core";
 import { SyncError } from "./errors";
@@ -83,29 +83,7 @@ export async function deleteListingOnEtsy(localId: string): Promise<void> {
   ]);
 }
 
-const LOCAL_STATES = new Set(["draft", "active", "inactive", "sold_out", "expired"]);
-
-export async function importListingsFromEtsy(opts: {
-  states: EtsyListingState[];
-}): Promise<{ created: number; updated: number }> {
-  const api = await getEtsy();
-  let created = 0;
-  let updated = 0;
-
-  for (const state of opts.states) {
-    const limit = 100;
-    for (let offset = 0; ; offset += limit) {
-      const page = await api.getShopListings({ state, limit, offset });
-      for (const r of page.results) {
-        const existed = await upsertFromEtsy(r);
-        if (existed) updated++;
-        else created++;
-      }
-      if (page.results.length < limit || offset + limit >= page.count) break;
-    }
-  }
-  return { created, updated };
-}
+export const LOCAL_STATES = new Set(["draft", "active", "inactive", "sold_out", "expired"]);
 
 /** @returns true ise kayit zaten vardi (guncellendi) */
 export async function upsertFromEtsy(r: EtsyShopListing): Promise<boolean> {
@@ -132,6 +110,7 @@ export async function upsertFromEtsy(r: EtsyShopListing): Promise<boolean> {
     syncStatus: "synced",
     syncError: null,
     lastSyncedAt: new Date(),
+    etsyMissingAt: null,
   };
   const images = [...(r.images ?? [])]
     .sort((a, b) => a.rank - b.rank)
@@ -149,6 +128,14 @@ export async function upsertFromEtsy(r: EtsyShopListing): Promise<boolean> {
   if (existing) {
     // Uygulamanin kendi olusturdugu ilan (etsyCreatedAt dolu) tekrar okunsa bile "app" kalir; digerleri "imported" olur.
     const appCreated = existing.origin === "app" && existing.etsyCreatedAt !== null;
+    if (appCreated) {
+      // Uygulamanin kendi ilani: sablon baslik/aciklama, Drive gorselleri, varyasyonlar EZILMEZ; yalniz Etsy durumu.
+      await prisma.listing.update({
+        where: { id: existing.id },
+        data: { state: LOCAL_STATES.has(r.state) ? r.state : "inactive", lastSyncedAt: new Date(), etsyMissingAt: null },
+      });
+      return true;
+    }
     await prisma.$transaction([
       prisma.listingImage.deleteMany({ where: { listingId: existing.id } }),
       prisma.listing.update({

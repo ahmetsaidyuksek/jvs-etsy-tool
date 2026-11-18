@@ -25,3 +25,17 @@ export function SyncBadge({ status, error }: { status: SyncStatus; error?: strin
     </Badge>
   );
 }
+
+/** Son senkronda Etsy hicbir durumda bu ilani dondurmediyse gosterilir. */
+export function MissingBadge({ at }: { at: Date | null }) {
+  if (!at) return null;
+  return (
+    <Badge
+      variant="outline"
+      className="border-transparent bg-destructive/15 text-destructive"
+      title={`Son senkronda Etsy'de bulunamadı (${at.toLocaleDateString("tr-TR")}). Yerel kayıt silinmedi.`}
+    >
+      Etsy&apos;de yok
+    </Badge>
+  );
+}

@@ -11,7 +11,7 @@ import { LISTING_ORIGINS, LISTING_ORIGIN_LABELS, LISTING_STATES, SYNC_STATUSES }
 const ALL = "all";
 const SEARCH_DEBOUNCE_MS = 300;
 
-type FilterState = { q: string; state: string; sync: string; origin: string };
+type FilterState = { q: string; state: string; sync: string; origin: string; ads: string; missing: string };
 
 /** URL sorgu dizgisi. Varsayilan degerler (bos arama, "Tumu") yazilmaz. */
 function buildQuery(f: FilterState): string {
@@ -21,6 +21,8 @@ function buildQuery(f: FilterState): string {
   if (f.state !== ALL) params.set("state", f.state);
   if (f.sync !== ALL) params.set("sync", f.sync);
   if (f.origin !== ALL) params.set("origin", f.origin);
+  if (f.ads !== ALL) params.set("ads", f.ads);
+  if (f.missing !== ALL) params.set("missing", f.missing);
   const qs = params.toString();
   return qs ? `/listings?${qs}` : "/listings";
 }
@@ -33,28 +35,45 @@ const ORIGIN_ITEMS = [
   ...LISTING_ORIGINS.map((o) => ({ value: o, label: `Kaynak: ${LISTING_ORIGIN_LABELS[o]}` })),
 ];
 
+const ADS_ITEMS = [
+  { value: ALL, label: "Ads: Tümü" },
+  { value: "on", label: "Ads: Açık" },
+  { value: "off", label: "Ads: Kapalı" },
+];
+
+const MISSING_ITEMS = [
+  { value: ALL, label: "Etsy: Tümü" },
+  { value: "1", label: "Etsy'de yok" },
+];
+
 export function ListingsFilters({
   initialQ,
   initialState,
   initialSync,
   initialOrigin,
+  initialAds,
+  initialMissing,
 }: {
   initialQ: string;
   initialState: string;
   initialSync: string;
   initialOrigin: string;
+  initialAds: string;
+  initialMissing: string;
 }) {
   const router = useRouter();
   const [q, setQ] = useState(initialQ);
   const [state, setState] = useState(initialState);
   const [sync, setSync] = useState(initialSync);
   const [origin, setOrigin] = useState(initialOrigin);
+  const [ads, setAds] = useState(initialAds);
+  const [missing, setMissing] = useState(initialMissing);
 
   // Arama kutusu: yazma durduktan sonra URL'i gunceller (sayfa 1'e doner)
   useEffect(() => {
     if (q.trim() === initialQ.trim()) return;
     const t = setTimeout(() => {
-      router.replace(buildQuery({ q, state, sync, origin }));
+      router.replace(buildQuery({ q, state, sync, origin, ads, missing }));
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
     // Yalnizca arama metni degistiginde zamanlayici kurulur
@@ -62,15 +81,17 @@ export function ListingsFilters({
   }, [q]);
 
   function changeFilter(next: Partial<FilterState>) {
-    const merged: FilterState = { q, state, sync, origin, ...next };
+    const merged: FilterState = { q, state, sync, origin, ads, missing, ...next };
     if (next.state !== undefined) setState(next.state);
     if (next.sync !== undefined) setSync(next.sync);
     if (next.origin !== undefined) setOrigin(next.origin);
+    if (next.ads !== undefined) setAds(next.ads);
+    if (next.missing !== undefined) setMissing(next.missing);
     router.replace(buildQuery(merged));
   }
 
   return (
-    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem_12rem_12rem]">
+    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_10rem_10rem_10rem_9rem_9rem]">
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -111,6 +132,30 @@ export function ListingsFilters({
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           {ORIGIN_ITEMS.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={ads} onValueChange={(v) => v && changeFilter({ ads: String(v) })} items={ADS_ITEMS}>
+        <SelectTrigger aria-label="Ads filtresi" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          {ADS_ITEMS.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={missing} onValueChange={(v) => v && changeFilter({ missing: String(v) })} items={MISSING_ITEMS}>
+        <SelectTrigger aria-label="Etsy'de yok filtresi" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          {MISSING_ITEMS.map((o) => (
             <SelectItem key={o.value} value={o.value}>
               {o.label}
             </SelectItem>

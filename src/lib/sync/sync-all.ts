@@ -1,0 +1,124 @@
+import "server-only";
+import { prisma } from "@/lib/db";
+import { getEtsy } from "@/lib/etsy";
+import type { EtsyApi } from "@/lib/etsy";
+import type { EtsyListingState, EtsyShopListing } from "@/lib/etsy/types";
+import { LOCAL_STATES, upsertFromEtsy } from "./listings";
+
+// Etsy'den TUM ilanlari okuyup yerel aynayi gunceller. Etsy'ye HICBIR yazma yapmaz: yalniz getShopListings kullanilir.
+
+/** Etsy'nin getListingsByShop'un kabul ettigi tum durumlar. */
+export const SYNC_STATES: readonly EtsyListingState[] = ["active", "draft", "inactive", "sold_out", "expired"];
+const PAGE_LIMIT = 100;
+
+export type SyncSummary = {
+  created: number;
+  updated: number;
+  appStatusUpdated: number;
+  /** Su an "Etsy'de bulunamadi" isaretli ilan sayisi */
+  missing: number;
+  unchanged: number;
+  durationMs: number;
+  /** En fazla 20 adet */
+  missingListings: { id: string; title: string; etsyListingId: string }[];
+};
+
+export type LocalRef = { id: string; origin: string; etsyCreatedAt: Date | null; state: string; etsyMissingAt: Date | null };
+export type SyncAction = "upsert-imported" | "status-only";
+
+/** Saf siniflandirma: uygulamanin Etsy'de olusturdugu ilan yalniz durum alanlarini gunceller; digerleri tam upsert. */
+export function classifyListing(local: LocalRef | undefined): SyncAction {
+  return local && local.origin === "app" && local.etsyCreatedAt !== null ? "status-only" : "upsert-imported";
+}
+
+export function normalizeState(state: string): string {
+  return LOCAL_STATES.has(state) ? state : "inactive";
+}
+
+/** Surec ici es zamanli calisma korumasi (HMR'de de korunsun diye globalThis). */
+const g = globalThis as unknown as { __etsySyncAllRunning?: boolean };
+
+export class SyncAlreadyRunningError extends Error {
+  constructor() {
+    super("Senkron zaten çalışıyor. Bitmesini bekleyin.");
+    this.name = "SyncAlreadyRunningError";
+  }
+}
+
+/** Yalniz okuma yuzeyi: testlerde sahte bir API verilebilir. */
+export type ReadOnlyEtsyApi = Pick<EtsyApi, "getShopListings">;
+
+export async function runSyncAll(api: ReadOnlyEtsyApi): Promise<SyncSummary> {
+  const started = Date.now();
+  const locals = await prisma.listing.findMany({
+    where: { etsyListingId: { not: null } },
+    select: { id: true, etsyListingId: true, origin: true, etsyCreatedAt: true, state: true, etsyMissingAt: true },
+  });
+  const byEtsyId = new Map<string, LocalRef>();
+  for (const l of locals) if (l.etsyListingId) byEtsyId.set(l.etsyListingId, l);
+
+  const seen = new Set<string>();
+  let created = 0;
+  let updated = 0;
+  let appStatusUpdated = 0;
+  let unchanged = 0;
+
+  // Herhangi bir sayfa hata verirse hata yukselir ve "bulunamadi" isaretlemesi HIC yapilmaz (eksik veriyle silinmis sanilmasin).
+  for (const state of SYNC_STATES) {
+    for (let offset = 0; ; offset += PAGE_LIMIT) {
+      const page = await api.getShopListings({ state, limit: PAGE_LIMIT, offset });
+      for (const r of page.results as EtsyShopListing[]) {
+        const key = String(r.listing_id);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const local = byEtsyId.get(key);
+        if (classifyListing(local) === "status-only" && local) {
+          const nextState = normalizeState(r.state);
+          const changed = local.state !== nextState || local.etsyMissingAt !== null;
+          await prisma.listing.update({
+            where: { id: local.id },
+            data: { state: nextState, lastSyncedAt: new Date(), etsyMissingAt: null },
+          });
+          if (changed) appStatusUpdated++;
+          else unchanged++;
+        } else {
+          const existed = await upsertFromEtsy(r);
+          if (existed) updated++;
+          else created++;
+        }
+      }
+      if (page.results.length < PAGE_LIMIT || offset + PAGE_LIMIT >= page.count) break;
+    }
+  }
+
+  const now = new Date();
+  const absentIds = locals.filter((l) => l.etsyListingId && !seen.has(l.etsyListingId) && l.etsyMissingAt === null).map((l) => l.id);
+  if (absentIds.length > 0) {
+    await prisma.listing.updateMany({ where: { id: { in: absentIds } }, data: { etsyMissingAt: now } });
+  }
+  const missingRows = await prisma.listing.findMany({
+    where: { etsyMissingAt: { not: null }, etsyListingId: { not: null } },
+    select: { id: true, title: true, etsyListingId: true },
+    orderBy: { etsyMissingAt: "desc" },
+  });
+
+  return {
+    created,
+    updated,
+    appStatusUpdated,
+    missing: missingRows.length,
+    unchanged,
+    durationMs: Date.now() - started,
+    missingListings: missingRows.slice(0, 20).map((m) => ({ id: m.id, title: m.title, etsyListingId: m.etsyListingId as string })),
+  };
+}
+
+export async function syncAllListingsFromEtsy(): Promise<SyncSummary> {
+  if (g.__etsySyncAllRunning) throw new SyncAlreadyRunningError();
+  g.__etsySyncAllRunning = true;
+  try {
+    return await runSyncAll(await getEtsy());
+  } finally {
+    g.__etsySyncAllRunning = false;
+  }
+}

@@ -86,6 +86,10 @@ model Listing {
   syncStatus           String             @default("local")
   syncError            String?
   lastSyncedAt         DateTime?
+  /// Etsy Ads takibi (yalnizca yerel; Etsy API'sinde Ads ucu yok)
+  adsEnabled           Boolean            @default(false)
+  /// Senkronda Etsy hicbir durumda bu ilani dondurmediyse isaretlenir (silinmez); geri gelirse temizlenir
+  etsyMissingAt        DateTime?
   /// JSON: son Etsy gonderiminin adim gunlugu { runId, startedAt, fingerprint, steps: [{ id, status, at, error? }], warnings }
   pushLog              String?
   /// Son gonderimde kisisellestirme modu: multi | fallback | none

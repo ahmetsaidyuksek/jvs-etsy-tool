@@ -14,7 +14,7 @@ export function ImportCard({ disabled }: { disabled: boolean }) {
     startTransition(async () => {
       const res = await importListingsAction();
       if (res.ok && res.data) {
-        toast.success(`İçe aktarma tamamlandı: ${res.data.created} yeni, ${res.data.updated} güncellenen ilan.`);
+        toast.success(`İçe aktarma tamamlandı: ${res.data.created} yeni, ${res.data.updated} güncellenen, ${res.data.appStatusUpdated} uygulama ilanının durumu yenilendi, ${res.data.missing} Etsy'de bulunamadı.`);
       } else if (!res.ok) {
         toast.error(res.error);
       }
@@ -26,8 +26,8 @@ export function ImportCard({ disabled }: { disabled: boolean }) {
       <CardHeader>
         <CardTitle>Etsy&apos;den İçe Aktar</CardTitle>
         <CardDescription>
-          Etsy mağazanızdaki aktif, taslak ve pasif ilanları yerel veritabanına aktarır. Daha önce aktarılmış
-          ilanlar Etsy&apos;deki haliyle güncellenir.
+          Etsy mağazanızdaki tüm ilanları (aktif, taslak, pasif, tükenen, süresi dolan) okur. Aktarılmış ilanlar
+          Etsy&apos;deki haliyle güncellenir; uygulamada oluşturulan ilanların içeriğine dokunulmaz, yalnızca Etsy durumu yenilenir.
         </CardDescription>
       </CardHeader>
       <CardContent>

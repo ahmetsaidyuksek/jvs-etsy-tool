@@ -45,9 +45,10 @@ const STATE_LABELS: Record<ListingState, string> = {
 export async function LocalListingsCard() {
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
-  const [bySync, byState] = await Promise.all([
+  const [bySync, byState, adsOn] = await Promise.all([
     prisma.listing.groupBy({ by: ["syncStatus"], _count: { _all: true } }),
     prisma.listing.groupBy({ by: ["state"], _count: { _all: true } }),
+    prisma.listing.count({ where: { adsEnabled: true } }),
   ]);
 
   const syncCounts = new Map<string, number>(bySync.map((r) => [r.syncStatus, r._count._all]));
@@ -95,6 +96,9 @@ export async function LocalListingsCard() {
                   <span className="font-medium text-foreground">{formatNumber(stateCounts.get(s) ?? 0)}</span>
                 </span>
               ))}
+              <Link href="/listings?ads=on" className="tabular-nums hover:underline">
+                Ads açık: <span className="font-medium text-foreground">{formatNumber(adsOn)}</span>
+              </Link>
             </div>
           </>
         )}

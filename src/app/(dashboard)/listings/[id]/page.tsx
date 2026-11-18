@@ -7,7 +7,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ListingLocks } from "@/components/listings/listing-locks";
 import { ListingForm } from "@/components/listings/listing-form";
 import { formValuesFromListing } from "@/components/listings/form-values";
-import { StateBadge, SyncBadge } from "@/components/listings/status-badges";
+import { AdsSwitch } from "@/components/listings/ads-switch";
+import { CopyIdButton } from "@/components/listings/copy-id-button";
+import { MissingBadge, StateBadge, SyncBadge } from "@/components/listings/status-badges";
 import { buildDefaultHints, loadEtsyOptions } from "@/lib/etsy/load-options";
 import type { ListingDTO } from "@/lib/listing-types";
 import { requireSession } from "@/lib/auth";
@@ -49,6 +51,7 @@ function SyncInfo({ listing }: { listing: ListingDTO }) {
           <div className="flex flex-wrap items-center gap-2">
             <StateBadge state={listing.state} />
             <SyncBadge status={listing.syncStatus} error={listing.syncError} />
+            <MissingBadge at={listing.etsyMissingAt} />
             {listing.etsyListingId ? (
               <a
                 href={`https://www.etsy.com/listing/${listing.etsyListingId}`}
@@ -64,6 +67,34 @@ function SyncInfo({ listing }: { listing: ListingDTO }) {
           </div>
           <p className="text-sm text-muted-foreground">
             Son senkron: {listing.lastSyncedAt ? dateFormatter.format(listing.lastSyncedAt) : "—"}
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="space-y-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <AdsSwitch id={listing.id} initial={listing.adsEnabled} size="default" />
+              Etsy Ads takibi
+            </label>
+            <a
+              href="https://www.etsy.com/your/shops/me/advertising"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+            >
+              Etsy Ads&apos;te aç <ExternalLink className="size-3.5" />
+            </a>
+            {listing.etsyListingId && (
+              <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+                Etsy ilan no: <span className="font-mono">{listing.etsyListingId}</span>
+                <CopyIdButton value={listing.etsyListingId} />
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Etsy&apos;de reklam ayarı Etsy Ads panelinden yapılır; burası yalnızca takip içindir.
           </p>
         </CardContent>
       </Card>

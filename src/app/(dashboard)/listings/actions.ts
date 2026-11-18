@@ -8,8 +8,10 @@ import { relinkListings, type ApplyResult } from "@/lib/profiles/propagate-servi
 import {
   deleteListings,
   duplicateListing,
+  setListingAdsEnabled,
   updateListing,
 } from "@/lib/repositories/listings";
+import { syncAllListingsFromEtsy, type SyncSummary } from "@/lib/sync/sync-all";
 import { deleteListingOnEtsy, previewPushPlan, pushListingToEtsy } from "@/lib/sync/listings";
 import type { PushPlan } from "@/lib/sync/push";
 
@@ -149,5 +151,35 @@ export async function relinkListingsAction(
     return { ok: true, ...res };
   } catch (err) {
     return { ok: false, error: messageOf(err, "Profile geri bağlanamadı.") };
+  }
+}
+
+/** Etsy Ads takip anahtari: yalnizca yerel veri (Etsy'ye yazmaz); ice aktarilan ilanda da calisir. */
+export async function setListingAdsAction(id: string, enabled: boolean): Promise<SimpleResult> {
+  await requireSession();
+  const parsed = z.object({ id: z.string().min(1).max(64), enabled: z.boolean() }).safeParse({ id, enabled });
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const ok = await setListingAdsEnabled(parsed.data.id, parsed.data.enabled);
+    if (!ok) return { ok: false, error: "İlan bulunamadı." };
+    revalidatePath("/listings");
+    revalidatePath(`/listings/${parsed.data.id}`);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: messageOf(err, "Ads durumu kaydedilemedi.") };
+  }
+}
+
+export type SyncAllResult = { ok: true; summary: SyncSummary } | { ok: false; error: string };
+
+/** "Tum listeleri senkron et": Etsy'den YALNIZ OKUR, yerel aynayi gunceller (bkz. sync-all.ts). */
+export async function syncAllListingsAction(): Promise<SyncAllResult> {
+  await requireSession();
+  try {
+    const summary = await syncAllListingsFromEtsy();
+    revalidatePath("/listings");
+    return { ok: true, summary };
+  } catch (err) {
+    return { ok: false, error: messageOf(err, "Senkron başarısız.") };
   }
 }

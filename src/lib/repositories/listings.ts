@@ -59,6 +59,8 @@ function toBaseDTO(row: Listing): Omit<ListingDTO, "images" | "variations"> {
   return {
     id: row.id,
     etsyListingId: row.etsyListingId,
+    adsEnabled: row.adsEnabled,
+    etsyMissingAt: row.etsyMissingAt,
     origin: row.origin === "imported" ? "imported" : "app",
     title: row.title,
     description: row.description,
@@ -207,6 +209,10 @@ export type ListListingsParams = {
   origin?: ListingOrigin;
   state?: ListingState;
   syncStatus?: SyncStatus;
+  /** Etsy Ads takibi: on = acik, off = kapali */
+  ads?: "on" | "off";
+  /** true = yalnizca Etsy'de bulunamayanlar */
+  missing?: boolean;
   /** Baslik, SKU ya da Etsy ilan numarasinda arar */
   search?: string;
   take?: number;
@@ -218,6 +224,8 @@ function buildListWhere(params: ListListingsParams): Prisma.ListingWhereInput {
   if (params.origin) where.origin = params.origin;
   if (params.state) where.state = params.state;
   if (params.syncStatus) where.syncStatus = params.syncStatus;
+  if (params.ads) where.adsEnabled = params.ads === "on";
+  if (params.missing) where.etsyMissingAt = { not: null };
   const q = params.search?.trim();
   if (q) {
     where.OR = [
@@ -653,4 +661,10 @@ export async function getListingOrigins(ids: string[]): Promise<Map<string, List
   const rows = await prisma.listing.findMany({ where: { id: { in: unique } }, select: { id: true, origin: true } });
   for (const r of rows) out.set(r.id, r.origin === "imported" ? "imported" : "app");
   return out;
+}
+
+/** Etsy Ads takip anahtari (yalnizca yerel veri; ice aktarilan ilanda da calisir). false = ilan yok. */
+export async function setListingAdsEnabled(id: string, adsEnabled: boolean): Promise<boolean> {
+  const res = await prisma.listing.updateMany({ where: { id }, data: { adsEnabled } });
+  return res.count > 0;
 }
