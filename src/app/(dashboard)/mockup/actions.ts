@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import { createDrafts, DraftError } from "@/lib/mockup/create-drafts";
 import { createDraftsSchema, type CreateDraftsInput, type CreateDraftsResult } from "@/lib/mockup/types";
@@ -29,6 +30,12 @@ export async function createDraftsAction(input: CreateDraftsInput): Promise<Crea
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz istek." };
   try {
     const outcome = await createDrafts(parsed.data);
+    await logActivity({
+      action: "bulk.drafts",
+      entityType: "listing",
+      label: `Taslak ilanlar oluşturuldu (${parsed.data.skuIds.length} SKU)`,
+      details: { skus: parsed.data.skuIds.length },
+    });
     const sections = await prisma.sku.findMany({
       where: { id: { in: parsed.data.skuIds } },
       select: { sectionId: true },
@@ -106,6 +113,14 @@ export async function finalizeMockupRunAction(input: { runId: string; trashPrevi
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
   try {
     const data = await finalizeRun(parsed.data);
+    await logActivity({
+      action: "upload.mockups",
+      entityType: "listing",
+      entityId: data.listingId,
+      label: `Mockup'lar Drive'a yüklendi (${data.imageCount} görsel, ${data.listingCreated ? "yeni taslak" : "taslak güncellendi"})`,
+      details: { images: data.imageCount, created: data.listingCreated, listings: 1 },
+      level: data.warnings.length > 0 ? "warn" : "info",
+    });
     revalidatePath("/mockup");
     revalidatePath("/bulk");
     revalidatePath("/listings");

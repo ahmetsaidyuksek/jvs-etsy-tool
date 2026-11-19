@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import { profileInputSchema, type ProfileInput } from "@/lib/profiles/types";
 import {
@@ -59,6 +60,13 @@ export async function applyProfilePropagationAction(id: string): Promise<ApplyAc
   try {
     const result = await applyProfilePropagation(id);
     if (!result) return { ok: false, error: "Profil bulunamadı." };
+    await logActivity({
+      action: "edit.profile_propagate",
+      entityType: "profile",
+      entityId: id,
+      label: `Profil değerleri ${result.updated} ilana uygulandı`,
+      details: { listings: result.updated, skipped: result.lockedSkipped, failed: result.blocked, updated: result.markedDirty },
+    });
     revalidatePath(`/profiles/${id}`);
     revalidatePath("/listings");
     revalidatePath("/bulk");

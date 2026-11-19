@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { purgeOldActivity } from "@/lib/activity/service";
 import { purgeExpired } from "@/lib/trash/service";
 
 // Gunluk Vercel Cron (vercel.json): suresi dolan "Silinenler" kayitlarini kalici siler.
@@ -24,7 +25,9 @@ export async function GET(request: Request) {
   }
   try {
     const purged = await purgeExpired();
-    return NextResponse.json({ ok: true, purged }, { headers: { "Cache-Control": "no-store" } });
+    // Etkinlik gunlugu (Gunluk) 90 gun saklanir; ayni gunluk cron'da temizlenir.
+    const activityPurged = await purgeOldActivity();
+    return NextResponse.json({ ok: true, purged, activityPurged }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Temizlik başarısız oldu." }, { status: 500 });
   }

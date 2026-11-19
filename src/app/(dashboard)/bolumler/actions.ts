@@ -3,6 +3,7 @@
 import { DESIGN_ROLES } from "@/lib/design-roles";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import { EtsyApiError, EtsyNotConnectedError } from "@/lib/etsy";
 import { INK_TONES } from "@/lib/profiles/types";
@@ -91,6 +92,12 @@ export async function syncSectionsAction(): Promise<ActionResult<SyncSectionsRes
   await requireSession();
   try {
     const data = await syncSectionsFromEtsy();
+    await logActivity({
+      action: "sync.sections",
+      entityType: "section",
+      label: `Etsy bölümleri senkronlandı (${data.created} yeni, ${data.linked} bağlandı)`,
+      details: { created: data.created, updated: data.linked, unchanged: data.unchanged, skipped: data.localOnly },
+    });
     refresh();
     return { ok: true, data };
   } catch (err) {
@@ -163,6 +170,13 @@ export async function importDesignFilesAction(input: z.input<typeof importDesign
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
   try {
     const r = await importDesignFiles(parsed.data);
+    await logActivity({
+      action: "upload.import",
+      entityType: "sku",
+      entityId: parsed.data.skuId,
+      label: `Drive'dan ${r.added} tasarım dosyası eklendi`,
+      details: { files: r.added },
+    });
     revalidateSku();
     return { ok: true, data: { added: r.added }, warning: r.warnings.length ? r.warnings.join(" · ") : null };
   } catch (err) {
@@ -218,6 +232,14 @@ export async function moveSkuAction(skuId: string, targetSectionId: string): Pro
   if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
   try {
     const r = await moveSku(parsed.data.skuId, parsed.data.targetSectionId);
+    await logActivity({
+      action: "edit.sku_move",
+      entityType: "sku",
+      entityId: parsed.data.skuId,
+      label: `SKU taşındı: ${r.oldCode} → ${r.newCode}`,
+      details: { from: r.oldCode, to: r.newCode, sectionId: r.sectionId, warnings: r.warnings.length },
+      level: r.warnings.length ? "warn" : "info",
+    });
     revalidateSku();
     revalidatePath("/listings", "layout");
     return { ok: true, data: { sectionId: r.sectionId, newCode: r.newCode, skuId: parsed.data.skuId }, warning: r.warnings.length ? r.warnings.join(" · ") : null };

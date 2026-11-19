@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import type { BulkRow } from "@/lib/bulk/columns";
 import { MAX_IMPORT_BYTES, parseImportBuffer } from "@/lib/bulk/parse-file";
@@ -47,7 +48,21 @@ export type { SaveRowItem, SaveRowResult, SaveBulkResult } from "@/lib/bulk/save
 export async function saveBulkRowsAction(items: SaveRowItem[]): Promise<SaveBulkResult> {
   await requireSession();
   const res = await saveBulkRows(items);
-  if (res.ok) revalidatePath("/listings");
+  if (res.ok) {
+    const created = res.results.filter((r) => r.ok && r.created).length;
+    const updated = res.results.filter((r) => r.ok && !r.created).length;
+    const failed = res.results.filter((r) => !r.ok).length;
+    if (created + updated + failed > 0) {
+      await logActivity({
+        action: "bulk.save",
+        entityType: "listing",
+        label: `Toplu Düzenle: ${updated} güncellendi, ${created} oluşturuldu${failed ? `, ${failed} hatalı` : ""}`,
+        details: { count: items.length, updated, created, failed },
+        level: failed > 0 ? "warn" : "info",
+      });
+    }
+    revalidatePath("/listings");
+  }
   return res;
 }
 
@@ -60,6 +75,12 @@ export async function setBulkAdsAction(ids: string[], enabled: boolean): Promise
   try {
     let updated = 0;
     for (const id of parsed.data) if (await setListingAdsEnabled(id, enabled)) updated++;
+    await logActivity({
+      action: "bulk.ads",
+      entityType: "listing",
+      label: `Etsy Ads ${enabled ? "açıldı" : "kapatıldı"}: ${updated} ilan`,
+      details: { count: parsed.data.length, updated },
+    });
     revalidatePath("/listings");
     return { ok: true, updated };
   } catch (err) {

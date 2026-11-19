@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import { saveGoogleConnection } from "@/lib/drive/connection";
 import { ensureRootFolder } from "@/lib/drive/client";
@@ -71,5 +72,6 @@ export async function GET(request: NextRequest) {
   } catch {
     return fail("folder");
   }
+  await logActivity({ action: "settings.google_connect", entityType: "settings", label: "Google Drive bağlandı" });
   return done("gconnected=1");
 }

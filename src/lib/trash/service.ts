@@ -1,4 +1,5 @@
 import "server-only";
+import { logActivity } from "@/lib/activity/log";
 import { prisma } from "@/lib/db";
 import { DriveError, getConnectionInfo, renameFile, trashFile, untrashFile } from "@/lib/drive";
 import { EtsyApiError, getEtsy } from "@/lib/etsy";
@@ -261,7 +262,7 @@ export async function deleteToTrash(
     }
   }
 
-  return {
+  const outcome: DeleteOutcome = {
     entryId: entry.id,
     label: plan.label,
     counts: countsOf(plan.snapshot),
@@ -270,6 +271,15 @@ export async function deleteToTrash(
     warnings,
     becameSku: plan.becomesSku,
   };
+  await logActivity({
+    action: "trash.delete",
+    entityType: "trash",
+    entityId: entry.id,
+    label: `Silindi (Silinenler'e taşındı): ${plan.label}`,
+    details: { kind: plan.kind, ...outcome.counts, etsyDrafts: outcome.etsyDeleted, skipped: outcome.skipped.length },
+    level: outcome.skipped.length > 0 || warnings.length > 0 ? "warn" : "info",
+  });
+  return outcome;
 }
 
 // --- Liste / temizlik -----------------------------------------------------------------------
@@ -316,16 +326,26 @@ function safeObject(json: string): object {
 /** Suresi dolan kayitlari kalici siler (Drive dosyalarina DOKUNULMAZ; Google 30 gun sonra kendisi temizler). */
 export async function purgeExpired(now: Date = new Date()): Promise<number> {
   const res = await prisma.trashEntry.deleteMany({ where: { expiresAt: { lte: now } } });
+  if (res.count > 0) {
+    await logActivity({ action: "trash.purge", entityType: "trash", label: `Süresi dolan ${res.count} kayıt kalıcı silindi`, details: { count: res.count, kind: "expired" } });
+  }
   return res.count;
 }
 
 export async function purgeEntry(id: string): Promise<boolean> {
+  const entry = await prisma.trashEntry.findUnique({ where: { id }, select: { label: true, kind: true } });
   const res = await prisma.trashEntry.deleteMany({ where: { id } });
+  if (res.count > 0) {
+    await logActivity({ action: "trash.purge", entityType: "trash", entityId: id, label: `Kalıcı silindi: ${entry?.label ?? "kayıt"}`, details: { count: 1, kind: entry?.kind ?? null } });
+  }
   return res.count > 0;
 }
 
 export async function emptyTrash(): Promise<number> {
   const res = await prisma.trashEntry.deleteMany({});
+  if (res.count > 0) {
+    await logActivity({ action: "trash.purge", entityType: "trash", label: `Çöp kutusu boşaltıldı (${res.count} kayıt kalıcı silindi)`, details: { count: res.count, kind: "empty" } });
+  }
   return res.count;
 }
 
@@ -590,6 +610,14 @@ export async function restoreEntry(id: string, ports: Ports = realPorts()): Prom
       // turev alanlar bir sonraki duzenlemede yenilenir
     }
   }
+  await logActivity({
+    action: "trash.restore",
+    entityType: "trash",
+    entityId: id,
+    label: `Geri yüklendi: ${entry.label}`,
+    details: { kind, warnings: warnings.length },
+    level: warnings.length > 0 ? "warn" : "info",
+  });
   return { label: entry.label, kind, warnings };
 }
 

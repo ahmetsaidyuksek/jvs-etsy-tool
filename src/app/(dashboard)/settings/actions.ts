@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import { deleteConnection, getEtsy } from "@/lib/etsy";
 import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
@@ -40,6 +41,7 @@ export async function disconnectAction(): Promise<ActionResult> {
   await requireSession();
   try {
     await deleteConnection();
+    await logActivity({ action: "settings.etsy_disconnect", entityType: "settings", label: "Etsy bağlantısı kesildi" });
     revalidatePath("/settings");
     return { ok: true };
   } catch (err) {
@@ -78,6 +80,7 @@ export async function saveDefaultsAction(input: DefaultsInput): Promise<ActionRe
   }
   try {
     await saveListingDefaults(parsed.data);
+    await logActivity({ action: "settings.defaults", entityType: "settings", label: "Varsayılan ilan ayarları kaydedildi" });
     revalidatePath("/settings");
     return { ok: true };
   } catch (err) {
@@ -90,6 +93,13 @@ export async function importListingsAction(): Promise<ActionResult<{ created: nu
   try {
     // Tek kod yolu: ana listedeki "Tum listeleri senkron et" ile ayni (uygulama ilanlarinin icerigini ezmez)
     const s = await syncAllListingsFromEtsy();
+    await logActivity({
+      action: "sync.listings",
+      entityType: "listing",
+      label: `Etsy ilanları içe aktarıldı/senkronlandı (${s.created} yeni, ${s.updated} güncel)`,
+      details: { created: s.created, updated: s.updated, unchanged: s.unchanged, missing: s.missing },
+      level: s.missing > 0 ? "warn" : "info",
+    });
     revalidatePath("/listings");
     return { ok: true, data: { created: s.created, updated: s.updated, appStatusUpdated: s.appStatusUpdated, missing: s.missing } };
   } catch (err) {
@@ -121,6 +131,7 @@ export async function saveFeeConfigAction(input: FeeInput): Promise<ActionResult
       paymentFixedCents: Math.round(v.paymentFixed * 100),
       offsiteAdsRate: Math.round(v.offsiteAdsPct * 1000) / 100000,
     });
+    await logActivity({ action: "settings.fees", entityType: "settings", label: "Ücret ayarları kaydedildi" });
     revalidatePath("/settings");
     revalidatePath("/profiles");
     return { ok: true };
@@ -133,6 +144,7 @@ export async function resetFeeConfigAction(): Promise<ActionResult> {
   await requireSession();
   try {
     await resetFeeConfig();
+    await logActivity({ action: "settings.fees", entityType: "settings", label: "Ücret ayarları varsayılana sıfırlandı" });
     revalidatePath("/settings");
     revalidatePath("/profiles");
     return { ok: true };
@@ -163,6 +175,7 @@ export async function disconnectDriveAction(): Promise<ActionResult> {
   await requireSession();
   try {
     await disconnectGoogle();
+    await logActivity({ action: "settings.google_disconnect", entityType: "settings", label: "Google Drive bağlantısı kesildi" });
     revalidatePath("/settings");
     return { ok: true };
   } catch (err) {
@@ -239,6 +252,13 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
       }
     }
     await setRootFolder(target.id, target.name);
+    await logActivity({
+      action: "settings.drive_root",
+      entityType: "settings",
+      label: `Drive ana klasörü değiştirildi: ${target.name}`,
+      details: { moved: result.moved.length, skipped: result.skipped.length, failed: result.failed.length, withMedia: opts.move },
+      level: result.failed.length > 0 ? "warn" : "info",
+    });
     revalidatePath("/settings");
     return { ok: true, data: result };
   } catch (err) {

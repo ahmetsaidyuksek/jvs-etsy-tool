@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import { EtsyApiError, EtsyNotConnectedError } from "@/lib/etsy";
 import { DriveError } from "@/lib/drive";
@@ -49,6 +50,13 @@ export async function applySyncAction(kind: string, scope: string | undefined, i
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
   try {
     const data = await applySync(parsed.data.kind, parsed.data.scope, parsed.data.itemIds);
+    await logActivity({
+      action: "sync.apply",
+      entityType: "sync",
+      label: `Senkron uygulandı: ${parsed.data.kind}`,
+      details: { kind: parsed.data.kind, applied: data.applied, failed: data.failed.length },
+      level: data.failed.length > 0 ? "warn" : "info",
+    });
     revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (err) {
@@ -77,6 +85,13 @@ export async function applyAllSyncAction(selections: { kind: string; ids: string
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
   try {
     const data = await applyAllSync(parsed.data.selections);
+    await logActivity({
+      action: "sync.all",
+      entityType: "sync",
+      label: `Hepsini senkron et: ${data.applied} uygulandı, ${data.failed} başarısız`,
+      details: { applied: data.applied, failed: data.failed, kind: data.outcomes.map((o) => o.kind) },
+      level: data.failed > 0 ? "warn" : "info",
+    });
     revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (err) {

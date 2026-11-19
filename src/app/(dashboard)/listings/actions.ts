@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { logActivity } from "@/lib/activity/log";
+import { logListingPush } from "@/lib/activity/events";
 import { requireSession } from "@/lib/auth";
 import { z } from "zod";
 import { LOCK_GROUPS, listingInputSchema, type ListingInput } from "@/lib/listing-types";
@@ -38,9 +40,12 @@ function parseListing(input: unknown): { ok: true; data: ListingInput } | { ok: 
 async function tryPush(id: string): Promise<string | undefined> {
   try {
     await pushListingToEtsy(id);
+    await logListingPush(id);
     return undefined;
   } catch (err) {
-    return messageOf(err, "Etsy'ye gönderilemedi.");
+    const message = messageOf(err, "Etsy'ye gönderilemedi.");
+    await logListingPush(id, message);
+    return message;
   }
 }
 
@@ -90,6 +95,13 @@ export async function copyListingAction(id: string, skuId: string, profileId: st
     const res = await copyListingToTarget(parsed.data.id, { skuId: parsed.data.skuId, profileId: parsed.data.profileId });
     revalidatePath("/listings");
     revalidatePath("/bulk");
+    await logActivity({
+      action: "copy.listing",
+      entityType: "listing",
+      entityId: res.id,
+      label: `İlan kopyalandı: ${res.sku}`,
+      details: { code: res.sku, images: res.imagesCopied, from: parsed.data.id },
+    });
     return { ok: true, ...res };
   } catch (err) {
     if (err instanceof ListingCopyError) return { ok: false, error: err.message };
@@ -116,9 +128,12 @@ export async function pushListingAction(id: string): Promise<SimpleResult> {
   await requireSession();
   try {
     await pushListingToEtsy(id);
+    await logListingPush(id);
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Etsy'ye gönderilemedi.") };
+    const message = messageOf(err, "Etsy'ye gönderilemedi.");
+    await logListingPush(id, message);
+    return { ok: false, error: message };
   } finally {
     revalidatePath("/listings");
     revalidatePath(`/listings/${id}`);
@@ -160,6 +175,12 @@ export async function relinkListingsAction(
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
   try {
     const res = await relinkListings(parsed.data.ids, parsed.data.groups, parsed.data.applyNow);
+    await logActivity({
+      action: "bulk.relink",
+      entityType: "listing",
+      label: `${res.unlocked} ilan profile geri bağlandı`,
+      details: { count: parsed.data.ids.length, updated: res.unlocked, applied: res.applied ? res.applied.updated : null },
+    });
     revalidatePath("/listings");
     for (const id of parsed.data.ids.slice(0, 50)) revalidatePath(`/listings/${id}`);
     revalidatePath("/bulk");
@@ -193,6 +214,13 @@ export async function syncAllListingsAction(): Promise<SyncAllResult> {
   await requireSession();
   try {
     const summary = await syncAllListingsFromEtsy();
+    await logActivity({
+      action: "sync.listings",
+      entityType: "listing",
+      label: `Tüm listeler Etsy'den senkronlandı (${summary.created} yeni, ${summary.updated} güncel)`,
+      details: { created: summary.created, updated: summary.updated, unchanged: summary.unchanged, missing: summary.missing },
+      level: summary.missing > 0 ? "warn" : "info",
+    });
     revalidatePath("/listings");
     return { ok: true, summary };
   } catch (err) {

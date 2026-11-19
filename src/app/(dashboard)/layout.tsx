@@ -1,5 +1,6 @@
 import { AppSidebar } from "@/components/app-sidebar";
 import { MobileSidebar } from "@/components/mobile-sidebar";
+import { CommandPalette } from "@/components/command-palette";
 import { LogoutButton } from "@/components/logout-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -21,6 +22,7 @@ export default function DashboardLayout({
               <h2 className="text-base font-semibold">Etsy Listeleme Aracı</h2>
             </div>
             <div className="flex items-center gap-1">
+              <CommandPalette />
               <LogoutButton />
               <ThemeToggle />
             </div>

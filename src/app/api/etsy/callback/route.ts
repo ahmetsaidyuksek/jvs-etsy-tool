@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import { exchangeAuthorizationCode } from "@/lib/etsy/client";
 import { createEphemeralClient, saveConnection } from "@/lib/etsy";
@@ -54,6 +55,7 @@ export async function GET(request: NextRequest) {
     return fail("exchange");
   }
 
+  await logActivity({ action: "settings.etsy_connect", entityType: "settings", label: "Etsy mağazası bağlandı" });
   const res = NextResponse.redirect(new URL("/settings?connected=1", origin));
   res.cookies.delete({ name: COOKIE, path: "/api/etsy" });
   return res;

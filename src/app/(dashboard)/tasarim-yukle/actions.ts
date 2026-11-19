@@ -3,6 +3,7 @@
 import { DESIGN_ROLES } from "@/lib/design-roles";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import { HASH_RE, type KnownDuplicate } from "@/lib/uploads/checks/duplicates";
 import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
@@ -34,6 +35,17 @@ export async function prepareUploadAction(input: PrepareUploadInput): Promise<Up
   if (!o.ok) return o;
   try {
     const data = await prepareUpload(parsed.data, o.origin);
+    const okSkus = data.skus.filter((s) => s.skuId);
+    const files = okSkus.reduce((n, s) => n + s.designs.reduce((m, d) => m + d.files.length, 0), 0);
+    const failedSkus = data.skus.length - okSkus.length;
+    await logActivity({
+      action: "upload.designs",
+      entityType: "sku",
+      entityId: okSkus.length === 1 ? okSkus[0].skuId : null,
+      label: `Tasarım yükleme: ${okSkus.length} SKU, ${files} dosya`,
+      details: { skus: okSkus.length, files, failed: failedSkus, sectionId: okSkus.length === 1 ? okSkus[0].sectionId : null },
+      level: failedSkus > 0 ? "warn" : "info",
+    });
     revalidatePath("/bolumler");
     revalidatePath("/tasarim-yukle");
     return { ok: true, data };
@@ -51,6 +63,13 @@ export async function prepareAddDesignsAction(input: AddDesignsInput): Promise<U
   if (!o.ok) return o;
   try {
     const data = await addDesigns(parsed.data, o.origin);
+    await logActivity({
+      action: "upload.designs",
+      entityType: "sku",
+      entityId: data.sku.skuId,
+      label: `Tasarım eklendi${data.sku.code ? `: ${data.sku.code}` : ""}`,
+      details: { skus: 1, designs: data.sku.designs.length, files: data.sku.designs.reduce((m, d) => m + d.files.length, 0), sectionId: data.sku.sectionId, code: data.sku.code },
+    });
     revalidatePath("/bolumler", "layout");
     revalidatePath("/mockup");
     return { ok: true, data };

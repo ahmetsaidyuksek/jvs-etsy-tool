@@ -443,3 +443,20 @@ model TrashEntry {
   @@index([expiresAt])
   @@index([deletedAt])
 }
+
+/// Etkinlik gunlugu ("Gunluk"): silme, Etsy gonderimi, senkron, toplu islemler vb. 90 gun saklanir.
+model ActivityLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  /// "<kategori>.<islem>" ornegin trash.delete, etsy.push
+  action     String
+  entityType String
+  entityId   String?
+  label      String
+  /// JSON nesne (gizli bilgi icermez)
+  details    String   @default("{}")
+  /// info | warn | error
+  level      String   @default("info")
+
+  @@index([createdAt])
+}
