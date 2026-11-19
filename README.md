@@ -242,7 +242,7 @@ Dosyalar tarayıcıdan doğrudan Google'a yüklenir (sunucu yalnızca yükleme o
 Uygulama yalnızca `drive.file` kapsamını kullandığı için, kendi oluşturmadığı klasör ve dosyalara ancak Google Picker ile siz seçince erişir (ör. **Ayarlar → Drive → Ana klasörü seç**). Bunun için:
 
 1. OAuth istemcisiyle aynı Google Cloud projesinde **Google Picker API**'yi etkinleştirin.
-2. **Credentials → API key** oluşturun; *HTTP referrers* kısıtına üretim alan adınızı (`https://jvs-etsy-tool.vercel.app/*`) ve `http://localhost:3000/*` adresini, *API restrictions* kısmına yalnızca **Google Picker API**'yi ekleyin.
+2. **Credentials → API key** oluşturun; *Websites* (HTTP referrers) kısıtına üretim alan adınızı (`https://jvs-etsy-tool.vercel.app/*`), `http://localhost:3000/*` ve **`https://docs.google.com/*`** adreslerini ekleyin. Seçici penceresi docs.google.com üzerinden çalıştığı için bu adres olmadan Picker "API geliştirici anahtarı geçersiz" hatası verir. *API restrictions* kısmına **Google Picker API** ve **Google Drive API**'yi ekleyin.
 3. Cloud console ana sayfasındaki **Project number** değerini alın.
 4. Ortam değişkenleri (yalnızca sunucuda okunur; `NEXT_PUBLIC_` öneki **kullanmayın**, yoksa anahtar sitenin herkese açık JavaScript dosyalarına gömülür). Vercel'de Production + Preview + Development için ekleyip yeniden dağıtın:
 

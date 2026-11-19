@@ -253,7 +253,7 @@ export function DriveCard({ configured, connected, email, rootId, rootName, redi
 
 /** Picker ortam değişkenleri yokken gösterilen kurulum adımları. */
 function PickerSetup({ origin }: { origin: string | null }) {
-  const referrers = [origin ? `${origin}/*` : null, "http://localhost:3000/*"].filter(Boolean).join(" , ");
+  const referrers = [origin ? `${origin}/*` : null, "http://localhost:3000/*", "https://docs.google.com/*"].filter(Boolean).join(" , ");
   return (
     <details className="rounded-lg border border-dashed p-3 text-sm">
       <summary className="cursor-pointer font-medium">Kurulum adımları (Google Picker)</summary>
@@ -263,7 +263,7 @@ function PickerSetup({ origin }: { origin: string | null }) {
         </li>
         <li>
           Credentials → Create credentials → API key oluşturun. Application restrictions: <em>HTTP referrers</em> ve şu adresler:{" "}
-          <code>{referrers}</code>. API restrictions: yalnızca <em>Google Picker API</em>.
+          <code>{referrers}</code>. API restrictions: <em>Google Picker API</em> ve <em>Google Drive API</em>.
         </li>
         <li>
           Cloud console ana sayfasındaki <span className="text-foreground">Project number</span> değerini kopyalayın.
