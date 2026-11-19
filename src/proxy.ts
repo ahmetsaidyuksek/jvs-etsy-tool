@@ -10,6 +10,10 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     return NextResponse.next();
   }
+  // Vercel Cron: oturum cerezi yoktur; rota CRON_SECRET (Authorization: Bearer) ile kendini korur.
+  if (pathname === "/api/cron/purge-trash") {
+    return NextResponse.next();
+  }
   const authed = await verifySessionToken(
     request.cookies.get(SESSION_COOKIE)?.value,
   );

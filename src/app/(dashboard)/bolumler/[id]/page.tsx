@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { ExternalLink } from "lucide-react";
 import { EtsyBadge } from "@/components/sections/sections-manager";
 import { SyncButton } from "@/components/sync/sync-button";
-import { SkuGrid } from "@/components/skus/sku-grid";
+import { SectionSkuGrid } from "@/components/skus/section-sku-grid";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,7 +28,7 @@ async function Skus({ sectionId }: { sectionId: string }) {
       </div>
     );
   }
-  return <SkuGrid skus={skus} sectionId={sectionId} />;
+  return <SectionSkuGrid skus={skus} sectionId={sectionId} />;
 }
 
 export default async function SectionPage({ params }: { params: Promise<{ id: string }> }) {

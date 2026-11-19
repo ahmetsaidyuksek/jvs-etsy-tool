@@ -8,10 +8,10 @@ import { ExternalLink, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2 } from "
 import {
   createSectionAction,
   createSectionFolderAction,
-  deleteSectionAction,
   renameSectionAction,
 } from "@/app/(dashboard)/bolumler/actions";
 import { SyncButton } from "@/components/sync/sync-button";
+import { DeleteDialog } from "@/components/trash/delete-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -153,8 +153,8 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
                           <Pencil /> Düzenle
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem variant="destructive" disabled={s.skuCount > 0} onClick={() => setDeleting(s)}>
-                          <Trash2 /> {s.skuCount > 0 ? "Sil (tasarım var)" : s.origin === "imported" ? "Uygulamadan kaldır" : "Sil"}
+                        <DropdownMenuItem variant="destructive" onClick={() => setDeleting(s)}>
+                          <Trash2 /> {s.origin === "imported" ? "Uygulamadan kaldır" : "Sil"}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -168,7 +168,18 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
 
       <CreateDialog open={createOpen} onOpenChange={setCreateOpen} codes={codes} />
       <EditDialog section={editing} onClose={() => setEditing(null)} />
-      <DeleteDialog section={deleting} onClose={() => setDeleting(null)} />
+      <DeleteDialog
+        target={
+          deleting
+            ? {
+                kind: "section",
+                ids: [deleting.id],
+                title: deleting.origin === "imported" ? `"${deleting.name}" bölümü uygulamadan kaldırılsın mı?` : `"${deleting.name}" bölümü silinsin mi?`,
+              }
+            : null
+        }
+        onClose={() => setDeleting(null)}
+      />
     </div>
   );
 }
@@ -373,47 +384,5 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
         </Button>
       </DialogFooter>
     </form>
-  );
-}
-
-function DeleteDialog({ section, onClose }: { section: SectionListItem | null; onClose: () => void }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-
-  function remove() {
-    if (!section) return;
-    startTransition(async () => {
-      const res = await deleteSectionAction(section.id);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("Bölüm silindi.");
-      if (res.warning) toast.warning(res.warning);
-      onClose();
-      router.refresh();
-    });
-  }
-
-  return (
-    <Dialog open={section !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{section?.origin === "imported" ? "Bölüm uygulamadan kaldırılsın mı?" : "Bölüm silinsin mi?"}</DialogTitle>
-          <DialogDescription>
-            {section?.origin === "imported"
-              ? `"${section.name}" bölümü yalnızca bu uygulamadan kaldırılır; Etsy mağazanızdaki bölüm silinmez ve değişmez. `
-              : `"${section?.name}" bölümü silinecek. `}
-            Drive klasörü çöp kutusuna taşınır (kalıcı silinmez). Etsy&apos;deki bölüm etkilenmez.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>İptal</DialogClose>
-          <Button variant="destructive" onClick={remove} disabled={pending}>
-            <Trash2 /> {pending ? "Siliniyor..." : section?.origin === "imported" ? "Uygulamadan kaldır" : "Sil"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

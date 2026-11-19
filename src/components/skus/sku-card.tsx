@@ -59,7 +59,7 @@ export function SkuCard({ sku, href, selectable = false, selected = false, onSel
           />
         )}
         {selectable && (
-          <label className="absolute left-2 top-2 flex cursor-pointer rounded-md bg-background/90 p-1.5 shadow-sm">
+          <label className="absolute left-2 top-2 z-10 flex cursor-pointer rounded-md bg-background/90 p-1.5 shadow-sm">
             <Checkbox
               checked={selected}
               onCheckedChange={(v) => onSelectChange?.(v === true)}

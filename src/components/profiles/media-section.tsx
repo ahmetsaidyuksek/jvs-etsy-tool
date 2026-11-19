@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { AlertTriangle, ArrowDown, ArrowUp, Film, ImagePlus, Loader2, Pencil, RefreshCw, Trash2, Upload } from "lucide-react";
 import {
   completeMediaUploadAction,
-  deleteMediaAction,
   failMediaUploadAction,
   moveMediaAction,
   prepareMediaUploadAction,
@@ -14,7 +13,9 @@ import {
   updateMockupAction,
   type MediaResult,
 } from "@/app/(dashboard)/profiles/media-actions";
+import { DeleteDialog, type DeleteTarget } from "@/components/trash/delete-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -89,6 +90,9 @@ export function MediaSection({
   const [mockColor, setMockColor] = useState("");
   const [mockView, setMockView] = useState("Ön");
   const [editing, setEditing] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [selPhotos, setSelPhotos] = useState<ReadonlySet<string>>(new Set());
+  const [selMockups, setSelMockups] = useState<ReadonlySet<string>>(new Set());
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const mockInput = useRef<HTMLInputElement>(null);
@@ -211,11 +215,28 @@ export function MediaSection({
     if (failed === 0) toast.success(files.length > 1 ? `${files.length} dosya yüklendi.` : "Dosya yüklendi.");
   }
 
-  async function remove(kind: MediaKind, id: string, label: string) {
-    if (!window.confirm(`"${label}" silinsin mi? Drive'daki dosya çöpe taşınır.`)) return;
-    setBusy(true);
-    apply(await deleteMediaAction(kind, id));
-    setBusy(false);
+  function remove(kind: MediaKind, id: string, label: string) {
+    setDeleteTarget({ kind: kind === "mockup" ? "blankMockup" : "profileMedia", ids: [id], title: `"${label}" silinsin mi?` });
+  }
+
+  function toggle(set: ReadonlySet<string>, setter: (s: ReadonlySet<string>) => void, id: string, on: boolean) {
+    const next = new Set(set);
+    if (on) next.add(id);
+    else next.delete(id);
+    setter(next);
+  }
+
+  /** Silinenler'e tasinan kayitlari yerel durumdan cikarir. */
+  function afterDeleted(ids: string[]) {
+    const gone = new Set(ids);
+    onChange({
+      ...state,
+      photos: state.photos.filter((p) => !gone.has(p.id)),
+      mockups: state.mockups.filter((m) => !gone.has(m.id)),
+      video: state.video && gone.has(state.video.id) ? null : state.video,
+    });
+    setSelPhotos(new Set());
+    setSelMockups(new Set());
   }
 
   async function move(kind: "photo" | "mockup", id: string, dir: "up" | "down") {
@@ -304,12 +325,21 @@ export function MediaSection({
             <DriveImportMedia profileId={profileId} folderId={state.profileFolderId} disabled={busy || !driveConnected} onChange={onChange} />
           </div>
         </div>
+        {selPhotos.size > 0 && (
+          <div className="flex items-center gap-2 text-sm">
+            <span className="tabular-nums">{selPhotos.size} seçili</span>
+            <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => setDeleteTarget({ kind: "profileMedia", ids: [...selPhotos], title: `${selPhotos.size} fotoğraf silinsin mi?` })}>
+              <Trash2 /> Seçilenleri sil
+            </Button>
+          </div>
+        )}
         {state.photos.length === 0 ? (
           <p className="text-sm text-muted-foreground">Henüz sabit fotoğraf yok.</p>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {state.photos.map((p, i) => (
               <li key={p.id} className="space-y-1.5 rounded-lg border p-2" data-testid="fixed-photo">
+                <Checkbox checked={selPhotos.has(p.id)} onCheckedChange={(v) => toggle(selPhotos, setSelPhotos, p.id, v === true)} aria-label={`${p.fileName} seç`} />
                 <Thumb media={p} />
                 <div className="flex items-center justify-between gap-1">
                   <span className="truncate text-xs" title={p.fileName}>
@@ -324,7 +354,7 @@ export function MediaSection({
                   <Button type="button" size="icon-xs" variant="outline" aria-label="Aşağı taşı" disabled={busy || i === state.photos.length - 1} onClick={() => void move("photo", p.id, "down")}>
                     <ArrowDown />
                   </Button>
-                  <Button type="button" size="icon-xs" variant="outline" className="ml-auto text-destructive" aria-label="Sil" disabled={busy} onClick={() => void remove("photo", p.id, p.fileName)}>
+                  <Button type="button" size="icon-xs" variant="outline" className="ml-auto text-destructive" aria-label="Sil" disabled={busy} onClick={() => remove("photo", p.id, p.fileName)}>
                     <Trash2 />
                   </Button>
                 </div>
@@ -379,7 +409,7 @@ export function MediaSection({
               )}
             </div>
             <StatusBadge status={state.video.status} driveMissing={state.video.driveMissing} />
-            <Button type="button" size="icon-sm" variant="outline" className="text-destructive" aria-label="Videoyu sil" disabled={busy} onClick={() => void remove("video", state.video!.id, state.video!.fileName)}>
+            <Button type="button" size="icon-sm" variant="outline" className="text-destructive" aria-label="Videoyu sil" disabled={busy} onClick={() => remove("video", state.video!.id, state.video!.fileName)}>
               <Trash2 />
             </Button>
           </div>
@@ -435,6 +465,14 @@ export function MediaSection({
           </div>
         )}
 
+        {selMockups.size > 0 && (
+          <div className="flex items-center gap-2 text-sm">
+            <span className="tabular-nums">{selMockups.size} seçili</span>
+            <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => setDeleteTarget({ kind: "blankMockup", ids: [...selMockups], title: `${selMockups.size} boş mockup silinsin mi?` })}>
+              <Trash2 /> Seçilenleri sil
+            </Button>
+          </div>
+        )}
         {colors.map((c) => {
           const list = state.mockups.filter((m) => m.colorValue === c.value);
           const uploaded = list.filter((m) => m.status === "uploaded").length;
@@ -452,7 +490,7 @@ export function MediaSection({
               {list.length > 0 && (
                 <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
                   {list.map((m, i) => (
-                    <MockupCard key={m.id} m={m} first={i === 0} last={i === list.length - 1} busy={busy} onEdit={() => setEditing(m.id)} onMove={(d) => void move("mockup", m.id, d)} onDelete={() => void remove("mockup", m.id, m.fileName)} />
+                    <MockupCard key={m.id} m={m} selected={selMockups.has(m.id)} onSelect={(on) => toggle(selMockups, setSelMockups, m.id, on)} first={i === 0} last={i === list.length - 1} busy={busy} onEdit={() => setEditing(m.id)} onMove={(d) => void move("mockup", m.id, d)} onDelete={() => remove("mockup", m.id, m.fileName)} />
                   ))}
                 </ul>
               )}
@@ -468,7 +506,7 @@ export function MediaSection({
             </div>
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {orphanMockups.map((m) => (
-                <MockupCard key={m.id} m={m} first last busy={busy} onEdit={() => setEditing(m.id)} onMove={() => undefined} onDelete={() => void remove("mockup", m.id, m.fileName)} />
+                <MockupCard key={m.id} m={m} selected={selMockups.has(m.id)} onSelect={(on) => toggle(selMockups, setSelMockups, m.id, on)} first last busy={busy} onEdit={() => setEditing(m.id)} onMove={() => undefined} onDelete={() => remove("mockup", m.id, m.fileName)} />
               ))}
             </ul>
           </div>
@@ -519,6 +557,11 @@ export function MediaSection({
           }}
         />
       )}
+      <DeleteDialog
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={() => afterDeleted(deleteTarget?.ids ?? [])}
+      />
     </Section>
   );
 }
@@ -539,6 +582,8 @@ function Thumb({ media }: { media: { id: string; status: string; fileName: strin
 
 function MockupCard({
   m,
+  selected,
+  onSelect,
   first,
   last,
   busy,
@@ -547,6 +592,8 @@ function MockupCard({
   onDelete,
 }: {
   m: BlankMockupDTO;
+  selected: boolean;
+  onSelect: (on: boolean) => void;
   first: boolean;
   last: boolean;
   busy: boolean;
@@ -557,6 +604,7 @@ function MockupCard({
   const roles = m.printAreas.map((a) => PRINT_ROLE_LABELS[a.role]).join(" + ");
   return (
     <li className="space-y-1.5 rounded-lg border p-2" data-testid="mockup-card">
+      <Checkbox checked={selected} onCheckedChange={(v) => onSelect(v === true)} aria-label={`${m.fileName} seç`} />
       <button type="button" className="relative block w-full" onClick={onEdit} aria-label={`${m.viewLabel} mockup'ını düzenle`}>
         <Thumb media={m} />
         {m.printAreas.map((a) => (

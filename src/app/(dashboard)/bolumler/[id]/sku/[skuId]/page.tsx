@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { GeneratedMockupsCard } from "@/components/skus/generated-mockups-card";
 import { SkuEditor } from "@/components/skus/sku-editor";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive";
-import { getSkuDetail } from "@/lib/repositories/skus";
+import { getSkuDetail, listGeneratedMockups } from "@/lib/repositories/skus";
 
 // Dinamik rota: blocking (bolumler/[id] ile aynı desen).
 export const instant = false;
@@ -12,7 +13,7 @@ export const instant = false;
 export default async function SkuPage({ params }: { params: Promise<{ id: string; skuId: string }> }) {
   await requireSession();
   const { id, skuId } = await params;
-  const [detail, drive, sections] = await Promise.all([
+  const [detail, drive, sections, mockupGroups] = await Promise.all([
     getSkuDetail(skuId),
     getConnectionInfo(),
     prisma.section.findMany({
@@ -20,6 +21,7 @@ export default async function SkuPage({ params }: { params: Promise<{ id: string
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, name: true, code: true },
     }),
+    listGeneratedMockups(skuId),
   ]);
   if (!detail || detail.sectionId !== id) notFound();
   const { sku } = detail;
@@ -44,6 +46,7 @@ export default async function SkuPage({ params }: { params: Promise<{ id: string
         notes={detail.notes}
         moveTargets={sections}
       />
+      <GeneratedMockupsCard groups={mockupGroups} />
     </div>
   );
 }

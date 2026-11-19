@@ -6,8 +6,6 @@ import { MAX_DESIGNS_PER_SKU } from "@/lib/etsy/limits";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ImageOff, Paperclip, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import {
-  deleteDesignAction,
-  deleteSkuAction,
   removeDesignFileAction,
   reorderDesignsAction,
   setDesignToneAction,
@@ -17,6 +15,7 @@ import {
 import { DriveImportDesigns } from "@/components/skus/drive-import-designs";
 import { MoveSkuDialog, type MoveSection } from "@/components/skus/move-sku-dialog";
 import { SyncButton } from "@/components/sync/sync-button";
+import { DeleteDialog, type DeleteTarget } from "@/components/trash/delete-dialog";
 import { ToneControl } from "@/components/skus/tone-control";
 import { TeePreview } from "@/components/uploads/tee-preview";
 import { UploadClient } from "@/components/uploads/upload-client";
@@ -109,7 +108,7 @@ function DesignRow({
   design,
   index,
   count,
-  canDelete,
+  lastDesign,
   busy,
   rev,
   driveConnected,
@@ -122,7 +121,7 @@ function DesignRow({
   design: SkuDesignDTO;
   index: number;
   count: number;
-  canDelete: boolean;
+  lastDesign: boolean;
   busy: boolean;
   rev: number;
   driveConnected: boolean;
@@ -164,10 +163,10 @@ function DesignRow({
               variant="ghost"
               size="icon-sm"
               className="text-muted-foreground hover:text-destructive"
-              disabled={busy || !canDelete}
+              disabled={busy}
               onClick={onDelete}
               aria-label="Tasarımı sil"
-              title={canDelete ? "Tasarımı sil" : "Son tasarım veya ilanı olan SKU'dan tasarım silinemez"}
+              title={lastDesign ? "Son tasarım: SKU'nun tamamı silinir" : "Tasarımı sil"}
             >
               <Trash2 />
             </Button>
@@ -249,7 +248,7 @@ export function SkuEditor({
   const [rev, setRev] = useState(0);
   const [noteText, setNoteText] = useState(notes ?? "");
   const [savedNote, setSavedNote] = useState(notes ?? "");
-  const canDelete = sku.designs.length > 1 && sku.listedWith.length === 0;
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
 
   async function run(fn: () => Promise<{ ok: true; warning?: string | null } | { ok: false; error: string }>, success?: string) {
     setBusy(true);
@@ -279,8 +278,11 @@ export function SkuEditor({
   };
 
   const removeDesign = (d: SkuDesignDTO) => {
-    if (!window.confirm(`Tasarım ${d.number} silinsin mi? Drive dosyaları çöpe taşınır; sonraki tasarımlar yeniden numaralanır.`)) return;
-    void run(() => deleteDesignAction(d.id), `Tasarım ${d.number} silindi.`);
+    setDeleteTarget({
+      kind: "design",
+      ids: [d.id],
+      title: sku.designs.length <= 1 ? `${sku.code} SKU'sunun son tasarımı: SKU silinsin mi?` : `Tasarım ${d.number} silinsin mi?`,
+    });
   };
 
   async function fileOp(d: SkuDesignDTO, role: FileRole, mode: "replace" | "add", file: File) {
@@ -321,18 +323,8 @@ export function SkuEditor({
     if (ok) setSavedNote(noteText.trim());
   }
 
-  async function removeSku() {
-    const msg = `${sku.code} (${sku.designCount} tasarım) silinsin mi? Drive klasörü çöpe taşınır; ${sku.code} numarası yeniden kullanılmaz.`;
-    if (!window.confirm(msg)) return;
-    setBusy(true);
-    const res = await deleteSkuAction(sku.id);
-    if (res.ok) {
-      toast.success(`${sku.code} silindi.`);
-      router.push(`/bolumler/${sectionId}`);
-    } else {
-      toast.error(res.error);
-      setBusy(false);
-    }
+  function removeSku() {
+    setDeleteTarget({ kind: "sku", ids: [sku.id], title: `${sku.code} silinsin mi?` });
   }
 
   return (
@@ -372,11 +364,9 @@ export function SkuEditor({
           disabled={busy || !driveConnected || moveTargets.length === 0}
           onBusy={setBusy}
         />
-        {sku.listedWith.length === 0 && (
-          <Button type="button" variant="ghost" className="text-muted-foreground hover:text-destructive" disabled={busy} onClick={removeSku}>
-            <Trash2 /> SKU&apos;yu sil
-          </Button>
-        )}
+        <Button type="button" variant="ghost" className="text-muted-foreground hover:text-destructive" disabled={busy} onClick={removeSku}>
+          <Trash2 /> SKU&apos;yu sil
+        </Button>
         {sku.listedWith.map((l) => (
           <Badge key={l.profileName} variant="outline" className="font-normal" title="Bu profille ilan var">
             {l.count > 1 ? `${l.profileName} ×${l.count}` : l.profileName}
@@ -426,7 +416,7 @@ export function SkuEditor({
             design={d}
             index={i}
             count={sku.designs.length}
-            canDelete={canDelete}
+            lastDesign={sku.designs.length <= 1}
             busy={busy}
             rev={rev}
             driveConnected={driveConnected}
@@ -439,6 +429,13 @@ export function SkuEditor({
         ))}
       </ul>
       {sku.designs.length === 0 && <p className="text-sm text-muted-foreground">Bu SKU&apos;da henüz tasarım yok.</p>}
+      <DeleteDialog
+        target={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={(d) => {
+          if (deleteTarget?.kind === "sku" || d.becameSku) router.push(`/bolumler/${sectionId}`);
+        }}
+      />
     </div>
   );
 }

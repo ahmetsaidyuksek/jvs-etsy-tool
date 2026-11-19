@@ -7,7 +7,6 @@ import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
 import {
   UploadError,
   completeMedia,
-  deleteMedia,
   failMedia,
   getProfileMediaState,
   moveMedia,
@@ -84,17 +83,6 @@ export async function retryMediaUploadAction(kind: MediaKind, id: string): Promi
     return { ok: true, data: await retryMedia(parsed.data.kind, parsed.data.id, origin) };
   } catch (err) {
     return fail(err, "Yeniden deneme başlatılamadı.");
-  }
-}
-
-export async function deleteMediaAction(kind: MediaKind, id: string): Promise<MediaResult> {
-  await requireSession();
-  const parsed = z.object({ kind: kindSchema, id: mediaIdSchema }).safeParse({ kind, id });
-  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
-  try {
-    return { ok: true, data: await deleteMedia(parsed.data.kind, parsed.data.id) };
-  } catch (err) {
-    return fail(err, "Dosya silinemedi.");
   }
 }
 

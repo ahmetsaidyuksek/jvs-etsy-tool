@@ -6,13 +6,12 @@ import { z } from "zod";
 import { LOCK_GROUPS, listingInputSchema, type ListingInput } from "@/lib/listing-types";
 import { relinkListings, type ApplyResult } from "@/lib/profiles/propagate-service";
 import {
-  deleteListings,
   duplicateListing,
   setListingAdsEnabled,
   updateListing,
 } from "@/lib/repositories/listings";
 import { syncAllListingsFromEtsy, type SyncSummary } from "@/lib/sync/sync-all";
-import { deleteListingOnEtsy, previewPushPlan, pushListingToEtsy } from "@/lib/sync/listings";
+import { previewPushPlan, pushListingToEtsy } from "@/lib/sync/listings";
 import type { PushPlan } from "@/lib/sync/push";
 
 export type SaveResult =
@@ -73,26 +72,6 @@ export async function duplicateListingAction(id: string): Promise<DuplicateResul
     return { ok: true, id: copy.id };
   } catch (err) {
     return { ok: false, error: messageOf(err, "İlan kopyalanamadı.") };
-  }
-}
-
-/** alsoEtsy true ise once Etsy'den silinir; Etsy silmesi basarisizsa yerel kayit silinmez. */
-export async function deleteListingAction(id: string, opts: { alsoEtsy: boolean }): Promise<SimpleResult> {
-  await requireSession();
-  try {
-    if (opts.alsoEtsy) {
-      try {
-        await deleteListingOnEtsy(id);
-      } catch (err) {
-        return { ok: false, error: `Etsy'den silinemedi: ${messageOf(err, "bilinmeyen hata")}. Yerel kayıt silinmedi.` };
-      }
-    }
-    const count = await deleteListings([id]);
-    revalidatePath("/listings");
-    if (count === 0) return { ok: false, error: "İlan bulunamadı." };
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: messageOf(err, "İlan silinemedi.") };
   }
 }
 

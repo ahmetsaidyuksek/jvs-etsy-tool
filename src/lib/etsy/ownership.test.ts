@@ -151,6 +151,56 @@ describe("uygulamanın oluşturduğu ilan (origin app + etsyCreatedAt)", () => {
   });
 });
 
+describe("Etsy ilan silme (Silinenler/taslak silme): DELETE /listings/{id}", () => {
+  test("içe aktarılan ilanın silinmesi fetch'ten ÖNCE reddedilir", async () => {
+    const { api, calls } = makeApi();
+    await assert.rejects(api.deleteListing(Number(IMPORTED_ID)), (e: unknown) => e instanceof EtsyOwnershipError);
+    assert.equal(calls.length, 0);
+  });
+
+  test("bilinmeyen (veritabanında olmayan) ilanın silinmesi reddedilir", async () => {
+    const { api, calls } = makeApi();
+    await assert.rejects(api.deleteListing(424242), (e: unknown) => e instanceof EtsyOwnershipError);
+    await assert.rejects(api.deleteListing(Number(NO_ETSY_CREATED_ID)), (e: unknown) => e instanceof EtsyOwnershipError);
+    assert.equal(calls.length, 0);
+  });
+
+  test("uygulamanın kendi oluşturduğu ilanın silinmesine izin verilir (DELETE /listings/{id})", async () => {
+    const { api, calls } = makeApi();
+    await api.deleteListing(Number(APP_ID));
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].method, "DELETE");
+    assert.match(calls[0].url, new RegExp(`/application/listings/${APP_ID}$`));
+  });
+
+  test("yazma kilidi kapalıyken uygulama ilanı bile silinemez; yayınlama kilidi (ETSY_ALLOW_PUBLISH) kapalı kalır", async () => {
+    const { api, calls } = makeApi({ writesEnabled: false });
+    await assert.rejects(api.deleteListing(Number(APP_ID)), (e: unknown) => e instanceof EtsyApiError && e.status === 403);
+    assert.equal(calls.length, 0);
+    const { ETSY_ALLOW_PUBLISH } = await import("./write-guard");
+    assert.equal(ETSY_ALLOW_PUBLISH, false);
+  });
+
+  test("taslak silme akışı: Etsy'de taslak değilse silme çağrısı yapılmaz, imported ilan hiç denenmez", async () => {
+    const { deleteEtsyDrafts } = await import("@/lib/trash/etsy-drafts");
+    const { api, calls } = makeApi();
+    const states: Record<number, string> = { [Number(APP_ID)]: "active" };
+    const port = {
+      getState: async (id: number) => states[id] ?? null,
+      remove: (id: number) => api.deleteListing(id),
+    };
+    const r = await deleteEtsyDrafts([{ listingId: "x", etsyListingId: APP_ID, title: "t" }], port, true);
+    assert.equal(r.skipped.length, 1);
+    assert.equal(calls.filter((c) => c.method === "DELETE").length, 0);
+    // Yanlışlıkla imported bir ilan aday verilse bile istemci katmanı reddeder (fetch yok)
+    states[Number(IMPORTED_ID)] = "draft";
+    const r2 = await deleteEtsyDrafts([{ listingId: "y", etsyListingId: IMPORTED_ID, title: "i" }], port, true);
+    assert.equal(r2.deleted.length, 0);
+    assert.match(r2.skipped[0].reason, /içe aktarıldı/);
+    assert.equal(calls.filter((c) => c.method === "DELETE").length, 0);
+  });
+});
+
 describe("state hiçbir gövdede gönderilmez", () => {
   test("state içeren güncelleme (active/draft/inactive) istek oluşturulmadan reddedilir (fetch yok)", async () => {
     const { api, calls } = makeApi();

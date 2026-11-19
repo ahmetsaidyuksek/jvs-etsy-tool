@@ -271,6 +271,15 @@ export async function trashFile(id: string): Promise<void> {
   );
 }
 
+/** Çöpe taşınmış dosya/klasörü geri alır (Silinenler'den geri yükleme). Çöpte değilse zararsızdır. */
+export async function untrashFile(id: string): Promise<void> {
+  await driveJson(
+    `/files/${encodeURIComponent(assertId(id))}`,
+    { fields: "id,trashed", supportsAllDrives: true },
+    { method: "PATCH", json: { trashed: false } },
+  );
+}
+
 /** Üst klasörün altında adı eşleşen (çöpte olmayan) klasör; drive.file nedeniyle yalnızca uygulamanın oluşturdukları bulunur. */
 export async function findChildFolderByName(parentId: string, name: string): Promise<DriveFile | null> {
   const res = await driveJson<{ files?: DriveFile[] }>("/files", {

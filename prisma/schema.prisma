@@ -416,3 +416,28 @@ model GeneratedMockup {
   @@index([skuId, profileId])
   @@index([runId])
 }
+
+/// Uygulama cop kutusu ("Silinenler"): uygulamadan silinen her sey 30 gun burada tutulur, tek tikla geri yuklenir.
+/// snapshot = silinen satirlarin tamami (FK sirasiyla yeniden eklenebilir); sure dolunca gunluk cron kaydi siler
+/// (Drive dosyalari zaten Drive cop kutusundadir; kalici silinmez).
+model TrashEntry {
+  id                String   @id @default(cuid())
+  /// section | sku | design | listing | generatedMockup | profile | profileMedia | blankMockup
+  kind              String
+  label             String
+  /// JSON: sayilar { skus, designs, files, listings, ... }
+  summary           String   @default("{}")
+  /// JSON: { version, rows: { Tablo: [satir] }, patches: [{ table, field, value, ids }], meta }
+  snapshot          String
+  /// JSON dizi: Drive cop kutusuna tasinan dosya kimlikleri
+  driveFileIds      String   @default("[]")
+  /// JSON dizi: Drive cop kutusuna tasinan klasor kimlikleri
+  driveFolderIds    String   @default("[]")
+  /// JSON dizi: Etsy'de taslagi silinen ilanlar [{ listingId, etsyListingId }]
+  etsyDraftsDeleted String   @default("[]")
+  deletedAt         DateTime @default(now())
+  expiresAt         DateTime
+
+  @@index([expiresAt])
+  @@index([deletedAt])
+}

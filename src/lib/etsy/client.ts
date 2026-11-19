@@ -323,7 +323,7 @@ export class RealEtsyApi implements EtsyApi {
   }
 
   async deleteListing(listingId: number) {
-    await this.request<void>(`/listings/${listingId}`, { method: "DELETE" });
+    await this.send<void>(req.deleteListing(listingId));
   }
 
   getListingInventory(listingId: number) {

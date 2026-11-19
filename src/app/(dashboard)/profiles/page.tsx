@@ -1,3 +1,4 @@
+import { HeaderCheck, RowCheck, SelectionProvider } from "@/components/trash/selection";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -34,10 +35,14 @@ async function ProfilesContent() {
   }
 
   return (
+    <SelectionProvider kind="profile" noun="profil">
     <div className="overflow-x-auto rounded-xl border">
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead className="w-8">
+              <HeaderCheck ids={profiles.map((p) => p.id)} />
+            </TableHead>
             <TableHead>Ad</TableHead>
             <TableHead>Fiyat</TableHead>
             <TableHead className="text-right">Beden</TableHead>
@@ -67,6 +72,9 @@ async function ProfilesContent() {
             return (
               <TableRow key={p.id}>
                 <TableCell>
+                  <RowCheck id={p.id} label={p.name} />
+                </TableCell>
+                <TableCell>
                   <Link href={`/profiles/${p.id}`} className="font-medium hover:underline">
                     {p.name}
                   </Link>
@@ -95,6 +103,7 @@ async function ProfilesContent() {
         </TableBody>
       </Table>
     </div>
+    </SelectionProvider>
   );
 }
 

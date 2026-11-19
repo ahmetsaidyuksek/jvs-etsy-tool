@@ -91,3 +91,25 @@ export async function getSkuFileDriveInfo(fileId: string) {
     select: { id: true, driveFileId: true, mimeType: true, fileName: true, status: true },
   });
 }
+
+export type GeneratedMockupGroup = {
+  profileId: string;
+  profileName: string;
+  items: { id: string; fileName: string; designNumber: number; inListing: boolean }[];
+};
+
+/** SKU'nun Drive'a yuklenmis uretilen mockup'lari, profile gore gruplu (SKU sayfasindaki liste). */
+export async function listGeneratedMockups(skuId: string): Promise<GeneratedMockupGroup[]> {
+  const rows = await prisma.generatedMockup.findMany({
+    where: { skuId, status: "uploaded" },
+    orderBy: [{ designNumber: "asc" }, { fileName: "asc" }],
+    include: { profile: { select: { name: true } } },
+  });
+  const groups = new Map<string, GeneratedMockupGroup>();
+  for (const r of rows) {
+    const g = groups.get(r.profileId) ?? { profileId: r.profileId, profileName: r.profile.name, items: [] };
+    g.items.push({ id: r.id, fileName: r.fileName, designNumber: r.designNumber, inListing: r.selected });
+    groups.set(r.profileId, g);
+  }
+  return [...groups.values()];
+}

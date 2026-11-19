@@ -57,6 +57,10 @@ export const req = {
       body: { kind: "form", fields: encodeFormFields(input) },
     };
   },
+  /** Yalnizca uygulamanin KENDI olusturdugu ilan (sahiplik kilidi); cagiran once durumun "draft" oldugunu dogrulamalidir. */
+  deleteListing(listing: Id): EtsyRequestSpec {
+    return { op: "deleteListing", method: "DELETE", path: `/listings/${listing}`, body: none };
+  },
   createShopSection(shop: Id, title: string): EtsyRequestSpec {
     return { op: "createShopSection", method: "POST", path: `/shops/${shop}/sections`, body: { kind: "form", fields: encodeFormFields({ title }) } };
   },

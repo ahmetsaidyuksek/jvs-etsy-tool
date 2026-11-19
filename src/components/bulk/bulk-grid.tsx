@@ -40,6 +40,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { deleteBulkListingsAction, saveBulkRowsAction } from "@/app/(dashboard)/bulk/actions";
 import { relinkListingsAction } from "@/app/(dashboard)/listings/actions";
@@ -54,6 +55,7 @@ import {
 import type { Option, TaxonomyOption } from "@/lib/etsy/options";
 import { LISTING_ORIGIN_LABELS, type ListingOrigin, type LockGroup, type SyncStatus } from "@/lib/listing-types";
 import { cn } from "@/lib/utils";
+import { BIG_DELETE_ITEM_THRESHOLD, CONFIRM_WORD } from "@/lib/trash/confirm";
 import { BulkEditDialog, type BulkEditKind, type PatchFn } from "./bulk-edit-dialog";
 import { buildColumns, buildGutter } from "./grid-columns";
 import { ImportDialog } from "./import-dialog";
@@ -164,6 +166,7 @@ export function BulkGrid({
   const [editKind, setEditKind] = useState<BulkEditKind | null>(null);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [deleteKeys, setDeleteKeys] = useState<string[] | null>(null);
+  const [deleteTyped, setDeleteTyped] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [pushOpen, setPushOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
@@ -350,7 +353,7 @@ export function BulkGrid({
     setDeleting(true);
     try {
       if (savedIds.length > 0) {
-        const res = await deleteBulkListingsAction(savedIds);
+        const res = await deleteBulkListingsAction(savedIds, deleteTyped);
         if (!res.ok) {
           toast.error(res.error);
           return;
@@ -358,8 +361,9 @@ export function BulkGrid({
       }
       setRows((prev) => prev.filter((r) => !keys.has(r._key)));
       setSelected((prev) => new Set([...prev].filter((k) => !keys.has(k))));
-      toast.success(`${targets.length} satır silindi.`);
+      toast.success(`${targets.length} satır silindi (kayıtlı ilanlar Silinenler'e taşındı; 30 gün geri yüklenebilir).`);
       setDeleteKeys(null);
+      setDeleteTyped("");
     } catch {
       toast.error("Silme işlemi başarısız oldu.");
     } finally {
@@ -881,14 +885,22 @@ export function BulkGrid({
               {deleteRows.length - deleteSavedCount > 0
                 ? `${deleteRows.length - deleteSavedCount} kaydedilmemiş satır tablodan kaldırılır. `
                 : ""}
-              Bu işlem geri alınamaz.
+              Kayıtlı ilanlar Silinenler&apos;e taşınır; 30 gün içinde geri yüklenebilir.
             </DialogDescription>
           </DialogHeader>
+          {deleteSavedCount >= BIG_DELETE_ITEM_THRESHOLD && (
+            <div className="space-y-1.5">
+              <label htmlFor="bulk-delete-confirm" className="block text-sm">
+                {deleteSavedCount} kayıtlı ilan siliniyor. Onaylamak için <span className="rounded bg-muted px-1 font-mono font-semibold">{CONFIRM_WORD}</span> yazın:
+              </label>
+              <Input id="bulk-delete-confirm" value={deleteTyped} onChange={(e) => setDeleteTyped(e.target.value)} autoComplete="off" disabled={deleting} />
+            </div>
+          )}
           <DialogFooter>
             <Button variant="outline" disabled={deleting} onClick={() => setDeleteKeys(null)}>
               Vazgeç
             </Button>
-            <Button variant="destructive" disabled={deleting} onClick={() => void confirmDelete()}>
+            <Button variant="destructive" disabled={deleting || (deleteSavedCount >= BIG_DELETE_ITEM_THRESHOLD && deleteTyped.trim().toUpperCase().replace("İ", "I") !== CONFIRM_WORD)} onClick={() => void confirmDelete()}>
               {deleting && <Loader2 className="animate-spin" />} Sil
             </Button>
           </DialogFooter>

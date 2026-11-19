@@ -9,16 +9,15 @@ import { INK_TONES } from "@/lib/profiles/types";
 import {
   SectionError,
   createSection,
-  deleteSection,
   ensureSectionFolder,
   renameSection,
   syncSectionsFromEtsy,
   type SyncSectionsResult,
 } from "@/lib/sections/service";
 import { sectionCodeSchema, sectionNameSchema } from "@/lib/sections/types";
-import { deleteDesign, reorderDesigns, setDesignTone } from "@/lib/uploads/designs";
+import { reorderDesigns, setDesignTone } from "@/lib/uploads/designs";
 import { importDesignFiles } from "@/lib/uploads/import";
-import { UploadError, deleteSku } from "@/lib/uploads/service";
+import { UploadError } from "@/lib/uploads/service";
 import { moveSku, previewMoveSku, removeDesignFile, syncSkuDrive, updateSkuNotes, type MovePreview } from "@/lib/uploads/sku-edit";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; warning?: string | null } | { ok: false; error: string };
@@ -71,19 +70,6 @@ export async function renameSectionAction(input: { id: string; name: string; cod
     return { ok: true, warning: res.warning };
   } catch (err) {
     return fail(err, "Bölüm güncellenemedi.");
-  }
-}
-
-export async function deleteSectionAction(id: string): Promise<ActionResult> {
-  await requireSession();
-  const parsed = idSchema.safeParse(id);
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
-  try {
-    const res = await deleteSection(parsed.data);
-    refresh();
-    return { ok: true, warning: res.warning };
-  } catch (err) {
-    return fail(err, "Bölüm silinemedi.");
   }
 }
 
@@ -151,33 +137,6 @@ export async function reorderDesignsAction(skuId: string, orderedDesignIds: stri
     return { ok: true, warning: warnings.length ? warnings.join(" · ") : null };
   } catch (err) {
     return fail(err, "Sıra kaydedilemedi.");
-  }
-}
-
-export async function deleteDesignAction(designId: string): Promise<ActionResult> {
-  await requireSession();
-  const parsed = idSchema.safeParse(designId);
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
-  try {
-    const { warnings } = await deleteDesign(parsed.data);
-    revalidateSku();
-    return { ok: true, warning: warnings.length ? warnings.join(" · ") : null };
-  } catch (err) {
-    return fail(err, "Tasarım silinemedi.");
-  }
-}
-
-/** İlanı olmayan tasarımı siler; Drive klasörü çöpe taşınır, SKU numarası yeniden kullanılmaz. */
-export async function deleteSkuAction(skuId: string): Promise<ActionResult> {
-  await requireSession();
-  const parsed = idSchema.safeParse(skuId);
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
-  try {
-    const { sectionId } = await deleteSku(parsed.data);
-    refresh(sectionId);
-    return { ok: true };
-  } catch (err) {
-    return fail(err, "Tasarım silinemedi.");
   }
 }
 

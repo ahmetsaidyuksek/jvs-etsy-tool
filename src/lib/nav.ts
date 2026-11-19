@@ -1,4 +1,4 @@
-import { FolderTree, LayoutDashboard, Package, Settings, Sheet, Shirt, Upload, Wand2, type LucideIcon } from "lucide-react";
+import { FolderTree, LayoutDashboard, Package, Settings, Sheet, Shirt, Trash2, Upload, Wand2, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   label: string;
@@ -14,5 +14,6 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Profiller", href: "/profiles", icon: Shirt },
   { label: "Bölümler", href: "/bolumler", icon: FolderTree },
   { label: "Tasarım Yükle", href: "/tasarim-yukle", icon: Upload },
+  { label: "Silinenler", href: "/silinenler", icon: Trash2 },
   { label: "Ayarlar", href: "/settings", icon: Settings },
 ];

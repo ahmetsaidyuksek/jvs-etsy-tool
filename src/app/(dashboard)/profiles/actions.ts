@@ -12,7 +12,6 @@ import { profileInputSchema, type ProfileInput } from "@/lib/profiles/types";
 import {
   ProfileError,
   createProfile,
-  deleteProfile,
   duplicateProfile,
   existingProfileNames,
   updateProfile,
@@ -87,20 +86,6 @@ export async function updateProfileAction(
     return { ok: true, id, propagated };
   } catch (err) {
     return { ok: false, error: messageOf(err, "Profil kaydedilemedi.") };
-  }
-}
-
-export async function deleteProfileAction(id: string): Promise<SimpleResult> {
-  await requireSession();
-  if (!validId(id)) return { ok: false, error: "Geçersiz istek." };
-  try {
-    const ok = await deleteProfile(id);
-    if (!ok) return { ok: false, error: "Profil bulunamadı." };
-    revalidatePath("/profiles");
-    revalidatePath("/listings");
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: messageOf(err, "Profil silinemedi.") };
   }
 }
 

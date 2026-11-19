@@ -1,3 +1,4 @@
+import { HeaderCheck, RowCheck, SelectionProvider } from "@/components/trash/selection";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -105,10 +106,14 @@ async function ListingsContent({ searchParams }: { searchParams: Promise<SearchP
           )}
         </div>
       ) : (
+        <SelectionProvider kind="listing" noun="ilan">
         <div className="rounded-xl border">
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-8">
+                  <HeaderCheck ids={listings.map((l) => l.id)} />
+                </TableHead>
                 <TableHead className="w-16">Görsel</TableHead>
                 <TableHead>Başlık</TableHead>
                 <TableHead>Fiyat</TableHead>
@@ -126,6 +131,9 @@ async function ListingsContent({ searchParams }: { searchParams: Promise<SearchP
             <TableBody>
               {listings.map((l) => (
                 <TableRow key={l.id}>
+                  <TableCell>
+                    <RowCheck id={l.id} label={l.title} />
+                  </TableCell>
                   <TableCell>
                     {l.firstImageUrl ? (
                       /* Harici gorseller (Etsy CDN) icin next/image yerine duz img */
@@ -174,6 +182,7 @@ async function ListingsContent({ searchParams }: { searchParams: Promise<SearchP
             </TableBody>
           </Table>
         </div>
+        </SelectionProvider>
       )}
 
       {total > 0 && (

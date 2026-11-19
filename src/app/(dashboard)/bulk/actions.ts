@@ -6,7 +6,9 @@ import { requireSession } from "@/lib/auth";
 import type { BulkRow } from "@/lib/bulk/columns";
 import { MAX_IMPORT_BYTES, parseImportBuffer } from "@/lib/bulk/parse-file";
 import { saveBulkRows, type SaveBulkResult, type SaveRowItem } from "@/lib/bulk/save";
-import { deleteListings, findListingIdsBySkus } from "@/lib/repositories/listings";
+import { findListingIdsBySkus } from "@/lib/repositories/listings";
+import { isConfirmed } from "@/lib/trash/confirm";
+import { deleteToTrash, previewDelete } from "@/lib/trash/service";
 
 export type ParseImportResult =
   | { ok: true; rows: BulkRow[]; warnings: string[]; existingSkus: string[] }
@@ -52,17 +54,24 @@ export async function saveBulkRowsAction(items: SaveRowItem[]): Promise<SaveBulk
 
 const idsSchema = z.array(z.string().min(1).max(64)).min(1).max(1000);
 
-/** Yerel kayıtları siler (Etsy'deki ilanlara dokunmaz). */
+/**
+ * Yerel kayıtları Silinenler'e taşıyarak siler (Etsy'deki ilanlara dokunmaz; 10+ ilanda onay metni sunucuda da doğrulanır).
+ */
 export async function deleteBulkListingsAction(
   ids: string[],
+  confirmText?: string,
 ): Promise<{ ok: true; deleted: number } | { ok: false; error: string }> {
   await requireSession();
   const parsed = idsSchema.safeParse(ids);
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
   try {
-    const deleted = await deleteListings(parsed.data);
+    const request = { kind: "listing" as const, ids: parsed.data };
+    const preview = await previewDelete(request);
+    if (!isConfirmed(preview.confirm, confirmText ?? "")) return { ok: false, error: "Onay metni eşleşmiyor; silinmedi." };
+    const out = await deleteToTrash(request, { deleteEtsyDrafts: false });
     revalidatePath("/listings");
-    return { ok: true, deleted };
+    revalidatePath("/silinenler");
+    return { ok: true, deleted: out.counts.listings + out.counts.importedRemoved };
   } catch (err) {
     return { ok: false, error: messageOf(err, "İlanlar silinemedi.") };
   }
