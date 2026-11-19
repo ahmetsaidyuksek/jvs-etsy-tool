@@ -5,9 +5,11 @@ import { refineWith } from "@/lib/etsy/zod";
 import { SECTION_CODE_RE } from "./code";
 import type { InkTone } from "@/lib/profiles/types";
 
-export const FILE_ROLES = ["front", "back", "sleeve"] as const;
-export type FileRole = (typeof FILE_ROLES)[number];
-export const FILE_ROLE_LABELS: Record<FileRole, string> = { front: "Ön", back: "Arka", sleeve: "Kol" };
+import { DESIGN_ROLES, DESIGN_ROLE_LABELS, type DesignRole } from "@/lib/design-roles";
+
+export const FILE_ROLES = DESIGN_ROLES;
+export type FileRole = DesignRole;
+export const FILE_ROLE_LABELS: Record<FileRole, string> = DESIGN_ROLE_LABELS;
 
 export const sectionNameSchema = z.string().trim().superRefine(refineWith(validateSectionTitle));
 

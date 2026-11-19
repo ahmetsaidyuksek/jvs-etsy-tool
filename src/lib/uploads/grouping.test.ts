@@ -9,7 +9,8 @@ test("rol belirteci yalnizca sondaki belirtec; ayiricilar _ - bosluk, buyuk/kucu
   assert.deepEqual(parseDesignFile("Summer-Vibes-FRONT.PNG"), { key: "summer vibes", role: "front" });
   assert.deepEqual(parseDesignFile("kedi arka.jpg"), { key: "kedi", role: "back" });
   assert.deepEqual(parseDesignFile("kedi_Kol.webp"), { key: "kedi", role: "sleeve" });
-  assert.deepEqual(parseDesignFile("kedi-s.png"), { key: "kedi", role: "sleeve" });
+  // tek "s" harfi artik rol sayilmaz (belirsizdi)
+  assert.deepEqual(parseDesignFile("kedi-s.png"), { key: "kedi s", role: "front" });
   assert.deepEqual(parseDesignFile("kedi_f.png"), { key: "kedi", role: "front" });
   assert.deepEqual(parseDesignFile("kedi_ön.png"), { key: "kedi", role: "front" });
   assert.deepEqual(parseDesignFile("kedi on.png"), { key: "kedi", role: "front" });
@@ -17,6 +18,19 @@ test("rol belirteci yalnizca sondaki belirtec; ayiricilar _ - bosluk, buyuk/kucu
   // ortadaki belirtec rol sayilmaz
   assert.deepEqual(parseDesignFile("back_to_school.png"), { key: "back to school", role: "front" });
   assert.deepEqual(parseDesignFile("back.png"), { key: "back", role: "front" });
+});
+
+test("yeni yerlesim belirtecleri: kol / yaka; sag = sleeve, sol = sleeve_left_outer", () => {
+  const role = (n: string) => parseDesignFile(n).role;
+  for (const t of ["sleeve", "kol", "sagkol", "rightsleeve", "sleeveright", "sag", "sağ"]) assert.equal(role(`kedi_${t}.png`), "sleeve", t);
+  for (const t of ["solkol", "leftsleeve", "sleeveleft", "sol"]) assert.equal(role(`kedi_${t}.png`), "sleeve_left_outer", t);
+  for (const t of ["sagkolic", "sağkolic", "sağkoliç", "rightinner"]) assert.equal(role(`kedi_${t}.png`), "sleeve_right_inner", t);
+  for (const t of ["solkolic", "solkoliç", "leftinner"]) assert.equal(role(`kedi_${t}.png`), "sleeve_left_inner", t);
+  for (const t of ["yaka", "collar", "neck", "YAKA"]) assert.equal(role(`kedi_${t}.png`), "collar", t);
+  assert.deepEqual(parseDesignFile("Kedi Sol Kol.png"), { key: "kedi sol", role: "sleeve" }); // yalniz son belirtec: "kol"
+  assert.deepEqual(parseDesignFile("kedi-SOLKOLIC.png"), { key: "kedi", role: "sleeve_left_inner" });
+  // prototip anahtarlari rol degildir
+  assert.equal(role("kedi_constructor.png"), "front");
 });
 
 test("klasor yardimcilari", () => {

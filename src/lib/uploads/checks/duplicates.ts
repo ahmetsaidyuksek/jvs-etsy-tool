@@ -1,4 +1,5 @@
 // Tekrar eden dosyalar (SHA-256 ozetine gore): ayni toplu yukleme icinde ve daha once yuklenenler.
+import { FILE_ROLES, FILE_ROLE_LABELS, type FileRole } from "@/lib/sections/types";
 
 export type HashedItem = { id: string; hash: string | null };
 
@@ -19,11 +20,11 @@ export type KnownDuplicate = {
   hash: string;
   skuCode: string;
   designNumber: number;
-  role: "front" | "back" | "sleeve";
+  role: FileRole;
   sectionName: string;
 };
 
-const ROLE_TR = { front: "ön", back: "arka", sleeve: "kol" } as const;
+const ROLE_TR: Record<FileRole, string> = Object.fromEntries(FILE_ROLES.map((r) => [r, FILE_ROLE_LABELS[r].toLocaleLowerCase("tr-TR")])) as Record<FileRole, string>;
 
 export function describeKnownDuplicate(d: KnownDuplicate): string {
   return `${d.skuCode} – Tasarım ${d.designNumber} (${ROLE_TR[d.role]}) · ${d.sectionName}`;

@@ -1,5 +1,6 @@
 "use server";
 
+import { DESIGN_ROLES } from "@/lib/design-roles";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
@@ -188,7 +189,7 @@ const importDesignsSchema = z.object({
       z.object({
         driveFileId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/),
         designNumber: z.number().int().min(1).max(999),
-        role: z.enum(["front", "back", "sleeve"]),
+        role: z.enum(DESIGN_ROLES),
       }),
     )
     .min(1)

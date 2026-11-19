@@ -24,7 +24,7 @@ const colors: PlanColor[] = [
   { value: "Navy", shade: "dark" },
 ];
 
-const box = (id: string, role: PrintArea["role"]): PrintArea => ({ id, role, x: 0.2, y: 0.2, w: 0.5, h: 0.5, align: "top-center" });
+const box = (id: string, role: PrintArea["role"]): PrintArea => ({ id, role, x: 0.2, y: 0.2, w: 0.5, h: 0.5, alignH: "center", alignV: "top" });
 const mock = (id: string, colorValue: string, rank: number, areas: PrintArea[], viewLabel = "Ön"): PlanMockup => ({
   id,
   driveFileId: `drv-${id}`,
@@ -154,4 +154,14 @@ test("profilde eksik mockup tonları", () => {
   assert.deepEqual(missingMockupTones(["dark"], { light: 0, dark: 3 }), ["dark"]);
   assert.deepEqual(missingMockupTones(["any"], { light: 0, dark: 0 }), ["any"]);
   assert.deepEqual(missingMockupTones(["light", "any"], { light: 0, dark: 1 }), []);
+});
+
+test("yeni yerlesimler: her kutu KENDI rolunun dosyasini basar (yedek yok)", () => {
+  const m = mock("m-all", "Black", 1, [box("f", "front"), box("so", "sleeve"), box("sl", "sleeve_left_outer"), box("c", "collar"), box("ri", "sleeve_right_inner")]);
+  const d = design("d1", 1, "any", ["front", "sleeve_left_outer", "collar", "sleeve"]);
+  const { jobs } = planRenders([d], [m], colors);
+  assert.deepEqual(
+    jobs[0].items.map((i) => `${i.areaId}:${i.driveFileId}`),
+    ["f:f-d1-front", "so:f-d1-sleeve", "sl:f-d1-sleeve_left_outer", "c:f-d1-collar"], // sag kol ici dosyasiz -> atlanir
+  );
 });

@@ -2,23 +2,21 @@
 import type { FileRole } from "@/lib/sections/types";
 
 const SEPARATORS = /[_\-\s.]+/;
-const ROLE_TOKENS: Record<string, FileRole> = {
-  front: "front",
-  on: "front",
-  ön: "front",
-  f: "front",
-  back: "back",
-  arka: "back",
-  b: "back",
-  sleeve: "sleeve",
-  s: "sleeve",
-  kol: "sleeve",
-  sleeveleft: "sleeve",
-  sleeveright: "sleeve",
-  sol: "sleeve",
-  sag: "sleeve",
-  sağ: "sleeve",
-};
+// Dosya adinin SON belirteci (kucuk harf, tr-TR). "s" tek harfi artik kol sayilmaz (belirsizdi); "b"/"f" korunur.
+// sag/sol: sag = Sag Kol Disi ("sleeve"), sol = Sol Kol Disi. Ic yuzler icin acik belirtec gerekir.
+const ROLE_TOKENS = new Map<string, FileRole>(
+  (
+    [
+      ["front", ["front", "on", "ön", "f"]],
+      ["back", ["back", "arka", "b"]],
+      ["sleeve", ["sleeve", "kol", "sagkol", "sağkol", "rightsleeve", "sleeveright", "sag", "sağ", "sagkoldis", "sağkoldış", "sağkoldis"]],
+      ["sleeve_left_outer", ["solkol", "leftsleeve", "sleeveleft", "sol", "solkoldis", "solkoldış"]],
+      ["sleeve_right_inner", ["sagkolic", "sağkolic", "sağkoliç", "sagkoliç", "rightinner", "innerright"]],
+      ["sleeve_left_inner", ["solkolic", "solkoliç", "leftinner", "innerleft"]],
+      ["collar", ["yaka", "collar", "neck"]],
+    ] as [FileRole, string[]][]
+  ).flatMap(([role, tokens]) => tokens.map((t) => [t, role] as const)),
+);
 
 export type ParsedFileName = {
   /** Gruplama anahtari: rol belirteci atilmis, kucuk harfli, ayiricilar tek bosluk */
@@ -43,7 +41,7 @@ export function parseFileName(fileName: string): ParsedFileName {
   const base = stripExtension(fileName.trim());
   const m = /^(.*[^_\-\s.])[_\-\s.]+([^_\-\s.]+)$/u.exec(base);
   if (m) {
-    const role = ROLE_TOKENS[lower(m[2])];
+    const role = ROLE_TOKENS.get(lower(m[2]).replace(/ı/g, "i"));
     if (role) return { key: normalizeKey(m[1]), role };
   }
   return { key: normalizeKey(base), role: null };

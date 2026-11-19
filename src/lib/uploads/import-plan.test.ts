@@ -2,13 +2,23 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { defaultImportRows, parseDesignFileName, resolveNumbering } from "./import-plan";
-import type { DesignRole } from "./naming";
+import { DESIGN_ROLES } from "@/lib/design-roles";
+import { designFileName, type DesignRole } from "./naming";
 
 describe("Picker ad cozumleme", () => {
   test("kurala uyan adlar tanınır (on / arka / kol, buyuk-kucuk harf duyarsiz)", () => {
     assert.deepEqual(parseDesignFileName("CHR-0001 - 3.png", "CHR-0001"), { designNumber: 3, role: "front", recognized: true });
     assert.deepEqual(parseDesignFileName("CHR-0001 - 2 - arka.PNG", "CHR-0001"), { designNumber: 2, role: "back", recognized: true });
     assert.deepEqual(parseDesignFileName("chr-0001 - 1 - kol.jpg", "CHR-0001"), { designNumber: 1, role: "sleeve", recognized: true });
+  });
+
+  test("yeni yerlesim ekleri geri cozulur (tum roller disa-ice tutarli)", () => {
+    for (const r of DESIGN_ROLES) {
+      const name = designFileName("CHR-0001", 4, r, "png");
+      assert.deepEqual(parseDesignFileName(name.toUpperCase().replace(".PNG", ".png"), "CHR-0001"), { designNumber: 4, role: r, recognized: true }, name);
+    }
+    assert.equal(parseDesignFileName("CHR-0001 - 2 - sol kol ic.png", "CHR-0001").role, "sleeve_left_inner");
+    assert.equal(parseDesignFileName("CHR-0001 - 2 - sol   kol.png", "CHR-0001").role, "sleeve_left_outer");
   });
 
   test("baska SKU kodu / bilinmeyen ad -> tanimsiz; rol belirteci yine denenir", () => {

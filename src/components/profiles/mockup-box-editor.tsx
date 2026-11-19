@@ -1,20 +1,41 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { AlertTriangle, Move3d, Square, Trash2, Wand2 } from "lucide-react";
+import {
+  AlertTriangle,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  Move3d,
+  Square,
+  Trash2,
+  Wand2,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DETECT_MAX_SIDE, LOW_CONFIDENCE, detectPrintArea, roleForViewLabel } from "@/lib/mockups/detect";
 import { MockupLivePreview } from "@/components/profiles/mockup-live-preview";
 import {
+  ALIGN_H_LABELS,
+  ALIGN_V_LABELS,
+  DEFAULT_MINI_SCALE,
+  MAX_MINI_SCALE,
   MAX_PRINT_AREAS,
-  PRINT_ALIGNS,
-  PRINT_ALIGN_LABELS,
+  MIN_MINI_SCALE,
   PRINT_ROLES,
   PRINT_ROLE_LABELS,
+  PRINT_SIZES,
+  PRINT_SIZE_LABELS,
+  areaMiniScale,
   areaRotation,
   areaShading,
+  areaSize,
   areaWarp,
+  defaultBoxForRole,
   isValidRect,
   moveQuad,
   moveRect,
@@ -28,6 +49,8 @@ import {
   rotationFromPointer,
   setQuadCorner,
   snapAngle,
+  type AlignH,
+  type AlignV,
   type Handle,
   type Point,
   type PrintArea,
@@ -39,8 +62,27 @@ import {
 const ROLE_COLOR: Record<PrintRole, string> = {
   front: "#2563eb",
   back: "#16a34a",
+  sleeve_right_inner: "#9333ea",
+  sleeve_left_inner: "#db2777",
   sleeve: "#ea580c",
+  sleeve_left_outer: "#ca8a04",
+  collar: "#0891b2",
 };
+
+const ALIGN_H_BUTTONS: { v: AlignH; Icon: LucideIcon }[] = [
+  { v: "left", Icon: AlignStartVertical },
+  { v: "center", Icon: AlignCenterVertical },
+  { v: "right", Icon: AlignEndVertical },
+];
+const ALIGN_V_BUTTONS: { v: AlignV; Icon: LucideIcon }[] = [
+  { v: "top", Icon: AlignStartHorizontal },
+  { v: "middle", Icon: AlignCenterHorizontal },
+  { v: "bottom", Icon: AlignEndHorizontal },
+];
+
+/** Yeni kutunun varsayilan hizasi: on/arka goguse (ust-orta), diger yerlesimler kutunun ortasina. */
+const defaultAlign = (role: PrintRole): { alignH: AlignH; alignV: AlignV } =>
+  role === "front" || role === "back" ? { alignH: "center", alignV: "top" } : { alignH: "center", alignV: "middle" };
 
 const HANDLES: { h: Handle; style: React.CSSProperties; cursor: string }[] = [
   { h: "nw", style: { left: 0, top: 0 }, cursor: "nwse-resize" },
@@ -101,6 +143,7 @@ export function MockupBoxEditor({
 
   const aspect = natural ? natural.w / natural.h : fallbackAspect > 0 ? fallbackAspect : 0.75;
   const selected = areas.find((a) => a.id === selectedId) ?? null;
+  const usedRoles = new Set(areas.map((a) => a.role));
 
   function toRel(e: { clientX: number; clientY: number }): Point {
     const r = surfaceRef.current!.getBoundingClientRect();
@@ -152,10 +195,10 @@ export function MockupBoxEditor({
   }, []);
 
   function applySuggestion(select: boolean) {
-    if (!suggestion || areas.length >= MAX_PRINT_AREAS) return;
+    if (!suggestion || areas.length >= MAX_PRINT_AREAS || usedRoles.has(suggestion.role)) return;
     const id = newBoxId();
     const rot = suggestion.rotation;
-    onChange([...areas, { id, role: suggestion.role, ...suggestion.box, align: "top-center", ...(rot !== 0 ? { rotation: rot } : {}) }]);
+    onChange([...areas, { id, role: suggestion.role, ...suggestion.box, ...defaultAlign(suggestion.role), ...(rot !== 0 ? { rotation: rot } : {}) }]);
     if (select) setSelectedId(id);
     setSuggestion(null);
   }
@@ -227,11 +270,11 @@ export function MockupBoxEditor({
     if (d?.mode === "draw") {
       const r = normalizeRect(d.start, toRel(e));
       setDraft(null);
-      if (isValidRect(r) && areas.length < MAX_PRINT_AREAS) {
+      if (isValidRect(r) && usedRoles.size < PRINT_ROLES.length) {
         const used = new Set(areas.map((a) => a.role));
         const role: PrintRole = PRINT_ROLES.find((x) => !used.has(x)) ?? "front";
         const id = newBoxId();
-        onChange([...areas, { id, role, ...r, align: "top-center" }]);
+        onChange([...areas, { id, role, ...r, ...defaultAlign(role) }]);
         setSelectedId(id);
       }
     }
@@ -253,6 +296,19 @@ export function MockupBoxEditor({
     }
   }
 
+  /** Yerlesim dugmesi: kutusu varsa secer, yoksa makul bir varsayilan kutuyla ekleyip secer (yerlesim basina bir kutu). */
+  function onPlacementClick(role: PrintRole) {
+    const existing = areas.find((a) => a.role === role);
+    if (existing) {
+      setSelectedId(existing.id);
+      return;
+    }
+    if (areas.length >= MAX_PRINT_AREAS) return;
+    const id = newBoxId();
+    onChange([...areas, { id, role, ...defaultBoxForRole(role), ...defaultAlign(role) }]);
+    setSelectedId(id);
+  }
+
   function remove(id: string) {
     onChange(areas.filter((a) => a.id !== id));
     setSelectedId(null);
@@ -269,6 +325,76 @@ export function MockupBoxEditor({
 
   return (
     <div className="space-y-4">
+      <div className="space-y-3 rounded-lg border p-3" data-testid="placement-toolbar">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Baskı boyutu">
+            {PRINT_SIZES.map((sz) => {
+              const on = selected !== null && areaSize(selected) === sz;
+              return (
+                <Button
+                  key={sz}
+                  type="button"
+                  size="sm"
+                  variant={on ? "default" : "outline"}
+                  disabled={!selected}
+                  role="checkbox"
+                  aria-checked={on}
+                  data-testid={`size-${sz}`}
+                  onClick={() => selected && patch(selected.id, { size: sz === "full" ? undefined : sz })}
+                >
+                  <span className={`flex size-3.5 items-center justify-center rounded-sm border text-[10px] leading-none ${on ? "border-primary-foreground" : "border-current"}`} aria-hidden="true">
+                    {on ? "✓" : ""}
+                  </span>
+                  {PRINT_SIZE_LABELS[sz]}
+                </Button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Hizalama">
+            {[...ALIGN_H_BUTTONS.map((b) => ({ ...b, axis: "h" as const })), ...ALIGN_V_BUTTONS.map((b) => ({ ...b, axis: "v" as const }))].map(({ v, Icon, axis }) => {
+              const label = axis === "h" ? ALIGN_H_LABELS[v as AlignH] : ALIGN_V_LABELS[v as AlignV];
+              const on = selected !== null && (axis === "h" ? selected.alignH === v : selected.alignV === v);
+              return (
+                <Button
+                  key={`${axis}-${v}`}
+                  type="button"
+                  size="icon-sm"
+                  variant={on ? "default" : "outline"}
+                  disabled={!selected}
+                  aria-pressed={on}
+                  aria-label={label}
+                  title={label}
+                  data-testid={`align-${v}`}
+                  onClick={() => selected && patch(selected.id, axis === "h" ? { alignH: v } : { alignV: v })}
+                >
+                  <Icon />
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Baskı yerleşimleri">
+          {PRINT_ROLES.map((r) => {
+            const box = areas.find((a) => a.role === r);
+            const isSel = box !== undefined && box.id === selectedId;
+            return (
+              <Button
+                key={r}
+                type="button"
+                size="sm"
+                variant={box ? "default" : "outline"}
+                className={isSel ? "ring-2 ring-ring ring-offset-2 ring-offset-background" : undefined}
+                aria-pressed={isSel}
+                data-testid={`placement-${r}`}
+                data-has-box={box ? "true" : "false"}
+                onClick={() => onPlacementClick(r)}
+              >
+                {PRINT_ROLE_LABELS[r]}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
@@ -462,44 +588,47 @@ export function MockupBoxEditor({
             </div>
             {selected ? (
               <div className="space-y-3">
+                {areaSize(selected) === "mini" && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <label htmlFor="box-mini-scale" className="font-medium">
+                        Mini boyut
+                      </label>
+                      <span className="tabular-nums text-muted-foreground">%{Math.round(areaMiniScale(selected) * 100)}</span>
+                    </div>
+                    <input
+                      id="box-mini-scale"
+                      data-testid="mini-scale"
+                      type="range"
+                      min={Math.round(MIN_MINI_SCALE * 100)}
+                      max={Math.round(MAX_MINI_SCALE * 100)}
+                      step={5}
+                      value={Math.round(areaMiniScale(selected) * 100)}
+                      onChange={(e) => {
+                        const v = Math.min(MAX_MINI_SCALE, Math.max(MIN_MINI_SCALE, Number(e.target.value) / 100));
+                        patch(selected.id, { miniScale: Math.abs(v - DEFAULT_MINI_SCALE) < 1e-9 ? undefined : v });
+                      }}
+                      className="h-2 w-full cursor-pointer accent-primary"
+                    />
+                  </div>
+                )}
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium">Rol</p>
-                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Baskı alanı rolü">
-                    {PRINT_ROLES.map((r) => (
-                      <Button
-                        key={r}
-                        type="button"
-                        size="sm"
-                        variant={selected.role === r ? "default" : "outline"}
-                        aria-pressed={selected.role === r}
-                        data-testid={`role-${r}`}
-                        onClick={() => patch(selected.id, { role: r })}
-                      >
+                  <label htmlFor="box-role" className="text-xs font-medium">
+                    Yerleşim
+                  </label>
+                  <select
+                    id="box-role"
+                    data-testid="role-select"
+                    className="h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm"
+                    value={selected.role}
+                    onChange={(e) => patch(selected.id, { role: e.target.value })}
+                  >
+                    {PRINT_ROLES.filter((r) => r === selected.role || !usedRoles.has(r)).map((r) => (
+                      <option key={r} value={r}>
                         {PRINT_ROLE_LABELS[r]}
-                      </Button>
+                      </option>
                     ))}
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium">Hizalama</p>
-                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Hizalama">
-                    {PRINT_ALIGNS.map((al) => (
-                      <Button
-                        key={al}
-                        type="button"
-                        size="sm"
-                        variant={selected.align === al ? "default" : "outline"}
-                        aria-pressed={selected.align === al}
-                        data-testid={`align-${al}`}
-                        onClick={() => patch(selected.id, { align: al })}
-                      >
-                        {PRINT_ALIGN_LABELS[al]}
-                      </Button>
-                    ))}
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Üst-orta: tasarım göğüs alanının üstüne yaslanır. Orta: kutunun tam ortasına yerleşir.
-                  </p>
+                  </select>
                 </div>
                 <div className="space-y-1.5">
                   <p className="text-xs font-medium">Şekil</p>

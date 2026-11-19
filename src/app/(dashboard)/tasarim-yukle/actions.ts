@@ -1,5 +1,6 @@
 "use server";
 
+import { DESIGN_ROLES } from "@/lib/design-roles";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
@@ -115,7 +116,7 @@ export async function findDuplicateHashesAction(hashes: string[]): Promise<Uploa
 
 const replaceSchema = z.object({
   designId: idSchema,
-  role: z.enum(["front", "back", "sleeve"]),
+  role: z.enum(DESIGN_ROLES),
   mode: z.enum(["replace", "add"]),
   mimeType: z.enum(UPLOAD_MIME_TYPES),
   size: z.number().int().min(1, "Boş dosya yüklenemez").max(MAX_FILE_BYTES, "Dosya çok büyük (en fazla 100 MB)"),

@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { isDesignRole } from "@/lib/design-roles";
 import { createResumableUpload, getConnectionInfo, getUploadedFile, trashFile, DriveError } from "@/lib/drive";
 import { ensureSkuFolder, reserveSkus } from "@/lib/sections/service";
 import { UploadError, errorMessage as message, mapLimit } from "./core";
@@ -207,7 +208,7 @@ export async function findDuplicateHashes(hashes: string[]): Promise<KnownDuplic
     take: 500,
   });
   return rows.flatMap((r) =>
-    r.contentHash && (r.role === "front" || r.role === "back" || r.role === "sleeve")
+    r.contentHash && isDesignRole(r.role)
       ? [{ hash: r.contentHash, skuCode: r.sku.code, designNumber: r.design.number, role: r.role, sectionName: r.sku.section.name }]
       : [],
   );

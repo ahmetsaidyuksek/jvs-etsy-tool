@@ -1,13 +1,28 @@
 // Baski alani kutusu geometrisi. Saf fonksiyonlar; kutu editoru (Faz 2b) ve tarayicida mockup
 // olusturma (Faz 3) ayni matematigi kullanir. Koordinatlar gorselin genislik/yuksekligine GORELIDIR (0..1).
 
-export const PRINT_ROLES = ["front", "back", "sleeve"] as const;
-export type PrintRole = (typeof PRINT_ROLES)[number];
-export const PRINT_ALIGNS = ["top-center", "center"] as const;
-export type PrintAlign = (typeof PRINT_ALIGNS)[number];
+import { DESIGN_ROLES, DESIGN_ROLE_LABELS, type DesignRole } from "../design-roles";
 
-export const PRINT_ROLE_LABELS: Record<PrintRole, string> = { front: "Ön", back: "Arka", sleeve: "Kol" };
-export const PRINT_ALIGN_LABELS: Record<PrintAlign, string> = { "top-center": "Üst-orta", center: "Orta" };
+/** Baski yerlesimleri = tasarim dosyasi rolleri (7 adet). "sleeve" = Sag Kol Disi (geriye donuk kimlik). */
+export const PRINT_ROLES = DESIGN_ROLES;
+export type PrintRole = DesignRole;
+export const PRINT_ROLE_LABELS: Record<PrintRole, string> = DESIGN_ROLE_LABELS;
+
+/** Tasarimin kutu ICINDEKI yatay/dikey hizasi. */
+export const ALIGN_H = ["left", "center", "right"] as const;
+export const ALIGN_V = ["top", "middle", "bottom"] as const;
+export type AlignH = (typeof ALIGN_H)[number];
+export type AlignV = (typeof ALIGN_V)[number];
+export const ALIGN_H_LABELS: Record<AlignH, string> = { left: "Sola hizala", center: "Yatay ortala", right: "Sağa hizala" };
+export const ALIGN_V_LABELS: Record<AlignV, string> = { top: "Üste hizala", middle: "Dikey ortala", bottom: "Alta hizala" };
+
+/** full: tasarim kutuya sigar; mini: kutunun `miniScale` kadar (genislik/yukseklik) alt kutusuna sigar. */
+export const PRINT_SIZES = ["full", "mini"] as const;
+export type PrintSize = (typeof PRINT_SIZES)[number];
+export const PRINT_SIZE_LABELS: Record<PrintSize, string> = { full: "Full Size", mini: "Mini Size" };
+export const DEFAULT_MINI_SCALE = 0.35;
+export const MIN_MINI_SCALE = 0.15;
+export const MAX_MINI_SCALE = 0.8;
 
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Point = { x: number; y: number };
@@ -16,7 +31,12 @@ export type Quad = [Point, Point, Point, Point];
 export type PrintArea = Rect & {
   id: string;
   role: PrintRole;
-  align: PrintAlign;
+  alignH: AlignH;
+  alignV: AlignV;
+  /** Varsayilan "full". */
+  size?: PrintSize;
+  /** Mini boyutta alt kutu orani (MIN_MINI_SCALE..MAX_MINI_SCALE); varsayilan DEFAULT_MINI_SCALE. */
+  miniScale?: number;
   /** Derece, (-180,180]; dikdortgen merkezi etrafinda, PIKSEL uzayinda. Varsayilan 0. */
   rotation?: number;
   /** Varsa rect+rotation yerine yerlesimi belirler; rect = quadin sinir kutusu olarak senkron tutulur. */
@@ -30,7 +50,8 @@ export type Handle = "nw" | "ne" | "sw" | "se";
 
 /** Bir kutunun gorselin genislik/yuksekligine gore alabilecegi en kucuk boyut. */
 export const MIN_BOX_SIZE = 0.03;
-export const MAX_PRINT_AREAS = 6;
+/** Her yerlesim icin bir kutu: en fazla 7. */
+export const MAX_PRINT_AREAS = PRINT_ROLES.length;
 
 export const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
 
@@ -81,8 +102,8 @@ export type PixelRect = { x: number; y: number; w: number; h: number };
 /**
  * Tasarimi kutunun icine "contain" ile yerlestirir (kirpma yok, oran korunur, buyutme/kucultme serbest).
  * `imageW/H` mockup gorselinin piksel boyutudur; kutu goreli koordinatlari buna gore pikselle carpilir.
- * `align`: "top-center" = tasarim kutunun ustune yaslanir, yatayda ortalanir; "center" = her iki yonde ortali.
- * Dondurulen dikdortgen mockup gorselinin piksel uzayindadir.
+ * `alignH/alignV`: tasarim kutunun icinde sola/ortaya/saga ve uste/ortaya/alta hizalanir. `size/miniScale`: mini ise tasarim
+ * kutunun `miniScale` kadarina sigdirilir (hiza yine kutuya gore). Dondurulen dikdortgen mockup gorselinin piksel uzayindadir.
  */
 export function placeDesign(
   box: Rect,
@@ -90,19 +111,43 @@ export function placeDesign(
   imageH: number,
   designW: number,
   designH: number,
-  align: PrintAlign,
+  place: PlaceOpts = {},
 ): PixelRect {
   const bx = box.x * imageW;
   const by = box.y * imageH;
   const bw = box.w * imageW;
   const bh = box.h * imageH;
   if (!(designW > 0) || !(designH > 0) || !(bw > 0) || !(bh > 0)) return { x: bx, y: by, w: 0, h: 0 };
-  const scale = Math.min(bw / designW, bh / designH);
-  const w = designW * scale;
-  const h = designH * scale;
-  const x = bx + (bw - w) / 2;
-  const y = align === "top-center" ? by : by + (bh - h) / 2;
-  return { x, y, w, h };
+  const l = localPlacement(bw, bh, designW, designH, place);
+  return { x: bx + l.u * bw, y: by + l.v * bh, w: l.uw * bw, h: l.uh * bh };
+}
+
+export type PlaceOpts = { alignH?: AlignH; alignV?: AlignV; size?: PrintSize; miniScale?: number };
+
+export const areaMiniScale = (a: { miniScale?: number }): number =>
+  typeof a.miniScale === "number" && Number.isFinite(a.miniScale)
+    ? Math.min(MAX_MINI_SCALE, Math.max(MIN_MINI_SCALE, a.miniScale))
+    : DEFAULT_MINI_SCALE;
+export const areaSize = (a: { size?: PrintSize }): PrintSize => (a.size === "mini" ? "mini" : "full");
+
+/**
+ * Kutunun KENDI (donmemis) cercevesinde tasarim yerlesimi, birim kare (0..1) cinsinden: {u,v} sol-ust, {uw,uh} boyut.
+ * Mini: contain-fit alt kutu (bw*s x bh*s) icinde yapilir; hiza yine tum kutuya gore uygulanir.
+ */
+export function localPlacement(
+  bw: number,
+  bh: number,
+  designW: number,
+  designH: number,
+  place: PlaceOpts = {},
+): { u: number; v: number; uw: number; uh: number } {
+  const f = place.size === "mini" ? areaMiniScale({ miniScale: place.miniScale }) : 1;
+  const scale = Math.min((bw * f) / designW, (bh * f) / designH);
+  const uw = (designW * scale) / bw;
+  const uh = (designH * scale) / bh;
+  const h = place.alignH ?? "center";
+  const v = place.alignV ?? "middle";
+  return { u: h === "left" ? 0 : h === "right" ? 1 - uw : (1 - uw) / 2, v: v === "top" ? 0 : v === "bottom" ? 1 - uh : (1 - uh) / 2, uw, uh };
 }
 
 // --- Donme, perspektif, gercekcilik ------------------------------------------------
@@ -256,11 +301,12 @@ export function placeDesignCorners(
     bh = area.h * imageH;
   }
   if (!(bw > 0) || !(bh > 0)) return null;
-  const scale = Math.min(bw / designW, bh / designH);
-  const uw = (designW * scale) / bw;
-  const uh = (designH * scale) / bh;
-  const u0 = (1 - uw) / 2;
-  const v0 = area.align === "top-center" ? 0 : (1 - uh) / 2;
+  const { u: u0, v: v0, uw, uh } = localPlacement(bw, bh, designW, designH, {
+    alignH: area.alignH,
+    alignV: area.alignV,
+    size: areaSize(area),
+    miniScale: area.miniScale,
+  });
   const local: Quad = [
     { x: u0, y: v0 },
     { x: u0 + uw, y: v0 },
@@ -314,7 +360,7 @@ export function isConvexQuad(q: readonly Point[]): boolean {
 /** Mevcut (donmus) dikdortgenin koselerini goreli quad olarak verir (her kose [-0.25,1.25]'e kirpilir). Mevcut quad'i yok sayar. */
 export function rectToQuad(area: PrintArea, imageW: number, imageH: number): Quad {
   const c = areaCornersPx(
-    { id: area.id, role: area.role, align: area.align, x: area.x, y: area.y, w: area.w, h: area.h, rotation: area.rotation },
+    { id: area.id, role: area.role, alignH: area.alignH, alignV: area.alignV, x: area.x, y: area.y, w: area.w, h: area.h, rotation: area.rotation },
     imageW,
     imageH,
   );
@@ -429,6 +475,36 @@ export function parsePrintAreas(json: string | null | undefined): PrintArea[] {
   return sanitizePrintAreas(raw);
 }
 
+/** Eski `align` ("top-center" | "center") -> alignH/alignV. Gecersiz/eksik -> ortala + uste (eski varsayilan). */
+export function migrateAlign(o: Record<string, unknown>): { alignH: AlignH; alignV: AlignV } {
+  if (ALIGN_H.includes(o.alignH as AlignH) || ALIGN_V.includes(o.alignV as AlignV)) {
+    return {
+      alignH: ALIGN_H.includes(o.alignH as AlignH) ? (o.alignH as AlignH) : "center",
+      alignV: ALIGN_V.includes(o.alignV as AlignV) ? (o.alignV as AlignV) : "middle",
+    };
+  }
+  return { alignH: "center", alignV: o.align === "center" ? "middle" : "top" };
+}
+
+/** Yerlesim icin makul varsayilan kutu (goreli 0..1); on gorunumde: Sag = giyenin sagi = goruntunun solu. */
+export function defaultBoxForRole(role: PrintRole): Rect {
+  switch (role) {
+    case "front":
+    case "back":
+      return { x: 0.3, y: 0.2, w: 0.4, h: 0.4 };
+    case "sleeve":
+      return { x: 0.06, y: 0.2, w: 0.14, h: 0.14 };
+    case "sleeve_right_inner":
+      return { x: 0.06, y: 0.38, w: 0.14, h: 0.14 };
+    case "sleeve_left_outer":
+      return { x: 0.8, y: 0.2, w: 0.14, h: 0.14 };
+    case "sleeve_left_inner":
+      return { x: 0.8, y: 0.38, w: 0.14, h: 0.14 };
+    case "collar":
+      return { x: 0.4, y: 0.05, w: 0.2, h: 0.08 };
+  }
+}
+
 export function sanitizePrintAreas(raw: unknown): PrintArea[] {
   if (!Array.isArray(raw)) return [];
   const out: PrintArea[] = [];
@@ -447,8 +523,12 @@ export function sanitizePrintAreas(raw: unknown): PrintArea[] {
       id,
       role: o.role as PrintRole,
       ...rect,
-      align: PRINT_ALIGNS.includes(o.align as PrintAlign) ? (o.align as PrintAlign) : "top-center",
+      ...migrateAlign(o),
     };
+    if (o.size === "mini") {
+      box.size = "mini";
+      if (typeof o.miniScale === "number" && Number.isFinite(o.miniScale)) box.miniScale = areaMiniScale({ miniScale: o.miniScale });
+    }
     // 0 derece yazilmaz (varsayilan); gecersiz/sonlu olmayan alanlar tamamen birakilir.
     if (typeof o.rotation === "number" && Number.isFinite(o.rotation)) {
       const rot = normalizeAngle(o.rotation);

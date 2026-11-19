@@ -7,7 +7,7 @@ import {
   VIDEO_MIN_SEC,
   isVideoDurationOk,
 } from "@/lib/etsy/limits";
-import { PRINT_ALIGNS, PRINT_ROLES, type PrintArea } from "@/lib/mockups/geometry";
+import { ALIGN_H, ALIGN_V, MAX_MINI_SCALE, MIN_MINI_SCALE, PRINT_ROLES, PRINT_SIZES, type PrintArea } from "@/lib/mockups/geometry";
 
 export const IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export { VIDEO_MIME_TYPES, VIDEO_MIN_SEC, VIDEO_MAX_SEC, isVideoDurationOk };
@@ -175,7 +175,10 @@ export const printAreaSchema = z.object({
   y: z.number().min(0).max(1),
   w: z.number().min(0).max(1),
   h: z.number().min(0).max(1),
-  align: z.enum(PRINT_ALIGNS),
+  alignH: z.enum(ALIGN_H),
+  alignV: z.enum(ALIGN_V),
+  size: z.enum(PRINT_SIZES).optional(),
+  miniScale: z.number().min(MIN_MINI_SCALE).max(MAX_MINI_SCALE).optional(),
   rotation: z.number().min(-360).max(360).optional(),
   shading: z.number().min(0).max(1).optional(),
   warp: z.number().min(0).max(1).optional(),

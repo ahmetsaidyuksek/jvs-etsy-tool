@@ -39,6 +39,7 @@ import type { InkTone } from "@/lib/profiles/types";
 import { formatSkuCode } from "@/lib/sections/code";
 import { mockupHref } from "@/lib/mockup/preselect";
 import { FILE_ROLE_LABELS, type FileRole } from "@/lib/sections/types";
+import { EXTRA_ROLES, type ExtraRole } from "@/lib/design-roles";
 import { putFile, runPool } from "@/lib/uploads/browser";
 import { fromFileList, readDrop, type PickedFile } from "@/lib/uploads/folder-drop";
 import { describeKnownDuplicate, findBatchDuplicates, type KnownDuplicate } from "@/lib/uploads/checks/duplicates";
@@ -134,8 +135,10 @@ const selectCls =
 
 function allFiles(d: DDesign): { role: FileRole; f: DFile }[] {
   const out: { role: FileRole; f: DFile }[] = [{ role: "front", f: d.front }];
-  if (d.back) out.push({ role: "back", f: d.back });
-  if (d.sleeve) out.push({ role: "sleeve", f: d.sleeve });
+  for (const r of EXTRA_ROLES) {
+    const f = d[r];
+    if (f) out.push({ role: r, f });
+  }
   return out;
 }
 
@@ -332,12 +335,12 @@ export function UploadClient({
   // --- Önizleme düzenleme: dosya taşıma, ayırma, tasarımı başka SKU'ya taşıma --------------------
 
   function onMoveFile(fileId: string, designId: string, role: FileRole, target: string) {
-    const [tid, trole] = target.split(":") as [string, "back" | "sleeve"];
-    if (tid === designId && role !== "front") setDraft((prev) => changeFileRole(prev, designId, role as "back" | "sleeve", trole));
+    const [tid, trole] = target.split(":") as [string, ExtraRole];
+    if (tid === designId && role !== "front") setDraft((prev) => changeFileRole(prev, designId, role as ExtraRole, trole));
     else setDraft((prev) => moveFile(prev, fileId, tid, trole));
   }
 
-  function onDetachFile(designId: string, role: "back" | "sleeve", fileId: string) {
+  function onDetachFile(designId: string, role: ExtraRole, fileId: string) {
     const id = nextId("d");
     setDraft((prev) => detachFile(prev, designId, role, id));
     const c = checks.get(fileId);
@@ -370,7 +373,7 @@ export function UploadClient({
     }));
   }
 
-  function attachFromPicker(designId: string, role: "back" | "sleeve", list: File[]) {
+  function attachFromPicker(designId: string, role: ExtraRole, list: File[]) {
     const file = list[0];
     if (!file) return;
     const accepted = acceptFiles([file]);
@@ -419,11 +422,11 @@ export function UploadClient({
   function moveTargets(designId: string, role: FileRole): { value: string; label: string }[] {
     const out: { value: string; label: string }[] = [];
     const src = draft.skus.flatMap((s) => s.designs).find((d) => d.id === designId);
-    if (role === "front" && (src?.back || src?.sleeve)) return out;
+    if (role === "front" && EXTRA_ROLES.some((r) => src?.[r])) return out;
     draft.skus.forEach((s, si) => {
       const code = estimates.codes.get(s.id) ?? `${si + 1}. SKU`;
       s.designs.forEach((t, ti) => {
-        for (const r of ["back", "sleeve"] as const) {
+        for (const r of EXTRA_ROLES) {
           if (t[r] !== null || (t.id === designId && (role === "front" || r === role))) continue;
           out.push({ value: `${t.id}:${r}`, label: `${code} · ${(adding ? addTo.nextNumber - 1 : 0) + ti + 1}. tasarım → ${FILE_ROLE_LABELS[r]}` });
         }
@@ -855,7 +858,7 @@ export function UploadClient({
     );
   }
 
-  const designChoices = (role: "back" | "sleeve") =>
+  const designChoices = (role: ExtraRole) =>
     draft.skus.flatMap((s) =>
       s.designs
         .map((d, i) => ({ s, d, i }))
@@ -894,10 +897,12 @@ export function UploadClient({
           </p>
           <p className="text-sm text-muted-foreground">
             PNG, JPG veya WEBP · en fazla 100 MB · bir seferde {MAX_FILES_PER_BATCH} dosya · klasör de bırakabilirsiniz.{" "}
-            {adding ? "Her ön dosya yeni bir tasarım olur" : "Dosyalar tek tek bırakılırsa her ön dosya kendi SKU'su olur"}; arka/kol dosyaları adından eşleşir (
+            {adding ? "Her ön dosya yeni bir tasarım olur" : "Dosyalar tek tek bırakılırsa her ön dosya kendi SKU'su olur"}; arka/kol/yaka dosyaları adından eşleşir (
             <span className="font-mono">kedi.png</span>, <span className="font-mono">kedi_arka.png</span>,{" "}
             <span className="font-mono">kedi_kol.png</span>; ek: <span className="font-mono">front/ön/f</span>,{" "}
-            <span className="font-mono">back/arka/b</span>, <span className="font-mono">sleeve/kol/s</span>).
+            <span className="font-mono">back/arka/b</span>, <span className="font-mono">sleeve/kol/sagkol</span>,{" "}
+            <span className="font-mono">solkol</span>, <span className="font-mono">sagkolic</span>, <span className="font-mono">solkolic</span>,{" "}
+            <span className="font-mono">yaka/collar</span>).
           </p>
         </div>
         <input
@@ -1211,8 +1216,8 @@ function SkuCard({
   onMove: (designId: string, dir: -1 | 1) => void;
   onRemoveDesign: (designId: string) => void;
   onSplit: (designId: string) => void;
-  onAttach: (designId: string, role: "back" | "sleeve", files: File[]) => void;
-  onRemoveFile: (designId: string, role: "back" | "sleeve") => void;
+  onAttach: (designId: string, role: ExtraRole, files: File[]) => void;
+  onRemoveFile: (designId: string, role: ExtraRole) => void;
   checks: Map<string, FileCheckState>;
   trimOff: Set<string>;
   autoTone: Map<string, ToneSuggestion>;
@@ -1222,7 +1227,7 @@ function SkuCard({
   onSkipDup: (designId: string, role: FileRole) => void;
   moveTargets: (designId: string, role: FileRole) => { value: string; label: string }[];
   onMoveFile: (fileId: string, designId: string, role: FileRole, target: string) => void;
-  onDetachFile: (designId: string, role: "back" | "sleeve", fileId: string) => void;
+  onDetachFile: (designId: string, role: ExtraRole, fileId: string) => void;
   skuTargets: { id: string; label: string }[];
   onMoveDesignToSku: (designId: string, skuId: string) => void;
 }) {
@@ -1281,10 +1286,12 @@ function SkuCard({
             <li key={d.id} className="flex flex-col gap-3 rounded-lg bg-muted/40 p-2 sm:flex-row" data-testid="design-row">
               <div className="flex shrink-0 gap-2 self-start">
                 <Preview url={d.front.handle.url} alt={d.front.name} className="size-20" />
-                {(d.back || d.sleeve) && (
-                  <div className="flex flex-col gap-1">
-                    {d.back && <Preview url={d.back.handle.url} alt={d.back.name} className="size-9" />}
-                    {d.sleeve && <Preview url={d.sleeve.handle.url} alt={d.sleeve.name} className="size-9" />}
+                {EXTRA_ROLES.some((r) => d[r]) && (
+                  <div className="flex max-h-20 flex-col flex-wrap gap-1">
+                    {EXTRA_ROLES.map((r) => {
+                      const f = d[r];
+                      return f ? <Preview key={r} url={f.handle.url} alt={f.name} className="size-9" /> : null;
+                    })}
                   </div>
                 )}
               </div>
@@ -1382,7 +1389,7 @@ function SkuCard({
                               value=""
                               onChange={(e) => e.target.value && onMoveFile(f.id, d.id, role, e.target.value)}
                               aria-label={`${f.name} dosyasını taşı`}
-                              title={role === "front" ? "Bu ön dosyayı başka bir tasarıma arka/kol olarak birleştir" : "Bu dosyayı başka bir tasarıma / role taşı"}
+                              title={role === "front" ? "Bu ön dosyayı başka bir tasarıma ek dosya (arka/kol/yaka...) olarak birleştir" : "Bu dosyayı başka bir tasarıma / role taşı"}
                             >
                               <option value="">{role === "front" ? "Birleştir…" : "Taşı…"}</option>
                               {targets.map((t) => (
@@ -1415,7 +1422,7 @@ function SkuCard({
                   ))}
                 </ul>
                 <div className="flex flex-wrap gap-2">
-                  {(["back", "sleeve"] as const)
+                  {EXTRA_ROLES
                     .filter((r) => d[r] === null)
                     .map((r) => (
                       <label

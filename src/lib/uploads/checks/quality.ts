@@ -23,7 +23,7 @@ export type QualityInput = {
 const mb = (b: number) => `${Math.round(b / (1024 * 1024))} MB`;
 
 export function meetsResolution(role: FileRole, width: number, height: number): boolean {
-  const min = role === "sleeve" ? CHECK_CONFIG.sleeveMin : CHECK_CONFIG.printMin;
+  const min = role !== "front" && role !== "back" ? CHECK_CONFIG.sleeveMin : CHECK_CONFIG.printMin;
   return Math.max(width, height) >= min.long && Math.min(width, height) >= min.short;
 }
 
@@ -39,7 +39,7 @@ export function evaluateQuality(i: QualityInput): CheckIssue[] {
     return out;
   }
   if (!meetsResolution(i.role, i.width, i.height)) {
-    const min = i.role === "sleeve" ? CHECK_CONFIG.sleeveMin : CHECK_CONFIG.printMin;
+    const min = i.role !== "front" && i.role !== "back" ? CHECK_CONFIG.sleeveMin : CHECK_CONFIG.printMin;
     out.push({
       code: "resolution",
       level: "warn",

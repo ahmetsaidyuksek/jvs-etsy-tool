@@ -1,3 +1,4 @@
+import { DESIGN_ROLES } from "@/lib/design-roles";
 import "server-only";
 import { prisma } from "@/lib/db";
 import { DriveError, createResumableUpload, getConnectionInfo, getFile, getUploadedFile, moveFile, renameFile, trashFile } from "@/lib/drive";
@@ -8,7 +9,7 @@ import { planMoveSku, type MoveSkuPlan } from "./move-sku";
 import { designFileName, type DesignRole } from "./naming";
 import { MAX_FILE_BYTES, MIME_EXTENSION, UPLOAD_MIME_TYPES } from "./types";
 
-const ROLES: readonly string[] = ["front", "back", "sleeve"];
+const ROLES: readonly string[] = DESIGN_ROLES;
 
 async function assertConnected(): Promise<void> {
   if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");

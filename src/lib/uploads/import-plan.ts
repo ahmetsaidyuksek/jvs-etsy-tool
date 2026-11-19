@@ -1,6 +1,7 @@
 // Drive Picker ile eklenen tasarim dosyalari: ad cozumleme ve numara/rol esleme. Saf fonksiyonlar (istemci + sunucu).
 import { MAX_DESIGNS_PER_SKU } from "@/lib/etsy/limits";
 import { parseFileName } from "./grouping";
+import { DESIGN_ROLES, DESIGN_ROLE_SUFFIX } from "@/lib/design-roles";
 import type { DesignRole } from "./naming";
 
 export const IMPORT_IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
@@ -13,11 +14,17 @@ export type ImportRow = {
   /** null: ad taninmadi, kullanici atamali */
   designNumber: number | null;
   role: DesignRole;
-  /** true: ad "KOD - N[ - arka|kol].uzanti" kuralina uyuyor */
+  /** true: ad "KOD - N[ - arka|kol|sag kol ic|...].uzanti" kuralina uyuyor */
   recognized: boolean;
 };
 
-const ROLE_BY_SUFFIX: Record<string, DesignRole> = { arka: "back", kol: "sleeve" };
+const ROLE_BY_SUFFIX = new Map<string, DesignRole>(
+  DESIGN_ROLES.filter((r) => r !== "front").map((r) => [DESIGN_ROLE_SUFFIX[r], r] as const),
+);
+const SUFFIX_PATTERN = [...ROLE_BY_SUFFIX.keys()]
+  .sort((a, b) => b.length - a.length)
+  .map((x) => x.split(" ").join("\\s+"))
+  .join("|");
 
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -25,10 +32,10 @@ function escapeRe(s: string): string {
 
 /** "CHR-0001 - 3.png" / "CHR-0001 - 3 - arka.png" / "... - kol.png"; baska ad -> tanimsiz (rol belirteci yine denenir). */
 export function parseDesignFileName(name: string, skuCode: string): { designNumber: number | null; role: DesignRole; recognized: boolean } {
-  const m = new RegExp(`^${escapeRe(skuCode)}\\s+-\\s+(\\d{1,3})(?:\\s+-\\s+(arka|kol))?\\.[a-z0-9]{2,5}$`, "i").exec(name.trim());
+  const m = new RegExp(`^${escapeRe(skuCode)}\\s+-\\s+(\\d{1,3})(?:\\s+-\\s+(${SUFFIX_PATTERN}))?\\.[a-z0-9]{2,5}$`, "i").exec(name.trim());
   if (m) {
     const n = Number(m[1]);
-    if (n >= 1) return { designNumber: n, role: m[2] ? ROLE_BY_SUFFIX[m[2].toLowerCase()] : "front", recognized: true };
+    if (n >= 1) return { designNumber: n, role: m[2] ? ROLE_BY_SUFFIX.get(m[2].toLowerCase().replace(/\s+/g, " ")) ?? "front" : "front", recognized: true };
   }
   const p = parseFileName(name);
   return { designNumber: null, role: p.role ?? "front", recognized: false };

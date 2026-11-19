@@ -26,6 +26,7 @@ import {
   type PrepareMediaInput,
   type ProfileMediaState,
 } from "@/lib/profile-media/types";
+import { MAX_PRINT_AREAS } from "@/lib/mockups/geometry";
 import { printAreaSchema } from "@/lib/profile-media/types";
 
 export type MediaResult<T = ProfileMediaState> = { ok: true; data: T } | { ok: false; error: string };
@@ -111,7 +112,7 @@ export async function moveMediaAction(kind: "photo" | "mockup", id: string, dir:
 const mockupPatchSchema = z.object({
   colorValue: z.string().min(1).max(100).optional(),
   viewLabel: z.string().min(1).max(40).optional(),
-  printAreas: z.array(printAreaSchema).max(6).optional(),
+  printAreas: z.array(printAreaSchema).max(MAX_PRINT_AREAS).optional(),
 });
 
 export async function updateMockupAction(id: string, patch: z.input<typeof mockupPatchSchema>): Promise<MediaResult> {

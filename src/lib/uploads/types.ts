@@ -3,6 +3,7 @@ import { z } from "zod";
 import { MAX_DESIGNS_PER_SKU } from "@/lib/etsy/limits";
 import { INK_TONES } from "@/lib/profiles/types";
 import { FILE_ROLE_LABELS } from "@/lib/sections/types";
+import { DESIGN_ROLES, MAX_FILES_PER_DESIGN } from "@/lib/design-roles";
 
 export const UPLOAD_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const UPLOAD_EXTENSIONS = ["png", "jpg", "jpeg", "webp"] as const;
@@ -22,7 +23,7 @@ export const MIME_EXTENSION: Record<(typeof UPLOAD_MIME_TYPES)[number], string> 
 
 const key = z.string().min(1).max(64);
 
-const ROLES3 = ["front", "back", "sleeve"] as const;
+const ROLES3 = DESIGN_ROLES;
 const EXT_MIME: Record<string, (typeof UPLOAD_MIME_TYPES)[number]> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -47,7 +48,7 @@ const designSchema = z
     inkTone: z.enum(INK_TONES),
     /** Ön dosyanın özgün adı (yalnızca bilgi) */
     originalName: z.string().max(255).optional(),
-    files: z.array(fileSchema).min(1).max(3),
+    files: z.array(fileSchema).min(1).max(MAX_FILES_PER_DESIGN),
   })
   .superRefine((d, ctx) => {
     for (const role of ROLES3) {

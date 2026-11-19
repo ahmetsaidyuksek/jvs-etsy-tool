@@ -13,9 +13,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { FILE_ROLE_LABELS } from "@/lib/sections/types";
 import { defaultImportRows, IMPORT_IMAGE_MIME_TYPES, resolveNumbering, type ImportRow } from "@/lib/uploads/import-plan";
+import { DESIGN_ROLES } from "@/lib/design-roles";
 import type { DesignRole } from "@/lib/uploads/naming";
 
-const ROLES: DesignRole[] = ["front", "back", "sleeve"];
+const ROLES: readonly DesignRole[] = DESIGN_ROLES;
 
 /** SKU'ya "Drive'dan tasarım ekle": Picker -> ad cozumleme -> (gerekirse) numara/rol atama -> kaydet. */
 export function DriveImportDesigns({

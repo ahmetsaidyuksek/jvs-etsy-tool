@@ -1,9 +1,10 @@
 // Tasarım dosyası adlandırma ve ton özeti. Saf fonksiyonlar; istemci ve sunucuda kullanılabilir.
 import type { InkTone } from "@/lib/profiles/types";
 
-export type DesignRole = "front" | "back" | "sleeve";
+import { DESIGN_ROLE_SUFFIX, type DesignRole } from "@/lib/design-roles";
+export type { DesignRole };
 
-const ROLE_SUFFIX: Record<DesignRole, string> = { front: "", back: " - arka", sleeve: " - kol" };
+const roleSuffix = (role: DesignRole): string => (role === "front" ? "" : ` - ${DESIGN_ROLE_SUFFIX[role]}`);
 
 /**
  * Drive dosya adı: ön `CHR-0001 - 1.png`, arka `CHR-0001 - 1 - arka.png`, kol `CHR-0001 - 1 - kol.png`.
@@ -11,7 +12,7 @@ const ROLE_SUFFIX: Record<DesignRole, string> = { front: "", back: " - arka", sl
  */
 export function designFileName(skuCode: string, designNumber: number, role: DesignRole, ext: string): string {
   const e = ext.replace(/^\./, "").toLowerCase();
-  return `${skuCode} - ${designNumber}${ROLE_SUFFIX[role]}${e ? `.${e}` : ""}`;
+  return `${skuCode} - ${designNumber}${roleSuffix(role)}${e ? `.${e}` : ""}`;
 }
 
 /** Var olan bir dosya adından uzantıyı (küçük harf, noktasız) alır. */

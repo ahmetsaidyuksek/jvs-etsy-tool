@@ -1,6 +1,7 @@
 // Yükleme taslağı (SKU -> tasarımlar -> dosyalar) için saf durum işlemleri. İstemci bileşeni `F` olarak File tutar;
 // burada dosya baytlarına dokunulmaz, böylece mantık Node'da test edilebilir.
 import type { InkTone } from "@/lib/profiles/types";
+import { EXTRA_ROLES, type ExtraRole } from "@/lib/design-roles";
 import { chunk, groupByFolder, naturalCompare, parseFileName } from "./grouping";
 
 export type DraftFile<F> = { id: string; handle: F; name: string };
@@ -11,11 +12,9 @@ export type DraftDesign<F> = {
   inkTone: InkTone;
   toneTouched: boolean;
   front: DraftFile<F>;
-  back: DraftFile<F> | null;
-  sleeve: DraftFile<F> | null;
-};
+} & { [R in ExtraRole]: DraftFile<F> | null };
 export type DraftSku<F> = { id: string; sectionId: string; sectionTouched: boolean; designs: DraftDesign<F>[] };
-export type Orphan<F> = DraftFile<F> & { role: "back" | "sleeve"; key: string };
+export type Orphan<F> = DraftFile<F> & { role: ExtraRole; key: string };
 export type DraftState<F> = { skus: DraftSku<F>[]; orphans: Orphan<F>[] };
 
 export const emptyDraft = <F,>(): DraftState<F> => ({ skus: [], orphans: [] });
@@ -32,8 +31,10 @@ export type AddOpts = {
   keyScope?: (file: DraftFile<unknown>) => string;
 };
 
+const emptyExtras = <F,>() => Object.fromEntries(EXTRA_ROLES.map((r) => [r, null])) as { [R in ExtraRole]: DraftFile<F> | null };
+
 function newDesign<F>(file: DraftFile<F>, key: string, opts: AddOpts): DraftDesign<F> {
-  return { id: opts.newId("d"), key, inkTone: opts.inkTone, toneTouched: false, front: file, back: null, sleeve: null };
+  return { id: opts.newId("d"), key, inkTone: opts.inkTone, toneTouched: false, front: file, ...emptyExtras<F>() };
 }
 
 /**
@@ -65,7 +66,7 @@ export function addFiles<F>(state: DraftState<F>, files: DraftFile<F>[], opts: A
     }
   }
   for (const { f, p } of parsed) {
-    if (p.role !== "back" && p.role !== "sleeve") continue;
+    if (p.role === null || p.role === "front") continue;
     const role = p.role;
     const scope = opts.intoSkuId ? skus.filter((s) => s.id === opts.intoSkuId) : skus;
     const match = scope.flatMap((s) => s.designs).find((d) => d.key === p.key && d[role] === null);
@@ -95,7 +96,7 @@ export function findDesign<F>(state: DraftState<F>, designId: string) {
 }
 
 /** Bir tasarımın arka/kol dosyasını ayarlar (null = kaldır). Ön dosya bu yolla değişmez. */
-export function setDesignFile<F>(state: DraftState<F>, designId: string, role: "back" | "sleeve", file: DraftFile<F> | null): DraftState<F> {
+export function setDesignFile<F>(state: DraftState<F>, designId: string, role: ExtraRole, file: DraftFile<F> | null): DraftState<F> {
   return {
     ...state,
     skus: state.skus.map((s) => ({ ...s, designs: s.designs.map((d) => (d.id === designId ? { ...d, [role]: file } : d)) })),
@@ -198,7 +199,7 @@ export function countDesigns<F>(state: DraftState<F>): number {
 }
 
 export function countFiles<F>(state: DraftState<F>): number {
-  return state.skus.reduce((n, s) => n + s.designs.reduce((m, d) => m + 1 + (d.back ? 1 : 0) + (d.sleeve ? 1 : 0), 0), 0);
+  return state.skus.reduce((n, s) => n + s.designs.reduce((m, d) => m + 1 + EXTRA_ROLES.filter((r) => d[r]).length, 0), 0);
 }
 
 // --- Klasor bazli yeniden gruplama ve duzenleme -------------------------------------------
@@ -244,8 +245,10 @@ function locateFile<F>(state: DraftState<F>, fileId: string) {
   for (const s of state.skus) {
     for (const d of s.designs) {
       if (d.front.id === fileId) return { design: d, role: "front" as const, file: d.front };
-      if (d.back?.id === fileId) return { design: d, role: "back" as const, file: d.back };
-      if (d.sleeve?.id === fileId) return { design: d, role: "sleeve" as const, file: d.sleeve };
+      for (const r of EXTRA_ROLES) {
+        const file = d[r];
+        if (file?.id === fileId) return { design: d, role: r, file };
+      }
     }
   }
   return null;
@@ -255,11 +258,11 @@ function locateFile<F>(state: DraftState<F>, fileId: string) {
  * Dosyayı başka bir tasarımın boş arka/kol yuvasına taşır. Ön dosya yalnızca tasarımda başka dosya yoksa taşınabilir
  * (tasarım birleştirme: kaynak tasarım kalkar). Hedef yuva boş değilse durum değişmez.
  */
-export function moveFile<F>(state: DraftState<F>, fileId: string, targetDesignId: string, targetRole: "back" | "sleeve"): DraftState<F> {
+export function moveFile<F>(state: DraftState<F>, fileId: string, targetDesignId: string, targetRole: ExtraRole): DraftState<F> {
   const src = locateFile(state, fileId);
   const target = findDesign(state, targetDesignId);
   if (!src || !target || src.design.id === targetDesignId || target.design[targetRole] !== null) return state;
-  if (src.role === "front" && (src.design.back || src.design.sleeve)) return state;
+  if (src.role === "front" && EXTRA_ROLES.some((r) => src.design[r])) return state;
   const moved: DraftFile<F> = { id: src.file.id, handle: src.file.handle, name: src.file.name };
   let next = state;
   if (src.role === "front") next = removeDesign(next, src.design.id);
@@ -268,7 +271,7 @@ export function moveFile<F>(state: DraftState<F>, fileId: string, targetDesignId
 }
 
 /** Aynı tasarımda arka <-> kol rolünü değiştirir (hedef yuva boşsa). */
-export function changeFileRole<F>(state: DraftState<F>, designId: string, from: "back" | "sleeve", to: "back" | "sleeve"): DraftState<F> {
+export function changeFileRole<F>(state: DraftState<F>, designId: string, from: ExtraRole, to: ExtraRole): DraftState<F> {
   const found = findDesign(state, designId);
   if (!found || from === to || !found.design[from] || found.design[to]) return state;
   const file = found.design[from]!;
@@ -276,7 +279,7 @@ export function changeFileRole<F>(state: DraftState<F>, designId: string, from: 
 }
 
 /** Tasarımın arka/kol dosyasını ayırıp aynı SKU'da kendi (ön dosyalı) tasarımı yapar (kaynağın hemen sonrasına). */
-export function detachFile<F>(state: DraftState<F>, designId: string, role: "back" | "sleeve", newDesignId: string): DraftState<F> {
+export function detachFile<F>(state: DraftState<F>, designId: string, role: ExtraRole, newDesignId: string): DraftState<F> {
   const found = findDesign(state, designId);
   const file = found?.design[role];
   if (!found || !file) return state;
@@ -287,8 +290,7 @@ export function detachFile<F>(state: DraftState<F>, designId: string, role: "bac
     inkTone: src.inkTone,
     toneTouched: false,
     front: file,
-    back: null,
-    sleeve: null,
+    ...emptyExtras<F>(),
   };
   return {
     ...state,

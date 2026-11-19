@@ -91,3 +91,20 @@ test("dosya tasi / rol degistir / ayir / baska SKU'ya tasi", () => {
   assert.equal(moved.skus.find((x) => x.id === "other")?.designs.length, 1);
   assert.equal(moveDesignToSku(two, "newd", "other", 0), two, "hedef dolu");
 });
+
+test("7 yerlesim: yeni roller adindan eslesir; her rol icin en fazla bir dosya", () => {
+  const s = addFiles(
+    emptyDraft<string>(),
+    [f("a.png"), f("a_yaka.png"), f("a_solkol.png"), f("a_sagkolic.png"), f("a_solkolic.png"), f("a_kol.png"), f("a_arka.png"), f("a_collar.png")],
+    opts,
+  );
+  const d = s.skus[0].designs[0];
+  assert.equal(d.collar?.name, "a_yaka.png");
+  assert.equal(d.sleeve_left_outer?.name, "a_solkol.png");
+  assert.equal(d.sleeve_right_inner?.name, "a_sagkolic.png");
+  assert.equal(d.sleeve_left_inner?.name, "a_solkolic.png");
+  assert.equal(d.sleeve?.name, "a_kol.png");
+  assert.equal(d.back?.name, "a_arka.png");
+  assert.equal(s.orphans.length, 1, "ikinci yaka dosyasi eslesmeyen olur");
+  assert.equal(s.orphans[0].role, "collar");
+});

@@ -11,7 +11,7 @@ function asRole(v: string): FileRole {
   return (FILE_ROLES as readonly string[]).includes(v) ? (v as FileRole) : "front";
 }
 
-const ROLE_ORDER: Record<FileRole, number> = { front: 0, back: 1, sleeve: 2 };
+const ROLE_ORDER: Record<FileRole, number> = Object.fromEntries(FILE_ROLES.map((r, i) => [r, i])) as Record<FileRole, number>;
 
 function toDesignDTOs(
   designs: { id: string; number: number; inkTone: string; originalName: string | null; files: { id: string; role: string; fileName: string; status: string }[] }[],

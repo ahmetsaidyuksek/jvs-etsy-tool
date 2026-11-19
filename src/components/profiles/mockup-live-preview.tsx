@@ -223,7 +223,7 @@ export function MockupLivePreview({
       {(error || fileError) && <p className="text-xs text-destructive">{error || fileError}</p>}
       <p className="text-xs text-muted-foreground">
         {custom ? `Seçilen tasarım: ${customName} (yalnızca tarayıcıda, yüklenmez). ` : ""}
-        Önizleme nihai mockup ile aynı çiziciyi kullanır: perspektif, kumaş gölgesi ve kıvrım dahil, tüm kutular (Ön/Arka/Kol) gösterilir.
+        Önizleme nihai mockup ile aynı çiziciyi kullanır: perspektif, kumaş gölgesi ve kıvrım dahil, tüm kutular (yerleşimler) gösterilir.
       </p>
     </div>
   );

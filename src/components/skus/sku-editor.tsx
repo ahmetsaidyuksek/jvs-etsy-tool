@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import type { InkTone } from "@/lib/profiles/types";
+import { EXTRA_ROLES } from "@/lib/design-roles";
 import { FILE_ROLE_LABELS, type FileRole, type SkuCardDTO, type SkuDesignDTO } from "@/lib/sections/types";
 import { uploadDesignFile } from "@/lib/uploads/replace-client";
 
@@ -208,7 +209,7 @@ function DesignRow({
           ))}
         </ul>
         <div className="flex flex-wrap gap-2">
-          {(["back", "sleeve"] as const)
+          {EXTRA_ROLES
             .filter((r) => !design.files.some((f) => f.role === r))
             .map((r) => (
               <FilePick

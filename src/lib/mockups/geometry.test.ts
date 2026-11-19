@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  DEFAULT_MINI_SCALE,
   DEFAULT_SHADING,
+  MAX_PRINT_AREAS,
+  PRINT_ROLES,
   DEFAULT_WARP,
   applyHomography,
   areaRotation,
   areaShading,
   areaWarp,
+  areaMiniScale,
   clampRect,
+  defaultBoxForRole,
+  localPlacement,
+  migrateAlign,
   computeHomography,
   invertHomography,
   isConvexQuad,
@@ -95,26 +102,26 @@ test("resizeRect: sabit koseyi gecemez, en kucuk boyut korunur, 0..1 disina cikm
 
 test("placeDesign contain: dar-uzun tasarim kutunun yuksekligine oturur, ortalanir", () => {
   // Gorsel 1000x2000; kutu 0.4x0.2 -> 400x400 px; tasarim 100x200
-  const r = placeDesign({ x: 0.3, y: 0.1, w: 0.4, h: 0.2 }, 1000, 2000, 100, 200, "center");
+  const r = placeDesign({ x: 0.3, y: 0.1, w: 0.4, h: 0.2 }, 1000, 2000, 100, 200, {});
   near(r.h, 400);
   near(r.w, 200);
   near(r.x, 400);
   near(r.y, 200);
 });
 
-test("placeDesign top-center: tasarim kutunun ustune yaslanir", () => {
+test("placeDesign alignV top: tasarim kutunun ustune yaslanir", () => {
   // kutu 400x400 px, tasarim 200x100 (yatay) -> 400x200
-  const top = placeDesign({ x: 0.3, y: 0.1, w: 0.4, h: 0.2 }, 1000, 2000, 200, 100, "top-center");
+  const top = placeDesign({ x: 0.3, y: 0.1, w: 0.4, h: 0.2 }, 1000, 2000, 200, 100, { alignV: "top" });
   near(top.w, 400);
   near(top.h, 200);
   near(top.x, 300);
   near(top.y, 200);
-  const mid = placeDesign({ x: 0.3, y: 0.1, w: 0.4, h: 0.2 }, 1000, 2000, 200, 100, "center");
+  const mid = placeDesign({ x: 0.3, y: 0.1, w: 0.4, h: 0.2 }, 1000, 2000, 200, 100, {});
   near(mid.y, 300);
 });
 
 test("placeDesign: sifir boyut guvenli", () => {
-  const r = placeDesign({ x: 0, y: 0, w: 0.5, h: 0.5 }, 100, 100, 0, 10, "center");
+  const r = placeDesign({ x: 0, y: 0, w: 0.5, h: 0.5 }, 100, 100, 0, 10, {});
   assert.equal(r.w, 0);
 });
 
@@ -127,8 +134,8 @@ test("parsePrintAreas: bozuk girdileri atar, varsayilan hizalama", () => {
   ]);
   const out = parsePrintAreas(json);
   assert.equal(out.length, 2);
-  assert.equal(out[0].align, "center");
-  assert.equal(out[1].align, "top-center");
+  assert.deepEqual([out[0].alignH, out[0].alignV], ["center", "middle"]);
+  assert.deepEqual([out[1].alignH, out[1].alignV], ["center", "top"]);
   assert.ok(out[1].id.length > 0);
   assert.deepEqual(parsePrintAreas("not json"), []);
   assert.deepEqual(parsePrintAreas(null), []);
@@ -146,7 +153,8 @@ const box = (over: Partial<PrintArea> = {}): PrintArea => ({
   y: 0.1,
   w: 0.4,
   h: 0.2,
-  align: "top-center",
+  alignH: "center",
+  alignV: "top",
   ...over,
 });
 const SQ: Point[] = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
@@ -194,9 +202,9 @@ test("computeHomography/invertHomography: tekil -> null", () => {
 });
 
 test("placeDesignCorners: donme 0 iken placeDesign ile ayni (iki hizalama)", () => {
-  for (const align of ["top-center", "center"] as const) {
-    const a = box({ align });
-    const r = placeDesign(a, 1000, 2000, 200, 100, align);
+  for (const alignV of ["top", "middle", "bottom"] as const) {
+    const a = box({ alignV, alignH: "left" });
+    const r = placeDesign(a, 1000, 2000, 200, 100, { alignH: "left", alignV });
     const c = placeDesignCorners(a, 1000, 2000, 200, 100)!;
     nearP(c[0], { x: r.x, y: r.y });
     nearP(c[1], { x: r.x + r.w, y: r.y });
@@ -295,14 +303,14 @@ test("rotationFromPointer / snapAngle / resetToRect", () => {
 });
 
 test("sanitizePrintAreas: eski JSON ayni cikar", () => {
-  const old = [{ id: "a", role: "front", x: 0.3, y: 0.2, w: 0.4, h: 0.4, align: "center" }];
-  assert.deepEqual(sanitizePrintAreas(old), old);
-  assert.deepEqual(Object.keys(sanitizePrintAreas(old)[0]).sort(), ["align", "h", "id", "role", "w", "x", "y"]);
+  const cur = [{ id: "a", role: "front", x: 0.3, y: 0.2, w: 0.4, h: 0.4, alignH: "right", alignV: "bottom" }];
+  assert.deepEqual(sanitizePrintAreas(cur), cur);
+  assert.deepEqual(Object.keys(sanitizePrintAreas(cur)[0]).sort(), ["alignH", "alignV", "h", "id", "role", "w", "x", "y"]);
 });
 
 test("sanitizePrintAreas: yeni alanlar korunur / kirpilir / atilir", () => {
   const out = sanitizePrintAreas([
-    { id: "a", role: "front", x: 0.3, y: 0.2, w: 0.4, h: 0.4, align: "center", rotation: 190, shading: 2, warp: -1 },
+    { id: "a", role: "front", x: 0.3, y: 0.2, w: 0.4, h: 0.4, rotation: 190, shading: 2, warp: -1 },
     { id: "b", role: "back", x: 0.3, y: 0.2, w: 0.4, h: 0.4, rotation: "x", shading: NaN, warp: null },
   ]);
   assert.equal(out[0].rotation, -170);
@@ -314,7 +322,7 @@ test("sanitizePrintAreas: yeni alanlar korunur / kirpilir / atilir", () => {
 test("sanitizePrintAreas: gecerli quad kirpilir, rect = sinir kutusu; kotu quad atilir", () => {
   const good = sanitizePrintAreas([
     {
-      id: "a", role: "front", x: 0, y: 0, w: 1, h: 1, align: "center",
+      id: "a", role: "front", x: 0, y: 0, w: 1, h: 1,
       quad: [{ x: 0.2, y: 0.2 }, { x: 5, y: 0.25 }, { x: 0.9, y: 0.7 }, { x: 0.25, y: 0.6 }],
     },
   ])[0];
@@ -328,7 +336,7 @@ test("sanitizePrintAreas: gecerli quad kirpilir, rect = sinir kutusu; kotu quad 
     null,
   ];
   for (const quad of bad) {
-    const r = sanitizePrintAreas([{ id: "a", role: "front", x: 0.3, y: 0.2, w: 0.4, h: 0.4, align: "center", quad }])[0];
+    const r = sanitizePrintAreas([{ id: "a", role: "front", x: 0.3, y: 0.2, w: 0.4, h: 0.4, quad }])[0];
     assert.ok(!("quad" in r));
     assert.equal(r.x, 0.3);
   }
@@ -356,4 +364,116 @@ test("resizeRotatedRect: karsi kose dunya uzayinda sabit kalir", () => {
 test("resizeRotatedRect: en kucuk boyut korunur", () => {
   const rect = resizeRotatedRect({ x: 0.3, y: 0.3, w: 0.2, h: 0.2, rotation: 45 }, "se", { x: 0, y: 0 }, 500, 500);
   assert.ok(rect.w >= 0.03 - 1e-9 && rect.h >= 0.03 - 1e-9);
+});
+
+// --- Yerlesimler, boyut (full/mini), 6 yonlu hiza ---------------------------------------------
+
+test("7 yerlesim: kimlikler ve MAX_PRINT_AREAS", () => {
+  assert.deepEqual([...PRINT_ROLES], ["front", "back", "sleeve_right_inner", "sleeve_left_inner", "sleeve", "sleeve_left_outer", "collar"]);
+  assert.equal(MAX_PRINT_AREAS, 7);
+  for (const r of PRINT_ROLES) {
+    const b = defaultBoxForRole(r);
+    assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= 1 && b.y + b.h <= 1, r);
+  }
+});
+
+test("eski align degerleri tasinir: top-center -> center/top, center -> center/middle, bos -> center/top", () => {
+  assert.deepEqual(migrateAlign({ align: "top-center" }), { alignH: "center", alignV: "top" });
+  assert.deepEqual(migrateAlign({ align: "center" }), { alignH: "center", alignV: "middle" });
+  assert.deepEqual(migrateAlign({}), { alignH: "center", alignV: "top" });
+  assert.deepEqual(migrateAlign({ alignH: "left", alignV: "bottom", align: "center" }), { alignH: "left", alignV: "bottom" });
+  assert.deepEqual(migrateAlign({ alignH: "left" }), { alignH: "left", alignV: "middle" });
+  assert.deepEqual(migrateAlign({ alignH: "nope", alignV: "nope", align: "center" }), { alignH: "center", alignV: "middle" });
+  const out = sanitizePrintAreas([
+    { id: "a", role: "front", x: 0.3, y: 0.2, w: 0.4, h: 0.4, align: "center" },
+    { id: "b", role: "back", x: 0.3, y: 0.2, w: 0.4, h: 0.4, align: "top-center" },
+  ]);
+  assert.deepEqual([out[0].alignH, out[0].alignV, "align" in out[0]], ["center", "middle", false]);
+  assert.deepEqual([out[1].alignH, out[1].alignV], ["center", "top"]);
+});
+
+test("size/miniScale: ayrisir, mini disinda yazilmaz, aralik kirpilir", () => {
+  const base = { id: "a", role: "front", x: 0.3, y: 0.2, w: 0.4, h: 0.4, alignH: "center", alignV: "top" };
+  const [full] = sanitizePrintAreas([{ ...base, size: "full", miniScale: 0.5 }]);
+  assert.ok(!("size" in full) && !("miniScale" in full));
+  const [mini] = sanitizePrintAreas([{ ...base, size: "mini" }]);
+  assert.equal(mini.size, "mini");
+  assert.ok(!("miniScale" in mini));
+  assert.equal(sanitizePrintAreas([{ ...base, size: "mini", miniScale: 5 }])[0].miniScale, 0.8);
+  assert.equal(sanitizePrintAreas([{ ...base, size: "mini", miniScale: 0.01 }])[0].miniScale, 0.15);
+  assert.equal(areaMiniScale({}), DEFAULT_MINI_SCALE);
+  assert.equal(DEFAULT_MINI_SCALE, 0.35);
+  assert.ok(!("size" in sanitizePrintAreas([{ ...base, size: "huge" }])[0]));
+});
+
+test("sanitize: 7 kutuya kadar kabul, fazlasi atilir", () => {
+  const items = PRINT_ROLES.map((role, i) => ({ id: `b${i}`, role, x: 0.1, y: 0.1, w: 0.2, h: 0.2 }));
+  assert.equal(sanitizePrintAreas([...items, { id: "x", role: "front", x: 0, y: 0, w: 0.2, h: 0.2 }]).length, 7);
+});
+
+test("placeDesign: 6 hiza (kutu 400x400 px, yatay tasarim 200x100 -> 400x200)", () => {
+  const b = { x: 0.3, y: 0.1, w: 0.4, h: 0.2 }; // gorsel 1000x2000
+  const at = (alignH: "left" | "center" | "right", alignV: "top" | "middle" | "bottom", d = [200, 100]) =>
+    placeDesign(b, 1000, 2000, d[0], d[1], { alignH, alignV });
+  near(at("center", "top").y, 200);
+  near(at("center", "middle").y, 300);
+  near(at("center", "bottom").y, 400);
+  // dikey tasarim 100x200 -> 200x400: yatay hizalar
+  near(at("left", "middle", [100, 200]).x, 300);
+  near(at("center", "middle", [100, 200]).x, 400);
+  near(at("right", "middle", [100, 200]).x, 500);
+});
+
+test("mini: tasarim kutunun yuzde 35 ine sigar; hiza kutuya gore", () => {
+  const b = { x: 0.3, y: 0.1, w: 0.4, h: 0.2 }; // 400x400 px
+  const r = placeDesign(b, 1000, 2000, 100, 100, { size: "mini", alignH: "center", alignV: "middle" });
+  near(r.w, 140);
+  near(r.h, 140);
+  near(r.x, 300 + 130);
+  near(r.y, 200 + 130);
+  const tl = placeDesign(b, 1000, 2000, 100, 100, { size: "mini", alignH: "left", alignV: "top" });
+  near(tl.x, 300);
+  near(tl.y, 200);
+  const br = placeDesign(b, 1000, 2000, 100, 100, { size: "mini", alignH: "right", alignV: "bottom", miniScale: 0.5 });
+  near(br.w, 200);
+  near(br.x + br.w, 700);
+  near(br.y + br.h, 600);
+  // oran kutudan farkliysa alt kutuya contain
+  const wide = localPlacement(400, 400, 200, 100, { size: "mini" });
+  near(wide.uw, 0.35);
+  near(wide.uh, 0.175);
+});
+
+test("placeDesignCorners: mini + hiza, donmesiz == placeDesign", () => {
+  const a = box({ size: "mini", alignH: "right", alignV: "bottom" });
+  const r = placeDesign(a, 1000, 2000, 200, 100, { size: "mini", alignH: "right", alignV: "bottom" });
+  const c = placeDesignCorners(a, 1000, 2000, 200, 100)!;
+  nearP(c[0], { x: r.x, y: r.y });
+  nearP(c[2], { x: r.x + r.w, y: r.y + r.h });
+});
+
+test("placeDesignCorners: hiza kutunun yerel cercevesinde, donmeyle birlikte doner", () => {
+  // 1000x1000 gorsel; kutu 200x200 px merkez (500,500); mini %50 sag-ust (yerel), 90 derece saat yonu.
+  const a = box({ x: 0.4, y: 0.4, w: 0.2, h: 0.2, rotation: 90, size: "mini", miniScale: 0.5, alignH: "right", alignV: "top" });
+  const c = placeDesignCorners(a, 1000, 1000, 100, 100)!;
+  // Donmesiz: 100x100 mini, x 500..600, y 400..500. 90 derece (merkez 500,500): (x,y)->(500-(y-500), 500+(x-500))
+  nearP(c[0], { x: 600, y: 500 }); // TL (500,400)
+  nearP(c[1], { x: 600, y: 600 }); // TR (600,400)
+  nearP(c[2], { x: 500, y: 600 }); // BR (600,500)
+  nearP(c[3], { x: 500, y: 500 }); // BL (500,500)
+});
+
+test("placeDesignCorners: quad modunda hiza birim kare icinde; homografiyle esler", () => {
+  // Quad = kutu ile ayni dikdortgen: sonuc donmesiz kutuyla ayni olmali.
+  const rect = { x: 0.2, y: 0.2, w: 0.4, h: 0.4 };
+  const quad: Quad = [{ x: 0.2, y: 0.2 }, { x: 0.6, y: 0.2 }, { x: 0.6, y: 0.6 }, { x: 0.2, y: 0.6 }];
+  for (const [alignH, alignV] of [["left", "bottom"], ["right", "top"], ["center", "middle"]] as const) {
+    const plain = placeDesignCorners(box({ ...rect, size: "mini", alignH, alignV }), 1000, 1000, 100, 200)!;
+    const viaQuad = placeDesignCorners(box({ ...rect, quad, size: "mini", alignH, alignV }), 1000, 1000, 100, 200)!;
+    for (let i = 0; i < 4; i++) nearP(viaQuad[i], plain[i]);
+  }
+  // Perspektif quad: sol-ust hiza -> tasarimin sol-ust kosesi quad'in sol-ust kosesine oturur.
+  const persp: Quad = [{ x: 0.2, y: 0.2 }, { x: 0.7, y: 0.25 }, { x: 0.65, y: 0.6 }, { x: 0.25, y: 0.55 }];
+  const c = placeDesignCorners(box({ quad: persp, size: "mini", alignH: "left", alignV: "top" }), 1000, 1000, 100, 100)!;
+  nearP(c[0], { x: 200, y: 200 });
 });
