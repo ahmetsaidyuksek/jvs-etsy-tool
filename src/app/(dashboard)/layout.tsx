@@ -12,7 +12,7 @@ export default function DashboardLayout({
 }>) {
   return (
     <TooltipProvider>
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen">
         <AppSidebar />
 
         <div className="flex min-h-screen flex-col md:pl-64">
