@@ -56,8 +56,10 @@ import { MAX_COLORS, MAX_SIZES, profileInputSchema, type ProfileDTO, type Profil
 import { cn } from "@/lib/utils";
 import { AttributesEditor, type AttributeLoadState } from "./attributes-editor";
 import {
+  CollapsiblePanel,
   FieldError,
   MoveButtons,
+  usePanelState,
   NONE,
   OptionSelect,
   Section,
@@ -75,6 +77,7 @@ import {
   buildCellsInput,
   buildColorsInput,
   buildSizeGroupsInput,
+  cellId,
   cellsFromDTO,
   effectivePricesCents,
   groupsFromDTO,
@@ -380,6 +383,22 @@ export function ProfileForm({
   const namedSizes = values.sizes.filter((s) => s.value.trim()).length;
   const namedColors = values.colors.filter((c) => c.value.trim()).length;
   const overLimit = isOverProductLimit(namedSizes, namedColors);
+
+  // Varyasyonlar kartı: açılır paneller + özetler
+  const panels = usePanelState("profile-variation-panels", ["sizes", "colors", "pricing"] as const, ["sizes", "colors", "pricing"]);
+  const sizeGroupCount = new Set(
+    values.sizes.filter((s) => s.value.includes(" / ")).map((s) => s.value.split(" / ")[0].trim()),
+  ).size;
+  const comboTotal = namedSizes * namedColors;
+  const comboOff = values.sizes.reduce(
+    (n, s) =>
+      n + (s.value.trim() ? values.colors.filter((c) => c.value.trim() && values.cells[cellId(s.key, c.key)]?.off).length : 0),
+    0,
+  );
+  const errorIn = (prefixes: string[]) => Object.keys(errors).some((k) => prefixes.some((p) => k === p || k.startsWith(`${p}.`)));
+  const sizesHaveError = errorIn(["sizes", "sizeName"]) || (quickError !== null && values.sizes.length === 0);
+  const colorsHaveError = errorIn(["colors", "colorName"]);
+  const pricingHasError = errorIn(["price", "baseCost", "buyerShipping", "cells"]);
 
   const taxonomyPath =
     values.taxonomyId == null
@@ -743,10 +762,32 @@ export function ProfileForm({
       </Section>
 
       <Section
-        id="bedenler"
-        title="Bedenler"
-        description="İlanda beden varyasyonu olarak görünür (Etsy en fazla 2 varyasyon özelliğine izin verir: Beden ve Renk). Beden fiyatı ve maliyeti aşağıdaki 'Fiyat ve Maliyet' bölümünden ayarlanır. Modelleri 'Short Sleeve / S' biçiminde yazarsanız 'Short Sleeve' model grubu olur."
+        id="varyasyonlar"
+        title="Varyasyonlar ve kombinasyonlar"
+        description="Bedenler, renkler ve her beden × renk kombinasyonunun fiyatı / açık-kapalı durumu tek yerde. Her bölümü başlığına tıklayarak açıp kapatabilirsiniz."
+        actions={
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={() => panels.setAll(true)}>
+              Hepsini aç
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => panels.setAll(false)}>
+              Hepsini kapat
+            </Button>
+          </>
+        }
       >
+        <CollapsiblePanel
+          id="bedenler"
+          title="Bedenler"
+          open={panels.open.sizes || sizesHaveError}
+          onToggle={() => panels.toggle("sizes")}
+          hasError={sizesHaveError}
+          summary={`${namedSizes} beden${sizeGroupCount > 0 ? ` · ${sizeGroupCount} grup` : ""}`}
+        >
+        <p className="text-sm text-muted-foreground">
+          İlanda beden varyasyonu olarak görünür (Etsy en fazla 2 varyasyon özelliğine izin verir: Beden ve Renk). Modelleri
+          &apos;Short Sleeve / S&apos; biçiminde yazarsanız &apos;Short Sleeve&apos; model grubu olur.
+        </p>
         <div className="space-y-1.5 md:max-w-xs">
           <div className="flex items-center justify-between">
             <Label htmlFor="sizeName">Varyasyon adı</Label>
@@ -815,9 +856,17 @@ export function ProfileForm({
           {values.sizes.length}/{MAX_SIZES} beden
         </p>
         <FieldError message={quickError ?? errors.sizes} />
-      </Section>
+        </CollapsiblePanel>
 
-      <Section id="renkler" title="Renkler" description="İlanda renk varyasyonu olarak görünür.">
+        <CollapsiblePanel
+          id="renkler"
+          title="Renkler"
+          open={panels.open.colors || colorsHaveError}
+          onToggle={() => panels.toggle("colors")}
+          hasError={colorsHaveError}
+          summary={`${lightCount} açık · ${darkCount} koyu · ${namedColors} renk`}
+        >
+        <p className="text-sm text-muted-foreground">İlanda renk varyasyonu olarak görünür.</p>
         <div className="space-y-1.5 md:max-w-xs">
           <div className="flex items-center justify-between">
             <Label htmlFor="colorName">Varyasyon adı</Label>
@@ -934,15 +983,21 @@ export function ProfileForm({
         <p className="text-xs text-muted-foreground tabular-nums">
           {lightCount} açık / {darkCount} koyu · toplam {values.colors.length}/{MAX_COLORS} renk
         </p>
-        <ProductCounter sizeCount={namedSizes} colorCount={namedColors} />
         <FieldError message={quickError ?? errors.colors} />
-      </Section>
+        </CollapsiblePanel>
 
-      <Section
-        id="fiyat"
-        title="Fiyat ve Maliyet"
-        description="Fiyatın neye göre değişeceğini seçin; maliyet aynı kipi izler. Kombinasyonları açıp kapatabilirsiniz. Etsy ücretleri düşüldükten sonra net kâr ve marj gösterilir."
-      >
+        <CollapsiblePanel
+          id="fiyat"
+          title="Fiyat, maliyet ve kombinasyonlar"
+          open={panels.open.pricing || pricingHasError}
+          onToggle={() => panels.toggle("pricing")}
+          hasError={pricingHasError}
+          summary={comboTotal > 0 ? `${comboTotal - comboOff}/${comboTotal} kombinasyon açık` : "kombinasyon yok"}
+        >
+        <p className="text-sm text-muted-foreground">
+          Fiyatın neye göre değişeceğini seçin; maliyet aynı kipi izler. Tablodaki anahtarlarla her kombinasyonu açıp
+          kapatabilirsiniz. Etsy ücretleri düşüldükten sonra net kâr ve marj gösterilir.
+        </p>
         <PriceVarySection
           mode={values.priceVaryOn}
           onMode={(m) => set("priceVaryOn", m)}
@@ -965,6 +1020,9 @@ export function ProfileForm({
           onGroups={patchGroups}
           onCells={patchCells}
         />
+        </CollapsiblePanel>
+
+        <ProductCounter sizeCount={namedSizes} colorCount={namedColors} />
       </Section>
 
       <Section
