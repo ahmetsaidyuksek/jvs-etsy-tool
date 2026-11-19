@@ -635,7 +635,7 @@
 }
 
 /* Kart icindeki istatistik kutulari ve kenarli bloklar */
-.cyberpunk [data-slot="card-content"] .border:not([data-slot]):not(.border-dashed) {
+.cyberpunk [data-slot="card-content"] .border:not([data-slot]):not(.border-dashed):not(button) {
   background: oklch(0.12 0.035 290 / 70%);
   border-color: oklch(0.86 0.16 200 / 22%) !important;
   box-shadow: inset 0 1px 0 oklch(0.86 0.16 200 / 25%);

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Info, Plus, RefreshCw, Save, Search, Trash2 } from "lucide-react";
+import { Info, RefreshCw, Save, Search } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -33,59 +33,34 @@ import {
   WHO_MADE,
   type DimensionUnit,
   type ListingAttribute,
-  type PriceVaryOn,
   type WeightUnit,
   type WhenMade,
   type WhoMade,
 } from "@/lib/listing-types";
 import { DEFAULT_TEXT_CHAR_LIMIT } from "@/lib/personalization";
-import {
-  MATERIAL_MAX,
-  QUANTITY_MAX,
-  QUANTITY_MIN,
-  VARIATION_VALUE_MAX,
-  validateMaterial,
-  validateStyle,
-  validateTag,
-  validateVariationValue,
-} from "@/lib/etsy/limits";
+import { MATERIAL_MAX, QUANTITY_MAX, QUANTITY_MIN, validateMaterial, validateStyle, validateTag } from "@/lib/etsy/limits";
 import type { EtsyFeeConfig } from "@/lib/profiles/fees";
-import { isOverProductLimit } from "@/lib/profiles/matrix";
 import { computeReadiness, type ReadinessDefaults } from "@/lib/profiles/readiness";
-import { MAX_COLORS, MAX_SIZES, profileInputSchema, type ProfileDTO, type ProfileInput, type Shade } from "@/lib/profiles/types";
+import { profileInputSchema, type ProfileDTO, type ProfileInput } from "@/lib/profiles/types";
+import { resolvePriceMode } from "@/lib/variations/combos";
+import { modelProductCap } from "@/lib/variations/limits";
 import { cn } from "@/lib/utils";
 import { AttributesEditor, type AttributeLoadState } from "./attributes-editor";
+import { FieldError, NONE, OptionSelect, Section, SimpleSelect, centsOf, dollars, nextKey, num, splitList } from "./form-parts";
+import { VariationsCard } from "./variations-card";
 import {
-  CollapsiblePanel,
-  FieldError,
-  MoveButtons,
-  usePanelState,
-  NONE,
-  OptionSelect,
-  Section,
-  SimpleSelect,
-  centsOf,
-  dollars,
-  moveItem,
-  nextKey,
-  num,
-  splitList,
-} from "./form-parts";
-import { ProductCounter } from "./product-counter";
-import { PriceVarySection } from "./price-vary-section";
-import {
-  buildCellsInput,
-  buildColorsInput,
-  buildSizeGroupsInput,
-  cellId,
-  cellsFromDTO,
-  effectivePricesCents,
-  groupsFromDTO,
+  baseOf,
+  colorValuesOf,
+  comboStats,
+  effectivePrices,
+  formFromModel,
+  formToInput,
+  formToModel,
+  initialForm,
+  templateAxisNames,
   templatePreviewData,
-  initialPriceMode,
-  type CellMap,
-  type GroupPriceMap,
-} from "./pricing-state";
+  type VarForm,
+} from "./variation-state";
 import { PersonalizationEditor, type PersonalizationState } from "./personalization-editor";
 import { MediaSection } from "./media-section";
 import { ReadinessCard } from "./readiness-card";
@@ -104,9 +79,6 @@ export type ProfileFormOptions = {
   error: string | null;
 };
 
-type SizeRow = { key: string; value: string; price: string; cost: string };
-type ColorRow = { key: string; value: string; shade: Shade; price: string; cost: string };
-
 type Values = {
   name: string;
   isActive: boolean;
@@ -114,13 +86,8 @@ type Values = {
   price: string;
   quantity: string;
   notes: string;
-  sizeName: string;
-  sizes: SizeRow[];
-  colorName: string;
-  colors: ColorRow[];
-  cells: CellMap;
-  priceVaryOn: PriceVaryOn;
-  groups: GroupPriceMap;
+  /** Genel varyasyonlar (1-3), fiyat kipi ve kombinasyon ayarlari */
+  form: VarForm;
   taxonomyId: number | null;
   shippingProfileId: string;
   returnPolicyId: string;
@@ -152,20 +119,7 @@ function numStr(n: number | null): string {
 }
 
 function initialValues(p: ProfileDTO | null): Values {
-  const sizes: SizeRow[] = (p?.sizes ?? []).map((s) => ({
-    key: nextKey(),
-    value: s.value,
-    price: dollars(s.priceCents),
-    cost: dollars(s.costCents),
-  }));
-  const colors: ColorRow[] = (p?.colors ?? []).map((c) => ({
-    key: nextKey(),
-    value: c.value,
-    shade: c.shade,
-    price: dollars(c.priceCents ?? null),
-    cost: dollars(c.costCents ?? null),
-  }));
-  const cells: CellMap = cellsFromDTO(p?.cellOverrides, sizes, colors);
+  const form: VarForm = p ? formFromModel(p.variationModel, resolvePriceMode(p.variationModel, baseOf(dollars(p.price), dollars(p.baseCostCents)))) : initialForm();
   const pers = p?.personalization;
   return {
     name: p?.name ?? "",
@@ -174,13 +128,7 @@ function initialValues(p: ProfileDTO | null): Values {
     price: p ? dollars(p.price) : "",
     quantity: String(p?.quantity ?? 999),
     notes: p?.notes ?? "",
-    sizeName: p?.sizeName ?? "Size",
-    sizes,
-    colorName: p?.colorName ?? "Color",
-    colors,
-    cells,
-    priceVaryOn: initialPriceMode(p),
-    groups: groupsFromDTO(p?.sizeGroupPrices),
+    form,
     taxonomyId: p?.taxonomyId ?? null,
     shippingProfileId: p?.shippingProfileId ?? "",
     returnPolicyId: p?.returnPolicyId ?? "",
@@ -223,13 +171,8 @@ function toInput(v: Values): ProfileInput {
     description: v.description,
     price: num(v.price) as number,
     quantity: qty ?? 999,
-    sizeName: v.sizeName,
-    sizes: v.sizes.map((s) => ({ value: s.value, price: num(s.price), cost: num(s.cost) })),
-    colorName: v.colorName,
-    colors: buildColorsInput(v.colors),
-    cells: buildCellsInput(v.sizes, v.colors, v.cells),
-    priceVaryOn: v.priceVaryOn,
-    sizeGroups: buildSizeGroupsInput(v.sizes, v.groups),
+    // Genel varyasyonlar (eski beden/renk alanlari gonderilmez; sunucu bunlari genel modelden turetir)
+    variations: formToInput(v.form),
     taxonomyId: v.taxonomyId,
     shippingProfileId: v.shippingProfileId.trim() || null,
     returnPolicyId: v.returnPolicyId.trim() || null,
@@ -302,13 +245,9 @@ export function ProfileForm({
   const [values, setValues] = useState<Values>(() => initialValues(profile));
   // Kayitli profil acilirken kurallara uymayan veri hemen kirmizi gorunur; yeni profilde ilk kayit denemesine kadar sessiz.
   const [showErrors, setShowErrors] = useState(profile != null);
-  const [quickError, setQuickError] = useState<string | null>(null);
   const [summary, setSummary] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const [taxOpen, setTaxOpen] = useState(false);
-  const [sizeQuick, setSizeQuick] = useState("");
-  const [lightQuick, setLightQuick] = useState("");
-  const [darkQuick, setDarkQuick] = useState("");
   const [attrState, setAttrState] = useState<AttributeLoadState>({ status: "idle" });
   const [media, setMedia] = useState<ProfileMediaState>(initialMedia ?? EMPTY_MEDIA_STATE);
   // Senkron/yenileme sonrasi sunucudan yeni medya gelirse state'i tazele (medya degisiklikleri aninda kaydedilir)
@@ -344,24 +283,8 @@ export function ProfileForm({
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
-  const patchSizePrice = useCallback(
-    (key: string, patch: { price?: string; cost?: string }) =>
-      setValues((prev) => ({ ...prev, sizes: prev.sizes.map((s) => (s.key === key ? { ...s, ...patch } : s)) })),
-    [],
-  );
-  const patchColorPrice = useCallback(
-    (key: string, patch: { price?: string; cost?: string }) =>
-      setValues((prev) => ({ ...prev, colors: prev.colors.map((c) => (c.key === key ? { ...c, ...patch } : c)) })),
-    [],
-  );
-  const patchGroups = useCallback(
-    (fn: (prev: GroupPriceMap) => GroupPriceMap) => setValues((prev) => ({ ...prev, groups: fn(prev.groups) })),
-    [],
-  );
-  const patchCells = useCallback(
-    (fn: (prev: CellMap) => CellMap) => setValues((prev) => ({ ...prev, cells: fn(prev.cells) })),
-    [],
-  );
+  /** Varyasyon formunu isleviysel gunceller (kombinasyon/fiyat ayarlari ayni anda tutarli kalir). */
+  const setVarForm = (fn: (f: VarForm) => VarForm) => setValues((prev) => ({ ...prev, form: fn(prev.form) }));
 
   const errors = useMemo<Record<string, string>>(() => {
     if (!showErrors) return {};
@@ -378,27 +301,8 @@ export function ProfileForm({
   }, [values, showErrors]);
 
   const connected = options.error === null;
-  const lightCount = values.colors.filter((c) => c.shade === "light").length;
-  const darkCount = values.colors.length - lightCount;
-  const namedSizes = values.sizes.filter((s) => s.value.trim()).length;
-  const namedColors = values.colors.filter((c) => c.value.trim()).length;
-  const overLimit = isOverProductLimit(namedSizes, namedColors);
-
-  // Varyasyonlar kartı: açılır paneller + özetler
-  const panels = usePanelState("profile-variation-panels", ["sizes", "colors", "pricing"] as const, ["sizes", "colors", "pricing"]);
-  const sizeGroupCount = new Set(
-    values.sizes.filter((s) => s.value.includes(" / ")).map((s) => s.value.split(" / ")[0].trim()),
-  ).size;
-  const comboTotal = namedSizes * namedColors;
-  const comboOff = values.sizes.reduce(
-    (n, s) =>
-      n + (s.value.trim() ? values.colors.filter((c) => c.value.trim() && values.cells[cellId(s.key, c.key)]?.off).length : 0),
-    0,
-  );
-  const errorIn = (prefixes: string[]) => Object.keys(errors).some((k) => prefixes.some((p) => k === p || k.startsWith(`${p}.`)));
-  const sizesHaveError = errorIn(["sizes", "sizeName"]) || (quickError !== null && values.sizes.length === 0);
-  const colorsHaveError = errorIn(["colors", "colorName"]);
-  const pricingHasError = errorIn(["price", "baseCost", "buyerShipping", "cells"]);
+  const stats = useMemo(() => comboStats(values.form), [values.form]);
+  const overLimit = stats.limitError !== null;
 
   const taxonomyPath =
     values.taxonomyId == null
@@ -418,69 +322,6 @@ export function ProfileForm({
     setAttrState(res.ok ? { status: "ok", properties: res.properties } : { status: "error", message: res.error });
   }
 
-  // --- Bedenler
-  function addSizes() {
-    const existing = new Set(values.sizes.map((s) => s.value.trim().toLowerCase()));
-    const added: SizeRow[] = [];
-    let problem: string | null = null;
-    for (const v of splitList(sizeQuick)) {
-      if (existing.has(v.toLowerCase())) continue;
-      const bad = validateVariationValue(v, "Beden adı");
-      if (bad) {
-        problem ??= bad;
-        continue;
-      }
-      existing.add(v.toLowerCase());
-      added.push({ key: nextKey(), value: v, price: "", cost: "" });
-    }
-    setQuickError(problem);
-    if (added.length === 0) return;
-    set("sizes", [...values.sizes, ...added]);
-    setSizeQuick(problem ? sizeQuick : "");
-  }
-  function updateSize(key: string, patch: Partial<SizeRow>) {
-    set("sizes", values.sizes.map((s) => (s.key === key ? { ...s, ...patch } : s)));
-  }
-  function removeSize(key: string) {
-    setValues((prev) => ({
-      ...prev,
-      sizes: prev.sizes.filter((s) => s.key !== key),
-      cells: Object.fromEntries(Object.entries(prev.cells).filter(([id]) => !id.startsWith(`${key}|`))),
-    }));
-  }
-
-  // --- Renkler
-  function addColors(text: string, shade: Shade) {
-    const existing = new Set(values.colors.map((c) => c.value.trim().toLowerCase()));
-    const added: ColorRow[] = [];
-    let problem: string | null = null;
-    for (const v of splitList(text)) {
-      if (existing.has(v.toLowerCase())) continue;
-      const bad = validateVariationValue(v, "Renk adı");
-      if (bad) {
-        problem ??= bad;
-        continue;
-      }
-      existing.add(v.toLowerCase());
-      added.push({ key: nextKey(), value: v, shade, price: "", cost: "" });
-    }
-    setQuickError(problem);
-    if (added.length === 0) return;
-    set("colors", [...values.colors, ...added]);
-    if (shade === "light") setLightQuick("");
-    else setDarkQuick("");
-  }
-  function updateColor(key: string, patch: Partial<ColorRow>) {
-    set("colors", values.colors.map((c) => (c.key === key ? { ...c, ...patch } : c)));
-  }
-  function removeColor(key: string) {
-    setValues((prev) => ({
-      ...prev,
-      colors: prev.colors.filter((c) => c.key !== key),
-      cells: Object.fromEntries(Object.entries(prev.cells).filter(([id]) => !id.endsWith(`|${key}`))),
-    }));
-  }
-
   function togglePartner(id: string, checked: boolean) {
     set(
       "productionPartnerIds",
@@ -490,13 +331,8 @@ export function ProfileForm({
 
   // --- Aciklama sablonu onizlemesi: ornek degerlerle (baslik/SKU/bolum/tasarim sayisi) ve profilin etkin kombinasyonlariyla
   const descriptionPreview = useMemo(() => {
-    const data = templatePreviewData(
-      { mode: values.priceVaryOn, basePrice: values.price, baseCost: values.baseCost, sizes: values.sizes, colors: values.colors, groups: values.groups, cells: values.cells },
-      values.sizeName,
-      values.colorName,
-      "Sample Title",
-    );
-    const ctx = buildTemplateContext(data, { skuCode: "ABC-0001", sectionName: "Halloween", designCount: 3 }, { sizePropertyName: values.sizeName, colorPropertyName: values.colorName });
+    const data = templatePreviewData(values.form, baseOf(values.price, values.baseCost), "Sample Title");
+    const ctx = buildTemplateContext(data, { skuCode: "ABC-0001", sectionName: "Halloween", designCount: 3 }, templateAxisNames(values.form));
     const r = resolveTemplate(values.description, ctx);
     const limit = values.description.trim() ? validateDescription(r.text) : null;
     return { text: r.text, errors: limit ? [limit] : [], warnings: r.unknown.map(unknownCodeWarning) };
@@ -505,17 +341,10 @@ export function ProfileForm({
   // --- Etsy'ye hazirlik (canli)
   const readiness = useMemo(() => {
     const baseP = centsOf(values.price);
-    const sizes = values.sizes.filter((s) => s.value.trim());
-    const colors = values.colors.filter((c) => c.value.trim());
-    const prices = effectivePricesCents({
-      mode: values.priceVaryOn,
-      basePrice: values.price,
-      baseCost: values.baseCost,
-      sizes: values.sizes,
-      colors: values.colors,
-      groups: values.groups,
-      cells: values.cells,
-    });
+    const model = formToModel(values.form);
+    const counts = model.variations.map((v) => v.values.length);
+    const prices = effectivePrices(model, baseOf(values.price, values.baseCost));
+    const colors = colorValuesOf(values.form);
     const missing =
       attrState.status === "ok"
         ? attrState.properties
@@ -531,15 +360,17 @@ export function ProfileForm({
         returnPolicyId: values.returnPolicyId,
         readinessStateId: values.readinessStateId,
         isDigital: values.isDigital,
-        sizeCount: sizes.length,
-        colorCount: colors.length,
+        sizeCount: counts[0] ?? 0,
+        colorCount: counts[1] ?? 0,
+        variationCounts: counts,
+        productCap: modelProductCap(model),
         cellPricesCents: prices,
         personalization: toInput(values).personalization ?? {},
         tagCount: values.tags.length,
         missingRequiredAttributes: missing,
         media: profile
           ? {
-              colors: colors.map((c) => c.value.trim()),
+              colors: colors.map((c) => c.value),
               mockups: media.mockups.filter((m) => m.status === "uploaded").map((m) => ({ colorValue: m.colorValue, printAreaCount: m.printAreas.length })),
               photoCount: media.photos.filter((p) => p.status === "uploaded").length,
               hasVideo: media.video?.status === "uploaded",
@@ -761,269 +592,21 @@ export function ProfileForm({
         </div>
       </Section>
 
-      <Section
-        id="varyasyonlar"
-        title="Varyasyonlar ve kombinasyonlar"
-        description="Bedenler, renkler ve her beden × renk kombinasyonunun fiyatı / açık-kapalı durumu tek yerde. Her bölümü başlığına tıklayarak açıp kapatabilirsiniz."
-        actions={
-          <>
-            <Button type="button" variant="outline" size="sm" onClick={() => panels.setAll(true)}>
-              Hepsini aç
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => panels.setAll(false)}>
-              Hepsini kapat
-            </Button>
-          </>
-        }
-      >
-        <CollapsiblePanel
-          id="bedenler"
-          title="Bedenler"
-          open={panels.open.sizes || sizesHaveError}
-          onToggle={() => panels.toggle("sizes")}
-          hasError={sizesHaveError}
-          summary={`${namedSizes} beden${sizeGroupCount > 0 ? ` · ${sizeGroupCount} grup` : ""}`}
-        >
-        <p className="text-sm text-muted-foreground">
-          İlanda beden varyasyonu olarak görünür (Etsy en fazla 2 varyasyon özelliğine izin verir: Beden ve Renk). Modelleri
-          &apos;Short Sleeve / S&apos; biçiminde yazarsanız &apos;Short Sleeve&apos; model grubu olur.
-        </p>
-        <div className="space-y-1.5 md:max-w-xs">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="sizeName">Varyasyon adı</Label>
-            <span className="text-xs tabular-nums text-muted-foreground">{values.sizeName.length}/{VARIATION_VALUE_MAX}</span>
-          </div>
-          <Input
-            id="sizeName"
-            value={values.sizeName}
-            maxLength={VARIATION_VALUE_MAX}
-            aria-invalid={errors.sizeName ? true : undefined}
-            onChange={(e) => set("sizeName", e.target.value)}
-          />
-          <FieldError message={errors.sizeName} />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="sizeQuick">Hızlı ekle</Label>
-          <div className="flex gap-2">
-            <Input
-              id="sizeQuick"
-              value={sizeQuick}
-              placeholder="S, M, L, XL, 2XL"
-              onChange={(e) => {
-                setSizeQuick(e.target.value);
-                setQuickError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addSizes();
-                }
-              }}
-            />
-            <Button type="button" variant="outline" onClick={addSizes} disabled={!sizeQuick.trim()}>
-              <Plus /> Ekle
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">Her değer en fazla {VARIATION_VALUE_MAX} karakter; parantez ( ) kullanılamaz.</p>
-        </div>
-
-        {values.sizes.length > 0 && (
-          <div className="space-y-2">
-            {values.sizes.map((s, i) => (
-              <div key={s.key} className="space-y-1">
-              <div className="grid grid-cols-[1fr_auto] items-center gap-2">
-                <Input
-                  aria-label="Beden değeri"
-                  value={s.value}
-                  maxLength={VARIATION_VALUE_MAX}
-                  aria-invalid={errors[`sizes.${i}.value`] ? true : undefined}
-                  onChange={(e) => updateSize(s.key, { value: e.target.value })}
-                />
-                <div className="flex justify-end">
-                  <MoveButtons index={i} count={values.sizes.length} onMove={(a, b) => set("sizes", moveItem(values.sizes, a, b))} />
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Bedeni kaldır" onClick={() => removeSize(s.key)}>
-                    <Trash2 />
-                  </Button>
-                </div>
-              </div>
-              <FieldError message={errors[`sizes.${i}.value`] ?? errors[`sizes.${i}.price`] ?? errors[`sizes.${i}.cost`]} />
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {values.sizes.length}/{MAX_SIZES} beden
-        </p>
-        <FieldError message={quickError ?? errors.sizes} />
-        </CollapsiblePanel>
-
-        <CollapsiblePanel
-          id="renkler"
-          title="Renkler"
-          open={panels.open.colors || colorsHaveError}
-          onToggle={() => panels.toggle("colors")}
-          hasError={colorsHaveError}
-          summary={`${lightCount} açık · ${darkCount} koyu · ${namedColors} renk`}
-        >
-        <p className="text-sm text-muted-foreground">İlanda renk varyasyonu olarak görünür.</p>
-        <div className="space-y-1.5 md:max-w-xs">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="colorName">Varyasyon adı</Label>
-            <span className="text-xs tabular-nums text-muted-foreground">{values.colorName.length}/{VARIATION_VALUE_MAX}</span>
-          </div>
-          <Input
-            id="colorName"
-            value={values.colorName}
-            maxLength={VARIATION_VALUE_MAX}
-            aria-invalid={errors.colorName ? true : undefined}
-            onChange={(e) => set("colorName", e.target.value)}
-          />
-          <FieldError message={errors.colorName} />
-        </div>
-
-        <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
-          <Info className="mt-0.5 size-4 shrink-0" />
-          <span>
-            Açık renkli mürekkeple basılan tasarımlar yalnızca <strong>koyu</strong> kıyafetlere, koyu mürekkepli
-            tasarımlar yalnızca <strong>açık</strong> kıyafetlere basılır. Tasarım &quot;her ikisi&quot; ise tüm renkler
-            kullanılır.
-          </span>
-        </p>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="lightQuick">Açık renkler</Label>
-            <div className="flex gap-2">
-              <Input
-                id="lightQuick"
-                value={lightQuick}
-                placeholder="White, Ivory, Butter"
-                onChange={(e) => {
-                  setLightQuick(e.target.value);
-                  setQuickError(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addColors(lightQuick, "light");
-                  }
-                }}
-              />
-              <Button type="button" variant="outline" onClick={() => addColors(lightQuick, "light")} disabled={!lightQuick.trim()}>
-                <Plus /> Ekle
-              </Button>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="darkQuick">Koyu renkler</Label>
-            <div className="flex gap-2">
-              <Input
-                id="darkQuick"
-                value={darkQuick}
-                placeholder="Black, Navy, Forest Green"
-                onChange={(e) => {
-                  setDarkQuick(e.target.value);
-                  setQuickError(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addColors(darkQuick, "dark");
-                  }
-                }}
-              />
-              <Button type="button" variant="outline" onClick={() => addColors(darkQuick, "dark")} disabled={!darkQuick.trim()}>
-                <Plus /> Ekle
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {values.colors.length > 0 && (
-          <div className="space-y-2">
-            {values.colors.map((c, i) => (
-              <div key={c.key} className="space-y-1">
-              <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
-                <Input
-                  aria-label="Renk adı"
-                  value={c.value}
-                  maxLength={VARIATION_VALUE_MAX}
-                  aria-invalid={errors[`colors.${i}.value`] ? true : undefined}
-                  onChange={(e) => updateColor(c.key, { value: e.target.value })}
-                />
-                <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label="Ton">
-                  {(["light", "dark"] as const).map((shade) => (
-                    <button
-                      key={shade}
-                      type="button"
-                      aria-pressed={c.shade === shade}
-                      onClick={() => updateColor(c.key, { shade })}
-                      className={cn(
-                        "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                        c.shade === shade ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
-                      )}
-                    >
-                      {shade === "light" ? "Açık" : "Koyu"}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex">
-                  <MoveButtons index={i} count={values.colors.length} onMove={(a, b) => set("colors", moveItem(values.colors, a, b))} />
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Rengi kaldır" onClick={() => removeColor(c.key)}>
-                    <Trash2 />
-                  </Button>
-                </div>
-              </div>
-              <FieldError message={errors[`colors.${i}.value`]} />
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {lightCount} açık / {darkCount} koyu · toplam {values.colors.length}/{MAX_COLORS} renk
-        </p>
-        <FieldError message={quickError ?? errors.colors} />
-        </CollapsiblePanel>
-
-        <CollapsiblePanel
-          id="fiyat"
-          title="Fiyat, maliyet ve kombinasyonlar"
-          open={panels.open.pricing || pricingHasError}
-          onToggle={() => panels.toggle("pricing")}
-          hasError={pricingHasError}
-          summary={comboTotal > 0 ? `${comboTotal - comboOff}/${comboTotal} kombinasyon açık` : "kombinasyon yok"}
-        >
-        <p className="text-sm text-muted-foreground">
-          Fiyatın neye göre değişeceğini seçin; maliyet aynı kipi izler. Tablodaki anahtarlarla her kombinasyonu açıp
-          kapatabilirsiniz. Etsy ücretleri düşüldükten sonra net kâr ve marj gösterilir.
-        </p>
-        <PriceVarySection
-          mode={values.priceVaryOn}
-          onMode={(m) => set("priceVaryOn", m)}
-          sizeName={values.sizeName}
-          colorName={values.colorName}
-          sizes={values.sizes}
-          colors={values.colors}
-          groups={values.groups}
-          cells={values.cells}
-          basePrice={values.price}
-          baseCost={values.baseCost}
-          buyerShipping={values.buyerShipping}
-          onBasePrice={(v) => set("price", v)}
-          onBaseCost={(v) => set("baseCost", v)}
-          onBuyerShipping={(v) => set("buyerShipping", v)}
-          feeConfig={feeConfig}
-          errors={{ price: errors.price, baseCost: errors.baseCost, buyerShipping: errors.buyerShipping, cells: errors.cells }}
-          onSizePatch={patchSizePrice}
-          onColorPatch={patchColorPrice}
-          onGroups={patchGroups}
-          onCells={patchCells}
-        />
-        </CollapsiblePanel>
-
-        <ProductCounter sizeCount={namedSizes} colorCount={namedColors} />
-      </Section>
+      <VariationsCard
+        form={values.form}
+        onForm={setVarForm}
+        errors={errors}
+        pricing={{
+          basePrice: values.price,
+          baseCost: values.baseCost,
+          buyerShipping: values.buyerShipping,
+          onBasePrice: (v) => set("price", v),
+          onBaseCost: (v) => set("baseCost", v),
+          onBuyerShipping: (v) => set("buyerShipping", v),
+          feeConfig,
+          errors: { price: errors.price, baseCost: errors.baseCost, buyerShipping: errors.buyerShipping },
+        }}
+      />
 
       <Section
         id="kisisellestirme"
@@ -1274,14 +857,14 @@ export function ProfileForm({
         profileId={profile?.id ?? null}
         state={media}
         onChange={setMedia}
-        colors={values.colors.filter((c) => c.value.trim()).map((c) => ({ value: c.value.trim(), shade: c.shade }))}
+        colors={colorValuesOf(values.form)}
         driveConnected={driveConnected}
       />
 
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
-        {overLimit && (
+        {stats.limitError && (
           <p className="mr-auto text-sm text-destructive" role="alert">
-            Beden × renk sayısı 400&apos;ü aşıyor; kaydedilemez.
+            {stats.limitError}; kaydedilemez.
           </p>
         )}
         <Link href="/profiles" className={buttonVariants({ variant: "outline" })}>

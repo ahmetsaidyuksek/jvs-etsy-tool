@@ -429,7 +429,7 @@ export function MediaSection({
         </div>
 
         {colors.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Önce Renkler bölümüne renk ekleyin.</p>
+          <p className="text-sm text-muted-foreground">Boş mockup&apos;lar bir renge bağlıdır: Varyasyonlar bölümünde bir varyasyonu &quot;renk varyasyonu&quot; olarak işaretleyin ve renklerini ekleyin.</p>
         ) : (
           <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-muted/30 p-3">
             <div className="space-y-1.5">

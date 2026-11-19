@@ -173,7 +173,7 @@ function mediaReadiness(m: ReadinessMedia): ReadinessItem[] {
   if (m.colors.length > 0 && missing.length === 0) {
     items.push({ key: "mockups", label: "Her renk için en az 1 boş mockup", ok: true });
   } else if (m.colors.length === 0) {
-    items.push({ key: "mockups", label: "Her renk için en az 1 boş mockup", ok: false, hint: "Önce renk ekleyin, sonra her renk için boş mockup yükleyin." });
+    items.push({ key: "mockups", label: "Her renk için en az 1 boş mockup", ok: false, hint: "Bir varyasyonu \"renk varyasyonu\" olarak işaretleyip renk ekleyin, sonra her renk için boş mockup yükleyin." });
   } else {
     for (const c of missing) {
       items.push({

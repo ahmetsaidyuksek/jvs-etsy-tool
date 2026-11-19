@@ -41,7 +41,7 @@ export function FieldError({ message }: { message?: string }) {
   return message ? <p className="text-xs text-destructive">{message}</p> : null;
 }
 
-/** Açılıp kapanabilen alt bölüm (başlık + özet). Durum üst bileşende tutulur. */
+/** Açılıp kapanabilen alt bölüm (başlık + özet). Durum üst bileşende tutulur. `actions`: başlığın sağındaki düğmeler (ayrı tıklanır). */
 export function CollapsiblePanel({
   id,
   title,
@@ -49,6 +49,7 @@ export function CollapsiblePanel({
   open,
   onToggle,
   hasError,
+  actions,
   children,
 }: {
   id: string;
@@ -57,23 +58,27 @@ export function CollapsiblePanel({
   open: boolean;
   onToggle: () => void;
   hasError?: boolean;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const bodyId = `${id}-panel`;
   return (
     <div id={id} className={cn("rounded-lg border", hasError && "border-destructive/60")} data-open={open ? "true" : "false"}>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={bodyId}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/40"
-      >
-        <ChevronRight className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} />
-        <span className="font-medium">{title}</span>
-        {hasError && <span className="text-xs text-destructive">hata var</span>}
-        {summary && <span className="ml-auto text-right text-xs text-muted-foreground tabular-nums">{summary}</span>}
-      </button>
+      <div className="flex items-center">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-muted/40"
+        >
+          <ChevronRight className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} />
+          <span className="font-medium">{title}</span>
+          {hasError && <span className="text-xs text-destructive">hata var</span>}
+          {summary && <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5 text-right text-xs text-muted-foreground tabular-nums">{summary}</span>}
+        </button>
+        {actions && <div className="flex shrink-0 items-center pr-2">{actions}</div>}
+      </div>
       {open && (
         <div id={bodyId} className="space-y-5 border-t px-4 py-4">
           {children}
@@ -135,6 +140,7 @@ export function usePanelState<K extends string>(storageKey: string, keys: readon
   return {
     open,
     toggle: (k: K) => write({ ...open, [k]: !open[k] }),
+    set: (k: K, value: boolean) => write({ ...open, [k]: value }),
     setAll: (value: boolean) => write(Object.fromEntries(keys.map((k) => [k, value])) as Record<K, boolean>),
   };
 }
