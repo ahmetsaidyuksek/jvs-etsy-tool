@@ -1,7 +1,12 @@
 import type { ListingInput, PriceMatrixEntry } from "@/lib/listing-types";
 import { resolveListingQuestions } from "@/lib/personalization";
-import { compatibleColors } from "./colors";
-import { buildPriceMatrix, minPriceCents } from "./matrix";
+import { priceModeToVaryOn } from "@/lib/variations/alias";
+import { listCells } from "@/lib/variations/combos";
+import { filterByInkTone } from "@/lib/variations/ink";
+import { legacyToModel } from "@/lib/variations/legacy";
+import { priceModeIndex } from "@/lib/variations/model";
+import type { VariationModel } from "@/lib/variations/types";
+import { minPriceCents } from "./matrix";
 import type { InkTone, PriceVaryOn, ProfileDTO } from "./types";
 
 const NOISE_WORDS = new Set(["final", "copy", "mockup"]);
@@ -30,38 +35,66 @@ export function truncateAtWord(text: string, max: number): string {
   return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trim();
 }
 
-/** Profilin fiyat/varyasyon tarafi: ilan fiyati, Beden x (murekkep tonuna uyan) Renk varyasyonlari ve fiyat matrisi (sent). */
+/** Profilin fiyat/varyasyon tarafi: ilan fiyati, (murekkep tonuna uyan) varyasyonlar ve fiyat matrisi (sent). */
 export type ProfilePricing = {
   priceCents: number;
   variations: { propertyName: string; value: string; priceCents: number | null }[];
   priceMatrix: PriceMatrixEntry[];
-  /** Profil kipi (null = eski davranis); ilana aynen kopyalanir */
+  /** Profil kipi (null = eski davranis); ilana aynen kopyalanir (eski adlarla; ilan duzeyinde konuma gore: size = 1. varyasyon) */
   priceVaryOn: PriceVaryOn | null;
-  /** Murekkep tonuna uyan renk sayisi (profilde renk var ama hicbiri uymuyorsa 0) */
+  /** Murekkep tonuna uyan renk sayisi (renk varyasyonu yoksa 0) */
   colorCount: number;
+  /** Renk varyasyonu var ama murekkebe uyan renk kalmadi */
+  noCompatibleColor: boolean;
 };
 
-export type PricingProfile = Pick<
-  ProfileDTO,
-  "price" | "sizeName" | "sizes" | "colorName" | "colors" | "cellOverrides" | "baseCostCents"
-> &
-  Partial<Pick<ProfileDTO, "priceVaryOn" | "sizeGroupPrices">>;
+export type PricingProfile = Pick<ProfileDTO, "price" | "sizeName" | "sizes" | "colorName" | "colors" | "cellOverrides" | "baseCostCents"> &
+  Partial<Pick<ProfileDTO, "priceVaryOn" | "sizeGroupPrices">> & {
+    /** Genel model (gercek kaynak); verilirse eski beden/renk alanlari yok sayilir. */
+    variationModel?: VariationModel;
+  };
+
+/** Profilin genel modeli (yoksa eski alanlardan). */
+export function profileModel(profile: PricingProfile): VariationModel {
+  if (profile.variationModel) return profile.variationModel;
+  return legacyToModel({
+    sizeName: profile.sizeName,
+    sizes: profile.sizes,
+    colorName: profile.colorName,
+    colors: profile.colors,
+    cellOverrides: profile.cellOverrides,
+    priceVaryOn: profile.priceVaryOn ?? null,
+    sizeGroupPrices: profile.sizeGroupPrices ?? [],
+  });
+}
 
 export function buildProfilePricing(profile: PricingProfile, inkTone: InkTone | string): ProfilePricing {
-  const colors = compatibleColors(profile.colors, inkTone);
-  const mode = profile.priceVaryOn ?? null;
-  // Degerin kendi fiyati yalnizca eski kipte ve beden-temelli kiplerde (size/both) tasinir; matris zaten tum kombinasyonlari kapsar.
-  const keepSizePrice = mode === null || mode === "size" || mode === "both";
-  const variations: ProfilePricing["variations"] = [
-    ...profile.sizes.map((s) => ({
-      propertyName: profile.sizeName,
-      value: s.value,
-      priceCents: keepSizePrice && s.priceCents != null && s.priceCents > 0 ? s.priceCents : null,
+  const { model, colorCount, noCompatibleColor } = filterByInkTone(profileModel(profile), inkTone);
+  const base = { priceCents: profile.price, costCents: profile.baseCostCents };
+  const mode = model.priceMode;
+  const modeIdx = priceModeIndex(mode);
+  // Degerin kendi fiyati yalnizca renk olmayan varyasyonlarda ve o varyasyon fiyati belirliyorsa (eski kip, all, variation:i) tasinir;
+  // matris zaten tum kombinasyonlari kapsar.
+  const variations: ProfilePricing["variations"] = model.variations.flatMap((v, i) =>
+    v.values.map((x) => ({
+      propertyName: v.name,
+      value: x.value,
+      priceCents:
+        !v.isColor && (mode === null || mode === "all" || modeIdx === i) && x.priceCents != null && x.priceCents > 0 ? x.priceCents : null,
     })),
-    ...colors.map((c) => ({ propertyName: profile.colorName, value: c.value, priceCents: null })),
-  ];
-  const priceMatrix = buildPriceMatrix(profile, colors);
-  return { priceCents: minPriceCents(priceMatrix, profile.price), variations, priceMatrix, priceVaryOn: mode, colorCount: colors.length };
+  );
+  const priceMatrix: PriceMatrixEntry[] =
+    model.variations.length === 0
+      ? []
+      : listCells(model, base).map((c) => ({ keys: c.keys, priceCents: c.priceCents, ...(c.enabled ? {} : { enabled: false }) }));
+  return {
+    priceCents: minPriceCents(priceMatrix, profile.price),
+    variations,
+    priceMatrix,
+    priceVaryOn: priceModeToVaryOn(mode) as PriceVaryOn | null,
+    colorCount,
+    noCompatibleColor,
+  };
 }
 
 /**

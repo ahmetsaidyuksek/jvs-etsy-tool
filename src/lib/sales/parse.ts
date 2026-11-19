@@ -16,7 +16,12 @@ export function parseSkuCode(sku: string | null | undefined): string | null {
   return m ? m[1].toUpperCase() : null;
 }
 
-export type NameHints = { sizeName?: string | null; colorName?: string | null };
+export type NameHints = {
+  sizeName?: string | null;
+  colorName?: string | null;
+  /** Profilin diger (3. vb.) varyasyon adlari: Etsy en fazla 3 varyasyon doner; bunlar kisisellestirme metnine KARISMAZ */
+  otherNames?: (string | null | undefined)[];
+};
 
 export type ParsedVariations = {
   color: string | null;
@@ -48,6 +53,9 @@ export function parseVariations(variations: EtsyTransactionVariation[] | null | 
       out.size ??= value;
     } else if (eq(name, hints.colorName) || COLOR_NAME.test(name)) {
       out.color ??= value;
+    } else if ((hints.otherNames ?? []).some((n) => eq(name, n))) {
+      // Profilin 3. varyasyonu gibi bilinen varyasyon: ayri bir alanda tutulmaz ama kisisellestirme metni de sayilmaz
+      continue;
     } else if (DESIGN_NAME.test(name) || DESIGN_VALUE.test(value)) {
       const m = /(\d+)/.exec(value);
       if (m && out.designNumber == null) out.designNumber = Number(m[1]);

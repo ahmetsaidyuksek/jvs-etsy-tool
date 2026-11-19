@@ -1,8 +1,11 @@
 // Etsy envanter govdesi (updateListingInventory). Saf; "server-only" yok.
 // Fiyat, adet ve SKU HER ZAMAN envanterle gider (varyasyonsuz ilanda da: tek urun, property_values bos).
 // Kaynak: OpenAPI updateListingInventory + "Listings Tutorial" (ozel varyasyon: property_id 513/514, value_ids [],
-// property_name, scale_id null; *_on_property kurali: bir liste TUM ozellikleri iceriyorsa digerleri bos ya da
-// tum ozellikleri icermeli; readiness_state_id her teklifte zorunlu anahtar, listing duzeyinde ise hepsinde ayni).
+// property_name, scale_id null; readiness_state_id her teklifte zorunlu anahtar, listing duzeyinde ise hepsinde ayni).
+// UCUNCU VARYASYON (Etsy "Third Variation Tutorial"): 3 ozellik yalnizca updateListingInventory'ye `max_variations_supported=3`
+// sorgu parametresi eklenirse kabul edilir (bkz. requests.ts); price/quantity/sku/readiness_state *_on_property listeleri
+// SIFIR, BIR ya da TUM ozellikleri icermeli (3 ozellikte 2 olamaz: "unsupported number of property IDs").
+// Urun siniri: 3 varyasyonda 2500; herhangi bir *_on_property TUM ozellikleri iceriyorsa 400.
 import type { UpdateInventoryInput } from "@/lib/etsy/types";
 import {
   PRICE_VARY_LABELS,
@@ -12,15 +15,40 @@ import {
   type ListingVariationDTO,
   type PriceVaryOn,
 } from "@/lib/listing-types";
+import { productCap } from "@/lib/variations/limits";
 import { SyncError } from "./errors";
 
-/** Etsy'de ozel (custom) varyasyon ozellikleri icin sabit ozellik kimlikleri (3. = 516, kullanilmiyor). */
-export const CUSTOM_PROPERTY_IDS = [513, 514] as const;
+/** Etsy'de ozel (custom) varyasyon ozellikleri icin sabit ozellik kimlikleri (Etsy Listings Tutorial: 513, 514 ve 516). */
+export const CUSTOM_PROPERTY_IDS = [513, 514, 516] as const;
+/** Bu sayida (3) ozellik varsa updateListingInventory'ye `max_variations_supported=3` eklenir. */
+export const THIRD_VARIATION_PARAM = "3";
 
-/** *_on_property kuralini saglar: biri tum ozellikleri iceriyorsa bos olmayan digerleri de tumunu icerir. */
+/**
+ * *_on_property kurallarini saglar: (1) biri tum ozellikleri iceriyorsa bos olmayan digerleri de tumunu icerir;
+ * (2) 3 ozellikte listeler 0, 1 ya da 3 ozellik icerir (2 -> tumune yukseltilir; Etsy 2'yi reddeder).
+ */
 export function normalizeOnProperty(lists: number[][], allIds: number[]): number[][] {
-  const anyFull = allIds.length > 0 && lists.some((l) => l.length === allIds.length);
-  return lists.map((l) => (l.length === 0 ? [] : anyFull ? [...allIds] : l));
+  const n = allIds.length;
+  const anyFull = n > 0 && lists.some((l) => l.length === n);
+  return lists.map((l) => {
+    if (l.length === 0) return [];
+    if (anyFull || (n >= 3 && l.length > 1 && l.length < n)) return [...allIds];
+    return l;
+  });
+}
+
+/** Envanterdeki en fazla varyasyon sayisi (urunlerin property_values uzunlugu). */
+export function inventoryVariationCount(inv: Pick<UpdateInventoryInput, "products">): number {
+  return inv.products.reduce((m, p) => Math.max(m, p.property_values.length), 0);
+}
+
+/** Urun siniri: 3 varyasyonda 2500, herhangi bir *_on_property TUM ozellikleri iceriyorsa (ve <3 varyasyonda) 400. */
+export function inventoryProductCap(inv: UpdateInventoryInput): number {
+  const n = inventoryVariationCount(inv);
+  const onAll = [inv.price_on_property, inv.quantity_on_property, inv.sku_on_property, inv.readiness_state_on_property].some(
+    (l) => n > 0 && (l?.length ?? 0) === n,
+  );
+  return productCap(n, onAll);
 }
 
 /** Ozellik adlari (profilin sizeName/colorName). Verilmezse konuma/ada gore tahmin edilir. */
@@ -31,7 +59,7 @@ type AxisProp = { name: string };
 /**
  * Hangi varyasyon ozelligi "beden", hangisi "renk": ilanda bu bilgi saklanmaz; varyasyon gruplari profildeki
  * sirayla (1. beden, 2. renk) yazilir. Sira: (1) opts adlari verildiyse ada gore (buyuk/kucuk harf duyarsiz),
- * (2) iki ozellik varsa 1. = beden, 2. = renk, (3) tek ozellik varsa adi renk/color/colour icerirse renk, aksi halde beden.
+ * (2) iki ya da uc ozellik varsa 1. = beden, 2. = renk (3. ozellik ne beden ne renk sayilir), (3) tek ozellik varsa adi renk/color/colour icerirse renk, aksi halde beden.
  * Dondurur: ozellik dizini (props sirasi); bulunamayan eksen undefined.
  */
 export function identifyAxes(props: readonly AxisProp[], opts: InventoryOpts = {}): { size?: number; color?: number } {
@@ -46,21 +74,18 @@ export function identifyAxes(props: readonly AxisProp[], opts: InventoryOpts = {
   return {};
 }
 
-/** Kipin fiyat degistirdigi ozellik dizinleri. Tek ozellikte (eksen eslesmese de) her degisken kip o ozelligi secer. */
+/**
+ * Kipin fiyat degistirdigi ozellik dizinleri. Tek ozellikte (eksen eslesmese de) her degisken kip o ozelligi secer.
+ * size/color: identifyAxes ile (ad/konum); both = TUM ozellikler; variation:2 = 3. ozellik.
+ */
 function modePropIndices(mode: PriceVaryOn, props: readonly AxisProp[], opts: InventoryOpts): number[] {
   if (mode === "none") return [];
+  if (mode === "both") return props.map((_, i) => i);
+  if (mode === "variation:2") return props.length > 2 ? [2] : props.map((_, i) => i);
   const axes = identifyAxes(props, opts);
-  const out = new Set<number>();
   const single = props.length === 1 ? 0 : undefined;
-  if (mode === "size" || mode === "both") {
-    const i = axes.size ?? single;
-    if (i !== undefined) out.add(i);
-  }
-  if (mode === "color" || mode === "both") {
-    const i = axes.color ?? single;
-    if (i !== undefined) out.add(i);
-  }
-  return [...out].sort((a, b) => a - b);
+  const i = (mode === "size" ? axes.size : axes.color) ?? single;
+  return i === undefined ? [] : [i];
 }
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;

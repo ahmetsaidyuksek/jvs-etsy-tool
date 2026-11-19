@@ -299,7 +299,7 @@ export function diffPricing(profile: PricingProfile, listing: PropagationListing
   if (lines.length === 0 && (matrixShapeDiffers || variationPriceChanged)) lines.push("Fiyat tablosu yeniden oluşturulacak");
 
   const blockedReason =
-    profile.colors.length > 0 && desired.colorCount === 0
+    desired.noCompatibleColor
       ? "SKU mürekkebine uyan renk kalmadı"
       : desired.priceMatrix.length > 0 && !desired.priceMatrix.some((e) => e.enabled !== false)
         ? "Etkin beden/renk kombinasyonu kalmadı"

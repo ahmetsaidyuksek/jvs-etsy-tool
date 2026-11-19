@@ -64,8 +64,21 @@ export const req = {
   createShopSection(shop: Id, title: string): EtsyRequestSpec {
     return { op: "createShopSection", method: "POST", path: `/shops/${shop}/sections`, body: { kind: "form", fields: encodeFormFields({ title }) } };
   },
+  /**
+   * Etsy: 3 varyasyonlu envanter YALNIZCA `max_variations_supported=3` sorgu parametresiyle kabul edilir (2 | 3);
+   * en fazla 2 varyasyonda parametre gonderilmez. Parametre girdiden (urunlerdeki property_values sayisi) turetilir,
+   * boylece gercek gonderim ve deneme modu ayni istegi uretir. Yol degismez: sahiplik kilidi (yol bazli) aynen gecerlidir.
+   */
   updateListingInventory(listing: Id, input: UpdateInventoryInput): EtsyRequestSpec {
-    return { op: "updateListingInventory", method: "PUT", path: `/listings/${listing}/inventory`, body: { kind: "json", json: input } };
+    const maxVariations = input.products.reduce((m, p) => Math.max(m, p.property_values.length), 0);
+    const spec: EtsyRequestSpec = {
+      op: "updateListingInventory",
+      method: "PUT",
+      path: `/listings/${listing}/inventory`,
+      body: { kind: "json", json: input },
+    };
+    if (maxVariations >= 3) spec.query = { max_variations_supported: "3" };
+    return spec;
   },
   uploadListingImage(
     shop: Id,

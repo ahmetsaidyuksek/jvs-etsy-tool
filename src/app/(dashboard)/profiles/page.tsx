@@ -9,7 +9,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProfileRowActions } from "@/components/profiles/profile-row-actions";
 import { ProfilesToolbar } from "@/components/profiles/profiles-toolbar";
-import { cellProfit, listCells, productCount } from "@/lib/profiles/matrix";
+import { cellProfit } from "@/lib/profiles/matrix";
+import { listCells, productCount } from "@/lib/variations/combos";
+import { modelProductCap } from "@/lib/variations/limits";
 import { listProfiles } from "@/lib/repositories/profiles";
 import { getFeeConfig } from "@/lib/settings";
 
@@ -58,7 +60,7 @@ async function ProfilesContent() {
         </TableHeader>
         <TableBody>
           {profiles.map((p) => {
-            const cells = listCells(p, p.colors);
+            const cells = listCells(p.variationModel, { priceCents: p.price, costCents: p.baseCostCents });
             const prices = cells.map((c) => c.priceCents);
             const min = Math.min(...prices);
             const max = Math.max(...prices);
@@ -68,7 +70,7 @@ async function ProfilesContent() {
               .map((c) => cellProfit(c, p.buyerShippingCents, fees)?.marginPct)
               .filter((m): m is number => m != null);
             const margin = margins.length ? { min: Math.min(...margins), max: Math.max(...margins) } : null;
-            const products = productCount(p.sizes.length, p.colors.length);
+            const products = productCount(p.variationModel.variations);
             return (
               <TableRow key={p.id}>
                 <TableCell>
@@ -84,7 +86,7 @@ async function ProfilesContent() {
                 <TableCell className="whitespace-nowrap tabular-nums">
                   {p.colors.length === 0 ? "—" : `${light} açık / ${dark} koyu`}
                 </TableCell>
-                <TableCell className={`text-right tabular-nums ${products > 400 ? "text-destructive" : ""}`}>{products}</TableCell>
+                <TableCell className={`text-right tabular-nums ${products > modelProductCap(p.variationModel) ? "text-destructive" : ""}`}>{products}</TableCell>
                 <TableCell className="tabular-nums">
                   {margin
                     ? `${margin.min.toFixed(0)}%${Math.round(margin.min) === Math.round(margin.max) ? "" : `–${margin.max.toFixed(0)}%`}`

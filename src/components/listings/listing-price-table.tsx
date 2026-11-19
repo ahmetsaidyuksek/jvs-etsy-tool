@@ -22,6 +22,7 @@ const MODE_NOTE: Record<PriceVaryOn, string> = {
   size: "Satır başlığı o bedenin tüm renklerine, grup başlığı gruptaki tüm bedenlere yazılır. “karışık”, kombinasyonların farklı fiyatlı olduğunu gösterir. Hücreler salt okunurdur.",
   color: "Sütun başlığı o rengin tüm bedenlerine yazılır. “karışık”, kombinasyonların farklı fiyatlı olduğunu gösterir. Hücreler salt okunurdur.",
   both: "Her hücre kendi fiyatını alır. Satır, sütun, grup ve “Tümü” kutuları etkilenen tüm hücrelere birden yazar.",
+  "variation:2": "Fiyat yalnızca 3. varyasyona göre değişir (yeni varyasyon düzenleyicisinde yönetilir).",
 };
 
 export function ListingPriceTable({ axes, mode, matrix, edit }: ListingPriceTableProps) {

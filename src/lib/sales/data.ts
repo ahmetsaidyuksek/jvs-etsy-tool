@@ -1,21 +1,17 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import {
-  parseCellOverrides,
-  parseColorOptions,
-  parseSizeGroupPrices,
-  parseSizeOptions,
-} from "@/lib/profiles/types";
+import { legacyAxes, rowToLegacyView, rowToModel } from "@/lib/variations/legacy";
 import { parsePriceVaryOn } from "@/lib/listing-types";
 import type { CostProfile } from "./cost";
 import { buildListingIndex, type ListingIndex, type ListingRef } from "./match";
+import type { NameHints } from "./parse";
 
 export type SalesRefs = {
   listings: ListingRef[];
   index: ListingIndex;
   costProfiles: Map<string, CostProfile>;
   /** profileId -> beden/renk varyasyon adlari */
-  nameHints: Map<string, { sizeName: string; colorName: string }>;
+  nameHints: Map<string, NameHints>;
 };
 
 /** Eslestirme icin yerel ilanlar, bolumler ve profil maliyet verisi. */
@@ -53,20 +49,27 @@ export async function loadSalesRefs(): Promise<SalesRefs> {
     startedAt: l.etsyCreatedAt ?? l.createdAt,
   }));
   const costProfiles = new Map<string, CostProfile>();
-  const nameHints = new Map<string, { sizeName: string; colorName: string }>();
+  const nameHints = new Map<string, NameHints>();
   for (const p of profiles) {
+    const legacy = rowToLegacyView(p);
     costProfiles.set(p.id, {
       price: p.price,
       baseCostCents: p.baseCostCents,
-      sizes: parseSizeOptions(p.sizeOptions),
-      colors: parseColorOptions(p.colorOptions),
-      cellOverrides: parseCellOverrides(p.cellOverrides),
-      priceVaryOn: parsePriceVaryOn(p.priceVaryOn),
-      sizeGroupPrices: parseSizeGroupPrices(p.sizeGroupPrices),
-      sizeName: p.sizeName,
-      colorName: p.colorName,
+      sizes: legacy.sizes,
+      colors: legacy.colors,
+      cellOverrides: legacy.cellOverrides,
+      priceVaryOn: parsePriceVaryOn(legacy.priceVaryOn),
+      sizeGroupPrices: legacy.sizeGroupPrices,
+      sizeName: legacy.sizeName,
+      colorName: legacy.colorName,
     });
-    nameHints.set(p.id, { sizeName: p.sizeName, colorName: p.colorName });
+    const model = rowToModel(p);
+    const axes = legacyAxes(model);
+    nameHints.set(p.id, {
+      sizeName: legacy.sizeName,
+      colorName: legacy.colorName,
+      otherNames: model.variations.filter((_, i) => i !== axes.size && i !== axes.color).map((v) => v.name),
+    });
   }
   return { listings, index: buildListingIndex(listings, sections), costProfiles, nameHints };
 }

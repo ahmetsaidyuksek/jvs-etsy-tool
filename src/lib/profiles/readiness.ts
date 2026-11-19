@@ -15,6 +15,13 @@ export type ReadinessInput = {
   isDigital: boolean;
   sizeCount: number;
   colorCount: number;
+  /**
+   * GENEL model: her varyasyonun deger sayisi (1-3). Verilirse beden/renk maddeleri yerine genel varyasyon maddesi gosterilir
+   * ve urun siniri `productCap` ile (3 varyasyonda 2500, fiyat tum varyasyonlara bagliysa 400) denetlenir.
+   */
+  variationCounts?: number[];
+  /** Urun siniri (yoksa 400) */
+  productCap?: number;
   /** Tum hucrelerin etkin fiyatlari (sent) */
   cellPricesCents: number[];
   personalization: PersonalizationConfigInput;
@@ -59,7 +66,9 @@ export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefau
   const shipping = input.shippingProfileId.trim() || defaults.shippingProfileId;
   const returns = input.returnPolicyId.trim() || defaults.returnPolicyId;
   const processing = input.readinessStateId.trim() || defaults.readinessStateId;
-  const count = productCount(input.sizeCount, input.colorCount);
+  const generic = input.variationCounts;
+  const cap = input.productCap ?? MAX_PRODUCTS;
+  const count = generic ? generic.reduce((n, c) => n * Math.max(c, 1), 1) : productCount(input.sizeCount, input.colorCount);
   const personalization = personalizationConfigSchema.safeParse(input.personalization);
 
   const items: ReadinessItem[] = [
@@ -70,23 +79,34 @@ export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefau
       ok: Boolean(taxonomy),
       hint: "Etsy Ayarları'ndan kategori seçin veya Ayarlar'da varsayılan belirleyin.",
     },
-    {
-      key: "sizes",
-      label: "En az 1 beden",
-      ok: input.sizeCount >= 1,
-      hint: "Bedenler bölümüne en az bir beden ekleyin.",
-    },
-    {
-      key: "colors",
-      label: "En az 1 renk",
-      ok: input.colorCount >= 1,
-      hint: "Renkler bölümüne en az bir renk ekleyin.",
-    },
+    ...(generic
+      ? [
+          {
+            key: "variations",
+            label: "En az 1 varyasyon, her birinde en az 1 değer",
+            ok: generic.length >= 1 && generic.every((c) => c >= 1),
+            hint: "Varyasyonlar bölümüne en az bir varyasyon ve değer ekleyin.",
+          },
+        ]
+      : [
+          {
+            key: "sizes",
+            label: "En az 1 beden",
+            ok: input.sizeCount >= 1,
+            hint: "Bedenler bölümüne en az bir beden ekleyin.",
+          },
+          {
+            key: "colors",
+            label: "En az 1 renk",
+            ok: input.colorCount >= 1,
+            hint: "Renkler bölümüne en az bir renk ekleyin.",
+          },
+        ]),
     {
       key: "limit",
-      label: `Beden × renk ≤ ${MAX_PRODUCTS} (${count} ürün)`,
-      ok: count <= MAX_PRODUCTS,
-      hint: `Etsy bir ilanda en fazla ${MAX_PRODUCTS} ürüne izin verir; beden veya renk azaltın.`,
+      label: `${generic ? "Varyasyon kombinasyonları" : "Beden × renk"} ≤ ${cap} (${count} ürün)`,
+      ok: count <= cap,
+      hint: `Etsy bu ilanda en fazla ${cap} ürüne izin verir; varyasyon değerlerini azaltın.${generic && generic.length >= 3 && cap === MAX_PRODUCTS ? " (Fiyat tüm varyasyonlara göre değişiyorsa sınır 400'dür; tek varyasyona göre değişirse 2500.)" : ""}`,
     },
     {
       key: "prices",

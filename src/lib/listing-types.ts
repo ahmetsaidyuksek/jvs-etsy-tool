@@ -4,12 +4,16 @@
 // Para birimi: veritabaninda fiyatlar SENT (Int) olarak tutulur. Formlar ve
 // listingInputSchema DOLAR (ondalikli sayi) kabul eder; donusum toCents/fromCents ile yapilir.
 import { z } from "zod";
+import { inferPriceMode } from "@/lib/variations/combos";
+import { priceModeToVaryOn } from "@/lib/variations/alias";
 import { listingQuestionsSchema, type ListingQuestion } from "@/lib/personalization";
 import {
   ALT_TEXT_MAX,
   IMAGES_MAX,
   MATERIALS_MAX,
   MAX_PRODUCTS,
+  MAX_PRODUCTS_THREE_VARIATIONS,
+  MAX_VARIATION_PROPERTIES,
   PRICE_MAX_USD,
   PRICE_MIN_USD,
   QUANTITY_MAX,
@@ -120,13 +124,16 @@ export type ListingAttribute = {
 };
 
 /** Fiyat neye gore degisir (Etsy: "Prices vary for each ..."). Maliyet de ayni kipi izler. */
-export const PRICE_VARY_ON = ["none", "size", "color", "both"] as const;
+// Eski adlar genel modelin takma adlaridir (bkz. variations/combos.ts): size = variation:0 (1. varyasyon), color = variation:1,
+// both = all. "variation:2" yalnizca 3. varyasyona gore fiyat icindir (eski adla ifade edilemez).
+export const PRICE_VARY_ON = ["none", "size", "color", "both", "variation:2"] as const;
 export type PriceVaryOn = (typeof PRICE_VARY_ON)[number];
 export const PRICE_VARY_LABELS: Record<PriceVaryOn, string> = {
   none: "Değişmesin",
   size: "Bedene göre",
   color: "Renge göre",
   both: "Beden ve renge göre",
+  "variation:2": "3. varyasyona göre",
 };
 
 /** Veritabani degeri -> kip; gecersiz/bos ise null (= mevcut fiyatlardan cikar). */
@@ -176,14 +183,11 @@ export function inferListingPriceVaryOn(
 ): PriceVaryOn {
   const rows = entries
     .filter((e) => e.enabled !== false)
-    .map((e) =>
-      e.keys.length >= 2
-        ? { size: e.keys[0], color: e.keys[1], price: e.priceCents }
-        : singleAxis === "size"
-          ? { size: e.keys[0] ?? "", color: "", price: e.priceCents }
-          : { size: "", color: e.keys[0] ?? "", price: e.priceCents },
-    );
-  return inferPriceVaryOnFromGrid(rows);
+    .map((e) => ({
+      keys: e.keys.length === 1 && singleAxis === "color" ? ["", e.keys[0]] : e.keys,
+      price: e.priceCents,
+    }));
+  return priceModeToVaryOn(inferPriceMode(rows)) ?? "none";
 }
 
 export const NO_ENABLED_COMBINATION_MESSAGE = "En az bir beden/renk kombinasyonu etkin olmalı.";
@@ -409,7 +413,7 @@ export const attributeInputSchema = z.object({
 export const priceMatrixInputSchema = z
   .array(
     z.object({
-      keys: z.array(z.string().trim().superRefine(refineWith((v) => validateVariationValue(v)))).min(1).max(2),
+      keys: z.array(z.string().trim().superRefine(refineWith((v) => validateVariationValue(v)))).min(1).max(3),
       /** Sent */
       priceCents: z
         .number()
@@ -420,7 +424,7 @@ export const priceMatrixInputSchema = z
       enabled: z.boolean().optional(),
     }),
   )
-  .max(MAX_PRODUCTS, `En fazla ${MAX_PRODUCTS} beden × renk fiyatı olabilir`);
+  .max(MAX_PRODUCTS_THREE_VARIATIONS, `En fazla ${MAX_PRODUCTS_THREE_VARIATIONS} kombinasyon fiyatı olabilir`);
 
 export const stylesSchema = z
   .array(z.string().trim().superRefine(refineWith(validateStyle)))
@@ -487,8 +491,8 @@ export const listingInputSchema = z.object({
     .array(listingVariationInputSchema)
     .max(VARIATION_OPTIONS_MAX * 2, `En fazla ${VARIATION_OPTIONS_MAX * 2} varyasyon satırı olabilir`)
     .refine(
-      (rows) => new Set(rows.map((r) => r.propertyName)).size <= 2,
-      "En fazla 2 varyasyon özelliği (ör. Beden, Renk) kullanılabilir",
+      (rows) => new Set(rows.map((r) => r.propertyName)).size <= MAX_VARIATION_PROPERTIES,
+      `En fazla ${MAX_VARIATION_PROPERTIES} varyasyon özelliği (ör. Beden, Renk, Stil) kullanılabilir`,
     )
     .refine((rows) => {
       const counts = new Map<string, number>();
@@ -499,8 +503,9 @@ export const listingInputSchema = z.object({
       const counts = new Map<string, number>();
       for (const r of rows) counts.set(r.propertyName, (counts.get(r.propertyName) ?? 0) + 1);
       const sizes = [...counts.values()];
-      return sizes.reduce((a, n) => a * n, 1) <= MAX_PRODUCTS;
-    }, `Toplam ürün sayısı en fazla ${MAX_PRODUCTS} olabilir`)
+      // 3 varyasyonda 2500'e kadar (kesin sinir fiyat kipine gore: variations/limits.ts); en fazla 2 varyasyonda 400.
+      return sizes.reduce((a, n) => a * n, 1) <= (sizes.length >= 3 ? MAX_PRODUCTS_THREE_VARIATIONS : MAX_PRODUCTS);
+    }, `Toplam ürün sayısı en fazla ${MAX_PRODUCTS} (3 varyasyonda ${MAX_PRODUCTS_THREE_VARIATIONS}) olabilir`)
     .optional(),
   images: z.array(listingImageInputSchema).max(MAX_LISTING_IMAGE_COUNT).optional(),
 });

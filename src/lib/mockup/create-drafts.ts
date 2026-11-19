@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { buildListingInputFromProfile } from "@/lib/profiles/build-listing";
-import { compatibleColors } from "@/lib/profiles/colors";
+import { filterByInkTone } from "@/lib/variations/ink";
 import { baseListingSku, withSuffix } from "@/lib/profiles/listing-sku";
 import { mergeLibraryTags, parseTagSet } from "@/lib/tags/library";
 import { INK_TONES, type InkTone, type ProfileDTO } from "@/lib/profiles/types";
@@ -89,7 +89,7 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
         continue;
       }
 
-      if (profile.colors.length > 0 && compatibleColors(profile.colors, inkTone).length === 0) {
+      if (filterByInkTone(profile.variationModel, inkTone).noCompatibleColor) {
         outcome.skippedNoColors.push({ ...pair, reason: noColorsReason(inkTone) });
         continue;
       }

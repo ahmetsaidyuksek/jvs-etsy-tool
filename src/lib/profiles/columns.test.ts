@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseProfileRow, preserveAbsentColumns, rowFromProfile, emptyProfileRow, LEGACY_OPTIONAL_KEYS } from "./columns";
+import { legacyToModel } from "@/lib/variations/legacy";
 import { profileInputSchema, type ProfileDTO } from "./types";
 
-const base: ProfileDTO = {
+const base0: Omit<ProfileDTO, "variationModel"> = {
   id: "p1",
   name: "Tee",
   isActive: true,
@@ -57,6 +58,7 @@ const base: ProfileDTO = {
   createdAt: new Date(0),
   updatedAt: new Date(0),
 };
+const base: ProfileDTO = { ...base0, variationModel: legacyToModel(base0) };
 
 test("fiyatlandirma sutunlari tam gidis-donus", () => {
   const row = rowFromProfile(base);

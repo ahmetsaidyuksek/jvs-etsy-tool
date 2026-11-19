@@ -32,7 +32,7 @@ import {
   type RenderPlanInput,
 } from "@/lib/mockups/types";
 import { profileFolderName } from "@/lib/profile-media/service";
-import { parseColorOptions } from "@/lib/profiles/types";
+import { rowToLegacyView } from "@/lib/variations/legacy";
 import { replaceListingDriveMedia } from "@/lib/repositories/listings";
 import { ensureSkuFolder } from "@/lib/sections/service";
 import { UploadError, errorMessage as message, mapLimit } from "@/lib/uploads/core";
@@ -119,7 +119,7 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
       id: profile.id,
       name: profile.name,
       fixedPhotosPosition: profile.fixedPhotosPosition === "before" ? "before" : "after",
-      colors: parseColorOptions(profile.colorOptions),
+      colors: rowToLegacyView(profile).colors,
     },
     designs,
     mockups,

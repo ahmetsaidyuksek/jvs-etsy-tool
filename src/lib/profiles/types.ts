@@ -28,6 +28,9 @@ import {
 } from "@/lib/personalization";
 import { MAX_PRODUCTS, QUANTITY_MAX, VARIATION_OPTIONS_MAX, validateVariationValue } from "@/lib/etsy/limits";
 import { refineWith } from "@/lib/etsy/zod";
+import { groupOf } from "@/lib/variations/model";
+import { variationsInputSchema } from "@/lib/variations/schema";
+import type { VariationModel } from "@/lib/variations/types";
 
 export const MAX_SIZES = 30;
 export const MAX_COLORS = VARIATION_OPTIONS_MAX;
@@ -74,10 +77,7 @@ export type CellOverride = {
 
 /** Beden grubu: "Short Sleeve / S" -> "Short Sleeve". " / " yoksa grup yok (null). */
 export function sizeGroupOf(value: string): string | null {
-  const i = value.indexOf(" / ");
-  if (i < 0) return null;
-  const group = value.slice(0, i).trim();
-  return group || null;
+  return groupOf(value);
 }
 
 /** Beden grubu fiyati/maliyeti (null = baz). Gruptaki bedenin kendi degeri yoksa kullanilir. */
@@ -131,6 +131,11 @@ export type ProfileDTO = {
   /** Fiyat neye gore degisir; null = eski davranis (hucre > beden > baz) / fiyatlardan cikar */
   priceVaryOn: PriceVaryOn | null;
   sizeGroupPrices: SizeGroupPrice[];
+  /**
+   * GENEL varyasyon modeli (1-3 varyasyon) — gercek kaynak. Yukaridaki sizes/colors/cellOverrides/priceVaryOn/sizeGroupPrices
+   * bunun eski iki eksenli GORUNUMUDUR (variations/legacy.ts); 3. varyasyon bu gorunume sigmaz.
+   */
+  variationModel: VariationModel;
   baseCostCents: number | null;
   buyerShippingCents: number | null;
   notes: string | null;
@@ -333,6 +338,11 @@ export const profileInputSchema = z
     priceVaryOn: z.enum(PRICE_VARY_ON, "Geçersiz fiyat kipi").nullable().optional(),
     /** Beden grubu fiyatlari; verilmezse (undefined) mevcut deger korunur */
     sizeGroups: z.array(sizeGroupInputSchema).max(MAX_SIZES).optional(),
+    /**
+     * GENEL varyasyonlar (dolar). Verilirse eski sizes/colors/cells/priceVaryOn/sizeGroups alanlari YOK SAYILIR.
+     * Verilmezse eski alanlar genel modele cevrilir (variations/legacy.ts).
+     */
+    variations: variationsInputSchema.optional(),
     baseCost: z.number("Baz maliyet sayı olmalı").min(0, "Baz maliyet negatif olamaz").max(100000).nullable().optional(),
     buyerShipping: z
       .number("Kargo ücreti sayı olmalı")

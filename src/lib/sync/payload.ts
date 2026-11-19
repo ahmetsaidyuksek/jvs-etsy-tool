@@ -25,7 +25,7 @@ import {
 } from "@/lib/personalization";
 import type { ListingDefaults } from "@/lib/settings";
 import { resolveListingTexts, unknownCodeWarning, type TemplateExtra } from "@/lib/templates/listing-template";
-import { CUSTOM_PROPERTY_IDS, buildInventory, minOfferingPrice } from "./inventory";
+import { CUSTOM_PROPERTY_IDS, buildInventory, inventoryProductCap, minOfferingPrice } from "./inventory";
 import { SyncError } from "./errors";
 
 export function toEtsyId(value: string | null | undefined): number | undefined {
@@ -109,7 +109,7 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
 
   // Varyasyon kurallari
   const names = new Set(l.variations.map((v) => v.propertyName));
-  if (names.size > CUSTOM_PROPERTY_IDS.length) errors.push("Etsy en fazla 2 varyasyon özelliğini (ör. Beden, Renk) destekler.");
+  if (names.size > CUSTOM_PROPERTY_IDS.length) errors.push(`Etsy en fazla ${CUSTOM_PROPERTY_IDS.length} varyasyon özelliğini (ör. Beden, Renk, Stil) destekler.`);
   for (const n of names) add(validateVariationValue(n, "Varyasyon adı"));
   for (const v of l.variations) add(validateVariationValue(v.value));
   for (const v of l.variations) if (v.price != null) add(validatePriceCents(v.price, "Varyasyon fiyatı"));
@@ -124,7 +124,7 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
     }
   }
   if (inventory) {
-    add(validateProductCount(inventory.products.length));
+    add(validateProductCount(inventory.products.length, inventoryProductCap(inventory)));
     if (!inventory.products.some((p) => p.offerings.some((o) => o.is_enabled))) errors.push(RESOLVE_MESSAGES.noEnabledProduct);
     for (const p of inventory.products) {
       for (const o of p.offerings) {

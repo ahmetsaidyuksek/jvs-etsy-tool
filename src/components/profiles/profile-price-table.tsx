@@ -39,6 +39,7 @@ const MODE_NOTE: Record<PriceVaryOn, string> = {
   size: "Fiyat satırdan girilir: grup başlığı gruptaki bedenlere, satır başlığı o bedenin tüm renklerine uygulanır (satır > grup > baz). Hücreler salt okunurdur.",
   color: "Fiyat sütundan girilir: sütun başlığı o rengin tüm bedenlerine uygulanır (sütun > baz). Hücreler salt okunurdur.",
   both: "Her hücre kendi fiyatını alır. Grup, satır, sütun ve “Tümü” kutuları kapsamındaki tüm hücrelere fiyat yazar (toplu doldurma); “karışık”, hücrelerin farklı olduğunu gösterir. Baz fiyat ayrı “Baz fiyat” kutusundan girilir.",
+  "variation:2": "Fiyat yalnızca 3. varyasyona göre değişir (yeni varyasyon düzenleyicisinde yönetilir).",
 };
 
 export function ProfilePriceTable(props: ProfilePriceTableProps) {

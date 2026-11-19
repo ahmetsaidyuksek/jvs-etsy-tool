@@ -1,5 +1,5 @@
 import { SyncButton } from "@/components/sync/sync-button";
-import { listCells } from "@/lib/profiles/matrix";
+import { listCells } from "@/lib/variations/combos";
 import { filterKnownIds, parseSkuIdsParam } from "@/lib/mockup/preselect";
 import { Suspense } from "react";
 import { MockupFlow, type MockupSection, type MockupProfile } from "@/components/mockup/mockup-flow";
@@ -43,7 +43,7 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
   const activeProfiles: MockupProfile[] = profiles
     .filter((p) => p.isActive)
     .map((p) => {
-      const prices = listCells(p, p.colors).map((c) => c.priceCents);
+      const prices = listCells(p.variationModel, { priceCents: p.price, costCents: p.baseCostCents }).map((c) => c.priceCents);
       const shadeOf = new Map(p.colors.map((c) => [c.value, c.shade]));
       const mine = mockupRows.filter((m) => m.profileId === p.id);
       const media = mediaRows.filter((m) => m.profileId === p.id);

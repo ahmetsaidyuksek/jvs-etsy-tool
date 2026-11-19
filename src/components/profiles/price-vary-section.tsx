@@ -48,6 +48,7 @@ const MODE_HELP: Record<PriceVaryOn, string> = {
   size: "Her beden aynı fiyatı tüm renklerde kullanır. Model grubu (örn. Short Sleeve) veya tek tek beden fiyatı girin.",
   color: "Her renk kendi fiyatını tüm bedenlerde kullanır. Boş bırakılan renk baz fiyatı kullanır.",
   both: "Her beden × renk hücresi kendi fiyatını alır. Grup, satır ve sütun başlıkları altındaki tüm hücrelere toplu fiyat yazar.",
+  "variation:2": "Fiyat yalnızca 3. varyasyona göre değişir (yeni varyasyon düzenleyicisinde yönetilir).",
 };
 
 function etsyNote(mode: PriceVaryOn, sizeName: string, colorName: string): string {

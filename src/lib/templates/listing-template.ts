@@ -3,7 +3,7 @@
 import { priceMatrixKey, type PriceMatrixEntry } from "@/lib/listing-types";
 import { identifyAxes, type InventoryOpts } from "@/lib/sync/inventory";
 
-export type TemplateCode = "title" | "sku" | "design" | "section" | "designs" | "colors" | "sizes" | "price" | "min_price";
+export type TemplateCode = "title" | "sku" | "design" | "section" | "designs" | "colors" | "sizes" | "variations" | "price" | "min_price";
 
 export const TEMPLATE_CODES: { code: TemplateCode; description: string; example: string }[] = [
   { code: "title", description: "İlanın güncel başlığı (başlıkta kullanılamaz)", example: "Retro Sunset Graphic Tee" },
@@ -13,6 +13,7 @@ export const TEMPLATE_CODES: { code: TemplateCode; description: string; example:
   { code: "designs", description: "SKU'daki tasarım sayısı", example: "3" },
   { code: "colors", description: "Açık renkler (virgülle ayrılmış)", example: "Black, White, Navy" },
   { code: "sizes", description: "Açık bedenler (virgülle ayrılmış)", example: "S, M, L, XL" },
+  { code: "variations", description: "Tüm açık varyasyonlar (1-3): ad ve değerler", example: "Size: S, M, L; Color: Black, White" },
   { code: "price", description: "İlanın taban fiyatı", example: "$29.98" },
   { code: "min_price", description: "Açık kombinasyonlar arasındaki en düşük fiyat", example: "$29.98" },
 ];
@@ -37,6 +38,8 @@ export type TemplateContext = {
   designs: number | null;
   colors: string[];
   sizes: string[];
+  /** Tum varyasyonlar (en fazla 3) ve acik degerleri, ilandaki sirayla */
+  variations?: { name: string; values: string[] }[];
   /** Sent */
   priceCents: number | null;
   /** Sent */
@@ -68,6 +71,11 @@ function valueOf(code: TemplateCode, ctx: TemplateContext): string {
       return ctx.colors.join(", ");
     case "sizes":
       return ctx.sizes.join(", ");
+    case "variations":
+      return (ctx.variations ?? [])
+        .filter((v) => v.values.length > 0)
+        .map((v) => `${v.name}: ${v.values.join(", ")}`)
+        .join("; ");
     case "price":
       return ctx.priceCents == null ? "" : formatUsdCents(ctx.priceCents);
     case "min_price":
@@ -157,6 +165,7 @@ export function buildTemplateContext(l: TemplateListingData, extra: TemplateExtr
     designs: extra.designCount ?? null,
     colors: valuesOf(axes.color),
     sizes: valuesOf(axes.size),
+    variations: props.map((p, i) => ({ name: p.name, values: valuesOf(i) })),
     priceCents: l.price,
     minPriceCents,
   };

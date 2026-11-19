@@ -13,11 +13,7 @@ import {
 import { parsePersonalizationConfig } from "@/lib/personalization";
 import { renameProfileFolder, trashProfileFolder } from "@/lib/profile-media/service";
 import {
-  parseCellOverrides,
-  parseColorOptions,
   parseProfileAttributes,
-  parseSizeOptions,
-  parseSizeGroupPrices,
   sanitizeSizeGroupPrices,
   profileInputSchema,
   type ParsedProfileInput,
@@ -25,6 +21,17 @@ import {
   type ProfileInput,
   type ProfileListItemDTO,
 } from "@/lib/profiles/types";
+import {
+  isLegacyLossy,
+  legacyToModel,
+  modelToLegacyColumns,
+  rowToLegacyView,
+  rowToModel,
+  type LegacyVariations,
+} from "@/lib/variations/legacy";
+import { serializeVariationModel } from "@/lib/variations/model";
+import { inputToModel } from "@/lib/variations/schema";
+import type { VariationModel } from "@/lib/variations/types";
 
 /** Kullaniciya gosterilebilecek Turkce hata. */
 export class ProfileError extends Error {
@@ -35,6 +42,9 @@ export class ProfileError extends Error {
 }
 
 function toDTO(row: ListingProfile): ProfileDTO {
+  // Gercek kaynak genel modeldir (variationsJson; bos ise eski sutunlardan turetilir).
+  // sizes/colors/cellOverrides/priceVaryOn/sizeGroupPrices onun eski iki eksenli gorunumudur.
+  const legacy = rowToLegacyView(row);
   return {
     id: row.id,
     name: row.name,
@@ -42,10 +52,10 @@ function toDTO(row: ListingProfile): ProfileDTO {
     description: row.description,
     price: row.price,
     quantity: row.quantity,
-    sizeName: row.sizeName,
-    sizes: parseSizeOptions(row.sizeOptions),
-    colorName: row.colorName,
-    colors: parseColorOptions(row.colorOptions),
+    sizeName: legacy.sizeName,
+    sizes: legacy.sizes,
+    colorName: legacy.colorName,
+    colors: legacy.colors,
     taxonomyId: row.taxonomyId,
     shippingProfileId: row.shippingProfileId,
     returnPolicyId: row.returnPolicyId,
@@ -68,9 +78,10 @@ function toDTO(row: ListingProfile): ProfileDTO {
     isTaxable: row.isTaxable,
     attributes: parseProfileAttributes(row.attributes),
     personalization: parsePersonalizationConfig(row.personalization),
-    cellOverrides: parseCellOverrides(row.cellOverrides),
-    priceVaryOn: parsePriceVaryOn(row.priceVaryOn),
-    sizeGroupPrices: parseSizeGroupPrices(row.sizeGroupPrices),
+    cellOverrides: legacy.cellOverrides,
+    priceVaryOn: parsePriceVaryOn(legacy.priceVaryOn),
+    sizeGroupPrices: legacy.sizeGroupPrices,
+    variationModel: rowToModel(row),
     baseCostCents: row.baseCostCents,
     buyerShippingCents: row.buyerShippingCents,
     notes: row.notes,
@@ -79,34 +90,79 @@ function toDTO(row: ListingProfile): ProfileDTO {
   };
 }
 
+type VariationColumns = Pick<
+  Prisma.ListingProfileUncheckedCreateInput,
+  "variationsJson" | "sizeName" | "sizeOptions" | "colorName" | "colorOptions" | "cellOverrides" | "priceVaryOn" | "sizeGroupPrices"
+>;
+
+/**
+ * Girdiden genel model + eski sutun aynalari. `existing` varsa, verilmeyen (undefined) eski alanlar (kip, grup fiyatlari)
+ * mevcut degerden alinir. `p.variations` (genel girdi) verilirse eski alanlar yok sayilir.
+ */
+function variationColumns(p: ParsedProfileInput, existing?: ListingProfile): VariationColumns {
+  let model: VariationModel;
+  if (p.variations) {
+    model = inputToModel(p.variations);
+  } else {
+    // Eski (2 eksenli) form 3. varyasyonu gosteremez; sessizce silmek yerine reddet.
+    if (existing && isLegacyLossy(rowToModel(existing))) {
+      throw new ProfileError("Bu profilde 3 varyasyon var; eski form düzenleyemez. Varyasyonlar yeni düzenleyiciden değiştirilmeli.");
+    }
+    const prevLegacy: LegacyVariations | null = existing ? rowToLegacyView(existing) : null;
+    const legacy: LegacyVariations = {
+      sizeName: p.sizeName,
+      sizes: p.sizes.map((s) => ({
+        value: s.value,
+        priceCents: s.price == null ? null : toCents(s.price),
+        costCents: s.cost == null ? null : toCents(s.cost),
+      })),
+      colorName: p.colorName,
+      colors: p.colors.map((c) => ({
+        value: c.value,
+        shade: c.shade,
+        ...(c.price != null ? { priceCents: toCents(c.price) } : {}),
+        ...(c.cost != null ? { costCents: toCents(c.cost) } : {}),
+      })),
+      cellOverrides: p.cells
+        .filter((c) => c.price != null || c.cost != null || c.enabled === false)
+        .map((c) => ({
+          size: c.size,
+          color: c.color,
+          priceCents: c.price == null ? null : toCents(c.price),
+          costCents: c.cost == null ? null : toCents(c.cost),
+          ...(c.enabled === false ? { enabled: false } : {}),
+        })),
+      // Verilmeyen (undefined) alanlar yazilmaz: mevcut kip/grup fiyatlari korunur (yeni profilde varsayilan: null / []).
+      priceVaryOn: p.priceVaryOn !== undefined ? p.priceVaryOn : (prevLegacy?.priceVaryOn ?? null),
+      sizeGroupPrices:
+        p.sizeGroups !== undefined
+          ? sanitizeSizeGroupPrices(
+              p.sizeGroups.map((g) => ({
+                group: g.group,
+                priceCents: g.price == null ? null : toCents(g.price),
+                costCents: g.cost == null ? null : toCents(g.cost),
+              })),
+              p.sizes,
+            )
+          : sanitizeSizeGroupPrices(prevLegacy?.sizeGroupPrices ?? [], p.sizes),
+    };
+    model = legacyToModel(legacy);
+  }
+  return {
+    variationsJson: serializeVariationModel(model),
+    ...modelToLegacyColumns(model, { sizeName: p.sizeName, colorName: p.colorName }),
+  };
+}
+
 /** Dogrulanmis girdiyi (dolar) veritabani alanlarina (sent, JSON) cevirir. */
-function toData(p: ParsedProfileInput): Prisma.ListingProfileUncheckedCreateInput {
-  // Silinmis/yeniden adlandirilmis beden veya renklere ait hucre ayarlari atilir.
-  const sizeSet = new Set(p.sizes.map((x) => x.value));
-  const colorSet = new Set(p.colors.map((x) => x.value));
+function toData(p: ParsedProfileInput, existing?: ListingProfile): Prisma.ListingProfileUncheckedCreateInput {
   return {
     name: p.name,
     isActive: p.isActive,
     description: p.description,
     price: toCents(p.price),
     quantity: p.quantity,
-    sizeName: p.sizeName,
-    sizeOptions: JSON.stringify(
-      p.sizes.map((s) => ({
-        value: s.value,
-        priceCents: s.price == null ? null : toCents(s.price),
-        costCents: s.cost == null ? null : toCents(s.cost),
-      })),
-    ),
-    colorName: p.colorName,
-    colorOptions: JSON.stringify(
-      p.colors.map((c) => ({
-        value: c.value,
-        shade: c.shade,
-        ...(c.price != null ? { priceCents: toCents(c.price) } : {}),
-        ...(c.cost != null ? { costCents: toCents(c.cost) } : {}),
-      })),
-    ),
+    ...variationColumns(p, existing),
     taxonomyId: p.taxonomyId ?? null,
     shippingProfileId: p.shippingProfileId ?? null,
     returnPolicyId: p.returnPolicyId ?? null,
@@ -129,33 +185,6 @@ function toData(p: ParsedProfileInput): Prisma.ListingProfileUncheckedCreateInpu
     isTaxable: p.isTaxable,
     attributes: JSON.stringify(p.attributes),
     personalization: JSON.stringify(p.personalization),
-    cellOverrides: JSON.stringify(
-      p.cells
-        .filter((c) => (c.price != null || c.cost != null || c.enabled === false) && sizeSet.has(c.size) && colorSet.has(c.color))
-        .map((c) => ({
-          size: c.size,
-          color: c.color,
-          priceCents: c.price == null ? null : toCents(c.price),
-          costCents: c.cost == null ? null : toCents(c.cost),
-          ...(c.enabled === false ? { enabled: false } : {}),
-        })),
-    ),
-    // Verilmeyen (undefined) alanlar yazilmaz: mevcut kip/grup fiyatlari korunur (yeni profilde varsayilan: null / []).
-    ...(p.priceVaryOn !== undefined ? { priceVaryOn: p.priceVaryOn } : {}),
-    ...(p.sizeGroups !== undefined
-      ? {
-          sizeGroupPrices: JSON.stringify(
-            sanitizeSizeGroupPrices(
-              p.sizeGroups.map((g) => ({
-                group: g.group,
-                priceCents: g.price == null ? null : toCents(g.price),
-                costCents: g.cost == null ? null : toCents(g.cost),
-              })),
-              p.sizes,
-            ),
-          ),
-        }
-      : {}),
     baseCostCents: p.baseCost == null ? null : toCents(p.baseCost),
     buyerShippingCents: p.buyerShipping == null ? null : toCents(p.buyerShipping),
     notes: p.notes || null,
@@ -184,7 +213,7 @@ export async function previewProfileFromInput(id: string, input: ProfileInput): 
   const parsed = profileInputSchema.parse(input);
   const row = await prisma.listingProfile.findUnique({ where: { id } });
   if (!row) return null;
-  return toDTO({ ...row, ...(toData(parsed) as unknown as Partial<ListingProfile>) } as ListingProfile);
+  return toDTO({ ...row, ...(toData(parsed, row) as unknown as Partial<ListingProfile>) } as ListingProfile);
 }
 
 export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
@@ -200,8 +229,8 @@ export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
 export async function updateProfile(id: string, input: ProfileInput): Promise<ProfileDTO | null> {
   const parsed = profileInputSchema.parse(input);
   try {
-    const before = await prisma.listingProfile.findUnique({ where: { id }, select: { name: true, driveFolderId: true } });
-    const row = await prisma.listingProfile.update({ where: { id }, data: toData(parsed) });
+    const before = await prisma.listingProfile.findUnique({ where: { id } });
+    const row = await prisma.listingProfile.update({ where: { id }, data: toData(parsed, before ?? undefined) });
     // Profil adi degistiyse Drive klasoru de yeniden adlandirilir (en iyi caba).
     if (before?.driveFolderId && before.name !== row.name) await renameProfileFolder(before.driveFolderId, row.name);
     return toDTO(row);
@@ -234,8 +263,8 @@ export async function upsertProfilesByName(
   let updated = 0;
   await prisma.$transaction(async (tx) => {
     for (const p of parsed) {
-      const data = toData(p);
-      const existing = await tx.listingProfile.findUnique({ where: { name: p.name }, select: { id: true } });
+      const existing = await tx.listingProfile.findUnique({ where: { name: p.name } });
+      const data = toData(p, existing ?? undefined);
       if (existing) {
         await tx.listingProfile.update({ where: { id: existing.id }, data });
         updated++;

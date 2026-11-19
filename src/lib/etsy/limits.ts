@@ -36,8 +36,11 @@ export const QUANTITY_MAX = 999;
  */
 export const VARIATION_VALUE_MAX = 20;
 export const VARIATION_OPTIONS_MAX = 70;
-/** Bir ilanda en fazla 400 urun (beden x renk). */
+/** Bir ilanda en fazla 400 urun (varyasyon carpimi). 3 varyasyonlu ilanda fiyat/adet/SKU tum ozelliklere bagli degilse 2500 (bkz. variations/limits.ts). */
 export const MAX_PRODUCTS = 400;
+export const MAX_PRODUCTS_THREE_VARIATIONS = 2500;
+/** Bir ilanda en fazla 3 varyasyon ozelligi (Etsy ucuncu varyasyon destegi). */
+export const MAX_VARIATION_PROPERTIES = 3;
 
 // --- Bolum ------------------------------------------------------------------------
 export const SECTION_TITLE_MAX = 24;
@@ -227,8 +230,8 @@ export function validateVariationOptions(values: readonly string[], label = "Var
   return null;
 }
 
-export function validateProductCount(count: number): string | null {
-  return count > MAX_PRODUCTS ? `Toplam ürün sayısı en fazla ${MAX_PRODUCTS} olabilir (şu an ${count})` : null;
+export function validateProductCount(count: number, cap: number = MAX_PRODUCTS): string | null {
+  return count > cap ? `Toplam ürün sayısı en fazla ${cap} olabilir (şu an ${count})` : null;
 }
 
 // --- Bolum ---------------------------------------------------------------------------------------
