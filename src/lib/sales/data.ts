@@ -1,0 +1,72 @@
+import "server-only";
+import { prisma } from "@/lib/db";
+import {
+  parseCellOverrides,
+  parseColorOptions,
+  parseSizeGroupPrices,
+  parseSizeOptions,
+} from "@/lib/profiles/types";
+import { parsePriceVaryOn } from "@/lib/listing-types";
+import type { CostProfile } from "./cost";
+import { buildListingIndex, type ListingIndex, type ListingRef } from "./match";
+
+export type SalesRefs = {
+  listings: ListingRef[];
+  index: ListingIndex;
+  costProfiles: Map<string, CostProfile>;
+  /** profileId -> beden/renk varyasyon adlari */
+  nameHints: Map<string, { sizeName: string; colorName: string }>;
+};
+
+/** Eslestirme icin yerel ilanlar, bolumler ve profil maliyet verisi. */
+export async function loadSalesRefs(): Promise<SalesRefs> {
+  const [rows, sections, profiles] = await Promise.all([
+    prisma.listing.findMany({
+      where: { state: { notIn: ["draft"] } },
+      select: {
+        id: true,
+        etsyListingId: true,
+        sku: true,
+        title: true,
+        state: true,
+        profileId: true,
+        etsyCreatedAt: true,
+        createdAt: true,
+        section: { select: { name: true } },
+        skuRef: { select: { code: true } },
+        profile: { select: { name: true } },
+      },
+    }),
+    prisma.section.findMany({ select: { code: true, name: true } }),
+    prisma.listingProfile.findMany(),
+  ]);
+  const listings: ListingRef[] = rows.map((l) => ({
+    id: l.id,
+    etsyListingId: l.etsyListingId,
+    sku: l.sku,
+    skuCode: l.skuRef?.code ?? null,
+    title: l.title,
+    state: l.state,
+    sectionName: l.section?.name ?? null,
+    profileId: l.profileId,
+    profileName: l.profile?.name ?? null,
+    startedAt: l.etsyCreatedAt ?? l.createdAt,
+  }));
+  const costProfiles = new Map<string, CostProfile>();
+  const nameHints = new Map<string, { sizeName: string; colorName: string }>();
+  for (const p of profiles) {
+    costProfiles.set(p.id, {
+      price: p.price,
+      baseCostCents: p.baseCostCents,
+      sizes: parseSizeOptions(p.sizeOptions),
+      colors: parseColorOptions(p.colorOptions),
+      cellOverrides: parseCellOverrides(p.cellOverrides),
+      priceVaryOn: parsePriceVaryOn(p.priceVaryOn),
+      sizeGroupPrices: parseSizeGroupPrices(p.sizeGroupPrices),
+      sizeName: p.sizeName,
+      colorName: p.colorName,
+    });
+    nameHints.set(p.id, { sizeName: p.sizeName, colorName: p.colorName });
+  }
+  return { listings, index: buildListingIndex(listings, sections), costProfiles, nameHints };
+}

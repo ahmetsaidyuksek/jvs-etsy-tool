@@ -1,7 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { syncSales } from "@/lib/sales/sync";
+import { prisma } from "@/lib/db";
 import { purgeOldActivity } from "@/lib/activity/service";
 import { purgeExpired } from "@/lib/trash/service";
+
+export const maxDuration = 60;
 
 // Gunluk Vercel Cron (vercel.json): suresi dolan "Silinenler" kayitlarini kalici siler.
 // Vercel, CRON_SECRET tanimliysa istege `Authorization: Bearer <CRON_SECRET>` ekler. Bu rota ana oturum
@@ -27,7 +31,21 @@ export async function GET(request: Request) {
     const purged = await purgeExpired();
     // Etkinlik gunlugu (Gunluk) 90 gun saklanir; ayni gunluk cron'da temizlenir.
     const activityPurged = await purgeOldActivity();
-    return NextResponse.json({ ok: true, purged, activityPurged }, { headers: { "Cache-Control": "no-store" } });
+    // Satis verisi taze kalsin (salt okunur Etsy GET). Hata temizligi bozmaz; Etsy bagli degilse atlanir.
+    let sales: { newReceipts: number } | { error: string } | null = null;
+    try {
+      // Ilk (365 gunluk) senkron yalnizca Satislar sayfasindaki dugmeyle yapilir; cron sadece artimli calisir.
+      const hasReceipts = (await prisma.etsyReceipt.count()) > 0;
+      if (hasReceipts) {
+        const r = await syncSales();
+        sales = { newReceipts: r.newReceipts };
+      } else {
+        sales = { error: "ilk-senkron-bekleniyor" };
+      }
+    } catch (err) {
+      sales = { error: err instanceof Error ? err.name : "hata" };
+    }
+    return NextResponse.json({ ok: true, purged, activityPurged, sales }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Temizlik başarısız oldu." }, { status: 500 });
   }

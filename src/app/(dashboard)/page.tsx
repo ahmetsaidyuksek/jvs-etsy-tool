@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { LocalListingsCard } from "@/components/dashboard/local-listings-card";
+import { SalesSummaryCard } from "@/components/dashboard/sales-summary-card";
 import { ShopStats } from "@/components/dashboard/shop-stats";
 import {
   DashboardHeaderSkeleton,
@@ -18,6 +19,9 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
       </Suspense>
       <Suspense fallback={<ShopStatsSkeleton />}>
         <ShopStats searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={<LocalListingsSkeleton />}>
+        <SalesSummaryCard />
       </Suspense>
       <Suspense fallback={<LocalListingsSkeleton />}>
         <LocalListingsCard />

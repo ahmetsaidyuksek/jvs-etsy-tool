@@ -460,3 +460,65 @@ model ActivityLog {
 
   @@index([createdAt])
 }
+
+/// Etsy siparisi (receipt) yerel kopyasi ("Satislar"). YALNIZCA Etsy'den okunur; aliciya ait ad/e-posta/adres SAKLANMAZ (yalnizca ulke).
+model EtsyReceipt {
+  id             String            @id @default(cuid())
+  /// Etsy receipt_id (32 bit'i asabilir; metin)
+  receiptId      String            @unique
+  /// Etsy siparis olusturma zamani
+  createdAt      DateTime
+  status         String            @default("")
+  isPaid         Boolean           @default(true)
+  isShipped      Boolean           @default(false)
+  /// ISO ulke kodu (alici PII'si degil)
+  country        String?
+  currency       String            @default("USD")
+  /// Sent
+  grandtotalCents Int              @default(0)
+  subtotalCents  Int               @default(0)
+  shippingCents  Int               @default(0)
+  taxCents       Int               @default(0)
+  discountCents  Int               @default(0)
+  /// Minimal JSON: { updated, shipped, gift }
+  raw            String            @default("{}")
+  syncedAt       DateTime          @default(now())
+  transactions   EtsyTransaction[]
+
+  @@index([createdAt])
+  @@index([isShipped])
+}
+
+/// Siparisin kalemi. printed = YALNIZCA yerel "Basildi" isareti (Etsy'ye hicbir zaman gonderilmez; senkron ezmez).
+model EtsyTransaction {
+  id              String      @id @default(cuid())
+  transactionId   String      @unique
+  receiptId       String
+  receipt         EtsyReceipt @relation(fields: [receiptId], references: [receiptId], onDelete: Cascade)
+  /// Receipt'in olusturulma zamani (sorgu kolayligi icin kopya)
+  createdAt       DateTime
+  /// Etsy listing_id
+  etsyListingId   String
+  /// Eslesen yerel ilan (FK degil; senkronda ve okurken yeniden eslenir)
+  listingId       String?
+  sku             String      @default("")
+  /// Ayristirilan SKU kodu (ornegin HAL-0001)
+  skuCode         String?
+  profileId       String?
+  designNumber    Int?
+  color           String?
+  size            String?
+  quantity        Int         @default(1)
+  /// Birim fiyat, sent
+  priceCents      Int         @default(0)
+  title           String      @default("")
+  /// Kisisellestirme metni (varyasyon cevaplari)
+  personalization String?
+  printed         Boolean     @default(false)
+  printedAt       DateTime?
+
+  @@index([receiptId])
+  @@index([createdAt])
+  @@index([etsyListingId])
+  @@index([printed])
+}

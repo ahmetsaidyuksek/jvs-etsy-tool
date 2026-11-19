@@ -160,6 +160,18 @@ export type EtsyTransaction = {
   price: EtsyPrice;
   shipping_cost?: EtsyPrice;
   created_timestamp?: number;
+  /** Etsy: ilanin / varyasyonun SKU'su (bos olabilir) */
+  sku?: string | null;
+  product_id?: number;
+  /** Secilen varyasyonlar ve kisisellestirme cevaplari */
+  variations?: EtsyTransactionVariation[];
+};
+
+export type EtsyTransactionVariation = {
+  property_id?: number;
+  value_id?: number | null;
+  formatted_name?: string | null;
+  formatted_value?: string | null;
 };
 
 export type EtsyShopReceipt = {
@@ -170,6 +182,14 @@ export type EtsyShopReceipt = {
   grandtotal: EtsyPrice;
   subtotal?: EtsyPrice;
   total_price?: EtsyPrice;
+  total_shipping_cost?: EtsyPrice;
+  total_tax_cost?: EtsyPrice;
+  discount_amt?: EtsyPrice;
+  is_shipped?: boolean;
+  is_gift?: boolean;
+  /** Alici ulkesi (ISO). Ad/e-posta/adres alanlari bilerek tanimlanmaz ve saklanmaz. */
+  country_iso?: string | null;
+  updated_timestamp?: number;
   transactions: EtsyTransaction[];
 };
 
