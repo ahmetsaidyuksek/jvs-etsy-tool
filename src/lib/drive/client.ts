@@ -397,3 +397,52 @@ export async function getUploadedFile(fileId: string): Promise<DriveFile> {
   if (f.trashed) throw new DriveError("Dosya Drive'da çöpe taşınmış.", 404);
   return f;
 }
+
+/**
+ * Küçük bir dosyayı (bellekteki bayt) multipart olarak yükler (yedekler için). Yazma isteği: yeniden denenmez
+ * (401'de jeton bir kez yenilenir).
+ */
+export async function uploadSmallFile(args: {
+  name: string;
+  parentId: string;
+  mimeType: string;
+  data: Uint8Array;
+}): Promise<DriveFile> {
+  const name = args.name.trim();
+  if (!name || name.length > 255) throw new DriveError("Dosya adı 1-255 karakter olmalı.", 400);
+  if (args.data.byteLength > 10 * 1024 * 1024) throw new DriveError("Dosya çok büyük (en fazla 10 MB).", 400);
+  const boundary = `bkp${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  const meta = JSON.stringify({ name, parents: [assertId(args.parentId)] });
+  const CRLF = String.fromCharCode(13, 10);
+  const body = Buffer.concat([
+    Buffer.from(`--${boundary}${CRLF}Content-Type: application/json; charset=UTF-8${CRLF}${CRLF}${meta}${CRLF}--${boundary}${CRLF}Content-Type: ${args.mimeType}${CRLF}${CRLF}`),
+    Buffer.from(args.data),
+    Buffer.from(`${CRLF}--${boundary}--`),
+  ]);
+  const url = new URL(UPLOAD_API);
+  url.searchParams.set("uploadType", "multipart");
+  url.searchParams.set("supportsAllDrives", "true");
+  url.searchParams.set("fields", "id,name,size,modifiedTime");
+  let refreshed = false;
+  for (;;) {
+    const token = await getAccessToken(refreshed);
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
+        body,
+        cache: "no-store",
+      });
+    } catch {
+      throw new DriveError("Google Drive'e ulaşılamadı. İnternet bağlantınızı kontrol edin.");
+    }
+    if (res.ok) return (await res.json()) as DriveFile;
+    await res.body?.cancel().catch(() => undefined);
+    if (res.status === 401 && !refreshed) {
+      refreshed = true;
+      continue;
+    }
+    throw errorFor(res.status);
+  }
+}

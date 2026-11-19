@@ -6,7 +6,7 @@ export type ActivityLevel = (typeof ACTIVITY_LEVELS)[number];
 export const RETENTION_DAYS = 90;
 export const PAGE_SIZE = 50;
 
-export type ActivityCategoryId = "delete" | "etsy" | "sync" | "bulk" | "upload" | "settings" | "copy" | "edit";
+export type ActivityCategoryId = "delete" | "etsy" | "sync" | "bulk" | "upload" | "settings" | "copy" | "edit" | "backup";
 
 export type ActivityCategory = { id: ActivityCategoryId; label: string; prefixes: string[] };
 
@@ -20,6 +20,7 @@ export const ACTIVITY_CATEGORIES: ActivityCategory[] = [
   { id: "copy", label: "Kopyalama", prefixes: ["copy"] },
   { id: "edit", label: "Düzenleme", prefixes: ["edit"] },
   { id: "settings", label: "Ayarlar", prefixes: ["settings"] },
+  { id: "backup", label: "Yedek", prefixes: ["backup"] },
 ];
 
 export function categoryOf(action: string): ActivityCategory | null {

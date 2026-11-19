@@ -116,3 +116,12 @@ export async function deleteRowAction(
     return { error: describePrismaError(e) };
   }
 }
+
+/** Drive'a hemen yedekle (admin cerezi dogrulanir; cron ile ayni mantik). */
+export async function backupNowAction(): Promise<AdminFormState> {
+  if (!(await isAdminAuthed())) return { error: "Oturum süresi doldu." };
+  const { runDriveBackup } = await import("@/lib/backup/service");
+  const r = await runDriveBackup("manual");
+  if (!r.ok) return { error: r.message };
+  return { ok: `Yedek yüklendi: ${r.fileName} (${r.rows} satır, ${r.trashed} eski yedek çöpe taşındı).` };
+}

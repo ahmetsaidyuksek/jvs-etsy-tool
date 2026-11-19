@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { AlertTriangle, CircleAlert, Copy, FolderCog, Info, Layers, RefreshCw, Settings, Store, Trash2, Upload, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CircleAlert, Copy, Database, FolderCog, Info, Layers, RefreshCw, Settings, Store, Trash2, Upload, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,7 @@ const CATEGORY_ICONS: Record<ActivityCategoryId, LucideIcon> = {
   copy: Copy,
   edit: FolderCog,
   settings: Settings,
+  backup: Database,
 };
 
 function href(f: { category: string | null; q: string }, page: number): string {

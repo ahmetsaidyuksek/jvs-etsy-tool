@@ -83,6 +83,12 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 - `token`, `secret`, `password`, `api key` gibi adlı sütunlar maskelidir; değer yalnızca "göster" tıklamasıyla sunucudan istenir.
 - Tablolar Prisma şemasından otomatik çıkarılır; yeni model eklenince listeye kendiliğinden gelir. Silme işlemi şemadaki cascade/restrict kurallarını izler.
 
+## Veritabanı yedeği
+
+- **İndirme**: `/admin` ana sayfasında **Yedeği indir (JSON)** (`/admin/backup`, yalnızca admin çerezi). `etsy-yedek-YYYY-AA-GG-SSdd.json` (UTC) dosyası biçim sürümü, oluşturma zamanı, migration listesi (`_app_migrations`, yoksa `prisma/migrations` klasör adları) ve **tüm tabloların tüm satırlarını** içerir (tarihler ISO, bayt alanları base64; her tablo için alan türleri de yazılıdır). Dosya **Etsy/Google jetonlarını içerir**: gizli tutun, paylaşmayın.
+- **Haftalık Drive yedeği**: `vercel.json` cron'u `/api/cron/backup` her **Pazartesi 04:00 UTC** çalışır (`CRON_SECRET` Bearer doğrulaması; `maxDuration = 60`). Aynı JSON gzip'lenir, **AES-256-GCM** ile şifrelenir (anahtar `SESSION_SECRET`'ten HKDF-SHA256, etiket `backup-v1`) ve Drive'da ana klasör altındaki **Yedekler** klasörüne `etsy-yedek-...json.gz.enc` olarak yüklenir. Son **8** yedek tutulur, fazlası Drive çöpüne taşınır. Drive bağlı değilse cron uyarı kaydı yazar ve 200 döner. `/admin`'de **Şimdi Drive'a yedekle** düğmesi ve son yedek zamanı vardır; sonuçlar Günlük'te "Yedek" kategorisindedir.
+- **Şifre çözme**: `SESSION_SECRET=... node scripts/decrypt-backup.mjs etsy-yedek-2026-11-23-0400.json.gz.enc` aynı ada `.json` yazar. Dosya biçimi: `EBK1` (4) + sürüm (1) + iv (12) + tag (16) + şifreli gzip. **`SESSION_SECRET`'i değiştirirseniz eski Drive yedekleri çözülemez**; eski değeri saklayın.
+
 ## Etsy Bağlantısı
 
 ### 1. Etsy uygulaması oluşturma

@@ -20,7 +20,9 @@ import {
 import { countRows, getModels } from "@/lib/admin/data";
 import { isAdminAuthed } from "@/lib/admin/guard";
 import { isAdminConfigured } from "@/lib/admin/session";
+import { getLastBackup } from "@/lib/backup/service";
 import { adminLogoutAction } from "./actions";
+import { BackupNowButton } from "./_components/backup-now";
 import { AdminLoginForm } from "./_components/login-form";
 
 async function AdminBody() {
@@ -56,6 +58,7 @@ async function AdminBody() {
 
   const models = [...(await getModels()).values()];
   const counts = await Promise.all(models.map((m) => countRows(m)));
+  const last = await getLastBackup();
 
   return (
     <div className="space-y-4">
@@ -67,6 +70,43 @@ async function AdminBody() {
           </Button>
         </form>
       </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Yedek</CardTitle>
+          <CardDescription>
+            Yedek dosyası Etsy ve Google jetonlarını içerir; gizli tutun, paylaşmayın. Drive&apos;a haftalık
+            otomatik yedek şifrelenir (SESSION_SECRET ile), son 8 yedek saklanır.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-start gap-3">
+            {/* Dosya indirme (rota isleyicisi): istemci gezintisi degil */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a
+              href="/admin/backup"
+              className="inline-flex h-8 items-center rounded-md border px-3 text-sm hover:bg-muted"
+            >
+              Yedeği indir (JSON)
+            </a>
+            <BackupNowButton />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Son Drive yedeği:{" "}
+            {last ? (
+              <span className={last.ok ? undefined : "text-destructive"}>
+                {new Intl.DateTimeFormat("tr-TR", {
+                  timeZone: "Europe/Istanbul",
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }).format(last.at)}{" "}
+                — {last.label}
+              </span>
+            ) : (
+              "henüz yok"
+            )}
+          </p>
+        </CardContent>
+      </Card>
       <Table>
         <TableHeader>
           <TableRow>

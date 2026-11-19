@@ -11,7 +11,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   // Vercel Cron: oturum cerezi yoktur; rota CRON_SECRET (Authorization: Bearer) ile kendini korur.
-  if (pathname === "/api/cron/purge-trash") {
+  if (pathname === "/api/cron/purge-trash" || pathname === "/api/cron/backup") {
     return NextResponse.next();
   }
   const authed = await verifySessionToken(
