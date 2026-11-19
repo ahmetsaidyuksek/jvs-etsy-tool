@@ -6,7 +6,7 @@ import { requireSession } from "@/lib/auth";
 import { loadTaxonomyProperties } from "@/lib/etsy/load-options";
 import { applyProfilePropagation, type ApplyResult } from "@/lib/profiles/propagate-service";
 import type { TaxonomyPropertyOption } from "@/lib/etsy/options";
-import { parseProfileRow } from "@/lib/profiles/columns";
+import { parseProfileRow, preserveAbsentColumns } from "@/lib/profiles/columns";
 import { MAX_PROFILE_IMPORT_ROWS, parseProfilesBuffer } from "@/lib/profiles/parse-file";
 import { profileInputSchema, type ProfileInput } from "@/lib/profiles/types";
 import {
@@ -14,6 +14,7 @@ import {
   createProfile,
   duplicateProfile,
   existingProfileNames,
+  listProfiles,
   updateProfile,
   upsertProfilesByName,
 } from "@/lib/repositories/profiles";
@@ -144,6 +145,10 @@ export async function previewProfileImportAction(formData: FormData): Promise<Im
     const results = parsed.rows.map((row) => ({ row, res: parseProfileRow(row) }));
     const existing = await existingProfileNames(results.map((r) => r.row.name.trim()).filter(Boolean));
 
+    // Eski dosyalarda olmayan sutunlar icin mevcut profilin degerleri korunur
+    const needsExisting = results.some(({ row }) => (row.absent?.length ?? 0) > 0 && existing.has(row.name.trim()));
+    const byName = new Map((needsExisting ? await listProfiles() : []).map((p) => [p.name, p]));
+
     const seen = new Set<string>();
     const rows: ImportPreviewRow[] = [];
     const inputs: ProfileInput[] = [];
@@ -158,7 +163,7 @@ export async function previewProfileImportAction(formData: FormData): Promise<Im
       }
       const exists = existing.has(name);
       if (errors.length === 0 && res.ok) {
-        inputs.push(res.input);
+        inputs.push(preserveAbsentColumns(res.input, byName.get(name), row.absent));
         if (exists) updated++;
         else created++;
       }

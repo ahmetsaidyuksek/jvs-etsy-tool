@@ -3,16 +3,22 @@ import { z } from "zod";
 import {
   errorSummary,
   normalizeRow,
+  parseBool,
   rowFromListing,
   rowToListingInput,
   validateRows,
   type BulkRow,
 } from "@/lib/bulk/columns";
+import { computeReadiness } from "@/lib/readiness/load";
+import type { ReadinessResult } from "@/lib/readiness/check";
+import type { ListingDTO } from "@/lib/listing-types";
 import { listingInputSchema, type LockGroup, type SyncStatus } from "@/lib/listing-types";
 import {
   createListing,
   findListingIdsBySkus,
+  getListing,
   getListingOrigins,
+  setListingAdsEnabled,
   updateListing,
 } from "@/lib/repositories/listings";
 
@@ -21,6 +27,10 @@ const IMPORTED_SKU_MESSAGE = "Bu SKU mağazadan içe aktarılan (salt okunur) bi
 
 function messageOf(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message.slice(0, 300) : fallback;
+}
+
+function sameExceptAds(a: BulkRow, b: BulkRow): boolean {
+  return (Object.keys(a) as (keyof BulkRow)[]).every((k) => k === "ads" || a[k].trim() === b[k].trim());
 }
 
 // --- Kaydet ---------------------------------------------------------------------
@@ -49,6 +59,8 @@ export type SaveRowResult = {
   /** Elle duzenleme kilitleri (profil degisikliklerinden korunan gruplar) */
   lockedGroups?: LockGroup[];
   created?: boolean;
+  /** "Yayina hazirlik" ozeti (kayit sonrasi hal) */
+  readiness?: ReadinessResult;
 };
 
 export type SaveBulkResult = { ok: true; results: SaveRowResult[] } | { ok: false; error: string };
@@ -73,6 +85,7 @@ export async function saveBulkRows(items: SaveRowItem[]): Promise<SaveBulkResult
     const claimed = new Set<string>(); // aynı ilanı iki satır güncellemesin
 
     const results: SaveRowResult[] = [];
+    const dtos = new Map<string, ListingDTO>();
     for (let idx = 0; idx < list.length; idx++) {
       const item = list[idx];
       const errors = rowErrors[idx];
@@ -110,10 +123,19 @@ export async function saveBulkRows(items: SaveRowItem[]): Promise<SaveBulkResult
           targetId = sameSku.find((x) => !claimed.has(x)) ?? null;
         }
 
+        // Ads yalnizca yerel takip alanidir (Etsy'ye gitmez): ayri yazilir; yalniz Ads degistiyse ilan "gonderilmeli" olmaz.
+        const ads = parseBool(item.row.ads) ?? undefined;
         if (targetId) {
           claimed.add(targetId);
-          const dto = await updateListing(targetId, parsed.data, { source: "manual" });
+          const before = ads === undefined ? null : await getListing(targetId);
+          const onlyAds = before !== null && sameExceptAds(rowFromListing(before), item.row);
+          const dto = onlyAds ? before : await updateListing(targetId, parsed.data, { source: "manual" });
+          if (dto && ads !== undefined && ads !== dto.adsEnabled) {
+            await setListingAdsEnabled(dto.id, ads);
+            dto.adsEnabled = ads;
+          }
           if (dto) {
+            dtos.set(dto.id, dto);
             results.push({
               clientKey: item.clientKey,
               ok: true,
@@ -133,7 +155,12 @@ export async function saveBulkRows(items: SaveRowItem[]): Promise<SaveBulkResult
           // SKU eşleşmesi arada silinmişse yeni ilan olarak oluştur
         }
         const dto = await createListing(parsed.data);
+        if (ads !== undefined && ads !== dto.adsEnabled) {
+          await setListingAdsEnabled(dto.id, ads);
+          dto.adsEnabled = ads;
+        }
         claimed.add(dto.id);
+        dtos.set(dto.id, dto);
         results.push({
           clientKey: item.clientKey,
           ok: true,
@@ -147,6 +174,11 @@ export async function saveBulkRows(items: SaveRowItem[]): Promise<SaveBulkResult
       } catch (err) {
         results.push({ clientKey: item.clientKey, ok: false, error: messageOf(err, "Kaydedilemedi.") });
       }
+    }
+    // "Yayina hazirlik": kaydedilen ilanlar icin tek toplu hesap
+    if (dtos.size > 0) {
+      const ready = await computeReadiness([...dtos.values()]);
+      for (const r of results) if (r.ok && r.id) r.readiness = ready.get(r.id);
     }
     return { ok: true, results };
   } catch (err) {

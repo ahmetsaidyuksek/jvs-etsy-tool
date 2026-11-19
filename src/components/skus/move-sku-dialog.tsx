@@ -141,6 +141,13 @@ export function MoveSkuDialog({
                   {preview.listingsRetitled > 0 && ` (${preview.listingsRetitled} ilanın başlığı yeni koda dönecek)`}
                   {preview.listingsMarkedDirty > 0 && `; Etsy'de yayında olan ${preview.listingsMarkedDirty} ilan "gönderilmeli" olarak işaretlenecek`}.
                 </li>
+                {preview.listingsResku > 0 && (
+                  <li>
+                    {preview.listingsResku} ilanın Etsy SKU alanı yeni koda göre güncellenecek
+                    {preview.skuSamples.length > 0 && ` (${preview.skuSamples.map((x) => `${x.from} → ${x.to}`).join(", ")})`}.
+                  </li>
+                )}
+                {preview.mockupRenames > 0 && <li>{preview.mockupRenames} üretilmiş mockup dosyasının adı yeni koda göre değişecek (Drive dahil).</li>}
                 {preview.importedSkipped > 0 && <li className="text-muted-foreground">{preview.importedSkipped} içeri aktarılmış ilana dokunulmayacak.</li>}
               </ul>
             )}

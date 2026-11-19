@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { deleteBulkListingsAction, saveBulkRowsAction } from "@/app/(dashboard)/bulk/actions";
+import { deleteBulkListingsAction, saveBulkRowsAction, setBulkAdsAction } from "@/app/(dashboard)/bulk/actions";
 import { relinkListingsAction } from "@/app/(dashboard)/listings/actions";
 import {
   COLUMNS,
@@ -56,6 +56,7 @@ import type { Option, TaxonomyOption } from "@/lib/etsy/options";
 import { LISTING_ORIGIN_LABELS, type ListingOrigin, type LockGroup, type SyncStatus } from "@/lib/listing-types";
 import { cn } from "@/lib/utils";
 import { BIG_DELETE_ITEM_THRESHOLD, CONFIRM_WORD } from "@/lib/trash/confirm";
+import type { ReadinessSummary } from "@/components/readiness/readiness-badge";
 import { BulkEditDialog, type BulkEditKind, type PatchFn } from "./bulk-edit-dialog";
 import { buildColumns, buildGutter } from "./grid-columns";
 import { ImportDialog } from "./import-dialog";
@@ -85,12 +86,16 @@ export type InitialRow = {
   locks: LockGroup[];
   profileId: string | null;
   origin: ListingOrigin;
+  readiness?: ReadinessSummary;
 };
 
 /** Kaynak filtresi: all = tumu */
 export type BulkOrigin = ListingOrigin | "all";
 
 export type BulkFilter = "all" | "unsynced" | "error";
+
+/** Yayina hazirlik filtresi: errors = Sorunlular, warnings = Uyarili */
+export type BulkReady = "all" | "errors" | "warnings";
 
 export type BulkOptions = {
   shipping: Option[];
@@ -107,6 +112,12 @@ const ORIGIN_ITEMS: { value: BulkOrigin; label: string }[] = [
   { value: "all", label: "Kaynak: Tümü" },
   { value: "app", label: `Kaynak: ${LISTING_ORIGIN_LABELS.app}` },
   { value: "imported", label: `Kaynak: ${LISTING_ORIGIN_LABELS.imported}` },
+];
+
+const READY_ITEMS: { value: BulkReady; label: string }[] = [
+  { value: "all", label: "Hazırlık: Tümü" },
+  { value: "errors", label: "Sorunlular" },
+  { value: "warnings", label: "Uyarılı" },
 ];
 
 const FILTER_ITEMS: { value: BulkFilter; label: string }[] = [
@@ -141,11 +152,13 @@ export function BulkGrid({
   initialRows,
   filter,
   origin,
+  ready,
   options,
 }: {
   initialRows: InitialRow[];
   filter: BulkFilter;
   origin: BulkOrigin;
+  ready: BulkReady;
   options: BulkOptions;
 }) {
   const router = useRouter();
@@ -153,12 +166,13 @@ export function BulkGrid({
   const wrapperRef = useRef<HTMLDivElement>(null);
 
   const [rows, setRows] = useState<GridRow[]>(() =>
-    initialRows.map((r) => gridRowFromSaved(r.id, r.values, r.sync, r.syncError, r.locks, r.profileId, r.origin)),
+    initialRows.map((r) => gridRowFromSaved(r.id, r.values, r.sync, r.syncError, r.locks, r.profileId, r.origin, r.readiness)),
   );
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [hidden, setHidden] = useState<Set<ColumnKey>>(loadHidden);
   const [filterValue, setFilterValue] = useState<BulkFilter>(filter);
   const [originValue, setOriginValue] = useState<BulkOrigin>(origin);
+  const [readyValue, setReadyValue] = useState<BulkReady>(ready);
   const [gridHeight, setGridHeight] = useState(520);
   const [wide, setWide] = useState(true);
 
@@ -297,6 +311,14 @@ export function BulkGrid({
     const processed = next.map((r) => {
       const prev = prevByKey.get(r._key);
       if (!prev || prev === r || sameValues(prev, r)) return r;
+      // Ads yalnizca yerel takip: kayitli satirda tek basina degisirse hemen yazilir (satir "degisti" olmaz, ilan "gonderilmeli" olmaz)
+      if (prev._id && prev.ads !== r.ads && COLUMN_KEYS.every((k) => k === "ads" || prev[k] === r[k])) {
+        const on = r.ads.trim().toUpperCase() === "TRUE";
+        void setBulkAdsAction([prev._id], on).then((res) => {
+          if (!res.ok) toast.error(res.error);
+        });
+        return { ...prev, ads: on ? "TRUE" : "FALSE" };
+      }
       if (prev._origin === "imported") return prev; // salt okunur: her turlu degisiklik (yapistirma, silme) geri alinir
       return { ...r, _status: r._status === "clean" ? ("modified" as const) : r._status, _saveError: null };
     });
@@ -418,7 +440,7 @@ export function BulkGrid({
             skippedImported++;
             continue;
           }
-          next[idx] = { ...cur, ...values, _status: cur._status === "new" ? "new" : "modified", _saveError: null };
+          next[idx] = { ...cur, ...values, ads: values.ads.trim() ? values.ads : cur.ads, _status: cur._status === "new" ? "new" : "modified", _saveError: null };
           touched.add(cur._key);
           updated++;
         } else {
@@ -435,6 +457,27 @@ export function BulkGrid({
   }
 
   // --- Toplu degisiklik ---
+  async function setSelectedAds(enabled: boolean) {
+    const targets = rowsRef.current.filter((r) => selected.has(r._key));
+    const ids = targets.map((r) => r._id).filter((x): x is string => Boolean(x));
+    if (ids.length > 0) {
+      const res = await setBulkAdsAction(ids, enabled);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+    }
+    const value = enabled ? "TRUE" : "FALSE";
+    setRows((prev) =>
+      prev.map((r) => {
+        if (!selected.has(r._key) || r.ads === value) return r;
+        if (r._id) return { ...r, ads: value };
+        return r._origin === "imported" ? r : { ...r, ads: value };
+      }),
+    );
+    toast.success(`${targets.length} satırda Ads ${enabled ? "açıldı" : "kapatıldı"}. (Yalnızca yerel takip; Etsy'ye gönderilmez.)`);
+  }
+
   function applyPatch(patch: PatchFn) {
     const keys = new Set(selected);
     const skipped: string[] = [];
@@ -512,6 +555,7 @@ export function BulkGrid({
                 _sync: x.syncStatus ?? r._sync ?? "local",
                 _syncError: x.syncError ?? null,
                 _locks: x.lockedGroups ?? r._locks,
+                _ready: x.readiness ?? r._ready,
                 _status: "clean" as const,
                 _saveError: null,
               };
@@ -602,16 +646,18 @@ export function BulkGrid({
     );
   }, []);
 
-  function navigate(nextFilter: BulkFilter, nextOrigin: BulkOrigin) {
-    if (nextFilter === filterValue && nextOrigin === originValue) return;
+  function navigate(nextFilter: BulkFilter, nextOrigin: BulkOrigin, nextReady: BulkReady = readyValue) {
+    if (nextFilter === filterValue && nextOrigin === originValue && nextReady === readyValue) return;
     if (dirtyCount > 0 && !window.confirm("Kaydedilmemiş değişiklikler var; filtre değişirse kaybolacak. Devam edilsin mi?")) {
       return;
     }
     setFilterValue(nextFilter);
     setOriginValue(nextOrigin);
+    setReadyValue(nextReady);
     const params = new URLSearchParams();
     if (nextFilter !== "all") params.set("filter", nextFilter);
     if (nextOrigin !== "all") params.set("origin", nextOrigin);
+    if (nextReady !== "all") params.set("ready", nextReady);
     const qs = params.toString();
     router.replace(qs ? `/bulk?${qs}` : "/bulk");
   }
@@ -648,7 +694,7 @@ export function BulkGrid({
 
         <Select
           value={originValue}
-          onValueChange={(v) => v && navigate(filterValue, v as BulkOrigin)}
+          onValueChange={(v) => v && navigate(filterValue, v as BulkOrigin, readyValue)}
           items={ORIGIN_ITEMS}
         >
           <SelectTrigger aria-label="Kaynak filtresi" className="w-48">
@@ -656,6 +702,23 @@ export function BulkGrid({
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
             {ORIGIN_ITEMS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={readyValue}
+          onValueChange={(v) => v && navigate(filterValue, originValue, v as BulkReady)}
+          items={READY_ITEMS}
+        >
+          <SelectTrigger aria-label="Yayına hazırlık filtresi" className="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            {READY_ITEMS.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 {o.label}
               </SelectItem>
@@ -708,6 +771,9 @@ export function BulkGrid({
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setEditKind("shipping")}>Kargo profili…</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setEditKind("return")}>İade politikası…</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => void setSelectedAds(true)}>Ads aç (yerel takip)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void setSelectedAds(false)}>Ads kapat</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 

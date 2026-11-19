@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { readinessTitle } from "@/components/readiness/readiness-badge";
 import { Textarea } from "@/components/ui/textarea";
 import {
   COLUMNS,
@@ -354,6 +355,32 @@ function LockCell({ rowData }: Props) {
   );
 }
 
+/** "Yayina hazirlik" rozeti (kayitli hal): Hazir / N sorun; ayrintilar title'da. */
+function ReadyCell({ rowData }: Props) {
+  const r = rowData._ready;
+  if (!r || !r.applicable) return null;
+  const title = readinessTitle(r);
+  if (r.errors > 0) {
+    return (
+      <Badge variant="outline" className="h-5 shrink-0 border-transparent bg-destructive/15 px-1.5 text-[0.7rem] text-destructive" title={title}>
+        {r.errors} sorun
+      </Badge>
+    );
+  }
+  return (
+    <Badge
+      variant="outline"
+      className={cn(
+        "h-5 shrink-0 border-transparent px-1.5 text-[0.7rem]",
+        r.warnings > 0 ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+      )}
+      title={title || "Yayına hazır"}
+    >
+      {r.warnings > 0 ? `Hazır·${r.warnings}!` : "Hazır"}
+    </Badge>
+  );
+}
+
 // Sola yapisik "gutter": satir no, secim kutusu, durum ve SKU (react-datasheet-grid yalnizca bu sutunu dondurur)
 function GutterCell(props: Props) {
   const { rowData, rowIndex, columnData } = props;
@@ -363,6 +390,7 @@ function GutterCell(props: Props) {
       <SelectCell {...props} />
       <StatusCell {...props} />
       <LockCell {...props} />
+      <ReadyCell {...props} />
       {columnData.showSku && (
         <span className="min-w-0 flex-1 truncate text-left text-xs font-medium" title={rowData.sku}>
           {rowData.sku}
@@ -431,7 +459,8 @@ function dataColumn(spec: ColumnSpec, args: BuildColumnsArgs): Column<GridRow, C
     },
     keepFocus: spec.key === "description",
     // Magazadan iceri aktarilan ilanlar salt okunur: hucreler duzenlenemez, yapistirma/silme uygulanmaz.
-    disabled: ({ rowData }) => rowData._origin === "imported",
+    // (Ads yalnizca yerel takip alanidir; iceri aktarilan ilanda da duzenlenebilir.)
+    disabled: ({ rowData }) => rowData._origin === "imported" && key !== "ads",
     cellClassName: ({ rowData }) =>
       args.errors[rowData._key]?.[key] ? "bulk-cell-error" : undefined,
     copyValue: ({ rowData }) => rowData[key],
@@ -457,8 +486,8 @@ export function buildColumns(args: BuildColumnsArgs): Column<GridRow, CellData>[
 export function buildGutter(args: BuildColumnsArgs & { wide: boolean }) {
   return {
     title: args.selectAllHeader,
-    basis: args.wide ? 290 : 150,
-    minWidth: args.wide ? 290 : 150,
+    basis: args.wide ? 370 : 230,
+    minWidth: args.wide ? 370 : 230,
     component: GutterCell as unknown as (p: CellProps<GridRow, CellData>) => React.JSX.Element,
     columnData: {
       key: "sku" as ColumnKey,

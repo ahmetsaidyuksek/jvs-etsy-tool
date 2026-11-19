@@ -215,6 +215,8 @@ export type ListListingsParams = {
   missing?: boolean;
   /** Baslik, SKU ya da Etsy ilan numarasinda arar */
   search?: string;
+  /** Yalnizca bu kimlikler (sira updatedAt azalan; sayfalama take/skip ile) */
+  ids?: string[];
   take?: number;
   skip?: number;
 };
@@ -226,6 +228,7 @@ function buildListWhere(params: ListListingsParams): Prisma.ListingWhereInput {
   if (params.syncStatus) where.syncStatus = params.syncStatus;
   if (params.ads) where.adsEnabled = params.ads === "on";
   if (params.missing) where.etsyMissingAt = { not: null };
+  if (params.ids) where.id = { in: params.ids };
   const q = params.search?.trim();
   if (q) {
     where.OR = [
@@ -248,6 +251,17 @@ export async function listListings(params: ListListingsParams = {}): Promise<Lis
     include: listItemInclude,
   });
   return rows.map(toListItemDTO);
+}
+
+/** Filtrelere uyan tum ilan kimlikleri (en son guncellenen once); "Yayina hazirlik" filtresi icin. */
+export async function listListingIds(params: Omit<ListListingsParams, "take" | "skip" | "ids"> = {}): Promise<string[]> {
+  const rows = await prisma.listing.findMany({
+    where: buildListWhere(params),
+    orderBy: { updatedAt: "desc" },
+    take: 5000,
+    select: { id: true },
+  });
+  return rows.map((r) => r.id);
 }
 
 /** Ayni filtrelerle toplam ilan sayisi (sayfalama icin). */

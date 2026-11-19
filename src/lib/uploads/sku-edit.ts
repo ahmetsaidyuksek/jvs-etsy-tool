@@ -168,6 +168,11 @@ export type MovePreview = {
   listingsUpdated: number;
   listingsMarkedDirty: number;
   listingsRetitled: number;
+  /** Etsy SKU alani yeni kodla yeniden uretilecek ilan sayisi */
+  listingsResku: number;
+  skuSamples: { from: string; to: string }[];
+  /** Adi degisecek uretilmis mockup dosyalari */
+  mockupRenames: number;
   importedSkipped: number;
 };
 
@@ -177,7 +182,8 @@ async function loadForMove(skuId: string) {
     include: {
       section: true,
       files: { select: { id: true, role: true, fileName: true, driveFileId: true, design: { select: { number: true } } } },
-      listings: { select: { id: true, origin: true, title: true, syncStatus: true, etsyListingId: true } },
+      listings: { select: { id: true, origin: true, title: true, syncStatus: true, etsyListingId: true, sku: true } },
+      generatedMockups: { where: { status: { not: "trashed" } }, select: { id: true, fileName: true, driveFileId: true } },
     },
   });
   if (!sku) throw new UploadError("SKU bulunamadı.");
@@ -191,8 +197,15 @@ async function loadTarget(sectionId: string, currentSectionId: string) {
   return target;
 }
 
-function toPlan(sku: Awaited<ReturnType<typeof loadForMove>>, targetCode: string, newNumber: number): MoveSkuPlan {
+async function toPlan(sku: Awaited<ReturnType<typeof loadForMove>>, targetCode: string, newNumber: number): Promise<MoveSkuPlan> {
+  // Cakisma kontrolu icin: bu SKU'nun disindaki ilanlarin Etsy SKU alanlari
+  const others = await prisma.listing.findMany({
+    where: { sku: { not: null }, OR: [{ skuId: null }, { skuId: { not: sku.id } }] },
+    select: { sku: true },
+  });
   return planMoveSku({
+    mockups: sku.generatedMockups,
+    takenListingSkus: others.map((o) => o.sku as string),
     oldCode: sku.code,
     targetSectionCode: targetCode,
     newNumber,
@@ -204,7 +217,7 @@ function toPlan(sku: Awaited<ReturnType<typeof loadForMove>>, targetCode: string
 export async function previewMoveSku(skuId: string, targetSectionId: string): Promise<MovePreview> {
   const sku = await loadForMove(skuId);
   const target = await loadTarget(targetSectionId, sku.sectionId);
-  const plan = toPlan(sku, target.code, target.nextSkuNumber);
+  const plan = await toPlan(sku, target.code, target.nextSkuNumber);
   const u = plan.listings.updates;
   return {
     oldCode: sku.code,
@@ -217,6 +230,12 @@ export async function previewMoveSku(skuId: string, targetSectionId: string): Pr
     listingsUpdated: u.length,
     listingsMarkedDirty: u.filter((x) => x.markDirty).length,
     listingsRetitled: u.filter((x) => x.newTitle !== null).length,
+    listingsResku: u.filter((x) => x.newSku !== null).length,
+    skuSamples: u.flatMap((x) => {
+      const cur = sku.listings.find((l) => l.id === x.id)?.sku;
+      return x.newSku && cur ? [{ from: cur, to: x.newSku }] : [];
+    }).slice(0, 3),
+    mockupRenames: plan.mockupRenames.length,
     importedSkipped: plan.listings.skippedImported,
   };
 }
@@ -264,7 +283,7 @@ export async function moveSku(skuId: string, targetSectionId: string): Promise<{
     }
   }
   const reserved = await reserveSkuNumber(target.id);
-  const plan = toPlan(sku, target.code, reserved.number);
+  const plan = await toPlan(sku, target.code, reserved.number);
 
   await prisma.$transaction([
     prisma.sku.update({ where: { id: sku.id }, data: { sectionId: target.id, number: reserved.number, code: plan.newCode, displayName: plan.newCode } }),
@@ -272,9 +291,15 @@ export async function moveSku(skuId: string, targetSectionId: string): Promise<{
     ...plan.listings.updates.map((u) =>
       prisma.listing.update({
         where: { id: u.id },
-        data: { sectionId: target.id, ...(u.newTitle ? { title: u.newTitle } : {}), ...(u.markDirty ? { syncStatus: "dirty" } : {}) },
+        data: {
+          sectionId: target.id,
+          ...(u.newTitle ? { title: u.newTitle } : {}),
+          ...(u.newSku ? { sku: u.newSku } : {}),
+          ...(u.markDirty ? { syncStatus: "dirty" } : {}),
+        },
       }),
     ),
+    ...plan.mockupRenames.map((r) => prisma.generatedMockup.update({ where: { id: r.id }, data: { fileName: r.to } })),
   ]);
 
   const warnings: string[] = [];
@@ -282,6 +307,14 @@ export async function moveSku(skuId: string, targetSectionId: string): Promise<{
     try {
       const res = await syncSkuDrive(sku.id);
       warnings.push(...res.warnings);
+      for (const r of plan.mockupRenames) {
+        if (!r.driveFileId) continue;
+        try {
+          await renameFile(r.driveFileId, r.to);
+        } catch (err) {
+          warnings.push(`${r.to}: ${err instanceof DriveError ? err.message : "yeniden adlandırılamadı"}`);
+        }
+      }
     } catch (err) {
       warnings.push(`Drive güncellenemedi: ${errorMessage(err, "bilinmeyen hata")}`);
     }

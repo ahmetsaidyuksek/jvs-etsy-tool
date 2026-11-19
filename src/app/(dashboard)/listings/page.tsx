@@ -21,7 +21,9 @@ import {
   type SyncStatus,
 } from "@/lib/listing-types";
 import { getConnectionStatus } from "@/lib/etsy";
-import { countListings, listListings } from "@/lib/repositories/listings";
+import { countListings, listListingIds, listListings } from "@/lib/repositories/listings";
+import { ReadinessBadge } from "@/components/readiness/readiness-badge";
+import { computeReadinessByIds } from "@/lib/readiness/load";
 
 const PAGE_SIZE = 20;
 const MAX_TAGS = 13;
@@ -42,11 +44,13 @@ function parseFilters(sp: SearchParams) {
   const adsParam = firstParam(sp.ads);
   const ads: "on" | "off" | undefined = adsParam === "on" || adsParam === "off" ? adsParam : undefined;
   const missing = firstParam(sp.missing) === "1" ? "1" : undefined;
-  return { q, state, sync, origin, ads, missing, page };
+  const readyParam = firstParam(sp.ready);
+  const ready: "errors" | "warnings" | undefined = readyParam === "errors" || readyParam === "warnings" ? readyParam : undefined;
+  return { q, state, sync, origin, ads, missing, ready, page };
 }
 
 /** Sayfa baglantisi; mevcut filtreleri korur. */
-function pageHref(f: { q: string; state?: string; sync?: string; origin?: string; ads?: string; missing?: string }, page: number): string {
+function pageHref(f: { q: string; state?: string; sync?: string; origin?: string; ads?: string; missing?: string; ready?: string }, page: number): string {
   const params = new URLSearchParams();
   if (f.q) params.set("q", f.q);
   if (f.state) params.set("state", f.state);
@@ -54,6 +58,7 @@ function pageHref(f: { q: string; state?: string; sync?: string; origin?: string
   if (f.origin) params.set("origin", f.origin);
   if (f.ads) params.set("ads", f.ads);
   if (f.missing) params.set("missing", f.missing);
+  if (f.ready) params.set("ready", f.ready);
   if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `/listings?${qs}` : "/listings";
@@ -67,18 +72,38 @@ const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
 
 async function ListingsContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const { q, state, sync, origin, ads, missing, page } = parseFilters(sp);
+  const { q, state, sync, origin, ads, missing, ready, page } = parseFilters(sp);
   const filters = { state, syncStatus: sync, origin, ads, missing: missing === "1", search: q || undefined };
 
-  const total = await countListings(filters);
+  let total: number;
+  let currentPage: number;
+  let listings: Awaited<ReturnType<typeof listListings>>;
+  let readiness: Awaited<ReturnType<typeof computeReadinessByIds>>;
+  if (ready) {
+    // "Yayina hazirlik" filtresi: uyan tum ilanlarin hazirligi hesaplanir (toplu), sonra sayfalanir
+    const allIds = await listListingIds(filters);
+    const all = await computeReadinessByIds(allIds);
+    const matching = allIds.filter((id) => {
+      const r = all.get(id);
+      return r?.applicable && (ready === "errors" ? r.errors > 0 : r.warnings > 0);
+    });
+    total = matching.length;
+    currentPage = Math.min(page, Math.max(1, Math.ceil(total / PAGE_SIZE)));
+    const pageIds = matching.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+    listings = pageIds.length > 0 ? await listListings({ ...filters, ids: pageIds, take: PAGE_SIZE }) : [];
+    readiness = all;
+  } else {
+    total = await countListings(filters);
+    currentPage = Math.min(page, Math.max(1, Math.ceil(total / PAGE_SIZE)));
+    listings = await listListings({ ...filters, take: PAGE_SIZE, skip: (currentPage - 1) * PAGE_SIZE });
+    readiness = await computeReadinessByIds(listings.map((l) => l.id));
+  }
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const listings = await listListings({ ...filters, take: PAGE_SIZE, skip: (currentPage - 1) * PAGE_SIZE });
 
-  const hasFilters = Boolean(q || state || sync || origin || ads || missing);
+  const hasFilters = Boolean(q || state || sync || origin || ads || missing || ready);
   const from = total === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
   const to = Math.min(currentPage * PAGE_SIZE, total);
-  const filterParams = { q, state, sync, origin, ads, missing };
+  const filterParams = { q, state, sync, origin, ads, missing, ready };
 
   return (
     <div className="space-y-4">
@@ -89,6 +114,7 @@ async function ListingsContent({ searchParams }: { searchParams: Promise<SearchP
         initialOrigin={origin ?? "all"}
         initialAds={ads ?? "all"}
         initialMissing={missing ?? "all"}
+        initialReady={ready ?? "all"}
       />
 
       {listings.length === 0 ? (
@@ -120,6 +146,7 @@ async function ListingsContent({ searchParams }: { searchParams: Promise<SearchP
                 <TableHead className="text-right">Adet</TableHead>
                 <TableHead>Durum</TableHead>
                 <TableHead>Senkron</TableHead>
+                <TableHead>Hazırlık</TableHead>
                 <TableHead>Ads</TableHead>
                 <TableHead>Etiket</TableHead>
                 <TableHead>Güncellendi</TableHead>
@@ -166,6 +193,9 @@ async function ListingsContent({ searchParams }: { searchParams: Promise<SearchP
                       <SyncBadge status={l.syncStatus} error={l.syncError} />
                       <MissingBadge at={l.etsyMissingAt} />
                     </div>
+                  </TableCell>
+                  <TableCell>
+                    <ReadinessBadge result={readiness.get(l.id)} />
                   </TableCell>
                   <TableCell>
                     <AdsSwitch id={l.id} initial={l.adsEnabled} />

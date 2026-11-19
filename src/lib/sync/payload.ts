@@ -34,6 +34,16 @@ export function toEtsyId(value: string | null | undefined): number | undefined {
   return Number.isInteger(n) && n > 0 ? n : undefined;
 }
 
+/** Hem resolveListing hem "Yayina hazirlik" kontrolu ayni metinleri kullanir (tekrarlar elenir). */
+export const RESOLVE_MESSAGES = {
+  descriptionEmpty: "Açıklama boş olamaz.",
+  taxonomy: "Kategori (taxonomy) seçilmemiş. Ayarlar sayfasından varsayılan bir kategori seçin.",
+  shipping: "Kargo profili seçilmemiş. Ayarlar sayfasından varsayılan bir kargo profili seçin.",
+  returns: "İade politikası seçilmemiş. Ayarlar sayfasından varsayılan bir iade politikası seçin.",
+  readinessState: "Hazırlık süresi (processing profile) seçilmemiş. Ayarlar sayfasından birini seçin.",
+  noEnabledProduct: "En az bir ürün seçeneği etkin olmalı.",
+} as const;
+
 export type PayloadContext = {
   defaults: ListingDefaults;
   /** Etsy bolum kimligi (varsa) */
@@ -69,7 +79,7 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
   const texts = resolveListingTexts(l, { ...ctx.template, skuCode: ctx.template?.skuCode ?? l.sku });
   add(texts.titleError);
   add(validateTitle(texts.title));
-  if (!l.description.trim()) errors.push("Açıklama boş olamaz.");
+  if (!l.description.trim()) errors.push(RESOLVE_MESSAGES.descriptionEmpty);
   else add(validateDescription(texts.description));
   for (const c of texts.unknown) warnings.push(unknownCodeWarning(c));
   for (const c of texts.empty) warnings.push(`${c} kodu boş çözüldü (ilgili veri yok).`);
@@ -83,7 +93,7 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
   for (const a of l.attributes) for (const v of a.values) if (v.includes(",")) errors.push(`Kategori özelliği değerinde virgül olamaz: "${v}"`);
 
   const taxonomyId = l.taxonomyId ?? d.taxonomyId;
-  if (!taxonomyId) errors.push("Kategori (taxonomy) seçilmemiş. Ayarlar sayfasından varsayılan bir kategori seçin.");
+  if (!taxonomyId) errors.push(RESOLVE_MESSAGES.taxonomy);
 
   let shipping: number | undefined;
   let returnPolicy: number | undefined;
@@ -92,9 +102,9 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
     shipping = toEtsyId(l.shippingProfileId ?? d.shippingProfileId);
     returnPolicy = toEtsyId(l.returnPolicyId ?? d.returnPolicyId);
     readiness = toEtsyId(l.readinessStateId ?? d.readinessStateId);
-    if (!shipping) errors.push("Kargo profili seçilmemiş. Ayarlar sayfasından varsayılan bir kargo profili seçin.");
-    if (!returnPolicy) errors.push("İade politikası seçilmemiş. Ayarlar sayfasından varsayılan bir iade politikası seçin.");
-    if (!readiness) errors.push("Hazırlık süresi (processing profile) seçilmemiş. Ayarlar sayfasından birini seçin.");
+    if (!shipping) errors.push(RESOLVE_MESSAGES.shipping);
+    if (!returnPolicy) errors.push(RESOLVE_MESSAGES.returns);
+    if (!readiness) errors.push(RESOLVE_MESSAGES.readinessState);
   }
 
   // Varyasyon kurallari
@@ -115,7 +125,7 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
   }
   if (inventory) {
     add(validateProductCount(inventory.products.length));
-    if (!inventory.products.some((p) => p.offerings.some((o) => o.is_enabled))) errors.push("En az bir ürün seçeneği etkin olmalı.");
+    if (!inventory.products.some((p) => p.offerings.some((o) => o.is_enabled))) errors.push(RESOLVE_MESSAGES.noEnabledProduct);
     for (const p of inventory.products) {
       for (const o of p.offerings) {
         add(validatePriceCents(Math.round(o.price * 100), "Ürün fiyatı"));

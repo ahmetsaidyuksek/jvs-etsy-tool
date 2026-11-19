@@ -128,6 +128,18 @@ export const COLUMNS = [
   { key: "variation_1_prices", label: "Varyasyon 1 fiyatları", required: false, width: 200, type: "list" },
   { key: "variation_2_name", label: "Varyasyon 2 adı", required: false, width: 130, type: "text" },
   { key: "variation_2_values", label: "Varyasyon 2 değerleri", required: false, width: 200, type: "list" },
+  {
+    key: "ads",
+    label: "Ads",
+    required: false,
+    width: 70,
+    type: "bool",
+    hiddenByDefault: true,
+    options: [
+      { value: "FALSE", label: "Kapalı" },
+      { value: "TRUE", label: "Açık" },
+    ],
+  },
   ...imageColumns,
 ] as const satisfies readonly ColumnSpec[];
 
@@ -270,6 +282,7 @@ export function rowFromListing(dto: ListingDTO): BulkRow {
   row.shipping_profile_id = dto.shippingProfileId ?? "";
   row.return_policy_id = dto.returnPolicyId ?? "";
   row.production_partner_ids = formatList(dto.productionPartnerIds);
+  row.ads = formatBool(dto.adsEnabled);
 
   const groups = new Map<string, ListingDTO["variations"]>();
   for (const v of dto.variations) {
@@ -431,6 +444,8 @@ export function validateRow(
   if (!isBlank(row.is_digital) && parseBool(row.is_digital) === null) {
     e.is_digital = "TRUE veya FALSE olmalı";
   }
+
+  if (!isBlank(row.ads) && parseBool(row.ads) === null) e.ads = "TRUE veya FALSE olmalı";
 
   const name1 = row.variation_1_name.trim();
   const values1 = parseList(row.variation_1_values);

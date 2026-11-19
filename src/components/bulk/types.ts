@@ -4,6 +4,7 @@ import {
   type BulkRow,
   type CellErrors,
 } from "@/lib/bulk/columns";
+import type { ReadinessSummary } from "@/components/readiness/readiness-badge";
 import type { ListingOrigin, LockGroup, SyncStatus } from "@/lib/listing-types";
 
 /** new = henuz kaydedilmemis yeni satir, modified = kayitli satirda kaydedilmemis degisiklik */
@@ -22,6 +23,8 @@ export type GridRow = BulkRow & {
   _profileId: string | null;
   /** imported = magazadan iceri aktarildi: salt okunur (kaydedilmez, toplu degisiklik/Etsy gonderimi disinda) */
   _origin: ListingOrigin;
+  /** "Yayina hazirlik" ozeti (kayitli hal; kaydedilince yenilenir). Yeni/iceri aktarilan satirda yok */
+  _ready?: ReadinessSummary;
   _status: RowStatus;
   /** Son kaydetme denemesinin hatasi */
   _saveError: string | null;
@@ -59,6 +62,7 @@ export function gridRowFromSaved(
   locks: LockGroup[] = [],
   profileId: string | null = null,
   origin: ListingOrigin = "app",
+  ready?: ReadinessSummary,
 ): GridRow {
   return {
     ...values,
@@ -69,6 +73,7 @@ export function gridRowFromSaved(
     _locks: locks,
     _profileId: profileId,
     _origin: origin,
+    _ready: ready,
     _status: "clean",
     _saveError: null,
   };

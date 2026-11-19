@@ -203,7 +203,7 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört, Gildan tişört, sweat
 
 `/profiles` sayfasındaki **Şablonu indir** düğmesi boş bir `.xlsx` (başlık satırı, who_made / when_made / is_digital açılır listeleri ve her sütunu açıklayan **Rehber** sayfası) indirir. **İçe Aktar** dosyayı önizler (satır başına hatalar, "N yeni, M güncellenecek") ve onaydan sonra kaydeder. **Excel'e Aktar** tüm profilleri aynı sütunlarla dışa aktarır; dosya tekrar içe aktarılabilir.
 
-> Not: fiyat kipi (`priceVaryOn`), grup/renk/hücre fiyatları ve kombinasyonların açık/kapalı bilgisi henüz içe/dışa aktarmaya dahil değildir.
+> Fiyatlandırma sütunları (hepsi isteğe bağlı; eski dosyalarda yoksa mevcut değerler korunur): `price_vary_on`, `group_prices`, `group_costs`, `color_prices`, `color_costs`, `cell_prices`, `cell_costs`, `disabled_combos` (aşağıdaki tabloya bakın). Eski `cell_overrides` (JSON) sütunu hâlâ okunur, dışa aktarmada boş yazılır.
 
 Bir satır = bir profil; `name` ile eşleşen profil güncellenir. Listeler virgülle ayrılır; `size_prices` ve `size_costs` bedenlerle sırayla eşleşir (boş girdilere izin verilir).
 
@@ -215,6 +215,11 @@ Bir satır = bir profil; `name` ile eşleşen profil güncellenir. Listeler virg
 | `light_colors`, `dark_colors` | hayır | Açık ve koyu renkler |
 | `taxonomy_id`, `shipping_profile_id`, `return_policy_id`, `readiness_state_id`, `production_partner_ids` | hayır | Etsy kimlikleri (boşsa Ayarlar varsayılanı) |
 | `materials`, `who_made`, `when_made`, `is_digital` | hayır | Malzemeler, `i_did`, `made_to_order`, TRUE/FALSE |
+| `price_vary_on` | hayır | `none`, `size`, `color`, `both` veya `auto` (mevcut fiyatlardan çıkar). Boşsa mevcut ayar korunur |
+| `group_prices`, `group_costs` | hayır | Beden grubu fiyat/maliyet ($): `Short Sleeve=24.99; Long Sleeve=29.99` (grup = beden adında ` / ` öncesi) |
+| `color_prices`, `color_costs` | hayır | Renk fiyat/maliyet ($): `Black=26.99; White=24.99` |
+| `cell_prices`, `cell_costs` | hayır | Hücre fiyat/maliyet ($): `Short Sleeve / M\|Black=26.99; Youth / S\|White=19.99` (`beden\|renk=tutar`) |
+| `disabled_combos` | hayır | Kapalı kombinasyonlar: `Youth / XS\|Black; Youth / XS\|Navy` |
 | `base_cost`, `buyer_shipping`, `notes` | hayır | Baz maliyet ($), alıcının ödediği kargo ($), not |
 
 Bir profil silindiğinde o profille oluşturulmuş ilanlar silinmez; yalnızca profil bağlantısı kalkar.
@@ -349,7 +354,7 @@ Bölüm sayfasındaki SKU kartı (`/bolumler/<bölüm>/sku/<sku>`) tasarımları
 - **Değiştir**: bir dosyayı yenisiyle değiştirir; aynı kalite ve kopya kontrolleri uygulanır.
 - **Arka/kol ekle veya kaldır**: kaldırılan dosya Drive'da çöpe taşınır.
 - **Not**: SKU'ya yalnızca sizin göreceğiniz bir not.
-- **Başka bölüme taşı**: önce önizleme gösterilir. SKU hedef bölümde yeni numara alır, Drive klasörü taşınır ve dosyalar yeniden adlandırılır. Bağlı uygulama ilanlarının bölümü değişir; Etsy'de olanlar "değişti" olarak işaretlenir. İlanın Etsy SKU alanı ve üretilmiş mockup dosya adları ise henüz eski kodla kalır.
+- **Başka bölüme taşı**: önce önizleme gösterilir. SKU hedef bölümde yeni numara alır, Drive klasörü taşınır ve dosyalar yeniden adlandırılır. Bağlı uygulama ilanlarının bölümü değişir; ilanın Etsy SKU alanı yeni koda göre yeniden üretilir (`CHR-0005-CC1` -> `HAL-0012-CC1`, `-2` soneki ve benzersizlik korunur; elle değiştirilmiş SKU'lara dokunulmaz) ve üretilmiş mockup dosyaları (veritabanı + Drive) yeni kodla adlandırılır. Etsy'de olan ilanlar "değişti" olarak işaretlenir; içe aktarılan ilanlara dokunulmaz. Önizleme bu değişikliklerin hepsini gösterir.
 - **SKU'yu sil**: ilanı olmayan SKU'nun Drive klasörü çöpe taşınır; SKU numarası yeniden kullanılmaz.
 
 ## Mockup (taslak oluşturma)
@@ -412,4 +417,8 @@ Senkron türleri:
 
 ## Etsy Ads
 
-Etsy API'sinde Ads uç noktası yoktur. İlan sayfasındaki **Ads** anahtarı yalnızca yerel bir takip alanıdır (`Listing.adsEnabled`). Anahtar Etsy Ads sayfasına (`https://www.etsy.com/your/shops/me/advertising`) bağlantı verir; reklamı Etsy panelinden açarsınız. Listede Ads filtresi, Panel'de Ads sayacı vardır.
+Etsy API'sinde Ads uç noktası yoktur. İlan sayfasındaki **Ads** anahtarı yalnızca yerel bir takip alanıdır (`Listing.adsEnabled`). Anahtar Etsy Ads sayfasına (`https://www.etsy.com/your/shops/me/advertising`) bağlantı verir; reklamı Etsy panelinden açarsınız. Listede Ads filtresi, Panel'de Ads sayacı vardır. Toplu Düzenle'de isteğe bağlı **Ads** sütunu (`ads`: TRUE/FALSE; Excel dışa/içe aktarmada da bulunur, boş = değişmez) ve `Toplu Değişiklik > Ads aç / Ads kapat` vardır; içe aktarılan ilanlarda da çalışır ve ilanı "gönderilmeli" yapmaz.
+
+## Yayına hazırlık kontrolü
+
+`src/lib/readiness/check.ts` (`checkListingReadiness`) bir ilanın Etsy'ye gönderilmeye hazır olup olmadığını denetler. **Hatalar** gönderimi engeller (sunucuda `src/lib/sync/push.ts` içinde de uygulanır; tek ilan, toplu gönderim ve deneme aynı kodu kullanır): görsel yok, başlık boş/140+ karakter/geçersiz, açıklama boş, fiyat yok veya Etsy sınırı dışında, etkin kombinasyon yok, kategori / kargo profili / iade politikası / hazırlık süresi yok (Ayarlar varsayılanlarından sonra), geçersiz kişiselleştirme, 13'ten fazla ya da 20+ karakterli etiket ve gönderimin diğer doğrulamaları. **Uyarılar** engellemez: 13'ten az etiket, 5'ten az görsel, kısa başlık (<40) ve açıklama (<200; şablon kodları çözüldükten sonra), malzeme yok, profile bağlı değil, bilinmeyen şablon kodu, etkin renkler için üretilmiş mockup eksik. İçe aktarılan ilanlar kontrol edilmez. İlan sayfasında **Yayına hazırlık** kartı, Listelemeler ve Toplu Düzenle'de "Hazır / N sorun" rozeti ve **Sorunlular / Uyarılı** filtresi vardır.

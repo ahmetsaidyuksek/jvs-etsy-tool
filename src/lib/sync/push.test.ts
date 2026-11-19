@@ -206,7 +206,7 @@ async function mkListing(
   } = {},
 ) {
   const n = ++seq;
-  const images = Array.from({ length: over.images ?? 0 }, (_, i) => {
+  const images = Array.from({ length: over.images ?? 1 }, (_, i) => {
     const id = `IMG${n}x${i}`;
     driveFiles.set(id, { name: `Mockup ${i + 1}.jpg`, mimeType: over.imageMime ?? "image/jpeg", size: 1000 + i, bytes: 1000 + i });
     return { url: `/api/drive/thumbnail/file/${id}`, rank: i + 1, driveFileId: id, source: "mockup" };
@@ -353,6 +353,16 @@ describe("envanter", () => {
 });
 
 describe("gönderim hattı", () => {
+  test("yayına hazırlık: görselsiz ilan gönderilmez (hiçbir Etsy yazması yok), deneme de hatayı gösterir", async () => {
+    const id = await mkListing({ images: 0 });
+    const f = newFake();
+    await assert.rejects(() => push.runPush(id, depsOf(f)), /görsel/i);
+    assert.equal(f.writes().length, 0);
+    const plan = await push.buildPushPlan(id, depsOf(newFake()));
+    assert.equal(plan.ok, false);
+    assert.ok(plan.errors.some((e) => /görsel/i.test(e)));
+  });
+
   test("yeni ilan: taslak, doğru sıra, hiçbir istekte state yok, ilan kimliği hemen kaydedilir", async () => {
     const sec = await prisma.section.create({ data: { name: "New App Sec", code: "NAS", origin: "app" } });
     const id = await mkListing({ images: 3, video: true, variations: true, sectionId: sec.id, questions: [textQ, pers.designQuestion(3)], attributes: [{ propertyId: 200, name: "Color", valueIds: [1], values: ["Red"], scaleId: null }] });

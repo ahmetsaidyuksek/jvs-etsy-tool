@@ -6,7 +6,7 @@ import { requireSession } from "@/lib/auth";
 import type { BulkRow } from "@/lib/bulk/columns";
 import { MAX_IMPORT_BYTES, parseImportBuffer } from "@/lib/bulk/parse-file";
 import { saveBulkRows, type SaveBulkResult, type SaveRowItem } from "@/lib/bulk/save";
-import { findListingIdsBySkus } from "@/lib/repositories/listings";
+import { findListingIdsBySkus, setListingAdsEnabled } from "@/lib/repositories/listings";
 import { isConfirmed } from "@/lib/trash/confirm";
 import { deleteToTrash, previewDelete } from "@/lib/trash/service";
 
@@ -48,6 +48,22 @@ export async function saveBulkRowsAction(items: SaveRowItem[]): Promise<SaveBulk
   const res = await saveBulkRows(items);
   if (res.ok) revalidatePath("/listings");
   return res;
+}
+
+// --- Ads (yalnizca yerel takip; Etsy'ye gitmez, iceri aktarilan ilanda da calisir) ---------
+
+export async function setBulkAdsAction(ids: string[], enabled: boolean): Promise<{ ok: true; updated: number } | { ok: false; error: string }> {
+  await requireSession();
+  const parsed = idsSchema.safeParse(ids);
+  if (!parsed.success || typeof enabled !== "boolean") return { ok: false, error: "Geçersiz istek." };
+  try {
+    let updated = 0;
+    for (const id of parsed.data) if (await setListingAdsEnabled(id, enabled)) updated++;
+    revalidatePath("/listings");
+    return { ok: true, updated };
+  } catch (err) {
+    return { ok: false, error: messageOf(err, "Ads güncellenemedi.") };
+  }
 }
 
 // --- Sil ------------------------------------------------------------------------

@@ -29,6 +29,7 @@ import {
   type MediaMeta,
   type MediaSource,
 } from "./media";
+import { checkListingReadiness } from "@/lib/readiness/check";
 import { buildFallbackPersonalization, resolveListing, type ResolvedListing } from "./payload";
 
 type Id = number | string;
@@ -272,7 +273,6 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   }
   if (listing.state !== "draft") plan.warnings.push(`Yerel durum "${listing.state}": uygulama ilanı yayınlamaz; Etsy'de taslak kalır (yayınlamayı Etsy panelinden yapın).`);
   plan.warnings.push(...baseResolved.warnings);
-  if (listing.images.length === 0) plan.warnings.push("İlanda görsel yok; taslak olarak gider ama yayınlamak için en az 1 görsel gerekir.");
   if (row.etsyListingId && listing.styles.length) plan.warnings.push("Stiller Etsy'de yalnızca ilan oluşturulurken gönderilebilir; güncellemede gönderilmez.");
   if (listing.videoDriveFileId) plan.warnings.push("Video süresi (5–15 sn) uygulamada doğrulanamaz; Etsy yüklemede doğrular.");
 
@@ -305,7 +305,11 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     }
   }
 
-  const allErrors = [...baseResolved.errors, ...mediaErrors];
+  // "Yayina hazirlik" hatalari da engeller (ornegin gorselsiz ilan); gonderim dogrulamasiyla ayni olanlar tekrarlanmaz.
+  const readinessErrors = checkListingReadiness(listing, { defaults, template })
+    .items.filter((i) => i.level === "error" && !baseResolved.errors.includes(i.message))
+    .map((i) => i.message);
+  const allErrors = [...baseResolved.errors, ...readinessErrors, ...mediaErrors];
   if (allErrors.length) {
     if (!dry) {
       const message = allErrors.join(" ").slice(0, 600);

@@ -15,6 +15,8 @@ import type { ListingDTO } from "@/lib/listing-types";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getListing } from "@/lib/repositories/listings";
+import { ListingReadinessCard } from "@/components/readiness/readiness-card";
+import { computeReadiness } from "@/lib/readiness/load";
 import { getListingDefaults } from "@/lib/settings";
 
 // Duzenleme sayfasi blocking olarak isaretlenir (prerender sirasinda calisir hale gelmesi icin).
@@ -110,16 +112,19 @@ function SyncInfo({ listing }: { listing: ListingDTO }) {
 }
 
 async function EditListingContent({ listing }: { listing: ListingDTO }) {
-  const [defaults, options, profile, skuRow, sectionRow] = await Promise.all([
+  const [defaults, options, profile, skuRow, sectionRow, readiness] = await Promise.all([
     getListingDefaults(),
     loadEtsyOptions(),
     listing.profileId ? prisma.listingProfile.findUnique({ where: { id: listing.profileId }, select: { name: true } }) : null,
     listing.skuId ? prisma.sku.findUnique({ where: { id: listing.skuId }, select: { code: true, _count: { select: { designs: true } } } }) : null,
     listing.sectionId ? prisma.section.findUnique({ where: { id: listing.sectionId }, select: { name: true } }) : null,
+    computeReadiness([listing]),
   ]);
+  const readinessResult = readiness.get(listing.id);
   return (
     <div className="space-y-6">
       <SyncInfo listing={listing} />
+      {readinessResult && <ListingReadinessCard result={readinessResult} />}
       {listing.origin !== "imported" && (
         <ListingLocks listingId={listing.id} locks={listing.lockedGroups} profileName={profile?.name ?? null} />
       )}

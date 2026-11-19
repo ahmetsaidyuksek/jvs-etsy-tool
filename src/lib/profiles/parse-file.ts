@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 import Papa from "papaparse";
 import { cellToString, detectDelimiter, normalizeHeader } from "@/lib/bulk/parse-file";
 import {
+  LEGACY_OPTIONAL_KEYS,
   PROFILE_COLUMN_KEYS,
   PROFILE_REQUIRED_KEYS,
   emptyProfileRow,
@@ -43,7 +44,11 @@ function buildRows(headers: string[], records: string[][]): ProfileParseResult {
   for (const rec of records) {
     const row = emptyProfileRow();
     for (const [key, idx] of indexByKey) row[key] = (rec[idx] ?? "").trim() === "" ? "" : String(rec[idx]);
-    if (!isProfileRowEmpty(row)) rows.push(row);
+    if (!isProfileRowEmpty(row)) {
+      const absent = LEGACY_OPTIONAL_KEYS.filter((k) => !indexByKey.has(k));
+      if (absent.length > 0) row.absent = absent;
+      rows.push(row);
+    }
   }
   if (rows.length > MAX_PROFILE_IMPORT_ROWS) {
     return { ok: false, error: `Dosyada en fazla ${MAX_PROFILE_IMPORT_ROWS} profil olabilir (${rows.length} bulundu).` };

@@ -11,7 +11,7 @@ import { LISTING_ORIGINS, LISTING_ORIGIN_LABELS, LISTING_STATES, SYNC_STATUSES }
 const ALL = "all";
 const SEARCH_DEBOUNCE_MS = 300;
 
-type FilterState = { q: string; state: string; sync: string; origin: string; ads: string; missing: string };
+type FilterState = { q: string; state: string; sync: string; origin: string; ads: string; missing: string; ready: string };
 
 /** URL sorgu dizgisi. Varsayilan degerler (bos arama, "Tumu") yazilmaz. */
 function buildQuery(f: FilterState): string {
@@ -23,6 +23,7 @@ function buildQuery(f: FilterState): string {
   if (f.origin !== ALL) params.set("origin", f.origin);
   if (f.ads !== ALL) params.set("ads", f.ads);
   if (f.missing !== ALL) params.set("missing", f.missing);
+  if (f.ready !== ALL) params.set("ready", f.ready);
   const qs = params.toString();
   return qs ? `/listings?${qs}` : "/listings";
 }
@@ -46,6 +47,12 @@ const MISSING_ITEMS = [
   { value: "1", label: "Etsy'de yok" },
 ];
 
+const READY_ITEMS = [
+  { value: ALL, label: "Hazırlık: Tümü" },
+  { value: "errors", label: "Sorunlular" },
+  { value: "warnings", label: "Uyarılı" },
+];
+
 export function ListingsFilters({
   initialQ,
   initialState,
@@ -53,6 +60,7 @@ export function ListingsFilters({
   initialOrigin,
   initialAds,
   initialMissing,
+  initialReady,
 }: {
   initialQ: string;
   initialState: string;
@@ -60,6 +68,7 @@ export function ListingsFilters({
   initialOrigin: string;
   initialAds: string;
   initialMissing: string;
+  initialReady: string;
 }) {
   const router = useRouter();
   const [q, setQ] = useState(initialQ);
@@ -68,12 +77,13 @@ export function ListingsFilters({
   const [origin, setOrigin] = useState(initialOrigin);
   const [ads, setAds] = useState(initialAds);
   const [missing, setMissing] = useState(initialMissing);
+  const [ready, setReady] = useState(initialReady);
 
   // Arama kutusu: yazma durduktan sonra URL'i gunceller (sayfa 1'e doner)
   useEffect(() => {
     if (q.trim() === initialQ.trim()) return;
     const t = setTimeout(() => {
-      router.replace(buildQuery({ q, state, sync, origin, ads, missing }));
+      router.replace(buildQuery({ q, state, sync, origin, ads, missing, ready }));
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(t);
     // Yalnizca arama metni degistiginde zamanlayici kurulur
@@ -81,17 +91,18 @@ export function ListingsFilters({
   }, [q]);
 
   function changeFilter(next: Partial<FilterState>) {
-    const merged: FilterState = { q, state, sync, origin, ads, missing, ...next };
+    const merged: FilterState = { q, state, sync, origin, ads, missing, ready, ...next };
     if (next.state !== undefined) setState(next.state);
     if (next.sync !== undefined) setSync(next.sync);
     if (next.origin !== undefined) setOrigin(next.origin);
     if (next.ads !== undefined) setAds(next.ads);
     if (next.missing !== undefined) setMissing(next.missing);
+    if (next.ready !== undefined) setReady(next.ready);
     router.replace(buildQuery(merged));
   }
 
   return (
-    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_10rem_10rem_10rem_9rem_9rem]">
+    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_10rem_10rem_10rem_9rem_9rem_10rem]">
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -156,6 +167,18 @@ export function ListingsFilters({
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           {MISSING_ITEMS.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={ready} onValueChange={(v) => v && changeFilter({ ready: String(v) })} items={READY_ITEMS}>
+        <SelectTrigger aria-label="Yayına hazırlık filtresi" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          {READY_ITEMS.map((o) => (
             <SelectItem key={o.value} value={o.value}>
               {o.label}
             </SelectItem>

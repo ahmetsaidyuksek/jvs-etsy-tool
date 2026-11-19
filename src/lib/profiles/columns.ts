@@ -9,7 +9,8 @@ import {
 } from "@/lib/bulk/columns";
 import { DIMENSION_UNITS, WEIGHT_UNITS, WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { personalizationQuestionSchema } from "@/lib/personalization";
-import { profileInputSchema, type ColorOption, type ProfileDTO, type ProfileInput } from "./types";
+import { PRICE_VARY_ON } from "@/lib/listing-types";
+import { listSizeGroups, profileInputSchema, type ColorOption, type ProfileDTO, type ProfileInput } from "./types";
 
 export type ProfileColumn = {
   key: string;
@@ -59,7 +60,15 @@ export const PROFILE_COLUMNS = [
   { key: "personalization_char_limit", required: false, width: 14, numeric: true, description: "Ana metin kutusu karakter sınırı (1-1024). Boşsa 256.", example: "256" },
   { key: "personalization_questions", required: false, width: 40, description: 'Ek sorular (en fazla 3) JSON dizisi: [{"type":"dropdown","text":"Font","options":["Arial","Times"],"required":true}]. type: text_input, dropdown, unlabeled_upload, labeled_upload.', example: "[]" },
   { key: "attributes", required: false, width: 40, description: 'Kategori özellikleri JSON dizisi (formdan dışa aktarılan değeri kullanın): [{"propertyId":1,"name":"Occasion","valueIds":[2],"values":["Birthday"],"scaleId":null}]', example: "[]" },
-  { key: "cell_overrides", required: false, width: 40, description: 'Beden x renk fiyat/maliyet ayarları JSON dizisi (dolar): [{"size":"2XL","color":"Black","price":29.99,"cost":13.5}]. Boş bırakılan hücre beden/baz değerini kullanır.', example: "[]" },
+  { key: "cell_overrides", required: false, width: 40, description: 'ESKİ biçim (isteğe bağlı): hücre fiyat/maliyet JSON dizisi (dolar): [{"size":"2XL","color":"Black","price":29.99,"cost":13.5}]. Yeni dosyalarda cell_prices, cell_costs ve disabled_combos kullanın; dışa aktarma bu sütunu boş yazar.', example: "[]" },
+  { key: "price_vary_on", required: false, width: 14, description: "Fiyat neye göre değişir: none (hepsi baz fiyat), size (bedene/gruba göre), color (renge göre), both (beden + renk + hücre). auto = mevcut fiyatlardan çıkar (eski davranış). Boşsa mevcut ayar korunur.", example: "both" },
+  { key: "group_prices", required: false, width: 36, description: "Beden grubu fiyatları (dolar): grup=fiyat, noktalı virgülle ayrılır. Grup, beden adındaki \" / \" öncesidir (\"Short Sleeve / S\" -> Short Sleeve). Sütun varsa ve boşsa grup fiyatları temizlenir; sütun hiç yoksa korunur.", example: "Short Sleeve=24.99; Long Sleeve=29.99" },
+  { key: "group_costs", required: false, width: 36, description: "Beden grubu üretim maliyetleri (dolar): grup=maliyet; noktalı virgülle ayrılır.", example: "Short Sleeve=11.50; Long Sleeve=14.00" },
+  { key: "color_prices", required: false, width: 36, description: "Renge göre satış fiyatları (dolar): renk=fiyat; noktalı virgülle ayrılır. Sütun yoksa mevcut renk fiyatları korunur.", example: "Black=26.99; White=24.99" },
+  { key: "color_costs", required: false, width: 36, description: "Renge göre üretim maliyetleri (dolar): renk=maliyet; noktalı virgülle ayrılır.", example: "Black=12.50" },
+  { key: "cell_prices", required: false, width: 44, description: "Beden x renk hücre fiyatları (dolar): beden|renk=fiyat; noktalı virgülle ayrılır. Hücre fiyatı yalnızca price_vary_on = both iken (ya da eski davranışta) kullanılır.", example: "Short Sleeve / M|Black=26.99; Youth / S|White=19.99" },
+  { key: "cell_costs", required: false, width: 44, description: "Beden x renk hücre maliyetleri (dolar): beden|renk=maliyet; noktalı virgülle ayrılır.", example: "Short Sleeve / M|Black=12.00" },
+  { key: "disabled_combos", required: false, width: 44, description: "Sunulmayan (kapalı) beden x renk kombinasyonları: beden|renk; noktalı virgülle ayrılır. cell_prices/cell_costs/disabled_combos/cell_overrides sütunlarının hiçbiri yoksa mevcut hücre ayarları korunur.", example: "Youth / XS|Black; Youth / XS|Navy" },
   { key: "base_cost", required: false, width: 12, numeric: true, description: "Baz üretim maliyeti (dolar). Kâr hesabında, kendi maliyeti olmayan bedenler için kullanılır.", example: "11.50" },
   { key: "buyer_shipping", required: false, width: 14, numeric: true, description: "Alıcının ödediği kargo ücreti (dolar). Yalnızca Etsy ücret/kâr hesabında kullanılır.", example: "0" },
   { key: "notes", required: false, width: 30, description: "Kendi notlarınız (Etsy'ye gönderilmez).", example: "Sadece yaz sezonu" },
@@ -68,10 +77,24 @@ export const PROFILE_COLUMNS = [
 export type ProfileColumnKey = (typeof PROFILE_COLUMNS)[number]["key"];
 export const PROFILE_COLUMN_KEYS = PROFILE_COLUMNS.map((c) => c.key) as ProfileColumnKey[];
 export const PROFILE_REQUIRED_KEYS = PROFILE_COLUMNS.filter((c) => c.required).map((c) => c.key) as ProfileColumnKey[];
-export type ProfileRow = Record<ProfileColumnKey, string>;
+/** `absent`: dosyada hic bulunmayan (eski dosya) opsiyonel sutunlar; bunlar "degismesin" demektir. */
+export type ProfileRow = Record<ProfileColumnKey, string> & { absent?: readonly ProfileColumnKey[] };
+
+/** Eski dosyalarda olmayabilen sutunlar: yoklugu mevcut profil degerinin korunmasi demektir. */
+export const LEGACY_OPTIONAL_KEYS: readonly ProfileColumnKey[] = [
+  "price_vary_on",
+  "group_prices",
+  "group_costs",
+  "color_prices",
+  "color_costs",
+  "cell_prices",
+  "cell_costs",
+  "disabled_combos",
+  "cell_overrides",
+];
 
 export function emptyProfileRow(): ProfileRow {
-  return Object.fromEntries(PROFILE_COLUMN_KEYS.map((k) => [k, ""])) as ProfileRow;
+  return Object.fromEntries(PROFILE_COLUMN_KEYS.map((k) => [k, ""])) as Record<ProfileColumnKey, string>;
 }
 
 export function isProfileRowEmpty(row: ProfileRow): boolean {
@@ -87,6 +110,53 @@ function splitAligned(value: string): string[] {
   const t = value.trim();
   if (!t) return [];
   return t.split(/[,;]/).map((s) => s.trim());
+}
+
+/** "a=1; b=2" biçimi (insan tarafindan duzenlenebilir). */
+function kvJoin(entries: readonly (readonly [string, string])[]): string {
+  return entries.map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
+const pairKey = (size: string, color: string) => `${size}|${color}`;
+
+/** "anahtar=deger; ..." ayristirir; bicim hatalari errors'a eklenir. */
+function parseKv(raw: string, col: string, errors: string[]): { key: string; value: number }[] {
+  const out: { key: string; value: number }[] = [];
+  for (const part of raw.split(/[;\n]/)) {
+    const t = part.trim();
+    if (!t) continue;
+    const i = t.lastIndexOf("=");
+    if (i <= 0) {
+      errors.push(`${col}: "${t}" için "ad=değer" biçimi gerekli`);
+      continue;
+    }
+    const n = parseNumber(t.slice(i + 1).trim());
+    if (n == null || n < 0) {
+      errors.push(`${col}: geçerli bir tutar olmalı ("${t}")`);
+      continue;
+    }
+    out.push({ key: t.slice(0, i).trim(), value: n });
+  }
+  return out;
+}
+
+/** "beden|renk; ..." ayristirir. */
+function parsePairs(raw: string, col: string, errors: string[]): { size: string; color: string }[] {
+  const out: { size: string; color: string }[] = [];
+  for (const part of raw.split(/[;\n]/)) {
+    const t = part.trim();
+    if (!t) continue;
+    const pair = splitPair(t);
+    if (!pair) errors.push(`${col}: "${t}" için "beden|renk" biçimi gerekli`);
+    else out.push(pair);
+  }
+  return out;
+}
+
+function splitPair(key: string): { size: string; color: string } | null {
+  const i = key.indexOf("|");
+  if (i <= 0 || i === key.length - 1) return null;
+  return { size: key.slice(0, i).trim(), color: key.slice(i + 1).trim() };
 }
 
 // --- DTO -> satir -----------------------------------------------------------
@@ -130,17 +200,17 @@ export function rowFromProfile(p: ProfileDTO): ProfileRow {
   row.personalization_char_limit = String(p.personalization.charLimit);
   row.personalization_questions = p.personalization.questions.length > 0 ? JSON.stringify(p.personalization.questions) : "";
   row.attributes = p.attributes.length > 0 ? JSON.stringify(p.attributes) : "";
-  row.cell_overrides =
-    p.cellOverrides.length > 0
-      ? JSON.stringify(
-          p.cellOverrides.map((c) => ({
-            size: c.size,
-            color: c.color,
-            price: c.priceCents == null ? null : c.priceCents / 100,
-            cost: c.costCents == null ? null : c.costCents / 100,
-          })),
-        )
-      : "";
+  row.price_vary_on = p.priceVaryOn ?? "auto";
+  row.group_prices = kvJoin(p.sizeGroupPrices.filter((g) => g.priceCents != null).map((g) => [g.group, money(g.priceCents)]));
+  row.group_costs = kvJoin(p.sizeGroupPrices.filter((g) => g.costCents != null).map((g) => [g.group, money(g.costCents)]));
+  row.color_prices = kvJoin(p.colors.filter((c) => c.priceCents != null).map((c) => [c.value, money(c.priceCents ?? null)]));
+  row.color_costs = kvJoin(p.colors.filter((c) => c.costCents != null).map((c) => [c.value, money(c.costCents ?? null)]));
+  row.cell_prices = kvJoin(p.cellOverrides.filter((c) => c.priceCents != null).map((c) => [pairKey(c.size, c.color), money(c.priceCents)]));
+  row.cell_costs = kvJoin(p.cellOverrides.filter((c) => c.costCents != null).map((c) => [pairKey(c.size, c.color), money(c.costCents)]));
+  row.disabled_combos = p.cellOverrides
+    .filter((c) => c.enabled === false)
+    .map((c) => pairKey(c.size, c.color))
+    .join("; ");
   row.base_cost = money(p.baseCostCents);
   row.buyer_shipping = money(p.buyerShippingCents);
   row.notes = p.notes ?? "";
@@ -265,7 +335,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     return [parsedQ.data];
   });
   const attributes = json("attributes");
-  const cells: { size: string; color: string; price: number | null; cost: number | null }[] = [];
+  const cells: { size: string; color: string; price: number | null; cost: number | null; enabled?: boolean }[] = [];
   json("cell_overrides").forEach((c, i) => {
     const o = c && typeof c === "object" ? (c as Record<string, unknown>) : null;
     if (!o || typeof o.size !== "string" || typeof o.color !== "string") {
@@ -280,6 +350,80 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     });
   });
 
+  // --- fiyat kipi, grup/renk/hucre fiyatlari (yeni sutunlar) ---
+  let priceVaryOn: ProfileInput["priceVaryOn"];
+  const varyRaw = row.price_vary_on.trim().toLowerCase();
+  if (varyRaw === "auto" || varyRaw === "legacy") priceVaryOn = null;
+  else if (varyRaw) {
+    if ((PRICE_VARY_ON as readonly string[]).includes(varyRaw)) priceVaryOn = varyRaw as ProfileInput["priceVaryOn"];
+    else errors.push(`price_vary_on: geçersiz değer. Seçenekler: ${PRICE_VARY_ON.join(", ")}, auto`);
+  }
+
+  const absent = new Set<string>(row.absent ?? []);
+  const sizeNames = new Set(sizeValues);
+  const colorNames = new Set(colors.map((c) => c.value));
+  const groupNames = new Set(listSizeGroups(sizeValues.map((value) => ({ value }))));
+
+  let sizeGroups: { group: string; price: number | null; cost: number | null }[] | undefined;
+  if (!absent.has("group_prices") || !absent.has("group_costs")) {
+    const map = new Map<string, { group: string; price: number | null; cost: number | null }>();
+    for (const [col, field] of [["group_prices", "price"], ["group_costs", "cost"]] as const) {
+      for (const { key, value } of parseKv(row[col], col, errors)) {
+        if (!groupNames.has(key)) {
+          errors.push(`${col}: "${key}" beden gruplarında yok (grup = beden adında " / " öncesi)`);
+          continue;
+        }
+        const g = map.get(key) ?? { group: key, price: null, cost: null };
+        g[field] = value;
+        map.set(key, g);
+      }
+    }
+    sizeGroups = [...map.values()];
+  }
+
+  const colorsWithPrices: (ColorOption & { price?: number; cost?: number })[] = colors.map((c) => ({ ...c }));
+  for (const [col, field] of [["color_prices", "price"], ["color_costs", "cost"]] as const) {
+    for (const { key, value } of parseKv(row[col], col, errors)) {
+      const target = colorsWithPrices.find((c) => c.value === key);
+      if (!target) {
+        errors.push(`${col}: "${key}" renkler arasında yok`);
+        continue;
+      }
+      target[field] = value;
+    }
+  }
+
+  const cellMap = new Map(cells.map((c) => [pairKey(c.size, c.color), c]));
+  const touchCell = (size: string, color: string, col: string) => {
+    if (!sizeNames.has(size) || !colorNames.has(color)) {
+      errors.push(`${col}: "${size}|${color}" beden/renk listesinde yok`);
+      return null;
+    }
+    const k = pairKey(size, color);
+    let c = cellMap.get(k);
+    if (!c) {
+      c = { size, color, price: null, cost: null };
+      cellMap.set(k, c);
+      cells.push(c);
+    }
+    return c;
+  };
+  for (const [col, field] of [["cell_prices", "price"], ["cell_costs", "cost"]] as const) {
+    for (const { key, value } of parseKv(row[col], col, errors)) {
+      const pair = splitPair(key);
+      if (!pair) {
+        errors.push(`${col}: "${key}" için "beden|renk=değer" biçimi gerekli`);
+        continue;
+      }
+      const c = touchCell(pair.size, pair.color, col);
+      if (c) c[field] = value;
+    }
+  }
+  for (const pair of parsePairs(row.disabled_combos, "disabled_combos", errors)) {
+    const c = touchCell(pair.size, pair.color, "disabled_combos");
+    if (c) c.enabled = false;
+  }
+
   if (errors.length > 0) return { ok: false, errors };
 
   const input: ProfileInput = {
@@ -290,7 +434,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     sizeName: row.size_name.trim() || undefined,
     sizes,
     colorName: row.color_name.trim() || undefined,
-    colors,
+    colors: colorsWithPrices,
     taxonomyId: taxonomy ?? null,
     shippingProfileId: row.shipping_profile_id.trim() || null,
     returnPolicyId: row.return_policy_id.trim() || null,
@@ -320,6 +464,8 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
       questions,
     },
     cells,
+    ...(priceVaryOn !== undefined ? { priceVaryOn } : {}),
+    ...(sizeGroups !== undefined ? { sizeGroups } : {}),
     baseCost: baseCost ?? null,
     buyerShipping: buyerShipping ?? null,
     notes: row.notes.trim() || null,
@@ -336,4 +482,39 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     };
   }
   return { ok: true, input };
+}
+
+/**
+ * Dosyada hic bulunmayan eski sutunlar icin mevcut profilin degerlerini korur (renk fiyatlari, hucre ayarlari).
+ * Fiyat kipi ve grup fiyatlari zaten "undefined = korunur" olarak ayristirilir.
+ */
+export function preserveAbsentColumns(
+  input: ProfileInput,
+  existing: ProfileDTO | undefined,
+  absent: readonly ProfileColumnKey[] | undefined,
+): ProfileInput {
+  if (!existing || !absent || absent.length === 0) return input;
+  const gone = new Set<string>(absent);
+  const out: ProfileInput = { ...input };
+  if (gone.has("color_prices") || gone.has("color_costs")) {
+    out.colors = (input.colors ?? []).map((c) => {
+      const old = existing.colors.find((e) => e.value === c.value);
+      if (!old) return c;
+      return {
+        ...c,
+        ...(gone.has("color_prices") && old.priceCents != null ? { price: old.priceCents / 100 } : {}),
+        ...(gone.has("color_costs") && old.costCents != null ? { cost: old.costCents / 100 } : {}),
+      };
+    });
+  }
+  if (["cell_prices", "cell_costs", "disabled_combos", "cell_overrides"].every((k) => gone.has(k))) {
+    out.cells = existing.cellOverrides.map((c) => ({
+      size: c.size,
+      color: c.color,
+      price: c.priceCents == null ? null : c.priceCents / 100,
+      cost: c.costCents == null ? null : c.costCents / 100,
+      ...(c.enabled === false ? { enabled: false } : {}),
+    }));
+  }
+  return out;
 }
