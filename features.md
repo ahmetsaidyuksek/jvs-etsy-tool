@@ -153,12 +153,73 @@ Uygulama yalnızca `drive.file` iznini kullanır, yani Drive'a **elle** koyduğu
 - Token ve secret gibi gizli alanlar maskeli gelir; görmek için ayrıca "göster"e tıklamak gerekir.
 - Canlı sitede yapılan değişiklikler doğrudan gerçek veritabanına (Turso) yazılır.
 
+## Mockup yerleşimleri
+
+- Kutu düzenleyicide 7 yerleşim düğmesi var: Ön Yüz, Arka Yüz, Sağ Kol İçi, Sol Kol İçi, Sağ Kol Dışı, Sol Kol Dışı, Yaka.
+  - Dolu düğme o yerleşimin kutusunu seçer.
+  - Boş düğme o yerleşim için yeni bir kutu ekler.
+- Her yerleşim kendi tasarım dosyasını basar. Dosya adı ekleri: `_back`/`_arka`, `_sagkolic`, `_solkolic`, `_sagkol`/`_kol`, `_solkol`, `_yaka`.
+- **Full Size / Mini Size:** Mini'de tasarım kutunun %15–80'i kadar olur (varsayılan %35).
+- **6 hizalama düğmesi:** Tasarımı kutunun içinde sola, ortaya, sağa, üste, dikey ortaya ya da alta yaslar.
+- **Kutuları diğer mockup'lara uygula:** Aynı açıdan çekilmiş mockup'lara kutuları tek seferde kopyalar.
+
+## Silinenler (`/silinenler`)
+
+- Silinen her şey 30 gün burada durur ve tek tıkla geri yüklenir. Süresi dolanlar her gece kalıcı olarak silinir; bunun için `CRON_SECRET` gerekir.
+- Ne silinebilir:
+  - **Tasarım:** SKU'nun ilanı olsa da silinir; kalan tasarımlar yeniden numaralanır.
+  - **SKU:** İlanlarıyla birlikte silinir.
+  - **Bölüm:** İçindeki her şeyle birlikte silinir.
+  - **Diğerleri:** İlanlar, üretilmiş mockup'lar, profiller ve medya.
+- **Toplu silme:** Bölüm sayfasında, listelemelerde, profillerde, medyada ve üretilen mockup'larda var.
+- **Onay:** Bölüm silerken adını, 10'dan fazla öğe silerken `SIL` yazman gerekir.
+- **Etsy taslakları:** İstersen Etsy'deki taslaklar da silinir. Yalnızca hâlâ taslak durumunda olanlar silinir.
+- **Drive dosyaları:** Drive çöp kutusuna taşınır.
+
+## Yayına hazırlık
+
+- İlan sayfasında bir kontrol listesi var. Listelerde "Hazır / N sorun" rozeti ve "Sorunlular / Uyarılı" filtresi var.
+- **Kritik sorunlar gönderimi engeller.** Bu sorunlardan biri olan ilan Etsy'ye gönderilmez:
+  - görsel yok;
+  - başlık, açıklama ya da fiyat eksik;
+  - kategori, kargo profili ya da iade politikası eksik;
+  - hatalı etiket.
+- **Uyarılar gönderimi engellemez.** Örnekler: 13'ten az etiket, 5'ten az görsel, kısa başlık.
+
+## Kopyalama ve etiket kütüphanesi
+
+- **Profili kopyala:** İstersen boş mockup'lar ve sabit medya, Drive dosyalarıyla birlikte kopyalanır.
+- **İlanı kopyala:** Başka bir profile ya da SKU'ya kopyalanır ve yeni bir yerel taslak olur.
+- **Etiket kütüphanesi:** Her bölümün ve her profilin kendi etiket seti var. Yeni taslaklarda bu setler birleştirilir ve 13 etikete kırpılır. Mevcut ilanlara "Kütüphaneden etiket ekle" ya da Toplu Değişiklik menüsüyle eklenir.
+
+## Arama ve Günlük
+
+- **Ctrl+K:** SKU, ilan, bölüm, profil ve sayfa arar.
+- **Günlük (`/gunluk`):** Silme, Etsy gönderimi, senkron, toplu değişiklik, yükleme, kopyalama, yedek ve ayar olaylarını 90 gün tutar.
+
+## Satışlar (`/satislar`)
+
+- Etsy siparişlerini yalnızca okur.
+- **Senkron:**
+  - İlk senkronu "Satışları senkron et" düğmesiyle yapman gerekir; son 365 günü çeker.
+  - Sonrasında her gece kendiliğinden güncellenir.
+- **Ciro ve kâr grafiği:** Etsy ücretleri ve profil maliyetleriyle tahmini kârı gösterir.
+- **En çok satanlar:** SKU, tasarım, bölüm, profil, renk ve beden kırılımlarıyla.
+- **Sipariş listesi:** Baskı için açık siparişler. "Basıldı" işareti yalnızca uygulamada tutulur.
+- **Satmayanlar:** Seçtiğin süre boyunca hiç satmayan ilanlar.
+- **Gizlilik:** Alıcının adı ve adresi saklanmaz, yalnızca ülkesi tutulur.
+
+## Yedek
+
+- **İndirme:** /admin → **Yedeği indir (JSON)** tüm veriyi indirir. Dosya şifresizdir, kimseyle paylaşma.
+- **Haftalık otomatik yedek:**
+  - Her pazartesi 07:00'de (Türkiye saati) Drive'daki "Yedekler" klasörüne şifreli bir yedek atılır; son 8 yedek tutulur.
+  - Şifre `SESSION_SECRET`'tan türetilir. Yedeği açmak için `scripts/decrypt-backup.mjs` kullanılır.
+
 ## Bilinen eksikler
 
-- Profil içe/dışa aktarma yeni fiyat ayarlarını taşımıyor.
-- Toplu Düzenle tablosunda Ads sütunu yok.
 - Boş mockup yüklendikten sonra "Otomatik bul" kendiliğinden açılmıyor; düğmeye basman gerekiyor.
-- SKU taşınınca ilanın Etsy SKU alanı (ör. `CHR-0005-CC1`) ve üretilmiş mockup dosya adları eski kodla kalıyor.
-- Dosya adının sonundaki tek harf `s` kol olarak algılanır (`tasarim_s.png`).
 - Çok tasarımlı ilanlarda "Design" açılır listesinin Etsy'de kabul edilip edilmediği henüz doğrulanmadı (reddedilirse metin sorusuna geçilir).
+- Geri yüklenen tasarım SKU'nun sonuna eklenir, eski sırasına dönmez.
+- Satışlar panelinde renk, beden ve tasarım eşleşmesi gerçek siparişlerle henüz doğrulanmadı.
 - Yapay zekâ ile başlık ve etiket üretimi sonraki aşamada.
