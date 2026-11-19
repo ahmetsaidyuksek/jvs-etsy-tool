@@ -596,3 +596,143 @@
   96% { opacity: 0.85; transform: translateX(1px); }
   97% { opacity: 1; transform: none; }
 }
+
+/* ===== Cyberpunk: kalan alanlar ======================================== */
+
+/* Durum renkleri neon karsiliklarina: uyari = neon sari, basari = neon yesil, bilgi = camgobegi */
+.cyberpunk {
+  --color-amber-400: var(--neon-yellow);
+  --color-amber-500: oklch(0.88 0.19 100);
+  --color-amber-600: var(--neon-yellow);
+  --color-amber-700: var(--neon-yellow);
+  --color-emerald-400: oklch(0.86 0.21 150);
+  --color-emerald-500: oklch(0.82 0.22 150);
+  --color-emerald-600: oklch(0.86 0.21 150);
+  --color-emerald-700: oklch(0.86 0.21 150);
+  --color-green-600: oklch(0.86 0.21 150);
+  --color-sky-400: var(--neon-cyan);
+  --color-sky-500: var(--neon-cyan);
+  --color-sky-700: var(--neon-cyan);
+}
+
+/* Uyari kutulari: solda neon serit */
+.cyberpunk [class^="border-amber-500"],
+.cyberpunk [class*=" border-amber-500"] {
+  border-left: 3px solid var(--neon-yellow) !important;
+  box-shadow: 0 0 18px -10px var(--neon-yellow);
+}
+.cyberpunk .border-destructive,
+.cyberpunk [class^="border-destructive/"],
+.cyberpunk [class*=" border-destructive/"] {
+  border-left: 3px solid var(--destructive) !important;
+}
+
+/* Kesik cizgili alanlar (bos durumlar, birakma alanlari) */
+.cyberpunk .border-dashed {
+  border-color: oklch(0.86 0.16 200 / 35%) !important;
+  background-image: linear-gradient(135deg, oklch(0.86 0.16 200 / 4%) 25%, transparent 25%, transparent 50%, oklch(0.86 0.16 200 / 4%) 50%, oklch(0.86 0.16 200 / 4%) 75%, transparent 75%);
+  background-size: 14px 14px;
+}
+
+/* Kart icindeki istatistik kutulari ve kenarli bloklar */
+.cyberpunk [data-slot="card-content"] .border:not([data-slot]):not(.border-dashed) {
+  background: oklch(0.12 0.035 290 / 70%);
+  border-color: oklch(0.86 0.16 200 / 22%) !important;
+  box-shadow: inset 0 1px 0 oklch(0.86 0.16 200 / 25%);
+}
+.cyberpunk .tabular-nums.text-2xl,
+.cyberpunk .tabular-nums.text-xl,
+.cyberpunk .text-2xl.font-semibold,
+.cyberpunk .text-xl.font-semibold {
+  font-family: var(--font-heading-face);
+  color: var(--neon-cyan);
+  text-shadow: 0 0 10px oklch(0.86 0.16 200 / 45%);
+}
+
+/* Yerel <select> kutulari girdilerle ayni */
+.cyberpunk select {
+  background-color: oklch(0.1 0.03 290 / 85%) !important;
+  border: 1px solid oklch(0.86 0.16 200 / 28%) !important;
+  border-left: 2px solid oklch(0.7 0.29 340 / 70%) !important;
+  color: var(--foreground);
+  font-family: var(--font-geist-mono), monospace;
+}
+.cyberpunk select:focus {
+  border-color: var(--neon-cyan) !important;
+  box-shadow: 0 0 16px -4px oklch(0.86 0.16 200 / 60%) !important;
+}
+.cyberpunk select option {
+  background: oklch(0.12 0.04 290);
+  color: var(--foreground);
+}
+
+/* Toplu Duzenle tablosu (react-datasheet-grid) */
+.cyberpunk .bulk-grid {
+  --dsg-border-color: oklch(0.86 0.16 200 / 16%);
+  --dsg-cell-background-color: oklch(0.12 0.035 290);
+  --dsg-cell-disabled-background-color: oklch(0.16 0.04 290);
+  --dsg-header-text-color: var(--neon-cyan);
+  --dsg-header-active-text-color: var(--neon-pink);
+  --dsg-selection-border-color: var(--neon-pink);
+  --dsg-selection-background-color: oklch(0.7 0.29 340 / 12%);
+  font-family: var(--font-geist-mono), monospace;
+}
+.cyberpunk .bulk-grid .dsg-container {
+  border-color: oklch(0.86 0.16 200 / 35%) !important;
+  box-shadow: 0 0 26px -12px oklch(0.86 0.16 200 / 50%);
+}
+.cyberpunk .bulk-grid .dsg-row-header,
+.cyberpunk .bulk-grid .dsg-cell-header {
+  background: oklch(0.16 0.05 290) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.68rem;
+}
+.cyberpunk .bulk-grid .dsg-row-header {
+  border-bottom: 1px solid oklch(0.7 0.29 340 / 60%);
+}
+.cyberpunk .bulk-grid .dsg-row.bulk-row-new,
+.cyberpunk .bulk-grid .dsg-row.bulk-row-modified {
+  --dsg-cell-background-color: color-mix(in oklch, var(--neon-yellow) 9%, oklch(0.12 0.035 290));
+}
+.cyberpunk .bulk-grid .dsg-row.bulk-row-selected {
+  --dsg-cell-background-color: color-mix(in oklch, var(--neon-pink) 14%, oklch(0.12 0.035 290));
+}
+.cyberpunk .bulk-grid .dsg-input,
+.cyberpunk .bulk-grid .dsg-input option {
+  background: oklch(0.12 0.035 290);
+  color: var(--foreground);
+}
+
+/* Gorseller: ince neon cerceve */
+.cyberpunk main img {
+  outline: 1px solid oklch(0.86 0.16 200 / 18%);
+}
+
+/* Kaydirma cubugu (WebKit) */
+.cyberpunk ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.cyberpunk ::-webkit-scrollbar-track {
+  background: oklch(0.1 0.03 290);
+}
+.cyberpunk ::-webkit-scrollbar-thumb {
+  background: linear-gradient(var(--neon-pink), oklch(0.55 0.25 320));
+  border: 2px solid oklch(0.1 0.03 290);
+}
+
+/* Yukleniyor iskeleti: tarama parlamasi */
+.cyberpunk [data-slot="skeleton"] {
+  background: linear-gradient(90deg, oklch(0.18 0.05 290), oklch(0.26 0.08 300), oklch(0.18 0.05 290)) !important;
+  background-size: 200% 100% !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cyberpunk [data-slot="skeleton"] {
+    animation: cp-scan 1.4s linear infinite !important;
+  }
+}
+@keyframes cp-scan {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
