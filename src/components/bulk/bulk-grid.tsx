@@ -42,18 +42,21 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { deleteBulkListingsAction, saveBulkRowsAction, setBulkAdsAction } from "@/app/(dashboard)/bulk/actions";
+import { deleteBulkListingsAction, getBulkLibraryTagsAction, saveBulkRowsAction, setBulkAdsAction } from "@/app/(dashboard)/bulk/actions";
 import { relinkListingsAction } from "@/app/(dashboard)/listings/actions";
 import {
   COLUMNS,
   COLUMN_KEYS,
+  formatList,
   normSku,
+  parseList,
   validateRows,
   type BulkRow,
   type ColumnKey,
 } from "@/lib/bulk/columns";
 import type { Option, TaxonomyOption } from "@/lib/etsy/options";
 import { LISTING_ORIGIN_LABELS, type ListingOrigin, type LockGroup, type SyncStatus } from "@/lib/listing-types";
+import { appendLibraryTags } from "@/lib/tags/library";
 import { cn } from "@/lib/utils";
 import { BIG_DELETE_ITEM_THRESHOLD, CONFIRM_WORD } from "@/lib/trash/confirm";
 import type { ReadinessSummary } from "@/components/readiness/readiness-badge";
@@ -478,6 +481,28 @@ export function BulkGrid({
     toast.success(`${targets.length} satırda Ads ${enabled ? "açıldı" : "kapatıldı"}. (Yalnızca yerel takip; Etsy'ye gönderilmez.)`);
   }
 
+  /** "Etiket kutuphanesini uygula (ekle)": secili kayitli uygulama ilanlarinin bolum + profil etiketlerini 13'e kadar ekler (tabloda; kaydedilmez). */
+  async function applyLibraryTags() {
+    const ids = rowsRef.current.filter((r) => selected.has(r._key) && r._id && r._origin !== "imported").map((r) => r._id as string);
+    if (ids.length === 0) {
+      toast.info("Seçili kayıtlı uygulama ilanı yok (yeni/içe aktarılan satırlara uygulanmaz).");
+      return;
+    }
+    const res = await getBulkLibraryTagsAction(ids);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    applyPatch((row) => {
+      if (!row._id) return { skip: "Kaydedilmemiş satır (önce kaydedin)" };
+      const lib = res.tags[row._id] ?? [];
+      if (lib.length === 0) return { skip: "Bölüm/profil etiket kütüphanesi boş" };
+      const r = appendLibraryTags(parseList(row.tags), lib);
+      if (r.added.length === 0) return { skip: r.skippedForLimit > 0 ? "Etiket sınırı (13) dolu" : "Kütüphane etiketleri zaten ekli" };
+      return { tags: formatList(r.tags) };
+    });
+  }
+
   function applyPatch(patch: PatchFn) {
     const keys = new Set(selected);
     const skipped: string[] = [];
@@ -763,6 +788,7 @@ export function BulkGrid({
             <DropdownMenuItem onClick={() => setEditKind("price")}>Fiyat…</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setEditKind("quantity")}>Adet…</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setEditKind("tags")}>Etiketler…</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void applyLibraryTags()}>Etiket kütüphanesini uygula (ekle)</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setEditKind("category")}>Kategori…</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setEditKind("state")}>Durum (taslak/aktif)…</DropdownMenuItem>

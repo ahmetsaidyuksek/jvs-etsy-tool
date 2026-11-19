@@ -43,7 +43,7 @@ export const PROFILE_COLUMNS = [
   { key: "who_made", required: false, width: 14, description: `Kim yaptı. Boşsa i_did. Seçenekler: ${WHO_MADE.join(", ")}.`, example: "i_did" },
   { key: "when_made", required: false, width: 16, description: "Ne zaman yapıldı. Boşsa made_to_order. Seçenekler: made_to_order, 2020_2026, 2010_2019, 2007_2009, before_2007, 2000_2006, 1990s, ... before_1700.", example: "made_to_order" },
   { key: "is_digital", required: false, width: 12, description: "Dijital ürün mü? TRUE veya FALSE. Boşsa FALSE.", example: "FALSE" },
-  { key: "tags", required: false, width: 30, description: "Virgülle ayrılmış varsayılan etiketler (en fazla 13, her biri en fazla 20 karakter; harf, rakam, boşluk, tire ve kesme işareti). Sonradan yapay zekâ etiketleriyle birleştirilir.", example: "t-shirt, gift, funny" },
+  { key: "tags", required: false, width: 30, description: "Virgülle ayrılmış profil etiket kütüphanesi (en fazla 13, her biri en fazla 20 karakter; harf, rakam, boşluk, tire ve kesme işareti). Yeni taslak ilanlara bölüm etiketlerinden sonra eklenir.", example: "t-shirt, gift, funny" },
   { key: "styles", required: false, width: 20, description: "Virgülle ayrılmış stiller (en fazla 2, her biri en fazla 45 karakter; yalnızca harf, rakam, boşluk).", example: "Casual, Vintage" },
   { key: "is_supply", required: false, width: 12, description: "Malzeme/ekipman mi (supply)? TRUE veya FALSE. Boşsa FALSE.", example: "FALSE" },
   { key: "item_weight", required: false, width: 12, numeric: true, description: "Ürün ağırlığı. item_weight_unit ile birlikte girilir.", example: "6" },

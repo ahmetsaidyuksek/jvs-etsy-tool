@@ -262,6 +262,20 @@ export async function moveFile(id: string, newParentId: string, oldParentId: str
   );
 }
 
+/**
+ * Dosyayı Drive'ın kendi `files.copy` ucuyla kopyalar (baytlar sunucudan geçmez): yeni ad ve üst klasör.
+ * Yalnızca uygulamanın erişebildiği (drive.file) dosyalar kopyalanır. Yazma isteği: yeniden denenmez.
+ */
+export async function copyFile(id: string, name: string, parentId: string): Promise<DriveFile> {
+  const clean = name.trim();
+  if (!clean || clean.length > 255) throw new DriveError("Ad 1-255 karakter olmalı.", 400);
+  return driveJson<DriveFile>(
+    `/files/${encodeURIComponent(assertId(id))}/copy`,
+    { fields: "id,name,mimeType,size,parents", supportsAllDrives: true },
+    { method: "POST", json: { name: clean, parents: [assertId(parentId)] } },
+  );
+}
+
 /** Dosya/klasörü çöpe taşır (kalıcı silme yok; Drive çöpünden geri alınabilir). */
 export async function trashFile(id: string): Promise<void> {
   await driveJson(

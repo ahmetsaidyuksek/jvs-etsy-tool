@@ -6,10 +6,11 @@ import { z } from "zod";
 import { LOCK_GROUPS, listingInputSchema, type ListingInput } from "@/lib/listing-types";
 import { relinkListings, type ApplyResult } from "@/lib/profiles/propagate-service";
 import {
-  duplicateListing,
   setListingAdsEnabled,
   updateListing,
 } from "@/lib/repositories/listings";
+import { loadCopyTargets, copyListingToTarget, ListingCopyError, type CopyTargetOptions } from "@/lib/repositories/listing-copy";
+import { libraryTagsForListings } from "@/lib/tags/service";
 import { syncAllListingsFromEtsy, type SyncSummary } from "@/lib/sync/sync-all";
 import { previewPushPlan, pushListingToEtsy } from "@/lib/sync/listings";
 import type { PushPlan } from "@/lib/sync/push";
@@ -18,7 +19,7 @@ export type SaveResult =
   | { ok: true; id: string; pushed: boolean; pushError?: string }
   | { ok: false; error: string };
 
-export type DuplicateResult = { ok: true; id: string } | { ok: false; error: string };
+const idSchema = z.string().min(1).max(64);
 export type SimpleResult = { ok: true } | { ok: false; error: string };
 
 function messageOf(err: unknown, fallback: string): string {
@@ -63,15 +64,51 @@ export async function updateListingAction(
   }
 }
 
-export async function duplicateListingAction(id: string): Promise<DuplicateResult> {
+export type CopyTargetsResult = { ok: true; targets: CopyTargetOptions } | { ok: false; error: string };
+
+/** "İlanı kopyala" penceresi için hedef seçenekleri (SKU'lar, profiller, dolu çiftler). */
+export async function loadListingCopyTargetsAction(id: string): Promise<CopyTargetsResult> {
   await requireSession();
+  const parsed = idSchema.safeParse(id);
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
   try {
-    const copy = await duplicateListing(id);
-    if (!copy) return { ok: false, error: "İlan bulunamadı." };
-    revalidatePath("/listings");
-    return { ok: true, id: copy.id };
+    const targets = await loadCopyTargets(parsed.data);
+    return targets ? { ok: true, targets } : { ok: false, error: "İlan bulunamadı." };
   } catch (err) {
+    return { ok: false, error: messageOf(err, "Seçenekler yüklenemedi.") };
+  }
+}
+
+export type CopyListingActionResult = { ok: true; id: string; sku: string; imagesCopied: number; warnings: string[] } | { ok: false; error: string };
+
+/** İlanı hedef tasarım (SKU) x profil için yeni bir yerel taslak olarak kopyalar. Etsy'ye hiçbir şey gitmez. */
+export async function copyListingAction(id: string, skuId: string, profileId: string): Promise<CopyListingActionResult> {
+  await requireSession();
+  const parsed = z.object({ id: idSchema, skuId: idSchema, profileId: idSchema }).safeParse({ id, skuId, profileId });
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const res = await copyListingToTarget(parsed.data.id, { skuId: parsed.data.skuId, profileId: parsed.data.profileId });
+    revalidatePath("/listings");
+    revalidatePath("/bulk");
+    return { ok: true, ...res };
+  } catch (err) {
+    if (err instanceof ListingCopyError) return { ok: false, error: err.message };
     return { ok: false, error: messageOf(err, "İlan kopyalanamadı.") };
+  }
+}
+
+export type LibraryTagsResult = { ok: true; tags: string[] } | { ok: false; error: string };
+
+/** Bir ilanın bölüm + profil etiket kütüphanesi (bölüm önce, tekrarsız, en fazla 13). Hiçbir şey kaydetmez. */
+export async function getListingLibraryTagsAction(id: string): Promise<LibraryTagsResult> {
+  await requireSession();
+  const parsed = idSchema.safeParse(id);
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const map = await libraryTagsForListings([parsed.data]);
+    return { ok: true, tags: map.get(parsed.data) ?? [] };
+  } catch (err) {
+    return { ok: false, error: messageOf(err, "Etiketler okunamadı.") };
   }
 }
 

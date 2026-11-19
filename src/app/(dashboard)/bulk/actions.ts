@@ -7,6 +7,7 @@ import type { BulkRow } from "@/lib/bulk/columns";
 import { MAX_IMPORT_BYTES, parseImportBuffer } from "@/lib/bulk/parse-file";
 import { saveBulkRows, type SaveBulkResult, type SaveRowItem } from "@/lib/bulk/save";
 import { findListingIdsBySkus, setListingAdsEnabled } from "@/lib/repositories/listings";
+import { libraryTagsForListings } from "@/lib/tags/service";
 import { isConfirmed } from "@/lib/trash/confirm";
 import { deleteToTrash, previewDelete } from "@/lib/trash/service";
 
@@ -63,6 +64,21 @@ export async function setBulkAdsAction(ids: string[], enabled: boolean): Promise
     return { ok: true, updated };
   } catch (err) {
     return { ok: false, error: messageOf(err, "Ads güncellenemedi.") };
+  }
+}
+
+// --- Etiket kutuphanesi ---------------------------------------------------------------
+
+/** Secili ilanlarin bolum + profil etiket kutuphanesi (kimlik -> etiketler). Hicbir sey kaydetmez; ekleme tabloda yapilir. */
+export async function getBulkLibraryTagsAction(ids: string[]): Promise<{ ok: true; tags: Record<string, string[]> } | { ok: false; error: string }> {
+  await requireSession();
+  const parsed = z.array(z.string().min(1).max(64)).min(1).max(1000).safeParse(ids);
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const map = await libraryTagsForListings(parsed.data);
+    return { ok: true, tags: Object.fromEntries(map) };
+  } catch (err) {
+    return { ok: false, error: messageOf(err, "Etiket kütüphanesi okunamadı.") };
   }
 }
 

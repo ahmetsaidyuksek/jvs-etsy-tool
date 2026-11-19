@@ -225,25 +225,6 @@ export async function deleteProfile(id: string): Promise<boolean> {
   return deleted;
 }
 
-/** Profili kopyalar: "<ad> (Kopya)", gerekirse "(Kopya 2)"... */
-export async function duplicateProfile(id: string): Promise<ProfileDTO | null> {
-  const src = await prisma.listingProfile.findUnique({ where: { id } });
-  if (!src) return null;
-  const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = src;
-  void _id;
-  void _c;
-  void _u;
-  for (let n = 1; n <= 50; n++) {
-    const name = `${src.name.slice(0, 66)} (${n === 1 ? "Kopya" : `Kopya ${n}`})`;
-    const exists = await prisma.listingProfile.findUnique({ where: { name }, select: { id: true } });
-    if (exists) continue;
-    // Kopya kendi Drive klasorunu alir; medya kopyalanmaz.
-    const row = await prisma.listingProfile.create({ data: { ...rest, driveFolderId: null, name } });
-    return toDTO(row);
-  }
-  throw new ProfileError("Kopya adı üretilemedi.");
-}
-
 /** Ice aktarma: ada gore olusturur veya gunceller. Her girdi dogrulanir. */
 export async function upsertProfilesByName(
   inputs: ProfileInput[],

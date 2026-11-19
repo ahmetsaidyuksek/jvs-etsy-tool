@@ -15,6 +15,7 @@ import {
   type SyncSectionsResult,
 } from "@/lib/sections/service";
 import { sectionCodeSchema, sectionNameSchema } from "@/lib/sections/types";
+import { TagLibraryError, setSectionTags } from "@/lib/tags/service";
 import { reorderDesigns, setDesignTone } from "@/lib/uploads/designs";
 import { importDesignFiles } from "@/lib/uploads/import";
 import { UploadError } from "@/lib/uploads/service";
@@ -23,7 +24,7 @@ import { moveSku, previewMoveSku, removeDesignFile, syncSkuDrive, updateSkuNotes
 export type ActionResult<T = undefined> = { ok: true; data?: T; warning?: string | null } | { ok: false; error: string };
 
 function fail(err: unknown, fallback: string): { ok: false; error: string } {
-  if (err instanceof SectionError || err instanceof UploadError || err instanceof EtsyNotConnectedError || err instanceof EtsyApiError) {
+  if (err instanceof SectionError || err instanceof TagLibraryError || err instanceof UploadError || err instanceof EtsyNotConnectedError || err instanceof EtsyApiError) {
     return { ok: false, error: err.message.slice(0, 300) };
   }
   return { ok: false, error: fallback };
@@ -222,5 +223,20 @@ export async function moveSkuAction(skuId: string, targetSectionId: string): Pro
     return { ok: true, data: { sectionId: r.sectionId, newCode: r.newCode, skuId: parsed.data.skuId }, warning: r.warnings.length ? r.warnings.join(" · ") : null };
   } catch (err) {
     return fail(err, "SKU taşınamadı.");
+  }
+}
+
+/** Bölümün etiket kütüphanesini kaydeder (Etsy kuralları sunucuda doğrulanır). Mevcut ilanlara dokunmaz. */
+export async function updateSectionTagsAction(sectionId: string, tags: string[]): Promise<ActionResult> {
+  await requireSession();
+  const parsed = z.object({ id: idSchema, tags: z.array(z.string().max(200)).max(50) }).safeParse({ id: sectionId, tags });
+  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  try {
+    const found = await setSectionTags(parsed.data.id, parsed.data.tags);
+    if (!found) return { ok: false, error: "Bölüm bulunamadı." };
+    refresh(parsed.data.id);
+    return { ok: true };
+  } catch (err) {
+    return fail(err, "Etiketler kaydedilemedi.");
   }
 }

@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { formatSkuCode } from "@/lib/sections/code";
 import type { SectionListItem } from "@/lib/sections/types";
+import { parseTagSet } from "@/lib/tags/library";
 
 export async function listSections(): Promise<SectionListItem[]> {
   const rows = await prisma.section.findMany({
@@ -19,6 +20,7 @@ export async function listSections(): Promise<SectionListItem[]> {
     etsySectionId: s.etsySectionId,
     origin: s.origin === "imported" ? "imported" : "app",
     driveFolderId: s.driveFolderId,
+    tags: parseTagSet(s.tags),
   }));
 }
 
@@ -36,6 +38,7 @@ export async function getSection(id: string): Promise<SectionListItem | null> {
     etsySectionId: s.etsySectionId,
     origin: s.origin === "imported" ? "imported" : "app",
     driveFolderId: s.driveFolderId,
+    tags: parseTagSet(s.tags),
   };
 }
 

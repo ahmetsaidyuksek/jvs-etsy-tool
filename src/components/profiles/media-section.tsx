@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowDown, ArrowUp, Film, ImagePlus, Loader2, Pencil, RefreshCw, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, CopyCheck, Film, ImagePlus, Loader2, Pencil, RefreshCw, Trash2, Upload } from "lucide-react";
 import {
   completeMediaUploadAction,
   failMediaUploadAction,
+  applyBoxesToMockupsAction,
   moveMediaAction,
   prepareMediaUploadAction,
   retryMediaUploadAction,
@@ -549,7 +550,9 @@ export function MediaSection({
         <MockupEditorDialog
           key={editingMockup.id}
           mockup={editingMockup}
+          others={state.mockups.filter((m) => m.id !== editingMockup.id)}
           colors={colors}
+          onApplied={onChange}
           onClose={() => setEditing(null)}
           onSaved={(s) => {
             onChange(s);
@@ -642,17 +645,116 @@ function MockupCard({
   );
 }
 
+/** "Kutuları diğer mockup'lara uygula": aynı profilin seçilen boş mockup'larının kutuları, düzenlenen kutularla DEĞİŞTİRİLİR (onaylı). */
+function ApplyBoxesDialog({
+  source,
+  areas,
+  others,
+  onClose,
+  onApplied,
+}: {
+  source: BlankMockupDTO;
+  areas: PrintArea[];
+  others: BlankMockupDTO[];
+  onClose: () => void;
+  onApplied: (s: ProfileMediaState) => void;
+}) {
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const withBoxes = others.filter((m) => picked.has(m.id) && m.printAreas.length > 0).length;
+
+  function toggle(id: string, on: boolean) {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  async function apply() {
+    setBusy(true);
+    const res = await applyBoxesToMockupsAction(source.id, areas, [...picked]);
+    setBusy(false);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(`Kutular ${res.data.updated} mockup'a uygulandı.`);
+    onApplied(res.data.state);
+    onClose();
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="sm:max-w-lg" data-testid="apply-boxes-dialog">
+        <DialogHeader>
+          <DialogTitle>Kutuları diğer mockup&apos;lara uygula</DialogTitle>
+          <DialogDescription>
+            Şu an editördeki {areas.length} kutu (rol, açı, şekil, gölge, boyut ve hizalama dahil; kaydedilmemiş değişiklikler de) seçtiğiniz mockup&apos;lara kopyalanır. Koordinatlar oransal olduğu için
+            aynı çekim düzenindeki fotoğraflarda doğrudan oturur.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-muted-foreground">{picked.size} seçili</span>
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" size="xs" onClick={() => setPicked(new Set(others.map((m) => m.id)))} disabled={busy}>
+              Tümünü seç
+            </Button>
+            <Button type="button" variant="ghost" size="xs" onClick={() => setPicked(new Set())} disabled={busy}>
+              Temizle
+            </Button>
+          </div>
+        </div>
+        <ul className="max-h-64 space-y-1 overflow-y-auto rounded-lg border p-2">
+          {others.map((m) => (
+            <li key={m.id}>
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input type="checkbox" checked={picked.has(m.id)} disabled={busy} onChange={(e) => toggle(m.id, e.target.checked)} />
+                <span className="truncate">
+                  {m.colorValue} · {m.viewLabel}
+                </span>
+                <span className={cn("ml-auto shrink-0 text-xs", m.printAreas.length === 0 ? "text-muted-foreground" : "")}>{m.printAreas.length} kutu</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        {withBoxes > 0 && (
+          <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> Seçilenlerden {withBoxes} tanesinin mevcut kutuları silinip değiştirilecek.
+          </p>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            Vazgeç
+          </Button>
+          <Button type="button" onClick={() => void apply()} disabled={busy || picked.size === 0} data-testid="apply-boxes-confirm">
+            {busy && <Loader2 className="animate-spin" />} Uygula ({picked.size})
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function MockupEditorDialog({
   mockup,
+  others,
   colors,
   onClose,
   onSaved,
+  onApplied,
 }: {
   mockup: BlankMockupDTO;
+  /** Aynı profilin diğer boş mockup'ları (kutu kopyalama hedefleri) */
+  others: BlankMockupDTO[];
   colors: ColorOption[];
   onClose: () => void;
   onSaved: (s: ProfileMediaState) => void;
+  /** Kutular başka mockup'lara uygulandı: yeni medya durumu (editör açık kalır) */
+  onApplied: (s: ProfileMediaState) => void;
 }) {
+  const [applyOpen, setApplyOpen] = useState(false);
   const [areas, setAreas] = useState<PrintArea[]>(mockup.printAreas);
   const [view, setView] = useState(mockup.viewLabel);
   const [color, setColor] = useState(mockup.colorValue);
@@ -709,6 +811,17 @@ function MockupEditorDialog({
         </div>
         <MockupBoxEditor imageUrl={mediaThumbUrl(mockup.id, 1600)} fallbackAspect={mockup.width && mockup.height ? mockup.width / mockup.height : 0.8} areas={areas} onChange={setAreas} viewLabel={view} />
         <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            className="sm:mr-auto"
+            onClick={() => setApplyOpen(true)}
+            disabled={saving || others.length === 0}
+            title={others.length === 0 ? "Profilde başka boş mockup yok" : "Bu kutuları aynı profilin diğer boş mockup'larına kopyala"}
+            data-testid="apply-boxes"
+          >
+            <CopyCheck /> Kutuları diğer mockup&apos;lara uygula
+          </Button>
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
             {dirty ? "Vazgeç" : "Kapat"}
           </Button>
@@ -716,6 +829,7 @@ function MockupEditorDialog({
             {saving ? "Kaydediliyor..." : "Kaydet"}
           </Button>
         </DialogFooter>
+        {applyOpen && <ApplyBoxesDialog source={mockup} areas={areas} others={others} onClose={() => setApplyOpen(false)} onApplied={onApplied} />}
       </DialogContent>
     </Dialog>
   );

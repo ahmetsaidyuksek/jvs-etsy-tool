@@ -1123,7 +1123,7 @@ export function ProfileForm({
 
       <Section id="ek-alanlar" title="Etiketler ve ek alanlar" description="Taslak ilanlara kopyalanan varsayılanlar.">
         <div className="space-y-1.5">
-          <Label htmlFor="tags">Varsayılan etiketler</Label>
+          <Label htmlFor="tags">Etiketler (profil etiket kütüphanesi)</Label>
           <TagInput
             id="tags"
             value={values.tags}
@@ -1134,7 +1134,9 @@ export function ProfileForm({
             placeholder="Örn. funny shirt"
             error={errors.tags}
           />
-          <p className="text-xs text-muted-foreground">Sonradan yapay zekâ etiketleriyle birleştirilir (en fazla {MAX_TAGS}).</p>
+          <p className="text-xs text-muted-foreground">
+            Yeni taslak ilanlara, bölüm etiketlerinden sonra eklenir (tekrarsız, en fazla {MAX_TAGS}). Mevcut ilanlar otomatik değişmez.
+          </p>
         </div>
 
         <div className="space-y-1.5">

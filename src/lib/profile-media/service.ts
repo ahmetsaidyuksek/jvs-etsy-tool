@@ -11,6 +11,7 @@ import {
   renameFile,
   trashFile,
 } from "@/lib/drive";
+import { copyBoxesForTarget, validBoxCopyTargets } from "@/lib/copy/plan";
 import { sanitizePrintAreas, parsePrintAreas, type PrintArea } from "@/lib/mockups/geometry";
 import { UploadError, errorMessage as message } from "@/lib/uploads/core";
 import { parseColorOptions } from "@/lib/profiles/types";
@@ -414,6 +415,23 @@ export async function updateMockup(id: string, patch: MockupPatch): Promise<Prof
     }
   }
   return (await getProfileMediaState(row.profileId))!;
+}
+
+/**
+ * Bir bos mockup'in baski kutularini ayni profilin secilen diger bos mockup'larina uygular: hedeflerin kutulari TAMAMEN
+ * degistirilir (rol, aci, dortgen/quad, golge, kirisiklik, boyut/mini, hiza dahil). Koordinatlar oransal oldugu icin dogrudan kopyalanir.
+ * Kaynak kutular `areas` ile gelir (editorde kaydedilmemis degisiklikler dahil). Guncellenen hedef sayisini doner.
+ */
+export async function applyBoxesToMockups(sourceId: string, areas: PrintArea[], targetIds: string[]): Promise<{ state: ProfileMediaState; updated: number }> {
+  const source = await prisma.blankMockup.findUnique({ where: { id: sourceId }, select: { profileId: true } });
+  if (!source) throw new UploadError("Mockup bulunamadı.");
+  const siblings = await prisma.blankMockup.findMany({ where: { profileId: source.profileId }, select: { id: true } });
+  const valid = validBoxCopyTargets(sourceId, targetIds, new Set(siblings.map((s) => s.id)));
+  if (valid.length === 0) throw new UploadError("Geçerli hedef mockup seçilmedi.");
+  await prisma.$transaction(
+    valid.map((id) => prisma.blankMockup.update({ where: { id }, data: { printAreas: JSON.stringify(copyBoxesForTarget(areas)) } })),
+  );
+  return { state: (await getProfileMediaState(source.profileId))!, updated: valid.length };
 }
 
 export async function setFixedPhotosPosition(profileId: string, position: FixedPhotosPosition): Promise<ProfileMediaState> {

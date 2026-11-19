@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { loadTaxonomyProperties } from "@/lib/etsy/load-options";
+import { copyProfile, type CopyProfileResult } from "@/lib/profile-media/copy-profile";
 import { applyProfilePropagation, type ApplyResult } from "@/lib/profiles/propagate-service";
 import type { TaxonomyPropertyOption } from "@/lib/etsy/options";
 import { parseProfileRow, preserveAbsentColumns } from "@/lib/profiles/columns";
@@ -12,7 +13,6 @@ import { profileInputSchema, type ProfileInput } from "@/lib/profiles/types";
 import {
   ProfileError,
   createProfile,
-  duplicateProfile,
   existingProfileNames,
   listProfiles,
   updateProfile,
@@ -90,14 +90,20 @@ export async function updateProfileAction(
   }
 }
 
-export async function duplicateProfileAction(id: string): Promise<IdResult> {
+export type CopyProfileActionResult = ({ ok: true } & CopyProfileResult) | { ok: false; error: string };
+
+/**
+ * Profili "<ad> (kopya)" olarak kopyalar (ilanlar kopyalanmaz). `withMedia` açıksa boş mockup'lar (baskı kutularıyla)
+ * ve sabit medya satırları kopyalanır; Drive dosyaları yeni profilin klasörüne Drive'da kopyalanır.
+ */
+export async function copyProfileAction(id: string, withMedia: boolean): Promise<CopyProfileActionResult> {
   await requireSession();
-  if (!validId(id)) return { ok: false, error: "Geçersiz istek." };
+  if (!validId(id) || typeof withMedia !== "boolean") return { ok: false, error: "Geçersiz istek." };
   try {
-    const copy = await duplicateProfile(id);
-    if (!copy) return { ok: false, error: "Profil bulunamadı." };
+    const res = await copyProfile(id, { withMedia });
+    if (!res) return { ok: false, error: "Profil bulunamadı." };
     revalidatePath("/profiles");
-    return { ok: true, id: copy.id };
+    return { ok: true, ...res };
   } catch (err) {
     return { ok: false, error: messageOf(err, "Profil kopyalanamadı.") };
   }

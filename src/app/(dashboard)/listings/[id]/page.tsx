@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ExternalLink, Lock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListingCopyButton } from "@/components/listings/listing-copy-button";
 import { ListingLocks } from "@/components/listings/listing-locks";
 import { ListingForm } from "@/components/listings/listing-form";
 import { formValuesFromListing } from "@/components/listings/form-values";
@@ -161,13 +162,16 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Listelemeyi Düzenle</h1>
-        <p className="text-muted-foreground">
-          <Link href="/listings" className="hover:underline">
-            Listelemelere dön
-          </Link>
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Listelemeyi Düzenle</h1>
+          <p className="text-muted-foreground">
+            <Link href="/listings" className="hover:underline">
+              Listelemelere dön
+            </Link>
+          </p>
+        </div>
+        <ListingCopyButton listingId={listing.id} title={listing.title} />
       </div>
       <Suspense fallback={<EditListingSkeleton />}>
         <EditListingContent listing={listing} />

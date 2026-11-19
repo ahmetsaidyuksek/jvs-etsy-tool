@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ProfileCopyButton } from "@/components/profiles/profile-copy-button";
 import { LinkedListings } from "@/components/profiles/linked-listings";
 import { ProfileForm } from "@/components/profiles/profile-form";
 import { requireSession } from "@/lib/auth";
@@ -50,14 +51,17 @@ export default async function EditProfilePage({ params }: { params: Promise<{ id
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Profili Düzenle</h1>
-        <p className="text-muted-foreground">
-          {profile.name} ·{" "}
-          <Link href="/profiles" className="hover:underline">
-            Profillere dön
-          </Link>
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Profili Düzenle</h1>
+          <p className="text-muted-foreground">
+            {profile.name} ·{" "}
+            <Link href="/profiles" className="hover:underline">
+              Profillere dön
+            </Link>
+          </p>
+        </div>
+        <ProfileCopyButton profileId={profile.id} profileName={profile.name} />
       </div>
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
         <EditProfileContent profile={profile} />

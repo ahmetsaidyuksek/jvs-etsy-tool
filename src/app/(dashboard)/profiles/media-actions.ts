@@ -6,6 +6,7 @@ import { importBlankMockups, importProfileMedia, type ImportResult } from "@/lib
 import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
 import {
   UploadError,
+  applyBoxesToMockups,
   completeMedia,
   failMedia,
   getProfileMediaState,
@@ -25,7 +26,7 @@ import {
   type PrepareMediaInput,
   type ProfileMediaState,
 } from "@/lib/profile-media/types";
-import { MAX_PRINT_AREAS } from "@/lib/mockups/geometry";
+import { MAX_PRINT_AREAS, type PrintArea } from "@/lib/mockups/geometry";
 import { printAreaSchema } from "@/lib/profile-media/types";
 
 export type MediaResult<T = ProfileMediaState> = { ok: true; data: T } | { ok: false; error: string };
@@ -112,6 +113,24 @@ export async function updateMockupAction(id: string, patch: z.input<typeof mocku
     return { ok: true, data: await updateMockup(parsedId.data, parsed.data) };
   } catch (err) {
     return fail(err, "Mockup kaydedilemedi.");
+  }
+}
+
+/** "Kutuları diğer mockup'lara uygula": kaynak mockup'ın baskı kutuları, aynı profilin seçilen hedef mockup'larına KOPYALANIR (hedeflerin kutuları değişir). */
+export async function applyBoxesToMockupsAction(
+  sourceId: string,
+  areas: z.input<typeof printAreaSchema>[],
+  targetIds: string[],
+): Promise<MediaResult<{ state: ProfileMediaState; updated: number }>> {
+  await requireSession();
+  const parsed = z
+    .object({ sourceId: mediaIdSchema, areas: z.array(printAreaSchema).max(MAX_PRINT_AREAS), targetIds: z.array(mediaIdSchema).min(1).max(60) })
+    .safeParse({ sourceId, areas, targetIds });
+  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
+  try {
+    return { ok: true, data: await applyBoxesToMockups(parsed.data.sourceId, parsed.data.areas as PrintArea[], parsed.data.targetIds) };
+  } catch (err) {
+    return fail(err, "Kutular uygulanamadı.");
   }
 }
 

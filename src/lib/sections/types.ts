@@ -32,6 +32,8 @@ export type SectionListItem = {
   /** app | imported: magazadan gelen bolum Etsy'de degistirilemez/silinemez (yeniden adlandirma/silme yalnizca yerel) */
   origin: "app" | "imported";
   driveFolderId: string | null;
+  /** Etiket kutuphanesi (en fazla 13); yeni taslak ilanlara profil etiketlerinden once eklenir */
+  tags: string[];
 };
 
 export type SkuDesignDTO = {

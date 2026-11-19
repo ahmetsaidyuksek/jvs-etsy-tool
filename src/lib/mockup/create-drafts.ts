@@ -2,7 +2,8 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { buildListingInputFromProfile } from "@/lib/profiles/build-listing";
 import { compatibleColors } from "@/lib/profiles/colors";
-import { SKU_MAX_LENGTH, profileCode } from "@/lib/profiles/sku";
+import { baseListingSku, withSuffix } from "@/lib/profiles/listing-sku";
+import { mergeLibraryTags, parseTagSet } from "@/lib/tags/library";
 import { INK_TONES, type InkTone, type ProfileDTO } from "@/lib/profiles/types";
 import { createListing } from "@/lib/repositories/listings";
 import { getProfile } from "@/lib/repositories/profiles";
@@ -33,17 +34,6 @@ function noColorsReason(inkTone: InkTone): string {
   return inkTone === "light" ? "açık mürekkepli tasarım, profilde koyu renk yok" : "koyu mürekkepli tasarım, profilde açık renk yok";
 }
 
-/** `<SKU kodu>-<profil kodu>` (en fazla 32 karakter, [A-Z0-9-]); cakismada -2, -3... eklenir. */
-export function baseListingSku(skuCode: string, profileName: string): string {
-  return `${skuCode}-${profileCode(profileName)}`.slice(0, SKU_MAX_LENGTH).replace(/-+$/, "");
-}
-
-export function withSuffix(base: string, n: number): string {
-  if (n <= 1) return base;
-  const suffix = `-${n}`;
-  return `${base.slice(0, SKU_MAX_LENGTH - suffix.length).replace(/-+$/, "")}${suffix}`;
-}
-
 /**
  * Secilen SKU x profil kombinasyonlari icin taslak ilan olusturur.
  * Sira: (1) ilan zaten varsa atla, (2) profilde renk var ama SKU'nun murekkebine uyan yoksa atla,
@@ -56,7 +46,7 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
   const { skuIds, profileIds } = parsed.data;
 
   const [skuRows, profileRows] = await Promise.all([
-    prisma.sku.findMany({ where: { id: { in: skuIds } }, include: { _count: { select: { designs: true } } } }),
+    prisma.sku.findMany({ where: { id: { in: skuIds } }, include: { _count: { select: { designs: true } }, section: { select: { tags: true } } } }),
     prisma.listingProfile.findMany({ where: { id: { in: profileIds } }, select: { id: true, isActive: true, name: true } }),
   ]);
 
@@ -111,6 +101,8 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
         sectionId: sku.sectionId,
         skuId: sku.id,
       });
+      // Etiket kutuphanesi: bolum etiketleri once, sonra profil etiketleri (tekrarsiz, en fazla 13).
+      base.tags = mergeLibraryTags(parseTagSet(sku.section.tags), profile.tags);
       // Listing SKU'su Toplu Duzenle'de eslestirme anahtari: veritabaninda ve bu calismada benzersiz olmali.
       const root = baseListingSku(sku.code, profile.name);
       let listingSku = root;

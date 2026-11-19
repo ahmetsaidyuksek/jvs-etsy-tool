@@ -207,7 +207,7 @@ model ListingProfile {
   whoMade              String    @default("i_did")
   whenMade             String    @default("made_to_order")
   isDigital            Boolean   @default(false)
-  /// JSON dizi, en fazla 13 etiket (sonradan YZ etiketleriyle birlestirilir)
+  /// Etiket kutuphanesi: JSON dizi, en fazla 13 etiket (bolum etiketlerinden sonra yeni taslak ilanlara eklenir)
   tags                 String    @default("[]")
   /// JSON dizi, en fazla 2 oge
   styles               String    @default("[]")
@@ -312,6 +312,8 @@ model Section {
   nextSkuNumber  Int       @default(1)
   sortOrder      Int       @default(0)
   isActive       Boolean   @default(true)
+  /// Etiket kutuphanesi: JSON dizi, en fazla 13 etiket (yeni taslak ilanlara bolum etiketleri once eklenir)
+  tags           String    @default("[]")
   skus           Sku[]
   listings       Listing[]
   createdAt      DateTime  @default(now())

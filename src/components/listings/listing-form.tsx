@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
-import { FlaskConical, Save, Send, Search, X } from "lucide-react";
+import { FlaskConical, Library, Save, Send, Search, X } from "lucide-react";
 import { PlanDialog } from "@/components/listings/plan-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,7 +45,8 @@ import {
   validateTitle,
   validateTag,
 } from "@/lib/etsy/limits";
-import { updateListingAction } from "@/app/(dashboard)/listings/actions";
+import { getListingLibraryTagsAction, updateListingAction } from "@/app/(dashboard)/listings/actions";
+import { appendLibraryTags } from "@/lib/tags/library";
 import { TemplateCodeChips, TemplatePreview } from "@/components/templates/template-help";
 import { resolveListingTexts, unknownCodeWarning, type TemplateExtra } from "@/lib/templates/listing-template";
 import { ImagesEditor } from "./images-editor";
@@ -164,6 +165,30 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
 
   function set<K extends keyof ListingFormValues>(key: K, value: ListingFormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
+  }
+
+  const [libraryBusy, setLibraryBusy] = useState(false);
+
+  /** Bölüm + profil etiket kütüphanesini mevcut etiketlere ekler (13'e kadar); kaydedilmez, kullanıcı gözden geçirir. */
+  async function addLibraryTags() {
+    setLibraryBusy(true);
+    const res = await getListingLibraryTagsAction(listingId);
+    setLibraryBusy(false);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    if (res.tags.length === 0) {
+      toast.info("Bu ilanın bölümünde/profilinde etiket kütüphanesi boş.");
+      return;
+    }
+    const r = appendLibraryTags(values.tags, res.tags, MAX_TAGS);
+    if (r.added.length === 0) {
+      toast.info(r.skippedForLimit > 0 ? `Etiket sınırı (${MAX_TAGS}) dolu; eklenemedi.` : "Kütüphane etiketlerinin hepsi zaten ekli.");
+      return;
+    }
+    set("tags", r.tags);
+    toast.success(`${r.added.length} etiket eklendi${r.skippedForLimit > 0 ? ` (${r.skippedForLimit} etiket ${MAX_TAGS} sınırı nedeniyle eklenmedi)` : ""}. Kaydetmeyi unutmayın.`);
   }
 
   function setVariations(next: ListingFormValues["variations"]) {
@@ -402,6 +427,12 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
             validate={validateTag}
             error={errors.tags}
           />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={addLibraryTags} disabled={libraryBusy || readOnly}>
+              <Library /> Kütüphaneden etiket ekle
+            </Button>
+            <span className="text-xs text-muted-foreground">Bölüm + profil etiketleri forma eklenir (en fazla {MAX_TAGS}); kaydedene kadar değişmez.</span>
+          </div>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="materials">Malzemeler</Label>

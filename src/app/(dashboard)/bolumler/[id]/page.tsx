@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ExternalLink } from "lucide-react";
 import { EtsyBadge } from "@/components/sections/sections-manager";
+import { SectionTagsCard } from "@/components/sections/section-tags-card";
 import { SyncButton } from "@/components/sync/sync-button";
 import { SectionSkuGrid } from "@/components/skus/section-sku-grid";
 import { buttonVariants } from "@/components/ui/button";
@@ -74,6 +75,7 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
           )}
         </div>
       </div>
+      <SectionTagsCard key={section.tags.join("|")} sectionId={section.id} initial={section.tags} />
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
         <Skus sectionId={section.id} />
       </Suspense>

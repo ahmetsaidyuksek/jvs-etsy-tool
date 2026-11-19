@@ -16,10 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  duplicateListingAction,
-  pushListingAction,
-} from "@/app/(dashboard)/listings/actions";
+import { pushListingAction } from "@/app/(dashboard)/listings/actions";
+import { ListingCopyDialog } from "./listing-copy-dialog";
 
 export function ListingRowActions({
   id,
@@ -36,18 +34,7 @@ export function ListingRowActions({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [deleteOpen, setDeleteOpen] = useState(false);
-
-  function copy() {
-    startTransition(async () => {
-      const res = await duplicateListingAction(id);
-      if (!res.ok) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("İlan kopyalandı.");
-      router.refresh();
-    });
-  }
+  const [copyOpen, setCopyOpen] = useState(false);
 
   function push() {
     startTransition(async () => {
@@ -78,8 +65,8 @@ export function ListingRowActions({
               </>
             )}
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={copy}>
-            <Copy /> Kopyala
+          <DropdownMenuItem onClick={() => setCopyOpen(true)}>
+            <Copy /> İlanı kopyala…
           </DropdownMenuItem>
           {!imported && (
             <DropdownMenuItem onClick={push} disabled={!ETSY_WRITES_ENABLED}>
@@ -92,6 +79,8 @@ export function ListingRowActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <ListingCopyDialog listingId={id} title={title} open={copyOpen} onClose={() => setCopyOpen(false)} />
 
       <DeleteDialog
         target={deleteOpen ? { kind: "listing", ids: [id], title: imported ? `"${title}" uygulamadan kaldırılsın mı?` : `"${title}" silinsin mi?` } : null}
