@@ -29,7 +29,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Tüm listeleri senkron et:** Etsy'den ilanları okur. Yeni içe aktarılanları ekler, içe aktarılanları günceller, uygulama ilanlarının yalnızca durumunu yeniler. Etsy'de artık bulunmayanları işaretler. **Etsy'ye hiçbir şey yazmaz.**
 - **İlan detayı (`/listings/[id]`):**
   - Başlık, açıklama, etiketler, malzemeler, kategori ve kategori özellikleri, kargo, iade, hazırlık süresi.
-  - Varyasyonlar (Size × Color, en fazla 400 kombinasyon) ve **birleşik fiyat tablosu**.
+  - **Genel varyasyonlar:** en fazla 3 varyasyon (ör. Size, Color, Style), açılır-kapanır paneller, "Grup / Değer" grupları. Fiyat kipi *Değişmez* / *<varyasyon>'a göre* / *Tüm kombinasyonlar*; 2B kombinasyon tablosu (3. varyasyon varsa sekmeler), her kipte kombinasyon aç/kapat. Ürün sınırı 3 varyasyonda 2500 (fiyat tüm kombinasyonlara bağlıysa 400), diğerlerinde 400. İsteğe bağlı değer başına adet/SKU. İçe aktarılan ilanlarda salt okunur.
   - Görseller ve video sırası, kişiselleştirme.
   - **Ads anahtarı:** ilanın Etsy Ads'te olup olmadığını yerelde takip eder ve Etsy Ads sayfasına bağlantı verir. Etsy'nin Ads API'si olmadığı için Etsy'deki ayarı sen değiştirirsin.
   - **Deneme: Etsy'ye ne gidecek?** Hiçbir şey göndermeden Etsy'ye gidecek isteğin tamamını gösterir.
@@ -41,6 +41,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - Excel benzeri tablo: hücre düzenleme, klavyeyle gezinme, Excel'den kopyala-yapıştır.
 - `.xlsx` / `.csv` içe aktarma (şablon indirilebilir) ve Excel'e dışa aktarma.
 - **Toplu Değişiklik:** fiyat (sabit / yüzde / tutar, .99 yuvarlama), adet, etiket, kategori, durum, kargo, iade.
+- Varyasyon sütunları: `variation_1..3_name/values` (en fazla 3 varyasyon; fiyat yalnızca 1. varyasyonda, `variation_1_prices`). Kombinasyon bazlı fiyat ilan sayfasında girilir.
 - **Seçilenleri Etsy'ye Gönder:** aynı anda 2 ilan gönderilir. İptal edilebilir; hatalılar **Hatalıları tekrar dene** ile yeniden gönderilir.
 - **Sütunlar** menüsüyle sütun gizleme/gösterme.
 
@@ -52,15 +53,16 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 - **Şablon kodları:** Başlık ve açıklamada kullanılabilir. Etsy'ye gönderim anında canlı olarak doldurulur; şablon ilanda olduğu gibi kalır, önizlemede doldurulmuş hâli görünür.
   - Kodlar: `{title}` `{sku}` `{design}` `{section}` `{designs}` `{colors}` `{sizes}` `{price}` `{min_price}`.
   - Açıklama sınırı 13.000 karakterdir.
-- **Bedenler ve renkler:**
-  - Renkler *açık* ya da *koyu* olarak işaretlenir.
+- **Varyasyonlar (en fazla 3):**
+  - Her varyasyonun adı, değerleri ve isteğe bağlı grupları vardır; en fazla biri **renk** olarak işaretlenir.
+  - Renk değerleri *açık* ya da *koyu* olarak işaretlenir.
   - Açık mürekkepli tasarımlar yalnızca koyu kıyafetlere, koyu mürekkepliler yalnızca açık kıyafetlere gider.
   - Beden grupları, beden adındaki " / " işaretinden önceki metinden çıkar (ör. `Short Sleeve / M` → grup `Short Sleeve`). Etsy'ye yine ayrı ayrı gider.
-- **Fiyat neye göre değişsin** (Etsy'deki gibi): *Değişmez*, *Bedene göre*, *Renge göre*, *Beden ve renge göre*. Maliyet de aynı kipi izler.
+- **Fiyat neye göre değişsin** (Etsy'deki gibi): *Değişmez*, *<varyasyon adı>'na göre* (her varyasyon için), *Tüm kombinasyonlar*. Maliyet de aynı kipi izler.
 - **Birleşik fiyat tablosu:**
-  - Her beden × renk hücresine fiyat girilebilir, ayrıca her kombinasyon açılıp kapatılabilir (Etsy'de olmayan kombinasyonlar kapatılır).
+  - Satırlar 1., sütunlar 2. varyasyon; 3. varyasyon varsa her değeri için sekme (+ "Tümü"). Her hücreye fiyat girilebilir, ayrıca her kombinasyon açılıp kapatılabilir (Etsy'de olmayan kombinasyonlar kapatılır).
   - Grup, satır ve sütun başlıkları altındaki tüm hücrelere toplu fiyat yazar.
-  - Öncelik sırası: hücre > beden > grup > renk > baz fiyat.
+  - Öncelik sırası: kombinasyon > 1. varyasyon (değer > grup) > 2. > 3. > baz fiyat.
   - Kip değişince kullanılmayan fiyatlar silinmez, saklanır.
 - **Maliyet ve kâr:** Etsy ücretleri düşülmüş net kâr ve marj. Ücret oranları Ayarlar'dan değiştirilir.
 - **Etsy ayarları:** kategori ve kategori özellikleri, kargo profili, iade politikası, hazırlık süresi, üretim ortakları, who/when made, malzemeler. Boş kalanlar için Ayarlar'daki varsayılanlar kullanılır.
@@ -74,7 +76,7 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
   - Örnek tasarımla **canlı önizleme**.
   - **Otomatik bul:** fotoğraftaki tişörtü bulup göğüs bölgesi için bir kutu önerir. Onaylayabilir ya da düzeltebilirsin.
 - **Değişiklikleri ilanlara yay:** profil kaydedilince bağlı ilanlara neyin değişeceği önizlenir.
-- **İçe/dışa aktarma** (`.xlsx`). Not: yeni fiyat kipi, grup/renk fiyatları ve açık/kapalı kombinasyonlar dosyaya henüz taşınmıyor.
+- **İçe/dışa aktarma** (`.xlsx`/`.csv`): en fazla 3 varyasyon kayıpsız taşınır (`variation_N_*`, `price_vary_on`, `combo_prices`, `combo_costs`, `disabled_combos`; ayrıntı README ve şablonun Rehber sayfasında). Eski beden/renk sütunlu dosyalar aynen içe aktarılır.
 
 ## Bölümler (`/bolumler`)
 
@@ -204,7 +206,7 @@ Uygulama yalnızca `drive.file` iznini kullanır, yani Drive'a **elle** koyduğu
   - İlk senkronu "Satışları senkron et" düğmesiyle yapman gerekir; son 365 günü çeker.
   - Sonrasında her gece kendiliğinden güncellenir.
 - **Ciro ve kâr grafiği:** Etsy ücretleri ve profil maliyetleriyle tahmini kârı gösterir.
-- **En çok satanlar:** SKU, tasarım, bölüm, profil, renk ve beden kırılımlarıyla.
+- **En çok satanlar:** SKU, tasarım, bölüm, profil, renk ve beden kırılımlarıyla; ayrıca 3. varyasyon dahil herhangi bir varyasyon adına göre (ör. Style).
 - **Sipariş listesi:** Baskı için açık siparişler. "Basıldı" işareti yalnızca uygulamada tutulur.
 - **Satmayanlar:** Seçtiğin süre boyunca hiç satmayan ilanlar.
 - **Gizlilik:** Alıcının adı ve adresi saklanmaz, yalnızca ülkesi tutulur.

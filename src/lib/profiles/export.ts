@@ -2,15 +2,15 @@
 import ExcelJS from "exceljs";
 import { parseNumber } from "@/lib/bulk/columns";
 import { DIMENSION_UNITS, WEIGHT_UNITS, WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
-import { PROFILE_COLUMNS, type ProfileRow } from "./columns";
+import { PROFILE_EXPORT_COLUMNS, type ProfileRow } from "./columns";
 
 const SHEET_NAME = "Profiller";
-const NUMERIC_KEYS = new Set<string>(PROFILE_COLUMNS.filter((c) => "numeric" in c && c.numeric).map((c) => c.key));
+const NUMERIC_KEYS = new Set<string>(PROFILE_EXPORT_COLUMNS.filter((c) => "numeric" in c && c.numeric).map((c) => c.key));
 const TEMPLATE_ROWS = 200;
 
 function newSheet(wb: ExcelJS.Workbook): ExcelJS.Worksheet {
   const ws = wb.addWorksheet(SHEET_NAME, { views: [{ state: "frozen", ySplit: 1, xSplit: 1 }] });
-  ws.columns = PROFILE_COLUMNS.map((c) => ({ header: c.key, key: c.key, width: c.width }));
+  ws.columns = PROFILE_EXPORT_COLUMNS.map((c) => ({ header: c.key, key: c.key, width: c.width }));
   ws.getRow(1).font = { bold: true };
   return ws;
 }
@@ -21,7 +21,7 @@ export async function buildProfilesWorkbook(rows: ProfileRow[]): Promise<Buffer>
   const ws = newSheet(wb);
   for (const row of rows) {
     const values: Record<string, string | number> = {};
-    for (const c of PROFILE_COLUMNS) {
+    for (const c of PROFILE_EXPORT_COLUMNS) {
       const raw = row[c.key];
       if (NUMERIC_KEYS.has(c.key) && raw.trim()) values[c.key] = parseNumber(raw) ?? raw;
       else values[c.key] = raw;
@@ -68,7 +68,7 @@ export async function buildProfilesTemplate(): Promise<Buffer> {
     { header: "Örnek", key: "example", width: 36 },
   ];
   guide.getRow(1).font = { bold: true };
-  for (const c of PROFILE_COLUMNS) {
+  for (const c of PROFILE_EXPORT_COLUMNS) {
     const row = guide.addRow({
       key: c.key,
       required: c.required ? "Evet" : "Hayır",
@@ -78,12 +78,31 @@ export async function buildProfilesTemplate(): Promise<Buffer> {
     row.getCell("description").alignment = { wrapText: true, vertical: "top" };
   }
   guide.addRow({});
-  guide.addRow({
-    key: "Genel kurallar",
-    description:
-      "Her satır bir profildir. Aynı adlı profil güncellenir, yeni ad eklenir. Listeler virgülle ayrılır. Fiyatlar dolar cinsindendir (nokta ondalık ayracı). Başlık satırını değiştirmeyin.",
-  });
-  guide.getCell(`A${guide.rowCount}`).font = { bold: true };
+  const note = (key: string, description: string) => {
+    const r = guide.addRow({ key, description });
+    r.getCell("key").font = { bold: true };
+    r.getCell("description").alignment = { wrapText: true, vertical: "top" };
+  };
+  note(
+    "Genel kurallar",
+    "Her satır bir profildir. Aynı adlı profil güncellenir, yeni ad eklenir. Listeler virgülle ayrılır. Fiyatlar dolar cinsindendir (nokta ondalık ayracı). Başlık satırını değiştirmeyin; sütun sırası önemli değildir.",
+  );
+  note(
+    "Varyasyonlar",
+    "En fazla 3 varyasyon: variation_1_*, variation_2_*, variation_3_* sütunları (sırayla doldurun). Her varyasyonun adı, değerleri ve isteğe bağlı olarak renk işareti, tonları, değer/grup fiyat ve maliyetleri vardır. Değerleri gruplamak için \"Grup / Değer\" yazın (ör. Short Sleeve / S). Varyasyonsuz profil için üçünü de boş bırakın.",
+  );
+  note(
+    "Fiyat kipi",
+    "price_vary_on: none = tek fiyat; variation:1, variation:2, variation:3 = fiyat yalnızca o sıradaki varyasyonun değerine/grubuna göre değişir (variation_N_value_prices / variation_N_group_prices); all = her kombinasyon ayrı (combo_prices). auto = mevcut fiyatlardan çıkar. 3 varyasyonda 'all' ürün sınırını 400'e düşürür; diğer kiplerde sınır 2500'dür (2 varyasyonda 400).",
+  );
+  note(
+    "Kombinasyonlar",
+    "combo_prices, combo_costs ve disabled_combos: kombinasyon = her varyasyondan bir değer, varyasyon sırasıyla \"|\" ile birleştirilir. Örn. 3 varyasyonda: Short Sleeve / M|Black|Tee=26.99. disabled_combos kapalı (Etsy'de sunulmayan) kombinasyonları listeler.",
+  );
+  note(
+    "Eski dosyalar",
+    "Eski biçimdeki dosyalar (size_name, sizes, size_prices, light_colors, dark_colors, cell_prices ... ve price_vary_on = size/color/both) aynen içe aktarılır: 1. varyasyon beden, 2. varyasyon renk olur. Yeni dışa aktarmalar yalnızca yeni sütunları yazar. Bir dosyada hem eski hem yeni varyasyon sütunları doluysa hata verilir.",
+  );
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

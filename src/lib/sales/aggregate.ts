@@ -14,6 +14,8 @@ export type SaleLine = {
   profileName: string | null;
   color: string | null;
   size: string | null;
+  /** Tum varyasyon cevaplari (3. varyasyon dahil); yoksa yalniz renk/beden kullanilir */
+  variations?: { name: string; value: string }[];
   /** Birim maliyet; null = bilinmiyor */
   unitCostCents: number | null;
 };
@@ -171,10 +173,25 @@ export const DIMENSION_LABELS: Record<Dimension, string> = {
   color: "Renk",
   size: "Beden",
 };
-export const parseDimension = (v: string | undefined): Dimension =>
-  (DIMENSIONS as readonly string[]).includes(v ?? "") ? (v as Dimension) : "sku";
+/** "var:<ad>" = herhangi bir varyasyon adina gore kirilim (ör. var:Style). */
+export const VAR_PREFIX = "var:";
+export const parseDimension = (v: string | undefined): Dimension | `var:${string}` =>
+  (DIMENSIONS as readonly string[]).includes(v ?? "") ? (v as Dimension) : v?.startsWith(VAR_PREFIX) && v.length > VAR_PREFIX.length ? (v as `var:${string}`) : "sku";
+export const dimensionLabel = (d: Dimension | `var:${string}`): string => (d.startsWith(VAR_PREFIX) ? d.slice(VAR_PREFIX.length) : DIMENSION_LABELS[d as Dimension]);
 
-export function dimensionKey(l: SaleLine, dim: Dimension): string {
+/** Satirlardaki varyasyon adlari (ilk gorunme sirasiyla; renk/beden dahil). */
+export function variationNames(orders: readonly SaleOrder[]): string[] {
+  const out: string[] = [];
+  for (const o of orders) for (const l of o.lines) for (const v of l.variations ?? []) if (!out.some((n) => n.toLowerCase() === v.name.toLowerCase())) out.push(v.name);
+  return out;
+}
+
+export function dimensionKey(l: SaleLine, dim: Dimension | `var:${string}`): string {
+  if (dim.startsWith(VAR_PREFIX)) {
+    const n = dim.slice(VAR_PREFIX.length).toLowerCase();
+    return l.variations?.find((v) => v.name.toLowerCase() === n)?.value ?? UNKNOWN_LABEL;
+  }
+  dim = dim as Dimension;
   const base = l.skuCode ?? (l.sku || UNKNOWN_LABEL);
   switch (dim) {
     case "sku":
@@ -196,7 +213,7 @@ export type BreakdownRow = { key: string; quantity: number; revenueCents: number
 export type BreakdownSort = "quantity" | "revenue";
 export const parseBreakdownSort = (v: string | undefined): BreakdownSort => (v === "revenue" ? "revenue" : "quantity");
 
-export function breakdown(orders: readonly SaleOrder[], dim: Dimension, sort: BreakdownSort = "quantity"): BreakdownRow[] {
+export function breakdown(orders: readonly SaleOrder[], dim: Dimension | `var:${string}`, sort: BreakdownSort = "quantity"): BreakdownRow[] {
   const map = new Map<string, BreakdownRow & { seen: Set<string> }>();
   for (const o of orders) {
     for (const l of o.lines) {

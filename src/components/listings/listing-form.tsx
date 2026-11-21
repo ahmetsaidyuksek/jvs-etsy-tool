@@ -51,11 +51,11 @@ import { TemplateCodeChips, TemplatePreview } from "@/components/templates/templ
 import { resolveListingTexts, unknownCodeWarning, type TemplateExtra } from "@/lib/templates/listing-template";
 import { ImagesEditor } from "./images-editor";
 import { TagInput } from "./tag-input";
-import { VariationsEditor } from "./variations-editor";
-import { ListingPricingBlock } from "./listing-pricing-block";
-import { deriveAxes, syncPricingOnVariationChange } from "./listing-pricing-state";
-import { matrixForSave } from "./listing-pricing-state";
-import { axisVariationsOf, basePriceCentsOf, validateForm, type DefaultHints, type FormErrors, type ListingFormValues } from "./form-values";
+import { VariationsCard } from "@/components/profiles/variations-card";
+import { DEFAULT_FEE_CONFIG } from "@/lib/profiles/fees";
+import { ListingVariationExtras } from "./listing-variation-extras";
+import { updateVarForm, varStateForSave, type ListingVarState } from "./listing-variation-state";
+import { basePriceCentsOf, validateForm, type DefaultHints, type FormErrors, type ListingFormValues } from "./form-values";
 
 export type FormOptions = {
   shippingProfiles: Option[];
@@ -191,29 +191,23 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
     toast.success(`${r.added.length} etiket eklendi${r.skippedForLimit > 0 ? ` (${r.skippedForLimit} etiket ${MAX_TAGS} sınırı nedeniyle eklenmedi)` : ""}. Kaydetmeyi unutmayın.`);
   }
 
-  function setVariations(next: ListingFormValues["variations"]) {
-    setValues((prev) => ({
-      ...prev,
-      variations: next,
-      pricing: syncPricingOnVariationChange(prev.variations, next, prev.pricing),
-    }));
+  function setVarState(fn: (s: ListingVarState) => ListingVarState) {
+    setValues((prev) => ({ ...prev, varState: fn(prev.varState) }));
   }
 
-  const axisRows = useMemo(() => axisVariationsOf(values.variations), [values.variations]);
-  const pricingActive = useMemo(() => deriveAxes(axisRows) !== null, [axisRows]);
   const basePriceCents = basePriceCentsOf(values);
 
   // Etsy'ye gidecek hali: sablon kodlari formdaki guncel degerlerle cozulur (sunucudaki gonderim ayni kurali kullanir)
   const texts = useMemo(() => {
-    const axes = deriveAxes(axisRows);
     const base = basePriceCents ?? 0;
+    const parts = varStateForSave(values.varState, basePriceCents).parts;
     const r = resolveListingTexts(
       {
         title: values.title.trim(),
         description: values.description.trim(),
         price: base,
-        variations: axisRows.map((v) => ({ ...v, propertyName: v.propertyName.trim(), value: v.value.trim() })),
-        priceMatrix: axes ? matrixForSave(axes, values.pricing, base || 2000) : [],
+        variations: parts.rows.map((r) => ({ propertyName: r.propertyName, value: r.value, isEnabled: true, price: null })),
+        priceMatrix: parts.priceMatrix,
       },
       { skuCode: values.sku.trim() || null, ...templateInfo },
     );
@@ -233,7 +227,7 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
       warnings: [...r.unknown.map(unknownCodeWarning), ...r.empty.map((c) => `${c} kodu boş çözüldü (ilgili veri yok).`)],
       hasCodes: /\{[A-Za-z_]+\}/.test(values.title + values.description),
     };
-  }, [axisRows, basePriceCents, values.title, values.description, values.pricing, values.sku, templateInfo]);
+  }, [basePriceCents, values.title, values.description, values.varState, values.sku, templateInfo]);
 
   const taxonomyMatches = useMemo(() => {
     const q = taxQuery.trim().toLocaleLowerCase("tr");
@@ -595,30 +589,29 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
         </div>
       </Section>
 
-      <Section title="Varyasyonlar" description="Boyut, renk gibi seçenekler. En fazla 2 farklı özellik kullanılabilir.">
-        <VariationsEditor
-          rows={values.variations}
-          onChange={setVariations}
-          error={errors.variations}
-          hidePrice={pricingActive}
-        />
-      </Section>
-
-      {pricingActive && (
-        <Section
-          title="Varyasyon Fiyatları"
-          description="Beden × renk fiyatları ve hangi kombinasyonların satışta olacağı. Varyasyon satırlarındaki tekil fiyatlar yerine bu blok kullanılır."
-        >
-          <ListingPricingBlock
-            variations={axisRows}
-            value={values.pricing}
-            onChange={(next) => set("pricing", next)}
-            basePriceCents={basePriceCents}
-            disabled={readOnly}
-            willDetachFromProfile={willDetachFromProfile}
-            error={errors.pricing}
-          />
-        </Section>
+      <VariationsCard
+        listing
+        readOnly={readOnly}
+        form={values.varState.form}
+        onForm={(fn) => setVarState((st) => updateVarForm(st, fn))}
+        errors={{ ...(errors.variations ? { variations: errors.variations } : {}), ...(errors.pricing ? { variations: errors.pricing } : {}), ...(errors.price ? { price: errors.price } : {}) }}
+        pricing={{
+          basePrice: values.price,
+          baseCost: "",
+          buyerShipping: "",
+          onBasePrice: (v) => set("price", v),
+          onBaseCost: () => {},
+          onBuyerShipping: () => {},
+          feeConfig: DEFAULT_FEE_CONFIG,
+          errors: errors.price ? { price: errors.price } : undefined,
+        }}
+        extraPanel={<ListingVariationExtras state={values.varState} onChange={setVarState} />}
+      />
+      {willDetachFromProfile && !readOnly && (
+        <p className="rounded-lg border bg-muted/40 p-2.5 text-xs text-muted-foreground" data-testid="pricing-lock-notice">
+          Burada varyasyon, fiyat ya da kombinasyon değiştirirsen ilan profilden kopar; profil fiyat değişiklikleri bu ilana
+          uygulanmaz (&apos;Profile geri bağla&apos; ile geri alınır).
+        </p>
       )}
 
       <Section title="Görseller">

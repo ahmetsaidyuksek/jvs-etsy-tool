@@ -70,7 +70,7 @@ describe("parse", () => {
 
   test("varyasyonlar: beden/renk/tasarim/kisisellestirme, profil adi ipuclari", () => {
     const v = parseVariations(RECEIPT_FIXTURE.transactions[0].variations);
-    assert.deepEqual(v, { size: "M", color: "Black", designNumber: 3, personalization: "Happy Halloween Ayse" });
+    assert.deepEqual(v, { size: "M", color: "Black", designNumber: 3, personalization: "Happy Halloween Ayse", named: [{ name: "Size", value: "M" }, { name: "Color", value: "Black" }] });
     const custom = parseVariations(
       [
         { formatted_name: "Beden", formatted_value: "XL" },
@@ -79,8 +79,8 @@ describe("parse", () => {
       ],
       { colorName: "Gövde Rengi" },
     );
-    assert.deepEqual(custom, { size: "XL", color: "Navy", designNumber: null, personalization: "Your text: Go Team" });
-    assert.deepEqual(parseVariations(undefined), { size: null, color: null, designNumber: null, personalization: null });
+    assert.deepEqual(custom, { size: "XL", color: "Navy", designNumber: null, personalization: "Your text: Go Team", named: [{ name: "Beden", value: "XL" }, { name: "Gövde Rengi", value: "Navy" }] });
+    assert.deepEqual(parseVariations(undefined), { size: null, color: null, designNumber: null, personalization: null, named: [] });
   });
 
   test("receipt ayristirma: tutarlar, ulke, PII saklanmaz", () => {

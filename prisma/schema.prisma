@@ -512,6 +512,8 @@ model EtsyTransaction {
   designNumber    Int?
   color           String?
   size            String?
+  /// JSON [{ name, value }]: kalemin tum varyasyon cevaplari (en fazla 3; kisisellestirme haric)
+  variations      String?
   quantity        Int         @default(1)
   /// Birim fiyat, sent
   priceCents      Int         @default(0)

@@ -8,7 +8,7 @@ import { loadTaxonomyProperties } from "@/lib/etsy/load-options";
 import { copyProfile, type CopyProfileResult } from "@/lib/profile-media/copy-profile";
 import { applyProfilePropagation, type ApplyResult } from "@/lib/profiles/propagate-service";
 import type { TaxonomyPropertyOption } from "@/lib/etsy/options";
-import { parseProfileRow, preserveAbsentColumns } from "@/lib/profiles/columns";
+import { legacyImportConflict, parseProfileRow, preserveAbsentColumns, profileRowSummary } from "@/lib/profiles/columns";
 import { MAX_PROFILE_IMPORT_ROWS, parseProfilesBuffer } from "@/lib/profiles/parse-file";
 import { profileInputSchema, type ProfileInput } from "@/lib/profiles/types";
 import {
@@ -150,10 +150,6 @@ export type ImportPreview =
     }
   | { ok: false; error: string };
 
-function countList(s: string): number {
-  return s.split(/[,;]/).filter((x) => x.trim()).length;
-}
-
 /** .xlsx / .csv dosyasini okur ve dogrular; hicbir sey kaydetmez. */
 export async function previewProfileImportAction(formData: FormData): Promise<ImportPreview> {
   await requireSession();
@@ -170,7 +166,7 @@ export async function previewProfileImportAction(formData: FormData): Promise<Im
     const existing = await existingProfileNames(results.map((r) => r.row.name.trim()).filter(Boolean));
 
     // Eski dosyalarda olmayan sutunlar icin mevcut profilin degerleri korunur
-    const needsExisting = results.some(({ row }) => (row.absent?.length ?? 0) > 0 && existing.has(row.name.trim()));
+    const needsExisting = results.some(({ row }) => existing.has(row.name.trim()));
     const byName = new Map((needsExisting ? await listProfiles() : []).map((p) => [p.name, p]));
 
     const seen = new Set<string>();
@@ -181,6 +177,8 @@ export async function previewProfileImportAction(formData: FormData): Promise<Im
     results.forEach(({ row, res }, i) => {
       const name = row.name.trim();
       const errors = res.ok ? [] : [...res.errors];
+      const conflict = legacyImportConflict(row, byName.get(name));
+      if (conflict) errors.push(conflict);
       if (name) {
         if (seen.has(name.toLowerCase())) errors.push("name: dosyada aynı ada sahip başka bir satır var");
         seen.add(name.toLowerCase());
@@ -196,7 +194,7 @@ export async function previewProfileImportAction(formData: FormData): Promise<Im
         name,
         errors,
         exists,
-        summary: `${row.price ? `$${row.price}` : "—"} · ${countList(row.sizes)} beden · ${countList(row.light_colors) + countList(row.dark_colors)} renk`,
+        summary: profileRowSummary(row),
       });
     });
     return { ok: true, rows, inputs, warnings: parsed.warnings, created, updated };

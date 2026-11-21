@@ -28,6 +28,8 @@ export type ParsedVariations = {
   size: string | null;
   designNumber: number | null;
   personalization: string | null;
+  /** Bilinen varyasyon cevaplari (beden, renk, 3. varyasyon...) sirayla */
+  named: { name: string; value: string }[];
 };
 
 const eq = (a: string, b: string | null | undefined) => !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -43,7 +45,7 @@ export const PERSONALIZATION_MAX = 500;
  * ("Size", "Color"...). "Design N" -> tasarim numarasi. Geri kalan cevaplar kisisellestirme metnidir.
  */
 export function parseVariations(variations: EtsyTransactionVariation[] | null | undefined, hints: NameHints = {}): ParsedVariations {
-  const out: ParsedVariations = { color: null, size: null, designNumber: null, personalization: null };
+  const out: ParsedVariations = { color: null, size: null, designNumber: null, personalization: null, named: [] };
   const notes: string[] = [];
   for (const v of variations ?? []) {
     const name = (v.formatted_name ?? "").trim();
@@ -51,9 +53,12 @@ export function parseVariations(variations: EtsyTransactionVariation[] | null | 
     if (!value) continue;
     if (eq(name, hints.sizeName) || SIZE_NAME.test(name)) {
       out.size ??= value;
+      out.named.push({ name, value });
     } else if (eq(name, hints.colorName) || COLOR_NAME.test(name)) {
       out.color ??= value;
+      out.named.push({ name, value });
     } else if ((hints.otherNames ?? []).some((n) => eq(name, n))) {
+      out.named.push({ name, value });
       // Profilin 3. varyasyonu gibi bilinen varyasyon: ayri bir alanda tutulmaz ama kisisellestirme metni de sayilmaz
       continue;
     } else if (DESIGN_NAME.test(name) || DESIGN_VALUE.test(value)) {
@@ -82,6 +87,7 @@ export type ParsedTransaction = {
   size: string | null;
   designNumber: number | null;
   personalization: string | null;
+  named: { name: string; value: string }[];
 };
 
 export type ParsedReceipt = {

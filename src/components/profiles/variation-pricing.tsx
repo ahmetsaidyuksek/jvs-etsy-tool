@@ -57,6 +57,8 @@ export type VariationPricingProps = {
   onBuyerShipping: (v: string) => void;
   feeConfig: Required<EtsyFeeConfig>;
   errors?: Partial<Record<"price" | "baseCost" | "buyerShipping", string>>;
+  /** Ilan modu: maliyet, kargo ve kâr gizlenir; yalnızca fiyat ve açık/kapalı */
+  listing?: boolean;
 };
 
 function modeHelp(form: VarForm): string {
@@ -85,7 +87,7 @@ function etsyNote(form: VarForm): string {
 }
 
 export function VariationPricing(props: VariationPricingProps) {
-  const { form, onForm, basePrice, baseCost, buyerShipping, feeConfig, errors = {} } = props;
+  const { form, onForm, basePrice, baseCost, buyerShipping, feeConfig, errors = {}, listing = false } = props;
   const hidden = hiddenOverrideCount(form);
   const none = form.mode === "none";
   const base = baseOf(basePrice, baseCost);
@@ -106,34 +108,38 @@ export function VariationPricing(props: VariationPricingProps) {
         <p className="text-xs text-muted-foreground">{modeHelp(form)}</p>
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" />
-          <span>{etsyNote(form)} Maliyet de aynı kipi izler.</span>
+          <span>{etsyNote(form)}{listing ? "" : " Maliyet de aynı kipi izler."}</span>
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className={cn("grid gap-4", !listing && "md:grid-cols-3")}>
         <div className="space-y-1.5">
           <Label htmlFor="pvPrice">
-            {none ? "Fiyat" : "Baz fiyat"} (USD, {PRICE_MIN_USD.toFixed(2)} – {PRICE_MAX_USD.toLocaleString("en-US")})
+            {listing ? "İlan fiyatı" : none ? "Fiyat" : "Baz fiyat"} (USD, {PRICE_MIN_USD.toFixed(2)} – {PRICE_MAX_USD.toLocaleString("en-US")})
           </Label>
           <MoneyInput id="pvPrice" value={basePrice} onChange={props.onBasePrice} invalid={Boolean(errors.price)} />
           {!none && <p className="text-xs text-muted-foreground">Fiyatı boş olan değer/grup/kombinasyon için.</p>}
           <FieldError message={errors.price} />
         </div>
+        {!listing && (
         <div className="space-y-1.5">
           <Label htmlFor="baseCost">{none ? "Maliyet" : "Baz üretim maliyeti"} ($)</Label>
           <MoneyInput id="baseCost" value={baseCost} onChange={props.onBaseCost} invalid={Boolean(errors.baseCost)} />
           {!none && <p className="text-xs text-muted-foreground">Kendi maliyeti olmayanlar için.</p>}
           <FieldError message={errors.baseCost} />
         </div>
+        )}
+        {!listing && (
         <div className="space-y-1.5">
           <Label htmlFor="buyerShipping">Alıcının ödediği kargo ($)</Label>
           <MoneyInput id="buyerShipping" value={buyerShipping} onChange={props.onBuyerShipping} invalid={Boolean(errors.buyerShipping)} />
           <p className="text-xs text-muted-foreground">Yalnızca ücret/kâr hesabında kullanılır.</p>
           <FieldError message={errors.buyerShipping} />
         </div>
+        )}
       </div>
 
-      {(none || !hasVars) && (
+      {!listing && (none || !hasVars) && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">Net kâr (Etsy ücretleri düşülmüş):</span>
           <ProfitBadge priceCents={base.priceCents} costCents={base.costCents} shippingCents={ship} feeConfig={feeConfig} />
@@ -148,6 +154,7 @@ export function VariationPricing(props: VariationPricingProps) {
             base={base}
             ship={ship}
             feeConfig={feeConfig}
+            hideCost={listing}
             onVariation={(fn) => onForm((f) => updateVariation(f, k, fn))}
           />
         </div>
@@ -162,7 +169,7 @@ export function VariationPricing(props: VariationPricingProps) {
               etkin fiyatıdır).
             </p>
           )}
-          <ComboTable form={form} onForm={onForm} base={base} ship={ship} feeConfig={feeConfig} priceEditable={form.mode === "all"} />
+          <ComboTable form={form} onForm={onForm} base={base} ship={ship} feeConfig={feeConfig} priceEditable={form.mode === "all"} hideCost={listing} />
         </div>
       )}
 
@@ -182,12 +189,14 @@ function VariationValuePriceTable({
   base,
   ship,
   feeConfig,
+  hideCost = false,
   onVariation,
 }: {
   variation: VState;
   base: ReturnType<typeof baseOf>;
   ship: number | null;
   feeConfig: Required<EtsyFeeConfig>;
+  hideCost?: boolean;
   onVariation: (fn: (v: VState) => VState) => void;
 }) {
   const rows = named(variation);
@@ -203,8 +212,8 @@ function VariationValuePriceTable({
           <tr>
             <th className="border-b border-r p-1.5 text-left font-medium">{variation.name.trim() || "Değer"}</th>
             <th className="border-b border-r p-1.5 text-right font-medium">Fiyat ($)</th>
-            <th className="border-b border-r p-1.5 text-right font-medium">Maliyet ($)</th>
-            <th className="border-b p-1.5 text-left font-medium">Net kâr</th>
+            {!hideCost && <th className="border-b border-r p-1.5 text-right font-medium">Maliyet ($)</th>}
+            {!hideCost && <th className="border-b p-1.5 text-left font-medium">Net kâr</th>}
           </tr>
         </thead>
         <tbody>
@@ -220,17 +229,21 @@ function VariationValuePriceTable({
                       onVariation((x) => setGroupField(x, g.group as string, "price", v)),
                     )}
                   </td>
-                  <td className="border-b border-r bg-muted/60 p-0.5">
-                    {fieldCell(variation.groups[g.group]?.cost ?? "", dollars(base.costCents), "cost", `${g.group} grup maliyet`, (v) =>
-                      onVariation((x) => setGroupField(x, g.group as string, "cost", v)),
-                    )}
-                  </td>
-                  <td className="border-b bg-muted/60 p-1.5">
-                    {(() => {
-                      const e = groupEffective(variation, g.group, base);
-                      return <ProfitBadge priceCents={e.priceCents} costCents={e.costCents} shippingCents={ship} feeConfig={feeConfig} />;
-                    })()}
-                  </td>
+                  {!hideCost && (
+                    <td className="border-b border-r bg-muted/60 p-0.5">
+                      {fieldCell(variation.groups[g.group]?.cost ?? "", dollars(base.costCents), "cost", `${g.group} grup maliyet`, (v) =>
+                        onVariation((x) => setGroupField(x, g.group as string, "cost", v)),
+                      )}
+                    </td>
+                  )}
+                  {!hideCost && (
+                    <td className="border-b bg-muted/60 p-1.5">
+                      {(() => {
+                        const e = groupEffective(variation, g.group, base);
+                        return <ProfitBadge priceCents={e.priceCents} costCents={e.costCents} shippingCents={ship} feeConfig={feeConfig} />;
+                      })()}
+                    </td>
+                  )}
                 </tr>
               )}
               {g.rows.map((r) => {
@@ -243,12 +256,16 @@ function VariationValuePriceTable({
                     <td className="border-b border-r p-0.5">
                       {fieldCell(r.price, e.pricePh, "price", `${r.value.trim()} fiyat`, (v) => onVariation((x) => setRowField(x, r.key, "price", v)))}
                     </td>
-                    <td className="border-b border-r p-0.5">
-                      {fieldCell(r.cost, e.costPh, "cost", `${r.value.trim()} maliyet`, (v) => onVariation((x) => setRowField(x, r.key, "cost", v)))}
-                    </td>
-                    <td className="border-b p-1.5">
-                      <ProfitBadge priceCents={e.priceCents} costCents={e.costCents} shippingCents={ship} feeConfig={feeConfig} />
-                    </td>
+                    {!hideCost && (
+                      <td className="border-b border-r p-0.5">
+                        {fieldCell(r.cost, e.costPh, "cost", `${r.value.trim()} maliyet`, (v) => onVariation((x) => setRowField(x, r.key, "cost", v)))}
+                      </td>
+                    )}
+                    {!hideCost && (
+                      <td className="border-b p-1.5">
+                        <ProfitBadge priceCents={e.priceCents} costCents={e.costCents} shippingCents={ship} feeConfig={feeConfig} />
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -335,6 +352,7 @@ function ComboTable({
   ship,
   feeConfig,
   priceEditable,
+  hideCost = false,
 }: {
   form: VarForm;
   onForm: (fn: (f: VarForm) => VarForm) => void;
@@ -342,6 +360,7 @@ function ComboTable({
   ship: number | null;
   feeConfig: Required<EtsyFeeConfig>;
   priceEditable: boolean;
+  hideCost?: boolean;
 }) {
   const vars = form.vars;
   const v0 = named(vars[0]);
@@ -351,7 +370,7 @@ function ComboTable({
   const [tabState, setTab] = useState<string>(ALL_TAB);
   const tab = v2 && tabState !== ALL_TAB && v2.some((t) => t.key === tabState) ? tabState : ALL_TAB;
   const tabSel: string | null = v2 && tab !== ALL_TAB ? tab : null;
-  const field: Field = priceEditable ? view : "price";
+  const field: Field = priceEditable && !hideCost ? view : "price";
 
   const columns = v1 ? v1.map((c) => ({ key: c.key, label: c.value.trim() })) : [{ key: SINGLE, label: vars[0].name.trim() || "Değer" }];
   const groups = groupValues(v0);
@@ -427,7 +446,7 @@ function ComboTable({
     const e = eff(keys);
     const ph = cf.mixed ? "karışık" : field === "price" ? dollars(d.priceCents) : dollars(d.costCents);
     let title = "";
-    if (!(v2 && !tabSel) && e.priceCents > 0 && e.costCents != null) {
+    if (!hideCost && !(v2 && !tabSel) && e.priceCents > 0 && e.costCents != null) {
       const pr = cellProfit({ priceCents: e.priceCents, costCents: e.costCents }, ship, feeConfig);
       if (pr) title = `Net kâr ${usd(pr.profitCents)} (%${pr.marginPct.toFixed(0)})`;
     }
@@ -480,7 +499,7 @@ function ComboTable({
         <Button type="button" variant="outline" size="sm" onClick={() => onToggle(allT, "on")}>
           Tümünü kapat{v2 && tabSel ? " (sekme)" : ""}
         </Button>
-        {priceEditable && (
+        {priceEditable && !hideCost && (
           <div className="ml-auto inline-flex rounded-lg border p-0.5" role="group" aria-label="Görünüm">
             {(["price", "cost"] as const).map((f) => (
               <button

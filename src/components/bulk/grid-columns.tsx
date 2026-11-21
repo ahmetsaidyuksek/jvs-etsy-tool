@@ -53,6 +53,7 @@ const TEXT_LIMITS: Partial<Record<ColumnKey, number>> = {
   title: TITLE_MAX,
   variation_1_name: VARIATION_VALUE_MAX,
   variation_2_name: VARIATION_VALUE_MAX,
+  variation_3_name: VARIATION_VALUE_MAX,
 };
 
 function TextCell({ rowData, setRowData, focus, active, columnData }: Props) {

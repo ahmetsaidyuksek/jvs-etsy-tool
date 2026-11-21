@@ -1,7 +1,18 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/profiles/columns.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseProfileRow, preserveAbsentColumns, rowFromProfile, emptyProfileRow, LEGACY_OPTIONAL_KEYS } from "./columns";
+import {
+  parseProfileRow,
+  preserveAbsentColumns,
+  rowFromProfile,
+  emptyProfileRow,
+  isGenericRow,
+  legacyImportConflict,
+  profileRowSummary,
+  LEGACY_OPTIONAL_KEYS,
+  PROFILE_EXPORT_COLUMNS,
+  type ProfileRow,
+} from "./columns";
 import { legacyToModel } from "@/lib/variations/legacy";
 import { profileInputSchema, type ProfileDTO } from "./types";
 
@@ -60,8 +71,28 @@ const base0: Omit<ProfileDTO, "variationModel"> = {
 };
 const base: ProfileDTO = { ...base0, variationModel: legacyToModel(base0) };
 
-test("fiyatlandirma sutunlari tam gidis-donus", () => {
-  const row = rowFromProfile(base);
+// ESKI biçim satırı (beden x renk sütunları): eski dosyaların içe aktarımının değişmediğini sınar.
+const money = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2));
+function legacyRowFromProfile(p: ProfileDTO): ProfileRow {
+  const row = { ...emptyProfileRow(), ...rowFromProfile({ ...p, variationModel: { variations: [], priceMode: "none", combos: [] } }) };
+  row.size_name = p.sizeName;
+  row.sizes = p.sizes.map((s) => s.value).join(", ");
+  row.color_name = p.colorName;
+  row.light_colors = p.colors.filter((c) => c.shade === "light").map((c) => c.value).join(", ");
+  row.dark_colors = p.colors.filter((c) => c.shade === "dark").map((c) => c.value).join(", ");
+  row.price_vary_on = p.priceVaryOn ?? "auto";
+  row.group_prices = p.sizeGroupPrices.filter((g) => g.priceCents != null).map((g) => `${g.group}=${money(g.priceCents)}`).join("; ");
+  row.group_costs = p.sizeGroupPrices.filter((g) => g.costCents != null).map((g) => `${g.group}=${money(g.costCents)}`).join("; ");
+  row.color_prices = p.colors.filter((c) => c.priceCents != null).map((c) => `${c.value}=${money(c.priceCents)}`).join("; ");
+  row.color_costs = p.colors.filter((c) => c.costCents != null).map((c) => `${c.value}=${money(c.costCents)}`).join("; ");
+  row.cell_prices = p.cellOverrides.filter((c) => c.priceCents != null).map((c) => `${c.size}|${c.color}=${money(c.priceCents)}`).join("; ");
+  row.cell_costs = p.cellOverrides.filter((c) => c.costCents != null).map((c) => `${c.size}|${c.color}=${money(c.costCents)}`).join("; ");
+  row.disabled_combos = p.cellOverrides.filter((c) => c.enabled === false).map((c) => `${c.size}|${c.color}`).join("; ");
+  return row;
+}
+
+test("fiyatlandirma sutunlari tam gidis-donus (eski biçim)", () => {
+  const row = legacyRowFromProfile(base);
   assert.equal(row.price_vary_on, "both");
   assert.equal(row.group_prices, "Short Sleeve=24.99; Long Sleeve=29.99");
   assert.equal(row.color_prices, "Black=26.99");
@@ -90,7 +121,7 @@ test("fiyatlandirma sutunlari tam gidis-donus", () => {
 });
 
 test("price_vary_on: auto = null, bos = korunur, gecersiz = hata", () => {
-  const r = rowFromProfile(base);
+  const r = legacyRowFromProfile(base);
   const auto = parseProfileRow({ ...r, price_vary_on: "auto" });
   assert.ok(auto.ok && auto.input.priceVaryOn === null);
   const empty = parseProfileRow({ ...r, price_vary_on: "" });
@@ -100,7 +131,7 @@ test("price_vary_on: auto = null, bos = korunur, gecersiz = hata", () => {
 });
 
 test("hatali grup / hucre girdileri Turkce hata verir", () => {
-  const r = rowFromProfile(base);
+  const r = legacyRowFromProfile(base);
   const bad = parseProfileRow({ ...r, group_prices: "Nope=3", cell_prices: "Foo|Black=1", cell_costs: "yanlis", disabled_combos: "Youth / XS" });
   assert.ok(!bad.ok);
   if (!bad.ok) {
@@ -110,7 +141,7 @@ test("hatali grup / hucre girdileri Turkce hata verir", () => {
 });
 
 test("eski dosya (sutunlar yok): mevcut degerler korunur", () => {
-  const legacy = { ...emptyProfileRow(), ...rowFromProfile(base), absent: LEGACY_OPTIONAL_KEYS };
+  const legacy = { ...emptyProfileRow(), ...legacyRowFromProfile(base), absent: LEGACY_OPTIONAL_KEYS };
   for (const k of LEGACY_OPTIONAL_KEYS) legacy[k] = "";
   const res = parseProfileRow(legacy);
   assert.ok(res.ok);
@@ -124,11 +155,157 @@ test("eski dosya (sutunlar yok): mevcut degerler korunur", () => {
 });
 
 test("sutun var ama bos: grup/hucre ayarlari temizlenir", () => {
-  const r = { ...rowFromProfile(base), group_prices: "", group_costs: "", cell_prices: "", cell_costs: "", disabled_combos: "" };
+  const r = { ...legacyRowFromProfile(base), group_prices: "", group_costs: "", cell_prices: "", cell_costs: "", disabled_combos: "" };
   const res = parseProfileRow(r);
   assert.ok(res.ok);
   if (res.ok) {
     assert.deepEqual(res.input.sizeGroups, []);
     assert.deepEqual(res.input.cells, []);
   }
+});
+
+// --- Genel (1-3 varyasyon) biçim --------------------------------------------------------------
+
+import { variationsInputSchema, inputToModel } from "@/lib/variations/schema";
+import type { VariationModel } from "@/lib/variations/types";
+
+const threeVars: VariationModel = {
+  variations: [
+    {
+      name: "Size",
+      isColor: false,
+      values: [
+        { value: "Short Sleeve / S", priceCents: 2499, costCents: 1150 },
+        { value: "Short Sleeve / M" },
+        { value: "Long Sleeve / S", priceCents: 2999 },
+      ],
+      groupPrices: [{ group: "Short Sleeve", priceCents: 2499, costCents: 1150 }],
+    },
+    {
+      name: "Color",
+      isColor: true,
+      values: [
+        { value: "Black", shade: "dark", priceCents: 2699 },
+        { value: "White", shade: "light" },
+        { value: "Navy", shade: "dark", costCents: 1250 },
+      ],
+      groupPrices: [],
+    },
+    { name: "Style", isColor: false, values: [{ value: "Tee" }, { value: "Hoodie", priceCents: 3500 }], groupPrices: [] },
+  ],
+  priceMode: "all",
+  combos: [
+    { keys: ["Short Sleeve / M", "Black", "Tee"], priceCents: 2699, costCents: 1200 },
+    { keys: ["Long Sleeve / S", "White", "Hoodie"], priceCents: null, costCents: null, enabled: false },
+  ],
+};
+const gBase: ProfileDTO = { ...base, variationModel: threeVars };
+
+test("genel biçim: 3 varyasyon dışa aktarma -> içe aktarma kayıpsız", () => {
+  const row = rowFromProfile(gBase);
+  assert.equal(row.variation_1_name, "Size");
+  assert.equal(row.variation_2_is_color, "TRUE");
+  assert.equal(row.variation_2_shades, "dark, light, dark");
+  assert.equal(row.variation_3_values, "Tee, Hoodie");
+  assert.equal(row.variation_1_value_prices, "24.99, , 29.99");
+  assert.equal(row.variation_1_group_prices, "Short Sleeve=24.99");
+  assert.equal(row.price_vary_on, "all");
+  assert.equal(row.combo_prices, "Short Sleeve / M|Black|Tee=26.99");
+  assert.equal(row.disabled_combos, "Long Sleeve / S|White|Hoodie");
+  // Eski sütunlar boş
+  assert.equal(row.sizes, "");
+  assert.equal(row.light_colors, "");
+  assert.ok(isGenericRow(row));
+
+  const res = parseProfileRow(row);
+  assert.ok(res.ok, JSON.stringify(res));
+  if (!res.ok) return;
+  const parsed = variationsInputSchema.parse(res.input.variations);
+  const model = inputToModel(parsed);
+  assert.deepEqual(model.variations, threeVars.variations);
+  assert.equal(model.priceMode, "all");
+  assert.deepEqual(model.combos, threeVars.combos);
+  assert.equal(profileInputSchema.parse(res.input).variations?.variations.length, 3);
+});
+
+test("genel biçim: price_vary_on dosyada 1 tabanlı (variation:3 = 3. varyasyon)", () => {
+  const row = rowFromProfile({ ...gBase, variationModel: { ...threeVars, priceMode: "variation:2", combos: [] } });
+  assert.equal(row.price_vary_on, "variation:3");
+  const res = parseProfileRow(row);
+  assert.ok(res.ok);
+  if (res.ok) assert.equal(res.input.variations?.priceMode, "variation:2");
+  assert.ok(!parseProfileRow({ ...row, price_vary_on: "variation:4" }).ok);
+  const auto = parseProfileRow({ ...row, price_vary_on: "auto" });
+  assert.ok(auto.ok && auto.input.variations?.priceMode === null);
+  const none = parseProfileRow({ ...row, price_vary_on: "none" });
+  assert.ok(none.ok && none.input.variations?.priceMode === "none");
+});
+
+test("genel biçim: kayıtlı kip yok (auto) gidiş-dönüş", () => {
+  const row = rowFromProfile({ ...gBase, variationModel: { ...threeVars, priceMode: null, combos: [] } });
+  assert.equal(row.price_vary_on, "auto");
+});
+
+test("genel biçim: hatalar Türkçe ve sütun adlı", () => {
+  const row = rowFromProfile(gBase);
+  const bad = parseProfileRow({
+    ...row,
+    variation_2_shades: "dark, blue",
+    variation_1_group_prices: "Nope=3",
+    combo_prices: "Foo|Black|Tee=1",
+    variation_3_is_color: "TRUE",
+    variation_1_value_prices: "1, 2, 3, 4",
+  });
+  assert.ok(!bad.ok);
+  if (!bad.ok) {
+    assert.ok(bad.errors.some((e) => e.startsWith("variation_2_shades")));
+    assert.ok(bad.errors.some((e) => e.startsWith("variation_1_group_prices")));
+    assert.ok(bad.errors.some((e) => e.startsWith("combo_prices")));
+    assert.ok(bad.errors.some((e) => e.includes("en fazla bir varyasyon renk")));
+    assert.ok(bad.errors.some((e) => e.startsWith("variation_1_value_prices")));
+  }
+  const gap = parseProfileRow({ ...row, variation_2_name: "", variation_2_values: "" });
+  assert.ok(!gap.ok);
+});
+
+test("hem eski hem yeni sütun dolu: hata", () => {
+  const row = { ...rowFromProfile(gBase), sizes: "S, M" };
+  const res = parseProfileRow(row);
+  assert.ok(!res.ok);
+  if (!res.ok) assert.ok(res.errors.some((e) => e.includes("eski")));
+});
+
+test("varyasyonsuz genel satır varyasyonları temizler", () => {
+  const row = rowFromProfile({ ...base, variationModel: { variations: [], priceMode: "none", combos: [] } });
+  assert.equal(row.variation_1_name, "");
+  const res = parseProfileRow(row);
+  assert.ok(res.ok);
+  if (res.ok) assert.deepEqual(res.input.variations, { variations: [], priceMode: "none", combos: [] });
+});
+
+test("eski biçim dosya: 1. varyasyon beden, 2. renk (genel modele aynı sonuçla dönüşür)", () => {
+  const legacy = legacyRowFromProfile(base);
+  assert.ok(!isGenericRow(legacy));
+  const res = parseProfileRow(legacy);
+  assert.ok(res.ok);
+  if (!res.ok) return;
+  assert.equal(res.input.variations, undefined);
+  const parsed = profileInputSchema.parse(res.input);
+  assert.equal(parsed.sizes.length, 4);
+  assert.equal(parsed.colors.length, 3);
+});
+
+test("eski biçim dosya 3 varyasyonlu profili bozacaksa uyarılır", () => {
+  const legacy = legacyRowFromProfile(base);
+  assert.equal(legacyImportConflict(legacy, base), null);
+  assert.match(legacyImportConflict(legacy, gBase) ?? "", /3 varyasyon/);
+  assert.equal(legacyImportConflict(rowFromProfile(gBase), gBase), null);
+});
+
+test("şablon/dışa aktarma sütunlarında eski sütun yok; özet", () => {
+  const keys = PROFILE_EXPORT_COLUMNS.map((c) => c.key as string);
+  for (const k of ["sizes", "size_prices", "light_colors", "cell_prices"]) assert.ok(!keys.includes(k));
+  for (const k of ["variation_3_name", "variation_3_values", "variation_2_shades", "combo_prices", "disabled_combos", "price_vary_on"]) assert.ok(keys.includes(k));
+  assert.equal(profileRowSummary(rowFromProfile(gBase)), "$24.99 · 3 Size × 3 Color × 2 Style");
+  assert.equal(profileRowSummary(legacyRowFromProfile(base)), "$24.99 · 4 beden · 3 renk");
 });

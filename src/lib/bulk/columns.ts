@@ -7,6 +7,7 @@
 import { LISTING_STATE_LABELS, WHO_MADE_LABELS, whenMadeLabel } from "@/lib/etsy/options";
 import {
   MAX_PRODUCTS,
+  MAX_PRODUCTS_THREE_VARIATIONS,
   validateMaterials,
   validatePriceUsd,
   validateQuantity,
@@ -128,6 +129,8 @@ export const COLUMNS = [
   { key: "variation_1_prices", label: "Varyasyon 1 fiyatları", required: false, width: 200, type: "list" },
   { key: "variation_2_name", label: "Varyasyon 2 adı", required: false, width: 130, type: "text" },
   { key: "variation_2_values", label: "Varyasyon 2 değerleri", required: false, width: 200, type: "list" },
+  { key: "variation_3_name", label: "Varyasyon 3 adı", required: false, width: 130, type: "text" },
+  { key: "variation_3_values", label: "Varyasyon 3 değerleri", required: false, width: 200, type: "list" },
   {
     key: "ads",
     label: "Ads",
@@ -261,9 +264,9 @@ function isBlank(s: string | undefined): boolean {
 // --- DTO <-> satir -----------------------------------------------------------
 
 /**
- * ListingDTO -> satir. Varyasyonlar propertyName'e gore gruplanir. Fiyat yalnizca 1. varyasyonda
- * desteklendiginden, birden fazla ozellik varsa fiyatli olan 1. sutuna yerlestirilir
- * (veritabani siralamasi ozellik adina gore alfabetiktir).
+ * ListingDTO -> satir. Varyasyonlar propertyName'e gore gruplanir (en fazla 3; sira ilandaki sira). Deger fiyati yalnizca
+ * 1. varyasyonda desteklenir: tek bir ozellik fiyatliysa ve ilk degilse o ozellik 1. sutuna alinir (eski davranis).
+ * Kombinasyon fiyatlari (matris) ve fiyat kipi bu sayfada gosterilmez/yazilmaz; ilan sayfasinda duzenlenir.
  */
 export function rowFromListing(dto: ListingDTO): BulkRow {
   const row = emptyRow();
@@ -291,12 +294,11 @@ export function rowFromListing(dto: ListingDTO): BulkRow {
     groups.set(v.propertyName, arr);
   }
   let entries = [...groups.entries()];
-  if (entries.length === 2) {
-    const pricedFirst = entries[0][1].some((v) => v.price != null);
-    const pricedSecond = entries[1][1].some((v) => v.price != null);
-    if (!pricedFirst && pricedSecond) entries = [entries[1], entries[0]];
+  const priced = entries.filter(([, vs]) => vs.some((v) => v.price != null));
+  if (entries.length > 1 && priced.length === 1 && entries[0] !== priced[0]) {
+    entries = [priced[0], ...entries.filter((e) => e !== priced[0])];
   }
-  const [first, second] = entries;
+  const [first, second, third] = entries;
   if (first) {
     row.variation_1_name = first[0];
     row.variation_1_values = formatList(first[1].map((v) => v.value));
@@ -308,6 +310,10 @@ export function rowFromListing(dto: ListingDTO): BulkRow {
   if (second) {
     row.variation_2_name = second[0];
     row.variation_2_values = formatList(second[1].map((v) => v.value));
+  }
+  if (third) {
+    row.variation_3_name = third[0];
+    row.variation_3_values = formatList(third[1].map((v) => v.value));
   }
 
   [...dto.images]
@@ -323,6 +329,12 @@ export function rowFromListing(dto: ListingDTO): BulkRow {
  * Satir -> ListingInput. Dogrulama yapmaz (bkz. validateRow); gecersiz sayilar icin NaN yerine
  * alanı atlar. Her cagri tam bir girdi uretir (guncellemede varyasyon/gorseller yeniden yazilir).
  */
+/** 2. ve 3. varyasyon sutunlari (fiyatsiz). */
+const EXTRA_VARIATION_KEYS = [
+  ["variation_2_name", "variation_2_values"],
+  ["variation_3_name", "variation_3_values"],
+] as const;
+
 export function rowToListingInput(row: BulkRow): ListingInput {
   const price = parseNumber(row.price);
   const quantity = parseNumber(row.quantity);
@@ -339,11 +351,10 @@ export function rowToListingInput(row: BulkRow): ListingInput {
       variations.push({ propertyName: name1, value, price: p != null && p > 0 ? p : null });
     });
   }
-  const name2 = row.variation_2_name.trim();
-  if (name2) {
-    for (const value of parseList(row.variation_2_values)) {
-      variations.push({ propertyName: name2, value });
-    }
+  for (const [nameKey, valuesKey] of EXTRA_VARIATION_KEYS) {
+    const name = row[nameKey].trim();
+    if (!name) continue;
+    for (const value of parseList(row[valuesKey])) variations.push({ propertyName: name, value });
   }
 
   const images = IMAGE_KEYS.map((k) => row[k].trim())
@@ -450,9 +461,6 @@ export function validateRow(
   const name1 = row.variation_1_name.trim();
   const values1 = parseList(row.variation_1_values);
   const prices1 = parsePriceList(row.variation_1_prices);
-  const name2 = row.variation_2_name.trim();
-  const values2 = parseList(row.variation_2_values);
-
   if (name1) {
     const err = validateVariationValue(name1, "Varyasyon adı");
     if (err) e.variation_1_name = err;
@@ -478,22 +486,34 @@ export function validateRow(
     }
   }
 
-  if (name2) {
-    const err = validateVariationValue(name2, "Varyasyon adı");
-    if (err) e.variation_2_name = err;
+  // 2. ve 3. varyasyon (fiyatsiz)
+  const counts: number[] = [values1.length];
+  const usedNames: string[] = name1 ? [name1.toLowerCase()] : [];
+  for (const [nameKey, valuesKey] of EXTRA_VARIATION_KEYS) {
+    const name = row[nameKey].trim();
+    const values = parseList(row[valuesKey]);
+    if (name) {
+      const err = validateVariationValue(name, "Varyasyon adı");
+      if (err) e[nameKey] = err;
+    }
+    if (name && values.length === 0) e[valuesKey] = "Varyasyon değerleri gerekli";
+    if (!name && values.length > 0) e[nameKey] = "Varyasyon adı gerekli";
+    {
+      const err = validateVariationOptions(values);
+      if (err) e[valuesKey] = err;
+    }
+    if (new Set(values).size !== values.length) e[valuesKey] = "Varyasyon değerleri benzersiz olmalı";
+    if (name) {
+      if (usedNames.includes(name.toLowerCase())) e[nameKey] = "Varyasyon adları farklı olmalı";
+      usedNames.push(name.toLowerCase());
+    }
+    if (name && values.length > 0) counts.push(values.length);
   }
-  if (name2 && values2.length === 0) e.variation_2_values = "Varyasyon değerleri gerekli";
-  if (!name2 && values2.length > 0) e.variation_2_name = "Varyasyon adı gerekli";
-  {
-    const err = validateVariationOptions(values2);
-    if (err) e.variation_2_values = err;
-  }
-  if (new Set(values2).size !== values2.length) e.variation_2_values = "Varyasyon değerleri benzersiz olmalı";
-  if (name1 && name2 && name1.toLowerCase() === name2.toLowerCase()) {
-    e.variation_2_name = "İki varyasyon adı farklı olmalı";
-  }
-  if (values1.length > 0 && values1.length * Math.max(values2.length, 1) > MAX_PRODUCTS && !e.variation_1_values) {
-    e.variation_1_values = `Toplam ürün sayısı en fazla ${MAX_PRODUCTS} olabilir (şu an ${values1.length * Math.max(values2.length, 1)}; her varyasyonda en fazla ${VARIATION_OPTIONS_MAX} seçenek)`;
+  const used = counts.filter((c) => c > 0);
+  const total = used.reduce((a, c) => a * c, 1);
+  const cap = used.length >= 3 ? MAX_PRODUCTS_THREE_VARIATIONS : MAX_PRODUCTS;
+  if (used.length > 0 && total > cap && !e.variation_1_values) {
+    e.variation_1_values = `Toplam ürün sayısı en fazla ${cap} olabilir (şu an ${total}; her varyasyonda en fazla ${VARIATION_OPTIONS_MAX} seçenek${cap === MAX_PRODUCTS ? `; 3 varyasyonda ${MAX_PRODUCTS_THREE_VARIATIONS}` : ""})`;
   }
 
   for (const key of IMAGE_KEYS) {

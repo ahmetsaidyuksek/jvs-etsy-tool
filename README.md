@@ -171,9 +171,9 @@ Bir satır = bir ilan. Başlık satırı aşağıdaki anahtarlarla (bu sırayla)
 | `state` | hayır | `draft` (varsayılan) veya `active` (yalnızca yerel; Etsy'ye her zaman taslak gider) |
 | `shipping_profile_id`, `return_policy_id` | hayır | Boşsa Ayarlar'daki varsayılan gönderim sırasında kullanılır |
 | `production_partner_ids` | hayır | Virgülle ayrılmış ID'ler (boşsa varsayılan) |
-| `variation_1_name`, `variation_1_values` | hayır | Örn. `Size` ve `S, M, L, XL` |
+| `variation_1_name`, `variation_1_values` | hayır | Örn. `Size` ve `S, M, L, XL` (en fazla 3 varyasyon) |
 | `variation_1_prices` | hayır | Değerlerle aynı sırada ve sayıda fiyatlar (`24.99, 24.99, 27.99`). Ondalık virgül kullanacaksanız `;` ile ayırın (`24,99; 27,99`) |
-| `variation_2_name`, `variation_2_values` | hayır | İkinci varyasyon (fiyatsız). En fazla 2 varyasyon özelliği |
+| `variation_2_name`, `variation_2_values`, `variation_3_name`, `variation_3_values` | hayır | 2. ve 3. varyasyon (fiyatsız; Etsy en fazla 3 kabul eder). Ürün sınırı: 3 varyasyonda 2500, aksi halde 400. Fiyat yalnızca 1. varyasyonun değerine göre değişir; kombinasyon bazlı fiyat için ilan sayfası kullanılır |
 | `image_1` … `image_10` | hayır | `http(s)://` görsel adresleri; sıra görsel sırasıdır |
 
 Notlar: CSV'de ayırıcı (`,` veya `;`) ve UTF-8 BOM otomatik algılanır. Varyasyon değerleri veritabanında alfabetik sırayla tutulduğundan, kaydedip yeniden açtığınızda değerlerin sırası (ve fiyatlarla eşleşmesi korunarak) alfabetik olabilir.
@@ -186,6 +186,8 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört, Gildan tişört, sweat
 
 - **Genel**: ad, başlık eki (canlı önizleme: "Spooky Cat Comfort Colors T-Shirt"), İngilizce açıklama, adet, not, aktif/pasif.
 - **Şablon kodları**: başlık ve açıklamada `{title}` `{sku}` `{design}` `{section}` `{designs}` `{colors}` `{sizes}` `{price}` `{min_price}` kullanılabilir. Kodlar Etsy'ye gönderim anında çözülür (`src/lib/sync/payload.ts` → `resolveListing`); şablon ilanda olduğu gibi saklanır, önizlemede çözülmüş hâli görünür. Açıklama en fazla 13.000 karakter olabilir.
+- **Genel varyasyonlar (en fazla 3)**: profil `variationsJson` modelini kullanır (1-3 varyasyon; her biri ad + sıralı değerler, " / " ile gruplar, en fazla biri renk işaretli). Fiyat kipi `none` / `variation:<i>` / `all` (eski adlar: `size` = 1. varyasyon, `color` = 2., `both` = all; ilanlarda `Listing.priceVaryOn` bu eski adları saklamaya devam eder, konuma göre birebir eşleşir). Kombinasyon ayarları N'li anahtarla (`combos`). Ürün sınırı: 3 varyasyonda 2500 (fiyat tüm varyasyonlara bağlıysa 400), diğerlerinde 400. Etsy'ye `max_variations_supported=3` ile gider. Aşağıdaki Bedenler/Renkler/Fiyat maddeleri bu modelin iki eksenli (beden/renk) görünümünü anlatır.
+- **İlan sayfası** aynı düzenleyiciyi kullanır (maliyet/kâr yok; değer başına adet/SKU isteğe bağlı). Depolama: `ListingVariation` satırları + `priceMatrix` (N'li anahtar, tüm kombinasyonlar) + `priceVaryOn`.
 - **Bedenler**: sıralı liste, "S, M, L, XL, 2XL" gibi hızlı ekleme. Beden adında " / " varsa öncesi **beden grubu** olur (`Short Sleeve / M` → `Short Sleeve`). Gruplar yalnızca fiyat girişi içindir; Etsy'ye her beden ayrı gider.
 - **Fiyat neye göre değişsin** (`priceVaryOn`): `none` / `size` / `color` / `both`. Eski kayıtlarda `null` değeri, kipin verilerden çıkarılacağı anlamına gelir. Etsy'deki `price_on_property` bu kipten üretilir; maliyet de aynı kipi izler.
 - **Birleşik fiyat tablosu**: her beden × renk hücresine fiyat, maliyet ve aç/kapat (Etsy `is_enabled`) girilir. Grup, satır ve sütun başlıkları altlarındaki hücrelere toplu yazar. Öncelik sırası: hücre > beden > grup > renk > baz. Kipte kullanılmayan değerler silinmez, saklanır.
@@ -428,3 +430,11 @@ Etsy API'sinde Ads uç noktası yoktur. İlan sayfasındaki **Ads** anahtarı ya
 ## Yayına hazırlık kontrolü
 
 `src/lib/readiness/check.ts` (`checkListingReadiness`) bir ilanın Etsy'ye gönderilmeye hazır olup olmadığını denetler. **Hatalar** gönderimi engeller (sunucuda `src/lib/sync/push.ts` içinde de uygulanır; tek ilan, toplu gönderim ve deneme aynı kodu kullanır): görsel yok, başlık boş/140+ karakter/geçersiz, açıklama boş, fiyat yok veya Etsy sınırı dışında, etkin kombinasyon yok, kategori / kargo profili / iade politikası / hazırlık süresi yok (Ayarlar varsayılanlarından sonra), geçersiz kişiselleştirme, 13'ten fazla ya da 20+ karakterli etiket ve gönderimin diğer doğrulamaları. **Uyarılar** engellemez: 13'ten az etiket, 5'ten az görsel, kısa başlık (<40) ve açıklama (<200; şablon kodları çözüldükten sonra), malzeme yok, profile bağlı değil, bilinmeyen şablon kodu, etkin renkler için üretilmiş mockup eksik. İçe aktarılan ilanlar kontrol edilmez. İlan sayfasında **Yayına hazırlık** kartı, Listelemeler ve Toplu Düzenle'de "Hazır / N sorun" rozeti ve **Sorunlular / Uyarılı** filtresi vardır.
+
+### Profil dosya biçimi (genel varyasyonlar)
+
+Her varyasyon için (N = 1, 2, 3): `variation_N_name`, `variation_N_values` (virgülle; gruplu `Short Sleeve / S`), `variation_N_is_color` (TRUE/FALSE), `variation_N_shades` (değerlerle sıralı `light`/`dark`), `variation_N_value_prices`, `variation_N_value_costs` (değerlerle sıralı, boş girdiye izin verilir: `24.99, , 27.99`), `variation_N_group_prices`, `variation_N_group_costs` (`Grup=fiyat; ...`). Ortak: `price_vary_on` (`none`, `variation:1`..`variation:3` — dosyada **1 tabanlı**, `all`, `auto`), `combo_prices`, `combo_costs` (`değer1|değer2|değer3=tutar; ...`) ve `disabled_combos` (`değer1|değer2|değer3; ...`); anahtarlar varyasyon sırasıyla "|" ile birleştirilir. Dışa aktarma yalnızca bu yeni sütunları yazar. Eski dosyalar (`size_name`, `sizes`, `size_prices`, `light_colors`, `dark_colors`, `cell_prices` ..., `price_vary_on` = `size`/`color`/`both`) aynen içe aktarılır (1. varyasyon beden, 2. renk); hem eski hem yeni sütun doluysa hata verilir; eski biçimli dosya 3 varyasyonlu mevcut bir profili güncelleyemez (uyarılır).
+
+### Satış kalemlerinde varyasyonlar
+
+`EtsyTransaction.variations` (JSON `[{name,value}]`, en fazla 3) tüm bilinen varyasyon cevaplarını saklar; `color`/`size` sütunları aynen kalır. En çok satanlar, herhangi bir varyasyon adına göre (`dim=var:<ad>`) kırılabilir. Eski kalemlerde bu alan boştur (yeniden senkronla dolar).

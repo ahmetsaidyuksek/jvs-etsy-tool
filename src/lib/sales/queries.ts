@@ -21,9 +21,20 @@ type TxRow = {
   designNumber: number | null;
   color: string | null;
   size: string | null;
+  variations?: string | null;
   quantity: number;
   priceCents: number;
 };
+
+function parseNamed(json: string | null | undefined): { name: string; value: string }[] | undefined {
+  if (!json) return undefined;
+  try {
+    const v: unknown = JSON.parse(json);
+    return Array.isArray(v) ? v.filter((x): x is { name: string; value: string } => !!x && typeof x.name === "string" && typeof x.value === "string") : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function lineOf(refs: SalesRefs, t: TxRow) {
   const m = resolveTransaction(refs.index, t);
@@ -41,6 +52,7 @@ function lineOf(refs: SalesRefs, t: TxRow) {
       profileName: m.profileName,
       color: t.color,
       size: t.size,
+      variations: parseNamed(t.variations),
       unitCostCents: unitCostCents(profile, t.size, t.color),
     },
   };

@@ -19,14 +19,15 @@ const THEMES = [
 ] as const;
 
 export function ThemeToggle() {
-  const { theme = "system", resolvedTheme, setTheme } = useTheme();
-  const active = resolvedTheme === "cyberpunk" ? Zap : resolvedTheme === "dark" ? Moon : Sun;
-  const ActiveIcon = active;
+  const { theme = "system", setTheme } = useTheme();
 
+  // Etkin simge CSS ile seçilir (sunucu temayı bilmez; JS ile seçmek hidrasyon uyuşmazlığı yaratır).
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Tema seç" />}>
-        <ActiveIcon className="size-5" />
+        <Sun className="size-5 dark:hidden" />
+        <Moon className="hidden size-5 dark:block cyberpunk:hidden" />
+        <Zap className="hidden size-5 cyberpunk:block" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-36">
         <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(String(v))}>

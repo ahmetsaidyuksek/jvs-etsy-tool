@@ -1,6 +1,7 @@
 "use client";
 
 // "Varyasyonlar ve kombinasyonlar" kartı: genel (1-3) varyasyon panelleri + fiyat/maliyet/kombinasyon paneli.
+import type { ReactNode } from "react";
 import { Info, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,14 +35,26 @@ export function VariationsCard({
   onForm,
   errors,
   pricing,
+  listing = false,
+  readOnly = false,
+  extraPanel,
 }: {
   form: VarForm;
   onForm: (fn: (f: VarForm) => VarForm) => void;
   /** zod alan hataları (yol → mesaj) */
   errors: Record<string, string>;
-  pricing: Omit<VariationPricingProps, "form" | "onForm">;
+  pricing: Omit<VariationPricingProps, "form" | "onForm" | "listing">;
+  /** Ilan modu: renk işareti/mürekkep yok, maliyet/kâr yok, kendi panel tercihi */
+  listing?: boolean;
+  /** Salt okunur (içe aktarılan ilan): paneller hep açık, düzenleme düğmeleri yok */
+  readOnly?: boolean;
+  /** Fiyat panelinin altına eklenen ek panel (ör. değer başına adet/SKU) */
+  extraPanel?: ReactNode;
 }) {
-  const panels = usePanelState("profile-variation-panels-v2", PANEL_KEYS, [...PANEL_KEYS]);
+  const panelsState = usePanelState(listing ? "listing-variation-panels-v1" : "profile-variation-panels-v2", PANEL_KEYS, [...PANEL_KEYS]);
+  const panels = readOnly
+    ? { ...panelsState, open: { p0: true, p1: true, p2: true, pricing: true } as typeof panelsState.open, toggle: () => {} }
+    : panelsState;
   const stats = comboStats(form);
   const atMax = form.vars.length >= MAX_VARIATIONS;
   const colorIdx = form.vars.findIndex((v) => v.isColor);
@@ -80,8 +93,13 @@ export function VariationsCard({
     <Section
       id="varyasyonlar"
       title="Varyasyonlar ve kombinasyonlar"
-      description="En fazla 3 varyasyon (ör. Size, Color, Style); her biri kendi değerlerini ve isteğe bağlı gruplarını taşır. Fiyat, maliyet ve kombinasyon açık/kapalı durumu aşağıdaki son bölümde. Başlığa tıklayarak bölümleri açıp kapatabilirsiniz."
+      description={
+        listing
+          ? "En fazla 3 varyasyon (ör. Size, Color, Style); her biri kendi değerlerini ve isteğe bağlı gruplarını taşır. Fiyat ve kombinasyon açık/kapalı durumu aşağıdaki son bölümde. Başlığa tıklayarak bölümleri açıp kapatabilirsiniz."
+          : "En fazla 3 varyasyon (ör. Size, Color, Style); her biri kendi değerlerini ve isteğe bağlı gruplarını taşır. Fiyat, maliyet ve kombinasyon açık/kapalı durumu aşağıdaki son bölümde. Başlığa tıklayarak bölümleri açıp kapatabilirsiniz."
+      }
       actions={
+        readOnly ? undefined : (
         <>
           <Button type="button" variant="outline" size="sm" onClick={() => panels.setAll(true)}>
             Hepsini aç
@@ -90,6 +108,7 @@ export function VariationsCard({
             Hepsini kapat
           </Button>
         </>
+        )
       }
     >
       {form.vars.map((v, i) => {
@@ -141,6 +160,7 @@ export function VariationsCard({
               <FieldError message={errors[`variations.${i}.name`]} />
             </div>
 
+            {!listing && (
             <div className="space-y-2">
               <label className={cn("flex items-center gap-2 text-sm", otherColor && "opacity-60")}>
                 <Checkbox
@@ -167,6 +187,7 @@ export function VariationsCard({
                 </p>
               )}
             </div>
+            )}
 
             <VariationValuesEditor
               variation={v}
@@ -210,8 +231,10 @@ export function VariationsCard({
           stats.total > 0 ? `${stats.enabled}/${stats.total} kombinasyon açık · ${modeLabel}` : `kombinasyon yok · ${modeLabel}`
         }
       >
-        <VariationPricing form={form} onForm={onForm} {...pricing} />
+        <VariationPricing form={form} onForm={onForm} {...pricing} listing={listing} />
       </CollapsiblePanel>
+
+      {extraPanel}
 
       <ProductBar form={form} />
       <FieldError message={errors.variations} />

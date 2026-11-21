@@ -78,6 +78,7 @@ export async function syncSales(opts: { api?: EtsyApi; nowMs?: number } = {}): P
           designNumber: t.designNumber,
           color: t.color,
           size: t.size,
+          variations: t.named.length > 0 ? JSON.stringify(t.named.slice(0, 3)) : null,
           quantity: t.quantity,
           priceCents: t.priceCents,
           title: t.title,

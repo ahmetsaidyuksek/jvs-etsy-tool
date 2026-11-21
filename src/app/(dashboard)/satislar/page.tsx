@@ -23,6 +23,8 @@ import {
   dayKey,
   parseBreakdownSort,
   parseDimension,
+  dimensionLabel,
+  variationNames,
   parseGroup,
   resolveRange,
   summarize,
@@ -360,13 +362,18 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
         {tabs}
         {rangeBar}
         <Pills
-          items={DIMENSIONS.map((d) => ({ id: d, label: DIMENSION_LABELS[d] }))}
+          items={[
+            ...DIMENSIONS.map((d) => ({ id: d as string, label: DIMENSION_LABELS[d] })),
+            ...variationNames(orders)
+              .filter((n) => !["color", "size", "renk", "beden"].includes(n.toLowerCase()))
+              .map((n) => ({ id: `var:${n}`, label: n })),
+          ]}
           active={dim}
           hrefFor={(id) => buildHref({ ...keep, view: "top", dim: id })}
         />
         <Card>
           <CardHeader>
-            <CardTitle>En çok satanlar: {DIMENSION_LABELS[dim]}</CardTitle>
+            <CardTitle>En çok satanlar: {dimensionLabel(dim)}</CardTitle>
             <CardDescription>
               {dateFmt.format(new Date(range.fromMs))} – {dateFmt.format(new Date(range.toMs - 1))}. Ciro yalnızca kalem tutarlarıdır (kargo/indirim hariç). Eşleşmeyenler &quot;Bilinmiyor&quot; altında toplanır.
             </CardDescription>
@@ -378,7 +385,7 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{DIMENSION_LABELS[dim]}</TableHead>
+                    <TableHead>{dimensionLabel(dim)}</TableHead>
                     <TableHead className="text-right">
                       <Link href={sortLink("quantity")} className={cn("hover:underline", sort === "quantity" && "font-semibold text-foreground")}>
                         Adet {sort === "quantity" ? "↓" : ""}
