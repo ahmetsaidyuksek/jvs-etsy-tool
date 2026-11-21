@@ -55,7 +55,7 @@ async function computePlan(scope?: string) {
       if (missingFileIds.has(f.id)) byDbId.get(f.id)!.deleteNote = designDeleteNote(f.role, outcome, f.design.number);
     }
     if (outcome.keepSkuDraft) warnings.push(`${s.code}: son tasarım silinecek ama SKU'nun ilanı var; SKU silinmez, taslak kalır.`);
-    else if (outcome.deleteSku) warnings.push(`${s.code}: tüm tasarımları eksik; SKU de silinecek (numara yeniden kullanılmaz).`);
+    else if (outcome.deleteSku) warnings.push(`${s.code}: tüm tasarımları eksik; SKU de silinecek (boşalan numara sonraki yeni SKU'ya verilir).`);
     else if (outcome.designIds.length > 0 && s._count.listings > 0) warnings.push(`${s.code}: ilanı olan SKU'nun tasarım numaraları değişecek.`);
   }
   return planTrackedFiles({ kind: "designs", title: "Tasarım dosyaları", files, remote, extraWarnings: warnings });

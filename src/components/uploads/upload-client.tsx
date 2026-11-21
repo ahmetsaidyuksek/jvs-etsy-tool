@@ -83,7 +83,7 @@ import {
   type PreparedSku,
 } from "@/lib/uploads/types";
 
-export type UploadSection = { id: string; name: string; code: string; nextSkuNumber: number };
+export type UploadSection = { id: string; name: string; code: string; nextSkuNumber: number; /** Sıradaki boş numaralar (silinmiş SKU boşlukları önce) */ freeSkuNumbers?: number[] };
 
 /** Var olan bir SKU'ya tasarım ekleme kipi */
 export type AddTarget = { id: string; code: string; nextNumber: number; sectionId: string; sectionName: string };
@@ -408,8 +408,11 @@ export function UploadClient({
     for (const s of draft.skus) {
       const sec = sectionById.get(s.sectionId);
       if (!sec) continue;
-      const n = counters.get(sec.id) ?? sec.nextSkuNumber;
-      counters.set(sec.id, n + 1);
+      // Silinmiş SKU boşlukları önce doldurulur (sunucudaki numara ayırmayla aynı sıra)
+      const i = counters.get(sec.id) ?? 0;
+      counters.set(sec.id, i + 1);
+      const free = sec.freeSkuNumbers ?? [];
+      const n = free[i] ?? (free.length ? free[free.length - 1] + (i - free.length + 1) : sec.nextSkuNumber + i);
       const code = formatSkuCode(sec.code, n);
       codes.set(s.id, code);
       const r = ranges.get(sec.id);

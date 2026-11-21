@@ -36,3 +36,23 @@ export function suggestSectionCode(name: string, existingCodes: Iterable<string>
 export function formatSkuCode(sectionCode: string, n: number): string {
   return `${sectionCode}-${n.toString().padStart(4, "0")}`;
 }
+
+/**
+ * Bölümde verilecek sıradaki SKU numaraları: önce silinmiş SKU'ların bıraktığı boşluklar (küçükten büyüğe),
+ * sonra en büyük numaranın devamı. Bölümde hiç SKU yoksa 1'den başlar.
+ * Örnek: kullanılan 1-10 ama 7 yok → [7, 11, 12, ...].
+ */
+export function pickFreeSkuNumbers(used: Iterable<number>, count: number): number[] {
+  const taken = new Set<number>();
+  for (const n of used) if (Number.isInteger(n) && n > 0) taken.add(n);
+  const out: number[] = [];
+  for (let n = 1; out.length < count; n++) {
+    if (!taken.has(n)) out.push(n);
+  }
+  return out;
+}
+
+/** Bölümde sıradaki (ilk boş) SKU numarası. */
+export function nextFreeSkuNumber(used: Iterable<number>): number {
+  return pickFreeSkuNumbers(used, 1)[0];
+}

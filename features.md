@@ -81,7 +81,7 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 ## Bölümler (`/bolumler`)
 
 - **Bölüm,** Etsy'deki shop section'dır. Her bölümün 2–6 harflik bir kodu vardır (ör. Halloween → `HAL`).
-- **SKU** kodu `HAL-0001` biçimindedir. Numaralar asla yeniden kullanılmaz. Bir SKU 1..N tasarım içerir; her tasarımın bir ön dosyası ve isteğe bağlı arka/kol dosyası olur.
+- **SKU** kodu `HAL-0001` biçimindedir. Silinen SKU'ların numaraları önce doldurulur (ör. 7 silinmişse yeni SKU 7 olur, sonraki 11'den devam eder); bölüm boşalırsa 1'e döner. Bir SKU 1..N tasarım içerir; her tasarımın bir ön dosyası ve isteğe bağlı arka/kol dosyası olur.
 - **Drive düzeni:** `<ana klasör> / <Bölüm> / <SKU> / CHR-0001 - 1.png`, `... - 1 - arka.png`, `... - 1 - kol.png`.
 - **Bölüm sayfası:** SKU kartları, mürekkep filtresi ve arama.
 - **SKU sayfası** (`/bolumler/[id]/sku/[skuId]`):

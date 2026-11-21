@@ -129,7 +129,7 @@ Uygulama, Etsy mağazanızdaki **mevcut ilan ve bölümlere asla yazmaz**. Bu bi
 Arayüzden silinen **her şey** (bölüm, SKU, tasarım, ilan, üretilen mockup, profil, profil görseli/videosu, boş mockup) 30 gün boyunca `/silinenler` sayfasında tutulur ve tek tıkla geri yüklenir.
 
 - **Silme akışı**: her silme önce bir önizleme penceresi açar (SKU / tasarım / dosya / ilan / Etsy taslağı / Drive öğesi sayıları, etkilenen ilanların listesi). Büyük silmelerde (herhangi bir bölüm silme ya da 10+ öğe) düğme, bölüm adı veya `SIL` yazılana kadar kapalıdır. Sunucu her silmede oturumu, sahipliği ve güncel sayıları yeniden doğrular.
-- **Ne olur**: satırlar `TrashEntry` tablosuna bir anlık görüntü (snapshot) olarak yazılıp veritabanından silinir; Drive dosyaları/klasörleri **Drive çöpüne** taşınır (kalıcı silinmez). SKU numaraları asla geri alınmaz/yeniden kullanılmaz.
+- **Ne olur**: satırlar `TrashEntry` tablosuna bir anlık görüntü (snapshot) olarak yazılıp veritabanından silinir; Drive dosyaları/klasörleri **Drive çöpüne** taşınır (kalıcı silinmez). Silinen SKU'nun numarası boşalır ve bölümdeki bir sonraki yeni SKU'ya verilir; geri yüklemede numara doluysa SKU ilk boş numarayı alır.
 - **Tasarım silme** artık ilanı olan SKU'da da çalışır: kalan tasarımlar 1..N yeniden numaralanır, ilgili uygulama ilanlarının "Design" listesi kısalır, silinen tasarımın mockup görselleri ilanlardan çıkar ve yayındaki ilan "dirty" olur. İçe aktarılmış ilanlara dokunulmaz. SKU'nun son tasarımı silinirse işlem SKU silmeye dönüşür. Geri yüklenen tasarım SKU'nun **sonuna** (yeni numarayla) eklenir.
 - **SKU / bölüm silme** ilanı olsa da çalışır: uygulama ilanları (görsel ve varyasyonlarıyla) silinir, içe aktarılmış ilanların bağlantısı (SKU/bölüm) kopar ve geri yüklemede yeniden kurulur. İçe aktarılmış bölümler yalnızca yerelde silinir; Etsy'deki bölüm hiçbir zaman silinmez.
 - **Etsy'deki taslaklar**: önizlemede, Etsy'de ilana bağlı uygulama ilanı varsa **"Etsy'deki taslakları da sil"** kutusu görünür (varsayılan kapalı). İşaretlenirse her ilan için önce Etsy'den okunur ve **yalnızca durumu `draft` olan, uygulamanın kendi oluşturduğu** ilan silinir (`DELETE /listings/{id}`, sahiplik kilidinden geçer). Aktif/diğer durumdaki ilan Etsy'de silinmez ve yerel kaydı da korunur (raporlanır). İçe aktarılmış ilan Etsy'de asla silinmez. `ETSY_ALLOW_PUBLISH` kapalı kalır.
@@ -292,9 +292,9 @@ Bu değişkenler yoksa Ayarlar'daki **Ana klasörü seç** düğmesi kapalı olu
 - `/bolumler`: bölüm tablosu (ad, kod, SKU sayısı, sıradaki SKU, Etsy ve Drive durumu). **Yeni Bölüm** ad (en fazla 24 karakter, Etsy sınırı) ve kodu (2-6 karakter, `A-Z0-9`; addan otomatik önerilir, ör. Halloween → `HAL`, Dog Mom → `DM`) alır. Bağlıysa Google Drive'da `Etsy Tasarımları/<Bölüm adı>` klasörü de oluşturulur; oluşamazsa bölüm yine kaydedilir ve satırdaki **Klasör oluştur** ile yeniden denenir.
 - **Etsy'den eşleştir** / **Bölümler ↔ Etsy** senkronu: mağazanın bölümlerini Etsy'den OKUR ve yerel bölümlerle önce Etsy kimliğine, sonra başlığa (büyük/küçük harf duyarsız) göre eşler. Eşleşmeyen Etsy bölümleri yerel bölüm olarak oluşturulur (içe aktarılmış, salt okunur). Etsy'de karşılığı olmayan yerel bölümler, ilk ilanları Etsy'ye gönderilirken Etsy'de otomatik oluşturulur.
 - **Düzenle / Sil**: yeniden adlandırma Drive klasörünü de günceller. Kod yalnızca ilk SKU oluşturulmadan önce değiştirilebilir. Bölüm silme, içindeki tüm SKU'ları ve uygulama ilanlarını da çöp kutusuna (Silinenler) taşır; içe aktarılmış ilanlar yalnızca bağlantısını kaybeder. Drive klasörü Drive çöpüne taşınır (kalıcı silinmez), Etsy'deki bölüm silinmez.
-- **SKU kodu** `<BÖLÜM KODU>-<4 haneli sayı>` biçimindedir; numara her bölümde 1'den başlar ve silinse bile asla yeniden kullanılmaz (`HAL-0001`, `HAL-0002`...).
+- **SKU kodu** `<BÖLÜM KODU>-<4 haneli sayı>` biçimindedir; numara her bölümde 1'den başlar. Silinen SKU'ların bıraktığı boşluklar önce doldurulur, sonra en büyük numaradan devam edilir (ör. 1–10 var ve 7 silinmişse yeni SKU 7, ondan sonraki 11 olur); bölümde hiç SKU kalmazsa 1'e döner. Silinenler'den geri yüklenen SKU'nun numarası bu arada verilmişse SKU bölümün ilk boş numarasıyla geri gelir.
 - Drive düzeni: `Etsy Tasarımları / <Bölüm> / <SKU kodu> / <dosyalar>`.
-- `/bolumler/[id]`: bölümün SKU kartları (küçük resim, dosya rozetleri Ön/Arka/Kol, mürekkep tonu, satır içi ad düzenleme, listelendiği profiller; mürekkep filtresi ve arama). Dosyası yüklenmemiş SKU'larda **Taslak** rozeti görünür; başarısız/bekleyen dosyalar ayrı rozetle gösterilir. SKU'lar kart üzerindeki seçim kutularıyla toplu silinebilir (**Seçilenleri sil**); silinenler Silinenler'e gider, SKU numarası yeniden kullanılmaz.
+- `/bolumler/[id]`: bölümün SKU kartları (küçük resim, dosya rozetleri Ön/Arka/Kol, mürekkep tonu, satır içi ad düzenleme, listelendiği profiller; mürekkep filtresi ve arama). Dosyası yüklenmemiş SKU'larda **Taslak** rozeti görünür; başarısız/bekleyen dosyalar ayrı rozetle gösterilir. SKU'lar kart üzerindeki seçim kutularıyla toplu silinebilir (**Seçilenleri sil**); silinenler Silinenler'e gider, boşalan numaralar sonraki yeni SKU'lara verilir.
 
 Her SKU'nun bir **mürekkep tonu** vardır (açık / koyu / her ikisi); profil renk uyumluluğu bunu kullanır. SKU durumu `draft` (dosya yok) veya `ready` (en az bir dosya yüklendi) olur.
 
@@ -304,7 +304,7 @@ Her SKU'nun bir **mürekkep tonu** vardır (açık / koyu / her ikisi); profil r
 
 ### Veri modeli: SKU > tasarımlar > dosyalar
 
-- **SKU** (ör. `CHR-0001`) bir Bölüm için ayrılır; numaralar asla yeniden kullanılmaz. Uygulamadaki adı SKU kodudur; yüklenen dosyanın özgün adı yalnızca bilgi olarak saklanır.
+- **SKU** (ör. `CHR-0001`) bir Bölüm için ayrılır; silinen SKU'ların numaraları boşluk olarak önce doldurulur (bkz. Bölümler ve SKU'lar). Uygulamadaki adı SKU kodudur; yüklenen dosyanın özgün adı yalnızca bilgi olarak saklanır.
 - Bir SKU, **1..N numaralı tasarım** içerir (Etsy'deki "design variations"; ör. aynı SKU'da 10 farklı tasarım). Tek tasarımlı SKU'lar da `- 1` kullanır.
 - Her tasarımın kendi **mürekkep tonu** vardır: **Koyu tişört için** (açık mürekkep), **Açık tişört için** (koyu mürekkep) veya **Her ikisi**. Ton yalnızca üst veridir; SKU kodunda, dosya adında veya klasör adında asla geçmez. SKU'nun `inkTone` alanı türev özettir: tüm tasarımlar aynı tondaysa o ton, karışıksa `any`; tasarımlar değişince yeniden hesaplanır (Mockup bu özeti kullanır).
 - Her tasarımda zorunlu bir **ön**, isteğe bağlı bir **arka** ve bir **kol** dosyası vardır.
@@ -363,7 +363,7 @@ Bölüm sayfasındaki SKU kartı (`/bolumler/<bölüm>/sku/<sku>`) tasarımları
 - **Arka/kol ekle veya kaldır**: kaldırılan dosya Drive'da çöpe taşınır.
 - **Not**: SKU'ya yalnızca sizin göreceğiniz bir not.
 - **Başka bölüme taşı**: önce önizleme gösterilir. SKU hedef bölümde yeni numara alır, Drive klasörü taşınır ve dosyalar yeniden adlandırılır. Bağlı uygulama ilanlarının bölümü değişir; ilanın Etsy SKU alanı yeni koda göre yeniden üretilir (`CHR-0005-CC1` -> `HAL-0012-CC1`, `-2` soneki ve benzersizlik korunur; elle değiştirilmiş SKU'lara dokunulmaz) ve üretilmiş mockup dosyaları (veritabanı + Drive) yeni kodla adlandırılır. Etsy'de olan ilanlar "değişti" olarak işaretlenir; içe aktarılan ilanlara dokunulmaz. Önizleme bu değişikliklerin hepsini gösterir.
-- **SKU'yu sil**: ilanı olmayan SKU'nun Drive klasörü çöpe taşınır; SKU numarası yeniden kullanılmaz.
+- **SKU'yu sil**: ilanı olmayan SKU'nun Drive klasörü çöpe taşınır; boşalan SKU numarası bir sonraki yeni SKU'ya verilir.
 
 ## Mockup (taslak oluşturma)
 

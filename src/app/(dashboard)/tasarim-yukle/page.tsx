@@ -13,7 +13,7 @@ async function UploadContent() {
     <UploadClient
       sections={sections
         .filter((s) => s.isActive)
-        .map((s) => ({ id: s.id, name: s.name, code: s.code, nextSkuNumber: s.nextSkuNumber }))}
+        .map((s) => ({ id: s.id, name: s.name, code: s.code, nextSkuNumber: s.nextSkuNumber, freeSkuNumbers: s.freeSkuNumbers }))}
       driveConnected={drive !== null}
     />
   );

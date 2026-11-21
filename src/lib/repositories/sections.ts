@@ -1,13 +1,19 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { formatSkuCode } from "@/lib/sections/code";
+import { formatSkuCode, pickFreeSkuNumbers } from "@/lib/sections/code";
 import type { SectionListItem } from "@/lib/sections/types";
 import { parseTagSet } from "@/lib/tags/library";
+
+/** Silinmiş SKU boşlukları önce: sıradaki numara/kod ve sonraki boş numaralar. */
+function nextNumbers(sectionCode: string, skus: { number: number }[]) {
+  const free = pickFreeSkuNumbers(skus.map((k) => k.number), 300);
+  return { nextSkuNumber: free[0], nextSkuCode: formatSkuCode(sectionCode, free[0]), freeSkuNumbers: free };
+}
 
 export async function listSections(): Promise<SectionListItem[]> {
   const rows = await prisma.section.findMany({
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    include: { _count: { select: { skus: true } } },
+    include: { _count: { select: { skus: true } }, skus: { select: { number: true } } },
   });
   return rows.map((s) => ({
     id: s.id,
@@ -15,8 +21,7 @@ export async function listSections(): Promise<SectionListItem[]> {
     code: s.code,
     isActive: s.isActive,
     skuCount: s._count.skus,
-    nextSkuCode: formatSkuCode(s.code, s.nextSkuNumber),
-    nextSkuNumber: s.nextSkuNumber,
+    ...nextNumbers(s.code, s.skus),
     etsySectionId: s.etsySectionId,
     origin: s.origin === "imported" ? "imported" : "app",
     driveFolderId: s.driveFolderId,
@@ -25,7 +30,7 @@ export async function listSections(): Promise<SectionListItem[]> {
 }
 
 export async function getSection(id: string): Promise<SectionListItem | null> {
-  const s = await prisma.section.findUnique({ where: { id }, include: { _count: { select: { skus: true } } } });
+  const s = await prisma.section.findUnique({ where: { id }, include: { _count: { select: { skus: true } }, skus: { select: { number: true } } } });
   if (!s) return null;
   return {
     id: s.id,
@@ -33,8 +38,7 @@ export async function getSection(id: string): Promise<SectionListItem | null> {
     code: s.code,
     isActive: s.isActive,
     skuCount: s._count.skus,
-    nextSkuCode: formatSkuCode(s.code, s.nextSkuNumber),
-    nextSkuNumber: s.nextSkuNumber,
+    ...nextNumbers(s.code, s.skus),
     etsySectionId: s.etsySectionId,
     origin: s.origin === "imported" ? "imported" : "app",
     driveFolderId: s.driveFolderId,

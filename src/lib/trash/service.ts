@@ -409,6 +409,7 @@ export async function loadRestoreState(db: Db, snap: Snapshot, kind: TrashKind):
       if (codes.has(f.code)) st.skuCodes.add(f.code);
       const key = `${f.sectionId}:${f.number}`;
       if (wanted.has(key)) st.skuNumberKeys.add(key);
+      (st.sectionSkuNumbers[f.sectionId] ??= []).push(f.number);
     }
   }
 
@@ -443,7 +444,12 @@ export async function loadRestoreState(db: Db, snap: Snapshot, kind: TrashKind):
     ...rowsOf(snap, "BlankMockup").map((r) => r.profileId),
     ...listings.map((r) => r.profileId),
   ]);
-  if (refSections.length > 0) for (const f of await db.section.findMany({ where: { id: { in: refSections } }, select: { id: true } })) st.sectionIds.add(f.id);
+  if (refSections.length > 0) {
+    for (const f of await db.section.findMany({ where: { id: { in: refSections } }, select: { id: true, code: true } })) {
+      st.sectionIds.add(f.id);
+      st.sectionCodeById[f.id] = f.code;
+    }
+  }
   if (refSkus.length > 0) for (const f of await db.sku.findMany({ where: { id: { in: refSkus } }, select: { id: true } })) st.skuIds.add(f.id);
   if (refProfiles.length > 0) for (const f of await db.listingProfile.findMany({ where: { id: { in: refProfiles } }, select: { id: true } })) st.profileIds.add(f.id);
 

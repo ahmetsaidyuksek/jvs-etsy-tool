@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { DriveError, ensureFolderPath, ensureRootFolder, getConnectionInfo, renameFile, trashFile } from "@/lib/drive";
 import { getEtsy } from "@/lib/etsy";
 import type { EtsyApi } from "@/lib/etsy/client";
-import { SECTION_CODE_RE, SECTION_NAME_MAX, formatSkuCode, suggestSectionCode } from "./code";
+import { SECTION_CODE_RE, SECTION_NAME_MAX, formatSkuCode, nextFreeSkuNumber, pickFreeSkuNumbers, suggestSectionCode } from "./code";
 import { sectionCodeSchema, sectionNameSchema, type ReservedSku } from "./types";
 
 /** Kullaniciya gosterilebilecek Turkce hata. */
@@ -110,7 +110,8 @@ export async function renameSection(id: string, name: string, code?: string): Pr
   const newName = parseName(name);
   let newCode = section.code;
   if (code !== undefined && code.trim() && parseCode(code) !== section.code) {
-    if (section.nextSkuNumber !== 1) throw new SectionError("Kod yalnızca ilk SKU oluşturulmadan önce değiştirilebilir.");
+    const skuCount = await prisma.sku.count({ where: { sectionId: id } });
+    if (skuCount > 0) throw new SectionError("Kod yalnızca bölümde SKU yokken değiştirilebilir.");
     newCode = parseCode(code);
   }
   try {
@@ -245,35 +246,51 @@ export async function createImportedSectionFromEtsy(
   }
 }
 
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/** Bölümün kodu ve şu an kullanılan SKU numaraları (işlem içinde). */
+async function sectionNumbers(tx: Tx, sectionId: string): Promise<{ code: string; used: number[] }> {
+  const section = await tx.section.findUnique({ where: { id: sectionId }, select: { code: true } });
+  if (!section) throw new SectionError("Bölüm bulunamadı.");
+  const rows = await tx.sku.findMany({ where: { sectionId }, select: { number: true } });
+  return { code: section.code, used: rows.map((r) => r.number) };
+}
+
+/** Aynı numarayı eş zamanlı iki istek seçerse (benzersizlik ihlali) birkaç kez yeniden dener. */
+async function withNumberRetry<T>(fn: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (attempt < 4 && isUniqueViolation(err)) continue;
+      throw err;
+    }
+  }
+}
+
 /**
- * Bir bölüm için `count` adet SKU ayırır. Tek işlemde `nextSkuNumber` atomik olarak artırılır ve
- * aralık dönen değerden türetilir; eş zamanlı çağrılar çakışmaz. Numaralar asla yeniden kullanılmaz.
+ * Bir bölüm için `count` adet SKU ayırır. Numaralar önce silinmiş SKU'ların bıraktığı boşluklardan,
+ * sonra en büyük numaranın devamından verilir (bölüm boşsa 1'den). Örn. 1-10 var ve 7 silinmişse: 7, 11, 12…
+ * Bölüm + numara benzersizdir; eş zamanlı çakışmada işlem yeniden denenir.
  */
 export async function reserveSkus(sectionId: string, count: number): Promise<ReservedSku[]> {
   if (!Number.isInteger(count) || count < 1 || count > 500) throw new SectionError("Bir seferde 1-500 SKU ayrılabilir.");
-  return prisma.$transaction(async (tx) => {
-    let updated;
-    try {
-      updated = await tx.section.update({
-        where: { id: sectionId },
-        data: { nextSkuNumber: { increment: count } },
-        select: { code: true, nextSkuNumber: true },
-      });
-    } catch (err) {
-      if ((err as { code?: unknown } | null)?.code === "P2025") throw new SectionError("Bölüm bulunamadı.");
-      throw err;
-    }
-    const first = updated.nextSkuNumber - count;
-    const out: ReservedSku[] = [];
-    for (let i = 0; i < count; i++) {
-      const number = first + i;
-      const code = formatSkuCode(updated.code, number);
-      // Görünen ad her zaman SKU kodudur; ton tasarımlardan türetilir (başlangıçta "any").
-      const row = await tx.sku.create({ data: { sectionId, number, code, displayName: code, inkTone: "any" } });
-      out.push({ id: row.id, sectionId, number, code, displayName: row.displayName });
-    }
-    return out;
-  });
+  return withNumberRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const { code: sectionCode, used } = await sectionNumbers(tx, sectionId);
+      const numbers = pickFreeSkuNumbers(used, count);
+      const out: ReservedSku[] = [];
+      for (const number of numbers) {
+        const code = formatSkuCode(sectionCode, number);
+        // Görünen ad her zaman SKU kodudur; ton tasarımlardan türetilir (başlangıçta "any").
+        const row = await tx.sku.create({ data: { sectionId, number, code, displayName: code, inkTone: "any" } });
+        out.push({ id: row.id, sectionId, number, code, displayName: row.displayName });
+      }
+      // Bilgi amaçlı: en büyük numaranın bir fazlası (gösterimde ilk boş numara hesaplanır).
+      await tx.section.update({ where: { id: sectionId }, data: { nextSkuNumber: Math.max(...used, ...numbers) + 1 } });
+      return out;
+    }),
+  );
 }
 
 /** `<bölüm klasörü>/<SKU kodu>` klasörünü bulur/oluşturur ve SKU'ya yazar. */
@@ -293,20 +310,15 @@ export async function ensureSkuFolder(skuId: string): Promise<{ driveFolderId: s
 }
 
 /**
- * Bir bolumde yeni bir SKU numarasi ayirir (satir olusturmaz): nextSkuNumber atomik artar, numara asla yeniden kullanilmaz.
- * Var olan bir SKU'yu baska bolume tasirken yeni kodu bu belirler.
+ * Bir bölümde sıradaki boş SKU numarasını bulur (satır oluşturmaz): önce boşluklar, sonra en büyüğün devamı.
+ * Var olan bir SKU'yu başka bölüme taşırken yeni kodu bu belirler; asıl satır güncellemesi çakışırsa
+ * (bölüm + numara benzersiz) çağıran işlem hata verir ve kullanıcı yeniden dener.
  */
 export async function reserveSkuNumber(sectionId: string): Promise<{ number: number; code: string; sectionCode: string }> {
-  try {
-    const updated = await prisma.section.update({
-      where: { id: sectionId },
-      data: { nextSkuNumber: { increment: 1 } },
-      select: { code: true, nextSkuNumber: true },
-    });
-    const number = updated.nextSkuNumber - 1;
-    return { number, code: formatSkuCode(updated.code, number), sectionCode: updated.code };
-  } catch (err) {
-    if ((err as { code?: unknown } | null)?.code === "P2025") throw new SectionError("Bölüm bulunamadı.");
-    throw err;
-  }
+  return prisma.$transaction(async (tx) => {
+    const { code: sectionCode, used } = await sectionNumbers(tx, sectionId);
+    const number = nextFreeSkuNumber(used);
+    await tx.section.update({ where: { id: sectionId }, data: { nextSkuNumber: Math.max(number, ...used) + 1 } });
+    return { number, code: formatSkuCode(sectionCode, number), sectionCode };
+  });
 }

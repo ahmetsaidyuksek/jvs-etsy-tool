@@ -242,7 +242,7 @@ export async function retryFile(skuFileId: string, origin: string): Promise<{ up
 
 /**
  * İlanı olmayan SKU'yu siler: Drive klasörü ÇÖPE taşınır (kalıcı silme yok), satır silinir.
- * Bölümün nextSkuNumber değeri değişmez; numara yeniden kullanılmaz.
+ * Boşalan numara, bölümdeki bir sonraki yeni SKU'ya verilir (bkz. reserveSkus).
  */
 export async function deleteSku(skuId: string): Promise<{ sectionId: string }> {
   const sku = await prisma.sku.findUnique({ where: { id: skuId }, include: { _count: { select: { listings: true } } } });

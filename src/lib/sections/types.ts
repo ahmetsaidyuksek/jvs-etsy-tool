@@ -25,9 +25,12 @@ export type SectionListItem = {
   code: string;
   isActive: boolean;
   skuCount: number;
-  /** Sıradaki SKU kodu, ör. "HAL-0004" */
+  /** Sıradaki SKU kodu, ör. "HAL-0004" (silinmiş SKU boşlukları önce doldurulur) */
   nextSkuCode: string;
+  /** Sıradaki (ilk boş) SKU numarası */
   nextSkuNumber: number;
+  /** Sıradaki boş numaralar, sırasıyla (yükleme ekranındaki tahmini kodlar için) */
+  freeSkuNumbers: number[];
   etsySectionId: string | null;
   /** app | imported: magazadan gelen bolum Etsy'de degistirilemez/silinemez (yeniden adlandirma/silme yalnizca yerel) */
   origin: "app" | "imported";

@@ -318,7 +318,7 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
   const [name, setName] = useState(section.name);
   const [code, setCode] = useState(section.code);
   const [pending, startTransition] = useTransition();
-  const codeLocked = section.nextSkuNumber !== 1;
+  const codeLocked = section.skuCount > 0;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();

@@ -1,5 +1,6 @@
 // Geri yukleme CAKISMA cozumu (SAF). Veritabani durumu `RestoreState` ile verilir; sonuc ya duzeltilmis snapshot
 // (+ uyarilar) ya da kullaniciya gosterilecek Turkce hatadir. Hata durumunda hicbir sey yazilmaz.
+import { formatSkuCode, pickFreeSkuNumbers } from "@/lib/sections/code";
 import { TABLE_ORDER, rowsOf, type Row, type Snapshot, type TableName, type TrashKind } from "./model";
 
 export type RestoreState = {
@@ -16,6 +17,10 @@ export type RestoreState = {
   skuCodes: Set<string>;
   /** "sectionId:number" */
   skuNumberKeys: Set<string>;
+  /** Bölüm kimliği -> o bölümde şu an kullanılan SKU numaraları (boş numara seçmek için) */
+  sectionSkuNumbers: Record<string, number[]>;
+  /** Bölüm kimliği -> bölüm kodu (veritabanındaki bölümler) */
+  sectionCodeById: Record<string, string>;
   profileNames: Set<string>;
   listingEtsyIds: Set<string>;
   /** "skuId:profileId" */
@@ -38,6 +43,8 @@ export function emptyRestoreState(): RestoreState {
     listingIds: new Set(),
     skuCodes: new Set(),
     skuNumberKeys: new Set(),
+    sectionSkuNumbers: {},
+    sectionCodeById: {},
     profileNames: new Set(),
     listingEtsyIds: new Set(),
     listingSkuProfileKeys: new Set(),
@@ -139,12 +146,53 @@ export function resolveRestore(
   }
 
   // 3) SKU'lar ve alt kayitlar
+  // Silinen SKU'nun numarası bu arada yeni bir tasarıma verilmiş olabilir (boşluklar doldurulur):
+  // o durumda SKU bölümün ilk boş numarasıyla geri yüklenir ve kodu, dosya/mockup adları ve ilan SKU'ları buna göre değişir.
+  const snapSectionCode = new Map(rowsOf(out, "Section").map((r) => [str(r.id), str(r.code)]));
+  const usedBySection = new Map<string, Set<number>>();
+  const usedIn = (sectionId: string) => {
+    let set = usedBySection.get(sectionId);
+    if (!set) {
+      set = new Set(state.sectionSkuNumbers[sectionId] ?? []);
+      usedBySection.set(sectionId, set);
+    }
+    return set;
+  };
+  const renamed = new Map<string, { from: string; to: string }>(); // skuId -> kod degisimi
   for (const s of rowsOf(out, "Sku")) {
     const sectionId = str(s.sectionId);
     if (!sectionExists(sectionId)) return fail("Bu SKU'nun bölümü silinmiş; önce bölümü Silinenler'den geri yükleyin.");
-    if (state.skuCodes.has(str(s.code))) return fail(`"${str(s.code)}" kodlu başka bir SKU artık var; geri yüklenemez.`);
-    if (state.skuNumberKeys.has(`${sectionId}:${str(s.number)}`)) {
-      return fail(`Bölümde ${str(s.number)} numaralı başka bir SKU artık var; geri yüklenemez.`);
+    const used = usedIn(sectionId);
+    const number = Number(s.number);
+    const taken = state.skuCodes.has(str(s.code)) || state.skuNumberKeys.has(`${sectionId}:${str(s.number)}`) || used.has(number);
+    if (!taken) {
+      used.add(number);
+      continue;
+    }
+    const sectionCode = snapSectionCode.get(sectionId) ?? state.sectionCodeById[sectionId];
+    if (!sectionCode) return fail(`"${str(s.code)}" için bölüm kodu bulunamadı; geri yüklenemez.`);
+    const next = pickFreeSkuNumbers(used, 1)[0];
+    const from = str(s.code);
+    const to = formatSkuCode(sectionCode, next);
+    used.add(next);
+    s.number = next;
+    s.code = to;
+    if (str(s.displayName) === from) s.displayName = to;
+    renamed.set(str(s.id), { from, to });
+    warnings.push(
+      `${from} numarası artık başka bir SKU'da; SKU ${to} olarak geri yüklendi. Drive'daki klasör/dosya adları için Ayarlar → Hepsini senkron et'i çalıştırın.`,
+    );
+  }
+  if (renamed.size > 0) {
+    const swap = (value: unknown, skuId: unknown): unknown => {
+      const r = renamed.get(str(skuId));
+      const v = str(value);
+      return r && v.startsWith(r.from) ? `${r.to}${v.slice(r.from.length)}` : value;
+    };
+    for (const f of rowsOf(out, "SkuFile")) f.fileName = swap(f.fileName, f.skuId);
+    for (const m of rowsOf(out, "GeneratedMockup")) m.fileName = swap(m.fileName, m.skuId);
+    for (const l of rowsOf(out, "Listing")) {
+      if (l.origin !== "imported" && l.sku != null) l.sku = swap(l.sku, l.skuId);
     }
   }
   for (const d of rowsOf(out, "SkuDesign")) {
