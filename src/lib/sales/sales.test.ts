@@ -176,7 +176,6 @@ const profile: CostProfile = {
   colors: [{ value: "Black", shade: "dark" }],
   cellOverrides: [],
   priceVaryOn: "size",
-  sizeGroupPrices: [],
   sizeName: "Size",
   colorName: "Color",
 };

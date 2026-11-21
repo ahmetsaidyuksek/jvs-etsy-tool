@@ -1,20 +1,18 @@
 // Kombinasyonlar, etkin/devre disi cozumu, fiyat/maliyet cozumu ve fiyat kipi. Saf; tum tutarlar SENT.
 //
 // FIYAT/MALIYET ONCELIGI (tek kaynak; maliyet fiyatla ayni sirayi bagimsiz izler)
-//   Bir varyasyon icin "deger zinciri": [degerin kendi fiyati, degerin grubunun fiyati].
 //   - null (eski, kayitli kip yok): kombinasyon > renk OLMAYAN ilk varyasyonun deger fiyati > baz
-//       (grup ve renk fiyatlari yok sayilir; eski satirlarda hicbir sey degismez)
+//       (renk fiyatlari yok sayilir; eski satirlarda hicbir sey degismez)
 //   - none        : baz
-//   - variation:i : i. varyasyonun deger zinciri > baz   (kombinasyon ayari YOK SAYILIR; fiyat yalniz o varyasyona baglidir)
-//   - all         : kombinasyon > 0. varyasyon zinciri > 1. varyasyon zinciri > 2. varyasyon zinciri > baz
-//   Eski "both" kipi birebir "all"dir (hucre > beden > beden grubu > renk > baz = kombinasyon > v0 deger > v0 grup > v1 deger > baz).
+//   - variation:i : i. varyasyonun deger fiyati > baz   (kombinasyon ayari YOK SAYILIR; fiyat yalniz o varyasyona baglidir)
+//   - all         : kombinasyon > 0. varyasyon deger fiyati > 1. > 2. > baz
+//   Eski "both" kipi birebir "all"dir (hucre > beden > renk > baz = kombinasyon > v0 deger > v1 deger > baz).
 //   Eski eslestirme: none->none, size->variation:<beden>, color->variation:<renk>, both->all.
-import { comboKey, groupOf, priceModeIndex } from "./model";
+import { comboKey, priceModeIndex } from "./model";
 import {
   MAX_VARIATIONS,
   type BasePrice,
   type ComboOverride,
-  type GroupPrice,
   type PriceMode,
   type Variation,
   type VariationModel,
@@ -25,7 +23,7 @@ export type CellValues = {
   keys: string[];
   priceCents: number;
   costCents: number | null;
-  /** Fiyat kombinasyona ozel mi (deger/grup/baz degil) */
+  /** Fiyat kombinasyona ozel mi (deger/baz degil) */
   priceOverridden: boolean;
   costOverridden: boolean;
   /** Kombinasyon sunuluyor mu (false = Etsy'de is_enabled:false) */
@@ -44,19 +42,14 @@ export function productCount(variations: readonly Pick<Variation, "values">[]): 
   return variations.reduce((n, v) => n * Math.max(v.values.length, 1), 1);
 }
 
-function groupPrice(v: Variation, value: string): GroupPrice | undefined {
-  const g = groupOf(value);
-  return g ? v.groupPrices.find((x) => x.group === g) : undefined;
-}
-
 const firstNonNull = <T>(xs: readonly (T | null | undefined)[]): T | null => {
   for (const x of xs) if (x != null) return x;
   return null;
 };
 
-type Chain = (v: VariationValue | undefined, g: GroupPrice | undefined) => (number | null | undefined)[];
-const priceChain: Chain = (v, g) => [v?.priceCents, g?.priceCents];
-const costChain: Chain = (v, g) => [v?.costCents, g?.costCents];
+type Field = (v: VariationValue | undefined) => number | null | undefined;
+const priceOf: Field = (v) => v?.priceCents;
+const costOf: Field = (v) => v?.costCents;
 
 /**
  * Kombinasyon cozucu: kombinasyon ayarlari bir kez indekslenir (2500 urunde bile hizli).
@@ -72,22 +65,20 @@ export function makeResolver(model: VariationModel, base: BasePrice): (keys: rea
   return (keys) => {
     const ov = overrides.get(comboKey(keys));
     const vals = vars.map((v, i) => v.values.find((x) => x.value === keys[i]));
-    const grps = vars.map((v, i) => groupPrice(v, keys[i] ?? ""));
-    const resolve = (chain: Chain, own: number | null | undefined, fallback: number | null): number | null => {
-      const level = (i: number) => chain(vals[i], grps[i]);
+    const resolve = (field: Field, own: number | null | undefined, fallback: number | null): number | null => {
       switch (mode) {
         case "none":
           return fallback;
         case "all":
-          return firstNonNull([own, ...vars.flatMap((_, i) => level(i)), fallback]);
+          return firstNonNull([own, ...vals.map(field), fallback]);
         case null:
-          return firstNonNull([own, firstNonColor >= 0 ? level(firstNonColor)[0] : null, fallback]);
+          return firstNonNull([own, firstNonColor >= 0 ? field(vals[firstNonColor]) : null, fallback]);
         default:
-          return k !== null && k < vars.length ? firstNonNull([...level(k), fallback]) : fallback;
+          return k !== null && k < vars.length ? firstNonNull([field(vals[k]), fallback]) : fallback;
       }
     };
-    const price = resolve(priceChain, ov?.priceCents, base.priceCents) ?? base.priceCents;
-    const cost = resolve(costChain, ov?.costCents, base.costCents);
+    const price = resolve(priceOf, ov?.priceCents, base.priceCents) ?? base.priceCents;
+    const cost = resolve(costOf, ov?.costCents, base.costCents);
     const comboCounts = mode === null || mode === "all";
     return {
       keys: [...keys],

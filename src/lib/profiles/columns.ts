@@ -9,10 +9,10 @@ import {
 } from "@/lib/bulk/columns";
 import { DIMENSION_UNITS, WEIGHT_UNITS, WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { personalizationQuestionSchema } from "@/lib/personalization";
-import { listGroups } from "@/lib/variations/model";
+import { legacyGroupOf } from "@/lib/variations/legacy-groups";
 import type { PriceMode, VariationModel } from "@/lib/variations/types";
 import { PRICE_VARY_ON } from "@/lib/listing-types";
-import { listSizeGroups, profileInputSchema, type ColorOption, type ProfileDTO, type ProfileInput } from "./types";
+import { profileInputSchema, type ColorOption, type ProfileDTO, type ProfileInput } from "./types";
 
 export type ProfileColumn = {
   key: string;
@@ -26,18 +26,24 @@ export type ProfileColumn = {
   legacy?: boolean;
 };
 
+/** ESKİ dosyalar için: grup fiyat/maliyet sütunları (içe aktarmada okunur, fiyatlar değerlere indirilir; dışa aktarmada yoktur). */
+function legacyGroupColumns<const I extends 1 | 2 | 3>(i: I) {
+  return [
+    { key: `variation_${i}_group_prices`, legacy: true, required: false, width: 34, description: `ESKİ biçim: ${i}. varyasyonun grup fiyatları (dolar): grup=fiyat, noktalı virgülle ayrılır. Grup özelliği kaldırıldı; içe aktarmada fiyat, grubun fiyatı boş olan değerlerine yazılır (yalnızca fiyat kipi bu varyasyona/tümüne göreyse).`, example: "" },
+    { key: `variation_${i}_group_costs`, legacy: true, required: false, width: 34, description: `ESKİ biçim: ${i}. varyasyonun grup üretim maliyetleri (dolar): grup=maliyet; fiyatlarla aynı şekilde değerlere indirilir.`, example: "" },
+  ] as const;
+}
+
 /** Genel varyasyon sütunları (1-3). Dosyada varyasyon sırası = sütun numarası; fiyat kipi dosyada 1 tabanlıdır. */
 function variationColumns<const I extends 1 | 2 | 3>(i: I) {
   const ord = `${i}.`;
   return [
     { key: `variation_${i}_name`, required: false, width: 16, description: `${ord} varyasyonun adı (Etsy özellik adı, en fazla 20 karakter), ör. Size, Color, Style.${i === 1 ? " Varyasyonsuz profil için üç varyasyonu da boş bırakın." : ""}`, example: i === 1 ? "Size" : i === 2 ? "Color" : "Style" },
-    { key: `variation_${i}_values`, required: false, width: 34, description: `${ord} varyasyonun değerleri, virgülle ve sırayla (en fazla 70; her biri en fazla 20 karakter, parantez yok). Gruplamak için "Grup / Değer" yazın.`, example: i === 1 ? "Short Sleeve / S, Short Sleeve / M, Long Sleeve / S" : i === 2 ? "Black, White, Navy" : "Tee, Hoodie" },
+    { key: `variation_${i}_values`, required: false, width: 34, description: `${ord} varyasyonun değerleri, virgülle ve sırayla (en fazla 70; her biri en fazla 20 karakter, parantez yok).`, example: i === 1 ? "S, M, L, XL, 2XL" : i === 2 ? "Black, White, Navy" : "Tee, Hoodie" },
     { key: `variation_${i}_is_color`, required: false, width: 14, description: `${ord} varyasyon renk mi? TRUE veya FALSE (boşsa FALSE). En fazla bir varyasyon renk olabilir; renk değerlerinin tonu (açık/koyu) mürekkep uyumunu belirler.`, example: i === 2 ? "TRUE" : "FALSE" },
     { key: `variation_${i}_shades`, required: false, width: 24, description: `Yalnızca renk varyasyonunda: ${ord} varyasyonun değerlerine sırayla karşılık gelen tonlar (light = açık kıyafet, dark = koyu kıyafet). Boş = light.`, example: i === 2 ? "dark, light, dark" : "" },
-    { key: `variation_${i}_value_prices`, required: false, width: 30, description: `${ord} varyasyonun değerlerine sırayla karşılık gelen satış fiyatları (dolar, boş girdiye izin verilir: "24.99, , 27.99"). Boş değer, grubun ya da baz fiyatı kullanır.`, example: i === 1 ? "24.99, 24.99, 27.99" : "" },
+    { key: `variation_${i}_value_prices`, required: false, width: 30, description: `${ord} varyasyonun değerlerine sırayla karşılık gelen satış fiyatları (dolar, boş girdiye izin verilir: "24.99, , 27.99"). Boş değer baz fiyatı kullanır.`, example: i === 1 ? "24.99, 24.99, 27.99" : "" },
     { key: `variation_${i}_value_costs`, required: false, width: 30, description: `${ord} varyasyonun değerlerine sırayla karşılık gelen üretim maliyetleri (dolar; boş girdiye izin verilir).`, example: i === 1 ? "11.50, 11.50, 13.00" : "" },
-    { key: `variation_${i}_group_prices`, required: false, width: 34, description: `${ord} varyasyonun grup fiyatları (dolar): grup=fiyat, noktalı virgülle ayrılır. Grup, değerdeki " / " öncesidir ("Short Sleeve / S" -> Short Sleeve).`, example: i === 1 ? "Short Sleeve=24.99; Long Sleeve=29.99" : "" },
-    { key: `variation_${i}_group_costs`, required: false, width: 34, description: `${ord} varyasyonun grup üretim maliyetleri (dolar): grup=maliyet; noktalı virgülle ayrılır.`, example: i === 1 ? "Short Sleeve=11.50; Long Sleeve=14.00" : "" },
   ] as const;
 }
 
@@ -49,6 +55,9 @@ export const PROFILE_COLUMNS = [
   ...variationColumns(1),
   ...variationColumns(2),
   ...variationColumns(3),
+  ...legacyGroupColumns(1),
+  ...legacyGroupColumns(2),
+  ...legacyGroupColumns(3),
   { key: "size_name", legacy: true, required: false, width: 14, description: "Beden varyasyonunun adı. Boşsa Size.", example: "Size" },
   { key: "sizes", legacy: true, required: false, width: 30, description: "Virgülle ayrılmış beden listesi, sırayla (en fazla 30; her biri en fazla 20 karakter, parantez yok).", example: "S, M, L, XL, 2XL" },
   { key: "size_prices", legacy: true, required: false, width: 30, description: "Bedenlere sırayla karşılık gelen fiyatlar (dolar). Boş bırakılan beden baz fiyatı kullanır. Ondalık için nokta kullanın.", example: "24.99, 24.99, 24.99, 24.99, 27.99" },
@@ -84,8 +93,8 @@ export const PROFILE_COLUMNS = [
   { key: "attributes", required: false, width: 40, description: 'Kategori özellikleri JSON dizisi (formdan dışa aktarılan değeri kullanın): [{"propertyId":1,"name":"Occasion","valueIds":[2],"values":["Birthday"],"scaleId":null}]', example: "[]" },
   { key: "cell_overrides", legacy: true, required: false, width: 40, description: 'ESKİ biçim (isteğe bağlı): hücre fiyat/maliyet JSON dizisi (dolar): [{"size":"2XL","color":"Black","price":29.99,"cost":13.5}]. Yeni dosyalarda cell_prices, cell_costs ve disabled_combos kullanın; dışa aktarma bu sütunu boş yazar.', example: "[]" },
   { key: "price_vary_on", required: false, width: 16, description: "Fiyat neye göre değişir: none (tek fiyat), variation:1 / variation:2 / variation:3 (yalnızca o sıradaki varyasyonun değerine/grubuna göre), all (her kombinasyon ayrı; combo_prices kullanılır), auto (mevcut fiyatlardan çıkar, eski davranış). Boşsa auto. ESKİ dosyalarda (size_name/sizes sütunları) none, size, color, both kullanılır.", example: "variation:1" },
-  { key: "group_prices", legacy: true, required: false, width: 36, description: "Beden grubu fiyatları (dolar): grup=fiyat, noktalı virgülle ayrılır. Grup, beden adındaki \" / \" öncesidir (\"Short Sleeve / S\" -> Short Sleeve). Sütun varsa ve boşsa grup fiyatları temizlenir; sütun hiç yoksa korunur.", example: "Short Sleeve=24.99; Long Sleeve=29.99" },
-  { key: "group_costs", legacy: true, required: false, width: 36, description: "Beden grubu üretim maliyetleri (dolar): grup=maliyet; noktalı virgülle ayrılır.", example: "Short Sleeve=11.50; Long Sleeve=14.00" },
+  { key: "group_prices", legacy: true, required: false, width: 36, description: "ESKİ biçim: beden grubu fiyatları (dolar): grup=fiyat, noktalı virgülle ayrılır (grup = beden adında \" / \" öncesi). Grup özelliği kaldırıldı; içe aktarmada fiyat, kendi fiyatı boş olan bedenlere yazılır (yalnızca price_vary_on = size veya both ise).", example: "" },
+  { key: "group_costs", legacy: true, required: false, width: 36, description: "ESKİ biçim: beden grubu üretim maliyetleri (dolar): grup=maliyet; fiyatlarla aynı şekilde bedenlere indirilir.", example: "" },
   { key: "color_prices", legacy: true, required: false, width: 36, description: "Renge göre satış fiyatları (dolar): renk=fiyat; noktalı virgülle ayrılır. Sütun yoksa mevcut renk fiyatları korunur.", example: "Black=26.99; White=24.99" },
   { key: "color_costs", legacy: true, required: false, width: 36, description: "Renge göre üretim maliyetleri (dolar): renk=maliyet; noktalı virgülle ayrılır.", example: "Black=12.50" },
   { key: "cell_prices", legacy: true, required: false, width: 44, description: "Beden x renk hücre fiyatları (dolar): beden|renk=fiyat; noktalı virgülle ayrılır. Hücre fiyatı yalnızca price_vary_on = both iken (ya da eski davranışta) kullanılır.", example: "Short Sleeve / M|Black=26.99; Youth / S|White=19.99" },
@@ -212,6 +221,38 @@ function splitPair(key: string): { size: string; color: string } | null {
   return { size: key.slice(0, i).trim(), color: key.slice(i + 1).trim() };
 }
 
+// --- ESKI grup fiyat sutunlari (yalnizca ice aktarma; fiyatlar degerlere indirilir) ------------------
+
+type GroupAmounts = Map<string, { price: number | null; cost: number | null }>;
+
+/** group_prices / group_costs sutunlarini (grup=tutar; ...) okur; grup adi degerlerde yoksa hata. */
+function parseGroupAmounts(values: readonly string[], cols: { price: ProfileColumnKey; cost: ProfileColumnKey }, row: ProfileRow, errors: string[]): GroupAmounts {
+  const known = new Set(values.map((v) => legacyGroupOf(v)));
+  const out: GroupAmounts = new Map();
+  for (const [col, field] of [[cols.price, "price"], [cols.cost, "cost"]] as const) {
+    for (const { key, value } of parseKv(row[col], col, errors)) {
+      if (!known.has(key)) {
+        errors.push(`${col}: "${key}" değerlerde yok (eski grup = değerde " / " öncesi)`);
+        continue;
+      }
+      const g = out.get(key) ?? { price: null, cost: null };
+      g[field] = value;
+      out.set(key, g);
+    }
+  }
+  return out;
+}
+
+/** Grup tutarlarini, kendi fiyati/maliyeti bos olan degerlere yazar (etkin fiyatlar eski dosyadakiyle ayni kalir). */
+function pushDownAmounts<T extends { value: string; price?: number | null; cost?: number | null }>(rows: T[], groups: GroupAmounts): T[] {
+  if (groups.size === 0) return rows;
+  return rows.map((r) => {
+    const g = groups.get(legacyGroupOf(r.value) ?? "");
+    if (!g) return r;
+    return { ...r, price: (r.price ?? 0) > 0 ? r.price : g.price, cost: r.cost ?? g.cost };
+  });
+}
+
 // --- Genel varyasyon sutunlari ---------------------------------------------------
 
 const VAR_COUNT = 3;
@@ -237,8 +278,6 @@ function fillVariationColumns(row: ProfileRow, model: VariationModel): void {
     if (v.isColor) row[vk(i, "shades")] = v.values.map((x) => (x.shade === "dark" ? "dark" : "light")).join(", ");
     row[vk(i, "value_prices")] = aligned(v.values.map((x) => x.priceCents));
     row[vk(i, "value_costs")] = aligned(v.values.map((x) => x.costCents));
-    row[vk(i, "group_prices")] = kvJoin(v.groupPrices.filter((g) => g.priceCents != null).map((g) => [g.group, money(g.priceCents)]));
-    row[vk(i, "group_costs")] = kvJoin(v.groupPrices.filter((g) => g.costCents != null).map((g) => [g.group, money(g.costCents)]));
   });
   row.price_vary_on = priceModeToFile(model.variations.length === 0 ? "none" : model.priceMode);
   const key = (keys: readonly string[]) => keys.join("|");
@@ -252,6 +291,7 @@ type GenericInput = NonNullable<ProfileInput["variations"]>;
 /** Yeni biçim: 1-3 genel varyasyonu ayristirir (hatalar errors'a). */
 function parseGenericVariations(row: ProfileRow, errors: string[]): GenericInput {
   const vars: GenericInput["variations"] = [];
+  const legacyGroups: GroupAmounts[] = [];
   const entries: { name: string; values: string[] }[] = [];
   let colorCount = 0;
   for (let i = 1; i <= VAR_COUNT; i++) {
@@ -299,20 +339,8 @@ function parseGenericVariations(row: ProfileRow, errors: string[]): GenericInput
       };
     });
 
-    const groupNames = new Set(listGroups(values.map((value) => ({ value }))));
-    const gmap = new Map<string, { group: string; price: number | null; cost: number | null }>();
-    for (const [f, field] of [["group_prices", "price"], ["group_costs", "cost"]] as const) {
-      for (const { key, value } of parseKv(row[vk(i, f)], vk(i, f), errors)) {
-        if (!groupNames.has(key)) {
-          errors.push(`${vk(i, f)}: "${key}" bu varyasyonun gruplarında yok (grup = değerde " / " öncesi)`);
-          continue;
-        }
-        const g = gmap.get(key) ?? { group: key, price: null, cost: null };
-        g[field] = value;
-        gmap.set(key, g);
-      }
-    }
-    vars.push({ name, isColor, values: vals, groups: [...gmap.values()] });
+    legacyGroups.push(parseGroupAmounts(values, { price: vk(i, "group_prices"), cost: vk(i, "group_costs") }, row, errors));
+    vars.push({ name, isColor, values: vals });
     entries.push({ name, values });
   }
   if (colorCount > 1) errors.push("variation_*_is_color: en fazla bir varyasyon renk olabilir");
@@ -366,7 +394,9 @@ function parseGenericVariations(row: ProfileRow, errors: string[]): GenericInput
     const c = touch(t, "disabled_combos");
     if (c) c.enabled = false;
   }
-  return { variations: vars, priceMode, combos: [...combos.values()] };
+  // Eski grup tutarlari yalniz fiyat kipi onlari kullaniyorsa gecerliydi (hepsi veya o varyasyon)
+  const variations = vars.map((v, i) => (priceMode === "all" || priceMode === `variation:${i}` ? { ...v, values: pushDownAmounts(v.values, legacyGroups[i]) } : v));
+  return { variations, priceMode, combos: [...combos.values()] };
 }
 
 const OLD_FORMAT_KEYS: readonly ProfileColumnKey[] = ["sizes", "size_prices", "size_costs", "light_colors", "dark_colors", "cell_overrides", "color_prices", "color_costs"];
@@ -587,28 +617,11 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     else errors.push(`price_vary_on: geçersiz değer. Seçenekler: ${PRICE_VARY_ON.join(", ")}, auto`);
   }
 
-  const absent = new Set<string>(row.absent ?? []);
+  // Eski group_prices/group_costs: yalniz kip size/both ise gecerliydi; bedenlerin bos fiyat/maliyetine indirilir
+  const sizeGroups = generic ? new Map() : parseGroupAmounts(sizeValues, { price: "group_prices", cost: "group_costs" }, row, errors);
+  const sizesWithGroups = priceVaryOn === "size" || priceVaryOn === "both" ? pushDownAmounts(sizes, sizeGroups) : sizes;
   const sizeNames = new Set(sizeValues);
   const colorNames = new Set(colors.map((c) => c.value));
-  const groupNames = new Set(listSizeGroups(sizeValues.map((value) => ({ value }))));
-
-  let sizeGroups: { group: string; price: number | null; cost: number | null }[] | undefined;
-  if (!generic && (!absent.has("group_prices") || !absent.has("group_costs"))) {
-    const map = new Map<string, { group: string; price: number | null; cost: number | null }>();
-    for (const [col, field] of [["group_prices", "price"], ["group_costs", "cost"]] as const) {
-      for (const { key, value } of parseKv(row[col], col, errors)) {
-        if (!groupNames.has(key)) {
-          errors.push(`${col}: "${key}" beden gruplarında yok (grup = beden adında " / " öncesi)`);
-          continue;
-        }
-        const g = map.get(key) ?? { group: key, price: null, cost: null };
-        g[field] = value;
-        map.set(key, g);
-      }
-    }
-    sizeGroups = [...map.values()];
-  }
-
   const colorsWithPrices: (ColorOption & { price?: number; cost?: number })[] = colors.map((c) => ({ ...c }));
   for (const [col, field] of generic ? [] : ([["color_prices", "price"], ["color_costs", "cost"]] as const)) {
     for (const { key, value } of parseKv(row[col], col, errors)) {
@@ -660,7 +673,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     price: price as number, // undefined ise zod "Baz fiyat gerekli" der
     quantity: quantity ?? undefined,
     sizeName: row.size_name.trim() || undefined,
-    sizes,
+    sizes: sizesWithGroups,
     colorName: row.color_name.trim() || undefined,
     colors: colorsWithPrices,
     taxonomyId: taxonomy ?? null,
@@ -694,7 +707,6 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     cells,
     ...(genericVariations ? { variations: genericVariations } : {}),
     ...(priceVaryOn !== undefined ? { priceVaryOn } : {}),
-    ...(sizeGroups !== undefined ? { sizeGroups } : {}),
     baseCost: baseCost ?? null,
     buyerShipping: buyerShipping ?? null,
     notes: row.notes.trim() || null,
@@ -715,7 +727,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
 
 /**
  * Dosyada hic bulunmayan eski sutunlar icin mevcut profilin degerlerini korur (renk fiyatlari, hucre ayarlari).
- * Fiyat kipi ve grup fiyatlari zaten "undefined = korunur" olarak ayristirilir.
+ * Fiyat kipi zaten "undefined = korunur" olarak ayristirilir.
  */
 export function preserveAbsentColumns(
   input: ProfileInput,

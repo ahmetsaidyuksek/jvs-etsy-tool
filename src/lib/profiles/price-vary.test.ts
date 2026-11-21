@@ -12,15 +12,7 @@ import {
 } from "@/lib/listing-types";
 import { buildProfilePricing, type PricingProfile } from "./build-listing";
 import { effectiveCell, enabledCount, inferPriceVaryOn, isCellEnabled, listCells, setCellsEnabled } from "./matrix";
-import {
-  listSizeGroups,
-  parseCellOverrides,
-  parseColorOptions,
-  parseSizeGroupPrices,
-  profileInputSchema,
-  sanitizeSizeGroupPrices,
-  sizeGroupOf,
-} from "./types";
+import { parseCellOverrides, parseColorOptions, profileInputSchema } from "./types";
 
 const base = (over: Partial<PricingProfile> = {}): PricingProfile => ({
   price: 2000,
@@ -40,32 +32,6 @@ const base = (over: Partial<PricingProfile> = {}): PricingProfile => ({
   ...over,
 });
 
-test("sizeGroupOf: ' / ' öncesi; yoksa null", () => {
-  assert.equal(sizeGroupOf("Short Sleeve / S"), "Short Sleeve");
-  assert.equal(sizeGroupOf("  Youth S. Sleeve / XS"), "Youth S. Sleeve");
-  assert.equal(sizeGroupOf("XL"), null);
-  assert.equal(sizeGroupOf(" / S"), null);
-  assert.deepEqual(listSizeGroups(base().sizes), ["Short Sleeve", "Long Sleeve"]);
-});
-
-test("grup fiyatları: ayrıştırma ve temizleme", () => {
-  const parsed = parseSizeGroupPrices(
-    JSON.stringify([
-      { group: "A", priceCents: 2500, costCents: null },
-      { group: "A", priceCents: 1, costCents: null },
-      { group: "B", priceCents: null, costCents: null },
-      { group: "C", priceCents: 0, costCents: 700 },
-      { nope: 1 },
-    ]),
-  );
-  assert.deepEqual(parsed, [
-    { group: "A", priceCents: 2500, costCents: null },
-    { group: "C", priceCents: null, costCents: 700 },
-  ]);
-  assert.deepEqual(sanitizeSizeGroupPrices(parsed, [{ value: "A / S" }]), [{ group: "A", priceCents: 2500, costCents: null }]);
-  assert.deepEqual(parseSizeGroupPrices("bozuk"), []);
-});
-
 test("renk fiyatları geriye uyumlu ayrıştırılır", () => {
   assert.deepEqual(parseColorOptions('[{"value":"Red","shade":"dark"}]'), [{ value: "Red", shade: "dark" }]);
   assert.deepEqual(parseColorOptions('[{"value":"Red","shade":"dark","priceCents":2300,"costCents":0}]'), [
@@ -73,9 +39,8 @@ test("renk fiyatları geriye uyumlu ayrıştırılır", () => {
   ]);
 });
 
-test("kip: eski (null) = hücre > beden > baz; renk ve grup fiyatı yok sayılır", () => {
+test("kip: eski (null) = hücre > beden > baz; renk fiyatı yok sayılır", () => {
   const p = base({
-    sizeGroupPrices: [{ group: "Long Sleeve", priceCents: 2800, costCents: null }],
     cellOverrides: [{ size: "Short Sleeve / S", color: "White", priceCents: 3100, costCents: null }],
   });
   assert.equal(effectiveCell(p, "Short Sleeve / S", "White").priceCents, 3100);
@@ -92,12 +57,13 @@ test("kip none: her yerde baz fiyat/maliyet", () => {
   }
 });
 
-test("kip size: beden > grup > baz, renklerde aynı", () => {
+test("kip size: beden > baz, renklerde aynı", () => {
   const p = base({
     priceVaryOn: "size",
-    sizeGroupPrices: [
-      { group: "Long Sleeve", priceCents: 2800, costCents: 950 },
-      { group: "Short Sleeve", priceCents: 2300, costCents: null },
+    sizes: [
+      { value: "Short Sleeve / S", priceCents: 2300, costCents: null },
+      { value: "Short Sleeve / XL", priceCents: 2500, costCents: 900 },
+      { value: "Long Sleeve / S", priceCents: 2800, costCents: 950 },
     ],
   });
   const price = (s: string, c: string) => effectiveCell(p, s, c).priceCents;
@@ -118,10 +84,14 @@ test("kip color: renk > baz, bedenlerde aynı", () => {
   assert.equal(effectiveCell(p, "Short Sleeve / S", "Black").costCents, 850);
 });
 
-test("kip both: hücre > beden > grup > renk > baz", () => {
+test("kip both: hücre > beden > renk > baz", () => {
   const p = base({
     priceVaryOn: "both",
-    sizeGroupPrices: [{ group: "Long Sleeve", priceCents: 2800, costCents: null }],
+    sizes: [
+      { value: "Short Sleeve / S", priceCents: null, costCents: null },
+      { value: "Short Sleeve / XL", priceCents: 2500, costCents: 900 },
+      { value: "Long Sleeve / S", priceCents: 2800, costCents: null },
+    ],
     cellOverrides: [{ size: "Short Sleeve / XL", color: "Black", priceCents: 3300, costCents: null }],
   });
   assert.equal(effectiveCell(p, "Short Sleeve / XL", "Black").priceCents, 3300);

@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { listCells } from "@/lib/variations/combos";
-import { legacyToModel } from "@/lib/variations/legacy";
+import { legacyToModel, rowToModel } from "@/lib/variations/legacy";
 import { inputToModel } from "@/lib/variations/schema";
-import { productionLegacy } from "@/test-support/production-profile";
+import { productionLegacy, productionRow } from "@/test-support/production-profile";
 import {
   MAX_VALUES,
   addValuesTo,
@@ -21,10 +21,10 @@ import {
   modeAfterMove,
   moveVariation,
   removeVariation,
-  renameGroupIn,
+  moveRow,
+  renameRow,
   setCombosField,
   setCombosOff,
-  setGroupField,
   setIsColor,
   triOf,
   updateVariation,
@@ -37,9 +37,9 @@ const base = { priceCents: 2000, costCents: 1000 };
 
 function threeVars(): VarForm {
   let form: VarForm = { vars: [emptyVariation("Size"), emptyVariation("Color", true), emptyVariation("Style")], mode: "all", combos: {} };
-  form = updateVariation(form, 0, (v) => addValuesTo(v, null, ["S", "M"]).v);
-  form = updateVariation(form, 1, (v) => addValuesTo(v, null, ["Black", "White"], "dark").v);
-  form = updateVariation(form, 2, (v) => addValuesTo(v, null, ["Front", "Back"]).v);
+  form = updateVariation(form, 0, (v) => addValuesTo(v, ["S", "M"]).v);
+  form = updateVariation(form, 1, (v) => addValuesTo(v, ["Black", "White"], "dark").v);
+  form = updateVariation(form, 2, (v) => addValuesTo(v, ["Front", "Back"]).v);
   return form;
 }
 
@@ -62,10 +62,12 @@ test("üretim profili: model -> form -> girdi -> model aynı etkin hücreleri ve
   }
 });
 
-test("form -> girdi: grup fiyatı yalnız var olan gruplara, renk tonu yalnız renk varyasyonuna", () => {
-  const model = legacyToModel(productionLegacy("both"));
+test("form -> girdi: grup alanı yok, renk tonu yalnız renk varyasyonuna", () => {
+  const model = rowToModel(productionRow("both"));
   const input = formToInput(formFromModel(model, "all"));
-  assert.equal(input.variations[0].groups?.length, 3);
+  assert.equal("groups" in input.variations[0], false);
+  // eski grup fiyatları değer fiyatlarına indirilmiş durumda: form bunları değer kutularında gösterir
+  assert.equal(input.variations[0].values[0].price, 24.99); // "Short Sleeve / XS"
   assert.equal(input.variations[0].values[0].shade, undefined);
   assert.equal(input.variations[1].values[1].shade, "dark");
   assert.equal(input.variations[1].isColor, true);
@@ -118,33 +120,29 @@ test("en fazla bir renk varyasyonu", () => {
   assert.equal(setIsColor(off, 0, true).vars[0].isColor, true);
 });
 
-test("addValuesTo: doğrulama, tekrar ve sınır", () => {
+test("addValuesTo: doğrulama, tekrar ve sınır; '/' düz metindir", () => {
   const v = emptyVariation("Size");
-  assert.match(addValuesTo(v, null, ["Bad (x)"]).error ?? "", /parantez/);
-  assert.match(addValuesTo(v, "Short Sleeve", ["Extra Long Size"]).error ?? "", /en fazla 20/);
-  const ok = addValuesTo(v, "SS", ["S", "M"]);
-  assert.deepEqual(ok.v.rows.map((r) => r.value), ["SS / S", "SS / M"]);
-  const dup = addValuesTo(ok.v, "SS", ["m", "L"]);
-  assert.deepEqual(dup.v.rows.map((r) => r.value), ["SS / S", "SS / M", "SS / L"]);
+  assert.match(addValuesTo(v, ["Bad (x)"]).error ?? "", /parantez/);
+  assert.match(addValuesTo(v, ["An extra long size name"]).error ?? "", /en fazla 20/);
+  const ok = addValuesTo(v, ["S", "M"]);
+  assert.deepEqual(ok.v.rows.map((r) => r.value), ["S", "M"]);
+  const dup = addValuesTo(ok.v, ["m", "L"]);
+  assert.deepEqual(dup.v.rows.map((r) => r.value), ["S", "M", "L"]);
   assert.deepEqual(dup.skipped, ["m"]);
+  assert.deepEqual(addValuesTo(emptyVariation("Size"), ["Short Sleeve / S"]).v.rows.map((r) => r.value), ["Short Sleeve / S"]);
   const many = Array.from({ length: MAX_VALUES + 1 }, (_, i) => `V${i}`);
-  assert.match(addValuesTo(v, null, many).error ?? "", /en fazla 70/);
+  assert.match(addValuesTo(v, many).error ?? "", /en fazla 70/);
 });
 
-test("grup adı değişince grup fiyatları taşınır; çakışma ve / reddedilir", () => {
-  let v: VState = addValuesTo(addValuesTo(emptyVariation("Size"), "SS", ["S", "M"]).v, "LS", ["S"]).v;
-  v = setGroupField(v, "SS", "price", "25");
-  const r = renameGroupIn(v, "SS", "Short");
-  assert.equal(r.error, null);
-  assert.deepEqual(r.v.rows.map((x) => x.value), ["Short / S", "Short / M", "LS / S"]);
-  assert.equal(r.v.groups.Short.price, "25");
-  assert.equal(r.v.groups.SS, undefined);
-  assert.match(renameGroupIn(v, "SS", "ls").error ?? "", /başka bir grup/);
-  assert.match(renameGroupIn(v, "SS", "A/B").error ?? "", /kullanılamaz/);
-  assert.match(renameGroupIn(v, "SS", "A very long group name").error ?? "", /en fazla 20/);
+test("değer yeniden adlandırma anahtarı korur; taşıma sırayı değiştirir", () => {
+  const v = addValuesTo(emptyVariation("Size"), ["S", "M", "L"]).v;
+  const r = renameRow(v, v.rows[1].key, "Medium");
+  assert.deepEqual(r.rows.map((x) => [x.key, x.value]), [[v.rows[0].key, "S"], [v.rows[1].key, "Medium"], [v.rows[2].key, "L"]]);
+  assert.deepEqual(moveRow(v, 0, 2).rows.map((x) => x.value), ["M", "L", "S"]);
+  assert.equal(moveRow(v, 0, 5), v);
 });
 
-test("silinen değer/grup ayarları temizlenir (updateVariation)", () => {
+test("silinen değer ayarları temizlenir (updateVariation)", () => {
   let form = threeVars();
   const ids = comboIds(form.vars, { row: form.vars[0].rows[0].key });
   form = { ...form, combos: setCombosOff(form.combos, ids, true) };
@@ -178,12 +176,11 @@ test("sekme kapsamı: sekme yalnız o 3. değerin kombinasyonlarını, Tümü he
   assert.equal(Object.keys(form.combos).length, 4); // yalnız 30 fiyatlı olanlar
   // sütun + grup seçicileri
   assert.equal(comboIds(form.vars, { col: form.vars[1].rows[0].key, tab: front.key }).length, 2);
-  assert.equal(comboIds(form.vars, { group: "x" }).length, 0);
 });
 
 test("ürün sınırı: 3 varyasyonda 2500, fiyat 'all' ise 400; 2 varyasyonda 400", () => {
   let form = threeVars();
-  const fill = (n: number) => (v: VState) => addValuesTo(emptyVariation(v.name), null, Array.from({ length: n }, (_, i) => `V${i}`)).v;
+  const fill = (n: number) => (v: VState) => addValuesTo(emptyVariation(v.name), Array.from({ length: n }, (_, i) => `V${i}`)).v;
   form = updateVariation(form, 0, fill(20));
   form = updateVariation(form, 1, fill(20));
   form = updateVariation(form, 2, fill(3)); // 1200
@@ -223,15 +220,14 @@ test("kullanılmayan fiyat ayarı sayacı", () => {
   assert.equal(hiddenOverrideCount(off), 2);
 });
 
-test("valueEffective: kendi > grup > baz", () => {
-  let v: VState = addValuesTo(emptyVariation("Size"), "SS", ["S", "M"]).v;
-  v = setGroupField(v, "SS", "price", "25");
+test("valueEffective: kendi > baz", () => {
+  let v: VState = addValuesTo(emptyVariation("Size"), ["S", "M"]).v;
   v = { ...v, rows: v.rows.map((r, i) => (i === 1 ? { ...r, price: "30", cost: "5" } : r)) };
-  const s = valueEffective(v, v.rows[0], base);
-  assert.equal(s.priceCents, 2500);
+  const s = valueEffective(v.rows[0], base);
+  assert.equal(s.priceCents, 2000);
   assert.equal(s.costCents, 1000);
-  assert.equal(s.pricePh, "25.00");
-  const m = valueEffective(v, v.rows[1], base);
+  assert.equal(s.pricePh, "20.00");
+  const m = valueEffective(v.rows[1], base);
   assert.equal(m.priceCents, 3000);
   assert.equal(m.costCents, 500);
 });

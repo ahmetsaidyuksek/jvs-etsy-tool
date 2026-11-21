@@ -59,10 +59,6 @@ const base0: Omit<ProfileDTO, "variationModel"> = {
     { size: "Youth / XS", color: "Navy", priceCents: null, costCents: null, enabled: false },
   ],
   priceVaryOn: "both",
-  sizeGroupPrices: [
-    { group: "Short Sleeve", priceCents: 2499, costCents: 1150 },
-    { group: "Long Sleeve", priceCents: 2999, costCents: null },
-  ],
   baseCostCents: null,
   buyerShippingCents: null,
   notes: null,
@@ -70,6 +66,12 @@ const base0: Omit<ProfileDTO, "variationModel"> = {
   updatedAt: new Date(0),
 };
 const base: ProfileDTO = { ...base0, variationModel: legacyToModel(base0) };
+
+// ESKİ dosyalardaki grup fiyatları (grup özelliği kaldırıldı; içe aktarmada bedenlerin fiyatına indirilir)
+const LEGACY_GROUPS = [
+  { group: "Short Sleeve", priceCents: 2499, costCents: 1150 },
+  { group: "Long Sleeve", priceCents: 2999, costCents: null },
+];
 
 // ESKI biçim satırı (beden x renk sütunları): eski dosyaların içe aktarımının değişmediğini sınar.
 const money = (c: number | null | undefined) => (c == null ? "" : (c / 100).toFixed(2));
@@ -81,8 +83,8 @@ function legacyRowFromProfile(p: ProfileDTO): ProfileRow {
   row.light_colors = p.colors.filter((c) => c.shade === "light").map((c) => c.value).join(", ");
   row.dark_colors = p.colors.filter((c) => c.shade === "dark").map((c) => c.value).join(", ");
   row.price_vary_on = p.priceVaryOn ?? "auto";
-  row.group_prices = p.sizeGroupPrices.filter((g) => g.priceCents != null).map((g) => `${g.group}=${money(g.priceCents)}`).join("; ");
-  row.group_costs = p.sizeGroupPrices.filter((g) => g.costCents != null).map((g) => `${g.group}=${money(g.costCents)}`).join("; ");
+  row.group_prices = LEGACY_GROUPS.filter((g) => g.priceCents != null).map((g) => `${g.group}=${money(g.priceCents)}`).join("; ");
+  row.group_costs = LEGACY_GROUPS.filter((g) => g.costCents != null).map((g) => `${g.group}=${money(g.costCents)}`).join("; ");
   row.color_prices = p.colors.filter((c) => c.priceCents != null).map((c) => `${c.value}=${money(c.priceCents)}`).join("; ");
   row.color_costs = p.colors.filter((c) => c.costCents != null).map((c) => `${c.value}=${money(c.costCents)}`).join("; ");
   row.cell_prices = p.cellOverrides.filter((c) => c.priceCents != null).map((c) => `${c.size}|${c.color}=${money(c.priceCents)}`).join("; ");
@@ -104,10 +106,17 @@ test("fiyatlandirma sutunlari tam gidis-donus (eski biçim)", () => {
   if (!res.ok) return;
   const input = profileInputSchema.parse(res.input);
   assert.equal(input.priceVaryOn, "both");
-  assert.deepEqual(input.sizeGroups, [
-    { group: "Short Sleeve", price: 24.99, cost: 11.5 },
-    { group: "Long Sleeve", price: 29.99, cost: null },
-  ]);
+  // grup fiyatları bedenlerin kendi fiyatına indirilir (kip both): etkin fiyatlar eski dosyadakiyle aynı
+  assert.deepEqual(
+    input.sizes.map((x) => [x.value, x.price ?? null, x.cost ?? null]),
+    [
+      ["Short Sleeve / S", 24.99, 11.5],
+      ["Short Sleeve / M", 24.99, 11.5],
+      ["Long Sleeve / S", 29.99, null],
+      ["Youth / XS", null, null],
+    ],
+  );
+  assert.ok(!("sizeGroups" in input));
   assert.equal(input.colors.find((c) => c.value === "Black")?.price, 26.99);
   assert.equal(input.colors.find((c) => c.value === "Black")?.cost, 12.5);
   assert.deepEqual(
@@ -147,19 +156,31 @@ test("eski dosya (sutunlar yok): mevcut degerler korunur", () => {
   assert.ok(res.ok);
   if (!res.ok) return;
   assert.ok(!("priceVaryOn" in res.input));
-  assert.ok(res.input.sizeGroups === undefined);
+  assert.deepEqual((res.input.sizes ?? []).map((x) => x.price ?? null), [null, null, null, null]);
   const merged = preserveAbsentColumns(res.input, base, legacy.absent);
   assert.equal(merged.colors?.find((c) => c.value === "Black")?.price, 26.99);
   assert.equal(merged.cells?.length, 3);
   assert.equal(merged.cells?.[1].enabled, false);
 });
 
-test("sutun var ama bos: grup/hucre ayarlari temizlenir", () => {
+test("eski dosya: grup fiyatları yalnız kip size/both iken bedenlere işlenir", () => {
+  const sizePrices = (mode: string) => {
+    const res = parseProfileRow({ ...legacyRowFromProfile(base), price_vary_on: mode });
+    assert.ok(res.ok);
+    return res.ok ? (res.input.sizes ?? []).map((x) => x.price ?? null) : [];
+  };
+  assert.deepEqual(sizePrices("size"), [24.99, 24.99, 29.99, null]);
+  for (const mode of ["none", "color", "auto"]) assert.deepEqual(sizePrices(mode), [null, null, null, null], mode);
+  // bedenin kendi fiyatı varsa grup fiyatı onu ezmez
+  const own = parseProfileRow({ ...legacyRowFromProfile(base), price_vary_on: "both", size_prices: "30" });
+  assert.ok(own.ok && own.input.sizes![0].price === 30 && own.input.sizes![1].price === 24.99);
+});
+
+test("sutun var ama bos: hucre ayarlari temizlenir", () => {
   const r = { ...legacyRowFromProfile(base), group_prices: "", group_costs: "", cell_prices: "", cell_costs: "", disabled_combos: "" };
   const res = parseProfileRow(r);
   assert.ok(res.ok);
   if (res.ok) {
-    assert.deepEqual(res.input.sizeGroups, []);
     assert.deepEqual(res.input.cells, []);
   }
 });
@@ -179,7 +200,6 @@ const threeVars: VariationModel = {
         { value: "Short Sleeve / M" },
         { value: "Long Sleeve / S", priceCents: 2999 },
       ],
-      groupPrices: [{ group: "Short Sleeve", priceCents: 2499, costCents: 1150 }],
     },
     {
       name: "Color",
@@ -189,9 +209,8 @@ const threeVars: VariationModel = {
         { value: "White", shade: "light" },
         { value: "Navy", shade: "dark", costCents: 1250 },
       ],
-      groupPrices: [],
     },
-    { name: "Style", isColor: false, values: [{ value: "Tee" }, { value: "Hoodie", priceCents: 3500 }], groupPrices: [] },
+    { name: "Style", isColor: false, values: [{ value: "Tee" }, { value: "Hoodie", priceCents: 3500 }] },
   ],
   priceMode: "all",
   combos: [
@@ -208,7 +227,8 @@ test("genel biçim: 3 varyasyon dışa aktarma -> içe aktarma kayıpsız", () =
   assert.equal(row.variation_2_shades, "dark, light, dark");
   assert.equal(row.variation_3_values, "Tee, Hoodie");
   assert.equal(row.variation_1_value_prices, "24.99, , 29.99");
-  assert.equal(row.variation_1_group_prices, "Short Sleeve=24.99");
+  // grup özelliği kaldırıldı: dışa aktarma/şablon/Rehber'de grup sütunu yok
+  assert.equal(PROFILE_EXPORT_COLUMNS.some((c) => c.key.includes("group")), false);
   assert.equal(row.price_vary_on, "all");
   assert.equal(row.combo_prices, "Short Sleeve / M|Black|Tee=26.99");
   assert.equal(row.disabled_combos, "Long Sleeve / S|White|Hoodie");
@@ -226,6 +246,22 @@ test("genel biçim: 3 varyasyon dışa aktarma -> içe aktarma kayıpsız", () =
   assert.equal(model.priceMode, "all");
   assert.deepEqual(model.combos, threeVars.combos);
   assert.equal(profileInputSchema.parse(res.input).variations?.variations.length, 3);
+});
+
+test("genel biçim (eski dosya): variation_N_group_prices/_costs yalnız kip o varyasyona veya tümüne göreyse değerlere işlenir", () => {
+  const row = { ...rowFromProfile({ ...gBase, variationModel: { ...threeVars, combos: [] } }), variation_1_group_prices: "Short Sleeve=20", variation_1_group_costs: "Long Sleeve=9" };
+  const sizeValues = (mode: string) => {
+    const res = parseProfileRow({ ...row, price_vary_on: mode });
+    assert.ok(res.ok, JSON.stringify(res));
+    return res.ok ? res.input.variations!.variations[0].values.map((x) => [x.price ?? null, x.cost ?? null]) : [];
+  };
+  // Short Sleeve / S kendi fiyatını (24.99) ve maliyetini (11.5) korur; / M gruptan 20 alır; Long Sleeve / S kendi 29.99'u + grup maliyeti
+  const pushed = [[24.99, 11.5], [20, null], [29.99, 9]];
+  assert.deepEqual(sizeValues("all"), pushed);
+  assert.deepEqual(sizeValues("variation:1"), pushed);
+  for (const mode of ["none", "variation:2", "variation:3", "auto"]) {
+    assert.deepEqual(sizeValues(mode), [[24.99, 11.5], [null, null], [29.99, null]], mode);
+  }
 });
 
 test("genel biçim: price_vary_on dosyada 1 tabanlı (variation:3 = 3. varyasyon)", () => {

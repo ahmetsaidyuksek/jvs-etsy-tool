@@ -16,7 +16,6 @@ import { CollapsiblePanel, FieldError, MoveButtons, Section, usePanelState } fro
 import {
   addVariation,
   comboStats,
-  groupNames,
   moveVariation,
   removeVariation,
   setIsColor,
@@ -95,8 +94,8 @@ export function VariationsCard({
       title="Varyasyonlar ve kombinasyonlar"
       description={
         listing
-          ? "En fazla 3 varyasyon (ör. Size, Color, Style); her biri kendi değerlerini ve isteğe bağlı gruplarını taşır. Fiyat ve kombinasyon açık/kapalı durumu aşağıdaki son bölümde. Başlığa tıklayarak bölümleri açıp kapatabilirsiniz."
-          : "En fazla 3 varyasyon (ör. Size, Color, Style); her biri kendi değerlerini ve isteğe bağlı gruplarını taşır. Fiyat, maliyet ve kombinasyon açık/kapalı durumu aşağıdaki son bölümde. Başlığa tıklayarak bölümleri açıp kapatabilirsiniz."
+          ? "En fazla 3 varyasyon (ör. Size, Color, Style); her biri kendi değerlerini taşır. Fiyat ve kombinasyon açık/kapalı durumu aşağıdaki son bölümde. Başlığa tıklayarak bölümleri açıp kapatabilirsiniz."
+          : "En fazla 3 varyasyon (ör. Size, Color, Style); her biri kendi değerlerini taşır. Fiyat, maliyet ve kombinasyon açık/kapalı durumu aşağıdaki son bölümde. Başlığa tıklayarak bölümleri açıp kapatabilirsiniz."
       }
       actions={
         readOnly ? undefined : (
@@ -114,7 +113,6 @@ export function VariationsCard({
       {form.vars.map((v, i) => {
         const key = v.key as (typeof PANEL_KEYS)[number];
         const hasError = errorIn(`variations.${i}`);
-        const nGroups = groupNames(v).length;
         const nValues = v.rows.filter((r) => r.value.trim()).length;
         const otherColor = colorIdx >= 0 && colorIdx !== i;
         const title = `Varyasyon ${i + 1} · ${v.name.trim() || "(adsız)"}`;
@@ -128,9 +126,7 @@ export function VariationsCard({
             hasError={hasError}
             summary={
               <>
-                <span>
-                  {nValues} değer{nGroups > 0 ? ` · ${nGroups} grup` : ""}
-                </span>
+                <span>{nValues} değer</span>
                 {v.isColor && <Badge variant="secondary">renk</Badge>}
               </>
             }

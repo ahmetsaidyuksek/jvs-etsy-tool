@@ -14,7 +14,6 @@ import { parsePersonalizationConfig } from "@/lib/personalization";
 import { renameProfileFolder, trashProfileFolder } from "@/lib/profile-media/service";
 import {
   parseProfileAttributes,
-  sanitizeSizeGroupPrices,
   profileInputSchema,
   type ParsedProfileInput,
   type ProfileDTO,
@@ -43,7 +42,7 @@ export class ProfileError extends Error {
 
 function toDTO(row: ListingProfile): ProfileDTO {
   // Gercek kaynak genel modeldir (variationsJson; bos ise eski sutunlardan turetilir).
-  // sizes/colors/cellOverrides/priceVaryOn/sizeGroupPrices onun eski iki eksenli gorunumudur.
+  // sizes/colors/cellOverrides/priceVaryOn onun eski iki eksenli gorunumudur.
   const legacy = rowToLegacyView(row);
   return {
     id: row.id,
@@ -80,7 +79,6 @@ function toDTO(row: ListingProfile): ProfileDTO {
     personalization: parsePersonalizationConfig(row.personalization),
     cellOverrides: legacy.cellOverrides,
     priceVaryOn: parsePriceVaryOn(legacy.priceVaryOn),
-    sizeGroupPrices: legacy.sizeGroupPrices,
     variationModel: rowToModel(row),
     baseCostCents: row.baseCostCents,
     buyerShippingCents: row.buyerShippingCents,
@@ -96,7 +94,7 @@ type VariationColumns = Pick<
 >;
 
 /**
- * Girdiden genel model + eski sutun aynalari. `existing` varsa, verilmeyen (undefined) eski alanlar (kip, grup fiyatlari)
+ * Girdiden genel model + eski sutun aynalari. `existing` varsa, verilmeyen (undefined) eski alanlar (kip)
  * mevcut degerden alinir. `p.variations` (genel girdi) verilirse eski alanlar yok sayilir.
  */
 function variationColumns(p: ParsedProfileInput, existing?: ListingProfile): VariationColumns {
@@ -132,19 +130,8 @@ function variationColumns(p: ParsedProfileInput, existing?: ListingProfile): Var
           costCents: c.cost == null ? null : toCents(c.cost),
           ...(c.enabled === false ? { enabled: false } : {}),
         })),
-      // Verilmeyen (undefined) alanlar yazilmaz: mevcut kip/grup fiyatlari korunur (yeni profilde varsayilan: null / []).
+      // Verilmeyen (undefined) alanlar yazilmaz: mevcut kip korunur (yeni profilde varsayilan: null).
       priceVaryOn: p.priceVaryOn !== undefined ? p.priceVaryOn : (prevLegacy?.priceVaryOn ?? null),
-      sizeGroupPrices:
-        p.sizeGroups !== undefined
-          ? sanitizeSizeGroupPrices(
-              p.sizeGroups.map((g) => ({
-                group: g.group,
-                priceCents: g.price == null ? null : toCents(g.price),
-                costCents: g.cost == null ? null : toCents(g.cost),
-              })),
-              p.sizes,
-            )
-          : sanitizeSizeGroupPrices(prevLegacy?.sizeGroupPrices ?? [], p.sizes),
     };
     model = legacyToModel(legacy);
   }

@@ -28,7 +28,6 @@ import {
 } from "@/lib/personalization";
 import { MAX_PRODUCTS, QUANTITY_MAX, VARIATION_OPTIONS_MAX, validateVariationValue } from "@/lib/etsy/limits";
 import { refineWith } from "@/lib/etsy/zod";
-import { groupOf } from "@/lib/variations/model";
 import { variationsInputSchema } from "@/lib/variations/schema";
 import type { VariationModel } from "@/lib/variations/types";
 
@@ -75,24 +74,6 @@ export type CellOverride = {
   enabled?: boolean;
 };
 
-/** Beden grubu: "Short Sleeve / S" -> "Short Sleeve". " / " yoksa grup yok (null). */
-export function sizeGroupOf(value: string): string | null {
-  return groupOf(value);
-}
-
-/** Beden grubu fiyati/maliyeti (null = baz). Gruptaki bedenin kendi degeri yoksa kullanilir. */
-export type SizeGroupPrice = { group: string; priceCents: number | null; costCents: number | null };
-
-/** Bedenlerdeki benzersiz gruplar (ilk gorunme sirasiyla). */
-export function listSizeGroups(sizes: readonly { value: string }[]): string[] {
-  const out: string[] = [];
-  for (const s of sizes) {
-    const g = sizeGroupOf(s.value);
-    if (g && !out.includes(g)) out.push(g);
-  }
-  return out;
-}
-
 export type ProfileDTO = {
   id: string;
   name: string;
@@ -130,9 +111,8 @@ export type ProfileDTO = {
   cellOverrides: CellOverride[];
   /** Fiyat neye gore degisir; null = eski davranis (hucre > beden > baz) / fiyatlardan cikar */
   priceVaryOn: PriceVaryOn | null;
-  sizeGroupPrices: SizeGroupPrice[];
   /**
-   * GENEL varyasyon modeli (1-3 varyasyon) — gercek kaynak. Yukaridaki sizes/colors/cellOverrides/priceVaryOn/sizeGroupPrices
+   * GENEL varyasyon modeli (1-3 varyasyon) — gercek kaynak. Yukaridaki sizes/colors/cellOverrides/priceVaryOn
    * bunun eski iki eksenli GORUNUMUDUR (variations/legacy.ts); 3. varyasyon bu gorunume sigmaz.
    */
   variationModel: VariationModel;
@@ -188,32 +168,6 @@ export function parseColorOptions(json: string | null | undefined): ColorOption[
   return out;
 }
 
-/** Beden grubu fiyatlarini okur; fiyati ve maliyeti bos satirlar ile ayni grubun tekrarlari atilir. */
-export function parseSizeGroupPrices(json: string | null | undefined): SizeGroupPrice[] {
-  const out: SizeGroupPrice[] = [];
-  for (const item of parseArray(json)) {
-    if (!item || typeof item !== "object") continue;
-    const o = item as Record<string, unknown>;
-    if (typeof o.group !== "string" || !o.group.trim()) continue;
-    const group = o.group.trim();
-    if (out.some((g) => g.group === group)) continue;
-    const price = centsOrNull(o.priceCents);
-    const cost = centsOrNull(o.costCents);
-    if (price == null && cost == null) continue;
-    out.push({ group, priceCents: price != null && price > 0 ? price : null, costCents: cost });
-  }
-  return out;
-}
-
-/** Yalnizca bedenlerde gercekten var olan gruplarin fiyatlarini tutar (silinen/yeniden adlandirilan bedenler icin). */
-export function sanitizeSizeGroupPrices(
-  groups: readonly SizeGroupPrice[],
-  sizes: readonly { value: string }[],
-): SizeGroupPrice[] {
-  const present = new Set(listSizeGroups(sizes));
-  return parseSizeGroupPrices(JSON.stringify(groups)).filter((g) => present.has(g.group));
-}
-
 export function parseCellOverrides(json: string | null | undefined): CellOverride[] {
   const out: CellOverride[] = [];
   for (const item of parseArray(json)) {
@@ -259,14 +213,6 @@ const colorInputSchema = z.object({
   price: usdPrice("Renk fiyatı").nullable().optional(),
   /** Dolar; renge gore fiyat kipinde. Bos ise baz maliyet */
   cost: z.number("Renk maliyeti sayı olmalı").min(0, "Maliyet negatif olamaz").max(100000).nullable().optional(),
-});
-
-const sizeGroupInputSchema = z.object({
-  group: z.string().trim().min(1),
-  /** Dolar; bos ise baz fiyat */
-  price: usdPrice("Grup fiyatı").nullable().optional(),
-  /** Dolar; bos ise baz maliyet */
-  cost: z.number("Grup maliyeti sayı olmalı").min(0, "Maliyet negatif olamaz").max(100000).nullable().optional(),
 });
 
 const cellInputSchema = z.object({
@@ -336,10 +282,8 @@ export const profileInputSchema = z
     cells: z.array(cellInputSchema).max(MAX_PRODUCTS).default([]),
     /** Fiyat kipi; verilmezse (undefined) mevcut deger korunur, null = eski davranis */
     priceVaryOn: z.enum(PRICE_VARY_ON, "Geçersiz fiyat kipi").nullable().optional(),
-    /** Beden grubu fiyatlari; verilmezse (undefined) mevcut deger korunur */
-    sizeGroups: z.array(sizeGroupInputSchema).max(MAX_SIZES).optional(),
     /**
-     * GENEL varyasyonlar (dolar). Verilirse eski sizes/colors/cells/priceVaryOn/sizeGroups alanlari YOK SAYILIR.
+     * GENEL varyasyonlar (dolar). Verilirse eski sizes/colors/cells/priceVaryOn alanlari YOK SAYILIR.
      * Verilmezse eski alanlar genel modele cevrilir (variations/legacy.ts).
      */
     variations: variationsInputSchema.optional(),

@@ -1,5 +1,5 @@
 // Ilan formunun varyasyon durumu (saf; React yok). Profil formundaki genel duzenleyicinin (VarForm) uzerine kurulur:
-//   VarForm  : varyasyonlar (1-3), degerler/gruplar, fiyat kipi, kombinasyon fiyat/aci-kapali (dolar metinleri)
+//   VarForm  : varyasyonlar (1-3), degerler, fiyat kipi, kombinasyon fiyat/aci-kapali (dolar metinleri)
 //   extras   : deger basina adet/SKU (profil formunda yok; ilanda satir basina saklanir) — deger satiri anahtarina (VRow.key) bagli
 //   touched  : kullanici varyasyon/fiyat/kombinasyonu degistirdi mi; degismediyse kayit ilk yuklenen satirlari AYNEN geri yazar
 // Depolama degismez: ListingVariation satirlari + priceMatrix + priceVaryOn (bkz. src/lib/variations/listing.ts).

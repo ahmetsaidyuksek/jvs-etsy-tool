@@ -18,7 +18,6 @@ export function compareLegacyAndModel({ legacy, priceCents, baseCostCents }: Par
       cellOverrides: legacy.cellOverrides,
       colors: legacy.colors,
       priceVaryOn: legacy.priceVaryOn as never,
-      sizeGroupPrices: legacy.sizeGroupPrices,
     },
     legacy.colors,
   );

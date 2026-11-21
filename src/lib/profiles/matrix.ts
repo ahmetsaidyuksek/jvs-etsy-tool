@@ -3,10 +3,8 @@ import { inferPriceVaryOnFromGrid, type PriceMatrixEntry, type PriceVaryOn } fro
 import { calcProfit, type EtsyFeeConfig, type ProfitResult } from "./fees";
 import {
   MAX_PRODUCTS,
-  sizeGroupOf,
   type CellOverride,
   type ColorOption,
-  type SizeGroupPrice,
   type SizeOption,
 } from "./types";
 
@@ -34,7 +32,6 @@ type MatrixProfile = {
   colors?: ColorPrices[];
   /** Fiyat kipi; yok/null = eski davranis (hucre > beden > baz) */
   priceVaryOn?: PriceVaryOn | null;
-  sizeGroupPrices?: SizeGroupPrice[];
 };
 
 export type CellValues = {
@@ -51,11 +48,11 @@ export type CellValues = {
 
 /**
  * Hucrenin etkin degerleri. Kip (profile.priceVaryOn) onceligi belirler:
- *  - null/yok (eski): hucre > beden > baz (renk ve grup fiyatlari yok sayilir; eski verilerde hicbir sey degismez)
+ *  - null/yok (eski): hucre > beden > baz (renk fiyatlari yok sayilir; eski verilerde hicbir sey degismez)
  *  - none  : baz
- *  - size  : beden > beden grubu > baz (her renkte ayni)
+ *  - size  : beden > baz (her renkte ayni)
  *  - color : renk > baz (her bedende ayni)
- *  - both  : hucre > beden > beden grubu > renk > baz
+ *  - both  : hucre > beden > renk > baz
  * Maliyet de ayni sirayi izler. `colors` verilirse (ornegin murekkep tonuna gore suzulmus liste) renk fiyatlari oradan okunur.
  */
 export function effectiveCell(
@@ -67,8 +64,6 @@ export function effectiveCell(
   const mode = profile.priceVaryOn ?? null;
   const ov = profile.cellOverrides.find((c) => c.size === size && c.color === color);
   const sz = profile.sizes.find((s) => s.value === size);
-  const group = sizeGroupOf(size);
-  const gp = group ? profile.sizeGroupPrices?.find((g) => g.group === group) : undefined;
   const col = (colors ?? profile.colors)?.find((c) => c.value === color);
   const enabled = ov?.enabled !== false;
 
@@ -82,16 +77,16 @@ export function effectiveCell(
       costCents = profile.baseCostCents;
       break;
     case "size":
-      priceCents = sz?.priceCents ?? gp?.priceCents ?? profile.price;
-      costCents = sz?.costCents ?? gp?.costCents ?? profile.baseCostCents;
+      priceCents = sz?.priceCents ?? profile.price;
+      costCents = sz?.costCents ?? profile.baseCostCents;
       break;
     case "color":
       priceCents = col?.priceCents ?? profile.price;
       costCents = col?.costCents ?? profile.baseCostCents;
       break;
     case "both":
-      priceCents = ov?.priceCents ?? sz?.priceCents ?? gp?.priceCents ?? col?.priceCents ?? profile.price;
-      costCents = ov?.costCents ?? sz?.costCents ?? gp?.costCents ?? col?.costCents ?? profile.baseCostCents;
+      priceCents = ov?.priceCents ?? sz?.priceCents ?? col?.priceCents ?? profile.price;
+      costCents = ov?.costCents ?? sz?.costCents ?? col?.costCents ?? profile.baseCostCents;
       priceOverridden = ov?.priceCents != null;
       costOverridden = ov?.costCents != null;
       break;

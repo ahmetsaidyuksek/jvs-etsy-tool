@@ -49,7 +49,7 @@ export type ProfilePricing = {
 };
 
 export type PricingProfile = Pick<ProfileDTO, "price" | "sizeName" | "sizes" | "colorName" | "colors" | "cellOverrides" | "baseCostCents"> &
-  Partial<Pick<ProfileDTO, "priceVaryOn" | "sizeGroupPrices">> & {
+  Partial<Pick<ProfileDTO, "priceVaryOn">> & {
     /** Genel model (gercek kaynak); verilirse eski beden/renk alanlari yok sayilir. */
     variationModel?: VariationModel;
   };
@@ -64,7 +64,6 @@ export function profileModel(profile: PricingProfile): VariationModel {
     colors: profile.colors,
     cellOverrides: profile.cellOverrides,
     priceVaryOn: profile.priceVaryOn ?? null,
-    sizeGroupPrices: profile.sizeGroupPrices ?? [],
   });
 }
 

@@ -73,7 +73,6 @@ async function main() {
     colors: legacy.colors.map((c) => ({ value: c.value, shade: c.shade, price: d(c.priceCents), cost: d(c.costCents) })),
     cells: legacy.cellOverrides.map((c) => ({ size: c.size, color: c.color, price: d(c.priceCents), cost: d(c.costCents), ...(c.enabled === false ? { enabled: false } : {}) })),
     priceVaryOn: "both",
-    sizeGroups: legacy.sizeGroupPrices.map((g) => ({ group: g.group, price: d(g.priceCents), cost: d(g.costCents) })),
   });
   ok(`uretim bicimli profil olusturuldu: ${prod.name}`);
   await roundTrip(prod.id, "uretim bicimi (both)");
@@ -91,7 +90,6 @@ async function main() {
           name: "Size",
           isColor: false,
           values: ["Short Sleeve / S", "Short Sleeve / M", "Long Sleeve / S", "Long Sleeve / M"].map((value, i) => ({ value, price: i === 3 ? 30 : null })),
-          groups: [{ group: "Short Sleeve", price: 24, cost: 10 }],
         },
         { name: "Color", isColor: true, values: [{ value: "White", shade: "light" }, { value: "Black", shade: "dark" }, { value: "Navy", shade: "dark" }] },
         { name: "Style", isColor: false, values: [{ value: "Front" }, { value: "Back" }] },

@@ -19,7 +19,7 @@ import {
 import { dropVariation, filterByInkTone } from "./ink";
 import { legacyToModel, modelToLegacy, modelToLegacyColumns, rowToModel, type LegacyVariations } from "./legacy";
 import { checkProductLimit, modelProductCap, productCap, validateModel } from "./limits";
-import { groupOf, listGroups, parseVariationModel, serializeVariationModel, valuesByGroup } from "./model";
+import { parseVariationModel, serializeVariationModel } from "./model";
 import { variationsInputSchema } from "./schema";
 import type { Variation, VariationModel } from "./types";
 import { compareLegacyAndModel } from "./verify";
@@ -28,7 +28,6 @@ const v = (name: string, values: string[], isColor = false): Variation => ({
   name,
   isColor,
   values: values.map((value) => (isColor ? { value, shade: "light" as const } : { value })),
-  groupPrices: [],
 });
 const base = { priceCents: 2000, costCents: 1000 };
 
@@ -44,21 +43,19 @@ test("kombinasyonlar: kartezyen carpim, varyasyon sirasi; varyasyonsuz = tek bos
   assert.equal(productCount([]), 1);
 });
 
-test("gruplar: ' / ' oncesi; Etsy'ye metnin tamami gider", () => {
-  assert.equal(groupOf("Short Sleeve / S"), "Short Sleeve");
-  assert.equal(groupOf("S"), null);
-  assert.equal(groupOf(" / S"), null);
-  const vals = [{ value: "A / 1" }, { value: "A / 2" }, { value: "B / 1" }, { value: "X" }];
-  assert.deepEqual(listGroups(vals), ["A", "B"]);
-  assert.deepEqual([...valuesByGroup(vals).keys()], ["A", "B", ""]);
+test("değer metnindeki ' / ' düz metindir: grup sayılmaz, kayıtta aynen kalır", () => {
+  const m: VariationModel = { variations: [v("Size", ["Short Sleeve / S", "Short Sleeve / M", "XL"])], priceMode: "variation:0", combos: [] };
+  const json = serializeVariationModel(m);
+  assert.equal(json.includes("group"), false);
+  assert.deepEqual(parseVariationModel(json), m);
 });
 
 function threeVar(mode: VariationModel["priceMode"]): VariationModel {
   return {
     variations: [
-      { name: "Size", isColor: false, groupPrices: [{ group: "Tall", priceCents: 2600, costCents: 1300 }], values: [{ value: "Tall / S" }, { value: "Tall / M", priceCents: 2700 }, { value: "Reg" }] },
-      { name: "Color", isColor: true, groupPrices: [], values: [{ value: "Black", shade: "dark", priceCents: 2300 }, { value: "White", shade: "light" }] },
-      { name: "Style", isColor: false, groupPrices: [], values: [{ value: "Plain", priceCents: 2900 }, { value: "Fancy" }] },
+      { name: "Size", isColor: false, values: [{ value: "Tall / S", priceCents: 2600, costCents: 1300 }, { value: "Tall / M", priceCents: 2700, costCents: 1300 }, { value: "Reg" }] },
+      { name: "Color", isColor: true, values: [{ value: "Black", shade: "dark", priceCents: 2300 }, { value: "White", shade: "light" }] },
+      { name: "Style", isColor: false, values: [{ value: "Plain", priceCents: 2900 }, { value: "Fancy" }] },
     ],
     priceMode: mode,
     combos: [
@@ -72,7 +69,7 @@ test("fiyat cozumu: none / variation:i / all / null — oncelik zinciri", () => 
   const price = (mode: VariationModel["priceMode"], keys: string[]) => resolveCell(threeVar(mode), base, keys).priceCents;
   // none: her zaman baz
   assert.equal(price("none", ["Tall / M", "Black", "Plain"]), 2000);
-  // variation:0: deger > grup > baz; kombinasyon ayari ve diger varyasyonlar yok sayilir
+  // variation:0: deger > baz; kombinasyon ayari ve diger varyasyonlar yok sayilir
   assert.equal(price("variation:0", ["Tall / M", "Black", "Plain"]), 2700);
   assert.equal(price("variation:0", ["Tall / S", "White", "Fancy"]), 2600);
   assert.equal(price("variation:0", ["Reg", "White", "Fancy"]), 2000);
@@ -80,22 +77,23 @@ test("fiyat cozumu: none / variation:i / all / null — oncelik zinciri", () => 
   assert.equal(price("variation:1", ["Reg", "Black", "Fancy"]), 2300);
   assert.equal(price("variation:1", ["Reg", "White", "Fancy"]), 2000);
   assert.equal(price("variation:2", ["Tall / S", "Black", "Plain"]), 2900);
-  // all: kombinasyon > v0 deger > v0 grup > v1 deger > v2 deger > baz
+  // all: kombinasyon > v0 deger > v1 deger > v2 deger > baz
   assert.equal(price("all", ["Reg", "White", "Fancy"]), 3100);
   assert.equal(price("all", ["Tall / M", "Black", "Plain"]), 2700);
   assert.equal(price("all", ["Tall / S", "Black", "Plain"]), 2600);
   assert.equal(price("all", ["Reg", "Black", "Fancy"]), 2300);
   assert.equal(price("all", ["Reg", "White", "Plain"]), 2900);
   assert.equal(price("all", ["Reg", "White", "Fancy"]), 3100);
-  // null (eski): kombinasyon > renk olmayan ilk varyasyonun deger fiyati > baz; grup/renk yok sayilir
+  // null (eski): kombinasyon > renk olmayan ilk varyasyonun deger fiyati > baz; renk yok sayilir
   assert.equal(price(null, ["Tall / M", "Black", "Plain"]), 2700);
-  assert.equal(price(null, ["Tall / S", "Black", "Plain"]), 2000);
+  assert.equal(price(null, ["Tall / S", "Black", "Plain"]), 2600);
+  assert.equal(price(null, ["Reg", "Black", "Plain"]), 2000);
   assert.equal(price(null, ["Reg", "White", "Fancy"]), 3100);
 });
 
 test("maliyet ayni zinciri bagimsiz izler; fiyat-ozel isaretleri yalniz null/all kiplerinde", () => {
   const m = threeVar("all");
-  assert.equal(resolveCell(m, base, ["Tall / S", "Black", "Plain"]).costCents, 1300); // grup maliyeti
+  assert.equal(resolveCell(m, base, ["Tall / S", "Black", "Plain"]).costCents, 1300); // degerin maliyeti
   assert.equal(resolveCell(m, base, ["Reg", "Black", "Plain"]).costCents, 1000); // baz
   assert.equal(resolveCell(m, base, ["Reg", "White", "Fancy"]).priceOverridden, true);
   assert.equal(resolveCell(threeVar("variation:0"), base, ["Reg", "White", "Fancy"]).priceOverridden, false);
@@ -179,7 +177,7 @@ test("murekkep tonu: renk varyasyonu uzerinden suzme; uyan renk yoksa varyasyon 
   const m: VariationModel = {
     variations: [
       v("Size", ["S", "M"]),
-      { name: "Color", isColor: true, groupPrices: [], values: [{ value: "Black", shade: "dark" }, { value: "White", shade: "light" }, { value: "Navy", shade: "dark" }] },
+      { name: "Color", isColor: true, values: [{ value: "Black", shade: "dark" }, { value: "White", shade: "light" }, { value: "Navy", shade: "dark" }] },
     ],
     priceMode: "variation:1",
     combos: [{ keys: ["S", "White"], priceCents: null, costCents: null, enabled: false }],
@@ -248,7 +246,7 @@ test("REGRESYON: uretim bicimli profil — eski ve genel cozum tum 400 hucrede A
   assert.equal(enabledCount(model), 400 - 174);
   for (const s of legacy.sizes)
     for (const c of legacy.colors) {
-      const a = effectiveCell({ price: 2499, baseCostCents: 900, sizes: legacy.sizes, cellOverrides: legacy.cellOverrides, colors: legacy.colors, priceVaryOn: "both", sizeGroupPrices: legacy.sizeGroupPrices }, s.value, c.value);
+      const a = effectiveCell({ price: 2499, baseCostCents: 900, sizes: legacy.sizes, cellOverrides: legacy.cellOverrides, colors: legacy.colors, priceVaryOn: "both" }, s.value, c.value);
       const b = resolveCell(model, { priceCents: 2499, costCents: 900 }, [s.value, c.value]);
       assert.equal(a.priceCents, b.priceCents);
       assert.equal(a.costCents, b.costCents);
@@ -259,7 +257,7 @@ test("REGRESYON: uretim bicimli profil — eski ve genel cozum tum 400 hucrede A
   assert.deepEqual(JSON.parse(cols.cellOverrides), JSON.parse(JSON.stringify(legacy.cellOverrides)));
   assert.deepEqual(JSON.parse(cols.sizeOptions), legacy.sizes);
   assert.deepEqual(JSON.parse(cols.colorOptions), JSON.parse(JSON.stringify(legacy.colors)));
-  assert.deepEqual(JSON.parse(cols.sizeGroupPrices), legacy.sizeGroupPrices);
+  assert.equal(cols.sizeGroupPrices, "[]");
   assert.equal(cols.priceVaryOn, "both");
 });
 
@@ -299,7 +297,7 @@ test("eski satir (variationsJson bos) eski sutunlardan ayni modeli turetir; tek 
     colorOptions: JSON.stringify(legacy.colors),
     cellOverrides: JSON.stringify(legacy.cellOverrides),
     priceVaryOn: "both",
-    sizeGroupPrices: JSON.stringify(legacy.sizeGroupPrices),
+    sizeGroupPrices: "[]",
   };
   assert.deepEqual(rowToModel(cols), legacyToModel(legacy));
   const sizesOnly: LegacyVariations = { ...legacy, colors: [], cellOverrides: [], priceVaryOn: "size" };

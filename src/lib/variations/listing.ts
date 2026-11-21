@@ -55,7 +55,7 @@ export function listingToModel(input: ListingModelInput): VariationModel {
       if (r.propertyName.trim() !== name || !v || values.some((x) => x.value === v)) continue;
       values.push({ value: v, ...(r.price != null && r.price > 0 ? { priceCents: r.price } : {}) });
     }
-    return { name, isColor: false, values, groupPrices: [] };
+    return { name, isColor: false, values };
   });
   const n = variations.length;
   const byKey = new Map<string, ComboOverride>();

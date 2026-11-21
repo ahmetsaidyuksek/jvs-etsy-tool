@@ -20,9 +20,6 @@ const variationInput = z.object({
   name: z.string().trim().min(1, "Varyasyon adı boş olamaz"),
   isColor: z.boolean().default(false),
   values: z.array(valueInput),
-  groups: z
-    .array(z.object({ group: z.string().trim().min(1), price: usdPrice("Grup fiyatı").nullable().optional(), cost: cost("Grup maliyeti") }))
-    .default([]),
 });
 
 const comboInput = z.object({
@@ -72,7 +69,6 @@ export function inputToModel(v: {
         ...(y.price != null && toCents(y.price) > 0 ? { priceCents: toCents(y.price) } : {}),
         ...(y.cost != null ? { costCents: toCents(y.cost) } : {}),
       })),
-      groupPrices: (x.groups ?? []).map((g) => ({ group: g.group.trim(), priceCents: c(g.price), costCents: c(g.cost) })),
     };
   });
   const priceMode: PriceMode | null = parsePriceMode(v.priceMode ?? null);

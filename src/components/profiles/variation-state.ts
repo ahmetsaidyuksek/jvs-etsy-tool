@@ -9,11 +9,10 @@ import type { TemplateListingData } from "@/lib/templates/listing-template";
 import type { PriceMatrixEntry } from "@/lib/listing-types";
 import { enabledCount, listCells, makeResolver, productCount } from "@/lib/variations/combos";
 import { modelLimitError, modelProductCap } from "@/lib/variations/limits";
-import { groupOf, listGroups, priceModeIndex, shadeOf } from "@/lib/variations/model";
+import { priceModeIndex, shadeOf } from "@/lib/variations/model";
 import type { VariationsInput } from "@/lib/variations/schema";
 import { MAX_VARIATIONS, type BasePrice, type PriceMode, type Shade, type VariationModel } from "@/lib/variations/types";
 import { centsOf, dollars, num } from "./money";
-import { addToGroup, composeValue, groupValues, relabelValue, removeGroup, renameGroup } from "./variation-groups";
 
 export const MAX_VALUES = VARIATION_OPTIONS_MAX;
 
@@ -25,8 +24,6 @@ export type VState = {
   name: string;
   isColor: boolean;
   rows: VRow[];
-  /** Anahtar: grup adi */
-  groups: Record<string, MoneyPair>;
 };
 export type ComboState = MoneyPair & { /** true = kombinasyon sunulmaz */ off?: boolean };
 export type VarForm = {
@@ -52,7 +49,7 @@ export const comboId = (rowKeys: readonly string[]): string => [...rowKeys].sort
 export const SLOT_KEYS = ["p0", "p1", "p2"] as const;
 
 export function emptyVariation(name: string, isColor = false, key: string = newVKey()): VState {
-  return { key, name, isColor, rows: [], groups: {} };
+  return { key, name, isColor, rows: [] };
 }
 
 /** Yeni profil: bos Size + Color (renk) varyasyonu, "her kombinasyon" kipi (eski varsayilanla ayni). */
@@ -73,7 +70,6 @@ export function formFromModel(model: VariationModel, mode: PriceMode): VarForm {
       price: dollars(x.priceCents ?? null),
       cost: dollars(x.costCents ?? null),
     })),
-    groups: Object.fromEntries(v.groupPrices.map((g) => [g.group, { price: dollars(g.priceCents), cost: dollars(g.costCents) }])),
   }));
   const combos: Record<string, ComboState> = {};
   for (const c of model.combos) {
@@ -128,9 +124,6 @@ export function formToInput(form: VarForm): VariationsInput {
         price: num(r.price),
         cost: num(r.cost),
       })),
-      groups: listGroups(v.rows.map((r) => ({ value: r.value.trim() })))
-        .filter((g) => filled(v.groups[g]?.price) || filled(v.groups[g]?.cost))
-        .map((g) => ({ group: g, price: num(v.groups[g].price), cost: num(v.groups[g].cost) })),
     })),
     priceMode: form.vars.length === 0 ? "none" : form.mode,
     combos,
@@ -157,13 +150,6 @@ export function formToModel(form: VarForm): VariationModel {
           ...(c != null && c >= 0 ? { costCents: c } : {}),
         };
       }),
-      groupPrices: listGroups(rows.map((r) => ({ value: r.value.trim() })))
-        .map((g) => ({
-          group: g,
-          priceCents: posOrNull(centsOf(v.groups[g]?.price ?? "")),
-          costCents: centsOf(v.groups[g]?.cost ?? ""),
-        }))
-        .filter((g) => g.priceCents != null || g.costCents != null),
     };
   });
   const combos: VariationModel["combos"] = [];
@@ -217,7 +203,7 @@ export function modeItems(vars: readonly VState[]): { value: string; label: stri
 
 // --- Varyasyon islemleri ---------------------------------------------------------------------
 
-/** Silinmis degerlere/gruplara ait kombinasyon ve grup ayarlarini temizler (anahtarlar benzersiz: silinen geri gelmez). */
+/** Silinmis degerlere ait kombinasyon ayarlarini temizler (anahtarlar benzersiz: silinen geri gelmez). */
 export function pruneForm(form: VarForm): VarForm {
   const idx = rowIndex(form.vars);
   const combos: Record<string, ComboState> = {};
@@ -232,12 +218,7 @@ export function pruneForm(form: VarForm): VarForm {
     });
     if (ok) combos[id] = c;
   }
-  const vars = form.vars.map((v) => {
-    const present = new Set(listGroups(v.rows.map((r) => ({ value: r.value.trim() }))));
-    const groups = Object.fromEntries(Object.entries(v.groups).filter(([g]) => present.has(g)));
-    return Object.keys(groups).length === Object.keys(v.groups).length ? v : { ...v, groups };
-  });
-  return { ...form, vars, combos };
+  return { ...form, combos };
 }
 
 const NAME_SUGGESTIONS = ["Size", "Color", "Style", "Material", "Option"];
@@ -280,51 +261,49 @@ export function variationHasData(v: VState): boolean {
   return v.rows.length > 0;
 }
 
-// --- Deger/grup islemleri --------------------------------------------------------------------
+// --- Deger islemleri -------------------------------------------------------------------------
 
 export type OpResult = { v: VState; error: string | null; skipped?: string[]; added?: number };
 
-/** Grubun (null = grupsuz) sonuna deger(ler) ekler; her biri dogrulanir ve toplam sinir denetlenir. */
-export function addValuesTo(v: VState, group: string | null, labels: readonly string[], shade: Shade = "light"): OpResult {
+/** Listenin sonuna deger(ler) ekler; her biri dogrulanir, ayni ad (buyuk/kucuk harf farksiz) atlanir, toplam sinir denetlenir. */
+export function addValuesTo(v: VState, labels: readonly string[], shade: Shade = "light"): OpResult {
   const clean = labels.map((l) => l.trim()).filter(Boolean);
   for (const l of clean) {
-    const bad = validateVariationValue(composeValue(group, l), `"${v.name || "Varyasyon"}" değeri`);
+    const bad = validateVariationValue(l, `"${v.name || "Varyasyon"}" değeri`);
     if (bad) return { v, error: bad };
   }
-  if (v.rows.length + clean.length > MAX_VALUES) return { v, error: `Bir varyasyonda en fazla ${MAX_VALUES} değer olabilir.` };
-  const res = addToGroup(v.rows, group, clean, (value) => ({ key: newVKey(), value, shade, price: "", cost: "" }));
+  const taken = new Set(v.rows.map((r) => r.value.trim().toLowerCase()));
+  const skipped: string[] = [];
+  const fresh: string[] = [];
+  for (const l of clean) {
+    if (taken.has(l.toLowerCase())) {
+      skipped.push(l);
+      continue;
+    }
+    taken.add(l.toLowerCase());
+    fresh.push(l);
+  }
+  if (v.rows.length + fresh.length > MAX_VALUES) return { v, error: `Bir varyasyonda en fazla ${MAX_VALUES} değer olabilir.` };
   return {
-    v: { ...v, rows: res.rows },
-    error: res.skipped.length ? `Zaten var, atlandı: ${res.skipped.join(", ")}` : null,
-    skipped: res.skipped,
-    added: res.added,
+    v: { ...v, rows: [...v.rows, ...fresh.map((value) => ({ key: newVKey(), value, shade, price: "", cost: "" }))] },
+    error: skipped.length ? `Zaten var, atlandı: ${skipped.join(", ")}` : null,
+    skipped,
+    added: fresh.length,
   };
 }
 
-/** Grup adini degistirir; o grubun fiyatlari da yeni ada tasinir. */
-export function renameGroupIn(v: VState, from: string, to: string): OpResult {
-  const name = to.trim();
-  if (!name || name === from) return { v, error: null };
-  if (name.includes("/")) return { v, error: "Grup adında / kullanılamaz." };
-  const taken = groupValues(v.rows).some((g) => g.group !== null && g.group !== from && g.group.toLowerCase() === name.toLowerCase());
-  if (taken) return { v, error: `"${name}" adında başka bir grup var.` };
-  const rows = renameGroup(v.rows, from, name);
-  const bad = rows.map((r) => validateVariationValue(r.value, `"${v.name || "Varyasyon"}" değeri`)).find((e) => e);
-  if (bad) return { v, error: bad };
-  const groups = { ...v.groups };
-  if (groups[from]) {
-    groups[name] = groups[from];
-    delete groups[from];
-  }
-  return { v: { ...v, rows, groups }, error: null };
+/** Degerin metnini degistirir (anahtar korunur; kombinasyon ayarlari anahtara bagli oldugundan kaybolmaz). */
+export function renameRow(v: VState, key: string, value: string): VState {
+  return { ...v, rows: v.rows.map((r) => (r.key === key ? { ...r, value } : r)) };
 }
 
-export function relabelRow(v: VState, key: string, label: string): VState {
-  return { ...v, rows: relabelValue(v.rows, key, label) };
-}
-
-export function removeGroupFrom(v: VState, group: string | null): VState {
-  return { ...v, rows: removeGroup(v.rows, group).rows };
+/** Degeri listede from -> to konumuna tasir. */
+export function moveRow(v: VState, from: number, to: number): VState {
+  if (from === to || from < 0 || to < 0 || from >= v.rows.length || to >= v.rows.length) return v;
+  const rows = [...v.rows];
+  const [r] = rows.splice(from, 1);
+  rows.splice(to, 0, r);
+  return { ...v, rows };
 }
 
 export function removeRow(v: VState, key: string): VState {
@@ -339,24 +318,10 @@ export function setRowField(v: VState, key: string, field: "price" | "cost", val
   return { ...v, rows: v.rows.map((r) => (r.key === key ? { ...r, [field]: value } : r)) };
 }
 
-export function setGroupField(v: VState, group: string, field: "price" | "cost", value: string): VState {
-  const cur = v.groups[group] ?? { price: "", cost: "" };
-  const next = { ...cur, [field]: value };
-  const groups = { ...v.groups };
-  if (!filled(next.price) && !filled(next.cost)) delete groups[group];
-  else groups[group] = next;
-  return { ...v, groups };
-}
-
-/** Grup basligi toplu doldurma: grubun tum degerlerinin kendi fiyati bos birakilir (grup fiyati yazilir). */
-export function groupNames(v: VState): string[] {
-  return listGroups(v.rows.map((r) => ({ value: r.value.trim() })));
-}
-
 // --- Kombinasyon secimi (iki boyutlu tablo + sekmeler) ----------------------------------------
 
-/** Secici: satir = 1. varyasyon degeri, grup = 1. varyasyonun grubu, col = 2. varyasyon degeri, tab = 3. varyasyon degeri (null/yok = hepsi). */
-export type ComboSel = { row?: string; group?: string; col?: string; tab?: string | null };
+/** Secici: satir = 1. varyasyon degeri, col = 2. varyasyon degeri, tab = 3. varyasyon degeri (null/yok = hepsi). */
+export type ComboSel = { row?: string; col?: string; tab?: string | null };
 
 /** Secicinin kapsadigi kombinasyon kimlikleri (yalnizca adi dolu degerler). */
 export function comboIds(vars: readonly VState[], sel: ComboSel = {}): string[] {
@@ -365,7 +330,6 @@ export function comboIds(vars: readonly VState[], sel: ComboSel = {}): string[] 
   const out: string[] = [];
   for (const r of v0) {
     if (sel.row !== undefined && r.key !== sel.row) continue;
-    if (sel.group !== undefined && groupOf(r.value.trim()) !== sel.group) continue;
     if (!v1) {
       out.push(comboId([r.key]));
       continue;
@@ -470,10 +434,7 @@ export function hiddenOverrideCount(form: VarForm): number {
   let n = 0;
   form.vars.forEach((v, i) => {
     if (i === k) return;
-    const rows = named(v);
-    n += rows.filter((r) => filled(r.price) || filled(r.cost)).length;
-    const present = new Set(groupNames({ ...v, rows }));
-    n += Object.entries(v.groups).filter(([g, s]) => present.has(g) && (filled(s.price) || filled(s.cost))).length;
+    n += named(v).filter((r) => filled(r.price) || filled(r.cost)).length;
   });
   const idx = rowIndex(form.vars);
   n += Object.entries(form.combos).filter(([id, c]) => (filled(c.price) || filled(c.cost)) && comboKeysOf(form.vars, id, idx)).length;
@@ -482,29 +443,14 @@ export function hiddenOverrideCount(form: VarForm): number {
 
 export type ValueEffective = { priceCents: number; costCents: number | null; pricePh: string; costPh: string };
 
-/** Degerin "degisken varyasyon" kipindeki etkin fiyati: kendi > grup > baz. pricePh/costPh: bos kutunun kullanacagi deger. */
-export function valueEffective(v: VState, row: VRow, base: BasePrice): ValueEffective {
-  const g = groupOf(row.value.trim());
-  const gs = g ? v.groups[g] : undefined;
-  const ownP = posOrNull(centsOf(row.price));
-  const grpP = gs ? posOrNull(centsOf(gs.price)) : null;
-  const ownC = centsOf(row.cost);
-  const grpC = gs ? centsOf(gs.cost) : null;
-  const inheritP = grpP ?? base.priceCents;
-  const inheritC = grpC ?? base.costCents;
+/** Degerin "degisken varyasyon" kipindeki etkin fiyati: kendi > baz. pricePh/costPh: bos kutunun kullanacagi deger. */
+export function valueEffective(row: VRow, base: BasePrice): ValueEffective {
   return {
-    priceCents: ownP ?? inheritP,
-    costCents: ownC ?? inheritC,
-    pricePh: dollars(inheritP),
-    costPh: dollars(inheritC),
+    priceCents: posOrNull(centsOf(row.price)) ?? base.priceCents,
+    costCents: centsOf(row.cost) ?? base.costCents,
+    pricePh: dollars(base.priceCents),
+    costPh: dollars(base.costCents),
   };
-}
-
-export function groupEffective(v: VState, group: string, base: BasePrice): ValueEffective {
-  const gs = v.groups[group];
-  const p = gs ? posOrNull(centsOf(gs.price)) : null;
-  const c = gs ? centsOf(gs.cost) : null;
-  return { priceCents: p ?? base.priceCents, costCents: c ?? base.costCents, pricePh: dollars(base.priceCents), costPh: dollars(base.costCents) };
 }
 
 // --- Sablon onizlemesi / sablon eksenleri ----------------------------------------------------

@@ -1,18 +1,18 @@
 // Eski iki eksenli modelle (beden + renk) genel model arasindaki cevirici ("adapter"). Saf.
-//   legacyToModel : eski sutunlar (sizeOptions, colorOptions, cellOverrides, priceVaryOn, sizeGroupPrices) -> VariationModel
+//   legacyToModel : eski sutunlar (sizeOptions, colorOptions, cellOverrides, priceVaryOn) -> VariationModel
 //   modelToLegacy : VariationModel -> eski gorunum (form, fiyat tablolari, disa aktarim, mockup vb. hala bunu kullanir)
 //   rowToModel    : veritabani satiri -> model (variationsJson doluysa o; bossa eski sutunlardan turetilir = geri donus guvenligi)
 // Eski sutunlar silinmez; her kayitta model ile birlikte AYNALANIR (modelToLegacyColumns), boylece geri alma mumkundur.
+// Eski sizeGroupPrices SUTUNU yalnizca okunur (rowToLegacy: deger fiyatina indirilir, bkz. legacy-groups.ts); yazilirken "[]" olur.
 import {
   parseCellOverrides,
   parseColorOptions,
-  parseSizeGroupPrices,
   parseSizeOptions,
   type CellOverride,
   type ColorOption,
-  type SizeGroupPrice,
   type SizeOption,
 } from "@/lib/profiles/types";
+import { parseLegacyGroupPrices, pushDownGroupPrices } from "./legacy-groups";
 import { parseVariationModel, priceModeIndex, sanitizeModel } from "./model";
 import type { PriceMode, Variation, VariationModel } from "./types";
 
@@ -25,7 +25,6 @@ export type LegacyVariations = {
   cellOverrides: CellOverride[];
   /** none | size | color | both | variation:2 | null */
   priceVaryOn: string | null;
-  sizeGroupPrices: SizeGroupPrice[];
 };
 
 /** Veritabani satirinin ilgili sutunlari (string JSON). */
@@ -56,7 +55,6 @@ export function legacyToModel(l: LegacyVariations): VariationModel {
         ...(pos(s.priceCents) != null ? { priceCents: s.priceCents } : {}),
         ...(s.costCents != null ? { costCents: s.costCents } : {}),
       })),
-      groupPrices: l.sizeGroupPrices,
     });
   }
   if (l.colors.length > 0) {
@@ -70,7 +68,6 @@ export function legacyToModel(l: LegacyVariations): VariationModel {
         ...(pos(c.priceCents) != null ? { priceCents: c.priceCents } : {}),
         ...(c.costCents != null ? { costCents: c.costCents } : {}),
       })),
-      groupPrices: [],
     });
   }
   let priceMode: PriceMode | null = null;
@@ -146,7 +143,6 @@ export function modelToLegacy(model: VariationModel, names: { sizeName?: string;
     colors,
     cellOverrides: cells,
     priceVaryOn,
-    sizeGroupPrices: sv?.groupPrices ?? [],
   };
 }
 
@@ -180,19 +176,22 @@ export function modelToLegacyColumns(model: VariationModel, names: { sizeName?: 
       })),
     ),
     priceVaryOn: l.priceVaryOn,
-    sizeGroupPrices: JSON.stringify(l.sizeGroupPrices),
+    // Eski sutun artik kullanilmaz (grup fiyatlari deger fiyatina indirildi); eski okuyucular icin bos dizi
+    sizeGroupPrices: "[]",
   };
 }
 
 export function rowToLegacy(row: VariationRow): LegacyVariations {
+  // Eski beden grubu fiyatlari yalniz "size"/"both" kiplerinde gecerliydi: onlari bedenlerin kendi fiyatina indir
+  const usesGroups = row.priceVaryOn === "size" || row.priceVaryOn === "both";
+  const sizes = parseSizeOptions(row.sizeOptions);
   return {
     sizeName: row.sizeName,
-    sizes: parseSizeOptions(row.sizeOptions),
+    sizes: usesGroups ? pushDownGroupPrices(sizes, parseLegacyGroupPrices(row.sizeGroupPrices)) : sizes,
     colorName: row.colorName,
     colors: parseColorOptions(row.colorOptions),
     cellOverrides: parseCellOverrides(row.cellOverrides),
     priceVaryOn: row.priceVaryOn,
-    sizeGroupPrices: parseSizeGroupPrices(row.sizeGroupPrices),
   };
 }
 

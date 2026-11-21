@@ -96,7 +96,7 @@ export function MoveSkuDialog({
           <DialogHeader>
             <DialogTitle>{skuCode} başka bölüme taşınsın mı?</DialogTitle>
             <DialogDescription>
-              Hedef bölümde ilk boş SKU numarası ayrılır; eski bölümdeki numara boşalır ve sonraki yeni SKU'ya verilir. Drive klasörü ve dosyalar yeni koda göre adlandırılır.
+              Hedef bölümde ilk boş SKU numarası ayrılır; eski bölümdeki numara boşalır ve sonraki yeni SKU&apos;ya verilir. Drive klasörü ve dosyalar yeni koda göre adlandırılır.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 text-sm">

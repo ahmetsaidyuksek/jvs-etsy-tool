@@ -29,7 +29,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Tüm listeleri senkron et:** Etsy'den ilanları okur. Yeni içe aktarılanları ekler, içe aktarılanları günceller, uygulama ilanlarının yalnızca durumunu yeniler. Etsy'de artık bulunmayanları işaretler. **Etsy'ye hiçbir şey yazmaz.**
 - **İlan detayı (`/listings/[id]`):**
   - Başlık, açıklama, etiketler, malzemeler, kategori ve kategori özellikleri, kargo, iade, hazırlık süresi.
-  - **Genel varyasyonlar:** en fazla 3 varyasyon (ör. Size, Color, Style), açılır-kapanır paneller, "Grup / Değer" grupları. Fiyat kipi *Değişmez* / *<varyasyon>'a göre* / *Tüm kombinasyonlar*; 2B kombinasyon tablosu (3. varyasyon varsa sekmeler), her kipte kombinasyon aç/kapat. Ürün sınırı 3 varyasyonda 2500 (fiyat tüm kombinasyonlara bağlıysa 400), diğerlerinde 400. İsteğe bağlı değer başına adet/SKU. İçe aktarılan ilanlarda salt okunur.
+  - **Genel varyasyonlar:** en fazla 3 varyasyon (ör. Size, Color, Style), açılır-kapanır paneller. Fiyat kipi *Değişmez* / *<varyasyon>'a göre* / *Tüm kombinasyonlar*; 2B kombinasyon tablosu (3. varyasyon varsa sekmeler), her kipte kombinasyon aç/kapat. Ürün sınırı 3 varyasyonda 2500 (fiyat tüm kombinasyonlara bağlıysa 400), diğerlerinde 400. İsteğe bağlı değer başına adet/SKU. İçe aktarılan ilanlarda salt okunur.
   - Görseller ve video sırası, kişiselleştirme.
   - **Ads anahtarı:** ilanın Etsy Ads'te olup olmadığını yerelde takip eder ve Etsy Ads sayfasına bağlantı verir. Etsy'nin Ads API'si olmadığı için Etsy'deki ayarı sen değiştirirsin.
   - **Deneme: Etsy'ye ne gidecek?** Hiçbir şey göndermeden Etsy'ye gidecek isteğin tamamını gösterir.
@@ -54,15 +54,14 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
   - Kodlar: `{title}` `{sku}` `{design}` `{section}` `{designs}` `{colors}` `{sizes}` `{price}` `{min_price}`.
   - Açıklama sınırı 13.000 karakterdir.
 - **Varyasyonlar (en fazla 3):**
-  - Her varyasyonun adı, değerleri ve isteğe bağlı grupları vardır; en fazla biri **renk** olarak işaretlenir.
+  - Her varyasyonun adı ve sıralı değer listesi vardır; en fazla biri **renk** olarak işaretlenir.
   - Renk değerleri *açık* ya da *koyu* olarak işaretlenir.
   - Açık mürekkepli tasarımlar yalnızca koyu kıyafetlere, koyu mürekkepliler yalnızca açık kıyafetlere gider.
-  - Beden grupları, beden adındaki " / " işaretinden önceki metinden çıkar (ör. `Short Sleeve / M` → grup `Short Sleeve`). Etsy'ye yine ayrı ayrı gider.
 - **Fiyat neye göre değişsin** (Etsy'deki gibi): *Değişmez*, *<varyasyon adı>'na göre* (her varyasyon için), *Tüm kombinasyonlar*. Maliyet de aynı kipi izler.
 - **Birleşik fiyat tablosu:**
   - Satırlar 1., sütunlar 2. varyasyon; 3. varyasyon varsa her değeri için sekme (+ "Tümü"). Her hücreye fiyat girilebilir, ayrıca her kombinasyon açılıp kapatılabilir (Etsy'de olmayan kombinasyonlar kapatılır).
-  - Grup, satır ve sütun başlıkları altındaki tüm hücrelere toplu fiyat yazar.
-  - Öncelik sırası: kombinasyon > 1. varyasyon (değer > grup) > 2. > 3. > baz fiyat.
+  - Satır ve sütun başlıkları altındaki tüm hücrelere toplu fiyat yazar.
+  - Öncelik sırası: kombinasyon > 1. varyasyon değeri > 2. > 3. > baz fiyat.
   - Kip değişince kullanılmayan fiyatlar silinmez, saklanır.
 - **Maliyet ve kâr:** Etsy ücretleri düşülmüş net kâr ve marj. Ücret oranları Ayarlar'dan değiştirilir.
 - **Etsy ayarları:** kategori ve kategori özellikleri, kargo profili, iade politikası, hazırlık süresi, üretim ortakları, who/when made, malzemeler. Boş kalanlar için Ayarlar'daki varsayılanlar kullanılır.

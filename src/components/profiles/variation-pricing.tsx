@@ -1,9 +1,9 @@
 "use client";
 
 // Genel varyasyon fiyat/maliyet/kombinasyon paneli: kip seçici + baz değerler + (kipe göre) değer tablosu + kombinasyon tablosu.
-// Kombinasyon tablosu: satırlar = 1. varyasyon (gruplu), sütunlar = 2. varyasyon, 3. varyasyon varsa sekmeler (+ "Tümü").
+// Kombinasyon tablosu: satırlar = 1. varyasyon, sütunlar = 2. varyasyon, 3. varyasyon varsa sekmeler (+ "Tümü").
 // Saf sunum: durum yukarıda (VarForm), sunucu çağrısı yok.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
 import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -11,25 +11,22 @@ import { PRICE_MAX_USD, PRICE_MIN_USD } from "@/lib/etsy/limits";
 import type { EtsyFeeConfig } from "@/lib/profiles/fees";
 import { cellProfit } from "@/lib/profiles/matrix";
 import { makeResolver } from "@/lib/variations/combos";
-import { groupOf, priceModeIndex } from "@/lib/variations/model";
+import { priceModeIndex } from "@/lib/variations/model";
 import { cn } from "@/lib/utils";
 import { nextEnabled, type ToggleTarget, type TriState } from "@/components/pricing/unified-price-model";
 import { PriceField, ToggleBox } from "@/components/pricing/unified-price-parts";
 import { FieldError, MoneyInput, SimpleSelect } from "./form-parts";
 import { centsOf, dollars, usd } from "./money";
 import { ProfitBadge } from "./profit-badge";
-import { groupValues } from "./variation-groups";
 import {
   baseOf,
   comboIds,
   commonField,
   formToModel,
-  groupEffective,
   hiddenOverrideCount,
   modeItems,
   setCombosField,
   setCombosOff,
-  setGroupField,
   setRowField,
   triOf,
   updateVariation,
@@ -67,9 +64,9 @@ function modeHelp(form: VarForm): string {
     case "none":
       return "Tüm kombinasyonlar aynı fiyat ve maliyeti kullanır.";
     case "all":
-      return "Her kombinasyon kendi fiyatını alır. Grup, satır, sütun ve sekme başlıkları kapsamındaki tüm kombinasyonlara toplu fiyat yazar.";
+      return "Her kombinasyon kendi fiyatını alır. Satır, sütun ve sekme başlıkları kapsamındaki tüm kombinasyonlara toplu fiyat yazar.";
     default:
-      return `Fiyat yalnızca "${form.vars[k ?? 0]?.name.trim() || "seçili"}" varyasyonunun değerine (veya grubuna) göre değişir; diğer varyasyonlar fiyatı etkilemez.`;
+      return `Fiyat yalnızca "${form.vars[k ?? 0]?.name.trim() || "seçili"}" varyasyonunun değerine göre değişir; diğer varyasyonlar fiyatı etkilemez.`;
   }
 }
 
@@ -118,7 +115,7 @@ export function VariationPricing(props: VariationPricingProps) {
             {listing ? "İlan fiyatı" : none ? "Fiyat" : "Baz fiyat"} (USD, {PRICE_MIN_USD.toFixed(2)} – {PRICE_MAX_USD.toLocaleString("en-US")})
           </Label>
           <MoneyInput id="pvPrice" value={basePrice} onChange={props.onBasePrice} invalid={Boolean(errors.price)} />
-          {!none && <p className="text-xs text-muted-foreground">Fiyatı boş olan değer/grup/kombinasyon için.</p>}
+          {!none && <p className="text-xs text-muted-foreground">Fiyatı boş olan değer/kombinasyon için.</p>}
           <FieldError message={errors.price} />
         </div>
         {!listing && (
@@ -201,7 +198,6 @@ function VariationValuePriceTable({
 }) {
   const rows = named(variation);
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">Fiyat tablosu için bu varyasyona en az bir değer ekleyin.</p>;
-  const groups = groupValues(rows);
   const fieldCell = (value: string, ph: string, field: Field, label: string, onCommit: (v: string) => void) => (
     <PriceField field={field} label={label} value={value} placeholder={ph} onCommit={onCommit} className="w-24" />
   );
@@ -217,60 +213,29 @@ function VariationValuePriceTable({
           </tr>
         </thead>
         <tbody>
-          {groups.map((g) => (
-            <Fragment key={g.group ?? "__none__"}>
-              {g.group !== null && (
-                <tr>
-                  <th scope="row" className="border-b border-r bg-muted p-1.5 text-left font-semibold">
-                    {g.group}
-                  </th>
-                  <td className="border-b border-r bg-muted/60 p-0.5">
-                    {fieldCell(variation.groups[g.group]?.price ?? "", dollars(base.priceCents), "price", `${g.group} grup fiyat`, (v) =>
-                      onVariation((x) => setGroupField(x, g.group as string, "price", v)),
-                    )}
+          {rows.map((r) => {
+            const e = valueEffective(r, base);
+            return (
+              <tr key={r.key}>
+                <th scope="row" className="border-b border-r p-1.5 text-left font-medium" title={r.value.trim()}>
+                  {r.value.trim()}
+                </th>
+                <td className="border-b border-r p-0.5">
+                  {fieldCell(r.price, e.pricePh, "price", `${r.value.trim()} fiyat`, (v) => onVariation((x) => setRowField(x, r.key, "price", v)))}
+                </td>
+                {!hideCost && (
+                  <td className="border-b border-r p-0.5">
+                    {fieldCell(r.cost, e.costPh, "cost", `${r.value.trim()} maliyet`, (v) => onVariation((x) => setRowField(x, r.key, "cost", v)))}
                   </td>
-                  {!hideCost && (
-                    <td className="border-b border-r bg-muted/60 p-0.5">
-                      {fieldCell(variation.groups[g.group]?.cost ?? "", dollars(base.costCents), "cost", `${g.group} grup maliyet`, (v) =>
-                        onVariation((x) => setGroupField(x, g.group as string, "cost", v)),
-                      )}
-                    </td>
-                  )}
-                  {!hideCost && (
-                    <td className="border-b bg-muted/60 p-1.5">
-                      {(() => {
-                        const e = groupEffective(variation, g.group, base);
-                        return <ProfitBadge priceCents={e.priceCents} costCents={e.costCents} shippingCents={ship} feeConfig={feeConfig} />;
-                      })()}
-                    </td>
-                  )}
-                </tr>
-              )}
-              {g.rows.map((r) => {
-                const e = valueEffective(variation, r, base);
-                return (
-                  <tr key={r.key}>
-                    <th scope="row" className={cn("border-b border-r p-1.5 text-left font-medium", g.group !== null && "pl-4")} title={r.value.trim()}>
-                      {g.group !== null ? r.value.trim().slice(g.group.length).replace(/^\s*\/\s*/, "") : r.value.trim()}
-                    </th>
-                    <td className="border-b border-r p-0.5">
-                      {fieldCell(r.price, e.pricePh, "price", `${r.value.trim()} fiyat`, (v) => onVariation((x) => setRowField(x, r.key, "price", v)))}
-                    </td>
-                    {!hideCost && (
-                      <td className="border-b border-r p-0.5">
-                        {fieldCell(r.cost, e.costPh, "cost", `${r.value.trim()} maliyet`, (v) => onVariation((x) => setRowField(x, r.key, "cost", v)))}
-                      </td>
-                    )}
-                    {!hideCost && (
-                      <td className="border-b p-1.5">
-                        <ProfitBadge priceCents={e.priceCents} costCents={e.costCents} shippingCents={ship} feeConfig={feeConfig} />
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </Fragment>
-          ))}
+                )}
+                {!hideCost && (
+                  <td className="border-b p-1.5">
+                    <ProfitBadge priceCents={e.priceCents} costCents={e.costCents} shippingCents={ship} feeConfig={feeConfig} />
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
@@ -334,10 +299,6 @@ function selOf(t: ToggleTarget, tabV: string | null): ComboSel {
       return { row: t.a, tab: tabV };
     case "col":
       return { col: col(t.a), tab: tabV };
-    case "group":
-      return { group: t.a, tab: tabV };
-    case "groupCol":
-      return { group: t.a, col: col(t.b), tab: tabV };
     case "cell":
       return { row: t.a, col: col(t.b), tab: tabV };
     default:
@@ -373,7 +334,6 @@ function ComboTable({
   const field: Field = priceEditable && !hideCost ? view : "price";
 
   const columns = v1 ? v1.map((c) => ({ key: c.key, label: c.value.trim() })) : [{ key: SINGLE, label: vars[0].name.trim() || "Değer" }];
-  const groups = groupValues(v0);
 
   // Kararlı geri çağrılar: hücreler memolanır
   const latest = useRef({ form, onForm, tabSel });
@@ -452,8 +412,6 @@ function ComboTable({
     }
     return { t, tri: triOf(form.combos, ids), value: cf.value, ph, eff: usd(e.priceCents), title };
   };
-
-  const rowIndexOf = new Map(v0.map((r, i) => [r.key, i]));
 
   return (
     <div className="min-w-0 space-y-3" data-testid="combo-table">
@@ -558,78 +516,44 @@ function ComboTable({
             </tr>
           </thead>
           <tbody>
-            {groups.map((g) => (
-              <Fragment key={g.group ?? "__none__"}>
-                {g.group !== null && (
-                  <tr>
-                    <th scope="row" className={cn("sticky left-0 z-10 border-b border-r bg-muted p-1.5 text-left font-semibold", HEAD_W)}>
-                      <div className="flex items-center gap-1.5">
-                        <ToggleBox kind="group" a={g.group} state={triFor({ kind: "group", a: g.group })} label={`${g.group} grubu`} onToggle={onToggle} tabbable />
-                        <span className="min-w-0 flex-1 truncate" title={g.group}>
-                          {g.group}
-                        </span>
-                        {header({ kind: "group", a: g.group }, `${g.group} grup ${label}`)}
-                      </div>
-                    </th>
-                    {columns.map((c) => (
-                      <td key={c.key} className="border-b border-r bg-muted/60 p-0.5 text-center">
-                        {v1 && (
-                          <ToggleBox
-                            kind="groupCol"
-                            a={g.group as string}
-                            b={c.key}
-                            state={triFor({ kind: "groupCol", a: g.group as string, b: c.key })}
-                            label={`${g.group} × ${c.label}`}
-                            onToggle={onToggle}
-                            className="mx-auto"
-                          />
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                )}
-                {g.rows.map((r) => {
-                  const ri = rowIndexOf.get(r.key) ?? 0;
-                  const grp = groupOf(r.value.trim());
-                  const rt: ToggleTarget = { kind: "row", a: r.key };
-                  return (
-                    <tr key={r.key}>
-                      <th scope="row" className={cn("sticky left-0 z-10 border-b border-r bg-background p-1.5 text-left font-medium", HEAD_W, grp && "pl-4")}>
-                        <div className="flex items-center gap-1.5">
-                          <ToggleBox kind="row" a={r.key} state={triFor(rt)} label={`${r.value.trim()} satırı`} onToggle={onToggle} tabbable />
-                          <span className="min-w-0 flex-1 truncate" title={r.value.trim()}>
-                            {grp ? r.value.trim().slice(grp.length).replace(/^\s*\/\s*/, "") : r.value.trim()}
-                          </span>
-                          {v1 && header(rt, `${r.value.trim()} satır ${label}`)}
-                        </div>
-                      </th>
-                      {columns.map((c, ci) => {
-                        const cv = cellView(r, c);
-                        return (
-                          <ComboCell
-                            key={c.key}
-                            rowKey={r.key}
-                            colKey={c.key}
-                            r={ri}
-                            c={ci}
-                            field={field}
-                            value={cv.value}
-                            placeholder={cv.ph}
-                            tri={cv.tri}
-                            priceEditable={priceEditable}
-                            eff={cv.eff}
-                            title={cv.title}
-                            label={v1 ? `${r.value.trim()} / ${c.label}` : r.value.trim()}
-                            onEdit={onCellEdit}
-                            onToggle={onToggle}
-                          />
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </Fragment>
-            ))}
+            {v0.map((r, ri) => {
+              const rt: ToggleTarget = { kind: "row", a: r.key };
+              return (
+                <tr key={r.key}>
+                  <th scope="row" className={cn("sticky left-0 z-10 border-b border-r bg-background p-1.5 text-left font-medium", HEAD_W)}>
+                    <div className="flex items-center gap-1.5">
+                      <ToggleBox kind="row" a={r.key} state={triFor(rt)} label={`${r.value.trim()} satırı`} onToggle={onToggle} tabbable />
+                      <span className="min-w-0 flex-1 truncate" title={r.value.trim()}>
+                        {r.value.trim()}
+                      </span>
+                      {v1 && header(rt, `${r.value.trim()} satır ${label}`)}
+                    </div>
+                  </th>
+                  {columns.map((c, ci) => {
+                    const cv = cellView(r, c);
+                    return (
+                      <ComboCell
+                        key={c.key}
+                        rowKey={r.key}
+                        colKey={c.key}
+                        r={ri}
+                        c={ci}
+                        field={field}
+                        value={cv.value}
+                        placeholder={cv.ph}
+                        tri={cv.tri}
+                        priceEditable={priceEditable}
+                        eff={cv.eff}
+                        title={cv.title}
+                        label={v1 ? `${r.value.trim()} / ${c.label}` : r.value.trim()}
+                        onEdit={onCellEdit}
+                        onToggle={onToggle}
+                      />
+                    );
+                  })}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

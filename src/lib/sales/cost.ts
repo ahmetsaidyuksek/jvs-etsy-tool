@@ -1,6 +1,6 @@
 // Tahmini uretim maliyeti: eslesen profilin beden x renk maliyeti (mevcut effectiveCell cozumleme kurali). Saf.
 import { effectiveCell } from "@/lib/profiles/matrix";
-import type { CellOverride, ColorOption, SizeGroupPrice, SizeOption } from "@/lib/profiles/types";
+import type { CellOverride, ColorOption, SizeOption } from "@/lib/profiles/types";
 import type { PriceVaryOn } from "@/lib/listing-types";
 
 export type CostProfile = {
@@ -10,7 +10,6 @@ export type CostProfile = {
   colors: ColorOption[];
   cellOverrides: CellOverride[];
   priceVaryOn: PriceVaryOn | null;
-  sizeGroupPrices: SizeGroupPrice[];
   sizeName: string;
   colorName: string;
 };

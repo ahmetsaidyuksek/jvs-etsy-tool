@@ -73,11 +73,10 @@ Yükleme sonrası düzeltmeler SKU sayfasında yapılır (**Bölümler → böl�
      ```
      Kodlar Etsy'ye gönderim anında doldurulur; önizlemede sonucu görürsün.
 2. **Varyasyonlar (en fazla 3):** "Varyasyon ekle" ile Size, Color, Style gibi varyasyonlar ekle; her panelde değerleri yaz.
-   - Grup kullanmak için adı `Short Sleeve / S`, `Long Sleeve / S` gibi yaz. " / " öncesi grup adı olur.
-   - Etsy'ye her beden ayrı gider.
+   - Değerler düz bir listedir (virgülle hızlı ekle, yeniden adlandır, sırala, sil); Etsy'ye bu sırayla ve yazdığın gibi gider.
 3. **Renk varyasyonu:** renk olan varyasyonu "Bu bir renk varyasyonu" ile işaretle ve her rengi açık ya da koyu yap. Uyumsuz tasarım/renk eşleşmeleri ilanlara girmez.
 4. **Fiyat neye göre değişsin:** kipi seç (değişmez / bir varyasyona göre / tüm kombinasyonlar), sonra **fiyat tablosu**nu doldur (3. varyasyon varsa sekmelerle):
-   - Grup başlığına yazdığın fiyat o gruptaki tüm hücrelere uygulanır. Satır ve sütun başlıkları da toplu yazar.
+   - Satır ve sütun başlıklarına yazdığın fiyat kapsamındaki tüm hücrelere uygulanır.
    - Tek bir hücreyi ayrıca değiştirebilirsin.
    - Var olmayan kombinasyonları (ör. bir renkte olmayan beden) anahtarla **kapat**.
    - Maliyetleri de gir; net kâr ve marj hücrelerde görünür.

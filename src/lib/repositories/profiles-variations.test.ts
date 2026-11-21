@@ -4,11 +4,10 @@ import "../../test-support/server-only-stub";
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { applyMigrations, createScratchDb, listMigrations, type ScratchDb } from "../../test-support/scratch-db";
-import { productionLegacy } from "../../test-support/production-profile";
+import { PRODUCTION_GROUP_PRICES, oldEffectiveCell, productionLegacy } from "../../test-support/production-profile";
 import { listCells } from "@/lib/variations/combos";
 import { migrateProfileVariations } from "@/lib/variations/migrate";
 import { legacyToModel, rowToLegacy } from "@/lib/variations/legacy";
-import { effectiveCell } from "@/lib/profiles/matrix";
 import type { ProfileDTO, ProfileInput } from "@/lib/profiles/types";
 
 const MIGRATION = "20261129000000_generic_variations";
@@ -32,7 +31,6 @@ function legacyInput(p: ProfileDTO, over: Partial<ProfileInput> = {}): ProfileIn
     colors: p.colors.map((c) => ({ value: c.value, shade: c.shade, price: dollars(c.priceCents), cost: dollars(c.costCents) })),
     cells: p.cellOverrides.map((c) => ({ size: c.size, color: c.color, price: dollars(c.priceCents), cost: dollars(c.costCents), ...(c.enabled === false ? { enabled: false } : {}) })),
     priceVaryOn: p.priceVaryOn,
-    sizeGroups: p.sizeGroupPrices.map((g) => ({ group: g.group, price: dollars(g.priceCents), cost: dollars(g.costCents) })),
     baseCost: dollars(p.baseCostCents),
     ...over,
   } as ProfileInput;
@@ -45,7 +43,7 @@ before(async () => {
   await scratch.client.execute({
     sql: `INSERT INTO "ListingProfile" (id, name, description, price, quantity, sizeName, sizeOptions, colorName, colorOptions, cellOverrides, priceVaryOn, sizeGroupPrices, baseCostCents, updatedAt)
           VALUES (?, ?, 'd', 2499, 999, 'Size', ?, 'Color', ?, ?, 'both', ?, 900, CURRENT_TIMESTAMP)`,
-    args: ["old1", "Comfort Colors 1717", JSON.stringify(legacy.sizes), JSON.stringify(legacy.colors), JSON.stringify(legacy.cellOverrides), JSON.stringify(legacy.sizeGroupPrices)],
+    args: ["old1", "Comfort Colors 1717", JSON.stringify(legacy.sizes), JSON.stringify(legacy.colors), JSON.stringify(legacy.cellOverrides), JSON.stringify(PRODUCTION_GROUP_PRICES)],
   });
   await scratch.client.execute({
     sql: `INSERT INTO "ListingProfile" (id, name, description, price, updatedAt) VALUES ('old2', 'Bos profil', 'd', 2000, CURRENT_TIMESTAMP)`,
@@ -80,7 +78,8 @@ describe("migration + veri kopyalama", () => {
     const model = dto.variationModel;
     for (const s of legacy.sizes)
       for (const c of legacy.colors) {
-        const a = effectiveCell({ price: 2499, baseCostCents: 900, sizes: legacy.sizes, cellOverrides: legacy.cellOverrides, colors: legacy.colors, priceVaryOn: "both", sizeGroupPrices: legacy.sizeGroupPrices }, s.value, c.value);
+        // referans: grup ozelligi kaldirilmadan onceki cozum (grup fiyatlari sizeGroupPrices sutunundaydi)
+        const a = oldEffectiveCell(legacy, PRODUCTION_GROUP_PRICES, { priceCents: 2499, costCents: 900 }, s.value, c.value);
         const b = listCells(model, { priceCents: 2499, costCents: 900 }).find((x) => x.keys[0] === s.value && x.keys[1] === c.value)!;
         assert.equal(a.priceCents, b.priceCents);
         assert.equal(a.enabled, b.enabled);
@@ -109,27 +108,28 @@ describe("migration + veri kopyalama", () => {
 });
 
 describe("repository gidiş-dönüşü (eski 2 varyasyonlu form ↔ genel model)", () => {
-  test("eski formdan kaydet: eski sütunlar BİREBİR aynı kalır, variationsJson güncellenir, DTO aynı", async () => {
+  test("eski formdan kaydet: grup fiyatları bedenlere işlenir (sizeGroupPrices sütunu boşalır), diğer eski sütunlar BİREBİR aynı, DTO aynı", async () => {
     const dto = (await repo.getProfile(oldId))!;
     const before = await scratch.client.execute(`SELECT sizeOptions, colorOptions, cellOverrides, priceVaryOn, sizeGroupPrices FROM "ListingProfile" WHERE id='old1'`);
     const saved = (await repo.updateProfile(oldId, legacyInput(dto)))!;
     const after = await scratch.client.execute(`SELECT sizeOptions, colorOptions, cellOverrides, priceVaryOn, sizeGroupPrices FROM "ListingProfile" WHERE id='old1'`);
-    for (const k of ["sizeOptions", "colorOptions", "cellOverrides", "priceVaryOn", "sizeGroupPrices"]) {
+    for (const k of ["colorOptions", "cellOverrides", "priceVaryOn"]) {
       const parse = (x: unknown) => (k === "priceVaryOn" ? x : JSON.parse(String(x)));
       assert.deepEqual(parse(after.rows[0][k]), parse(before.rows[0][k]), k);
     }
+    assert.equal(after.rows[0].sizeGroupPrices, "[]");
+    assert.deepEqual(JSON.parse(String(after.rows[0].sizeOptions)), dto.sizes);
     assert.deepEqual({ ...saved, updatedAt: null }, { ...dto, updatedAt: null });
   });
 
-  test("kip/grup fiyatları verilmezse (undefined) mevcut değer korunur (ice aktarma davranışı)", async () => {
+  test("kip verilmezse (undefined) mevcut kip korunur; grup fiyatları bedenlerde kalır (ice aktarma davranışı)", async () => {
     const dto = (await repo.getProfile(oldId))!;
     const input = legacyInput(dto);
     delete (input as { priceVaryOn?: unknown }).priceVaryOn;
-    delete (input as { sizeGroups?: unknown }).sizeGroups;
     const saved = (await repo.updateProfile(oldId, input))!;
     assert.equal(saved.priceVaryOn, "both");
-    assert.equal(saved.sizeGroupPrices.length, 3);
-    assert.equal(saved.variationModel.variations[0].groupPrices.length, 3);
+    assert.equal(saved.sizes[0].priceCents, 2499); // "Short Sleeve / XS": grup fiyati
+    assert.equal(saved.variationModel.variations[0].values[0].priceCents, 2499);
   });
 
   test("genel girdiyle 3 varyasyonlu profil oluştur; DTO modeli korur; eski form düzenlemesi reddedilir", async () => {
@@ -166,11 +166,10 @@ describe("repository gidiş-dönüşü (eski 2 varyasyonlu form ↔ genel model)
         name: "İçe aktarılan",
         description: "d",
         price: 20,
-        sizes: [{ value: "A / S" }, { value: "A / M", price: 22 }],
+        sizes: [{ value: "A / S", price: 21 }, { value: "A / M", price: 22 }],
         colors: [{ value: "Black", shade: "dark" }],
         cells: [{ size: "A / S", color: "Black", enabled: false }, { size: "A / M", color: "Black", price: 23 }],
         priceVaryOn: "both",
-        sizeGroups: [{ group: "A", price: 21 }],
       } as ProfileInput,
     ]);
     assert.deepEqual(res, { created: 1, updated: 0 });
@@ -179,6 +178,6 @@ describe("repository gidiş-dönüşü (eski 2 varyasyonlu form ↔ genel model)
     const dto = (await repo.getProfile(p.id))!;
     assert.equal(dto.variationModel.priceMode, "all");
     assert.equal(dto.cellOverrides.length, 2);
-    assert.equal(dto.sizeGroupPrices[0].group, "A");
+    assert.equal(dto.sizes[0].priceCents, 2100);
   });
 });

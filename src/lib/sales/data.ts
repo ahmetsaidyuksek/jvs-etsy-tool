@@ -59,7 +59,6 @@ export async function loadSalesRefs(): Promise<SalesRefs> {
       colors: legacy.colors,
       cellOverrides: legacy.cellOverrides,
       priceVaryOn: parsePriceVaryOn(legacy.priceVaryOn),
-      sizeGroupPrices: legacy.sizeGroupPrices,
       sizeName: legacy.sizeName,
       colorName: legacy.colorName,
     });

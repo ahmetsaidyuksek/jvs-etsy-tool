@@ -89,11 +89,11 @@ export async function buildProfilesTemplate(): Promise<Buffer> {
   );
   note(
     "Varyasyonlar",
-    "En fazla 3 varyasyon: variation_1_*, variation_2_*, variation_3_* sütunları (sırayla doldurun). Her varyasyonun adı, değerleri ve isteğe bağlı olarak renk işareti, tonları, değer/grup fiyat ve maliyetleri vardır. Değerleri gruplamak için \"Grup / Değer\" yazın (ör. Short Sleeve / S). Varyasyonsuz profil için üçünü de boş bırakın.",
+    "En fazla 3 varyasyon: variation_1_*, variation_2_*, variation_3_* sütunları (sırayla doldurun). Her varyasyonun adı, değerleri ve isteğe bağlı olarak renk işareti, tonları, değer fiyat ve maliyetleri vardır. Varyasyonsuz profil için üçünü de boş bırakın.",
   );
   note(
     "Fiyat kipi",
-    "price_vary_on: none = tek fiyat; variation:1, variation:2, variation:3 = fiyat yalnızca o sıradaki varyasyonun değerine/grubuna göre değişir (variation_N_value_prices / variation_N_group_prices); all = her kombinasyon ayrı (combo_prices). auto = mevcut fiyatlardan çıkar. 3 varyasyonda 'all' ürün sınırını 400'e düşürür; diğer kiplerde sınır 2500'dür (2 varyasyonda 400).",
+    "price_vary_on: none = tek fiyat; variation:1, variation:2, variation:3 = fiyat yalnızca o sıradaki varyasyonun değerine göre değişir (variation_N_value_prices / variation_N_value_costs); all = her kombinasyon ayrı (combo_prices). auto = mevcut fiyatlardan çıkar. 3 varyasyonda 'all' ürün sınırını 400'e düşürür; diğer kiplerde sınır 2500'dür (2 varyasyonda 400).",
   );
   note(
     "Kombinasyonlar",
