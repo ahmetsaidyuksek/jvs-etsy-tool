@@ -24,6 +24,10 @@ import {
   PROFILES_FOLDER_NAME,
   VIDEO_MIME_TYPES,
   mockupFileName,
+  mockupFieldsOf,
+  viewLabelOf,
+  MAX_VIEW_LENGTH,
+  uniqueFileName,
   nextSeq,
   photoFileName,
   sanitizeName,
@@ -37,6 +41,7 @@ import {
   type ProfileMediaState,
 } from "./types";
 import { prepareMediaSchema } from "./types";
+import { cleanSelection } from "./options";
 
 export { UploadError };
 
@@ -67,10 +72,15 @@ function mediaDTO(r: MediaRow): ProfileMediaDTO {
 }
 
 function mockupDTO(r: MockupRow): BlankMockupDTO {
+  const f = mockupFieldsOf(r);
   return {
     id: r.id,
     colorValue: r.colorValue,
-    viewLabel: r.viewLabel,
+    viewLabel: r.viewLabel || viewLabelOf(f.views),
+    genders: [...f.genders],
+    placements: [...f.placements],
+    views: [...f.views],
+    viewNote: r.viewNote,
     rank: r.rank,
     fileName: r.fileName,
     originalName: r.originalName,
@@ -183,6 +193,7 @@ export async function prepareMedia(raw: PrepareMediaInput, origin: string): Prom
   if (!profile) throw new UploadError("Profil bulunamadı.");
 
   const isVideo = v.kind === "video";
+  const sel = { genders: cleanSelection(v.genders ?? []), placements: cleanSelection(v.placements ?? []), views: cleanSelection(v.views ?? []) };
   let fileName: string;
   let rank: number;
   let folder: "fixed" | "mockups";
@@ -192,8 +203,10 @@ export async function prepareMedia(raw: PrepareMediaInput, origin: string): Prom
     if (!colors.includes(v.colorValue!)) throw new UploadError("Bu renk profilde yok.");
     const existing = await prisma.blankMockup.findMany({ where: { profileId: profile.id }, select: { fileName: true, rank: true, colorValue: true } });
     if (existing.length >= MAX_BLANK_MOCKUPS) throw new UploadError(`Bir profilde en fazla ${MAX_BLANK_MOCKUPS} boş mockup olabilir.`);
-    const seq = nextSeq(existing.map((e) => e.fileName), (n) => mockupFileName(v.colorValue!, v.viewLabel!, n, v.mimeType));
-    fileName = mockupFileName(v.colorValue!, v.viewLabel!, seq, v.mimeType);
+    fileName = uniqueFileName(
+      mockupFileName({ colorValue: v.colorValue!, genders: sel.genders, placements: sel.placements, views: sel.views, viewNote: v.viewNote ?? "" }, v.mimeType),
+      existing.map((e) => e.fileName),
+    );
     rank = Math.max(0, ...existing.filter((e) => e.colorValue === v.colorValue).map((e) => e.rank)) + 1;
     folder = "mockups";
   } else {
@@ -219,7 +232,7 @@ export async function prepareMedia(raw: PrepareMediaInput, origin: string): Prom
   const row =
     v.kind === "mockup"
       ? await prisma.blankMockup.create({
-          data: { ...common, colorValue: v.colorValue!, viewLabel: v.viewLabel!, width: v.width ?? null, height: v.height ?? null },
+          data: { ...common, colorValue: v.colorValue!, viewLabel: viewLabelOf(sel.views), viewNote: v.viewNote ?? "", genders: JSON.stringify(sel.genders), placements: JSON.stringify(sel.placements), views: JSON.stringify(sel.views), width: v.width ?? null, height: v.height ?? null },
         })
       : await prisma.profileMedia.create({
           data: { ...common, kind: v.kind, width: v.width ?? null, height: v.height ?? null, durationSec: isVideo ? (v.durationSec ?? null) : null },
@@ -380,31 +393,47 @@ export function reorder(ids: string[], id: string, dir: "up" | "down"): string[]
   return next;
 }
 
-export type MockupPatch = { colorValue?: string; viewLabel?: string; printAreas?: PrintArea[] };
+export type MockupPatch = { colorValue?: string; genders?: string[]; placements?: string[]; views?: string[]; viewNote?: string; printAreas?: PrintArea[] };
 
 /** Mockup'in rengini/gorunum adini/baski alanlarini gunceller. Renk/gorunum degisirse Drive dosya adi da (en iyi caba) guncellenir. */
 export async function updateMockup(id: string, patch: MockupPatch): Promise<ProfileMediaState> {
   const row = await prisma.blankMockup.findUnique({ where: { id }, include: { profile: { select: { colorOptions: true } } } });
   if (!row) throw new UploadError("Mockup bulunamadı.");
-  const data: { colorValue?: string; viewLabel?: string; printAreas?: string; fileName?: string } = {};
+  const data: { colorValue?: string; viewLabel?: string; genders?: string; placements?: string; views?: string; viewNote?: string; printAreas?: string; fileName?: string } = {};
   if (patch.colorValue !== undefined) {
     if (!parseColorOptions(row.profile.colorOptions).some((c) => c.value === patch.colorValue)) throw new UploadError("Bu renk profilde yok.");
     data.colorValue = patch.colorValue;
   }
-  if (patch.viewLabel !== undefined) {
-    const label = patch.viewLabel.trim();
-    if (!label || label.length > 40) throw new UploadError("Görünüm adı 1-40 karakter olmalı.");
-    data.viewLabel = label;
+  const selections = { genders: undefined as string[] | undefined, placements: undefined as string[] | undefined, views: undefined as string[] | undefined };
+  for (const k of ["genders", "placements", "views"] as const) {
+    const raw = patch[k];
+    if (raw === undefined) continue;
+    const list = cleanSelection(raw);
+    if (list.length > 10 || list.some((x) => x.length > MAX_VIEW_LENGTH)) throw new UploadError("Seçimler en fazla 10 değer ve 40 karakter olabilir.");
+    selections[k] = list;
+    data[k] = JSON.stringify(list);
+  }
+  if (selections.views) data.viewLabel = viewLabelOf(selections.views);
+  if (patch.viewNote !== undefined) {
+    const note = patch.viewNote.trim();
+    if (note.length > MAX_VIEW_LENGTH) throw new UploadError(`Açıklama en fazla ${MAX_VIEW_LENGTH} karakter olmalı.`);
+    data.viewNote = note;
   }
   if (patch.printAreas !== undefined) data.printAreas = JSON.stringify(sanitizePrintAreas(patch.printAreas));
 
-  const renamed = data.colorValue !== undefined || data.viewLabel !== undefined;
+  const renamed = data.colorValue !== undefined || selections.genders !== undefined || selections.placements !== undefined || selections.views !== undefined || data.viewNote !== undefined;
   if (renamed) {
     const siblings = await prisma.blankMockup.findMany({ where: { profileId: row.profileId, NOT: { id } }, select: { fileName: true } });
     const color = data.colorValue ?? row.colorValue;
-    const view = data.viewLabel ?? row.viewLabel;
-    const seq = nextSeq(siblings.map((s) => s.fileName), (n) => mockupFileName(color, view, n, row.mimeType));
-    data.fileName = mockupFileName(color, view, seq, row.mimeType);
+    const cur = mockupFieldsOf(row);
+    const parts = {
+      colorValue: color,
+      genders: selections.genders ?? cur.genders,
+      placements: selections.placements ?? cur.placements,
+      views: selections.views ?? cur.views,
+      viewNote: data.viewNote ?? row.viewNote,
+    };
+    data.fileName = uniqueFileName(mockupFileName(parts, row.mimeType), siblings.map((s) => s.fileName));
   }
   await prisma.blankMockup.update({ where: { id }, data });
   if (data.fileName && row.driveFileId) {

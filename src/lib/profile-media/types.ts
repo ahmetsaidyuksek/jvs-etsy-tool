@@ -1,5 +1,6 @@
 // Profil medyasi (sabit fotograf/video, bos mockup): istemci ve sunucu ortak sabitleri, tipleri ve adlandirma.
 import { z } from "zod";
+import { parseStoredList } from "./options";
 import {
   IMAGES_MAX,
   VIDEO_MAX_SEC,
@@ -69,11 +70,53 @@ export function videoFileName(mime: string): string {
   return `Video.${mimeExtension(mime)}`;
 }
 
-/** `<Renk> - <görünüm> - 01.png` */
-export function mockupFileName(color: string, view: string, seq: number, mime: string): string {
-  const c = sanitizeName(color) || "Renk";
-  const v = sanitizeName(view) || "Görünüm";
-  return `${c} - ${v} - ${pad2(seq)}.${mimeExtension(mime)}`;
+/** Gorunum / aciklama alani azami uzunlugu. */
+export const MAX_VIEW_LENGTH = 40;
+
+export type MockupNameParts = { colorValue: string; genders: readonly string[]; placements: readonly string[]; views: readonly string[]; viewNote: string };
+
+const joinMulti = (values: readonly string[]): string =>
+  values
+    .map((v) => sanitizeName(v))
+    .filter(Boolean)
+    .join(" + ");
+
+/** `Renk - Cinsiyet - Tasarım yeri - Görünüm - Açıklama.ext`; çoklu değerler " + " ile, boş parçalar tamamen atlanır (çakışma eki YOK). */
+export function mockupFileName(p: MockupNameParts, mime: string): string {
+  const parts = [sanitizeName(p.colorValue) || "Renk", joinMulti(p.genders), joinMulti(p.placements), joinMulti(p.views), sanitizeName(p.viewNote)].filter(Boolean);
+  return `${parts.join(" - ")}.${mimeExtension(mime)}`;
+}
+
+/** Gorunum alani tek metin olarak (eski `viewLabel` uyumlulugu ve kisa gosterim): secimler " + " ile. */
+export function viewLabelOf(views: readonly string[]): string {
+  return views.join(" + ");
+}
+
+/** Satirdan etkin alanlar: `views` bossa eski `viewLabel` tek gorunum sayilir (okuma zamani yedegi). */
+export function mockupFieldsOf(r: { viewLabel: string; viewNote: string; genders: string; placements: string; views: string }): Omit<MockupNameParts, "colorValue"> {
+  const views = parseStoredList(r.views);
+  const legacy = r.viewLabel.trim();
+  return {
+    genders: parseStoredList(r.genders),
+    placements: parseStoredList(r.placements),
+    views: views.length === 0 && legacy ? [legacy] : views,
+    viewNote: r.viewNote,
+  };
+}
+
+/** `name.ext` adi, `taken` (buyuk/kucuk harf duyarsiz) icinde varsa `name (2).ext`, `name (3).ext`... verir. */
+export function uniqueFileName(name: string, taken: Iterable<string>): string {
+  const used = new Set<string>();
+  for (const t of taken) used.add(t.toLowerCase());
+  if (!used.has(name.toLowerCase())) return name;
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : "";
+  for (let i = 2; i < 10000; i++) {
+    const cand = `${stem} (${i})${ext}`;
+    if (!used.has(cand.toLowerCase())) return cand;
+  }
+  return name;
 }
 
 /** Mevcut dosya adlari arasinda henuz kullanilmayan en kucuk sira numarasi (1'den). */
@@ -81,6 +124,25 @@ export function nextSeq(existing: readonly string[], build: (seq: number) => str
   const used = new Set(existing.map((n) => n.toLowerCase()));
   for (let i = 1; i < 1000; i++) if (!used.has(build(i).toLowerCase())) return i;
   return existing.length + 1;
+}
+
+export type MockupNameRow = MockupNameParts & { id: string; mimeType: string; rank: number; createdAt: Date | number };
+
+/**
+ * Bir profilin TUM bos mockup'lari icin hedef dosya adlari (id -> ad). Sira: createdAt, rank, id; ayni ad cikarsa
+ * sonrakiler " (2)", " (3)" alir. Kesinlikle deterministik; ayni profilde iki hedef ad asla cakismaz.
+ */
+export function planMockupNames(rows: readonly MockupNameRow[]): Map<string, string> {
+  const t = (d: Date | number) => (typeof d === "number" ? d : d.getTime());
+  const sorted = [...rows].sort((a, b) => t(a.createdAt) - t(b.createdAt) || a.rank - b.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const out = new Map<string, string>();
+  const taken: string[] = [];
+  for (const r of sorted) {
+    const name = uniqueFileName(mockupFileName(r, r.mimeType), taken);
+    taken.push(name);
+    out.set(r.id, name);
+  }
+  return out;
 }
 
 // --- DTO'lar ---------------------------------------------------------------------
@@ -104,7 +166,13 @@ export type ProfileMediaDTO = {
 export type BlankMockupDTO = {
   id: string;
   colorValue: string;
+  /** Gorunum ozeti (views " + " ile; eski satirlarda eski deger) */
   viewLabel: string;
+  genders: string[];
+  placements: string[];
+  /** Etkin gorunumler (views bossa eski viewLabel) */
+  views: string[];
+  viewNote: string;
   rank: number;
   fileName: string;
   originalName: string | null;
@@ -133,6 +201,10 @@ export const EMPTY_MEDIA_STATE: ProfileMediaState = { fixedPhotosPosition: "afte
 const id64 = z.string().min(1).max(64);
 export const driveIdSchema = z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, "Geçersiz Drive kimliği.");
 
+/** Cok secimli alan (cinsiyet / tasarim yeri / gorunum): <= 10 oge, her biri 1-40 karakter. */
+export const selectionSchema = (label: string) =>
+  z.array(z.string().trim().min(1).max(40, `${label} değeri en fazla 40 karakter`)).max(10, `${label} en fazla 10 değer olabilir`).optional();
+
 const dimension = z.number().int().min(1).max(100000).optional();
 
 export const prepareMediaSchema = z
@@ -147,7 +219,10 @@ export const prepareMediaSchema = z
     height: dimension,
     durationSec: z.number().min(0).max(100000).optional(),
     colorValue: z.string().trim().min(1).max(100).optional(),
-    viewLabel: z.string().trim().min(1, "Görünüm adı gerekli").max(40, "Görünüm adı en fazla 40 karakter").optional(),
+    genders: selectionSchema("Cinsiyet"),
+    placements: selectionSchema("Tasarım yeri"),
+    views: selectionSchema("Görünüm"),
+    viewNote: z.string().trim().max(40, "Açıklama en fazla 40 karakter").optional(),
   })
   .superRefine((v, ctx) => {
     const isVideo = v.kind === "video";
@@ -161,8 +236,8 @@ export const prepareMediaSchema = z
     if (isVideo && !isVideoDurationOk(v.durationSec)) {
       ctx.addIssue({ code: "custom", message: `Video süresi ${VIDEO_MIN_SEC}–${VIDEO_MAX_SEC} saniye arasında olmalı (Etsy kuralı).` });
     }
-    if (v.kind === "mockup" && (!v.colorValue || !v.viewLabel)) {
-      ctx.addIssue({ code: "custom", message: "Mockup için renk ve görünüm adı gerekli." });
+    if (v.kind === "mockup" && !v.colorValue) {
+      ctx.addIssue({ code: "custom", message: "Mockup için renk gerekli." });
     }
   });
 export type PrepareMediaInput = z.input<typeof prepareMediaSchema>;

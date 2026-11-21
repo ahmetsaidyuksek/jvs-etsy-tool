@@ -5,13 +5,14 @@ import { flattenTaxonomy, WHO_MADE_LABELS, whenMadeLabel, type Option, type Taxo
 import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { isDriveConfigured } from "@/lib/drive/client";
 import { getConnectionInfo } from "@/lib/drive/connection";
-import { getFeeConfig, getListingDefaults } from "@/lib/settings";
+import { getFeeConfig, getListingDefaults, getMockupOptions } from "@/lib/settings";
 import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
 import { DriveCard } from "./drive-card";
 import { isPickerConfiguredOnServer } from "@/lib/drive/picker-config";
 
 import { FeeCard } from "./fee-card";
+import { MockupOptionsCard } from "./mockup-options-card";
 import { ImportCard } from "./import-card";
 import { SyncCard } from "./sync-card";
 
@@ -35,11 +36,12 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
   const gerror = typeof sp.gerror === "string" ? sp.gerror : null;
   const gconnected = sp.gconnected === "1";
 
-  const [status, defaults, feeConfig, drive] = await Promise.all([
+  const [status, defaults, feeConfig, drive, mockupOptions] = await Promise.all([
     getConnectionStatus(),
     getListingDefaults(),
     getFeeConfig(),
     getConnectionInfo(),
+    getMockupOptions(),
   ]);
   const usable = status.connected;
 
@@ -110,6 +112,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
         flash={{ connected: gconnected, error: gerror }}
       />
       <FeeCard initial={feeConfig} />
+      <MockupOptionsCard initial={mockupOptions} />
       <ImportCard disabled={!usable} />
       <SyncCard etsyConnected={usable} driveConnected={drive !== null} />
     </div>

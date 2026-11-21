@@ -27,7 +27,7 @@ import {
   type ProfileMediaState,
 } from "@/lib/profile-media/types";
 import { MAX_PRINT_AREAS, type PrintArea } from "@/lib/mockups/geometry";
-import { printAreaSchema } from "@/lib/profile-media/types";
+import { printAreaSchema, selectionSchema } from "@/lib/profile-media/types";
 
 export type MediaResult<T = ProfileMediaState> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -100,7 +100,10 @@ export async function moveMediaAction(kind: "photo" | "mockup", id: string, dir:
 
 const mockupPatchSchema = z.object({
   colorValue: z.string().min(1).max(100).optional(),
-  viewLabel: z.string().min(1).max(40).optional(),
+  genders: selectionSchema("Cinsiyet"),
+  placements: selectionSchema("Tasarım yeri"),
+  views: selectionSchema("Görünüm"),
+  viewNote: z.string().max(40).optional(),
   printAreas: z.array(printAreaSchema).max(MAX_PRINT_AREAS).optional(),
 });
 
@@ -151,14 +154,14 @@ export type ImportOutcome = { state: ProfileMediaState; result: ImportResult };
 export async function importBlankMockupsAction(input: {
   profileId: string;
   moveIntoFolder: boolean;
-  files: { driveFileId: string; colorValue: string; viewLabel: string }[];
+  files: { driveFileId: string; colorValue: string; genders?: string[]; placements?: string[]; views?: string[]; viewNote?: string }[];
 }): Promise<MediaResult<ImportOutcome>> {
   await requireSession();
   const parsed = z
     .object({
       profileId: mediaIdSchema,
       moveIntoFolder: z.boolean(),
-      files: z.array(z.object({ driveFileId: driveIdSchema, colorValue: z.string().min(1).max(100), viewLabel: z.string().min(1).max(40) })).min(1).max(60),
+      files: z.array(z.object({ driveFileId: driveIdSchema, colorValue: z.string().min(1).max(100), genders: selectionSchema("Cinsiyet"), placements: selectionSchema("Tasarım yeri"), views: selectionSchema("Görünüm"), viewNote: z.string().max(40).optional() })).min(1).max(60),
     })
     .safeParse(input);
   if (!parsed.success) return { ok: false, error: issue(parsed.error) };

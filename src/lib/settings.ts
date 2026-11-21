@@ -1,5 +1,12 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import {
+  MOCKUP_OPTION_KEYS,
+  MOCKUP_OPTION_KINDS,
+  defaultMockupOptionLists,
+  parseOptionList,
+  type MockupOptionLists,
+} from "@/lib/profile-media/options";
 import { DEFAULT_FEE_CONFIG, type EtsyFeeConfig } from "@/lib/profiles/fees";
 import {
   DEFAULT_WHEN_MADE,
@@ -120,4 +127,22 @@ export async function saveFeeConfig(c: Required<EtsyFeeConfig>): Promise<void> {
 /** Ucret ayarlarini siler; varsayilanlar gecerli olur. */
 export async function resetFeeConfig(): Promise<void> {
   await prisma.setting.deleteMany({ where: { key: { in: Object.values(FEE_SETTING_KEYS) } } });
+}
+
+// --- Bos mockup secenekleri (Cinsiyet / Tasarim yeri / Gorunum) --------------------
+
+export async function getMockupOptions(): Promise<MockupOptionLists> {
+  const rows = await prisma.setting.findMany({ where: { key: { in: Object.values(MOCKUP_OPTION_KEYS) } } });
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const out = defaultMockupOptionLists();
+  for (const k of MOCKUP_OPTION_KINDS) out[k] = parseOptionList(map.get(MOCKUP_OPTION_KEYS[k]), k);
+  return out;
+}
+
+export async function saveMockupOptions(lists: MockupOptionLists): Promise<void> {
+  for (const k of MOCKUP_OPTION_KINDS) await setSetting(MOCKUP_OPTION_KEYS[k], JSON.stringify(lists[k]));
+}
+
+export async function resetMockupOptions(): Promise<void> {
+  await prisma.setting.deleteMany({ where: { key: { in: Object.values(MOCKUP_OPTION_KEYS) } } });
 }

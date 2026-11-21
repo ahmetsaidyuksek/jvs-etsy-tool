@@ -12,19 +12,20 @@ import { loadEtsyOptions } from "@/lib/etsy/load-options";
 import type { ProfileDTO } from "@/lib/profiles/types";
 import { listLinkedListings } from "@/lib/profiles/propagate-service";
 import { getProfile } from "@/lib/repositories/profiles";
-import { getFeeConfig, getListingDefaults } from "@/lib/settings";
+import { getFeeConfig, getListingDefaults, getMockupOptions } from "@/lib/settings";
 
 // Duzenleme sayfasi blocking olarak isaretlenir (listings/[id] ile ayni desen).
 export const instant = false;
 
 async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
-  const [options, feeConfig, defaults, media, drive, linked] = await Promise.all([
+  const [options, feeConfig, defaults, media, drive, linked, mockupOptions] = await Promise.all([
     loadEtsyOptions(),
     getFeeConfig(),
     getListingDefaults(),
     getProfileMediaState(profile.id),
     getConnectionInfo(),
     listLinkedListings(profile.id),
+    getMockupOptions(),
   ]);
   return (
     <div className="space-y-6">
@@ -37,6 +38,7 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
         media={media}
         driveConnected={drive !== null}
         linkedCount={linked.length}
+        mockupOptions={mockupOptions}
       />
       <LinkedListings items={linked} />
     </div>

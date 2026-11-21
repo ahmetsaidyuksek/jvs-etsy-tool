@@ -5,7 +5,8 @@ import { parseColorOptions } from "@/lib/profiles/types";
 import { UploadError, errorMessage as message } from "@/lib/uploads/core";
 import { checkMediaLimits, checkMockupLimit, checkPickedVideoDuration, classifyPicked } from "./import-plan";
 import { ensureMediaSubfolder } from "./service";
-import { driveIdSchema, mockupFileName, nextSeq, photoFileName, sanitizeName, videoFileName } from "./types";
+import { cleanSelection } from "./options";
+import { viewLabelOf, uniqueFileName, driveIdSchema, MAX_VIEW_LENGTH, mockupFileName, nextSeq, photoFileName, sanitizeName, videoFileName } from "./types";
 
 const FIELDS = "id,name,mimeType,size,trashed,parents,imageMediaMetadata(width,height),videoMediaMetadata(width,height,durationMillis)";
 
@@ -63,7 +64,7 @@ export type ImportResult = { added: number; warnings: string[]; errors: string[]
 /** Picker ile secilen gorselleri bos mockup olarak kaydeder (renk + gorunum kullanicidan). */
 export async function importBlankMockups(input: {
   profileId: string;
-  files: { driveFileId: string; colorValue: string; viewLabel: string }[];
+  files: { driveFileId: string; colorValue: string; genders?: string[]; placements?: string[]; views?: string[]; viewNote?: string }[];
   moveIntoFolder: boolean;
 }): Promise<ImportResult> {
   if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
@@ -82,21 +83,26 @@ export async function importBlankMockups(input: {
 
   for (const f of input.files) {
     try {
-      const view = f.viewLabel.trim();
+      const sel = { genders: cleanSelection(f.genders ?? []), placements: cleanSelection(f.placements ?? []), views: cleanSelection(f.views ?? []) };
+      if (Object.values(sel).some((l) => l.length > 10 || l.some((x) => x.length > MAX_VIEW_LENGTH))) throw new UploadError("Seçimler en fazla 10 değer ve 40 karakter olabilir.");
+      const note = (f.viewNote ?? "").trim();
+      if (note.length > MAX_VIEW_LENGTH) throw new UploadError(`Açıklama en fazla ${MAX_VIEW_LENGTH} karakter olmalı.`);
       if (!colors.includes(f.colorValue)) throw new UploadError("Bu renk profilde yok.");
-      if (!view || view.length > 40) throw new UploadError("Görünüm adı 1-40 karakter olmalı.");
       const meta = await readPicked(f.driveFileId);
       const cls = classifyPicked(meta.mimeType, meta.size ? Number(meta.size) : undefined);
       if (cls.kind !== "photo" && cls.kind !== "image") throw new UploadError(cls.reason ?? `"${meta.name}" görsel değil.`);
       if (await alreadyLinked(meta.id)) throw new UploadError(`"${meta.name}" zaten bir kayda bağlı.`);
-      const seq = nextSeq(names, (n) => mockupFileName(f.colorValue, view, n, meta.mimeType));
-      const fileName = mockupFileName(f.colorValue, view, seq, meta.mimeType);
+      const fileName = uniqueFileName(mockupFileName({ colorValue: f.colorValue, ...sel, viewNote: note }, meta.mimeType), names);
       const rank = (ranks.get(f.colorValue) ?? 0) + 1;
       await prisma.blankMockup.create({
         data: {
           profileId: profile.id,
           colorValue: f.colorValue,
-          viewLabel: view,
+          viewLabel: viewLabelOf(sel.views),
+          genders: JSON.stringify(sel.genders),
+          placements: JSON.stringify(sel.placements),
+          views: JSON.stringify(sel.views),
+          viewNote: note,
           rank,
           fileName,
           originalName: meta.name.slice(0, 255),

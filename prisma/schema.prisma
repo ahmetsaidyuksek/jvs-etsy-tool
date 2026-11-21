@@ -282,6 +282,11 @@ model BlankMockup {
   profile      ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
   colorValue   String
   viewLabel    String
+  viewNote     String         @default("")
+  /// JSON dizi: cinsiyet / tasarim yeri / gorunum secimleri (Ayarlar listesi sirasinda)
+  genders      String         @default("[]")
+  placements   String         @default("[]")
+  views        String         @default("[]")
   rank         Int
   fileName     String
   originalName String?

@@ -4,13 +4,13 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProfileForm } from "@/components/profiles/profile-form";
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
-import { getFeeConfig, getListingDefaults } from "@/lib/settings";
+import { getFeeConfig, getListingDefaults, getMockupOptions } from "@/lib/settings";
 
 async function NewProfileContent() {
   // Etsy secenekleri ve ucret ayarlari her istekte okunur.
   await connection();
-  const [options, feeConfig, defaults] = await Promise.all([loadEtsyOptions(), getFeeConfig(), getListingDefaults()]);
-  return <ProfileForm profile={null} options={options} feeConfig={feeConfig} defaults={defaults} />;
+  const [options, feeConfig, defaults, mockupOptions] = await Promise.all([loadEtsyOptions(), getFeeConfig(), getListingDefaults(), getMockupOptions()]);
+  return <ProfileForm profile={null} options={options} feeConfig={feeConfig} defaults={defaults} mockupOptions={mockupOptions} />;
 }
 
 export default function NewProfilePage() {

@@ -42,9 +42,26 @@ import { Section, SimpleSelect } from "./form-parts";
 import { SyncButton } from "@/components/sync/sync-button";
 import { DriveImportMedia, DriveImportMockups } from "./drive-import";
 import { MockupBoxEditor } from "./mockup-box-editor";
+import { defaultMockupOptionLists, optionsWith, suggestPlacements, type MockupOptionLists } from "@/lib/profile-media/options";
+import { MultiSelect } from "./multi-select";
 
 type Upload = { key: string; name: string; pct: number; phase: "hazırlanıyor" | "yükleniyor" | "doğrulanıyor" | "hata"; error?: string; canRetry?: boolean };
-type Extra = { colorValue?: string; viewLabel?: string };
+type Extra = { colorValue?: string; genders?: string[]; placements?: string[]; views?: string[]; viewNote?: string };
+
+/** Mockup ozeti: cinsiyet / tasarim yeri / gorunum / aciklama kucuk rozetler olarak. */
+function MockupBadges({ m }: { m: Pick<BlankMockupDTO, "genders" | "placements" | "views" | "viewNote"> }) {
+  const items = [...m.genders, ...m.placements, ...m.views, ...(m.viewNote ? [m.viewNote] : [])];
+  if (items.length === 0) return null;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {items.map((t, i) => (
+        <span key={`${t}-${i}`} className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
+          {t}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 let seq = 0;
 
@@ -78,7 +95,9 @@ export function MediaSection({
   onChange,
   colors,
   driveConnected,
+  mockupOptions = defaultMockupOptionLists(),
 }: {
+  mockupOptions?: MockupOptionLists;
   profileId: string | null;
   state: ProfileMediaState;
   onChange: (state: ProfileMediaState) => void;
@@ -89,7 +108,10 @@ export function MediaSection({
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [busy, setBusy] = useState(false);
   const [mockColor, setMockColor] = useState("");
-  const [mockView, setMockView] = useState("Ön");
+  const [mockGenders, setMockGenders] = useState<string[]>([]);
+  const [mockPlacements, setMockPlacements] = useState<string[]>([]);
+  const [mockViews, setMockViews] = useState<string[]>([]);
+  const [mockNote, setMockNote] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [selPhotos, setSelPhotos] = useState<ReadonlySet<string>>(new Set());
@@ -156,7 +178,10 @@ export function MediaSection({
       height: meta.height > 0 ? meta.height : undefined,
       durationSec: meta.durationSec,
       colorValue: extra.colorValue,
-      viewLabel: extra.viewLabel,
+      genders: extra.genders,
+      placements: extra.placements,
+      views: extra.views,
+      viewNote: extra.viewNote,
     });
     if (!prep.ok) return fail(prep.error);
     return finishUpload(kind, prep.data.id, prep.data.uploadUrl, file, mime, key);
@@ -427,6 +452,15 @@ export function MediaSection({
             Boş tişört fotoğrafları. Her biri bir profil rengine bağlıdır ve baskı alanı kutuları (ön / arka / kol) içerir. Her renk için en az 1 mockup gerekir.
           </p>
         </div>
+        {profileId && state.mockups.length > 0 && (
+          <SyncButton
+            kind="profile-blank-mockups"
+            scope={profileId}
+            label="Dosya adlarını yeni kurala göre düzenle"
+            size="sm"
+            disabledReason={driveConnected ? null : "Drive bağlı değil."}
+          />
+        )}
 
         {colors.length === 0 ? (
           <p className="text-sm text-muted-foreground">Boş mockup&apos;lar bir renge bağlıdır: Varyasyonlar bölümünde bir varyasyonu &quot;renk varyasyonu&quot; olarak işaretleyin ve renklerini ekleyin.</p>
@@ -443,8 +477,20 @@ export function MediaSection({
               />
             </div>
             <div className="space-y-1.5">
+              <Label htmlFor="mock-gender">Cinsiyet</Label>
+              <MultiSelect id="mock-gender" className="w-36" value={mockGenders} onChange={setMockGenders} options={mockupOptions.genders} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mock-placement">Tasarım yeri</Label>
+              <MultiSelect id="mock-placement" className="w-40" value={mockPlacements} onChange={setMockPlacements} options={mockupOptions.placements} />
+            </div>
+            <div className="space-y-1.5">
               <Label htmlFor="mock-view">Görünüm</Label>
-              <Input id="mock-view" className="w-40" value={mockView} maxLength={40} placeholder="Ön, Arka, Model..." onChange={(e) => setMockView(e.target.value)} />
+              <MultiSelect id="mock-view" className="w-40" value={mockViews} onChange={setMockViews} options={mockupOptions.views} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="mock-note">Açıklama (isteğe bağlı)</Label>
+              <Input id="mock-note" className="w-48" value={mockNote} maxLength={40} placeholder="Ör. kısa kollu" onChange={(e) => setMockNote(e.target.value)} />
             </div>
             <input
               ref={mockInput}
@@ -456,13 +502,13 @@ export function MediaSection({
               onChange={(e) => {
                 const files = Array.from(e.target.files ?? []);
                 e.target.value = "";
-                void uploadMany("mockup", files, { colorValue: effectiveColor, viewLabel: mockView.trim() });
+                void uploadMany("mockup", files, { colorValue: effectiveColor, genders: mockGenders, placements: mockPlacements, views: mockViews, viewNote: mockNote.trim() });
               }}
             />
-            <Button type="button" size="sm" disabled={busy || !driveConnected || !effectiveColor || !mockView.trim()} onClick={() => mockInput.current?.click()}>
+            <Button type="button" size="sm" disabled={busy || !driveConnected || !effectiveColor} onClick={() => mockInput.current?.click()}>
               <Upload /> Mockup yükle
             </Button>
-            <DriveImportMockups profileId={profileId} folderId={state.profileFolderId} colors={colors} disabled={busy || !driveConnected} onChange={onChange} />
+            <DriveImportMockups profileId={profileId} folderId={state.profileFolderId} colors={colors} options={mockupOptions} disabled={busy || !driveConnected} onChange={onChange} />
           </div>
         )}
 
@@ -548,6 +594,7 @@ export function MediaSection({
 
       {editingMockup && (
         <MockupEditorDialog
+          options={mockupOptions}
           key={editingMockup.id}
           mockup={editingMockup}
           others={state.mockups.filter((m) => m.id !== editingMockup.id)}
@@ -608,7 +655,7 @@ function MockupCard({
   return (
     <li className="space-y-1.5 rounded-lg border p-2" data-testid="mockup-card">
       <Checkbox checked={selected} onCheckedChange={(v) => onSelect(v === true)} aria-label={`${m.fileName} seç`} />
-      <button type="button" className="relative block w-full" onClick={onEdit} aria-label={`${m.viewLabel} mockup'ını düzenle`}>
+      <button type="button" className="relative block w-full" onClick={onEdit} aria-label={`${m.colorValue} ${m.viewLabel} mockup'ını düzenle`}>
         <Thumb media={m} />
         {m.printAreas.map((a) => (
           <span
@@ -620,10 +667,11 @@ function MockupCard({
       </button>
       <div className="flex items-center justify-between gap-1">
         <span className="truncate text-xs font-medium" title={m.fileName}>
-          {m.viewLabel}
+          {m.colorValue}
         </span>
         <StatusBadge status={m.status} driveMissing={m.driveMissing} />
       </div>
+      <MockupBadges m={m} />
       <p className={cn("text-[11px]", m.printAreas.length === 0 ? "text-destructive" : "text-muted-foreground")}>
         {m.printAreas.length === 0 ? "Baskı kutusu yok" : roles}
       </p>
@@ -712,7 +760,7 @@ function ApplyBoxesDialog({
               <label className="flex cursor-pointer items-center gap-2 text-sm">
                 <input type="checkbox" checked={picked.has(m.id)} disabled={busy} onChange={(e) => toggle(m.id, e.target.checked)} />
                 <span className="truncate">
-                  {m.colorValue} · {m.viewLabel}
+                  {[m.colorValue, ...m.genders, ...m.placements, ...m.views, ...(m.viewNote ? [m.viewNote] : [])].join(" · ")}
                 </span>
                 <span className={cn("ml-auto shrink-0 text-xs", m.printAreas.length === 0 ? "text-muted-foreground" : "")}>{m.printAreas.length} kutu</span>
               </label>
@@ -741,10 +789,12 @@ function MockupEditorDialog({
   mockup,
   others,
   colors,
+  options,
   onClose,
   onSaved,
   onApplied,
 }: {
+  options: MockupOptionLists;
   mockup: BlankMockupDTO;
   /** Aynı profilin diğer boş mockup'ları (kutu kopyalama hedefleri) */
   others: BlankMockupDTO[];
@@ -756,12 +806,16 @@ function MockupEditorDialog({
 }) {
   const [applyOpen, setApplyOpen] = useState(false);
   const [areas, setAreas] = useState<PrintArea[]>(mockup.printAreas);
-  const [view, setView] = useState(mockup.viewLabel);
+  const [genders, setGenders] = useState(mockup.genders);
+  const [placements, setPlacements] = useState(mockup.placements);
+  const [views, setViews] = useState(mockup.views);
+  const [note, setNote] = useState(mockup.viewNote);
   const [color, setColor] = useState(mockup.colorValue);
   const [saving, setSaving] = useState(false);
   const colorKnown = colors.some((c) => c.value === color);
   const items = colorKnown ? colors : [{ value: color, shade: "light" as const }, ...colors];
-  const dirty = view !== mockup.viewLabel || color !== mockup.colorValue || JSON.stringify(areas) !== JSON.stringify(mockup.printAreas);
+  const same = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
+  const dirty = !same(genders, mockup.genders) || !same(placements, mockup.placements) || !same(views, mockup.views) || note.trim() !== mockup.viewNote || color !== mockup.colorValue || JSON.stringify(areas) !== JSON.stringify(mockup.printAreas);
 
   async function save() {
     if (!colorKnown) {
@@ -769,7 +823,7 @@ function MockupEditorDialog({
       return;
     }
     setSaving(true);
-    const res = await updateMockupAction(mockup.id, { colorValue: color, viewLabel: view.trim() || mockup.viewLabel, printAreas: areas });
+    const res = await updateMockupAction(mockup.id, { colorValue: color, genders, placements, views, viewNote: note.trim(), printAreas: areas });
     setSaving(false);
     if (!res.ok) {
       toast.error(res.error);
@@ -800,8 +854,31 @@ function MockupEditorDialog({
             />
           </div>
           <div className="space-y-1.5">
+            <Label htmlFor="edit-gender">Cinsiyet</Label>
+            <MultiSelect id="edit-gender" className="w-40" value={genders} onChange={setGenders} options={optionsWith(options.genders, mockup.genders)} />
+          </div>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="edit-placement">Tasarım yeri</Label>
+              <button
+                type="button"
+                className="text-xs text-primary hover:underline disabled:opacity-50"
+                disabled={areas.length === 0}
+                onClick={() => setPlacements(suggestPlacements(areas.map((a) => a.role), options.placements))}
+                data-testid="suggest-placements"
+              >
+                Kutulardan öner
+              </button>
+            </div>
+            <MultiSelect id="edit-placement" className="w-44" value={placements} onChange={setPlacements} options={optionsWith(options.placements, mockup.placements)} />
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="edit-view">Görünüm</Label>
-            <Input id="edit-view" className="w-44" value={view} maxLength={40} onChange={(e) => setView(e.target.value)} />
+            <MultiSelect id="edit-view" className="w-44" value={views} onChange={setViews} options={optionsWith(options.views, mockup.views)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-note">Açıklama (isteğe bağlı)</Label>
+            <Input id="edit-note" className="w-52" value={note} maxLength={40} onChange={(e) => setNote(e.target.value)} />
           </div>
           {!colorKnown && (
             <p className="flex items-center gap-1 text-xs text-destructive">
@@ -809,7 +886,7 @@ function MockupEditorDialog({
             </p>
           )}
         </div>
-        <MockupBoxEditor imageUrl={mediaThumbUrl(mockup.id, 1600)} fallbackAspect={mockup.width && mockup.height ? mockup.width / mockup.height : 0.8} areas={areas} onChange={setAreas} viewLabel={view} />
+        <MockupBoxEditor imageUrl={mediaThumbUrl(mockup.id, 1600)} fallbackAspect={mockup.width && mockup.height ? mockup.width / mockup.height : 0.8} areas={areas} onChange={setAreas} viewLabel={views.join(" ")} />
         <DialogFooter>
           <Button
             type="button"

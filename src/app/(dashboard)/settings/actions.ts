@@ -27,7 +27,8 @@ import {
   type DiagnoseLine,
 } from "@/lib/drive/picker-diagnose";
 import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
-import { resetFeeConfig, saveFeeConfig, saveListingDefaults } from "@/lib/settings";
+import { MOCKUP_OPTION_KINDS, MOCKUP_OPTION_LABELS, defaultMockupOptionLists, validateOptionList, type MockupOptionLists } from "@/lib/profile-media/options";
+import { resetFeeConfig, resetMockupOptions, saveFeeConfig, saveListingDefaults, saveMockupOptions } from "@/lib/settings";
 import { syncAllListingsFromEtsy } from "@/lib/sync/sync-all";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -314,4 +315,38 @@ export async function diagnosePickerAction(): Promise<ActionResult<{ lines: Diag
     text: "Bu test Google Picker API'nin etkin olup olmadığını göremez: anahtarın projesinde APIs & Services → Library → Google Picker API → Enable olduğundan emin olun. API restrictions kullanıyorsanız listede Google Picker API işaretli olmalı.",
   });
   return { ok: true, data: { lines } };
+}
+
+export async function saveMockupOptionsAction(input: MockupOptionLists): Promise<ActionResult<MockupOptionLists>> {
+  await requireSession();
+  const lists = defaultMockupOptionLists();
+  for (const k of MOCKUP_OPTION_KINDS) {
+    const v = input?.[k];
+    if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) return { ok: false, error: "Geçersiz liste." };
+    const r = validateOptionList(v, MOCKUP_OPTION_LABELS[k]);
+    if (!r.ok) return { ok: false, error: r.error };
+    lists[k] = r.list;
+  }
+  try {
+    await saveMockupOptions(lists);
+    await logActivity({ action: "settings.mockup_options", entityType: "settings", label: "Boş mockup seçenekleri kaydedildi" });
+    revalidatePath("/settings");
+    revalidatePath("/profiles", "layout");
+    return { ok: true, data: lists };
+  } catch (err) {
+    return fail(err, "Seçenekler kaydedilemedi.");
+  }
+}
+
+export async function resetMockupOptionsAction(): Promise<ActionResult> {
+  await requireSession();
+  try {
+    await resetMockupOptions();
+    await logActivity({ action: "settings.mockup_options", entityType: "settings", label: "Boş mockup seçenekleri varsayılana döndürüldü" });
+    revalidatePath("/settings");
+    revalidatePath("/profiles", "layout");
+    return { ok: true };
+  } catch (err) {
+    return fail(err, "Seçenekler sıfırlanamadı.");
+  }
 }
