@@ -70,7 +70,7 @@ import { MockupLinksSection } from "./mockup-links-section";
 import { missingColors, type ProfileLinkDTO } from "@/lib/mockup-library/matching";
 import type { LibraryState } from "@/lib/mockup-library/types";
 import { ReadinessCard } from "./readiness-card";
-import { TemplateCodeChips, TemplatePreview } from "@/components/templates/template-help";
+import { TemplateCodeChips, TemplatePreview, useSyncedHeight } from "@/components/templates/template-help";
 import { buildTemplateContext, resolveTemplate, unknownCodeWarning } from "@/lib/templates/listing-template";
 import { validateDescription } from "@/lib/etsy/limits";
 import { EMPTY_MEDIA_STATE, type ProfileMediaState } from "@/lib/profile-media/types";
@@ -229,6 +229,9 @@ const DIM_ITEMS: Option[] = [{ value: NONE, label: "Seçilmedi" }, ...DIMENSION_
 
 // --- Form ------------------------------------------------------------------------
 
+/** Bağlantı verilmeyen (yeni) profil için sabit boş dizi; her çizimde yeni [] sonsuz döngü yapar. */
+const NO_LINKS: ProfileLinkDTO[] = [];
+
 export function ProfileForm({
   profile,
   options,
@@ -238,7 +241,7 @@ export function ProfileForm({
   driveConnected = false,
   linkedCount = 0,
   library = null,
-  mockupLinks: initialLinks = [],
+  mockupLinks: initialLinks = NO_LINKS,
   extraTabs = [],
 }: {
   /** Profile bagli ilan sayisi (kayitli profil icin) */
@@ -355,6 +358,8 @@ export function ProfileForm({
   }
 
   // --- Aciklama sablonu onizlemesi: ornek degerlerle (baslik/SKU/bolum/tasarim sayisi) ve profilin etkin kombinasyonlariyla
+  // Açıklama kutusu ile önizleme aynı yükseklikte; biri boyutlanınca diğeri de değişir.
+  const { height: descHeight, syncRef: descSyncRef } = useSyncedHeight(480);
   const descriptionPreview = useMemo(() => {
     const data = templatePreviewData(values.form, baseOf(values.price, values.baseCost), "Sample Title");
     const ctx = buildTemplateContext(data, { skuCode: "ABC-0001", sectionName: "Halloween", designCount: 3 }, templateAxisNames(values.form));
@@ -531,6 +536,40 @@ export function ProfileForm({
           <FieldError message={errors.name} />
         </div>
 
+        {/* Not, stok ve aktiflik üstte */}
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_12rem_auto]">
+          <div className="space-y-1.5">
+            <Label htmlFor="notes">Notlar</Label>
+            <Textarea
+              id="notes"
+              className="min-h-9"
+              value={values.notes}
+              onChange={(e) => set("notes", e.target.value)}
+              placeholder="Yalnızca sizin için; Etsy'ye gönderilmez."
+            />
+            <FieldError message={errors.notes} />
+          </div>
+          {/* Fiyat yalnizca "Fiyat" bolumunde (PriceVarySection) duzenlenir. */}
+          <div className="space-y-1.5">
+            <Label htmlFor="quantity">Stok adedi ({QUANTITY_MIN}–{QUANTITY_MAX})</Label>
+            <Input
+              id="quantity"
+              inputMode="numeric"
+              value={values.quantity}
+              aria-invalid={errors.quantity ? true : undefined}
+              onChange={(e) => set("quantity", e.target.value)}
+            />
+            <FieldError message={errors.quantity} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Durum</Label>
+            <label className="flex h-9 items-center gap-2 text-sm">
+              <Switch checked={values.isActive} onCheckedChange={(c) => set("isActive", c)} />
+              Aktif
+            </label>
+          </div>
+        </div>
+
         <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0" />
           <span>
@@ -540,9 +579,10 @@ export function ProfileForm({
         </p>
 
         {/* Geniş ekranda açıklama ve önizleme yan yana, dar ekranda alt alta */}
+        {/* İkisi aynı yükseklikte; herhangi birinin sağ alt tutamağından boyutlandırılır, diğeri de değişir. */}
         <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
+          <div className="flex h-5 items-center justify-between">
             <Label htmlFor="description">Açıklama</Label>
             <span className={cn("text-xs tabular-nums", values.description.length > 13000 ? "text-destructive" : "text-muted-foreground")}>
               {values.description.length}/13000
@@ -550,7 +590,9 @@ export function ProfileForm({
           </div>
           <Textarea
             id="description"
-            className="min-h-80"
+            ref={descSyncRef}
+            className="min-h-0 resize-y overflow-auto [field-sizing:fixed]"
+            style={{ height: descHeight }}
             value={values.description}
             aria-invalid={errors.description ? true : undefined}
             onChange={(e) => set("description", e.target.value)}
@@ -562,55 +604,20 @@ export function ProfileForm({
           <TemplateCodeChips targetId="description" value={values.description} onChange={(v) => set("description", v)} />
           <FieldError message={errors.description} />
         </div>
-        <div className="lg:pt-6">
-          {values.description.trim() ? (
-            <TemplatePreview
-              label="Önizleme (örnek değerlerle: başlık “Sample Title”, SKU ABC-0001, bölüm Halloween, 3 tasarım)"
-              text={descriptionPreview.text}
-              errors={descriptionPreview.errors}
-              warnings={descriptionPreview.warnings}
-              testId="description-preview"
-              tall
-            />
-          ) : (
-            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-              Açıklama yazınca Etsy&apos;de nasıl görüneceği burada önizlenir.
-            </p>
-          )}
-        </div>
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          {/* Fiyat yalnizca "Fiyat" bolumunde (PriceVarySection) duzenlenir. */}
-          <div className="space-y-1.5">
-            <Label htmlFor="quantity">Adet ({QUANTITY_MIN}–{QUANTITY_MAX})</Label>
-            <Input
-              id="quantity"
-              inputMode="numeric"
-              value={values.quantity}
-              aria-invalid={errors.quantity ? true : undefined}
-              onChange={(e) => set("quantity", e.target.value)}
-            />
-            <FieldError message={errors.quantity} />
-          </div>
-          <div className="flex items-end pb-1">
-            <label className="flex items-center gap-2 text-sm">
-              <Switch checked={values.isActive} onCheckedChange={(c) => set("isActive", c)} />
-              Aktif
-            </label>
-          </div>
-        </div>
-
         <div className="space-y-1.5">
-          <Label htmlFor="notes">Notlar</Label>
-          <Textarea
-            id="notes"
-            className="min-h-16"
-            value={values.notes}
-            onChange={(e) => set("notes", e.target.value)}
-            placeholder="Yalnızca sizin için; Etsy'ye gönderilmez."
+          <div className="flex h-5 items-center">
+            <Label>Önizleme</Label>
+          </div>
+          <TemplatePreview
+            label="Örnek değerlerle: başlık “Sample Title”, SKU ABC-0001, bölüm Halloween, 3 tasarım"
+            text={values.description.trim() ? descriptionPreview.text : "Açıklama yazınca Etsy'de nasıl görüneceği burada önizlenir."}
+            errors={values.description.trim() ? descriptionPreview.errors : []}
+            warnings={values.description.trim() ? descriptionPreview.warnings : []}
+            testId="description-preview"
+            height={descHeight}
+            boxRef={descSyncRef}
           />
-          <FieldError message={errors.notes} />
+        </div>
         </div>
       </Section>
       </>
