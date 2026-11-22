@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { SkuCardDTO } from "@/lib/sections/types";
 import { prisma } from "@/lib/db";
 import { effectiveColorValue } from "@/lib/mockup-library/types";
+import { colorsWithoutMockup } from "@/lib/mockup-library/links";
 import { getConnectionInfo } from "@/lib/drive";
 import { listSkuCards } from "@/lib/repositories/skus";
 import { listProfiles } from "@/lib/repositories/profiles";
@@ -58,6 +59,7 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
         sizeCount: p.sizes.length,
         colors: p.colors,
         mockupCount: mine.length,
+        missingColors: colorsWithoutMockup(p.colors.map((c) => c.value), mine),
         lightMockups: mine.filter((m) => shadeOf.get(m.colorValue) === "light").length,
         darkMockups: mine.filter((m) => shadeOf.get(m.colorValue) === "dark").length,
         fixedCount: media.filter((m) => m.kind === "photo").length,

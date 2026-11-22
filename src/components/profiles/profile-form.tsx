@@ -66,6 +66,9 @@ import {
 } from "./variation-state";
 import { PersonalizationEditor, type PersonalizationState } from "./personalization-editor";
 import { MediaSection } from "./media-section";
+import { MockupLinksSection } from "./mockup-links-section";
+import { missingColors, type ProfileLinkDTO } from "@/lib/mockup-library/matching";
+import type { LibraryState } from "@/lib/mockup-library/types";
 import { ReadinessCard } from "./readiness-card";
 import { TemplateCodeChips, TemplatePreview } from "@/components/templates/template-help";
 import { buildTemplateContext, resolveTemplate, unknownCodeWarning } from "@/lib/templates/listing-template";
@@ -234,10 +237,18 @@ export function ProfileForm({
   media: initialMedia = null,
   driveConnected = false,
   linkedCount = 0,
+  library = null,
+  mockupLinks: initialLinks = [],
+  extraTabs = [],
 }: {
-  /** Ayarlar'daki bos mockup secenekleri */
   /** Profile bagli ilan sayisi (kayitli profil icin) */
   linkedCount?: number;
+  /** Bos mockup kutuphanesi (eslestirme sekmesi icin; kayitli profil) */
+  library?: LibraryState | null;
+  /** Profilin kutuphane baglantilari */
+  mockupLinks?: ProfileLinkDTO[];
+  /** Sekme cubuguna eklenen ek sekmeler (ör. Bagli ilanlar) */
+  extraTabs?: SectionTabDef[];
   profile: ProfileDTO | null;
   /** Profil medyasi (kayitli profil icin); yeni profilde null */
   media?: ProfileMediaState | null;
@@ -262,6 +273,13 @@ export function ProfileForm({
   if (initialMedia !== seenMedia) {
     setSeenMedia(initialMedia);
     if (initialMedia) setMedia(initialMedia);
+  }
+  // Kutuphane baglantilari (aninda kaydedilir); sunucudan yeni veri gelirse state'i tazele
+  const [links, setLinks] = useState<ProfileLinkDTO[]>(initialLinks);
+  const [seenLinks, setSeenLinks] = useState(initialLinks);
+  if (initialLinks !== seenLinks) {
+    setSeenLinks(initialLinks);
+    setLinks(initialLinks);
   }
   // Profil -> ilan yayilimi: kayit onizlemesi (dialog) ve kayitli profille ilanlar arasindaki fark (afis)
   const [savePreview, setSavePreview] = useState<PropagationPreview | null>(null);
@@ -484,6 +502,14 @@ export function ProfileForm({
   const ready = isReady(readiness);
   const errorCounts = useMemo(() => errorCountsByTab(errors), [errors]);
   const readyMissing = readiness.filter((i) => !i.ok && !i.optional).length;
+  const linkColors = colorValuesOf(values.form).map((c) => c.value);
+  const linkBadge = (() => {
+    if (!profile || !library) return { badge: null as string | number | null, tone: "default" as const };
+    const byId = new Map(library.mockups.map((m) => [m.id, m]));
+    const missing = linkColors.length > 0 ? missingColors(linkColors, links, byId).length : 0;
+    if (missing > 0) return { badge: `${missing} renk eksik`, tone: "warn" as const };
+    return { badge: links.length, tone: "default" as const };
+  })();
   const tabs: SectionTabDef[] = [
     { id: "hazirlik", label: "Etsy'ye hazırlık", badge: ready ? "Hazır" : `${readyMissing} eksik`, badgeTone: ready ? "success" : "error", content: <ReadinessCard items={readiness} /> },
     { id: "genel", label: "Genel", badge: errorCounts["genel"], badgeTone: "error", content: (
@@ -871,11 +897,14 @@ export function ProfileForm({
         profileId={profile?.id ?? null}
         state={media}
         onChange={setMedia}
-        colors={colorValuesOf(values.form)}
         driveConnected={driveConnected}
       />
       </>
     ) },
+    { id: "bos-mockup", label: "Boş mockup eşleştirme", badge: linkBadge.badge, badgeTone: linkBadge.tone, content: (
+      <MockupLinksSection profileId={profile?.id ?? null} library={library} links={links} onLinks={setLinks} colors={colorValuesOf(values.form)} />
+    ) },
+    ...extraTabs,
   ];
 
   return (

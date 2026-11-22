@@ -34,6 +34,8 @@ export type MockupProfile = {
   colors: ColorOption[];
   /** Yüklenmiş boş mockup sayısı ve tonlara göre dağılımı (rengi profilde tanımlı olanlar) */
   mockupCount: number;
+  /** Yuklenmis boş mockup'ı olmayan profil renkleri */
+  missingColors: string[];
   lightMockups: number;
   darkMockups: number;
   /** Yüklenmiş sabit fotoğraf sayısı ve video var mı */
@@ -332,11 +334,21 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
                             {p.mockupCount === 0 ? (
                               <span className="flex items-center gap-1 text-xs text-destructive">
                                 <AlertTriangle className="size-3" /> Boş mockup yok.{" "}
-                                <Link href={`/profiles/${p.id}`} className="underline underline-offset-4" onClick={(e) => e.stopPropagation()}>
-                                  Profile git
+                                <Link href={`/profiles/${p.id}#bos-mockup`} className="underline underline-offset-4" onClick={(e) => e.stopPropagation()}>
+                                  Eşleştirmeye git
                                 </Link>
                               </span>
                             ) : (
+                              p.missingColors.length > 0 && (
+                                <span className="flex flex-wrap items-center gap-1 text-xs text-amber-700 dark:text-amber-400" data-testid="profile-missing-colors">
+                                  <AlertTriangle className="size-3" /> Mockup&apos;ı olmayan renkler: {p.missingColors.join(", ")}.{" "}
+                                  <Link href={`/profiles/${p.id}#bos-mockup`} className="underline underline-offset-4" onClick={(e) => e.stopPropagation()}>
+                                    Eşleştirmeye git
+                                  </Link>
+                                </span>
+                              )
+                            )}
+                            {p.mockupCount > 0 && (
                               checked &&
                               missingMockupTones(selectedTones, { light: p.lightMockups, dark: p.darkMockups }).map((t) => (
                                 <span key={t} className="flex items-center gap-1 text-xs text-destructive">

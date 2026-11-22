@@ -161,3 +161,38 @@ describe("profil baglantilari ve mockup uretimi", () => {
     assert.equal(await prisma.libraryMockup.count(), 4);
   });
 });
+
+describe("profil eslestirme (faz 2)", () => {
+  test("renge baglama override yazar; otomatik eslestirme harf duyarsiz, tekrarsiz; sira degistirme", async () => {
+    await svc.createColor("Black", "dark");
+    await svc.createColor("white", "light");
+    const st = await svc.createColor("Red", "dark");
+    const id = (n: string) => st.colors.find((c) => c.name === n)!.id;
+    const mBlack = await mk(id("Black"));
+    const mWhite = await mk(id("white"));
+    const mRed = await mk(id("Red"));
+    const mBlack2 = await mk(id("Black"));
+    const mPending = await mk(id("Black"), { status: "pending", drive: null });
+    const p = await profile("P");
+    // elle: Red -> Navy (override), Black -> Black (override yok)
+    assert.equal(await svc.linkMockupsToProfile(p.id, [mRed.id], "Navy"), 1);
+    assert.equal(await svc.linkMockupsToProfile(p.id, [mBlack.id], "Black"), 1);
+    let links = await svc.getProfileLinks(p.id);
+    assert.deepEqual(links.map((l) => [l.mockupId, l.colorValue]), [[mRed.id, "Navy"], [mBlack.id, null]]);
+    // otomatik: Black (mBlack2), White (mWhite, override "White"); Navy icin ad esleşmesi yok; pending atlanir
+    assert.equal(await svc.autoMatchProfile(p.id, ["Black", "White", "Navy"]), 2);
+    assert.equal(await svc.autoMatchProfile(p.id, ["Black", "White", "Navy"]), 0);
+    links = await svc.getProfileLinks(p.id);
+    const by = new Map(links.map((l) => [l.mockupId, l.colorValue]));
+    assert.equal(by.get(mBlack2.id), null);
+    assert.equal(by.get(mWhite.id), "White");
+    assert.equal(by.has(mPending.id), false);
+    const gen = await svc.getLinkedMockupsForGeneration(p.id);
+    assert.deepEqual(gen.map((g) => g.colorValue).sort(), ["Black", "Black", "Navy", "White"]);
+    // sira: Black grubunda mBlack2 yukari
+    await svc.moveProfileLink(p.id, mBlack2.id, "up");
+    links = await svc.getProfileLinks(p.id);
+    assert.deepEqual(links.map((l) => l.mockupId).filter((x) => x === mBlack.id || x === mBlack2.id), [mBlack2.id, mBlack.id]);
+    assert.deepEqual(links.map((l) => l.rank), [1, 2, 3, 4]);
+  });
+});

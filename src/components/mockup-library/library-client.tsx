@@ -17,6 +17,7 @@ import { SectionTabs } from "@/components/section-tabs";
 import { SyncButton } from "@/components/sync/sync-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { PRINT_ROLE_LABELS } from "@/lib/mockups/geometry";
@@ -97,9 +98,27 @@ function MockupCard({ m, selected, onSelect, onEdit, onDelete }: { m: LibraryMoc
       </div>
       <Badges m={m} />
       <p className={cn("text-[11px]", m.printAreas.length === 0 ? "text-destructive" : "text-muted-foreground")}>{m.printAreas.length === 0 ? "Baskı kutusu yok" : roles}</p>
-      <p className="text-[11px] text-muted-foreground" title={m.linkedProfiles.map((p) => p.name).join(", ")} data-testid="linked-count">
-        {n === 0 ? "Hiçbir profile bağlı değil" : `${n} profile bağlı`}
-      </p>
+      {n === 0 ? (
+        <p className="text-[11px] text-muted-foreground" data-testid="linked-count">
+          Hiçbir profile bağlı değil
+        </p>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<button type="button" className="text-left text-[11px] text-primary underline-offset-2 hover:underline" data-testid="linked-count" />}>
+            {n} profile bağlı
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="min-w-48" data-testid="linked-profiles">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Bağlı profiller (eşleştirme sekmesi)</DropdownMenuLabel>
+              {m.linkedProfiles.map((p) => (
+                <DropdownMenuItem key={p.id} render={<Link href={`/profiles/${p.id}#bos-mockup`} />}>
+                  {p.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       <div className="flex items-center gap-1">
         <Button type="button" size="icon-xs" variant="outline" aria-label="Düzenle" disabled={m.status !== "uploaded"} onClick={onEdit}>
           <Pencil />

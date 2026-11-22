@@ -2,8 +2,7 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import Link from "next/link";
-import { AlertTriangle, ArrowDown, ArrowUp, Film, ImagePlus, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Film, ImagePlus, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import {
   completeMediaUploadAction,
   failMediaUploadAction,
@@ -17,7 +16,6 @@ import { DeleteDialog, type DeleteTarget } from "@/components/trash/delete-dialo
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { PRINT_ROLE_LABELS } from "@/lib/mockups/geometry";
 import { checkFile, checkVideoDuration, convertWebpToJpeg, formatBytes, guessMime, mediaThumbUrl, readImageSize, readVideoMeta } from "@/lib/profile-media/client";
 import {
   FIXED_PHOTO_POSITION_LABELS,
@@ -27,46 +25,18 @@ import {
   VIDEO_MAX_SEC,
   VIDEO_MIN_SEC,
   isVideoDurationOk,
-  type BlankMockupDTO,
   type FixedPhotosPosition,
   type MediaKind,
   type ProfileMediaState,
 } from "@/lib/profile-media/types";
-import type { ColorOption } from "@/lib/profiles/types";
 import { putFile } from "@/lib/uploads/browser";
-import { cn } from "@/lib/utils";
 import { Section, SimpleSelect } from "./form-parts";
 import { SyncButton } from "@/components/sync/sync-button";
 import { DriveImportMedia } from "./drive-import";
 
 type Upload = { key: string; name: string; pct: number; phase: "hazırlanıyor" | "yükleniyor" | "doğrulanıyor" | "hata"; error?: string; canRetry?: boolean };
 
-/** Mockup ozeti: cinsiyet / tasarim yeri / gorunum / aciklama kucuk rozetler olarak. */
-function MockupBadges({ m }: { m: Pick<BlankMockupDTO, "garmentType" | "genders" | "placements" | "views" | "viewNote"> }) {
-  const items = [...(m.garmentType ? [m.garmentType] : []), ...m.genders, ...m.placements, ...m.views, ...(m.viewNote ? [m.viewNote] : [])];
-  if (items.length === 0) return null;
-  return (
-    <span className="flex flex-wrap gap-1">
-      {items.map((t, i) => (
-        <span key={`${t}-${i}`} className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground">
-          {t}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 let seq = 0;
-
-function ShadeDot({ shade }: { shade: ColorOption["shade"] }) {
-  return (
-    <span
-      aria-label={shade === "light" ? "Açık renk" : "Koyu renk"}
-      title={shade === "light" ? "Açık renk" : "Koyu renk"}
-      className={cn("inline-block size-3 shrink-0 rounded-full border", shade === "light" ? "bg-white" : "bg-neutral-900")}
-    />
-  );
-}
 
 function StatusBadge({ status, driveMissing }: { status: string; driveMissing?: boolean }) {
   if (status === "uploaded") return null;
@@ -78,7 +48,7 @@ function StatusBadge({ status, driveMissing }: { status: string; driveMissing?: 
 }
 
 /**
- * Profil "Görseller" bolumu: sabit fotograflar, tek video ve baski alanli bos mockup'lar.
+ * Profil "Görseller" bolumu: sabit fotograflar, tek video .
  * Dosyalar tarayicidan dogrudan Google Drive'a yuklenir (sunucudan gecmez); degisiklikler aninda kaydedilir
  * (formun Kaydet dugmesinden bagimsiz).
  */
@@ -86,14 +56,11 @@ export function MediaSection({
   profileId,
   state,
   onChange,
-  colors,
   driveConnected,
 }: {
   profileId: string | null;
   state: ProfileMediaState;
   onChange: (state: ProfileMediaState) => void;
-  /** Formdaki (adli) renkler */
-  colors: ColorOption[];
   driveConnected: boolean;
 }) {
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -103,8 +70,6 @@ export function MediaSection({
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const retryFiles = useRef(new Map<string, { file: File; kind: MediaKind; id: string }>());
-
-  const colorValues = colors.map((c) => c.value);
 
   function apply(res: MediaResult): boolean {
     if (!res.ok) {
@@ -256,7 +221,7 @@ export function MediaSection({
   // --- Gorunum
   if (!profileId) {
     return (
-      <Section id="gorseller" title="Görseller" description="Sabit fotoğraflar, video ve kütüphaneden bağlı boş mockup'lar.">
+      <Section id="gorseller" title="Görseller" description="Sabit fotoğraflar ve video.">
         <p className="text-sm text-muted-foreground" data-testid="media-needs-save">
           Görselleri eklemek için önce profili kaydedin; ardından bu sayfaya dönüp yükleyebilirsiniz.
         </p>
@@ -265,15 +230,13 @@ export function MediaSection({
   }
 
   const uploadedPhotos = state.photos.filter((p) => p.status === "uploaded").length;
-  const colorSet = new Set(colorValues);
-  const orphanMockups = state.mockups.filter((m) => !colorSet.has(m.colorValue));
   const pendingUploads = uploads.filter((u) => u.phase !== "hata").length;
 
   return (
     <Section
       id="gorseller"
       title="Görseller"
-      description={`Her ilana eklenen sabit görseller ve bu profile bağlı boş mockup'lar (kütüphaneden). Dosyalar Google Drive'a yüklenir; değişiklikler anında kaydedilir. Etsy ilan başına en fazla ${MAX_LISTING_IMAGES} görsel ve 1 video kabul eder.`}
+      description={`Her ilana eklenen sabit görseller ve video. Boş mockup'lar "Boş mockup eşleştirme" sekmesinde kütüphaneden bağlanır. Dosyalar Google Drive'a yüklenir; değişiklikler anında kaydedilir. Etsy ilan başına en fazla ${MAX_LISTING_IMAGES} görsel ve 1 video kabul eder.`}
     >
       {!driveConnected && (
         <p role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
@@ -417,67 +380,6 @@ export function MediaSection({
         )}
       </div>
 
-      {/* Bagli bos mockup'lar (kutuphaneden; salt okunur) */}
-      <div className="space-y-4 border-t pt-5" data-testid="blank-mockups">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold">Boş mockup&apos;lar</h3>
-            <p className="text-xs text-muted-foreground">
-              Bu profile bağlı kütüphane mockup&apos;ları (salt okunur). Yükleme, düzenleme ve baskı kutuları Boş Mockuplar sayfasında yapılır. Her renk için en az 1 mockup gerekir.
-            </p>
-          </div>
-          <Link href="/bos-mockuplar" className="text-sm text-primary hover:underline" data-testid="library-link">
-            Boş Mockuplar sayfasında düzenle
-          </Link>
-        </div>
-        {colors.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Boş mockup&apos;lar bir renge bağlıdır: Varyasyonlar bölümünde bir varyasyonu &quot;renk varyasyonu&quot; olarak işaretleyin ve renklerini ekleyin.</p>
-        ) : null}
-        {state.mockups.length === 0 && (
-          <p className="text-sm text-muted-foreground" data-testid="no-linked-mockups">
-            Bu profile henüz boş mockup bağlı değil.
-          </p>
-        )}
-        {colors.map((c) => {
-          const list = state.mockups.filter((m) => m.colorValue === c.value);
-          const uploaded = list.filter((m) => m.status === "uploaded").length;
-          return (
-            <div key={c.value} className="space-y-2" data-testid="mockup-group" data-color={c.value}>
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <ShadeDot shade={c.shade} /> {c.value}
-                <span className="text-xs font-normal text-muted-foreground">({c.shade === "light" ? "açık" : "koyu"} renk)</span>
-                {uploaded === 0 && (
-                  <span className="flex items-center gap-1 text-xs font-normal text-destructive">
-                    <AlertTriangle className="size-3.5" /> Bu renk için boş mockup yok
-                  </span>
-                )}
-              </div>
-              {list.length > 0 && (
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-                  {list.map((m) => (
-                    <MockupCard key={m.id} m={m} />
-                  ))}
-                </ul>
-              )}
-            </div>
-          );
-        })}
-
-        {orphanMockups.length > 0 && (
-          <div className="space-y-2" data-testid="mockup-orphans">
-            <div className="flex items-center gap-2 text-sm font-medium text-destructive">
-              <AlertTriangle className="size-4" /> Renk profilde yok
-              <span className="text-xs font-normal text-muted-foreground">Bu mockup&apos;ların rengi bu profilde yok; mockup üretiminde kullanılmaz.</span>
-            </div>
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-              {orphanMockups.map((m) => (
-                <MockupCard key={m.id} m={m} />
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-
       {uploads.length > 0 && (
         <ul className="space-y-1.5 rounded-lg border p-3" data-testid="upload-list" aria-live="polite">
           {uploads.map((u) => (
@@ -530,34 +432,5 @@ function Thumb({ media }: { media: { id: string; status: string; fileName: strin
         <ImagePlus className="size-6 text-muted-foreground" />
       )}
     </div>
-  );
-}
-
-function MockupCard({ m }: { m: BlankMockupDTO }) {
-  const roles = m.printAreas.map((a) => PRINT_ROLE_LABELS[a.role]).join(" + ");
-  return (
-    <li className="space-y-1.5 rounded-lg border p-2" data-testid="mockup-card">
-      <div className="relative">
-        <Thumb media={m} />
-        {m.printAreas.map((a) => (
-          <span
-            key={a.id}
-            className="pointer-events-none absolute border border-primary bg-primary/10"
-            style={{ left: `${a.x * 100}%`, top: `${a.y * 100}%`, width: `${a.w * 100}%`, height: `${a.h * 100}%` }}
-          />
-        ))}
-      </div>
-      <div className="flex items-center justify-between gap-1">
-        <span className="truncate text-xs font-medium" title={m.fileName}>
-          {m.colorValue}
-          {m.colorValue !== m.colorName ? ` (mockup: ${m.colorName})` : ""}
-        </span>
-        <StatusBadge status={m.status} driveMissing={m.driveMissing} />
-      </div>
-      <MockupBadges m={m} />
-      <p className={cn("text-[11px]", m.printAreas.length === 0 ? "text-destructive" : "text-muted-foreground")}>
-        {m.printAreas.length === 0 ? "Baskı kutusu yok" : roles}
-      </p>
-    </li>
   );
 }

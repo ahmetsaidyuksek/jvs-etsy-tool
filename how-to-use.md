@@ -85,7 +85,7 @@ Yükleme sonrası düzeltmeler SKU sayfasında yapılır (**Bölümler → böl�
 7. **Kaydet** (önce kaydetmeden medya eklenemez).
 8. **Medya:**
    - Sabit fotoğraf ve videoları ekle.
-   - Boş mockup'ları **Boş Mockuplar** sayfasından yükle (Renk, Tişört türü, Cinsiyet, Tasarım yeri, Görünüm, Açıklama); profil bu mockup'lara bağlıdır ve Görseller sekmesinde yalnızca görüntülenir. Renkler o sayfanın **Renkler** sekmesinde yönetilir; seçenek listeleri Ayarlar'daki **Boş mockup seçenekleri** kartındadır.
+   - Boş mockup'ları **Boş Mockuplar** sayfasından yükle (Renk, Tişört türü, Cinsiyet, Tasarım yeri, Görünüm, Açıklama); profilin **Boş mockup eşleştirme** sekmesinde her renge mockup bağla: **Otomatik eşleştir** adı renkle aynı olanları bağlar (önce önizleme gösterir), **Ekle** süzgeçli seçiciden elle bağlar (adı farklıysa elle eşleştirme olarak saklanır), oklarla sırayı değiştirirsin. Eksik renkler sekmede uyarı rozetiyle ve Mockup sayfasında gösterilir. Profil sayfasındaki **Bağlı ilanlar** artık ayrı bir sekmedir. Renkler o sayfanın **Renkler** sekmesinde yönetilir; seçenek listeleri Ayarlar'daki **Boş mockup seçenekleri** kartındadır.
    - Her boş mockup'ta (Boş Mockuplar sayfasında) **baskı kutusunu** ayarla:
      - **Otomatik bul** ile göğüs bölgesi önerisini al, sonra sürükleyerek düzelt.
      - Tişört fotoğrafta eğikse kutuyu **döndür**. Perspektif varsa **4 köşe** moduna geç ve köşeleri yaka ile omuz çizgisine oturt.

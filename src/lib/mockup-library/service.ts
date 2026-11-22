@@ -15,6 +15,7 @@ import { cleanSelection } from "@/lib/profile-media/options";
 import { IMAGE_MIME_TYPES, MAX_VIEW_LENGTH, mockupFieldsOf, mockupFileName, uniqueFileName, viewLabelOf, type BlankMockupDTO, type MediaStatus } from "@/lib/profile-media/types";
 import { UploadError, errorMessage as message } from "@/lib/uploads/core";
 import { resolveLinkedMockups } from "./links";
+import { overrideFor, planAutoMatch, reorderWithinGroup, sortLinks, type AutoMatchItem, type ProfileLinkDTO } from "./matching";
 import {
   LIBRARY_FOLDER_NAME,
   MAX_LIBRARY_MOCKUPS,
@@ -402,18 +403,61 @@ export async function getLinkedMockupsForGeneration(profileId: string) {
   );
 }
 
-/** Mockup'lari profile baglar (var olanlar atlanir; sira sona eklenir). Eklenen sayiyi doner. */
-export async function linkMockupsToProfile(profileId: string, mockupIds: string[]): Promise<number> {
+/**
+ * Mockup'lari profile baglar (var olanlar atlanir; sira sona eklenir). Eklenen sayiyi doner.
+ * `profileColor` verilirse mockup bu PROFIL rengine baglanir: mockup rengi adi farkliysa baglantiya gecersiz kilma degeri yazilir.
+ */
+export async function linkMockupsToProfile(profileId: string, mockupIds: string[], profileColor?: string | null): Promise<number> {
   const profile = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { id: true } });
   if (!profile) throw new UploadError("Profil bulunamadı.");
   const have = new Set((await prisma.profileMockupLink.findMany({ where: { profileId }, select: { libraryMockupId: true } })).map((l) => l.libraryMockupId));
   const requested = [...new Set(mockupIds)];
-  const existing = new Set((await prisma.libraryMockup.findMany({ where: { id: { in: requested } }, select: { id: true } })).map((m) => m.id));
-  const valid = requested.filter((id) => existing.has(id) && !have.has(id)); // istek sirasi korunur
+  const found = await prisma.libraryMockup.findMany({ where: { id: { in: requested } }, select: { id: true, color: { select: { name: true } } } });
+  const colorNameOf = new Map(found.map((m) => [m.id, m.color.name]));
+  const valid = requested.filter((id) => colorNameOf.has(id) && !have.has(id)); // istek sirasi korunur
   const last = await prisma.profileMockupLink.aggregate({ where: { profileId }, _max: { rank: true } });
   let rank = last._max.rank ?? 0;
-  for (const id of valid) await prisma.profileMockupLink.create({ data: { profileId, libraryMockupId: id, rank: ++rank } });
+  for (const id of valid) {
+    const colorValue = profileColor ? overrideFor(profileColor, colorNameOf.get(id) ?? "") : null;
+    await prisma.profileMockupLink.create({ data: { profileId, libraryMockupId: id, rank: ++rank, colorValue } });
+  }
   return valid.length;
+}
+
+/** Profilin baglantilari (sirali). */
+export async function getProfileLinks(profileId: string): Promise<ProfileLinkDTO[]> {
+  const rows = await prisma.profileMockupLink.findMany({ where: { profileId }, select: { libraryMockupId: true, colorValue: true, rank: true } });
+  return sortLinks(rows.map((r) => ({ mockupId: r.libraryMockupId, colorValue: r.colorValue, rank: r.rank })));
+}
+
+/** Otomatik eslestirme plani (sunucu tarafi, guncel veriyle): adi profil rengine esit, bagli olmayan, yuklenmis mockup'lar. */
+export async function planProfileAutoMatch(profileId: string, profileColors: string[]): Promise<AutoMatchItem[]> {
+  const [links, mockups] = await Promise.all([
+    prisma.profileMockupLink.findMany({ where: { profileId }, select: { libraryMockupId: true } }),
+    prisma.libraryMockup.findMany({ select: { id: true, status: true, color: { select: { name: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
+  ]);
+  return planAutoMatch(profileColors, mockups.map((m) => ({ id: m.id, status: m.status, colorName: m.color.name })), new Set(links.map((l) => l.libraryMockupId)));
+}
+
+/** Plani uygular; eklenen baglanti sayisini doner. */
+export async function autoMatchProfile(profileId: string, profileColors: string[]): Promise<number> {
+  const plan = await planProfileAutoMatch(profileId, profileColors);
+  let added = 0;
+  for (const color of [...new Set(plan.map((p) => p.colorValue))]) {
+    added += await linkMockupsToProfile(profileId, plan.filter((p) => p.colorValue === color).map((p) => p.mockupId), color);
+  }
+  return added;
+}
+
+/** Baglantiyi AYNI renk grubu icinde bir adim yukari/asagi alir; tum siralar 1..n olarak yeniden yazilir. */
+export async function moveProfileLink(profileId: string, mockupId: string, dir: "up" | "down"): Promise<void> {
+  const [links, mockups] = await Promise.all([
+    getProfileLinks(profileId),
+    prisma.libraryMockup.findMany({ where: { links: { some: { profileId } } }, select: { id: true, color: { select: { name: true } } } }),
+  ]);
+  const nameOf = new Map(mockups.map((m) => [m.id, m.color.name]));
+  const order = reorderWithinGroup(links, (l) => effectiveColorValue(l.colorValue, nameOf.get(l.mockupId) ?? ""), mockupId, dir);
+  await prisma.$transaction(order.map((id, i) => prisma.profileMockupLink.updateMany({ where: { profileId, libraryMockupId: id }, data: { rank: i + 1 } })));
 }
 
 export async function unlinkMockupFromProfile(profileId: string, mockupId: string): Promise<void> {

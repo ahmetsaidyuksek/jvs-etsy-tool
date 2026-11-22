@@ -68,7 +68,7 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 - **Kişiselleştirme:** çok tasarımlı SKU'larda alıcı tasarımı seçer. Etsy açılır listeyi reddederse otomatik olarak İngilizce tek metin sorusuna geçilir: "Design number" / "Enter the design number (1-N)".
 - **Medya:**
   - Tüm ilanlara eklenen sabit fotoğraf ve video.
-  - **Boş mockup'lar:** global **Boş Mockuplar** kütüphanesinden profile bağlanır (profilde salt okunur); her biri bir kütüphane rengine bağlıdır ve ön/arka/cep/omuz/kol/yaka için birden çok baskı kutusu taşıyabilir.
+  - **Boş mockup'lar:** global **Boş Mockuplar** kütüphanesinden profile bağlanır: profilin **Boş mockup eşleştirme** sekmesinde her renge mockup eklenir/kaldırılır/sıralanır (**Ekle** seçicisi süzgeçli; **Otomatik eşleştir** ve "Aynı adlı N mockup — bağla" önerisi adı renkle aynı olanları, büyük/küçük harf fark etmeden bağlar; adı farklı mockup elle bağlanınca profil rengi geçersiz kılma olarak saklanır; yüklenmiş mockup'ı olmayan renkler uyarılır ve Mockup sayfasında da gösterilir; renk varyasyonu yoksa tek "Tüm ürün" kovası). Profil sayfasında **Bağlı ilanlar** da sekmedir. Her mockup bir kütüphane rengine bağlıdır ve ön/arka/cep/omuz/kol/yaka için birden çok baskı kutusu taşıyabilir.
 - **Baskı kutusu düzenleyicisi:**
   - Taşıma, boyutlandırma, **döndürme** (tutamaç veya derece girişi) ve **4 köşe perspektif** modu.
   - Kutu başına **gölge** ve **kırışıklık** kaydırıcıları: kumaşın ışığı ve kıvrımları tasarıma da geçer.
