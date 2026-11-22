@@ -15,7 +15,7 @@ import { isPickerConfiguredOnServer } from "@/lib/drive/picker-config";
 import { FeeCard } from "./fee-card";
 import { MockupOptionsCard } from "./mockup-options-card";
 import { ImportCard } from "./import-card";
-import { SyncCard } from "./sync-card";
+import { SyncLinkCard } from "./sync-link-card";
 
 /** GOOGLE_REDIRECT_URI origin (Picker API anahtari kisiti ipucu). */
 function googleRedirectOrigin(): string | null {
@@ -143,7 +143,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       content: (
         <>
           <ImportCard disabled={!usable} />
-          <SyncCard etsyConnected={usable} driveConnected={drive !== null} />
+          <SyncLinkCard />
         </>
       ),
     },

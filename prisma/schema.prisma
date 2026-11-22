@@ -596,3 +596,22 @@ model EtsyTransaction {
   @@index([etsyListingId])
   @@index([printed])
 }
+
+/// Senkron merkezi ("Saglik ve senkron"): bir senkron turunun kontrol (plan) ya da uygulama kaydi. Gece cron'u yalnizca "check" yazar.
+model SyncRun {
+  id         String    @id @default(cuid())
+  kind       String
+  /// check | apply
+  phase      String    @default("check")
+  /// manual | cron
+  trigger    String    @default("manual")
+  /// ok | issues | error | skipped
+  status     String    @default("ok")
+  /// JSON: { pending, counts, warnings, applied?, failed?, error?, skipped? } (gizli bilgi yok)
+  summary    String    @default("{}")
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([kind, startedAt])
+  @@index([startedAt])
+}

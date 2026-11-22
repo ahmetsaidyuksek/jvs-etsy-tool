@@ -1,4 +1,4 @@
-import { FolderTree, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Sheet, Shirt, Trash2, Wand2, type LucideIcon } from "lucide-react";
+import { Activity, FolderTree, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Sheet, Shirt, Trash2, Wand2, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -56,6 +56,7 @@ export const NAV_GROUPS: NavGroup[] = [
     titleKey: "nav.groups.system",
     pinnedBottom: true,
     items: [
+      { label: "Sağlık ve senkron", labelKey: "nav.items.health", href: "/sistem/saglik", icon: Activity },
       { label: "Silinenler", labelKey: "nav.items.trash", href: "/silinenler", icon: Trash2 },
       { label: "Günlük", labelKey: "nav.items.log", href: "/gunluk", icon: History },
       { label: "Ayarlar", labelKey: "nav.items.settings", href: "/settings", icon: Settings },

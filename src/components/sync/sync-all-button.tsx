@@ -28,7 +28,7 @@ function initialSelection(plan: AllPlan): Record<string, Set<string>> {
   return out;
 }
 
-export function SyncAllButton({ disabledReason }: { disabledReason?: string | null }) {
+export function SyncAllButton({ disabledReason, label = "Hepsini senkron et" }: { disabledReason?: string | null; label?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [plan, setPlan] = useState<AllPlan | null>(null);
@@ -83,7 +83,7 @@ export function SyncAllButton({ disabledReason }: { disabledReason?: string | nu
       <span className="inline-flex flex-col items-start gap-1">
         <Button type="button" onClick={start} disabled={Boolean(disabledReason) || planning || applying}>
           <RefreshCw className={planning ? "animate-spin" : undefined} />
-          {planning ? "Kontrol ediliyor…" : "Hepsini senkron et"}
+          {planning ? "Kontrol ediliyor…" : label}
         </Button>
         {disabledReason && <span className="text-xs text-muted-foreground">{disabledReason}</span>}
       </span>

@@ -5,7 +5,13 @@ import type { StaticEntry } from "./normalize";
 
 /** Sayfa girdileri: gezinme ogelerinin cevrilmis adlari (Turkce etiket de aranabilir). */
 export function buildPageEntries(t: TFunction): StaticEntry[] {
-  return NAV_ITEMS.map((n) => ({ id: `page:${n.href}`, group: "page" as const, title: t(n.labelKey), href: n.href, keywords: [n.label] }));
+  return NAV_ITEMS.map((n) => ({
+    id: `page:${n.href}`,
+    group: "page" as const,
+    title: t(n.labelKey),
+    href: n.href,
+    keywords: n.href === "/sistem/saglik" ? [n.label, t("palette.keywords.health")] : [n.label],
+  }));
 }
 
 export function buildActionEntries(t: TFunction): StaticEntry[] {

@@ -4,6 +4,7 @@ import { syncSales } from "@/lib/sales/sync";
 import { prisma } from "@/lib/db";
 import { purgeOldActivity } from "@/lib/activity/service";
 import { purgeExpired } from "@/lib/trash/service";
+import { runNightlySyncCheck } from "@/lib/sync-ops/nightly";
 
 export const maxDuration = 60;
 
@@ -11,6 +12,7 @@ export const maxDuration = 60;
 // Vercel, CRON_SECRET tanimliysa istege `Authorization: Bearer <CRON_SECRET>` ekler. Bu rota ana oturum
 // korumasindan muaftir (src/proxy.ts); kimlik dogrulamayi KENDISI yapar. Secret yoksa rota kapali kalir.
 // Drive dosyalarina dokunulmaz (Google kendi cop kutusunu 30 gun sonra temizler).
+// Sonda "Saglik ve senkron" icin salt okunur senkron kontrolu calisir (src/lib/sync-ops/nightly.ts).
 
 function safeEqual(a: string, b: string): boolean {
   const x = Buffer.from(a);
@@ -45,7 +47,10 @@ export async function GET(request: Request) {
     } catch (err) {
       sales = { error: err instanceof Error ? err.name : "hata" };
     }
-    return NextResponse.json({ ok: true, purged, activityPurged, sales }, { headers: { "Cache-Control": "no-store" } });
+    // Gece senkron kontrolu: planlar yalnizca HESAPLANIR ve kaydedilir (Etsy/Drive'a yazilmaz, hicbir sey uygulanmaz).
+    // Temizligi bozmaz (kendi icinde hata yutar); maxDuration'a sigmak icin sure butcesi sinirlidir.
+    const syncCheck = await runNightlySyncCheck({ budgetMs: 25_000 });
+    return NextResponse.json({ ok: true, purged, activityPurged, sales, syncCheck }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Temizlik başarısız oldu." }, { status: 500 });
   }
