@@ -152,6 +152,7 @@ export async function copyListingToTarget(sourceId: string, target: { skuId: str
               altText: img.altText,
               driveFileId: img.driveFileId,
               source: img.source,
+              colorValue: img.colorValue,
             };
           }),
         },

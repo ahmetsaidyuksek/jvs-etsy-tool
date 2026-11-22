@@ -84,6 +84,10 @@ function listingCalls(api: EtsyApi, id: number): { name: string; run: () => Prom
     { name: "DELETE görsel", run: () => api.deleteListingImage(id, 55) },
     { name: "POST kişiselleştirme", run: () => api.updateListingPersonalization(id, { personalization_questions: [] }) },
     { name: "PUT özellik", run: () => api.updateListingProperty(id, 200, { value_ids: [1], values: ["a"] }) },
+    {
+      name: "POST varyasyon görselleri",
+      run: () => api.updateVariationImages(id, { variation_images: [{ property_id: 514, value_id: 7, image_id: 9 }] }),
+    },
   ];
 }
 
@@ -128,11 +132,13 @@ describe("uygulamanın oluşturduğu ilan (origin app + etsyCreatedAt)", () => {
     await assert.doesNotReject(assertAppOwnedListing(APP_ID));
     const { api, calls } = makeApi();
     for (const c of listingCalls(api, Number(APP_ID))) await c.run();
-    assert.equal(calls.length, 7);
+    assert.equal(calls.length, 8);
     assert.deepEqual(
       calls.map((c) => c.method),
-      ["PATCH", "DELETE", "PUT", "POST", "DELETE", "POST", "PUT"],
+      ["PATCH", "DELETE", "PUT", "POST", "DELETE", "POST", "PUT", "POST"],
     );
+    const vi = calls[7];
+    assert.match(vi.url, new RegExp(`/application/shops/9/listings/${APP_ID}/variation-images$`));
   });
 
   test("mağaza düzeyinde ilan oluşturma serbest", async () => {

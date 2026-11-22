@@ -115,6 +115,7 @@ function toListingDTO(row: ListingWithRelations): ListingDTO {
     altText: img.altText,
     driveFileId: img.driveFileId,
     source: img.source,
+    colorValue: img.colorValue,
   }));
   const variations: ListingVariationDTO[] = row.variations.map((v) => ({
     id: v.id,
@@ -413,7 +414,7 @@ export async function updateListing(
       // Drive'a bagli gorselin adresi kendi kimligini icerdigi icin satir ayni kimlikle yeniden yazilir.
       const existing = await tx.listingImage.findMany({
         where: { listingId: id },
-        select: { id: true, url: true, etsyImageId: true, driveFileId: true, source: true },
+        select: { id: true, url: true, etsyImageId: true, driveFileId: true, source: true, colorValue: true },
       });
       const byUrl = new Map(existing.map((e) => [e.url, e]));
       await tx.listingImage.deleteMany({ where: { listingId: id } });
@@ -427,6 +428,7 @@ export async function updateListing(
             etsyImageId: prev?.etsyImageId ?? null,
             driveFileId: prev?.driveFileId ?? null,
             source: prev?.source ?? "url",
+            colorValue: prev?.colorValue ?? null,
           };
         }),
       };
@@ -542,7 +544,7 @@ export async function findListingIdsBySkus(skus: string[]): Promise<Map<string, 
 
 // --- Drive'a bagli medya (mockup motoru) --------------------------------------
 
-export type ListingDriveImage = { driveFileId: string; source: "mockup" | "fixed"; altText?: string | null };
+export type ListingDriveImage = { driveFileId: string; source: "mockup" | "fixed"; altText?: string | null; colorValue?: string | null };
 
 /**
  * Ilanin gorsellerini verilen Drive dosyalariyla (sirayla) degistirir ve videoyu ayarlar.
@@ -571,6 +573,7 @@ export async function replaceListingDriveMedia(
           altText: img.altText ?? null,
           driveFileId: img.driveFileId,
           source: img.source,
+          colorValue: img.colorValue ?? null,
         },
       });
     }

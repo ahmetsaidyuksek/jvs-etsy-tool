@@ -67,6 +67,8 @@ function newFakeFor(lid: number) {
     videos: [] as { video_id: number }[],
     questions: [] as unknown[],
     products: 0,
+    /** Doluysa GET /inventory bu urunleri doner (property_values + value_ids ile) */
+    inventoryProducts: null as unknown[] | null,
     sections: [{ shop_section_id: 500, title: "Existing Sec" }] as { shop_section_id: number; title: string }[],
     nextImage: 9000,
     nextVideo: 7000,
@@ -116,6 +118,7 @@ function newFakeFor(lid: number) {
     }
     if (m === "GET" && p === `/listings/${lid}`) return json(200, { listing_id: lid, state: state.listingState });
     if (m === "GET" && p === `/listings/${lid}/inventory`) {
+      if (state.inventoryProducts) return json(200, { products: state.inventoryProducts });
       return json(200, { products: Array.from({ length: state.products }, () => ({ is_deleted: false })) });
     }
     if (m === "GET" && p === `/listings/${lid}/images`) return json(200, { count: state.images.length, results: state.images });
@@ -129,6 +132,7 @@ function newFakeFor(lid: number) {
       state.images = state.images.filter((i) => String(i.listing_image_id) !== delImg[1]);
       return json(204, null);
     }
+    if (m === "POST" && p === `/shops/9/listings/${lid}/variation-images`) return json(200, { count: 0, results: [] });
     if (m === "GET" && p === `/listings/${lid}/videos`) return json(200, { results: state.videos });
     if (m === "POST" && p === `/shops/9/listings/${lid}/videos`) {
       const v = { video_id: state.nextVideo++ };
@@ -203,13 +207,15 @@ async function mkListing(
     title?: string;
     description?: string;
     skuId?: string | null;
+    /** Gorsellerin renkleri (sirayla; null = renk yok) */
+    imageColors?: (string | null)[];
   } = {},
 ) {
   const n = ++seq;
   const images = Array.from({ length: over.images ?? 1 }, (_, i) => {
     const id = `IMG${n}x${i}`;
     driveFiles.set(id, { name: `Mockup ${i + 1}.jpg`, mimeType: over.imageMime ?? "image/jpeg", size: 1000 + i, bytes: 1000 + i });
-    return { url: `/api/drive/thumbnail/file/${id}`, rank: i + 1, driveFileId: id, source: "mockup" };
+    return { url: `/api/drive/thumbnail/file/${id}`, rank: i + 1, driveFileId: id, source: "mockup", colorValue: over.imageColors?.[i] ?? null };
   });
   let videoDriveFileId: string | null = null;
   if (over.video) {
@@ -394,7 +400,7 @@ describe("gönderim hattı", () => {
     assert.equal(row!.lastPushMode, "multi");
     assert.equal(row!.syncStatus, "synced");
     const log = push.parsePushLog(row!.pushLog)!;
-    assert.deepEqual(log.steps.map((s) => s.status), ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"]);
+    assert.deepEqual(log.steps.map((s) => s.status), ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"]);
     const sectionRow = await prisma.section.findUnique({ where: { id: sec.id } });
     assert.equal(sectionRow!.etsySectionId, "600");
     // görsel dosya adları/ranklar
@@ -635,6 +641,103 @@ describe("deneme (dry run)", () => {
     assert.equal(plan.ok, false);
     assert.ok(plan.errors.some((e) => /Kargo profili/.test(e)));
     assert.ok(plan.errors.some((e) => /20 görsel/.test(e)));
+  });
+});
+
+describe("varyasyon görselleri (renk -> mockup görseli)", () => {
+  /** Size (513) x Color (514) envanteri: Etsy'nin dondurdugu value_ids ile. */
+  const invProducts = [
+    ["S", "Black"],
+    ["M", "Black"],
+    ["S", "White"],
+    ["M", "White"],
+  ].map(([size, color]) => ({
+    is_deleted: false,
+    property_values: [
+      { property_id: 513, property_name: "Size", values: [size], value_ids: [size === "S" ? 11 : 12] },
+      { property_id: 514, property_name: "Color", values: [color], value_ids: [color === "Black" ? 21 : 22] },
+    ],
+  }));
+  const viCalls = (f: ReturnType<typeof newFake>) => f.calls.filter((c) => c.path.endsWith("/variation-images"));
+
+  test("uygulama ilanı: her renk için ilk görsel, envanterden value_id ile POST variation-images", async () => {
+    const id = await mkListing({ images: 4, variations: true, imageColors: [null, "White", "Black", "White"] });
+    const f = newFake();
+    f.state.inventoryProducts = invProducts;
+    await push.runPush(id, depsOf(f));
+    const vi = viCalls(f);
+    assert.equal(vi.length, 1);
+    assert.equal(vi[0].method, "POST");
+    assert.equal(vi[0].path, `/shops/9/listings/${f.id}/variation-images`);
+    // yuklenen gorsel kimlikleri sirayla 9000..9003; Black ilk: gorsel 3 (9002), White ilk: gorsel 2 (9001)
+    assert.deepEqual(vi[0].json, {
+      variation_images: [
+        { property_id: 514, value_id: 21, image_id: 9002 },
+        { property_id: 514, value_id: 22, image_id: 9001 },
+      ],
+    });
+    // gorseller yuklendikten SONRA ve envanter okunduktan sonra gider
+    const order = f.calls.map((c) => `${c.method} ${c.path}`);
+    assert.ok(order.indexOf(`POST /shops/9/listings/${f.id}/variation-images`) > order.lastIndexOf(`POST /shops/9/listings/${f.id}/images`));
+    const log = push.parsePushLog((await prisma.listing.findUnique({ where: { id } }))!.pushLog)!;
+    assert.equal(log.steps.find((s) => s.id === "variationImages")!.status, "ok");
+  });
+
+  test("renkli görsel yoksa istek ve envanter okuması yapılmaz; gönderim sürer", async () => {
+    const id = await mkListing({ images: 2, variations: true });
+    const f = newFake();
+    f.state.inventoryProducts = invProducts;
+    await push.runPush(id, depsOf(f));
+    assert.equal(viCalls(f).length, 0);
+    // yalniz bir kez (reconcile) envanter okunur; varyasyon gorselleri adimi okuma yapmaz
+    assert.equal(f.calls.filter((c) => c.method === "GET" && c.path.endsWith("/inventory")).length, 1);
+  });
+
+  test("rengi envanterde olmayan ya da görseli olmayan renk atlanır (Black görselsiz → yalnız White)", async () => {
+    const id = await mkListing({ images: 2, variations: true, imageColors: ["White", "Green"] });
+    const f = newFake();
+    f.state.inventoryProducts = invProducts;
+    await push.runPush(id, depsOf(f));
+    const vi = viCalls(f);
+    assert.equal(vi.length, 1);
+    assert.deepEqual(vi[0].json, { variation_images: [{ property_id: 514, value_id: 22, image_id: 9000 }] });
+    const log = push.parsePushLog((await prisma.listing.findUnique({ where: { id } }))!.pushLog)!;
+    assert.ok(log.warnings.some((w) => /Green/.test(w)));
+  });
+
+  test("Etsy isteği reddederse gönderim BAŞARISIZ olmaz; uyarı yazılır", async () => {
+    const id = await mkListing({ images: 2, variations: true, imageColors: ["Black", "White"] });
+    const f = newFake();
+    f.state.inventoryProducts = invProducts;
+    f.failures.push({ match: (r) => r.path.endsWith("/variation-images"), status: 400, body: { error: "bad variation image" }, times: 5 });
+    const plan = await push.runPush(id, depsOf(f));
+    assert.ok(plan);
+    const row = (await prisma.listing.findUnique({ where: { id } }))!;
+    assert.equal(row.syncStatus, "synced");
+    const log = push.parsePushLog(row.pushLog)!;
+    assert.ok(log.warnings.some((w) => /Varyasyon görselleri gönderilemedi/.test(w)));
+  });
+
+  test("deneme planı: istek ve 'renk → görsel' notu görünür, hiçbir şey yazılmaz", async () => {
+    const id = await mkListing({ images: 3, variations: true, imageColors: ["Black", null, "White"] });
+    const f = newFake();
+    const plan = await push.buildPushPlan(id, depsOf(f));
+    assert.equal(plan.ok, true, plan.errors.join("; "));
+    assert.equal(f.writes().length, 0);
+    const step = plan.steps.find((s) => s.id === "variationImages")!;
+    const w = step.requests.filter((r) => !r.read);
+    assert.equal(w.length, 1);
+    assert.equal(w[0].op, "updateVariationImages");
+    assert.equal(w[0].method, "POST");
+    assert.match(w[0].path, /\/variation-images$/);
+    assert.ok(step.notes.some((n) => /Black → görsel 1/.test(n) && /White → görsel 3/.test(n)));
+  });
+
+  test("içe aktarılan ilan: hiçbir zaman variation-images isteği gitmez", async () => {
+    const id = await mkListing({ images: 2, variations: true, imageColors: ["Black", "White"], origin: "imported" });
+    const f = newFake();
+    await assert.rejects(push.runPush(id, depsOf(f)));
+    assert.equal(f.calls.length, 0);
   });
 });
 

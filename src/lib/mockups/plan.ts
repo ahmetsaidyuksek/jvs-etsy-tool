@@ -26,6 +26,13 @@ export type PlanMockup = {
   width: number | null;
   height: number | null;
   printAreas: PrintArea[];
+  /** Tisort turu (bos = her yerde) ve secimler: mockup sayfasi filtreleri ve tur eslesmesi icin */
+  garmentType: string;
+  genders: string[];
+  placements: string[];
+  views: string[];
+  /** Profilde "Ana gorsel": ilanda ilk siraya konur */
+  isPrimary: boolean;
 };
 
 // --- Uyumluluk -------------------------------------------------------------------------

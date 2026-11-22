@@ -69,6 +69,8 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 - **Medya:**
   - Tüm ilanlara eklenen sabit fotoğraf ve video.
   - **Boş mockup'lar:** global **Boş Mockuplar** kütüphanesinden profile bağlanır: profilin **Boş mockup eşleştirme** sekmesinde her renge mockup eklenir/kaldırılır/sıralanır (**Ekle** seçicisi süzgeçli; **Otomatik eşleştir** ve "Aynı adlı N mockup — bağla" önerisi adı renkle aynı olanları, büyük/küçük harf fark etmeden bağlar; adı farklı mockup elle bağlanınca profil rengi geçersiz kılma olarak saklanır; yüklenmiş mockup'ı olmayan renkler uyarılır ve Mockup sayfasında da gösterilir; renk varyasyonu yoksa tek "Tüm ürün" kovası). Profil sayfasında **Bağlı ilanlar** da sekmedir. Her mockup bir kütüphane rengine bağlıdır ve ön/arka/cep/omuz/kol/yaka için birden çok baskı kutusu taşıyabilir.
+  - **Ana görsel (yıldız):** bağlantı kartındaki yıldız, o mockup'ı **bu profilde** ana görsel yapar (profil + renk başına en fazla bir tane; yenisi aynı renkteki eskisini kaldırır). Mockup sayfasında ana görselden üretilen görsel ilanda **ilk sıraya** konur (birden çok ana görsel varsa bağlantı sırasına göre) ve varsayılan seçimde o tasarım için tercih edilir.
+  - **Tişört türü ↔ beden:** türü dolu bir mockup (örn. "Long Sleeve") bir profilde yalnızca profilin beden değerlerinden biri o türle başlıyorsa ("Long Sleeve / M") kullanılır; türü boş mockup her yerde kullanılır. Bedenleri hiçbir tür adıyla başlamayan profillerde (S, M, L) eleme yapılmaz. Atlanan mockup'lar Mockup sayfasında not olarak gösterilir.
 - **Baskı kutusu düzenleyicisi:**
   - Taşıma, boyutlandırma, **döndürme** (tutamaç veya derece girişi) ve **4 köşe perspektif** modu.
   - Kutu başına **gölge** ve **kırışıklık** kaydırıcıları: kumaşın ışığı ve kıvrımları tasarıma da geçer.
@@ -111,6 +113,8 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 ## Mockup (`/mockup`)
 
 - Bölüm → SKU'lar → profiller seçilir; seçilen her SKU × profil çifti için taslak ilan oluşturulur. Mürekkep tonuyla uyumsuz renkler atlanır, zaten var olan çiftler tekrar oluşturulmaz.
+- **Mockup sayfası filtreleri:** çizilen görseller Tişört türü, Cinsiyet, Görünüm ve Tasarım yeri çoklu seçimleriyle süzülür; "Tümünü seç / temizle" yalnızca süzgece uyan (görünen) görsellere uygulanır, gizli görsellerin seçimi korunur. Filtre durumu o çalışmaya özeldir.
+- **Etsy varyasyon görselleri:** uygulamanın kendi ilanı Etsy'ye gönderilirken, renk varyasyonu olan ilanda her renk için o renkteki ilk (sıradaki) mockup görseli Etsy'de o rengin varyasyon görseli yapılır (görseller ve envanter gönderildikten sonra; Etsy `updateVariationImages`). Renk bilgisi mockup görselinde saklanır. Görseli olmayan renkler atlanır; hata verirse gönderim başarısız sayılmaz, uyarı yazılır. Deneme planında "Black → görsel 3" gibi gösterilir. İçe aktarılan ilanlar yine salt okunurdur.
 - **Mockup'lar tarayıcıda çizilir:** tasarım boş mockup'ın baskı kutusuna döndürme, perspektif, gölge ve kırışıklıkla yerleştirilir.
 - **Önce hepsini çiz:** tüm kombinasyonlar tek ekranda gösterilir. Her ilana hangi görsellerin gireceğini seçersin.
 - **Hepsini sırayla Drive'a yükle:** görseller `SKU klasörü / <profil adı>` altına sırayla yüklenir ve taslaklara bağlanır. Yarıda kalırsa kaldığı yerden devam eder.

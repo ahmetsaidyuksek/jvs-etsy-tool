@@ -85,7 +85,7 @@ Yükleme sonrası düzeltmeler SKU sayfasında yapılır (**Bölümler → böl�
 7. **Kaydet** (önce kaydetmeden medya eklenemez).
 8. **Medya:**
    - Sabit fotoğraf ve videoları ekle.
-   - Boş mockup'ları **Boş Mockuplar** sayfasından yükle (Renk, Tişört türü, Cinsiyet, Tasarım yeri, Görünüm, Açıklama); profilin **Boş mockup eşleştirme** sekmesinde her renge mockup bağla: **Otomatik eşleştir** adı renkle aynı olanları bağlar (önce önizleme gösterir), **Ekle** süzgeçli seçiciden elle bağlar (adı farklıysa elle eşleştirme olarak saklanır), oklarla sırayı değiştirirsin. Eksik renkler sekmede uyarı rozetiyle ve Mockup sayfasında gösterilir. Profil sayfasındaki **Bağlı ilanlar** artık ayrı bir sekmedir. Renkler o sayfanın **Renkler** sekmesinde yönetilir; seçenek listeleri Ayarlar'daki **Boş mockup seçenekleri** kartındadır.
+   - Boş mockup'ları **Boş Mockuplar** sayfasından yükle (Renk, Tişört türü, Cinsiyet, Tasarım yeri, Görünüm, Açıklama); profilin **Boş mockup eşleştirme** sekmesinde her renge mockup bağla: **Otomatik eşleştir** adı renkle aynı olanları bağlar (önce önizleme gösterir), **Ekle** süzgeçli seçiciden elle bağlar (adı farklıysa elle eşleştirme olarak saklanır), oklarla sırayı değiştirirsin. Eksik renkler sekmede uyarı rozetiyle ve Mockup sayfasında gösterilir. Bağlantı kartındaki **yıldız (Ana görsel)** o mockup'ı bu profilde (renk başına bir tane) ilanın ilk görseli yapar. Tişört türü dolu bir mockup yalnızca bedenleri o türle başlayan profillerde kullanılır (örn. "Long Sleeve / M"); türü boş mockup her yerde kullanılır. Profil sayfasındaki **Bağlı ilanlar** artık ayrı bir sekmedir. Renkler o sayfanın **Renkler** sekmesinde yönetilir; seçenek listeleri Ayarlar'daki **Boş mockup seçenekleri** kartındadır.
    - Her boş mockup'ta (Boş Mockuplar sayfasında) **baskı kutusunu** ayarla:
      - **Otomatik bul** ile göğüs bölgesi önerisini al, sonra sürükleyerek düzelt.
      - Tişört fotoğrafta eğikse kutuyu **döndür**. Perspektif varsa **4 köşe** moduna geç ve köşeleri yaka ile omuz çizgisine oturt.
@@ -152,6 +152,8 @@ Her senkron önce plan gösterir. Emin olmadığın maddelerin işaretini kaldı
 
 - **"Drive'da bulunamadı":** dosya elle silinmiş ya da taşınmış olabilir. İlgili senkronu çalıştır: kayıt silinir. Dosyayı tutmak istiyorsan senkrondan önce **Drive'dan ekle** ile yeniden seç.
 - **"Uyumlu boş mockup bulunamadı":** profilde, SKU'nun mürekkep tonuna uyan renkte boş mockup yok. Örneğin açık mürekkepli tasarım için koyu tişört mockup'ı gerekir.
+- **Mockup sayfasında filtre:** görseller çizildikten sonra üstteki Tişört türü / Cinsiyet / Görünüm / Tasarım yeri seçimleriyle görünenleri süz; "Tümünü seç / temizle" yalnızca görünenlere uygulanır. "Long Sleeve mockup'ı bu profilde Long Sleeve bedeni olmadığı için atlandı" notu, türü profilin bedenleriyle uyuşmayan mockup'ın atlandığını söyler (Ayarlar > Boş mockup seçenekleri'nde kural yazılıdır).
+- **Etsy'de renk görselleri:** renk varyasyonlu ilan Etsy'ye gönderilince her rengin ilk mockup görseli o rengin varyasyon görseli olur; deneme planında "Varyasyon görselleri" adımında görürsün. Başarısız olursa gönderim yine tamamlanır, günlükte uyarı çıkar.
 - **"Bu profilde yüklenmiş boş mockup yok":** önce Boş Mockuplar sayfasından boş mockup yükleyip profile bağla.
 - **İlan profil değişikliğini almıyor:** ilan elle düzenlendiği için profilden kopmuştur. İlan sayfasında **Profile geri bağla**'ya bas.
 - **İçe aktarılan ilan düzenlenemiyor:** bu kasıtlı. Mağazadan gelen ilanlar salt okunurdur.

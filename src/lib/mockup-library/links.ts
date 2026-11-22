@@ -1,10 +1,13 @@
 // Profil <-> kutuphane mockup baglantilarinin SAF cozumlemesi (mockup uretimi ve profil gorunumu ortak kullanir).
 import { parsePrintAreas, type PrintArea } from "@/lib/mockups/geometry";
+import { mockupFieldsOf } from "@/lib/profile-media/types";
 import { effectiveColorValue } from "./types";
 
 export type LinkedMockupInput = {
   linkColorValue: string | null;
   linkRank: number;
+  /** "Ana gorsel" (profil baglantisi) */
+  linkIsPrimary?: boolean;
   mockup: {
     id: string;
     colorName: string;
@@ -15,6 +18,11 @@ export type LinkedMockupInput = {
     height: number | null;
     printAreas: string;
     createdAt: Date | number;
+    garmentType?: string;
+    genders?: string;
+    placements?: string;
+    views?: string;
+    viewNote?: string;
   };
 };
 
@@ -28,6 +36,13 @@ export type ResolvedMockup = {
   width: number | null;
   height: number | null;
   printAreas: PrintArea[];
+  /** Mockup'in Tisort turu (bos = her yerde kullanilir) ve cinsiyet/tasarim yeri/gorunum secimleri (mockup sayfasi filtreleri) */
+  garmentType: string;
+  genders: string[];
+  placements: string[];
+  views: string[];
+  /** Bu profilde "Ana gorsel" (mockup sayfasinda ilanda ilk siraya konur) */
+  isPrimary: boolean;
 };
 
 const t = (d: Date | number) => (typeof d === "number" ? d : d.getTime());
@@ -41,6 +56,7 @@ export function resolveLinkedMockups(links: readonly LinkedMockupInput[]): Resol
     const m = l.mockup;
     if (m.status !== "uploaded" || !m.driveFileId || seen.has(m.id)) continue;
     seen.add(m.id);
+    const f = mockupFieldsOf({ viewLabel: m.viewLabel, viewNote: m.viewNote ?? "", genders: m.genders ?? "[]", placements: m.placements ?? "[]", views: m.views ?? "[]" });
     out.push({
       id: m.id,
       driveFileId: m.driveFileId,
@@ -50,6 +66,11 @@ export function resolveLinkedMockups(links: readonly LinkedMockupInput[]): Resol
       width: m.width,
       height: m.height,
       printAreas: parsePrintAreas(m.printAreas),
+      garmentType: m.garmentType ?? "",
+      genders: [...f.genders],
+      placements: [...f.placements],
+      views: [...f.views],
+      isPrimary: l.linkIsPrimary === true,
     });
   }
   return out;

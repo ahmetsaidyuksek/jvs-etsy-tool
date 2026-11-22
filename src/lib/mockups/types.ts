@@ -12,8 +12,10 @@ export type RenderPlanDTO = {
   sku: { id: string; code: string; sectionName: string };
   profile: { id: string; name: string; fixedPhotosPosition: "before" | "after"; colors: PlanColor[] };
   designs: PlanDesign[];
-  /** Yalnizca yuklenmis (Drive'da) bos mockup'lar */
+  /** Yalnizca yuklenmis (Drive'da) bos mockup'lar; Tisort turu profil bedenleriyle uyusmayanlar zaten elenmistir */
   mockups: PlanMockup[];
+  /** Tisort turu <-> beden kuraliyla atlanan mockup'lar icin notlar ("Long Sleeve mockup'ı bu profilde ... atlandı.") */
+  garmentNotes: string[];
   /** Yuklenmis sabit fotograflar (sirali) */
   fixedPhotos: { id: string; fileName: string }[];
   video: { id: string; fileName: string } | null;

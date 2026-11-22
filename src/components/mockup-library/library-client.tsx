@@ -411,7 +411,10 @@ export function LibraryClient({ initial, options, driveConnected }: { initial: L
         />
         <p className="max-w-3xl text-xs text-muted-foreground">
           Mockup dosyaları Drive&apos;da <span className="font-medium">Etsy Tasarımları / Boş Mockuplar</span> klasöründe tutulur. Eski profil klasörlerindeki dosyalar bu düğmeyle (önizlemeyi onaylayarak) oraya taşınır ve yeni ad kuralına göre adlandırılır:{" "}
-          <span className="font-mono">Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama</span>. Profillerde kullanmak için profilin <Link href="/profiles" className="text-primary hover:underline">Görseller</Link> sekmesine bakın.
+          <span className="font-mono">Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama</span>. Profillerde kullanmak için profilin <Link href="/profiles" className="text-primary hover:underline">Görseller</Link> sekmesine bakın.{" "}
+          <span data-testid="garment-rule-hint">
+            Tişört türü kuralı: türü dolu mockup, bir profilde yalnızca profilin beden değerlerinden biri o türle başlıyorsa (örn. &quot;Long Sleeve / M&quot;) kullanılır; türü boş mockup her yerde kullanılır. Ana görsel (yıldız) profilin Görseller sekmesinde işaretlenir.
+          </span>
         </p>
       </div>
       <SectionTabs

@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowDown, ArrowUp, ImagePlus, Link2, Plus, Wand2, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ImagePlus, Link2, Plus, Star, Wand2, X } from "lucide-react";
 import {
   autoMatchAction,
   linkMockupsAction,
   moveLinkAction,
   setLinkColorAction,
+  setLinkPrimaryAction,
   unlinkMockupAction,
   type LinkResult,
 } from "@/app/(dashboard)/profiles/mockup-link-actions";
@@ -277,6 +278,20 @@ export function MockupLinksSection({
       <li key={m.id} className="space-y-1.5 rounded-lg border p-2" data-testid="link-card" data-mockup={m.id}>
         <div className="relative">
           <Thumb m={m} />
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="outline"
+            className={cn("absolute left-1 top-1 bg-background/90", l.isPrimary && "text-amber-500")}
+            aria-label={l.isPrimary ? `${m.fileName} ana görsel işaretini kaldır` : `${m.fileName} ana görsel yap`}
+            aria-pressed={l.isPrimary === true}
+            title={l.isPrimary ? "Ana görsel (ilanda ilk sırada). Kaldırmak için tıklayın." : "Ana görsel yap: bu renkte mockup sayfasında ilanın ilk görseli olur"}
+            disabled={busy}
+            onClick={() => void run(() => setLinkPrimaryAction(pid, m.id, !l.isPrimary), () => (l.isPrimary ? "Ana görsel işareti kaldırıldı." : "Ana görsel olarak işaretlendi."))}
+            data-testid="primary-toggle"
+          >
+            <Star className={cn(l.isPrimary && "fill-current")} />
+          </Button>
           <Button type="button" size="icon-xs" variant="outline" className="absolute right-1 top-1 bg-background/90 text-destructive" aria-label={`${m.fileName} bağlantısını kaldır`} disabled={busy} onClick={() => void run(() => unlinkMockupAction(pid, m.id))} data-testid="unlink">
             <X />
           </Button>
@@ -312,7 +327,7 @@ export function MockupLinksSection({
     <Section
       id="bos-mockup-eslestirme"
       title="Boş mockup eşleştirme"
-      description="Her renge kütüphanedeki boş mockup'lar bağlanır; mockup üretimi bu bağlantıları kullanır. Yükleme, düzenleme ve baskı kutuları Boş Mockuplar sayfasındadır. Bağlantılar anında kaydedilir."
+      description="Her renge kütüphanedeki boş mockup'lar bağlanır; mockup üretimi bu bağlantıları kullanır. Yükleme, düzenleme ve baskı kutuları Boş Mockuplar sayfasındadır. Bağlantılar anında kaydedilir. Yıldız (Ana görsel): bu profilde, renk başına bir mockup ilanın ilk görseli olur. Tişört türü dolu bir mockup yalnızca bedenleri o türle başlayan profillerde kullanılır (örn. Long Sleeve / M); türü boş mockup her yerde kullanılır."
     >
       <div className="flex flex-wrap items-center gap-2">
         {hasColors && (

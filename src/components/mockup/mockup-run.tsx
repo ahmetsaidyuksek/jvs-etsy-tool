@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Loader2, RotateCcw, Square, UploadCloud } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Loader2, RotateCcw, Square, Star, UploadCloud } from "lucide-react";
 import {
   completeMockupFileAction,
   failMockupFileAction,
@@ -17,6 +17,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { MultiSelect } from "@/components/profiles/multi-select";
 import {
   blockedReasons,
   countStatuses,
@@ -31,9 +33,20 @@ import {
 import { createDriveReader, type DriveReader } from "@/lib/mockups/drive-read";
 import { renderPlan, runUploads, type RenderedImage, type UploadTarget } from "@/lib/mockups/engine";
 import {
+  EMPTY_MOCKUP_FILTERS,
+  clearVisible,
+  collectFilterOptions,
+  defaultSelectionPrimaryAware,
+  hasActiveFilters,
+  insertKey,
+  selectVisible,
+  visibleKeys,
+  type FilterOptions,
+  type MockupFilters,
+} from "@/lib/mockups/selection";
+import {
   MAX_RENDERS_PER_PAIR,
   composeListingImages,
-  defaultSelection,
   listingBudget,
   moveItem,
   planRenders,
@@ -75,6 +88,24 @@ type RenderCtx = { ac: AbortController; stale: boolean };
 const EXPANDED_BY_DEFAULT = 3;
 const pairKey = (p: RunPair) => `${p.sku.id}|${p.profile.id}`;
 const errMsg = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
+
+/** Bir ciftin mockup kimligi -> plan mockup'i. */
+const mockupMapOf = (s: PairState) => new Map((s.plan?.mockups ?? []).map((m) => [m.id, m]));
+
+/** Secim sirasi icin: anahtar -> {ana gorsel mi, mockup sirasi}. */
+function selectionInfo(s: PairState): (key: string) => { primary: boolean; rank: number } | undefined {
+  const mockups = mockupMapOf(s);
+  return (key) => {
+    const img = s.images.get(key);
+    const m = img ? mockups.get(img.mockupId) : undefined;
+    return m ? { primary: m.isPrimary, rank: m.rank } : undefined;
+  };
+}
+
+/** Filtreye uyan (gorunen) gorsel anahtarlari. */
+function visibleOf(s: PairState, filters: MockupFilters): string[] {
+  return visibleKeys([...s.images.values()], mockupMapOf(s), filters);
+}
 
 function skipText(skipped: readonly SkippedDesign[]): string {
   const parts = skipped.map((s) =>
@@ -123,6 +154,8 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
   const [summary, setSummary] = useState<{ done: number; failed: number; skipped: number } | null>(null);
   const ctxRef = useRef<RenderCtx | null>(null);
   const stopRef = useRef({ aborted: false });
+  // Filtreler bu calismaya ozeldir (kalici degildir); yalnizca secim asamasinda hangi gorsellerin gorunecegini/toplu islemden etkilenecegini belirler.
+  const [filters, setFilters] = useState<MockupFilters>(EMPTY_MOCKUP_FILTERS);
 
   const setMode = useCallback((m: "idle" | "rendering" | "uploading") => {
     modeRef.current = m;
@@ -184,11 +217,11 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
         if (!res.ok) return stop(res.error);
         const p = res.data;
         set({ plan: p });
-        if (p.mockups.length === 0) return stop("Bu profilde yüklenmiş boş mockup yok.", true);
+        if (p.mockups.length === 0) return stop(p.garmentNotes.length > 0 ? p.garmentNotes.join(" ") : "Bu profilde yüklenmiş boş mockup yok.", true);
         const { jobs, skipped } = planRenders(p.designs, p.mockups, p.profile.colors);
         if (jobs.length === 0) return stop(skipped.length > 0 ? skipText(skipped) : "Uyumlu boş mockup bulunamadı.", true);
         if (jobs.length > MAX_RENDERS_PER_PAIR) return stop(`Çok fazla görsel üretilecek (${jobs.length}); en fazla ${MAX_RENDERS_PER_PAIR}.`);
-        if (skipped.length > 0) set({ notes: [skipText(skipped)] });
+        if (skipped.length > 0 || p.garmentNotes.length > 0) set({ notes: [...p.garmentNotes, ...(skipped.length > 0 ? [skipText(skipped)] : [])] });
 
         onProgress(0, jobs.length);
         const outcome = await renderPlan({
@@ -209,7 +242,7 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
         if (!live()) return "cancelled";
 
         const slots = listingBudget(p.fixedPhotos.length, 0).slots;
-        const msgs: string[] = [];
+        const msgs: string[] = [...p.garmentNotes];
         if (skipped.length > 0) msgs.push(skipText(skipped));
         if (outcome.failed.length > 0) msgs.push(`${outcome.failed.length} görsel üretilemedi: ${outcome.failed[0].error}`);
         if (outcome.cancelled) msgs.push(`İptal edildi; ${outcome.images.length} görsel hazır.`);
@@ -221,7 +254,7 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
           }
           return stop(outcome.failed[0] ? `Hiç görsel üretilemedi: ${outcome.failed[0].error}` : "Hiç görsel üretilemedi.");
         }
-        set({ status: "ready", order: defaultSelection(outcome.images, slots), notes: msgs });
+        set({ status: "ready", order: defaultSelectionPrimaryAware(outcome.images, new Map(p.mockups.map((m) => [m.id, m])), slots), notes: msgs });
         return outcome.cancelled ? "cancelled" : "ok";
       } catch (err) {
         return stop(errMsg(err, "Üretim başarısız oldu."));
@@ -391,6 +424,22 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
     patch(key, (s) => ({ order: fn(s.order) }));
   }
 
+  const filterOptions = useMemo<FilterOptions>(
+    () => collectFilterOptions(Object.values(states).flatMap((s) => s.plan?.mockups ?? [])),
+    [states],
+  );
+
+  /** Toplu secim: yalnizca filtreye uyan gorseller (secili ve duzenlenebilir ciftlerde). */
+  function bulk(key: string, mode: "select" | "clear") {
+    patch(key, (s) => {
+      const visible = visibleOf(s, filters);
+      if (mode === "clear") return { order: clearVisible(s.order, visible) };
+      const slots = s.plan ? listingBudget(s.plan.fixedPhotos.length, 0).slots : MAX_LISTING_IMAGES;
+      return { order: selectVisible(s.order, visible, slots, selectionInfo(s)) };
+    });
+  }
+  const editableKeys = keys.filter((k) => states[k].status === "ready" || states[k].status === "failed");
+
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
@@ -493,6 +542,15 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
         )}
       </div>
 
+      <FilterBar
+        options={filterOptions}
+        filters={filters}
+        onChange={setFilters}
+        disabled={mode !== "idle" || editableKeys.length === 0}
+        onSelectAll={() => editableKeys.forEach((k) => bulk(k, "select"))}
+        onClearAll={() => editableKeys.forEach((k) => bulk(k, "clear"))}
+      />
+
       <div className="space-y-3">
         {pairs.map((p) => {
           const key = pairKey(p);
@@ -502,6 +560,8 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
               key={key}
               pair={p}
               state={s}
+              filters={filters}
+              onBulk={(m) => bulk(key, m)}
               idle={mode === "idle"}
               canUploadOne={mode === "idle" && (s.status === "ready" || s.status === "failed")}
               onToggleOpen={() => patch(key, (x) => ({ expanded: !x.expanded }))}
@@ -509,7 +569,7 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
                 setSel(key, (o) => {
                   if (o.includes(imgKey)) return o.filter((k) => k !== imgKey);
                   const slots = s.plan ? listingBudget(s.plan.fixedPhotos.length, 0).slots : MAX_LISTING_IMAGES;
-                  return o.length >= slots ? o : [...o, imgKey];
+                  return o.length >= slots ? o : insertKey(o, imgKey, selectionInfo(s));
                 })
               }
               onMove={(idx, dir) => setSel(key, (o) => moveItem(o, idx, dir))}
@@ -544,6 +604,8 @@ function StatusChip({ status }: { status: PairStatus }) {
 function PairCard({
   pair,
   state,
+  filters,
+  onBulk,
   idle,
   canUploadOne,
   onToggleOpen,
@@ -555,6 +617,8 @@ function PairCard({
 }: {
   pair: RunPair;
   state: PairState;
+  filters: MockupFilters;
+  onBulk: (mode: "select" | "clear") => void;
   idle: boolean;
   canUploadOne: boolean;
   onToggleOpen: () => void;
@@ -571,6 +635,9 @@ function PairCard({
   const folderPath = plan ? `Etsy Tasarımları / ${plan.sku.sectionName} / ${sku.code} / ${sanitizeName(profile.name, 120) || "Profil"}` : null;
   const orderedList = plan ? composeListingImages(order, plan.fixedPhotos, plan.profile.fixedPhotosPosition) : [];
   const showBody = status === "ready" || status === "uploading" || status === "failed";
+  const filtersActive = hasActiveFilters(filters);
+  const visible = useMemo(() => new Set(visibleOf(state, filters)), [state, filters]);
+  const primaryIds = useMemo(() => new Set((plan?.mockups ?? []).filter((m) => m.isPrimary).map((m) => m.id)), [plan]);
 
   return (
     <Card>
@@ -631,8 +698,24 @@ function PairCard({
             </ul>
           )}
 
+          {plan && showBody && images.size > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <Button type="button" variant="outline" size="xs" disabled={!editable} onClick={() => onBulk("select")} data-testid="select-visible">
+                {filtersActive ? "Filtredekileri seç" : "Tümünü seç"}
+              </Button>
+              <Button type="button" variant="outline" size="xs" disabled={!editable} onClick={() => onBulk("clear")} data-testid="clear-visible">
+                {filtersActive ? "Filtredekileri temizle" : "Temizle"}
+              </Button>
+              {filtersActive && (
+                <span data-testid="visible-count">
+                  {visible.size}/{images.size} görsel gösteriliyor
+                </span>
+              )}
+            </div>
+          )}
+
           {plan && (status === "rendering" || showBody) && images.size > 0 && (
-            <PreviewGrid plan={plan} images={images} order={order} selectable={editable} full={budget.remaining === 0} onToggle={onToggleImage} />
+            <PreviewGrid plan={plan} images={images} order={order} visible={visible} selectable={editable} full={budget.remaining === 0} onToggle={onToggleImage} />
           )}
 
           {plan && showBody && (
@@ -679,6 +762,11 @@ function PairCard({
                           <span className="min-w-0 flex-1 truncate">
                             {img ? `Tasarım ${img.designNumber} · ${img.colorValue} · ${img.viewLabel}` : entry.item}
                           </span>
+                          {img && primaryIds.has(img.mockupId) && (
+                            <span className="flex items-center gap-0.5 text-xs text-amber-600 dark:text-amber-400" title="Ana görsel: ilanda ilk sıraya konur">
+                              <Star className="size-3.5 fill-current" /> Ana
+                            </span>
+                          )}
                           <Button
                             type="button"
                             variant="ghost"
@@ -805,6 +893,7 @@ function PreviewGrid({
   plan,
   images,
   order,
+  visible,
   selectable,
   full,
   onToggle,
@@ -812,14 +901,17 @@ function PreviewGrid({
   plan: RenderPlanDTO;
   images: ReadonlyMap<string, Img>;
   order: readonly string[];
+  /** Filtreye uyan (gosterilen) gorsel anahtarlari */
+  visible: ReadonlySet<string>;
   selectable: boolean;
   full: boolean;
   onToggle: (key: string) => void;
 }) {
+  const primaryIds = new Set(plan.mockups.filter((m) => m.isPrimary).map((m) => m.id));
   return (
     <div className="space-y-5">
       {plan.designs.map((d) => {
-        const list = [...images.values()].filter((i) => i.designId === d.id);
+        const list = [...images.values()].filter((i) => i.designId === d.id && visible.has(i.key));
         if (list.length === 0) return null;
         return (
           <section key={d.id} className="space-y-2">
@@ -857,6 +949,11 @@ function PreviewGrid({
                         {pos + 1}
                       </span>
                     )}
+                    {primaryIds.has(img.mockupId) && (
+                      <span className="absolute bottom-12 left-2 flex items-center gap-0.5 rounded-md bg-background/90 px-1.5 py-0.5 text-[11px] font-medium text-amber-600 shadow-sm dark:text-amber-400">
+                        <Star className="size-3 fill-current" /> Ana görsel
+                      </span>
+                    )}
                     <span className="space-y-0.5 p-2 text-xs">
                       <span className="block font-medium">Tasarım {img.designNumber}</span>
                       <span className="block truncate text-muted-foreground">
@@ -870,6 +967,71 @@ function PreviewGrid({
           </section>
         );
       })}
+    </div>
+  );
+}
+
+// --- Filtre cubugu --------------------------------------------------------------------------------------
+
+function FilterBar({
+  options,
+  filters,
+  onChange,
+  disabled,
+  onSelectAll,
+  onClearAll,
+}: {
+  options: FilterOptions;
+  filters: MockupFilters;
+  onChange: (f: MockupFilters) => void;
+  disabled: boolean;
+  onSelectAll: () => void;
+  onClearAll: () => void;
+}) {
+  const dims: { key: keyof MockupFilters; label: string }[] = [
+    { key: "garmentTypes", label: "Tişört türü" },
+    { key: "genders", label: "Cinsiyet" },
+    { key: "views", label: "Görünüm" },
+    { key: "placements", label: "Tasarım yeri" },
+  ];
+  const shown = dims.filter((d) => options[d.key].length > 0);
+  if (shown.length === 0) return null;
+  const active = hasActiveFilters(filters);
+  return (
+    <div className="space-y-2 rounded-xl border p-3" data-testid="mockup-filters">
+      <div className="flex flex-wrap items-end gap-3">
+        {shown.map((d) => (
+          <div key={d.key} className="space-y-1">
+            <Label htmlFor={`mf-${d.key}`} className="text-xs">
+              {d.label}
+            </Label>
+            <MultiSelect
+              id={`mf-${d.key}`}
+              className="w-44"
+              value={filters[d.key]}
+              onChange={(next) => onChange({ ...filters, [d.key]: next })}
+              options={options[d.key]}
+              placeholder="Hepsi"
+            />
+          </div>
+        ))}
+        {active && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange(EMPTY_MOCKUP_FILTERS)}>
+            Filtreleri temizle
+          </Button>
+        )}
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onSelectAll}>
+            {active ? "Filtredekileri tüm çiftlerde seç" : "Tümünü seç"}
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onClearAll}>
+            {active ? "Filtredekileri tüm çiftlerde temizle" : "Tümünü temizle"}
+          </Button>
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Filtreler yalnızca gösterilen önizlemeleri ve &quot;Tümünü seç / temizle&quot; düğmelerini etkiler; gizli görsellerin mevcut seçimi korunur. Filtre bu çalışmaya özeldir.
+      </p>
     </div>
   );
 }

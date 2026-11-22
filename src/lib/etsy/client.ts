@@ -22,6 +22,7 @@ import type {
   UpdateListingInput,
   UpdateListingPropertyInput,
   UpdatePersonalizationInput,
+  UpdateVariationImagesInput,
 } from "./types";
 import { EtsyApiError, parseEtsyErrorBody } from "./errors";
 import { DailyLimitError, etsyRateLimiter, type RateLimiter } from "./rate-limit";
@@ -99,6 +100,8 @@ export interface EtsyApi {
   uploadListingImage(listingId: number, input: UploadImageInput): Promise<EtsyListingImage>;
   deleteListingImage(listingId: number, imageId: number): Promise<void>;
   getListingImages(listingId: number): Promise<EtsyListingImage[]>;
+  /** POST .../listings/{id}/variation-images (yazma; yalnizca uygulama ilani; mevcut varyasyon gorsellerini degistirir) */
+  updateVariationImages(listingId: number, input: UpdateVariationImagesInput): Promise<void>;
   getListingVideos(listingId: number): Promise<EtsyListingVideo[]>;
   getListingPersonalization(listingId: number): Promise<EtsyListingPersonalization>;
   /** POST /shops/{shop}/sections (yazma). Donus: olusan bolum. */
@@ -349,6 +352,10 @@ export class RealEtsyApi implements EtsyApi {
 
   async deleteListingImage(listingId: number, imageId: number) {
     await this.send<void>(req.deleteListingImage(this.requireShopId(), listingId, imageId));
+  }
+
+  async updateVariationImages(listingId: number, input: UpdateVariationImagesInput) {
+    await this.send<unknown>(req.updateVariationImages(this.requireShopId(), listingId, input));
   }
 
   async getListingImages(listingId: number) {

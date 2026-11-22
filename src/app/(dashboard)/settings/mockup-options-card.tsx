@@ -55,6 +55,12 @@ function ListEditor({
   return (
     <div className="space-y-2" data-testid={`options-${kind}`}>
       <h3 className="text-sm font-semibold">{label}</h3>
+      {kind === "garmentTypes" && (
+        <p className="text-xs text-muted-foreground" data-testid="garment-rule-hint">
+          Eşleşme kuralı: türü dolu bir boş mockup, bir profilde yalnızca profilin beden değerlerinden biri o türle başlıyorsa kullanılır (örn. &quot;Long Sleeve / M&quot;).
+          Bedenleri hiçbir tür adıyla başlamayan profillerde (S, M, L…) tür elemesi yapılmaz; türü boş mockup her yerde kullanılır.
+        </p>
+      )}
       <ul className="space-y-1.5" aria-label={`${label} listesi`}>
         {list.map((v, i) => (
           <li key={v} className="flex items-center gap-1.5 rounded-md border px-2 py-1">

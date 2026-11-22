@@ -123,6 +123,8 @@ model ListingImage {
   driveFileId String?
   /// url | mockup | fixed
   source      String   @default("url")
+  /// Mockup gorselinin ait oldugu renk degeri (Etsy varyasyon gorselleri icin); NULL = renk yok
+  colorValue  String?
   createdAt   DateTime @default(now())
 
   @@index([listingId])
@@ -358,6 +360,8 @@ model ProfileMockupLink {
   libraryMockup   LibraryMockup  @relation(fields: [libraryMockupId], references: [id], onDelete: Cascade)
   colorValue      String?
   rank            Int            @default(0)
+  /// "Ana gorsel": profil + etkin renk basina en fazla bir baglanti (uygulama katmaninda saglanir); mockup sayfasinda ilanda ilk siraya konur
+  isPrimary       Boolean        @default(false)
   createdAt       DateTime       @default(now())
 
   @@unique([profileId, libraryMockupId])

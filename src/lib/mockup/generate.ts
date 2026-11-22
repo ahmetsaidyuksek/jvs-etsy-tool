@@ -36,6 +36,8 @@ import { rowToLegacyView } from "@/lib/variations/legacy";
 import { replaceListingDriveMedia } from "@/lib/repositories/listings";
 import { ensureSkuFolder } from "@/lib/sections/service";
 import { getLinkedMockupsForGeneration } from "@/lib/mockup-library/service";
+import { garmentSkipNote, splitByGarmentType } from "@/lib/mockup-library/garment-match";
+import { getMockupOptions } from "@/lib/settings";
 import { UploadError, errorMessage as message, mapLimit } from "@/lib/uploads/core";
 import { createDrafts, DraftError } from "./create-drafts";
 
@@ -90,7 +92,12 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
   }));
 
   // Profile bagli kutuphane mockup'lari (etkin renk = baglanti degeri ya da mockup rengi adi); baski kutulari mockup'a aittir.
-  const mockups = await getLinkedMockupsForGeneration(profileId);
+  const linked = await getLinkedMockupsForGeneration(profileId);
+  const legacy = rowToLegacyView(profile);
+  // Tisort turu <-> beden: turu hicbir bedenle baslamayan mockup bu profilde atlanir (turu bos olanlar her yerde kullanilir).
+  const garment = splitByGarmentType(linked, legacy.sizes.map((s) => s.value), (await getMockupOptions()).garmentTypes);
+  const mockups = garment.allowed;
+  const garmentNotes = garment.excludedTypes.map(garmentSkipNote);
 
   const uploaded = profile.media.filter((m) => m.status === "uploaded" && m.driveFileId);
   const [previousCount, listing] = await Promise.all([
@@ -105,10 +112,11 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
       id: profile.id,
       name: profile.name,
       fixedPhotosPosition: profile.fixedPhotosPosition === "before" ? "before" : "after",
-      colors: rowToLegacyView(profile).colors,
+      colors: legacy.colors,
     },
     designs,
     mockups,
+    garmentNotes,
     fixedPhotos: uploaded.filter((m) => m.kind === "photo").map((m) => ({ id: m.id, fileName: m.fileName })),
     video: video ? { id: video.id, fileName: video.fileName } : null,
     previousCount,
@@ -332,11 +340,17 @@ export async function finalizeRun(raw: { runId: string; trashPrevious: boolean }
   }
   if (!listing) throw new UploadError("Taslak ilan bulunamadı.");
 
+  // Mockup gorselinin rengi (etkin profil rengi): Etsy varyasyon gorselleri icin ilan gorseline yazilir.
+  const colorOf = new Map(plan.mockups.map((m) => [m.id, m.colorValue]));
   const ordered = composeListingImages(
-    selected.map((r) => r.driveFileId!),
+    selected.map((r) => ({ driveFileId: r.driveFileId!, colorValue: colorOf.get(r.blankMockupId) ?? null })),
     fixed,
     plan.profile.fixedPhotosPosition,
-  ).map((x) => ({ driveFileId: x.item, source: x.kind === "mockup" ? ("mockup" as const) : ("fixed" as const) }));
+  ).map((x) =>
+    x.kind === "mockup"
+      ? { driveFileId: x.item.driveFileId, source: "mockup" as const, colorValue: x.item.colorValue }
+      : { driveFileId: x.item, source: "fixed" as const },
+  );
   const ok = await replaceListingDriveMedia(listing.id, ordered, videoDriveFileId);
   if (!ok) throw new UploadError("Taslak ilan bulunamadı.");
 

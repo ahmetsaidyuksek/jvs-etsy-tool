@@ -2,7 +2,7 @@
 import { colorKey, effectiveColorValue } from "./types";
 
 /** Profilin bir kutuphane mockup'ina baglantisi (DTO). colorValue: elle gecersiz kilma (null = mockup rengi adi). */
-export type ProfileLinkDTO = { mockupId: string; colorValue: string | null; rank: number };
+export type ProfileLinkDTO = { mockupId: string; colorValue: string | null; rank: number; /** "Ana gorsel" (profil + etkin renk basina en fazla bir tane) */ isPrimary?: boolean };
 export type MatchMockup = { id: string; colorName: string; status: string };
 
 /** Profil rengine baglarken saklanacak deger: mockup rengi adi AYNIYSA null (ad eslesmesi), degilse profil rengi (gecersiz kilma). */
@@ -74,4 +74,15 @@ export function missingColors(profileColors: readonly string[], links: readonly 
     if (m && m.status === "uploaded") have.add(effectiveColorValue(l.colorValue, m.colorName));
   }
   return profileColors.filter((c) => !have.has(c));
+}
+
+/**
+ * "Ana gorsel" kurali: profil + ETKIN RENK basina en fazla bir tane. `mockupId` ana yapilirken ayni renk grubundaki digerlerinin
+ * isaretini kaldirmak icin kimlikleri doner (kendisi haric). `groupOf` baglantinin grubunu (etkin renk) verir.
+ */
+export function primaryClearIds(links: readonly ProfileLinkDTO[], groupOf: (l: ProfileLinkDTO) => string, mockupId: string): string[] {
+  const me = links.find((l) => l.mockupId === mockupId);
+  if (!me) return [];
+  const g = groupOf(me);
+  return links.filter((l) => l.mockupId !== mockupId && l.isPrimary && groupOf(l) === g).map((l) => l.mockupId);
 }

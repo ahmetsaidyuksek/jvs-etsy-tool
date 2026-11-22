@@ -196,3 +196,51 @@ describe("profil eslestirme (faz 2)", () => {
     assert.deepEqual(links.map((l) => l.rank), [1, 2, 3, 4]);
   });
 });
+
+describe("ana görsel (profil + etkin renk başına en fazla bir)", () => {
+  test("yeni ana, aynı etkin renkteki eskisini kaldırır; başka renk ve başka profil etkilenmez; çözümleme isPrimary taşır", async () => {
+    const black = (await svc.createColor("Black", "dark")).colors[0];
+    const white = (await svc.createColor("White", "light")).colors.find((c) => c.name === "White")!;
+    const b1 = await mk(black.id, { garmentType: "Long Sleeve", genders: ["Kadın"], views: ["Ön"] });
+    const b2 = await mk(black.id);
+    const w1 = await mk(white.id);
+    const p = await profile("PP");
+    const other = await profile("PO");
+    await svc.linkMockupsToProfile(p.id, [b1.id, b2.id, w1.id]);
+    await svc.linkMockupsToProfile(other.id, [b1.id]);
+
+    await svc.setLinkPrimary(p.id, b1.id, true);
+    await svc.setLinkPrimary(p.id, w1.id, true);
+    let links = await svc.getProfileLinks(p.id);
+    assert.deepEqual(links.filter((l) => l.isPrimary).map((l) => l.mockupId).sort(), [b1.id, w1.id].sort());
+
+    await svc.setLinkPrimary(p.id, b2.id, true); // Black grubunda b1 yerine b2
+    links = await svc.getProfileLinks(p.id);
+    assert.deepEqual(links.filter((l) => l.isPrimary).map((l) => l.mockupId).sort(), [b2.id, w1.id].sort());
+    assert.equal((await svc.getProfileLinks(other.id))[0].isPrimary, false);
+
+    await svc.setLinkPrimary(p.id, w1.id, false);
+    assert.equal((await svc.getProfileLinks(p.id)).find((l) => l.mockupId === w1.id)!.isPrimary, false);
+    await assert.rejects(svc.setLinkPrimary(p.id, "yok", true), /Bağlantı bulunamadı/);
+
+    const resolved = await svc.getLinkedMockupsForGeneration(p.id);
+    const r1 = resolved.find((r) => r.id === b1.id)!;
+    assert.equal(r1.isPrimary, false);
+    assert.equal(resolved.find((r) => r.id === b2.id)!.isPrimary, true);
+    assert.equal(r1.garmentType, "Long Sleeve");
+    assert.deepEqual(r1.genders, ["Kadın"]);
+    assert.deepEqual(r1.views, ["Ön"]);
+  });
+
+  test("etkin renk: elle eşleştirilmiş (override) bağlantılar aynı renk grubunda sayılır", async () => {
+    const black = (await svc.createColor("Black", "dark")).colors[0];
+    const a = await mk(black.id);
+    const b = await mk(black.id);
+    const p = await profile("PX");
+    await svc.linkMockupsToProfile(p.id, [a.id], "Siyah"); // override "Siyah"
+    await svc.linkMockupsToProfile(p.id, [b.id]); // etkin "Black"
+    await svc.setLinkPrimary(p.id, a.id, true);
+    await svc.setLinkPrimary(p.id, b.id, true); // farkli etkin renk: ikisi de ana kalir
+    assert.equal((await svc.getProfileLinks(p.id)).filter((l) => l.isPrimary).length, 2);
+  });
+});

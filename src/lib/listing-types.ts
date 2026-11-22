@@ -276,6 +276,8 @@ export type ListingImageDTO = {
   driveFileId: string | null;
   /** url | mockup | fixed */
   source: string;
+  /** Mockup gorselinin ait oldugu renk (Etsy varyasyon gorselleri icin); null = renk yok */
+  colorValue: string | null;
 };
 
 export type ListingVariationDTO = {

@@ -34,6 +34,11 @@ const mock = (id: string, colorValue: string, rank: number, areas: PrintArea[], 
   width: 2000,
   height: 2400,
   printAreas: areas,
+  garmentType: "",
+  genders: [],
+  placements: [],
+  views: [],
+  isPrimary: false,
 });
 const design = (id: string, number: number, inkTone: PlanDesign["inkTone"], roles: PlanDesign["files"][number]["role"][]): PlanDesign => ({
   id,

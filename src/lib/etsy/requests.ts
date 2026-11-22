@@ -96,6 +96,19 @@ export const req = {
       },
     };
   },
+  /**
+   * Varyasyon gorselleri (Etsy OpenAPI: operationId updateVariationImages; yontem POST, govde JSON). Mevcut tum varyasyon
+   * gorsellerini TAMAMEN degistirir; yalnizca tek ozellik (property_id) icin gonderilebilir. Yol `/shops/{shop}/listings/{id}/...`
+   * oldugundan sahiplik kilidi (yalnizca uygulamanin kendi ilani) aynen uygulanir. Deneme planinda degerler yer tutucu olabilir.
+   */
+  updateVariationImages(shop: Id, listing: Id, input: { variation_images: { property_id: Id; value_id: Id; image_id: Id }[] }): EtsyRequestSpec {
+    return {
+      op: "updateVariationImages",
+      method: "POST",
+      path: `/shops/${shop}/listings/${listing}/variation-images`,
+      body: { kind: "json", json: input },
+    };
+  },
   deleteListingImage(shop: Id, listing: Id, image: Id): EtsyRequestSpec {
     return { op: "deleteListingImage", method: "DELETE", path: `/shops/${shop}/listings/${listing}/images/${image}`, body: none };
   },

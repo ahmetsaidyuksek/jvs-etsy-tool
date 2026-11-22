@@ -20,7 +20,7 @@ const LONG_DESC = "Soft garment-dyed tee with a vintage print. ".repeat(8);
 const TAGS = Array.from({ length: 13 }, (_, i) => `tag number ${i}`);
 
 function img(i: number) {
-  return { id: `i${i}`, url: `https://example.com/${i}.jpg`, etsyImageId: null, rank: i + 1, altText: null, driveFileId: null, source: "url" };
+  return { id: `i${i}`, url: `https://example.com/${i}.jpg`, etsyImageId: null, rank: i + 1, altText: null, driveFileId: null, source: "url", colorValue: null };
 }
 function variation(id: string, propertyName: string, value: string, isEnabled = true) {
   return { id, propertyName, value, price: null, quantity: null, sku: null, isEnabled };

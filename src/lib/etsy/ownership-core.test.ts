@@ -12,6 +12,7 @@ test("ilan alt yolları ilan kimliğine çözülür", () => {
     assert.deepEqual(classifyEtsyWritePath(method, "/shops/9/listings/123/images/55"), { kind: "listing", id: "123" });
     assert.deepEqual(classifyEtsyWritePath(method, "/shops/9/listings/123/personalization"), { kind: "listing", id: "123" });
     assert.deepEqual(classifyEtsyWritePath(method, "/shops/9/listings/123/properties/200"), { kind: "listing", id: "123" });
+    assert.deepEqual(classifyEtsyWritePath(method, "/shops/9/listings/123/variation-images"), { kind: "listing", id: "123" });
   }
 });
 

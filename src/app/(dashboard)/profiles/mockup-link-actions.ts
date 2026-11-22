@@ -11,6 +11,7 @@ import {
   linkMockupsToProfile,
   moveProfileLink,
   setLinkColorValue,
+  setLinkPrimary,
   unlinkMockupFromProfile,
 } from "@/lib/mockup-library/service";
 
@@ -95,5 +96,18 @@ export async function moveLinkAction(profileId: string, mockupId: string, dir: "
     return await done(p.data.profileId);
   } catch (err) {
     return fail(err, "Sıra değiştirilemedi.");
+  }
+}
+
+/** "Ana görsel" işareti (profil + renk başına en fazla bir tane; yeni ana, aynı renkteki eskisini kaldırır). */
+export async function setLinkPrimaryAction(profileId: string, mockupId: string, primary: boolean): Promise<LinkResult> {
+  await requireSession();
+  const p = z.object({ profileId: id64, mockupId: id64, primary: z.boolean() }).safeParse({ profileId, mockupId, primary });
+  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    await setLinkPrimary(p.data.profileId, p.data.mockupId, p.data.primary);
+    return await done(p.data.profileId);
+  } catch (err) {
+    return fail(err, "Ana görsel işareti değiştirilemedi.");
   }
 }

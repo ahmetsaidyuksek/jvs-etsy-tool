@@ -31,12 +31,13 @@ import {
 } from "./media";
 import { checkListingReadiness } from "@/lib/readiness/check";
 import { buildFallbackPersonalization, resolveListing, type ResolvedListing } from "./payload";
+import { collectPropertyValues, describeVariationImages, planVariationImages, toVariationImageItems, type ColorImage } from "./variation-images";
 
 type Id = number | string;
 
 // --- Adimlar ve gunluk ----------------------------------------------------------------------
 
-export const STEP_IDS = ["section", "listing", "inventory", "images", "video", "personalization", "properties", "reconcile"] as const;
+export const STEP_IDS = ["section", "listing", "inventory", "images", "variationImages", "video", "personalization", "properties", "reconcile"] as const;
 export type StepId = (typeof STEP_IDS)[number];
 
 export const STEP_TITLES: Record<StepId, string> = {
@@ -44,6 +45,7 @@ export const STEP_TITLES: Record<StepId, string> = {
   listing: "İlan oluşturma/güncelleme",
   inventory: "Fiyat, adet ve SKU (envanter)",
   images: "Görseller",
+  variationImages: "Varyasyon görselleri",
   video: "Video",
   personalization: "Kişiselleştirme",
   properties: "Kategori özellikleri",
@@ -121,6 +123,7 @@ interface PushOps {
   updateInventory(id: Id, input: UpdateInventoryInput): Promise<void>;
   uploadImage(id: Id, f: ImageFile): Promise<Id>;
   deleteImage(id: Id, imageId: Id): Promise<void>;
+  setVariationImages(id: Id, items: { property_id: Id; value_id: Id; image_id: Id }[]): Promise<void>;
   uploadVideo(id: Id, f: VideoFile): Promise<Id>;
   deleteVideo(id: Id, videoId: Id): Promise<void>;
   setPersonalization(id: Id, input: UpdatePersonalizationInput): Promise<void>;
@@ -140,6 +143,8 @@ function realOps(api: EtsyApi): PushOps {
       return (await api.uploadListingImage(n(id), { data: f.data, filename: f.filename, contentType: f.contentType, rank: f.rank, altText: f.altText })).listing_image_id;
     },
     deleteImage: (id, imageId) => api.deleteListingImage(n(id), n(imageId)),
+    setVariationImages: (id, items) =>
+      api.updateVariationImages(n(id), { variation_images: items.map((i) => ({ property_id: n(i.property_id), value_id: n(i.value_id), image_id: n(i.image_id) })) }),
     uploadVideo: async (id, f) => {
       if (!f.data) throw new SyncError("Video verisi yok.");
       return (await api.uploadListingVideo(n(id), { data: f.data, filename: f.filename, contentType: f.contentType })).video_id;
@@ -166,6 +171,7 @@ function planOps(shop: Id, rec: Recorder): PushOps {
     updateInventory: async (id, input) => w(req.updateListingInventory(id, input)),
     uploadImage: async (id, f) => (w(req.uploadListingImage(shop, id, f)), `{new_image_${++imageSeq}}`),
     deleteImage: async (id, imageId) => w(req.deleteListingImage(shop, id, imageId)),
+    setVariationImages: async (id, items) => w(req.updateVariationImages(shop, id, { variation_images: items })),
     uploadVideo: async (id, f) => (w(req.uploadListingVideo(shop, id, f)), "{new_video_id}"),
     deleteVideo: async (id, videoId) => w(req.deleteListingVideo(shop, id, videoId)),
     setPersonalization: async (id, input) => w(req.updateListingPersonalization(shop, id, input)),
@@ -330,7 +336,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   const fingerprint = fingerprintOf({
     create: baseResolved.create,
     inventory: baseResolved.inventory,
-    images: locals.map((i) => [i.driveFileId ?? i.url, i.rank, i.altText]),
+    images: locals.map((i) => [i.driveFileId ?? i.url, i.rank, i.altText, i.colorValue]),
     video: listing.videoDriveFileId,
     questions,
     attrs: listing.attributes,
@@ -345,6 +351,9 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   if (prev && prev.fingerprint === fingerprint && prev.steps.some((s) => s.status === "error")) {
     for (const s of prev.steps) if (s.status === "ok") completed.add(s.id);
   }
+
+  // Varyasyon gorselleri idempotent (tam degistirme) ve hata verse de gonderimi bozmaz: onceki denemede "tamam" sayilsa da her seferinde yeniden denenir.
+  completed.delete("variationImages");
 
   const log: PushLog = {
     v: 1,
@@ -367,6 +376,8 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   let resolved: ResolvedListing = baseResolved;
   let personalizationMode: PersonalizationMode = completed.has("personalization") ? (prev?.personalizationMode ?? "none") : "none";
   let finalImageCount = locals.length;
+  /** Yerel gorsel kimligi -> Etsy gorsel kimligi (ya da deneme yer tutucusu); varyasyon gorselleri icin */
+  const imageRefById = new Map<string, string>();
 
   const withSection = (r: ResolvedListing): ResolvedListing => {
     if (etsySectionId == null) return r;
@@ -470,6 +481,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
       for (const [idx, img] of locals.entries()) {
         if (img.etsyImageId && keep.has(img.etsyImageId)) {
           finalIds.push(img.etsyImageId);
+          imageRefById.set(img.id, img.etsyImageId);
           continue;
         }
         if (!dry && img.etsyImageId) await prisma.listingImage.update({ where: { id: img.id }, data: { etsyImageId: null } });
@@ -492,6 +504,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
         });
         if (!dry) await prisma.listingImage.update({ where: { id: img.id }, data: { etsyImageId: String(newId) } });
         finalIds.push(String(newId));
+        imageRefById.set(img.id, String(newId));
         uploaded++;
       }
       finalImageCount = finalIds.length;
@@ -501,6 +514,53 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
       const orderDiffers = keptRemoteOrder.join(",") !== keptLocalOrder.join(",");
       if (keep.size > 0 && (uploaded > 0 || orderDiffers)) {
         await ops.updateListing(id, { image_ids: finalIds as unknown as number[] });
+      }
+    });
+
+    // 4b) Varyasyon gorselleri: her renk icin o renkteki ilk (en kucuk sirali) mockup gorseli (Etsy updateVariationImages).
+    // Yalnizca uygulamanin kendi ilani (sahiplik kilidi istemcide); hata verirse uyari yazilir, gonderim basarisiz SAYILMAZ.
+    await runStep("variationImages", async () => {
+      const st = stepOf("variationImages");
+      if (!locals.some((i) => i.colorValue)) {
+        st.skipped = "Renk bilgisi olan mockup görseli yok.";
+        return;
+      }
+      const warn = (m: string) => {
+        log.warnings.push(m);
+        if (dry) plan.warnings.push(m);
+      };
+      try {
+        let refs: ColorImage[];
+        let propValues: ReturnType<typeof collectPropertyValues>;
+        if (dry) {
+          refs = locals.map((img, idx) => ({ colorValue: img.colorValue, imageRef: imageRefById.get(img.id) ?? img.etsyImageId, rank: idx + 1 }));
+          noteRead(req.getListingInventory(id));
+          propValues = collectPropertyValues(resolved.inventory?.products ?? []);
+        } else {
+          const rows = await prisma.listingImage.findMany({ where: { listingId: localId }, select: { colorValue: true, etsyImageId: true, rank: true }, orderBy: { rank: "asc" } });
+          refs = rows.map((r) => ({ colorValue: r.colorValue, imageRef: r.etsyImageId, rank: r.rank }));
+          propValues = collectPropertyValues((await api.getListingInventory(Number(id))).products);
+        }
+        const vplan = planVariationImages(refs, propValues);
+        if (vplan.unmatched.length > 0) warn(`Varyasyon görseli atlandı (renk Etsy envanterinde yok): ${vplan.unmatched.join(", ")}.`);
+        if (vplan.entries.length === 0 || vplan.propertyId == null) {
+          st.skipped = "Envanterdeki renklerle eşleşen mockup görseli yok.";
+          return;
+        }
+        st.notes.push(`Varyasyon görselleri (${vplan.propertyName || `ozellik ${vplan.propertyId}`}): ${describeVariationImages(vplan).join(" · ")}.`);
+        if (dry) {
+          await ops.setVariationImages(
+            id,
+            vplan.entries.map((e) => ({ property_id: vplan.propertyId as number, value_id: e.valueId ?? `{value_id:${e.value}}`, image_id: e.imageRef })),
+          );
+          return;
+        }
+        const { items, skipped } = toVariationImageItems(vplan);
+        if (skipped.length > 0) warn(`Varyasyon görseli atlandı (Etsy değer/görsel kimliği bulunamadı): ${skipped.join(", ")}.`);
+        if (items.length === 0) return;
+        await ops.setVariationImages(id, items);
+      } catch (err) {
+        warn(`Varyasyon görselleri gönderilemedi (ilan yine de gönderildi): ${describeError(err)}`);
       }
     });
 
