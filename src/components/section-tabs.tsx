@@ -136,7 +136,7 @@ export function SectionTabs({
         aria-label={ariaLabel}
         onKeyDown={onKeyDown}
         data-testid="section-tabs"
-        className="sticky top-14 z-10 mb-4 flex max-w-full gap-1 overflow-x-auto rounded-lg border bg-background/90 p-1 backdrop-blur [scrollbar-width:thin]"
+        className="sticky top-14 z-10 mb-4 flex max-w-full flex-wrap gap-1 rounded-lg border bg-background/90 p-1 backdrop-blur"
       >
         {tabs.map((t) => {
           const selected = t.id === current;

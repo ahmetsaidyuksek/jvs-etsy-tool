@@ -54,17 +54,20 @@ export function TemplatePreview({
   errors = [],
   warnings = [],
   testId,
+  tall = false,
 }: {
   label: string;
   text: string;
   errors?: string[];
   warnings?: string[];
   testId?: string;
+  /** Yan yana yerleşimde uzun metin için daha yüksek alan */
+  tall?: boolean;
 }) {
   return (
     <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3" data-testid={testId}>
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-sm">{text || "—"}</p>
+      <p className={`${tall ? "max-h-[36rem]" : "max-h-48"} overflow-auto whitespace-pre-wrap break-words text-sm`}>{text || "—"}</p>
       {errors.map((e) => (
         <p key={e} className="text-xs text-destructive">
           {e}

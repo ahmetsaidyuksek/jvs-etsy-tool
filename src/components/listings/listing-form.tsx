@@ -321,6 +321,8 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
           <TemplateCodeChips targetId="title" value={values.title} onChange={(v) => set("title", v)} exclude={["title"]} />
         </div>
 
+        {/* Geniş ekranda açıklama ve önizleme yan yana, dar ekranda alt alta */}
+        <div className={texts.hasCodes ? "grid items-start gap-4 lg:grid-cols-2" : undefined}>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="description">Açıklama</Label>
@@ -341,11 +343,12 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
         </div>
 
         {texts.hasCodes && (
-          <div className="space-y-2" data-testid="listing-template-preview">
+          <div className="space-y-2 lg:pt-6" data-testid="listing-template-preview">
             <TemplatePreview label="Etsy'ye gidecek başlık" text={texts.title} />
-            <TemplatePreview label="Etsy'ye gidecek açıklama" text={texts.description} errors={texts.errors} warnings={texts.warnings} />
+            <TemplatePreview label="Etsy'ye gidecek açıklama" text={texts.description} errors={texts.errors} warnings={texts.warnings} tall />
           </div>
         )}
+        </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
@@ -654,7 +657,13 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
         </div>
       )}
 
-      <SectionTabs tabs={[...formTabs, ...extraTabs]} active={activeTab} onActiveChange={setActiveTab} ariaLabel="İlan bölümleri" />
+      <SectionTabs
+        tabs={[...extraTabs.filter((t) => t.id === "hazirlik"), ...formTabs, ...extraTabs.filter((t) => t.id !== "hazirlik")]}
+        active={activeTab}
+        onActiveChange={setActiveTab}
+        defaultTab="temel"
+        ariaLabel="İlan bölümleri"
+      />
 
 
       <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 backdrop-blur md:-mx-6">

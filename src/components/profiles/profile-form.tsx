@@ -488,6 +488,7 @@ export function ProfileForm({
   const errorCounts = useMemo(() => errorCountsByTab(errors), [errors]);
   const readyMissing = readiness.filter((i) => !i.ok && !i.optional).length;
   const tabs: SectionTabDef[] = [
+    { id: "hazirlik", label: "Etsy'ye hazırlık", badge: ready ? "Hazır" : `${readyMissing} eksik`, badgeTone: ready ? "success" : "error", content: <ReadinessCard items={readiness} /> },
     { id: "genel", label: "Genel", badge: errorCounts["genel"], badgeTone: "error", content: (
       <>
       <Section
@@ -515,6 +516,8 @@ export function ProfileForm({
           </span>
         </p>
 
+        {/* Geniş ekranda açıklama ve önizleme yan yana, dar ekranda alt alta */}
+        <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="description">Açıklama</Label>
@@ -524,7 +527,7 @@ export function ProfileForm({
           </div>
           <Textarea
             id="description"
-            className="min-h-48"
+            className="min-h-80"
             value={values.description}
             aria-invalid={errors.description ? true : undefined}
             onChange={(e) => set("description", e.target.value)}
@@ -535,15 +538,23 @@ export function ProfileForm({
           </p>
           <TemplateCodeChips targetId="description" value={values.description} onChange={(v) => set("description", v)} />
           <FieldError message={errors.description} />
-          {values.description.trim() && (
+        </div>
+        <div className="lg:pt-6">
+          {values.description.trim() ? (
             <TemplatePreview
               label="Önizleme (örnek değerlerle: başlık “Sample Title”, SKU ABC-0001, bölüm Halloween, 3 tasarım)"
               text={descriptionPreview.text}
               errors={descriptionPreview.errors}
               warnings={descriptionPreview.warnings}
               testId="description-preview"
+              tall
             />
+          ) : (
+            <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+              Açıklama yazınca Etsy&apos;de nasıl görüneceği burada önizlenir.
+            </p>
           )}
+        </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
@@ -869,7 +880,6 @@ export function ProfileForm({
       />
       </>
     ) },
-    { id: "hazirlik", label: "Etsy'ye hazırlık", badge: ready ? "Hazır" : `${readyMissing} eksik`, badgeTone: ready ? "success" : "error", content: <ReadinessCard items={readiness} /> },
   ];
 
   return (
@@ -906,7 +916,7 @@ export function ProfileForm({
         </div>
       )}
 
-      <SectionTabs tabs={tabs} active={activeTab} onActiveChange={setActiveTab} ariaLabel="Profil bölümleri" />
+      <SectionTabs tabs={tabs} active={activeTab} onActiveChange={setActiveTab} defaultTab="genel" ariaLabel="Profil bölümleri" />
 
 
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">

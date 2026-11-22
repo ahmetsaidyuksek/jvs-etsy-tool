@@ -110,6 +110,8 @@ export function VariationsCard({
         )
       }
     >
+      {/* Varyasyonlar yan yana (değerler en fazla 20 karakter, sütunlar dar kalır); kombinasyon tablosu altta tam genişlikte */}
+      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="variation-columns">
       {form.vars.map((v, i) => {
         const key = v.key as (typeof PANEL_KEYS)[number];
         const hasError = errorIn(`variations.${i}`);
@@ -139,7 +141,7 @@ export function VariationsCard({
               </div>
             }
           >
-            <div className="space-y-1.5 md:max-w-xs">
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label htmlFor={`vname-${v.key}`}>Varyasyon adı (Etsy özellik adı)</Label>
                 <span className="text-xs tabular-nums text-muted-foreground">
@@ -200,20 +202,26 @@ export function VariationsCard({
           </CollapsiblePanel>
         );
       })}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <span title={atMax ? `Etsy en fazla ${MAX_VARIATIONS} varyasyon özelliğine izin verir` : undefined}>
-          <Button type="button" variant="outline" disabled={atMax} onClick={onAdd} data-testid="add-variation">
+      {/* Boş sütun: yeni varyasyon bu sütuna eklenir */}
+      {!atMax && (
+        <div className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center">
+          <Button type="button" variant="outline" onClick={onAdd} data-testid="add-variation">
             <Plus /> Varyasyon ekle
           </Button>
-        </span>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {form.vars.length}/{MAX_VARIATIONS} varyasyon{atMax ? " — Etsy en fazla 3 varyasyon özelliğine izin verir" : ""}
-        </span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {form.vars.length}/{MAX_VARIATIONS} varyasyon
+          </span>
+          {form.vars.length === 0 && (
+            <span className="text-xs text-muted-foreground">
+              Varyasyonsuz ilan Etsy&apos;de tek üründür; bedenli/renkli ürün için varyasyon ekleyin.
+            </span>
+          )}
+        </div>
+      )}
       </div>
-      {form.vars.length === 0 && (
-        <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-          Henüz varyasyon yok. Etsy&apos;de varyasyonsuz ilan tek üründür; bedenli/renkli ürün için &quot;Varyasyon ekle&quot; ile başlayın.
+      {atMax && (
+        <p className="text-xs text-muted-foreground">
+          {MAX_VARIATIONS}/{MAX_VARIATIONS} varyasyon — Etsy en fazla {MAX_VARIATIONS} varyasyon özelliğine izin verir.
         </p>
       )}
 
