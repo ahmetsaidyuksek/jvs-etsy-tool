@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GeneratedMockupsCard } from "@/components/skus/generated-mockups-card";
+import { SectionTabs } from "@/components/section-tabs";
 import { SkuEditor } from "@/components/skus/sku-editor";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -25,6 +26,7 @@ export default async function SkuPage({ params }: { params: Promise<{ id: string
   ]);
   if (!detail || detail.sectionId !== id) notFound();
   const { sku } = detail;
+  const mockupTotal = mockupGroups.reduce((n, g) => n + g.items.length, 0);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -38,15 +40,29 @@ export default async function SkuPage({ params }: { params: Promise<{ id: string
           {sku.designCount} tasarım
         </p>
       </div>
-      <SkuEditor
-        sku={sku}
-        sectionId={detail.sectionId}
-        sectionName={detail.sectionName}
-        driveConnected={drive !== null}
-        notes={detail.notes}
-        moveTargets={sections}
+      <SectionTabs
+        ariaLabel="SKU içeriği"
+        tabs={[
+          {
+            id: "tasarimlar",
+            label: "Tasarımlar",
+            badge: sku.designCount,
+            content: (
+              <SkuEditor
+                sku={sku}
+                sectionId={detail.sectionId}
+                sectionName={detail.sectionName}
+                driveConnected={drive !== null}
+                notes={detail.notes}
+                moveTargets={sections}
+              />
+            ),
+          },
+          ...(mockupTotal > 0
+            ? [{ id: "mockuplar", label: "Üretilen mockup'lar", badge: mockupTotal, content: <GeneratedMockupsCard groups={mockupGroups} /> }]
+            : []),
+        ]}
       />
-      <GeneratedMockupsCard groups={mockupGroups} />
     </div>
   );
 }

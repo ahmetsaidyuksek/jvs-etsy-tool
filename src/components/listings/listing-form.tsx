@@ -15,6 +15,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { SectionTabs, type SectionTabDef } from "@/components/section-tabs";
+import { LISTING_TAB_ORDER, listingErrorCounts as errorCountsByTab } from "@/lib/section-tabs/listing-error-tabs";
+import { firstErrorTab } from "@/lib/section-tabs/resolve";
 import { Textarea } from "@/components/ui/textarea";
 import {
   LISTING_STATE_LABELS,
@@ -77,6 +80,8 @@ export type ListingFormProps = {
   willDetachFromProfile?: boolean;
   /** Sablon kodlari icin SKU kodu, bolum adi ve SKU'daki tasarim sayisi */
   templateInfo?: TemplateExtra;
+  /** Form sekmelerinden sonra eklenen sekmeler (hazirlik, reklam, kilitler...) */
+  extraTabs?: SectionTabDef[];
 };
 
 const NONE = "__none__";
@@ -128,6 +133,15 @@ function NullableSelect({
   );
 }
 
+/** Salt okunur ilanda sekme icerigini devre disi birakir (sekme cubugu etkin kalir). */
+function Guard({ readOnly, children }: { readOnly: boolean; children: React.ReactNode }) {
+  return (
+    <fieldset disabled={readOnly} inert={readOnly} className={readOnly ? "min-w-0 space-y-6 opacity-70" : "min-w-0 space-y-6"}>
+      {children}
+    </fieldset>
+  );
+}
+
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return <p className="text-xs text-destructive">{message}</p>;
@@ -153,7 +167,8 @@ function Section({
   );
 }
 
-export function ListingForm({ listingId, initial, options, hints, readOnly = false, willDetachFromProfile = false, templateInfo }: ListingFormProps) {
+export function ListingForm({ listingId, initial, options, hints, readOnly = false, willDetachFromProfile = false, templateInfo, extraTabs = [] }: ListingFormProps) {
+  const [activeTab, setActiveTab] = useState<string>("temel");
   const router = useRouter();
   const [values, setValues] = useState<ListingFormValues>(initial);
   const [summary, setSummary] = useState<string[]>([]);
@@ -261,6 +276,8 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
     setSummary(result.messages);
     const input = result.input;
     if (!input) {
+      const first = firstErrorTab(LISTING_TAB_ORDER.map((id) => ({ id, errorCount: errorCountsByTab(result.errors)[id] })));
+      if (first) setActiveTab(first);
       toast.error("Lütfen formdaki hataları düzeltin.");
       return;
     }
@@ -280,27 +297,10 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
   const titleLen = values.title.length;
   const descLen = values.description.length;
 
-  return (
-    <form
-      className="space-y-6"
-      data-readonly={readOnly ? "true" : undefined}
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit(false);
-      }}
-    >
-      <fieldset disabled={readOnly} inert={readOnly} className={readOnly ? "min-w-0 space-y-6 opacity-70" : "min-w-0 space-y-6"}>
-      {summary.length > 0 && (
-        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          <p className="font-medium">Kaydedilemedi, lütfen şunları düzeltin:</p>
-          <ul className="mt-1 list-disc pl-5">
-            {summary.map((m) => (
-              <li key={m}>{m}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
+  const errorCounts = errorCountsByTab(errors);
+  const formTabs: SectionTabDef[] = [
+    { id: "temel", label: "Temel Bilgiler", badge: errorCounts["temel"], badgeTone: "error", content: (
+      <Guard readOnly={readOnly}>
       <Section title="Temel Bilgiler">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
@@ -405,7 +405,10 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
           </div>
         </div>
       </Section>
-
+      </Guard>
+    ) },
+    { id: "etiketler", label: "Etiketler ve Malzemeler", badge: errorCounts["etiketler"], badgeTone: "error", content: (
+      <Guard readOnly={readOnly}>
       <Section
         title="Etiketler ve Malzemeler"
         description="Yazıp Enter veya virgül tuşuna basın. Virgülle ayrılmış listeyi yapıştırarak birden çok ekleyebilirsiniz."
@@ -443,7 +446,10 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
           />
         </div>
       </Section>
-
+      </Guard>
+    ) },
+    { id: "etsy", label: "Kategori ve Etsy Ayarları", badge: errorCounts["etsy"], badgeTone: "error", content: (
+      <Guard readOnly={readOnly}>
       <Section title="Kategori ve Etsy Ayarları" description="Boş bırakılan alanlarda Ayarlar sayfasındaki varsayılan kullanılır.">
         {options.error && (
           <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
@@ -588,7 +594,10 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
           </p>
         </div>
       </Section>
-
+      </Guard>
+    ) },
+    { id: "varyasyonlar", label: "Varyasyonlar", badge: errorCounts["varyasyonlar"], badgeTone: "error", anchors: ["fiyat", "bedenler"], content: (
+      <Guard readOnly={readOnly}>
       <VariationsCard
         listing
         readOnly={readOnly}
@@ -613,13 +622,40 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
           uygulanmaz (&apos;Profile geri bağla&apos; ile geri alınır).
         </p>
       )}
-
+      </Guard>
+    ) },
+    { id: "gorseller", label: "Görseller", badge: errorCounts["gorseller"], badgeTone: "error", content: (
+      <Guard readOnly={readOnly}>
       <Section title="Görseller">
         <ImagesEditor rows={values.images} onChange={(next) => set("images", next)} error={errors.images} />
         <p className="text-xs text-muted-foreground">Görseller URL ile eklenir.</p>
       </Section>
+      </Guard>
+    ) },
+  ];
 
-      </fieldset>
+  return (
+    <form
+      className="space-y-6"
+      data-readonly={readOnly ? "true" : undefined}
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit(false);
+      }}
+    >
+      {summary.length > 0 && (
+        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          <p className="font-medium">Kaydedilemedi, lütfen şunları düzeltin:</p>
+          <ul className="mt-1 list-disc pl-5">
+            {summary.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <SectionTabs tabs={[...formTabs, ...extraTabs]} active={activeTab} onActiveChange={setActiveTab} ariaLabel="İlan bölümleri" />
+
 
       <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 backdrop-blur md:-mx-6">
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 md:px-6">

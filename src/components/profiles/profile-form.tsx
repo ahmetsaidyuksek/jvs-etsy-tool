@@ -40,7 +40,10 @@ import {
 import { DEFAULT_TEXT_CHAR_LIMIT } from "@/lib/personalization";
 import { MATERIAL_MAX, QUANTITY_MAX, QUANTITY_MIN, validateMaterial, validateStyle, validateTag } from "@/lib/etsy/limits";
 import type { EtsyFeeConfig } from "@/lib/profiles/fees";
-import { computeReadiness, type ReadinessDefaults } from "@/lib/profiles/readiness";
+import { computeReadiness, isReady, type ReadinessDefaults } from "@/lib/profiles/readiness";
+import { errorCountsByTab, tabForErrorKey, type ProfileTabId } from "@/lib/profiles/error-tabs";
+import { firstErrorTab } from "@/lib/section-tabs/resolve";
+import { SectionTabs, type SectionTabDef } from "@/components/section-tabs";
 import { profileInputSchema, type ProfileDTO, type ProfileInput } from "@/lib/profiles/types";
 import { resolvePriceMode } from "@/lib/variations/combos";
 import { modelProductCap } from "@/lib/variations/limits";
@@ -216,6 +219,8 @@ function toInput(v: Values): ProfileInput {
   };
 }
 
+const PROFILE_TAB_ORDER: ProfileTabId[] = ["genel", "varyasyonlar", "kisisellestirme", "etsy", "ozellikler", "ek-alanlar", "gorseller"];
+
 const WHEN_MADE_ITEMS: Option[] = WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabel(v) }));
 const WEIGHT_ITEMS: Option[] = [{ value: NONE, label: "Seçilmedi" }, ...WEIGHT_UNITS.map((u) => ({ value: u, label: u }))];
 const DIM_ITEMS: Option[] = [{ value: NONE, label: "Seçilmedi" }, ...DIMENSION_UNITS.map((u) => ({ value: u, label: u }))];
@@ -252,6 +257,7 @@ export function ProfileForm({
   const [summary, setSummary] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const [taxOpen, setTaxOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>("genel");
   const [attrState, setAttrState] = useState<AttributeLoadState>({ status: "idle" });
   const [media, setMedia] = useState<ProfileMediaState>(initialMedia ?? EMPTY_MEDIA_STATE);
   // Senkron/yenileme sonrasi sunucudan yeni medya gelirse state'i tazele (medya degisiklikleri aninda kaydedilir)
@@ -395,6 +401,14 @@ export function ProfileForm({
         if (!messages.includes(issue.message)) messages.push(issue.message);
       }
       setSummary(messages);
+      // Hatali ilk sekmeye gec (sekme sirasi: PROFILE_TAB_ORDER)
+      const counts: Partial<Record<ProfileTabId, number>> = {};
+      for (const issue of parsed.error.issues) {
+        const tab = tabForErrorKey(String(issue.path[0] ?? ""));
+        counts[tab] = (counts[tab] ?? 0) + 1;
+      }
+      const firstTab = firstErrorTab(PROFILE_TAB_ORDER.map((id) => ({ id, errorCount: counts[id] })));
+      if (firstTab) setActiveTab(firstTab);
       toast.error("Lütfen formdaki hataları düzeltin.");
       return;
     }
@@ -470,42 +484,12 @@ export function ProfileForm({
     }
   }
 
-  return (
-    <form
-      className="space-y-6"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
-      {diffPreview && diffPreview.summary.affected > 0 && (
-        <div
-          className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm"
-          data-testid="propagation-banner"
-        >
-          <RefreshCw className="size-4 shrink-0 text-primary" />
-          <p className="min-w-0 flex-1">
-            Bağlı ilanlardan {diffPreview.summary.affected} tanesi profilin güncel halinden farklı.
-          </p>
-          <Button type="button" size="sm" onClick={() => setDialog("apply")}>
-            Önizle ve uygula
-          </Button>
-        </div>
-      )}
-
-      {summary.length > 0 && (
-        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          <p className="font-medium">Kaydedilemedi, lütfen şunları düzeltin:</p>
-          <ul className="mt-1 list-disc pl-5">
-            {summary.map((m) => (
-              <li key={m}>{m}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <ReadinessCard items={readiness} />
-
+  const ready = isReady(readiness);
+  const errorCounts = useMemo(() => errorCountsByTab(errors), [errors]);
+  const readyMissing = readiness.filter((i) => !i.ok && !i.optional).length;
+  const tabs: SectionTabDef[] = [
+    { id: "genel", label: "Genel", badge: errorCounts["genel"], badgeTone: "error", content: (
+      <>
       <Section
         title="Genel"
         description="Profil, yeniden kullanılabilir bir taslak ilan şablonudur. Profil adı yalnızca sizin içindir; oluşturulan ilanlarda (başlık, açıklama, etiket) geçmez."
@@ -595,7 +579,10 @@ export function ProfileForm({
           <FieldError message={errors.notes} />
         </div>
       </Section>
-
+      </>
+    ) },
+    { id: "varyasyonlar", label: "Varyasyonlar", badge: errorCounts["varyasyonlar"], badgeTone: "error", anchors: ["fiyat", "bedenler"], content: (
+      <>
       <VariationsCard
         form={values.form}
         onForm={setVarForm}
@@ -611,7 +598,10 @@ export function ProfileForm({
           errors: { price: errors.price, baseCost: errors.baseCost, buyerShipping: errors.buyerShipping },
         }}
       />
-
+      </>
+    ) },
+    { id: "kisisellestirme", label: "Kişiselleştirme", badge: errorCounts["kisisellestirme"], badgeTone: "error", content: (
+      <>
       <Section
         id="kisisellestirme"
         title="Kişiselleştirme"
@@ -624,7 +614,10 @@ export function ProfileForm({
           error={errors.personalization}
         />
       </Section>
-
+      </>
+    ) },
+    { id: "etsy", label: "Etsy Ayarları", badge: errorCounts["etsy"], badgeTone: "error", content: (
+      <>
       <Section id="etsy" title="Etsy Ayarları" description="Boş bırakılırsa Ayarlar'daki varsayılan kullanılır.">
         {!connected && (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
@@ -749,7 +742,10 @@ export function ProfileForm({
           )}
         </div>
       </Section>
-
+      </>
+    ) },
+    { id: "ozellikler", label: "Kategori özellikleri", badge: errorCounts["ozellikler"], badgeTone: "error", content: (
+      <>
       <Section
         id="ozellikler"
         title="Kategori özellikleri"
@@ -765,7 +761,10 @@ export function ProfileForm({
         />
         <FieldError message={errors.attributes} />
       </Section>
-
+      </>
+    ) },
+    { id: "ek-alanlar", label: "Etiketler ve ek alanlar", badge: errorCounts["ek-alanlar"], badgeTone: "error", content: (
+      <>
       <Section id="ek-alanlar" title="Etiketler ve ek alanlar" description="Taslak ilanlara kopyalanan varsayılanlar.">
         <div className="space-y-1.5">
           <Label htmlFor="tags">Etiketler (profil etiket kütüphanesi)</Label>
@@ -856,7 +855,10 @@ export function ProfileForm({
           </label>
         </div>
       </Section>
-
+      </>
+    ) },
+    { id: "gorseller", label: "Görseller", badge: errorCounts["gorseller"], badgeTone: "error", content: (
+      <>
       <MediaSection
         profileId={profile?.id ?? null}
         state={media}
@@ -865,6 +867,47 @@ export function ProfileForm({
         driveConnected={driveConnected}
         mockupOptions={mockupOptions}
       />
+      </>
+    ) },
+    { id: "hazirlik", label: "Etsy'ye hazırlık", badge: ready ? "Hazır" : `${readyMissing} eksik`, badgeTone: ready ? "success" : "error", content: <ReadinessCard items={readiness} /> },
+  ];
+
+  return (
+    <form
+      className="space-y-6"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      {diffPreview && diffPreview.summary.affected > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm"
+          data-testid="propagation-banner"
+        >
+          <RefreshCw className="size-4 shrink-0 text-primary" />
+          <p className="min-w-0 flex-1">
+            Bağlı ilanlardan {diffPreview.summary.affected} tanesi profilin güncel halinden farklı.
+          </p>
+          <Button type="button" size="sm" onClick={() => setDialog("apply")}>
+            Önizle ve uygula
+          </Button>
+        </div>
+      )}
+
+      {summary.length > 0 && (
+        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          <p className="font-medium">Kaydedilemedi, lütfen şunları düzeltin:</p>
+          <ul className="mt-1 list-disc pl-5">
+            {summary.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <SectionTabs tabs={tabs} active={activeTab} onActiveChange={setActiveTab} ariaLabel="Profil bölümleri" />
+
 
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
         {stats.limitError && (

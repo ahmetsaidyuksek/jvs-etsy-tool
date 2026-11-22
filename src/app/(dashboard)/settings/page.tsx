@@ -6,6 +6,7 @@ import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { isDriveConfigured } from "@/lib/drive/client";
 import { getConnectionInfo } from "@/lib/drive/connection";
 import { getFeeConfig, getListingDefaults, getMockupOptions } from "@/lib/settings";
+import { SectionTabs, type SectionTabDef } from "@/components/section-tabs";
 import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
 import { DriveCard } from "./drive-card";
@@ -80,43 +81,77 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <ConnectionCard
-        connected={status.connected}
-        shopName={status.shopName}
-        shopId={status.shopId}
-        expiresAtLabel={status.expiresAt ? formatDate(status.expiresAt) : null}
-        flash={{ connected, error }}
-      />
-      <DefaultsForm
-        initial={defaults}
-        shippingProfiles={shippingProfiles}
-        returnPolicies={returnPolicies}
-        readinessStates={readinessStates}
-        productionPartners={productionPartners}
-        taxonomy={taxonomy}
-        whoMadeOptions={WHO_MADE.map((v) => ({ value: v, label: WHO_MADE_LABELS[v] }))}
-        whenMadeOptions={WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabel(v) }))}
-        loadError={loadError}
-        connected={status.connected}
-      />
-      <DriveCard
-        configured={isDriveConfigured()}
-        email={drive?.email ?? null}
-        connected={drive !== null}
-        rootId={drive?.rootFolderId ?? null}
-        rootName={drive?.rootFolderName ?? null}
-        redirectOrigin={googleRedirectOrigin()}
-        pickerConfigured={isPickerConfiguredOnServer()}
-        flash={{ connected: gconnected, error: gerror }}
-      />
-      <FeeCard initial={feeConfig} />
-      <MockupOptionsCard initial={mockupOptions} />
-      <ImportCard disabled={!usable} />
-      <SyncCard etsyConnected={usable} driveConnected={drive !== null} />
-    </div>
-  );
+  const tabs: SectionTabDef[] = [
+    {
+      id: "baglanti",
+      label: "Etsy Bağlantısı",
+      badge: usable ? null : "!",
+      badgeTone: "warn",
+      content: (
+        <ConnectionCard
+          connected={status.connected}
+          shopName={status.shopName}
+          shopId={status.shopId}
+          expiresAtLabel={status.expiresAt ? formatDate(status.expiresAt) : null}
+          flash={{ connected, error }}
+        />
+      ),
+    },
+    {
+      id: "varsayilanlar",
+      label: "Varsayılan Listeleme Ayarları",
+      badge: loadError ? "!" : null,
+      badgeTone: "error",
+      content: (
+        <DefaultsForm
+          initial={defaults}
+          shippingProfiles={shippingProfiles}
+          returnPolicies={returnPolicies}
+          readinessStates={readinessStates}
+          productionPartners={productionPartners}
+          taxonomy={taxonomy}
+          whoMadeOptions={WHO_MADE.map((v) => ({ value: v, label: WHO_MADE_LABELS[v] }))}
+          whenMadeOptions={WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabel(v) }))}
+          loadError={loadError}
+          connected={status.connected}
+        />
+      ),
+    },
+    { id: "ucretler", label: "Etsy Ücretleri", content: <FeeCard initial={feeConfig} /> },
+    {
+      id: "drive",
+      label: "Google Drive",
+      badge: drive ? null : "!",
+      badgeTone: "warn",
+      content: (
+        <DriveCard
+          configured={isDriveConfigured()}
+          email={drive?.email ?? null}
+          connected={drive !== null}
+          rootId={drive?.rootFolderId ?? null}
+          rootName={drive?.rootFolderName ?? null}
+          redirectOrigin={googleRedirectOrigin()}
+          pickerConfigured={isPickerConfiguredOnServer()}
+          flash={{ connected: gconnected, error: gerror }}
+        />
+      ),
+    },
+    { id: "mockup", label: "Boş mockup seçenekleri", content: <MockupOptionsCard initial={mockupOptions} /> },
+    {
+      id: "senkron",
+      label: "Senkron ve İçe Aktarma",
+      content: (
+        <>
+          <ImportCard disabled={!usable} />
+          <SyncCard etsyConnected={usable} driveConnected={drive !== null} />
+        </>
+      ),
+    },
+  ];
+  // Baglanti donusu (?connected / ?error / ?gconnected / ?gerror) ilgili sekmede acilir.
+  const defaultTab = gerror || gconnected ? "drive" : error || connected ? "baglanti" : undefined;
+
+  return <SectionTabs tabs={tabs} defaultTab={defaultTab} ariaLabel="Ayar bölümleri" />;
 }
 
 function SettingsSkeleton() {

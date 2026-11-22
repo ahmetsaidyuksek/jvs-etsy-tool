@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ExternalLink } from "lucide-react";
 import { EtsyBadge } from "@/components/sections/sections-manager";
 import { SectionTagsCard } from "@/components/sections/section-tags-card";
+import { SectionTabs } from "@/components/section-tabs";
 import { SyncButton } from "@/components/sync/sync-button";
 import { SectionSkuGrid } from "@/components/skus/section-sku-grid";
 import { buttonVariants } from "@/components/ui/button";
@@ -75,10 +76,27 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
           )}
         </div>
       </div>
-      <SectionTagsCard key={section.tags.join("|")} sectionId={section.id} initial={section.tags} />
-      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <Skus sectionId={section.id} />
-      </Suspense>
+      <SectionTabs
+        ariaLabel="Bölüm içeriği"
+        tabs={[
+          {
+            id: "skular",
+            label: "SKU'lar",
+            badge: section.skuCount,
+            content: (
+              <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+                <Skus sectionId={section.id} />
+              </Suspense>
+            ),
+          },
+          {
+            id: "etiketler",
+            label: "Etiket kütüphanesi",
+            badge: section.tags.length,
+            content: <SectionTagsCard key={section.tags.join("|")} sectionId={section.id} initial={section.tags} />,
+          },
+        ]}
+      />
     </div>
   );
 }

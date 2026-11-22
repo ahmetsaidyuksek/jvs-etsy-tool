@@ -16,6 +16,7 @@ import type { ListingDTO } from "@/lib/listing-types";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getListing } from "@/lib/repositories/listings";
+import type { SectionTabDef } from "@/components/section-tabs";
 import { ListingReadinessCard } from "@/components/readiness/readiness-card";
 import { computeReadiness } from "@/lib/readiness/load";
 import { getListingDefaults } from "@/lib/settings";
@@ -28,6 +29,38 @@ const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   timeStyle: "short",
   timeZone: "Europe/Istanbul",
 });
+
+function AdsPanel({ listing }: { listing: ListingDTO }) {
+  return (
+    <Card>
+      <CardContent className="space-y-2">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <AdsSwitch id={listing.id} initial={listing.adsEnabled} size="default" />
+            Etsy Ads takibi
+          </label>
+          <a
+            href="https://www.etsy.com/your/shops/me/advertising"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+          >
+            Etsy Ads&apos;te aç <ExternalLink className="size-3.5" />
+          </a>
+          {listing.etsyListingId && (
+            <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+              Etsy ilan no: <span className="font-mono">{listing.etsyListingId}</span>
+              <CopyIdButton value={listing.etsyListingId} />
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Etsy&apos;de reklam ayarı Etsy Ads panelinden yapılır; burası yalnızca takip içindir.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
 
 function SyncInfo({ listing }: { listing: ListingDTO }) {
   return (
@@ -74,34 +107,6 @@ function SyncInfo({ listing }: { listing: ListingDTO }) {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardContent className="space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <AdsSwitch id={listing.id} initial={listing.adsEnabled} size="default" />
-              Etsy Ads takibi
-            </label>
-            <a
-              href="https://www.etsy.com/your/shops/me/advertising"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-            >
-              Etsy Ads&apos;te aç <ExternalLink className="size-3.5" />
-            </a>
-            {listing.etsyListingId && (
-              <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                Etsy ilan no: <span className="font-mono">{listing.etsyListingId}</span>
-                <CopyIdButton value={listing.etsyListingId} />
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Etsy&apos;de reklam ayarı Etsy Ads panelinden yapılır; burası yalnızca takip içindir.
-          </p>
-        </CardContent>
-      </Card>
-
       {listing.syncStatus === "error" && listing.syncError && (
         <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           <p className="font-medium">Son Etsy gönderimi başarısız oldu</p>
@@ -122,14 +127,32 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
     computeReadiness([listing]),
   ]);
   const readinessResult = readiness.get(listing.id);
+  const extraTabs: SectionTabDef[] = [];
+  if (readinessResult?.applicable) {
+    const errorCount = readinessResult.items.filter((i) => i.level === "error").length;
+    const warnCount = readinessResult.items.filter((i) => i.level === "warn").length;
+    extraTabs.push({
+      id: "hazirlik",
+      label: "Yayına hazırlık",
+      badge: errorCount > 0 ? `${errorCount} sorun` : warnCount > 0 ? `${warnCount} uyarı` : "Hazır",
+      badgeTone: errorCount > 0 ? "error" : warnCount > 0 ? "warn" : "success",
+      content: <ListingReadinessCard result={readinessResult} />,
+    });
+  }
+  extraTabs.push({ id: "reklam", label: "Etsy Ads", content: <AdsPanel listing={listing} /> });
+  if (listing.origin !== "imported" && listing.lockedGroups.length > 0) {
+    extraTabs.push({
+      id: "kilitler",
+      label: "Profil kilitleri",
+      badge: listing.lockedGroups.length,
+      content: <ListingLocks listingId={listing.id} locks={listing.lockedGroups} profileName={profile?.name ?? null} />,
+    });
+  }
   return (
     <div className="space-y-6">
       <SyncInfo listing={listing} />
-      {readinessResult && <ListingReadinessCard result={readinessResult} />}
-      {listing.origin !== "imported" && (
-        <ListingLocks listingId={listing.id} locks={listing.lockedGroups} profileName={profile?.name ?? null} />
-      )}
       <ListingForm
+        extraTabs={extraTabs}
         readOnly={listing.origin === "imported"}
         willDetachFromProfile={listing.profileId != null && !listing.lockedGroups.includes("pricing")}
         listingId={listing.id}
