@@ -6,18 +6,20 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n/client";
 import { loginAction } from "./actions";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(loginAction, undefined);
   const [show, setShow] = useState(false);
+  const t = useT();
   const next = useSearchParams().get("next") ?? "/";
 
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
       <div className="space-y-2">
-        <Label htmlFor="password">Şifre</Label>
+        <Label htmlFor="password">{t("login.password")}</Label>
         <div className="relative">
           <Input
             id="password"
@@ -34,7 +36,7 @@ export function LoginForm() {
             variant="ghost"
             size="icon-sm"
             className="absolute top-0.5 right-0.5"
-            aria-label={show ? "Şifreyi gizle" : "Şifreyi göster"}
+            aria-label={show ? t("login.hidePassword") : t("login.showPassword")}
             onClick={() => setShow((v) => !v)}
           >
             {show ? <EyeOff /> : <Eye />}
@@ -48,7 +50,7 @@ export function LoginForm() {
       </div>
       <Button type="submit" className="w-full" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}
-        Giriş
+        {t("login.submit")}
       </Button>
     </form>
   );

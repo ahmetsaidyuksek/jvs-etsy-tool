@@ -1,8 +1,10 @@
 import { AppSidebar } from "@/components/app-sidebar";
 import { MobileSidebar } from "@/components/mobile-sidebar";
 import { CommandPalette } from "@/components/command-palette";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { LogoutButton } from "@/components/logout-button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { AppTitle } from "@/components/app-title";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 export default function DashboardLayout({
@@ -19,11 +21,12 @@ export default function DashboardLayout({
           <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b bg-background/80 px-4 backdrop-blur">
             <div className="flex items-center gap-2">
               <MobileSidebar />
-              <h2 className="text-base font-semibold">Etsy Listeleme Aracı</h2>
+              <AppTitle />
             </div>
             <div className="flex items-center gap-1">
               <CommandPalette />
               <LogoutButton />
+              <LanguageSwitcher />
               <ThemeToggle />
             </div>
           </header>

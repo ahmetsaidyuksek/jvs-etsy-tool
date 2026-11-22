@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter, Fraunces, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
+import { LocaleProvider } from "@/lib/i18n/locale-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -45,7 +47,10 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          {/* Dil çerezi okumak dinamiktir (cacheComponents): sağlayıcı Suspense içinde. <html lang> istemcide güncellenir. */}
+          <Suspense fallback={null}>
+            <LocaleProvider>{children}</LocaleProvider>
+          </Suspense>
           <Toaster />
         </ThemeProvider>
       </body>

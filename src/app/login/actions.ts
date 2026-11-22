@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { checkPassword, createSession, deleteSession } from "@/lib/auth";
 import { isAuthConfigured } from "@/lib/session-token";
+import { getT } from "@/lib/i18n/server";
 
 export type LoginState = { error?: string } | undefined;
 
@@ -23,16 +24,14 @@ export async function loginAction(
   _prev: LoginState,
   formData: FormData,
 ): Promise<LoginState> {
+  const { t } = await getT();
   if (!isAuthConfigured()) {
-    return {
-      error:
-        "Sunucu yapılandırması eksik: APP_PASSWORD ve SESSION_SECRET ayarlanmalı.",
-    };
+    return { error: t("login.configMissing") };
   }
   const password = formData.get("password");
   if (typeof password !== "string" || !checkPassword(password)) {
     await new Promise((r) => setTimeout(r, 1000)); // kaba kuvvet yavaşlatma
-    return { error: "Şifre hatalı." };
+    return { error: t("login.wrongPassword") };
   }
   await createSession();
   redirect(safeNextPath(formData.get("next")));
