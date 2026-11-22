@@ -47,7 +47,7 @@ describe("i18n", () => {
   test("createT noktali yolu cozer, eksik anahtarda anahtari dondurur", () => {
     const t = createT(en);
     assert.equal(t("nav.items.home"), "Home");
-    assert.equal(createT(de)("nav.groups.listings"), "Inserate");
+    assert.equal(createT(de)("nav.items.listings"), "Inserate");
     assert.equal(t("yok.boyle.anahtar" as never), "yok.boyle.anahtar");
   });
 

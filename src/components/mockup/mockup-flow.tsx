@@ -512,7 +512,7 @@ function ResultCard({ result, onNewSelection }: { result: Result; onNewSelection
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Link href="/bulk?filter=unsynced" className={buttonVariants()}>
+          <Link href="/listings?view=table&sync=unsynced" className={buttonVariants()}>
             Toplu Düzenle&apos;de aç
           </Link>
           <Button type="button" variant="outline" onClick={onNewSelection}>

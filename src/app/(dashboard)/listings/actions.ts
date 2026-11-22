@@ -94,7 +94,6 @@ export async function copyListingAction(id: string, skuId: string, profileId: st
   try {
     const res = await copyListingToTarget(parsed.data.id, { skuId: parsed.data.skuId, profileId: parsed.data.profileId });
     revalidatePath("/listings");
-    revalidatePath("/bulk");
     await logActivity({
       action: "copy.listing",
       entityType: "listing",
@@ -183,7 +182,6 @@ export async function relinkListingsAction(
     });
     revalidatePath("/listings");
     for (const id of parsed.data.ids.slice(0, 50)) revalidatePath(`/listings/${id}`);
-    revalidatePath("/bulk");
     revalidatePath("/profiles/[id]", "page");
     return { ok: true, ...res };
   } catch (err) {

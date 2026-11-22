@@ -23,7 +23,9 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - Yerel ilan sayıları: Etsy'ye hiç gönderilmemiş, değişmiş, hatalı, eşit. Her sayı ilgili filtreli listeye götürür.
 - Etsy Ads açık ilan sayısı.
 
-## Listelemeler (`/listings`)
+## İlanlar (`/listings`)
+
+Tek sayfa, iki görünüm: **Liste** ve **Tablo** (`?view=table`). Eski `/bulk` adresi `/listings?view=table`'a yönlenir. Filtre çubuğu (arama, senkron, durum, kaynak, bölüm, profil, hazırlık, Ads, Etsy'de yok) ve seçim iki görünümde de ortaktır; seçili ilanlar için Etsy'ye gönder, toplu değişiklik, kopyala ve sil her iki görünümde kullanılabilir. Başlıkta tek ana eylem **Yeni ürün**; senkron, içe aktarma, Excel'e aktarma ve şablon "…" menüsündedir.
 
 - Tüm ilanlar: durum, kaynak (uygulama / içe aktarılan), bölüm ve Ads filtreleri.
 - **Tüm listeleri senkron et:** Etsy'den ilanları okur. Yeni içe aktarılanları ekler, içe aktarılanları günceller, uygulama ilanlarının yalnızca durumunu yeniler. Etsy'de artık bulunmayanları işaretler. **Etsy'ye hiçbir şey yazmaz.**
@@ -36,7 +38,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
   - **Kaydet ve Etsy'ye Gönder:** ilk gönderimde Etsy'de yeni taslak oluşturur, sonrakilerde aynı taslağı günceller.
   - Profile bağlı ilan, profil değişince güncellenir. İlanda elle değişiklik yapınca ilan profilden kopar; **Profile geri bağla** ile yeniden bağlanır.
 
-## Toplu Düzenle (`/bulk`)
+## Tablo görünümü (`/listings?view=table`, eski Toplu Düzenle)
 
 - Excel benzeri tablo: hücre düzenleme, klavyeyle gezinme, Excel'den kopyala-yapıştır.
 - `.xlsx` / `.csv` içe aktarma (şablon indirilebilir) ve Excel'e dışa aktarma.

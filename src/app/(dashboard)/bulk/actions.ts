@@ -4,10 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
-import type { BulkRow } from "@/lib/bulk/columns";
+import { rowFromListing, type BulkRow } from "@/lib/bulk/columns";
 import { MAX_IMPORT_BYTES, parseImportBuffer } from "@/lib/bulk/parse-file";
 import { saveBulkRows, type SaveBulkResult, type SaveRowItem } from "@/lib/bulk/save";
-import { findListingIdsBySkus, setListingAdsEnabled } from "@/lib/repositories/listings";
+import { loadEtsyOptions } from "@/lib/etsy/load-options";
+import type { Option, TaxonomyOption } from "@/lib/etsy/options";
+import type { ListingOrigin, LockGroup, SyncStatus } from "@/lib/listing-types";
+import { findListingIdsBySkus, listListingsFull, setListingAdsEnabled } from "@/lib/repositories/listings";
 import { libraryTagsForListings } from "@/lib/tags/service";
 import { isConfirmed } from "@/lib/trash/confirm";
 import { deleteToTrash, previewDelete } from "@/lib/trash/service";
@@ -128,4 +131,56 @@ export async function deleteBulkListingsAction(
   } catch (err) {
     return { ok: false, error: messageOf(err, "İlanlar silinemedi.") };
   }
+}
+
+// --- Liste gorunumunden toplu islemler ---------------------------------------------------
+
+export type LoadedBulkRow = {
+  id: string;
+  values: BulkRow;
+  origin: ListingOrigin;
+  sync: SyncStatus;
+  syncError: string | null;
+  locks: LockGroup[];
+  profileId: string | null;
+};
+
+/** Secili ilanlarin tablo degerleri (liste gorunumunde toplu degisiklik / gonderim icin). Hicbir sey yazmaz. */
+export async function loadBulkRowsAction(
+  ids: string[],
+): Promise<{ ok: true; rows: LoadedBulkRow[] } | { ok: false; error: string }> {
+  await requireSession();
+  const parsed = z.array(z.string().min(1).max(64)).min(1).max(1000).safeParse(ids);
+  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const listings = await listListingsFull({ ids: parsed.data, take: 1000 });
+    return {
+      ok: true,
+      rows: listings.map((l) => ({
+        id: l.id,
+        values: rowFromListing(l),
+        origin: l.origin,
+        sync: l.syncStatus,
+        syncError: l.syncError,
+        locks: l.lockedGroups,
+        profileId: l.profileId,
+      })),
+    };
+  } catch (err) {
+    return { ok: false, error: messageOf(err, "İlanlar okunamadı.") };
+  }
+}
+
+export type BulkOptionsResult = {
+  shipping: Option[];
+  returns: Option[];
+  taxonomy: TaxonomyOption[];
+  error: string | null;
+};
+
+/** Kargo / iade / kategori seçenekleri (liste görünümünde Toplu Değişiklik penceresi açılırken yüklenir). */
+export async function loadBulkOptionsAction(): Promise<BulkOptionsResult> {
+  await requireSession();
+  const o = await loadEtsyOptions();
+  return { shipping: o.shippingProfiles, returns: o.returnPolicies, taxonomy: o.taxonomy, error: o.error };
 }

@@ -1,4 +1,4 @@
-import { Activity, FolderTree, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Sheet, Shirt, Trash2, Wand2, type LucideIcon } from "lucide-react";
+import { Activity, FolderTree, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Shirt, Trash2, Wand2, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -12,7 +12,7 @@ export type NavItem = {
 };
 
 export type NavGroup = {
-  id: "main" | "listings" | "catalog" | "sales" | "system";
+  id: "main" | "catalog" | "sales" | "system";
   /** Baslik yoksa grup basliksiz cizilir. */
   titleKey?: TranslationKey;
   /** Kenar cubugunun altina sabitlenir. */
@@ -26,14 +26,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Ana sayfa", labelKey: "nav.items.home", href: "/", icon: LayoutDashboard },
       { label: "Yeni ürün", labelKey: "nav.items.newProduct", href: "/tasarim-yukle", icon: Plus, primary: true },
-    ],
-  },
-  {
-    id: "listings",
-    titleKey: "nav.groups.listings",
-    items: [
-      { label: "Listelemeler", labelKey: "nav.items.listings", href: "/listings", icon: Package },
-      { label: "Toplu düzenle", labelKey: "nav.items.bulk", href: "/bulk", icon: Sheet },
+      { label: "İlanlar", labelKey: "nav.items.listings", href: "/listings", icon: Package },
     ],
   },
   {

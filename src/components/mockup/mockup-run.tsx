@@ -863,7 +863,7 @@ function PairCard({
                 <Link href={`/listings/${result.listingId}`} className={buttonVariants({ size: "sm" })}>
                   İlanı aç
                 </Link>
-                <Link href="/bulk?filter=unsynced" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                <Link href="/listings?view=table&sync=unsynced" className={buttonVariants({ variant: "outline", size: "sm" })}>
                   Toplu Düzenle&apos;de aç
                 </Link>
                 <Button type="button" variant="outline" size="sm" disabled={!idle} onClick={onRerender}>

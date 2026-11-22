@@ -210,6 +210,12 @@ export type ListListingsParams = {
   origin?: ListingOrigin;
   state?: ListingState;
   syncStatus?: SyncStatus;
+  /** Birden fazla senkron durumunu birlikte filtreler (or. local|dirty|error); syncStatus'tan once gelir */
+  syncStatuses?: SyncStatus[];
+  /** Yalnizca bu bolumdeki ilanlar */
+  sectionId?: string;
+  /** Yalnizca bu profile bagli ilanlar */
+  profileId?: string;
   /** Etsy Ads takibi: on = acik, off = kapali */
   ads?: "on" | "off";
   /** true = yalnizca Etsy'de bulunamayanlar */
@@ -226,7 +232,10 @@ function buildListWhere(params: ListListingsParams): Prisma.ListingWhereInput {
   const where: Prisma.ListingWhereInput = {};
   if (params.origin) where.origin = params.origin;
   if (params.state) where.state = params.state;
-  if (params.syncStatus) where.syncStatus = params.syncStatus;
+  if (params.syncStatuses?.length) where.syncStatus = { in: params.syncStatuses };
+  else if (params.syncStatus) where.syncStatus = params.syncStatus;
+  if (params.sectionId) where.sectionId = params.sectionId;
+  if (params.profileId) where.profileId = params.profileId;
   if (params.ads) where.adsEnabled = params.ads === "on";
   if (params.missing) where.etsyMissingAt = { not: null };
   if (params.ids) where.id = { in: params.ids };
@@ -500,22 +509,14 @@ export async function deleteListing(id: string): Promise<boolean> {
 
 // --- Toplu duzenleme ---------------------------------------------------------
 
-export type ListListingsFullParams = {
-  origin?: ListingOrigin;
-  /** Birden fazla durumu birlikte filtreler (or. local|dirty|error) */
-  syncStatuses?: SyncStatus[];
-  ids?: string[];
+export type ListListingsFullParams = Omit<ListListingsParams, "skip" | "take"> & {
   take?: number;
 };
 
-/** Gorsel ve varyasyonlariyla birlikte tam ilanlar (toplu duzenleme / disa aktarma). */
+/** Gorsel ve varyasyonlariyla birlikte tam ilanlar (toplu duzenleme / disa aktarma). Liste gorunumuyle ayni filtreleri alir. */
 export async function listListingsFull(params: ListListingsFullParams = {}): Promise<ListingDTO[]> {
-  const where: Prisma.ListingWhereInput = {};
-  if (params.origin) where.origin = params.origin;
-  if (params.syncStatuses?.length) where.syncStatus = { in: params.syncStatuses };
-  if (params.ids) where.id = { in: params.ids };
   const rows = await prisma.listing.findMany({
-    where,
+    where: buildListWhere(params),
     orderBy: { createdAt: "asc" },
     take: Math.min(Math.max(params.take ?? 1000, 1), 5000),
     include: listingInclude,

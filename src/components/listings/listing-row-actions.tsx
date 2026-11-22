@@ -1,6 +1,7 @@
 "use client";
 
 import { ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
+import { useT } from "@/lib/i18n/client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,7 @@ export function ListingRowActions({
   /** imported = magazadan iceri aktarildi: Etsy'ye gonderme/Etsy'den silme yok; yalnizca yerel kayit kaldirilir */
   origin: "app" | "imported";
 }) {
+  const t = useT();
   const imported = origin === "imported";
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -39,7 +41,7 @@ export function ListingRowActions({
   function push() {
     startTransition(async () => {
       const res = await pushListingAction(id);
-      if (res.ok) toast.success("İlan Etsy'ye gönderildi.");
+      if (res.ok) toast.success(t("listings.row.pushed"));
       else toast.error(res.error);
       router.refresh();
     });
@@ -49,7 +51,7 @@ export function ListingRowActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button variant="ghost" size="icon-sm" aria-label="İşlemler" disabled={pending} />}
+          render={<Button variant="ghost" size="icon-sm" aria-label={t("listings.list.actions")} disabled={pending} />}
         >
           <MoreHorizontal />
         </DropdownMenuTrigger>
@@ -57,25 +59,25 @@ export function ListingRowActions({
           <DropdownMenuItem render={<Link href={`/listings/${id}`} />}>
             {imported ? (
               <>
-                <Eye /> Görüntüle
+                <Eye /> {t("listings.row.view")}
               </>
             ) : (
               <>
-                <Pencil /> Düzenle
+                <Pencil /> {t("listings.row.edit")}
               </>
             )}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setCopyOpen(true)}>
-            <Copy /> İlanı kopyala…
+            <Copy /> {t("listings.row.copy")}
           </DropdownMenuItem>
           {!imported && (
             <DropdownMenuItem onClick={push} disabled={!ETSY_WRITES_ENABLED}>
-              <Send /> Etsy&apos;ye Gönder{!ETSY_WRITES_ENABLED && " (kapalı)"}
+              <Send /> {t("listings.row.push")}{!ETSY_WRITES_ENABLED && ` ${t("listings.row.pushOff")}`}
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-            <Trash2 /> {imported ? "Uygulamadan kaldır" : "Sil"}
+            <Trash2 /> {imported ? t("listings.row.remove") : t("listings.row.delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -83,7 +85,7 @@ export function ListingRowActions({
       <ListingCopyDialog listingId={id} title={title} open={copyOpen} onClose={() => setCopyOpen(false)} />
 
       <DeleteDialog
-        target={deleteOpen ? { kind: "listing", ids: [id], title: imported ? `"${title}" uygulamadan kaldırılsın mı?` : `"${title}" silinsin mi?` } : null}
+        target={deleteOpen ? { kind: "listing", ids: [id], title: t(imported ? "listings.row.removeTitle" : "listings.row.deleteTitle", { title }) } : null}
         onClose={() => setDeleteOpen(false)}
       />
     </>

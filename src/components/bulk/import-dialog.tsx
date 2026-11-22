@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { parseImportFileAction } from "@/app/(dashboard)/bulk/actions";
 import { normSku, validateRows, type BulkRow } from "@/lib/bulk/columns";
+import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 type Parsed = {
@@ -34,6 +35,7 @@ export function ImportDialog({
   gridSkus: Set<string>;
   onImport: (rows: BulkRow[]) => void;
 }) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -51,11 +53,11 @@ export function ImportDialog({
     if (!file) return;
     reset();
     if (!/\.(xlsx|csv)$/i.test(file.name)) {
-      setError("Yalnızca .xlsx veya .csv dosyaları desteklenir.");
+      setError(t("bulk.importDialog.onlyTypes"));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError("Dosya 5 MB'den büyük olamaz.");
+      setError(t("bulk.importDialog.tooLarge"));
       return;
     }
     setBusy(true);
@@ -74,7 +76,7 @@ export function ImportDialog({
         existingSkus: new Set(res.existingSkus.map(normSku)),
       });
     } catch {
-      setError("Dosya yüklenemedi. Lütfen tekrar deneyin.");
+      setError(t("bulk.importDialog.uploadFailed"));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -108,11 +110,8 @@ export function ImportDialog({
     >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Dosya İçe Aktar</DialogTitle>
-          <DialogDescription>
-            Şablondaki sütunlara sahip bir .xlsx veya .csv dosyası seçin. Satırlar tabloya kaydedilmemiş olarak
-            eklenir; kaydetmeden önce inceleyebilirsiniz.
-          </DialogDescription>
+          <DialogTitle>{t("bulk.importDialog.title")}</DialogTitle>
+          <DialogDescription>{t("bulk.importDialog.description")}</DialogDescription>
         </DialogHeader>
 
         <button
@@ -134,8 +133,8 @@ export function ImportDialog({
           )}
         >
           {busy ? <Loader2 className="size-6 animate-spin" /> : <Upload className="size-6 text-muted-foreground" />}
-          <span className="font-medium">{busy ? "Dosya okunuyor…" : "Dosyayı buraya sürükleyin veya tıklayıp seçin"}</span>
-          <span className="text-muted-foreground">.xlsx veya .csv · en fazla 5 MB</span>
+          <span className="font-medium">{busy ? t("bulk.importDialog.reading") : t("bulk.importDialog.drop")}</span>
+          <span className="text-muted-foreground">{t("bulk.importDialog.limits")}</span>
         </button>
         <input
           ref={inputRef}
@@ -150,7 +149,7 @@ export function ImportDialog({
           download
           className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
         >
-          <FileSpreadsheet className="size-4" /> Şablonu indir (.xlsx)
+          <FileSpreadsheet className="size-4" /> {t("bulk.importDialog.template")}
         </a>
 
         {error && (
@@ -163,7 +162,7 @@ export function ImportDialog({
           <div className="space-y-2 rounded-lg border bg-muted/40 p-3 text-sm">
             <p className="font-medium">{parsed.fileName}</p>
             <p>
-              {summary.news} yeni, {summary.updates} güncellenecek (SKU eşleşti), {summary.bad} hatalı satır
+              {t("bulk.importDialog.summary", { news: summary.news, updates: summary.updates, bad: summary.bad })}
             </p>
             {parsed.warnings.map((w) => (
               <p key={w} className="text-muted-foreground">
@@ -175,7 +174,7 @@ export function ImportDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            Kapat
+            {t("bulk.close")}
           </Button>
           <Button
             disabled={!parsed || parsed.rows.length === 0 || busy}
@@ -186,7 +185,7 @@ export function ImportDialog({
               onOpenChange(false);
             }}
           >
-            Tabloya ekle
+            {t("bulk.importDialog.add")}
           </Button>
         </DialogFooter>
       </DialogContent>

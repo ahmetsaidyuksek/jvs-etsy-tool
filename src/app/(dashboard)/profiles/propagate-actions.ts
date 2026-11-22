@@ -69,7 +69,6 @@ export async function applyProfilePropagationAction(id: string): Promise<ApplyAc
     });
     revalidatePath(`/profiles/${id}`);
     revalidatePath("/listings");
-    revalidatePath("/bulk");
     return { ok: true, result };
   } catch (err) {
     return { ok: false, error: messageOf(err, "İlanlar güncellenemedi.") };
