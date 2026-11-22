@@ -46,3 +46,51 @@ export function MultiSelect({
     </DropdownMenu>
   );
 }
+
+export type SingleOption = { value: string; label: string };
+
+/**
+ * Tek secimli acilir liste: MultiSelect ile AYNI tetik (outline dugme, ayni yukseklik/stil). Bos deger "" = secilmedi.
+ * `clearLabel` verilirse listenin basinda bu etiketle "temizle" secenegi cikar (ör. "Hepsi" / "Seçilmedi").
+ */
+export function SingleSelect({
+  id,
+  value,
+  onChange,
+  options,
+  placeholder = "Seçin",
+  clearLabel,
+  className,
+}: {
+  id?: string;
+  value: string;
+  onChange: (next: string) => void;
+  options: SingleOption[];
+  placeholder?: string;
+  clearLabel?: string;
+  className?: string;
+}) {
+  const current = options.find((o) => o.value === value);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button id={id} type="button" variant="outline" className={cn("justify-between gap-2 font-normal", className ?? "w-44")} />}
+      >
+        <span className={cn("truncate", !current && "text-muted-foreground")}>{current ? current.label : placeholder}</span>
+        <ChevronDown className="size-4 shrink-0 opacity-60" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-44">
+        {clearLabel && (
+          <DropdownMenuCheckboxItem checked={value === ""} onCheckedChange={() => onChange("")}>
+            {clearLabel}
+          </DropdownMenuCheckboxItem>
+        )}
+        {options.map((o) => (
+          <DropdownMenuCheckboxItem key={o.value} checked={value === o.value} onCheckedChange={() => onChange(o.value)}>
+            {o.label}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

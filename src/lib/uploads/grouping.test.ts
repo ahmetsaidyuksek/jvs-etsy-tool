@@ -54,3 +54,11 @@ test("chunk 30'luk parcalar", () => {
   const parts = chunk(Array.from({ length: 65 }, (_, i) => i), 30);
   assert.deepEqual(parts.map((p) => p.length), [30, 30, 5]);
 });
+
+test("yeni yerlesim belirtecleri: cep / sag omuz / sol omuz", () => {
+  const role = (n: string) => parseDesignFile(n).role;
+  for (const t of ["cep", "pocket", "CEP"]) assert.equal(role(`kedi_${t}.png`), "pocket", t);
+  for (const t of ["sagomuz", "sağomuz", "rightshoulder", "shoulderright"]) assert.equal(role(`kedi_${t}.png`), "shoulder_right", t);
+  for (const t of ["solomuz", "leftshoulder", "shoulderleft"]) assert.equal(role(`kedi_${t}.png`), "shoulder_left", t);
+  assert.deepEqual(parseDesignFile("kedi-cep.png"), { key: "kedi", role: "pocket" });
+});

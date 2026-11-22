@@ -9,6 +9,9 @@ export const DESIGN_ROLES = [
   "sleeve",
   "sleeve_left_outer",
   "collar",
+  "pocket",
+  "shoulder_right",
+  "shoulder_left",
 ] as const;
 export type DesignRole = (typeof DESIGN_ROLES)[number];
 /** On disindaki (istege bagli) roller. */
@@ -23,6 +26,9 @@ export const DESIGN_ROLE_LABELS: Record<DesignRole, string> = {
   sleeve: "Sağ Kol Dışı",
   sleeve_left_outer: "Sol Kol Dışı",
   collar: "Yaka",
+  pocket: "Cep",
+  shoulder_right: "Sağ Omuz",
+  shoulder_left: "Sol Omuz",
 };
 
 /** Drive dosya adi eki (ASCII, benzersiz). Ön eksiz; "kol" eski kol dosyalari icin korunur (= Sag Kol Disi). */
@@ -34,9 +40,12 @@ export const DESIGN_ROLE_SUFFIX: Record<DesignRole, string> = {
   sleeve: "kol",
   sleeve_left_outer: "sol kol",
   collar: "yaka",
+  pocket: "cep",
+  shoulder_right: "sag omuz",
+  shoulder_left: "sol omuz",
 };
 
 export const isDesignRole = (v: unknown): v is DesignRole => typeof v === "string" && (DESIGN_ROLES as readonly string[]).includes(v);
 
-/** En fazla bir dosya/rol ve en fazla yedi rol. */
+/** En fazla bir dosya/rol ve en fazla on rol. */
 export const MAX_FILES_PER_DESIGN = DESIGN_ROLES.length;

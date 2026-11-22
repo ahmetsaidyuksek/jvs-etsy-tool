@@ -9,7 +9,7 @@ export type CopyProfileResult = {
   id: string;
   name: string;
   isActive: boolean;
-  /** Kopyalanan Drive dosyalari */
+  /** Kopyalanan Drive dosyalari (copiedMockups: kopyalanan profil-mockup BAGLANTISI; dosya kopyalanmaz) */
   copiedPhotos: number;
   copiedVideos: number;
   copiedMockups: number;
@@ -30,19 +30,20 @@ async function inBatches<T>(items: readonly T[], size: number, fn: (item: T) => 
 
 /**
  * Profili kopyalar: "<ad> (kopya)" adiyla, TUM profil alanlariyla (aktiflik dahil kaynakla ayni). Ilanlar kopyalanmaz.
- * `withMedia` aciksa bos mockup satirlari (baski kutulariyla) ve sabit medya satirlari kopyalanir ve Drive dosyalari
- * Drive `files.copy` ile yeni profilin klasorune kopyalanir. Tek tek dosya hatasi kopyalamayi durdurmaz (uyari olur).
+ * Bos mockup BAGLANTILARI (kutuphane mockup'lari; renk eslesmesi dahil) her zaman kopyalanir (yalnizca veritabani; dosya kopyalanmaz).
+ * `withMedia` aciksa sabit medya satirlari kopyalanir ve Drive dosyalari Drive `files.copy` ile yeni profilin klasorune kopyalanir.
+ * Tek tek dosya hatasi kopyalamayi durdurmaz (uyari olur).
  */
 export async function copyProfile(sourceId: string, opts: { withMedia: boolean }): Promise<CopyProfileResult | null> {
   const src = await prisma.listingProfile.findUnique({
     where: { id: sourceId },
     include: {
       media: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },
-      blankMockups: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },
+      mockupLinks: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },
     },
   });
   if (!src) return null;
-  const { id: _id, createdAt: _c, updatedAt: _u, media, blankMockups, driveFolderId: _d, ...fields } = src;
+  const { id: _id, createdAt: _c, updatedAt: _u, media, mockupLinks, driveFolderId: _d, ...fields } = src;
   void _id;
   void _c;
   void _u;
@@ -72,16 +73,21 @@ export async function copyProfile(sourceId: string, opts: { withMedia: boolean }
     skippedRows: 0,
     warnings: [],
   };
-  if (!opts.withMedia || (media.length === 0 && blankMockups.length === 0)) return result;
+  if (mockupLinks.length > 0) {
+    await prisma.profileMockupLink.createMany({
+      data: mockupLinks.map((l) => ({ profileId: created!.id, libraryMockupId: l.libraryMockupId, colorValue: l.colorValue, rank: l.rank })),
+    });
+    result.copiedMockups = mockupLinks.length;
+  }
+  if (!opts.withMedia || media.length === 0) return result;
 
   if (!(await getConnectionInfo())) {
-    result.warnings.push("Google Drive bağlı değil; boş mockup'lar ve sabit medya kopyalanmadı.");
+    result.warnings.push("Google Drive bağlı değil; sabit medya kopyalanmadı.");
     return result;
   }
 
   const fixed = partitionCopyable(media);
-  const mockups = partitionCopyable(blankMockups);
-  result.skippedRows = fixed.skipped + mockups.skipped;
+  result.skippedRows = fixed.skipped;
 
   if (fixed.copy.length > 0) {
     let folderId: string | null = null;
@@ -120,46 +126,6 @@ export async function copyProfile(sourceId: string, opts: { withMedia: boolean }
     }
   }
 
-  if (mockups.copy.length > 0) {
-    let folderId: string | null = null;
-    try {
-      folderId = await ensureMediaSubfolder(created.id, "mockups");
-    } catch (err) {
-      result.warnings.push(`Boş mockup klasörü hazırlanamadı: ${message(err, "hata")}`);
-    }
-    if (folderId) {
-      const target = folderId;
-      await inBatches(mockups.copy, 4, async (b) => {
-        try {
-          const f = await copyFile(b.driveFileId!, b.fileName, target);
-          await prisma.blankMockup.create({
-            data: {
-              profileId: created!.id,
-              colorValue: b.colorValue,
-              viewLabel: b.viewLabel,
-              viewNote: b.viewNote,
-              genders: b.genders,
-              placements: b.placements,
-              views: b.views,
-              rank: b.rank,
-              fileName: b.fileName,
-              originalName: b.originalName,
-              mimeType: b.mimeType,
-              sizeBytes: b.sizeBytes,
-              width: b.width,
-              height: b.height,
-              driveFileId: f.id,
-              status: "uploaded",
-              printAreas: b.printAreas,
-            },
-          });
-          result.copiedMockups++;
-        } catch (err) {
-          result.warnings.push(`"${b.fileName}" kopyalanamadı: ${message(err, "hata")}`);
-        }
-      });
-    }
-  }
   if (result.skippedRows > 0) result.warnings.push(`${result.skippedRows} dosya yüklenmemiş/hatalı olduğu için kopyalanmadı.`);
   return result;
 }

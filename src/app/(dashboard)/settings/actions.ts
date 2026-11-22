@@ -44,6 +44,7 @@ export async function disconnectAction(): Promise<ActionResult> {
     await deleteConnection();
     await logActivity({ action: "settings.etsy_disconnect", entityType: "settings", label: "Etsy bağlantısı kesildi" });
     revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar");
     return { ok: true };
   } catch (err) {
     return fail(err, "Bağlantı kesilemedi.");
@@ -83,6 +84,7 @@ export async function saveDefaultsAction(input: DefaultsInput): Promise<ActionRe
     await saveListingDefaults(parsed.data);
     await logActivity({ action: "settings.defaults", entityType: "settings", label: "Varsayılan ilan ayarları kaydedildi" });
     revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar");
     return { ok: true };
   } catch (err) {
     return fail(err, "Ayarlar kaydedilemedi.");
@@ -134,6 +136,7 @@ export async function saveFeeConfigAction(input: FeeInput): Promise<ActionResult
     });
     await logActivity({ action: "settings.fees", entityType: "settings", label: "Ücret ayarları kaydedildi" });
     revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar");
     revalidatePath("/profiles");
     return { ok: true };
   } catch (err) {
@@ -147,6 +150,7 @@ export async function resetFeeConfigAction(): Promise<ActionResult> {
     await resetFeeConfig();
     await logActivity({ action: "settings.fees", entityType: "settings", label: "Ücret ayarları varsayılana sıfırlandı" });
     revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar");
     revalidatePath("/profiles");
     return { ok: true };
   } catch (err) {
@@ -162,10 +166,12 @@ export async function testDriveAction(): Promise<ActionResult<{ name: string }>>
   try {
     const root = await ensureRootFolder();
     revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar");
     return { ok: true, data: { name: root.name } };
   } catch (err) {
     if (err instanceof DriveError) {
-      revalidatePath("/settings"); // bağlantı geçersiz olduysa kart güncellensin
+      revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar"); // bağlantı geçersiz olduysa kart güncellensin
       return { ok: false, error: err.message };
     }
     return fail(err, "Bağlantı testi başarısız.");
@@ -178,6 +184,7 @@ export async function disconnectDriveAction(): Promise<ActionResult> {
     await disconnectGoogle();
     await logActivity({ action: "settings.google_disconnect", entityType: "settings", label: "Google Drive bağlantısı kesildi" });
     revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar");
     return { ok: true };
   } catch (err) {
     return fail(err, "Bağlantı kesilemedi.");
@@ -261,6 +268,7 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
       level: result.failed.length > 0 ? "warn" : "info",
     });
     revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar");
     return { ok: true, data: result };
   } catch (err) {
     return fail(err, "Ana klasör değiştirilemedi.");
@@ -331,6 +339,7 @@ export async function saveMockupOptionsAction(input: MockupOptionLists): Promise
     await saveMockupOptions(lists);
     await logActivity({ action: "settings.mockup_options", entityType: "settings", label: "Boş mockup seçenekleri kaydedildi" });
     revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar");
     revalidatePath("/profiles", "layout");
     return { ok: true, data: lists };
   } catch (err) {
@@ -344,6 +353,7 @@ export async function resetMockupOptionsAction(): Promise<ActionResult> {
     await resetMockupOptions();
     await logActivity({ action: "settings.mockup_options", entityType: "settings", label: "Boş mockup seçenekleri varsayılana döndürüldü" });
     revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar");
     revalidatePath("/profiles", "layout");
     return { ok: true };
   } catch (err) {

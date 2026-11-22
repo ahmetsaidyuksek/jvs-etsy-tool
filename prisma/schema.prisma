@@ -246,6 +246,7 @@ model ListingProfile {
   listings             Listing[]
   media                ProfileMedia[]
   blankMockups         BlankMockup[]
+  mockupLinks          ProfileMockupLink[]
   generatedMockups     GeneratedMockup[]
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
@@ -283,6 +284,8 @@ model BlankMockup {
   colorValue   String
   viewLabel    String
   viewNote     String         @default("")
+  /// Tisort turu (tek secim; Ayarlar listesi)
+  garmentType  String         @default("")
   /// JSON dizi: cinsiyet / tasarim yeri / gorunum secimleri (Ayarlar listesi sirasinda)
   genders      String         @default("[]")
   placements   String         @default("[]")
@@ -303,6 +306,62 @@ model BlankMockup {
   updatedAt    DateTime       @updatedAt
 
   @@index([profileId])
+}
+
+/// GLOBAL bos mockup kutuphanesi: renk listesi (Bos Mockuplar sayfasi). Ad benzersiz (uygulamada buyuk/kucuk harf duyarsiz).
+model MockupColor {
+  id        String          @id @default(cuid())
+  name      String          @unique
+  /// light | dark (murekkep uyumu icin ton)
+  shade     String          @default("light")
+  rank      Int             @default(0)
+  createdAt DateTime        @default(now())
+  mockups   LibraryMockup[]
+}
+
+/// Kutuphane bos mockup'i: profilden bagimsiz; baski kutulari mockup'a aittir (tum profiller paylasir).
+/// Eski BlankMockup satirlari AYNI kimlikle buraya kopyalandi (GeneratedMockup.blankMockupId calismaya devam eder). Renk: colorId -> MockupColor.
+model LibraryMockup {
+  id           String              @id @default(cuid())
+  colorId      String
+  color        MockupColor         @relation(fields: [colorId], references: [id], onDelete: Restrict)
+  viewLabel    String              @default("")
+  viewNote     String              @default("")
+  garmentType  String              @default("")
+  genders      String              @default("[]")
+  placements   String              @default("[]")
+  views        String              @default("[]")
+  rank         Int
+  fileName     String
+  originalName String?
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  driveFileId  String?             @unique
+  /// pending | uploaded | failed
+  status       String              @default("pending")
+  printAreas   String              @default("[]")
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  links        ProfileMockupLink[]
+
+  @@index([colorId])
+}
+
+/// Profil <-> kutuphane mockup'i baglantisi. colorValue: mockup rengi adi profildeki renk degerinden farkliysa hangi profil rengine hizmet ettigi (NULL = mockup rengi adi).
+model ProfileMockupLink {
+  id              String         @id @default(cuid())
+  profileId       String
+  profile         ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  libraryMockupId String
+  libraryMockup   LibraryMockup  @relation(fields: [libraryMockupId], references: [id], onDelete: Cascade)
+  colorValue      String?
+  rank            Int            @default(0)
+  createdAt       DateTime       @default(now())
+
+  @@unique([profileId, libraryMockupId])
+  @@index([libraryMockupId])
 }
 
 /// Etsy magaza bolumu (shop section), ornegin Halloween (HAL). Drive'da "Etsy Tasarımları/<ad>" klasorune karsilik gelir.

@@ -14,6 +14,9 @@ const ROLE_TOKENS = new Map<string, FileRole>(
       ["sleeve_right_inner", ["sagkolic", "sağkolic", "sağkoliç", "sagkoliç", "rightinner", "innerright"]],
       ["sleeve_left_inner", ["solkolic", "solkoliç", "leftinner", "innerleft"]],
       ["collar", ["yaka", "collar", "neck"]],
+      ["pocket", ["cep", "pocket"]],
+      ["shoulder_right", ["sagomuz", "sağomuz", "rightshoulder", "shoulderright"]],
+      ["shoulder_left", ["solomuz", "leftshoulder", "shoulderleft"]],
     ] as [FileRole, string[]][]
   ).flatMap(([role, tokens]) => tokens.map((t) => [t, role] as const)),
 );

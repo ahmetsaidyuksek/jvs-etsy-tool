@@ -1,0 +1,205 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireSession } from "@/lib/auth";
+import { logActivity } from "@/lib/activity/log";
+import { importLibraryMockups } from "@/lib/mockup-library/import";
+import {
+  UploadError,
+  applyBoxesToLibraryMockups,
+  completeLibraryMockup,
+  createColor,
+  deleteColor,
+  failLibraryMockup,
+  moveColor,
+  prepareLibraryMockup,
+  retryLibraryMockup,
+  updateColor,
+  updateLibraryMockup,
+} from "@/lib/mockup-library/service";
+import { SHADES, libraryImportFileSchema, libraryMockupPatchSchema, prepareLibraryMockupSchema, type LibraryState, type PrepareLibraryMockupInput } from "@/lib/mockup-library/types";
+import { MAX_PRINT_AREAS, type PrintArea } from "@/lib/mockups/geometry";
+import { driveIdSchema, printAreaSchema } from "@/lib/profile-media/types";
+import type { ImportResult } from "@/lib/profile-media/import";
+import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
+
+export type LibResult<T = LibraryState> = { ok: true; data: T } | { ok: false; error: string };
+
+function fail(err: unknown, fallback: string): { ok: false; error: string } {
+  if (err instanceof UploadError) return { ok: false, error: err.message.slice(0, 300) };
+  return { ok: false, error: fallback };
+}
+const issue = (e: z.ZodError) => e.issues[0]?.message ?? "Geçersiz değer.";
+const id64 = z.string().min(1).max(64);
+
+function refresh() {
+  revalidatePath("/bos-mockuplar");
+  revalidatePath("/profiles", "layout");
+  revalidatePath("/mockup");
+}
+
+// --- Renkler ---------------------------------------------------------------------------------
+
+export async function createColorAction(name: string, shade: "light" | "dark"): Promise<LibResult> {
+  await requireSession();
+  const p = z.object({ name: z.string().max(100), shade: z.enum(SHADES) }).safeParse({ name, shade });
+  if (!p.success) return { ok: false, error: issue(p.error) };
+  try {
+    const data = await createColor(p.data.name, p.data.shade);
+    await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Boş mockup rengi eklendi: ${p.data.name.trim()}` });
+    refresh();
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Renk eklenemedi.");
+  }
+}
+
+export async function updateColorAction(id: string, patch: { name?: string; shade?: "light" | "dark" }): Promise<LibResult> {
+  await requireSession();
+  const p = z.object({ id: id64, patch: z.object({ name: z.string().max(100).optional(), shade: z.enum(SHADES).optional() }) }).safeParse({ id, patch });
+  if (!p.success) return { ok: false, error: issue(p.error) };
+  try {
+    const data = await updateColor(p.data.id, p.data.patch);
+    refresh();
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Renk güncellenemedi.");
+  }
+}
+
+export async function deleteColorAction(id: string): Promise<LibResult> {
+  await requireSession();
+  const p = id64.safeParse(id);
+  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const data = await deleteColor(p.data);
+    refresh();
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Renk silinemedi.");
+  }
+}
+
+export async function moveColorAction(id: string, dir: "up" | "down"): Promise<LibResult> {
+  await requireSession();
+  const p = z.object({ id: id64, dir: z.enum(["up", "down"]) }).safeParse({ id, dir });
+  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const data = await moveColor(p.data.id, p.data.dir);
+    refresh();
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Sıra değiştirilemedi.");
+  }
+}
+
+// --- Mockup yukleme (baytlar tarayicidan dogrudan Google'a gider) --------------------------------------
+
+export async function prepareLibraryUploadAction(input: PrepareLibraryMockupInput): Promise<LibResult<{ id: string; fileName: string; uploadUrl: string }>> {
+  await requireSession();
+  const parsed = prepareLibraryMockupSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
+  const o = await verifiedOrigin(parsed.data.origin);
+  if (!o.ok) return o;
+  try {
+    return { ok: true, data: await prepareLibraryMockup(input, o.origin) };
+  } catch (err) {
+    return fail(err, "Yükleme hazırlanamadı.");
+  }
+}
+
+export async function completeLibraryUploadAction(input: { id: string; driveFileId: string }): Promise<LibResult> {
+  await requireSession();
+  const p = z.object({ id: id64, driveFileId: driveIdSchema }).safeParse(input);
+  if (!p.success) return { ok: false, error: issue(p.error) };
+  try {
+    const data = await completeLibraryMockup(p.data.id, p.data.driveFileId);
+    refresh();
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Dosya doğrulanamadı.");
+  }
+}
+
+export async function failLibraryUploadAction(id: string): Promise<{ ok: boolean }> {
+  await requireSession();
+  const p = id64.safeParse(id);
+  if (!p.success) return { ok: false };
+  await failLibraryMockup(p.data).catch(() => undefined);
+  return { ok: true };
+}
+
+export async function retryLibraryUploadAction(id: string): Promise<LibResult<{ uploadUrl: string }>> {
+  await requireSession();
+  const p = id64.safeParse(id);
+  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  const origin = await requestOrigin();
+  if (!origin) return { ok: false, error: "İstek kaynağı belirlenemedi." };
+  try {
+    return { ok: true, data: await retryLibraryMockup(p.data, origin) };
+  } catch (err) {
+    return fail(err, "Yeniden deneme başlatılamadı.");
+  }
+}
+
+// --- Duzenleme ---------------------------------------------------------------------------------
+
+const patchSchema = libraryMockupPatchSchema.extend({ printAreas: z.array(printAreaSchema).max(MAX_PRINT_AREAS).optional() });
+
+export async function updateLibraryMockupAction(id: string, patch: z.input<typeof patchSchema>): Promise<LibResult> {
+  await requireSession();
+  const pid = id64.safeParse(id);
+  const p = patchSchema.safeParse(patch);
+  if (!pid.success || !p.success) return { ok: false, error: p.success ? "Geçersiz istek." : issue(p.error) };
+  try {
+    const data = await updateLibraryMockup(pid.data, p.data as Parameters<typeof updateLibraryMockup>[1]);
+    refresh();
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Mockup kaydedilemedi.");
+  }
+}
+
+/** "Kutuları diğer mockup'lara uygula": kaynak mockup'ın baskı kutuları kütüphanede seçilen hedeflere KOPYALANIR (hedeflerin kutuları değişir). */
+export async function applyBoxesToLibraryAction(
+  sourceId: string,
+  areas: z.input<typeof printAreaSchema>[],
+  targetIds: string[],
+): Promise<LibResult<{ state: LibraryState; updated: number }>> {
+  await requireSession();
+  const p = z.object({ sourceId: id64, areas: z.array(printAreaSchema).max(MAX_PRINT_AREAS), targetIds: z.array(id64).min(1).max(500) }).safeParse({ sourceId, areas, targetIds });
+  if (!p.success) return { ok: false, error: issue(p.error) };
+  try {
+    const data = await applyBoxesToLibraryMockups(p.data.sourceId, p.data.areas as PrintArea[], p.data.targetIds);
+    refresh();
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Kutular uygulanamadı.");
+  }
+}
+
+export type LibraryImportOutcome = { state: LibraryState; result: ImportResult };
+
+/** Drive Picker ile secilen gorselleri kutuphaneye ekler (Boş Mockuplar klasorune tasinir/adlandirilir). */
+export async function importLibraryMockupsAction(input: { moveIntoFolder: boolean; files: z.input<typeof libraryImportFileSchema>[] }): Promise<LibResult<LibraryImportOutcome>> {
+  await requireSession();
+  const p = z.object({ moveIntoFolder: z.boolean(), files: z.array(libraryImportFileSchema).min(1).max(100) }).safeParse(input);
+  if (!p.success) return { ok: false, error: issue(p.error) };
+  try {
+    const result = await importLibraryMockups(p.data);
+    const { getLibraryState } = await import("@/lib/mockup-library/service");
+    refresh();
+    return { ok: true, data: { result, state: await getLibraryState() } };
+  } catch (err) {
+    return fail(err, "Mockuplar eklenemedi.");
+  }
+}
+
+/** Silme sonrasi (Silinenler'e tasindi) guncel kutuphane durumu. */
+export async function refreshLibraryAction(): Promise<LibResult> {
+  await requireSession();
+  const { getLibraryState } = await import("@/lib/mockup-library/service");
+  refresh();
+  return { ok: true, data: await getLibraryState() };
+}

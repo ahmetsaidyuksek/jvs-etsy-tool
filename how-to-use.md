@@ -85,8 +85,8 @@ Yükleme sonrası düzeltmeler SKU sayfasında yapılır (**Bölümler → böl�
 7. **Kaydet** (önce kaydetmeden medya eklenemez).
 8. **Medya:**
    - Sabit fotoğraf ve videoları ekle.
-   - Her tişört rengi için bir **boş mockup** yükle.
-   - Her boş mockup'ta **baskı kutusunu** ayarla:
+   - Boş mockup'ları **Boş Mockuplar** sayfasından yükle (Renk, Tişört türü, Cinsiyet, Tasarım yeri, Görünüm, Açıklama); profil bu mockup'lara bağlıdır ve Görseller sekmesinde yalnızca görüntülenir. Renkler o sayfanın **Renkler** sekmesinde yönetilir; seçenek listeleri Ayarlar'daki **Boş mockup seçenekleri** kartındadır.
+   - Her boş mockup'ta (Boş Mockuplar sayfasında) **baskı kutusunu** ayarla:
      - **Otomatik bul** ile göğüs bölgesi önerisini al, sonra sürükleyerek düzelt.
      - Tişört fotoğrafta eğikse kutuyu **döndür**. Perspektif varsa **4 köşe** moduna geç ve köşeleri yaka ile omuz çizgisine oturt.
      - **Gölge** ve **kırışıklık** kaydırıcılarıyla tasarımın kumaşa oturmasını canlı önizlemede ayarla. Varsayılan değerler 0,6 ve 0,35'tir.
@@ -152,7 +152,7 @@ Her senkron önce plan gösterir. Emin olmadığın maddelerin işaretini kaldı
 
 - **"Drive'da bulunamadı":** dosya elle silinmiş ya da taşınmış olabilir. İlgili senkronu çalıştır: kayıt silinir. Dosyayı tutmak istiyorsan senkrondan önce **Drive'dan ekle** ile yeniden seç.
 - **"Uyumlu boş mockup bulunamadı":** profilde, SKU'nun mürekkep tonuna uyan renkte boş mockup yok. Örneğin açık mürekkepli tasarım için koyu tişört mockup'ı gerekir.
-- **"Bu profilde yüklenmiş boş mockup yok":** önce profilin Medya bölümünden boş mockup yükle.
+- **"Bu profilde yüklenmiş boş mockup yok":** önce Boş Mockuplar sayfasından boş mockup yükleyip profile bağla.
 - **İlan profil değişikliğini almıyor:** ilan elle düzenlendiği için profilden kopmuştur. İlan sayfasında **Profile geri bağla**'ya bas.
 - **İçe aktarılan ilan düzenlenemiyor:** bu kasıtlı. Mağazadan gelen ilanlar salt okunurdur.
 - **"Google Picker ayarlı değil" uyarısı / Ana klasörü seç gri:** Vercel'e `GOOGLE_PICKER_API_KEY` ve `GOOGLE_CLOUD_PROJECT_NUMBER` eklenmemiş ya da eklendikten sonra yeniden deploy edilmemiş.

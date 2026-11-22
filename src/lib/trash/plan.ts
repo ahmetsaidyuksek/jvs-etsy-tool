@@ -404,7 +404,7 @@ async function planProfiles(db: Db, ids: string[]): Promise<Plan> {
   const snap = emptySnapshot();
   addRows(snap, "ListingProfile", asRows(profiles));
   addRows(snap, "ProfileMedia", asRows(await db.profileMedia.findMany({ where: { profileId: { in: pids } } })));
-  addRows(snap, "BlankMockup", asRows(await db.blankMockup.findMany({ where: { profileId: { in: pids } } })));
+  addRows(snap, "ProfileMockupLink", asRows(await db.profileMockupLink.findMany({ where: { profileId: { in: pids } } })));
   addRows(snap, "GeneratedMockup", asRows(await db.generatedMockup.findMany({ where: { profileId: { in: pids } } })));
   const listings = await db.listing.findMany({ where: { profileId: { in: pids } }, select: { id: true, profileId: true, origin: true, title: true, sku: true, etsyListingId: true, syncStatus: true } });
   for (const l of listings) addPatch(snap, "profileId", l.profileId!, [l.id]);
@@ -429,10 +429,23 @@ async function planMedia(db: Db, kind: "profileMedia" | "blankMockup", ids: stri
   const rows =
     kind === "profileMedia"
       ? await db.profileMedia.findMany({ where: { id: { in: ids } } })
-      : await db.blankMockup.findMany({ where: { id: { in: ids } } });
+      : await db.libraryMockup.findMany({ where: { id: { in: ids } }, include: { color: true } });
   if (rows.length === 0) throw new TrashError("Dosya kaydı bulunamadı.");
   const snap = emptySnapshot();
-  addRows(snap, kind === "profileMedia" ? "ProfileMedia" : "BlankMockup", asRows(rows));
+  const warnings: string[] = [];
+  if (kind === "profileMedia") {
+    addRows(snap, "ProfileMedia", asRows(rows));
+  } else {
+    const lib = rows as (typeof rows[number] & { color?: { id: string; name: string; shade: string; rank: number } })[];
+    addRows(snap, "LibraryMockup", asRows(lib.map(({ color: _color, ...r }) => (void _color, r))));
+    const links = await db.profileMockupLink.findMany({ where: { libraryMockupId: { in: lib.map((r) => r.id) } } });
+    addRows(snap, "ProfileMockupLink", asRows(links));
+    const colorMap = new Map<string, { id: string; name: string; shade: string; rank: number }>();
+    for (const r of lib) if (r.color) colorMap.set(r.color.id, { id: r.color.id, name: r.color.name, shade: r.color.shade, rank: r.color.rank });
+    snap.meta.mockupColors = [...colorMap.values()];
+    const profiles = new Set(links.map((l) => l.profileId)).size;
+    if (links.length > 0) warnings.push(`${profiles} profilin bağlantısı kaldırılır (geri yüklenince bağlantılar da geri gelir).`);
+  }
   const driveFileIds = uploadedDriveIds(rows.map((r) => ({ driveFileId: r.driveFileId })));
   return {
     kind,
@@ -446,7 +459,7 @@ async function planMedia(db: Db, kind: "profileMedia" | "blankMockup", ids: stri
     importedListings: [],
     keptListings: [],
     becomesSku: false,
-    warnings: [],
+    warnings,
     exec: emptyExec(),
   };
 }

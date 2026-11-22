@@ -11,28 +11,19 @@ import {
   renameFile,
   trashFile,
 } from "@/lib/drive";
-import { copyBoxesForTarget, validBoxCopyTargets } from "@/lib/copy/plan";
-import { sanitizePrintAreas, parsePrintAreas, type PrintArea } from "@/lib/mockups/geometry";
 import { UploadError, errorMessage as message } from "@/lib/uploads/core";
-import { parseColorOptions } from "@/lib/profiles/types";
+import { getLinkedMockupDTOs } from "@/lib/mockup-library/service";
 import {
   FIXED_PHOTO_POSITIONS,
   IMAGE_MIME_TYPES,
-  MAX_BLANK_MOCKUPS,
   MAX_FIXED_PHOTOS,
   MEDIA_FOLDER_NAMES,
   PROFILES_FOLDER_NAME,
   VIDEO_MIME_TYPES,
-  mockupFileName,
-  mockupFieldsOf,
-  viewLabelOf,
-  MAX_VIEW_LENGTH,
-  uniqueFileName,
   nextSeq,
   photoFileName,
   sanitizeName,
   videoFileName,
-  type BlankMockupDTO,
   type FixedPhotosPosition,
   type MediaKind,
   type MediaStatus,
@@ -41,12 +32,10 @@ import {
   type ProfileMediaState,
 } from "./types";
 import { prepareMediaSchema } from "./types";
-import { cleanSelection } from "./options";
 
 export { UploadError };
 
 type MediaRow = Awaited<ReturnType<typeof prisma.profileMedia.findFirstOrThrow>>;
-type MockupRow = Awaited<ReturnType<typeof prisma.blankMockup.findFirstOrThrow>>;
 
 async function assertConnected(): Promise<void> {
   if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
@@ -71,29 +60,6 @@ function mediaDTO(r: MediaRow): ProfileMediaDTO {
   };
 }
 
-function mockupDTO(r: MockupRow): BlankMockupDTO {
-  const f = mockupFieldsOf(r);
-  return {
-    id: r.id,
-    colorValue: r.colorValue,
-    viewLabel: r.viewLabel || viewLabelOf(f.views),
-    genders: [...f.genders],
-    placements: [...f.placements],
-    views: [...f.views],
-    viewNote: r.viewNote,
-    rank: r.rank,
-    fileName: r.fileName,
-    originalName: r.originalName,
-    mimeType: r.mimeType,
-    sizeBytes: r.sizeBytes,
-    width: r.width,
-    height: r.height,
-    status: r.status as MediaStatus,
-    driveMissing: r.status === "failed" && Boolean(r.driveFileId),
-    printAreas: parsePrintAreas(r.printAreas),
-  };
-}
-
 /** Profilin tum medyasi (sayfa ve eylem sonuclari icin). Profil yoksa null. */
 export async function getProfileMediaState(profileId: string): Promise<ProfileMediaState | null> {
   const profile = await prisma.listingProfile.findUnique({
@@ -102,7 +68,6 @@ export async function getProfileMediaState(profileId: string): Promise<ProfileMe
       driveFolderId: true,
       fixedPhotosPosition: true,
       media: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },
-      blankMockups: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },
     },
   });
   if (!profile) return null;
@@ -112,7 +77,7 @@ export async function getProfileMediaState(profileId: string): Promise<ProfileMe
     fixedPhotosPosition: profile.fixedPhotosPosition === "before" ? "before" : "after",
     photos: media.filter((m) => m.kind === "photo"),
     video: media.find((m) => m.kind === "video") ?? null,
-    mockups: profile.blankMockups.map(mockupDTO),
+    mockups: await getLinkedMockupDTOs(profileId),
   };
 }
 
@@ -181,7 +146,7 @@ export type PreparedMedia = { id: string; kind: MediaKind; fileName: string; upl
 
 /**
  * Tek dosya icin satir (pending) + Drive resumable oturumu acar. Limitler: sabit foto <= 19, tek video (5-15 sn),
- * profil basina <= 60 mockup. Dosya baytlari sunucudan gecmez.
+ * Dosya baytlari sunucudan gecmez.
  */
 export async function prepareMedia(raw: PrepareMediaInput, origin: string): Promise<PreparedMedia> {
   const parsed = prepareMediaSchema.safeParse(raw);
@@ -189,27 +154,15 @@ export async function prepareMedia(raw: PrepareMediaInput, origin: string): Prom
   const v = parsed.data;
   await assertConnected();
 
-  const profile = await prisma.listingProfile.findUnique({ where: { id: v.profileId }, select: { id: true, colorOptions: true } });
+  const profile = await prisma.listingProfile.findUnique({ where: { id: v.profileId }, select: { id: true } });
   if (!profile) throw new UploadError("Profil bulunamadı.");
 
   const isVideo = v.kind === "video";
-  const sel = { genders: cleanSelection(v.genders ?? []), placements: cleanSelection(v.placements ?? []), views: cleanSelection(v.views ?? []) };
   let fileName: string;
   let rank: number;
-  let folder: "fixed" | "mockups";
+  const folder = "fixed" as const;
 
-  if (v.kind === "mockup") {
-    const colors = parseColorOptions(profile.colorOptions).map((c) => c.value);
-    if (!colors.includes(v.colorValue!)) throw new UploadError("Bu renk profilde yok.");
-    const existing = await prisma.blankMockup.findMany({ where: { profileId: profile.id }, select: { fileName: true, rank: true, colorValue: true } });
-    if (existing.length >= MAX_BLANK_MOCKUPS) throw new UploadError(`Bir profilde en fazla ${MAX_BLANK_MOCKUPS} boş mockup olabilir.`);
-    fileName = uniqueFileName(
-      mockupFileName({ colorValue: v.colorValue!, genders: sel.genders, placements: sel.placements, views: sel.views, viewNote: v.viewNote ?? "" }, v.mimeType),
-      existing.map((e) => e.fileName),
-    );
-    rank = Math.max(0, ...existing.filter((e) => e.colorValue === v.colorValue).map((e) => e.rank)) + 1;
-    folder = "mockups";
-  } else {
+  {
     const existing = await prisma.profileMedia.findMany({ where: { profileId: profile.id }, select: { kind: true, fileName: true, rank: true } });
     if (isVideo) {
       if (existing.some((e) => e.kind === "video")) throw new UploadError("Profilde zaten bir video var; önce onu silin (Etsy tek video kabul eder).");
@@ -223,20 +176,14 @@ export async function prepareMedia(raw: PrepareMediaInput, origin: string): Prom
       fileName = photoFileName(seq, v.mimeType);
     }
     rank = Math.max(0, ...existing.filter((e) => e.kind === (isVideo ? "video" : "photo")).map((e) => e.rank)) + 1;
-    folder = "fixed";
   }
 
   const folderId = await ensureSubfolder(profile.id, folder);
 
   const common = { profileId: profile.id, fileName, originalName: v.name.slice(0, 255), mimeType: v.mimeType, sizeBytes: v.size, rank, status: "pending" };
-  const row =
-    v.kind === "mockup"
-      ? await prisma.blankMockup.create({
-          data: { ...common, colorValue: v.colorValue!, viewLabel: viewLabelOf(sel.views), viewNote: v.viewNote ?? "", genders: JSON.stringify(sel.genders), placements: JSON.stringify(sel.placements), views: JSON.stringify(sel.views), width: v.width ?? null, height: v.height ?? null },
-        })
-      : await prisma.profileMedia.create({
-          data: { ...common, kind: v.kind, width: v.width ?? null, height: v.height ?? null, durationSec: isVideo ? (v.durationSec ?? null) : null },
-        });
+  const row = await prisma.profileMedia.create({
+    data: { ...common, kind: v.kind, width: v.width ?? null, height: v.height ?? null, durationSec: isVideo ? (v.durationSec ?? null) : null },
+  });
 
   try {
     const { uploadUrl } = await createResumableUpload({
@@ -255,8 +202,7 @@ export async function prepareMedia(raw: PrepareMediaInput, origin: string): Prom
 }
 
 async function deleteRowOnly(kind: MediaKind, id: string): Promise<void> {
-  if (kind === "mockup") await prisma.blankMockup.deleteMany({ where: { id } });
-  else await prisma.profileMedia.deleteMany({ where: { id } });
+  await prisma.profileMedia.deleteMany({ where: { id } });
 }
 
 type Loaded = {
@@ -270,15 +216,14 @@ type Loaded = {
 };
 
 async function load(kind: MediaKind, id: string): Promise<Loaded> {
-  const row = kind === "mockup" ? await prisma.blankMockup.findUnique({ where: { id } }) : await prisma.profileMedia.findUnique({ where: { id } });
-  if (!row || (kind !== "mockup" && (row as MediaRow).kind !== kind)) throw new UploadError("Dosya kaydı bulunamadı.");
+  const row = await prisma.profileMedia.findUnique({ where: { id } });
+  if (!row || row.kind !== kind) throw new UploadError("Dosya kaydı bulunamadı.");
   return row;
 }
 
 async function setStatus(kind: MediaKind, id: string, data: { status: string; driveFileId?: string }, onlyIfNotUploaded = false): Promise<void> {
   const where = onlyIfNotUploaded ? { id, status: { not: "uploaded" } } : { id };
-  if (kind === "mockup") await prisma.blankMockup.updateMany({ where, data });
-  else await prisma.profileMedia.updateMany({ where, data });
+  await prisma.profileMedia.updateMany({ where, data });
 }
 
 /** Yuklenen dosyayi Drive'dan dogrular (ust klasor + boyut) ve satiri "uploaded" yapar. */
@@ -294,7 +239,7 @@ export async function completeMedia(kind: MediaKind, id: string, driveFileId: st
 
   let folderId: string;
   try {
-    folderId = await ensureSubfolder(row.profileId, kind === "mockup" ? "mockups" : "fixed");
+    folderId = await ensureSubfolder(row.profileId, "fixed");
   } catch (err) {
     return fail(message(err, "Profil klasörü bulunamadı."));
   }
@@ -308,8 +253,7 @@ export async function completeMedia(kind: MediaKind, id: string, driveFileId: st
   if (Number(meta.size) !== row.sizeBytes) return fail("Dosya boyutu beklenenle eşleşmiyor; yükleme eksik olabilir.");
 
   try {
-    if (kind === "mockup") await prisma.blankMockup.update({ where: { id }, data: { status: "uploaded", driveFileId: meta.id } });
-    else await prisma.profileMedia.update({ where: { id }, data: { status: "uploaded", driveFileId: meta.id } });
+    await prisma.profileMedia.update({ where: { id }, data: { status: "uploaded", driveFileId: meta.id } });
   } catch {
     return fail("Dosya kaydedilemedi (bu Drive dosyası başka bir kayda bağlı olabilir).");
   }
@@ -325,7 +269,7 @@ export async function retryMedia(kind: MediaKind, id: string, origin: string): P
   await assertConnected();
   const row = await load(kind, id);
   if (row.status === "uploaded") throw new UploadError("Bu dosya zaten yüklenmiş.");
-  const folderId = await ensureSubfolder(row.profileId, kind === "mockup" ? "mockups" : "fixed");
+  const folderId = await ensureSubfolder(row.profileId, "fixed");
   try {
     const { uploadUrl } = await createResumableUpload({
       name: row.fileName,
@@ -360,27 +304,16 @@ export async function deleteMedia(kind: MediaKind, id: string): Promise<ProfileM
   return (await getProfileMediaState(row.profileId))!;
 }
 
-/** Ayni grup icinde (foto: profil; mockup: profil + renk) bir sira yukari/asagi tasir. */
-export async function moveMedia(kind: "photo" | "mockup", id: string, dir: "up" | "down"): Promise<ProfileMediaState> {
+/** Sabit fotograflari profil icinde bir sira yukari/asagi tasir. */
+export async function moveMedia(kind: "photo", id: string, dir: "up" | "down"): Promise<ProfileMediaState> {
   const row = await load(kind, id);
-  if (kind === "mockup") {
-    const me = await prisma.blankMockup.findUniqueOrThrow({ where: { id } });
-    const group = await prisma.blankMockup.findMany({
-      where: { profileId: row.profileId, colorValue: me.colorValue },
-      orderBy: [{ rank: "asc" }, { createdAt: "asc" }],
-      select: { id: true },
-    });
-    const ids = reorder(group.map((g) => g.id), id, dir);
-    await prisma.$transaction(ids.map((gid, i) => prisma.blankMockup.update({ where: { id: gid }, data: { rank: i + 1 } })));
-  } else {
-    const group = await prisma.profileMedia.findMany({
-      where: { profileId: row.profileId, kind: "photo" },
-      orderBy: [{ rank: "asc" }, { createdAt: "asc" }],
-      select: { id: true },
-    });
-    const ids = reorder(group.map((g) => g.id), id, dir);
-    await prisma.$transaction(ids.map((gid, i) => prisma.profileMedia.update({ where: { id: gid }, data: { rank: i + 1 } })));
-  }
+  const group = await prisma.profileMedia.findMany({
+    where: { profileId: row.profileId, kind: "photo" },
+    orderBy: [{ rank: "asc" }, { createdAt: "asc" }],
+    select: { id: true },
+  });
+  const ids = reorder(group.map((g) => g.id), id, dir);
+  await prisma.$transaction(ids.map((gid, i) => prisma.profileMedia.update({ where: { id: gid }, data: { rank: i + 1 } })));
   return (await getProfileMediaState(row.profileId))!;
 }
 
@@ -393,76 +326,6 @@ export function reorder(ids: string[], id: string, dir: "up" | "down"): string[]
   return next;
 }
 
-export type MockupPatch = { colorValue?: string; genders?: string[]; placements?: string[]; views?: string[]; viewNote?: string; printAreas?: PrintArea[] };
-
-/** Mockup'in rengini/gorunum adini/baski alanlarini gunceller. Renk/gorunum degisirse Drive dosya adi da (en iyi caba) guncellenir. */
-export async function updateMockup(id: string, patch: MockupPatch): Promise<ProfileMediaState> {
-  const row = await prisma.blankMockup.findUnique({ where: { id }, include: { profile: { select: { colorOptions: true } } } });
-  if (!row) throw new UploadError("Mockup bulunamadı.");
-  const data: { colorValue?: string; viewLabel?: string; genders?: string; placements?: string; views?: string; viewNote?: string; printAreas?: string; fileName?: string } = {};
-  if (patch.colorValue !== undefined) {
-    if (!parseColorOptions(row.profile.colorOptions).some((c) => c.value === patch.colorValue)) throw new UploadError("Bu renk profilde yok.");
-    data.colorValue = patch.colorValue;
-  }
-  const selections = { genders: undefined as string[] | undefined, placements: undefined as string[] | undefined, views: undefined as string[] | undefined };
-  for (const k of ["genders", "placements", "views"] as const) {
-    const raw = patch[k];
-    if (raw === undefined) continue;
-    const list = cleanSelection(raw);
-    if (list.length > 10 || list.some((x) => x.length > MAX_VIEW_LENGTH)) throw new UploadError("Seçimler en fazla 10 değer ve 40 karakter olabilir.");
-    selections[k] = list;
-    data[k] = JSON.stringify(list);
-  }
-  if (selections.views) data.viewLabel = viewLabelOf(selections.views);
-  if (patch.viewNote !== undefined) {
-    const note = patch.viewNote.trim();
-    if (note.length > MAX_VIEW_LENGTH) throw new UploadError(`Açıklama en fazla ${MAX_VIEW_LENGTH} karakter olmalı.`);
-    data.viewNote = note;
-  }
-  if (patch.printAreas !== undefined) data.printAreas = JSON.stringify(sanitizePrintAreas(patch.printAreas));
-
-  const renamed = data.colorValue !== undefined || selections.genders !== undefined || selections.placements !== undefined || selections.views !== undefined || data.viewNote !== undefined;
-  if (renamed) {
-    const siblings = await prisma.blankMockup.findMany({ where: { profileId: row.profileId, NOT: { id } }, select: { fileName: true } });
-    const color = data.colorValue ?? row.colorValue;
-    const cur = mockupFieldsOf(row);
-    const parts = {
-      colorValue: color,
-      genders: selections.genders ?? cur.genders,
-      placements: selections.placements ?? cur.placements,
-      views: selections.views ?? cur.views,
-      viewNote: data.viewNote ?? row.viewNote,
-    };
-    data.fileName = uniqueFileName(mockupFileName(parts, row.mimeType), siblings.map((s) => s.fileName));
-  }
-  await prisma.blankMockup.update({ where: { id }, data });
-  if (data.fileName && row.driveFileId) {
-    try {
-      await renameFile(row.driveFileId, data.fileName);
-    } catch {
-      // Drive adi eski kalir; uygulama driveFileId ile calisir.
-    }
-  }
-  return (await getProfileMediaState(row.profileId))!;
-}
-
-/**
- * Bir bos mockup'in baski kutularini ayni profilin secilen diger bos mockup'larina uygular: hedeflerin kutulari TAMAMEN
- * degistirilir (rol, aci, dortgen/quad, golge, kirisiklik, boyut/mini, hiza dahil). Koordinatlar oransal oldugu icin dogrudan kopyalanir.
- * Kaynak kutular `areas` ile gelir (editorde kaydedilmemis degisiklikler dahil). Guncellenen hedef sayisini doner.
- */
-export async function applyBoxesToMockups(sourceId: string, areas: PrintArea[], targetIds: string[]): Promise<{ state: ProfileMediaState; updated: number }> {
-  const source = await prisma.blankMockup.findUnique({ where: { id: sourceId }, select: { profileId: true } });
-  if (!source) throw new UploadError("Mockup bulunamadı.");
-  const siblings = await prisma.blankMockup.findMany({ where: { profileId: source.profileId }, select: { id: true } });
-  const valid = validBoxCopyTargets(sourceId, targetIds, new Set(siblings.map((s) => s.id)));
-  if (valid.length === 0) throw new UploadError("Geçerli hedef mockup seçilmedi.");
-  await prisma.$transaction(
-    valid.map((id) => prisma.blankMockup.update({ where: { id }, data: { printAreas: JSON.stringify(copyBoxesForTarget(areas)) } })),
-  );
-  return { state: (await getProfileMediaState(source.profileId))!, updated: valid.length };
-}
-
 export async function setFixedPhotosPosition(profileId: string, position: FixedPhotosPosition): Promise<ProfileMediaState> {
   if (!FIXED_PHOTO_POSITIONS.includes(position)) throw new UploadError("Geçersiz konum.");
   const res = await prisma.listingProfile.updateMany({ where: { id: profileId }, data: { fixedPhotosPosition: position } });
@@ -470,15 +333,15 @@ export async function setFixedPhotosPosition(profileId: string, position: FixedP
   return (await getProfileMediaState(profileId))!;
 }
 
-/** Kucuk resim yolu icin: kimlikten Drive dosyasi (profil medyasi veya bos mockup). */
+/** Kucuk resim yolu icin: kimlikten Drive dosyasi (profil medyasi veya kutuphane bos mockup). */
 export async function getMediaDriveInfo(id: string): Promise<{ driveFileId: string; mimeType: string } | null> {
   const m = await prisma.profileMedia.findUnique({ where: { id }, select: { driveFileId: true, mimeType: true, kind: true } });
   if (m) return m.driveFileId && m.kind === "photo" ? { driveFileId: m.driveFileId, mimeType: m.mimeType } : null;
-  const b = await prisma.blankMockup.findUnique({ where: { id }, select: { driveFileId: true, mimeType: true } });
+  const b = await prisma.libraryMockup.findUnique({ where: { id }, select: { driveFileId: true, mimeType: true } });
   return b?.driveFileId ? { driveFileId: b.driveFileId, mimeType: b.mimeType } : null;
 }
 
-/** Profil alt klasoru (Sabit gorseller / Bos mockuplar): yoksa olusturur. Ice aktarma icin. */
-export async function ensureMediaSubfolder(profileId: string, which: "fixed" | "mockups"): Promise<string> {
+/** Profil alt klasoru (Sabit gorseller): yoksa olusturur. Ice aktarma icin. */
+export async function ensureMediaSubfolder(profileId: string, which: "fixed"): Promise<string> {
   return ensureSubfolder(profileId, which);
 }

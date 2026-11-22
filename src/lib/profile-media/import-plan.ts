@@ -1,6 +1,6 @@
 // Drive Picker ile eklenen profil medyasi: saf siniflandirma ve limit kontrolu (istemci + sunucu).
 import { isVideoDurationOk, VIDEO_MIN_SEC, VIDEO_MAX_SEC } from "@/lib/etsy/limits";
-import { IMAGE_MIME_TYPES, MAX_BLANK_MOCKUPS, MAX_FIXED_PHOTOS, MAX_MEDIA_BYTES, VIDEO_MIME_TYPES } from "./types";
+import { IMAGE_MIME_TYPES, MAX_FIXED_PHOTOS, MAX_MEDIA_BYTES, VIDEO_MIME_TYPES } from "./types";
 
 export type PickedKind = "photo" | "video" | "image" | "rejected";
 
@@ -12,7 +12,7 @@ export function classifyPicked(mimeType: string, sizeBytes?: number): { kind: Pi
   return { kind: "rejected", reason: "Desteklenmeyen dosya türü." };
 }
 
-export type MediaLimitInput = { photos: number; hasVideo: boolean; mockups: number };
+export type MediaLimitInput = { photos: number; hasVideo: boolean };
 
 /** Eklenecek foto/video sayisi limitlere uyuyor mu? Hata metni ya da null. */
 export function checkMediaLimits(cur: MediaLimitInput, add: { photos: number; videos: number }): string | null {
@@ -20,10 +20,6 @@ export function checkMediaLimits(cur: MediaLimitInput, add: { photos: number; vi
   if (add.videos === 1 && cur.hasVideo) return "Profilde zaten bir video var; önce onu silin.";
   if (cur.photos + add.photos > MAX_FIXED_PHOTOS) return `En fazla ${MAX_FIXED_PHOTOS} sabit fotoğraf eklenebilir (şu an ${cur.photos}).`;
   return null;
-}
-
-export function checkMockupLimit(current: number, adding: number): string | null {
-  return current + adding > MAX_BLANK_MOCKUPS ? `Bir profilde en fazla ${MAX_BLANK_MOCKUPS} boş mockup olabilir.` : null;
 }
 
 /** Video suresi biliniyorsa Etsy kuralina bakar; bilinmiyorsa (Drive henuz islemedi) null + uyari icin false doner. */

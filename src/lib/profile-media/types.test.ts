@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { isVideoDurationOk, mockupFieldsOf, mockupFileName, nextSeq, photoFileName, planMockupNames, prepareMediaSchema, sanitizeName, uniqueFileName, videoFileName } from "./types";
 import { planTrackedFiles } from "../sync-ops/kinds/files-plan";
 
-const P = { colorValue: "Black", genders: [] as string[], placements: [] as string[], views: [] as string[], viewNote: "" };
+const P = { colorValue: "Black", garmentType: "", genders: [] as string[], placements: [] as string[], views: [] as string[], viewNote: "" };
 
 test("dosya adlari", () => {
   assert.equal(photoFileName(1, "image/jpeg"), "Sabit - 01.jpg");
@@ -14,6 +14,13 @@ test("dosya adlari", () => {
   assert.equal(mockupFileName({ ...P, colorValue: "Blossom", genders: ["Kadın", "Erkek"], viewNote: "  " }, "image/webp"), "Blossom - Kadın + Erkek.webp");
   assert.equal(mockupFileName({ ...P, colorValue: "A/B:C", views: ["x*y?"], viewNote: "n/o" }, "image/png"), "A B C - x y - n o.png");
   assert.equal(mockupFileName({ ...P, colorValue: "" }, "image/png"), "Renk.png");
+  // Yeni kural: Renk - Tisort turu - Cinsiyet - Tasarim yeri - Gorunum - Aciklama (bos parcalar atlanir)
+  assert.equal(
+    mockupFileName({ colorValue: "Black", garmentType: "Short Sleeve", genders: ["Kadın", "Erkek"], placements: ["Ön", "Arka"], views: ["Model"], viewNote: "plaj" }, "image/jpeg"),
+    "Black - Short Sleeve - Kadın + Erkek - Ön + Arka - Model - plaj.jpg",
+  );
+  assert.equal(mockupFileName({ ...P, garmentType: "Hoodie", views: ["Ön"] }, "image/png"), "Black - Hoodie - Ön.png");
+  assert.equal(mockupFileName({ ...P, garmentType: "Tank/Top" }, "image/png"), "Black - Tank Top.png");
 });
 
 test("sanitizeName", () => {
@@ -46,7 +53,6 @@ test("prepareMediaSchema: video suresi ve tur kontrolu", () => {
   assert.equal(prepareMediaSchema.safeParse({ ...base, kind: "photo", mimeType: "video/mp4" }).success, false);
   assert.equal(prepareMediaSchema.safeParse({ ...base, kind: "photo", mimeType: "image/png" }).success, true);
   assert.equal(prepareMediaSchema.safeParse({ ...base, kind: "mockup", mimeType: "image/png" }).success, false);
-  assert.equal(prepareMediaSchema.safeParse({ ...base, kind: "mockup", mimeType: "image/png", colorValue: "Black", views: ["Ön"] }).success, true);
   assert.equal(prepareMediaSchema.safeParse({ ...base, kind: "photo", mimeType: "image/png", size: 101 * 1024 * 1024 }).success, false);
 });
 
@@ -96,12 +102,4 @@ test("mockupFieldsOf: bos views iken eski viewLabel tek gorunum sayilir", () => 
   assert.deepEqual(mockupFieldsOf({ ...base, viewLabel: "Eski", views: "[]" }).views, ["Eski"]);
   assert.deepEqual(mockupFieldsOf({ ...base, viewLabel: "Eski", views: '["Ön","Arka"]' }).views, ["Ön", "Arka"]);
   assert.deepEqual(mockupFieldsOf({ ...base, viewLabel: "", views: "bozuk" }).views, []);
-});
-
-test("prepareMediaSchema: mockup icin yalniz renk zorunlu, secimler sinirli", () => {
-  const m = { ...base, kind: "mockup", mimeType: "image/png", colorValue: "Black" };
-  assert.equal(prepareMediaSchema.safeParse(m).success, true);
-  assert.equal(prepareMediaSchema.safeParse({ ...m, genders: ["Kadın"], placements: ["Ön"], views: ["Model"], viewNote: "x" }).success, true);
-  assert.equal(prepareMediaSchema.safeParse({ ...m, viewNote: "x".repeat(41) }).success, false);
-  assert.equal(prepareMediaSchema.safeParse({ ...m, views: ["x".repeat(41)] }).success, false);
 });

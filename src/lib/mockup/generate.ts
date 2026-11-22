@@ -10,7 +10,7 @@ import {
   getUploadedFile,
   trashFile,
 } from "@/lib/drive";
-import { parsePrintAreas, PRINT_ROLES, type PrintRole } from "@/lib/mockups/geometry";
+import { PRINT_ROLES, type PrintRole } from "@/lib/mockups/geometry";
 import {
   composeListingImages,
   generatedFileName,
@@ -35,6 +35,7 @@ import { profileFolderName } from "@/lib/profile-media/service";
 import { rowToLegacyView } from "@/lib/variations/legacy";
 import { replaceListingDriveMedia } from "@/lib/repositories/listings";
 import { ensureSkuFolder } from "@/lib/sections/service";
+import { getLinkedMockupsForGeneration } from "@/lib/mockup-library/service";
 import { UploadError, errorMessage as message, mapLimit } from "@/lib/uploads/core";
 import { createDrafts, DraftError } from "./create-drafts";
 
@@ -70,7 +71,6 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
       where: { id: profileId },
       include: {
         media: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },
-        blankMockups: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },
       },
     }),
   ]);
@@ -89,22 +89,8 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
     ),
   }));
 
-  const mockups = profile.blankMockups.flatMap((m) =>
-    m.status === "uploaded" && m.driveFileId
-      ? [
-          {
-            id: m.id,
-            driveFileId: m.driveFileId,
-            colorValue: m.colorValue,
-            viewLabel: m.viewLabel,
-            rank: m.rank,
-            width: m.width,
-            height: m.height,
-            printAreas: parsePrintAreas(m.printAreas),
-          },
-        ]
-      : [],
-  );
+  // Profile bagli kutuphane mockup'lari (etkin renk = baglanti degeri ya da mockup rengi adi); baski kutulari mockup'a aittir.
+  const mockups = await getLinkedMockupsForGeneration(profileId);
 
   const uploaded = profile.media.filter((m) => m.status === "uploaded" && m.driveFileId);
   const [previousCount, listing] = await Promise.all([

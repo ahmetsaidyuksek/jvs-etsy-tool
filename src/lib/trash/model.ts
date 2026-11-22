@@ -28,6 +28,8 @@ export const TABLE_ORDER = [
   "GeneratedMockup",
   "ProfileMedia",
   "BlankMockup",
+  "LibraryMockup",
+  "ProfileMockupLink",
   "Listing",
   "ListingImage",
   "ListingVariation",
@@ -44,6 +46,8 @@ export const DELEGATE: Record<TableName, string> = {
   GeneratedMockup: "generatedMockup",
   ProfileMedia: "profileMedia",
   BlankMockup: "blankMockup",
+  LibraryMockup: "libraryMockup",
+  ProfileMockupLink: "profileMockupLink",
   Listing: "listing",
   ListingImage: "listingImage",
   ListingVariation: "listingVariation",
@@ -58,6 +62,10 @@ export type SnapshotMeta = {
   /** design: silinen tasarimin SKU'su ve eski numarasi */
   designSkuId?: string;
   designNumber?: number;
+  /** blankMockup (kutuphane): silinen mockup'larin rengi (renk silinmis/yeniden adlandirilmis olabilir; geri yuklemede yeniden kurulur) */
+  mockupColors?: { id: string; name: string; shade: string; rank: number }[];
+  /** Geri yukleme sirasinda (cozumleyici) olusturulacak renkler */
+  createColors?: { id: string; name: string; shade: string; rank: number }[];
 };
 
 export type Snapshot = {
@@ -166,7 +174,7 @@ export function countsOf(s: Snapshot): Counts {
     listingImages: rowsOf(s, "ListingImage").length,
     profiles: rowsOf(s, "ListingProfile").length,
     media: rowsOf(s, "ProfileMedia").length,
-    blankMockups: rowsOf(s, "BlankMockup").length,
+    blankMockups: rowsOf(s, "BlankMockup").length + rowsOf(s, "LibraryMockup").length,
   };
 }
 

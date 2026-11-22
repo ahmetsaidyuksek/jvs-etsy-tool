@@ -442,6 +442,7 @@ export async function loadRestoreState(db: Db, snap: Snapshot, kind: TrashKind):
     ...rowsOf(snap, "GeneratedMockup").map((r) => r.profileId),
     ...rowsOf(snap, "ProfileMedia").map((r) => r.profileId),
     ...rowsOf(snap, "BlankMockup").map((r) => r.profileId),
+    ...rowsOf(snap, "ProfileMockupLink").map((r) => r.profileId),
     ...listings.map((r) => r.profileId),
   ]);
   if (refSections.length > 0) {
@@ -458,6 +459,7 @@ export async function loadRestoreState(db: Db, snap: Snapshot, kind: TrashKind):
     ...rowsOf(snap, "GeneratedMockup").map((r) => r.driveFileId),
     ...rowsOf(snap, "ProfileMedia").map((r) => r.driveFileId),
     ...rowsOf(snap, "BlankMockup").map((r) => r.driveFileId),
+    ...rowsOf(snap, "LibraryMockup").map((r) => r.driveFileId),
   ]);
   if (driveIds.length > 0) {
     const w = { driveFileId: { in: driveIds } };
@@ -467,8 +469,25 @@ export async function loadRestoreState(db: Db, snap: Snapshot, kind: TrashKind):
       ...(await db.generatedMockup.findMany({ where: w, ...sel })),
       ...(await db.profileMedia.findMany({ where: w, ...sel })),
       ...(await db.blankMockup.findMany({ where: w, ...sel })),
+      ...(await db.libraryMockup.findMany({ where: w, ...sel })),
     ];
     for (const f of found) if (f.driveFileId) st.driveFileIdsTaken.add(f.driveFileId);
+  }
+
+  const libRows = rowsOf(snap, "LibraryMockup");
+  if (libRows.length > 0) {
+    const colorIds = uniqStr(libRows.map((r) => r.colorId));
+    const names = uniqStr((snap.meta.mockupColors ?? []).map((c) => c.name));
+    const found = await db.mockupColor.findMany({ select: { id: true, name: true } });
+    const wantedNames = new Set(names.map((n) => n.toLocaleLowerCase("tr")));
+    for (const f of found) {
+      if (colorIds.includes(f.id)) st.mockupColorIds.add(f.id);
+      if (wantedNames.has(f.name.toLocaleLowerCase("tr"))) st.mockupColorByName[f.name.toLocaleLowerCase("tr")] = f.id;
+    }
+  }
+  const linkedLibIds = uniqStr(rowsOf(snap, "ProfileMockupLink").map((r) => r.libraryMockupId));
+  if (linkedLibIds.length > 0) {
+    for (const f of await db.libraryMockup.findMany({ where: { id: { in: linkedLibIds } }, select: { id: true } })) st.libraryMockupIds.add(f.id);
   }
 
   const imageListingIds = uniqStr(rowsOf(snap, "ListingImage").map((r) => r.listingId));
@@ -483,6 +502,7 @@ export async function loadRestoreState(db: Db, snap: Snapshot, kind: TrashKind):
 }
 
 async function insertSnapshot(db: Db, snap: Snapshot): Promise<void> {
+  for (const c of snap.meta.createColors ?? []) await db.mockupColor.create({ data: c });
   for (const table of TABLE_ORDER) {
     const rows = rowsOf(snap, table);
     if (rows.length === 0) continue;

@@ -136,11 +136,11 @@ export function MockupOptionsCard({ initial }: { initial: MockupOptionLists }) {
       <CardHeader>
         <CardTitle>Boş mockup seçenekleri</CardTitle>
         <CardDescription>
-          Boş mockup yüklerken Cinsiyet, Tasarım yeri ve Görünüm listelerinde çıkan seçenekler (çoklu seçim). Dosya adı: Renk - Cinsiyet - Tasarım yeri - Görünüm - Açıklama. Listeden çıkardığınız bir değer, onu kullanan mevcut mockup&apos;lardan silinmez.
+          Boş Mockuplar sayfasında Tişört türü (tek seçim), Cinsiyet, Tasarım yeri ve Görünüm (çoklu seçim) listelerinde çıkan seçenekler. Dosya adı: Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama. Listeden çıkardığınız bir değer, onu kullanan mevcut mockup&apos;lardan silinmez.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {MOCKUP_OPTION_KINDS.map((k) => (
             <ListEditor key={k} kind={k} list={lists[k]} disabled={pending} onError={setError} onChange={(l) => setLists((s) => ({ ...s, [k]: l }))} />
           ))}

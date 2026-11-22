@@ -12,6 +12,8 @@ export type TrackedFile = {
   expectedName?: string;
   /** Verilirse dosya bu klasorde olmali; null/undefined: klasor denetlenmez */
   expectedParentId?: string | null;
+  /** Tasima aciklamasi (varsayilan: "Beklenen klasörde değil; geri taşınır.") */
+  moveNote?: string;
   /** Silinecekse ayrintiyi aciklar (ornek: tum tasarim silinir). Verilmezse "kayit veritabanindan silinir." */
   deleteNote?: string;
 };
@@ -72,7 +74,7 @@ export function planTrackedFiles(input: FilesPlanInput): SyncPlan {
     const parentBad = Boolean(f.expectedParentId) && Array.isArray(r.parents) && r.parents.length > 0 && !r.parents.includes(f.expectedParentId!);
     if (parentBad) {
       ops.push("move");
-      details.push("Beklenen klasörde değil; geri taşınır.");
+      details.push(f.moveNote ?? "Beklenen klasörde değil; geri taşınır.");
     }
     if (ops.length === 0) {
       items.push({ id: `${f.dbId}:ok`, action: "unchanged", label: f.label, detail: "Dosya yerinde ve doğru." });

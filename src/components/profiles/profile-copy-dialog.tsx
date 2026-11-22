@@ -39,7 +39,7 @@ export function ProfileCopyDialog({
       return;
     }
     const parts: string[] = [];
-    if (res.copiedMockups > 0) parts.push(`${res.copiedMockups} boş mockup`);
+    if (res.copiedMockups > 0) parts.push(`${res.copiedMockups} boş mockup bağlantısı`);
     if (res.copiedPhotos > 0) parts.push(`${res.copiedPhotos} sabit fotoğraf`);
     if (res.copiedVideos > 0) parts.push(`${res.copiedVideos} video`);
     toast.success(`"${res.name}" oluşturuldu${parts.length ? ` (${parts.join(", ")} kopyalandı)` : ""}.`);
@@ -64,7 +64,7 @@ export function ProfileCopyDialog({
           <span>
             Boş mockup&apos;ları ve sabit medyayı da kopyala
             <span className="block text-xs text-muted-foreground">
-              Baskı kutuları dahil boş mockup&apos;lar, sabit fotoğraflar ve video; Drive dosyaları yeni profilin klasörüne kopyalanır (dosya sayısına göre biraz sürebilir).
+              Sabit fotoğraflar ve video; Drive dosyaları yeni profilin klasörüne kopyalanır (dosya sayısına göre biraz sürebilir). Boş mockup bağlantıları her zaman kopyalanır.
             </span>
           </span>
         </label>

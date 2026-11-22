@@ -1,7 +1,7 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/profile-media/import-plan.test.ts
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { checkMediaLimits, checkMockupLimit, checkPickedVideoDuration, classifyPicked } from "./import-plan";
+import { checkMediaLimits, checkPickedVideoDuration, classifyPicked } from "./import-plan";
 
 describe("Picker medya siniflandirma ve limitler", () => {
   test("tur siniflandirma: png/jpg foto, webp image, mp4/mov video, digerleri red", () => {
@@ -15,15 +15,13 @@ describe("Picker medya siniflandirma ve limitler", () => {
   });
 
   test("foto <= 19, tek video", () => {
-    assert.equal(checkMediaLimits({ photos: 18, hasVideo: false, mockups: 0 }, { photos: 1, videos: 0 }), null);
-    assert.match(checkMediaLimits({ photos: 18, hasVideo: false, mockups: 0 }, { photos: 2, videos: 0 })!, /En fazla 19/);
-    assert.match(checkMediaLimits({ photos: 0, hasVideo: true, mockups: 0 }, { photos: 0, videos: 1 })!, /zaten bir video/);
-    assert.match(checkMediaLimits({ photos: 0, hasVideo: false, mockups: 0 }, { photos: 0, videos: 2 })!, /bir video/);
+    assert.equal(checkMediaLimits({ photos: 18, hasVideo: false }, { photos: 1, videos: 0 }), null);
+    assert.match(checkMediaLimits({ photos: 18, hasVideo: false }, { photos: 2, videos: 0 })!, /En fazla 19/);
+    assert.match(checkMediaLimits({ photos: 0, hasVideo: true }, { photos: 0, videos: 1 })!, /zaten bir video/);
+    assert.match(checkMediaLimits({ photos: 0, hasVideo: false }, { photos: 0, videos: 2 })!, /bir video/);
   });
 
-  test("mockup limiti 60; video suresi 5-15 sn, bilinmiyorsa uyari", () => {
-    assert.equal(checkMockupLimit(59, 1), null);
-    assert.notEqual(checkMockupLimit(59, 2), null);
+  test("video suresi 5-15 sn, bilinmiyorsa uyari", () => {
     assert.equal(checkPickedVideoDuration(10).error, null);
     assert.notEqual(checkPickedVideoDuration(3).error, null);
     assert.notEqual(checkPickedVideoDuration(20).error, null);

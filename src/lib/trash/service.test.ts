@@ -48,7 +48,7 @@ after(async () => {
   scratch.cleanup();
 });
 
-const BLANK_TABLES = ["TrashEntry", "ListingVariation", "ListingImage", "Listing", "BlankMockup", "ProfileMedia", "GeneratedMockup", "SkuFile", "SkuDesign", "Sku", "Section", "ListingProfile"];
+const BLANK_TABLES = ["TrashEntry", "ListingVariation", "ListingImage", "Listing", "ProfileMockupLink", "LibraryMockup", "MockupColor", "BlankMockup", "ProfileMedia", "GeneratedMockup", "SkuFile", "SkuDesign", "Sku", "Section", "ListingProfile"];
 
 async function wipe() {
   for (const t of BLANK_TABLES) await scratch.client.execute(`DELETE FROM "${t}"`);
@@ -61,9 +61,11 @@ async function seed() {
   await prisma.profileMedia.create({
     data: { profileId: profile.id, kind: "photo", fileName: "size-chart.png", mimeType: "image/png", sizeBytes: 10, rank: 1, driveFileId: "drv-media-1", status: "uploaded" },
   });
-  await prisma.blankMockup.create({
-    data: { profileId: profile.id, colorValue: "Black", viewLabel: "Front", rank: 1, fileName: "blank.png", mimeType: "image/png", sizeBytes: 10, driveFileId: "drv-blank-1", status: "uploaded" },
+  const blackColor = await prisma.mockupColor.create({ data: { name: "Black", shade: "dark", rank: 1 } });
+  const libMockup = await prisma.libraryMockup.create({
+    data: { colorId: blackColor.id, viewLabel: "Front", rank: 1, fileName: "blank.png", mimeType: "image/png", sizeBytes: 10, driveFileId: "drv-blank-1", status: "uploaded" },
   });
+  await prisma.profileMockupLink.create({ data: { profileId: profile.id, libraryMockupId: libMockup.id, rank: 1 } });
   const section = await prisma.section.create({
     data: { name: "Halloween", code: "HAL", nextSkuNumber: 3, etsySectionId: "9001", origin: "app", etsyCreatedAt: new Date("2026-01-02T03:04:05Z"), driveFolderId: "drv-section" },
   });
@@ -344,7 +346,8 @@ describe("diger silmeler", () => {
     const s = await seed();
     const out = await svc.deleteToTrash({ kind: "profile", ids: [s.profile.id] }, { deleteEtsyDrafts: false }, ports());
     assert.equal(await prisma.profileMedia.count(), 0);
-    assert.equal(await prisma.blankMockup.count(), 0);
+    assert.equal(await prisma.profileMockupLink.count(), 0);
+    assert.equal(await prisma.libraryMockup.count(), 1); // kutuphane mockup'lari profille silinmez
     assert.equal(await prisma.generatedMockup.count(), 0);
     assert.equal((await prisma.listing.findUniqueOrThrow({ where: { id: s.l1.id } })).profileId, null);
     assert.deepEqual(fake.trashed, ["drv-profile"]);
@@ -354,12 +357,13 @@ describe("diger silmeler", () => {
     assert.equal((await prisma.listing.findUniqueOrThrow({ where: { id: s.l1.id } })).profileId, s.profile.id);
     assert.equal(await prisma.generatedMockup.count(), 3);
     assert.equal(await prisma.profileMedia.count(), 1);
+    assert.equal(await prisma.profileMockupLink.count(), 1); // profil baglantilari geri gelir
   });
 
   test("profil medyasi ve bos mockup silinir / geri yuklenir", async () => {
     const s = await seed();
     const media = await prisma.profileMedia.findFirstOrThrow({ where: { profileId: s.profile.id } });
-    const blank = await prisma.blankMockup.findFirstOrThrow({ where: { profileId: s.profile.id } });
+    const blank = await prisma.libraryMockup.findFirstOrThrow();
     const a = await svc.deleteToTrash({ kind: "profileMedia", ids: [media.id] }, { deleteEtsyDrafts: false }, ports());
     const b = await svc.deleteToTrash({ kind: "blankMockup", ids: [blank.id] }, { deleteEtsyDrafts: false }, ports());
     assert.deepEqual(new Set(fake.trashed), new Set(["drv-media-1", "drv-blank-1"]));
@@ -367,7 +371,32 @@ describe("diger silmeler", () => {
     await svc.restoreEntry(a.entryId, ports());
     await svc.restoreEntry(b.entryId, ports());
     assert.equal(await prisma.profileMedia.count(), 1);
-    assert.equal(await prisma.blankMockup.count(), 1);
+    assert.equal(await prisma.libraryMockup.count(), 1);
+    assert.equal(await prisma.profileMockupLink.count(), 1); // mockup baglantisi geri gelir
+  });
+
+  test("kutuphane mockup'i silinince baglantilar kalkar; renk bu arada silinmisse yeniden olusur, ayni adli renk varsa ona baglanir", async () => {
+    const s = await seed();
+    const blank = await prisma.libraryMockup.findFirstOrThrow();
+    const preview = await svc.previewDelete({ kind: "blankMockup", ids: [blank.id] });
+    assert.match(preview.warnings.join(" "), /1 profilin bağlantısı/);
+    const a = await svc.deleteToTrash({ kind: "blankMockup", ids: [blank.id] }, { deleteEtsyDrafts: false }, ports());
+    assert.equal(await prisma.libraryMockup.count(), 0);
+    assert.equal(await prisma.profileMockupLink.count(), 0);
+    // renk silindi -> restore renk + mockup + baglanti
+    await prisma.mockupColor.deleteMany({});
+    const r1 = await svc.restoreEntry(a.entryId, ports());
+    assert.match(r1.warnings.join(" "), /yeniden oluşturuldu/);
+    assert.equal(await prisma.mockupColor.count(), 1);
+    assert.equal(await prisma.profileMockupLink.count(), 1);
+    // ikinci tur: ayni adli (farkli kimlikli) renk var -> ona baglanir
+    const b = await svc.deleteToTrash({ kind: "blankMockup", ids: [blank.id] }, { deleteEtsyDrafts: false }, ports());
+    await prisma.mockupColor.deleteMany({});
+    const other = await prisma.mockupColor.create({ data: { name: "BLACK", shade: "dark", rank: 1 } });
+    await svc.restoreEntry(b.entryId, ports());
+    assert.equal((await prisma.libraryMockup.findFirstOrThrow()).colorId, other.id);
+    assert.equal(await prisma.mockupColor.count(), 1);
+    void s;
   });
 
   test("toplu SKU silme tek kayit olusturur; sayac degismez", async () => {

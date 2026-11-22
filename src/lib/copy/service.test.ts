@@ -10,7 +10,6 @@ let scratch: ScratchDb;
 let prisma: Db;
 let copyProfile: typeof import("@/lib/profile-media/copy-profile").copyProfile;
 let listingCopy: typeof import("@/lib/repositories/listing-copy");
-let applyBoxesToMockups: typeof import("@/lib/profile-media/service").applyBoxesToMockups;
 let libraryTagsForListings: typeof import("@/lib/tags/service").libraryTagsForListings;
 let setSectionTags: typeof import("@/lib/tags/service").setSectionTags;
 let createDrafts: typeof import("@/lib/mockup/create-drafts").createDrafts;
@@ -21,7 +20,6 @@ before(async () => {
   ({ prisma } = await import("@/lib/db"));
   ({ copyProfile } = await import("@/lib/profile-media/copy-profile"));
   listingCopy = await import("@/lib/repositories/listing-copy");
-  ({ applyBoxesToMockups } = await import("@/lib/profile-media/service"));
   ({ libraryTagsForListings, setSectionTags } = await import("@/lib/tags/service"));
   ({ createDrafts } = await import("@/lib/mockup/create-drafts"));
 });
@@ -31,7 +29,7 @@ after(async () => {
   scratch.cleanup();
 });
 
-const TABLES = ["ListingVariation", "ListingImage", "Listing", "BlankMockup", "ProfileMedia", "GeneratedMockup", "SkuFile", "SkuDesign", "Sku", "Section", "ListingProfile"];
+const TABLES = ["ListingVariation", "ListingImage", "Listing", "ProfileMockupLink", "LibraryMockup", "MockupColor", "BlankMockup", "ProfileMedia", "GeneratedMockup", "SkuFile", "SkuDesign", "Sku", "Section", "ListingProfile"];
 
 beforeEach(async () => {
   for (const t of TABLES) await scratch.client.execute(`DELETE FROM "${t}"`);
@@ -96,16 +94,26 @@ describe("copyProfile", () => {
     assert.equal(await copyProfile("missing", { withMedia: true }), null);
   });
 
-  test("medya ister ama Drive bagli degil: profil olusur, medya satiri kopyalanmaz, uyari doner", async () => {
+  test("medya ister ama Drive bagli degil: profil olusur, sabit medya kopyalanmaz (uyari), bos mockup BAGLANTILARI kopyalanir", async () => {
     const s = await seed();
-    await prisma.blankMockup.create({
-      data: { profileId: s.p1.id, colorValue: "Black", viewLabel: "Ön", rank: 1, fileName: "b.png", mimeType: "image/png", sizeBytes: 5, driveFileId: "drv-b", status: "uploaded", printAreas: JSON.stringify([BOX]) },
+    const color = await prisma.mockupColor.create({ data: { name: "Black", shade: "dark", rank: 1 } });
+    const lib = await prisma.libraryMockup.create({
+      data: { colorId: color.id, viewLabel: "Ön", rank: 1, fileName: "b.png", mimeType: "image/png", sizeBytes: 5, driveFileId: "drv-b", status: "uploaded", printAreas: JSON.stringify([BOX]) },
     });
+    await prisma.profileMockupLink.create({ data: { profileId: s.p1.id, libraryMockupId: lib.id, colorValue: "black", rank: 3 } });
+    await prisma.profileMedia.create({ data: { profileId: s.p1.id, kind: "photo", fileName: "p.png", mimeType: "image/png", sizeBytes: 1, rank: 1, driveFileId: "drv-p", status: "uploaded" } });
     const r = await copyProfile(s.p1.id, { withMedia: true });
     assert.ok(r);
-    assert.equal(r.copiedMockups, 0);
+    assert.equal(r.copiedMockups, 1);
     assert.ok(r.warnings.some((w) => /Drive bağlı değil/.test(w)));
-    assert.equal(await prisma.blankMockup.count({ where: { profileId: r.id } }), 0);
+    assert.equal(await prisma.profileMedia.count({ where: { profileId: r.id } }), 0);
+    const links = await prisma.profileMockupLink.findMany({ where: { profileId: r.id } });
+    assert.equal(links.length, 1);
+    assert.deepEqual([links[0].libraryMockupId, links[0].colorValue, links[0].rank], [lib.id, "black", 3]);
+    assert.equal(await prisma.libraryMockup.count(), 1); // mockup dosyasi/satiri kopyalanmaz
+    // withMedia kapali: baglantilar yine kopyalanir
+    const r2 = await copyProfile(s.p1.id, { withMedia: false });
+    assert.equal(await prisma.profileMockupLink.count({ where: { profileId: r2!.id } }), 1);
   });
 });
 
@@ -183,31 +191,6 @@ describe("copyListingToTarget", () => {
     assert.deepEqual(t.takenPairs, [`${s.skuA.id}|${s.p1.id}`]);
     assert.equal(t.skus.length, 2);
     assert.equal(await listingCopy.loadCopyTargets("missing"), null);
-  });
-});
-
-describe("applyBoxesToMockups", () => {
-  async function mockup(profileId: string, color: string, areas: unknown[]) {
-    return prisma.blankMockup.create({
-      data: { profileId, colorValue: color, viewLabel: "Ön", rank: 1, fileName: `${color}.png`, mimeType: "image/png", sizeBytes: 1, status: "uploaded", printAreas: JSON.stringify(areas) },
-    });
-  }
-
-  test("hedef kutular degistirilir; baska profilin mockup'i ve kaynak etkilenmez", async () => {
-    const s = await seed();
-    const src = await mockup(s.p1.id, "Black", [BOX]);
-    const t1 = await mockup(s.p1.id, "White", [{ ...BOX, id: "old", role: "back" }]);
-    const other = await mockup(s.p2.id, "Black", []);
-    const res = await applyBoxesToMockups(src.id, [BOX as never], [t1.id, other.id, src.id]);
-    assert.equal(res.updated, 1);
-    const after1 = JSON.parse((await prisma.blankMockup.findUniqueOrThrow({ where: { id: t1.id } })).printAreas);
-    assert.equal(after1.length, 1);
-    assert.equal(after1[0].role, "front");
-    assert.equal(after1[0].rotation, 10);
-    assert.equal(after1[0].shading, 0.5);
-    assert.notEqual(after1[0].id, "b1");
-    assert.equal((await prisma.blankMockup.findUniqueOrThrow({ where: { id: other.id } })).printAreas, "[]");
-    await assert.rejects(applyBoxesToMockups(src.id, [], [other.id]), /Geçerli hedef/);
   });
 });
 

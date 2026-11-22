@@ -2,11 +2,10 @@
 
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
-import { importBlankMockups, importProfileMedia, type ImportResult } from "@/lib/profile-media/import";
+import { importProfileMedia, type ImportResult } from "@/lib/profile-media/import";
 import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
 import {
   UploadError,
-  applyBoxesToMockups,
   completeMedia,
   failMedia,
   getProfileMediaState,
@@ -14,7 +13,6 @@ import {
   prepareMedia,
   retryMedia,
   setFixedPhotosPosition,
-  updateMockup,
 } from "@/lib/profile-media/service";
 import {
   FIXED_PHOTO_POSITIONS,
@@ -26,8 +24,6 @@ import {
   type PrepareMediaInput,
   type ProfileMediaState,
 } from "@/lib/profile-media/types";
-import { MAX_PRINT_AREAS, type PrintArea } from "@/lib/mockups/geometry";
-import { printAreaSchema, selectionSchema } from "@/lib/profile-media/types";
 
 export type MediaResult<T = ProfileMediaState> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -87,53 +83,14 @@ export async function retryMediaUploadAction(kind: MediaKind, id: string): Promi
   }
 }
 
-export async function moveMediaAction(kind: "photo" | "mockup", id: string, dir: "up" | "down"): Promise<MediaResult> {
+export async function moveMediaAction(kind: "photo", id: string, dir: "up" | "down"): Promise<MediaResult> {
   await requireSession();
-  const parsed = z.object({ kind: z.enum(["photo", "mockup"]), id: mediaIdSchema, dir: z.enum(["up", "down"]) }).safeParse({ kind, id, dir });
+  const parsed = z.object({ kind: z.literal("photo"), id: mediaIdSchema, dir: z.enum(["up", "down"]) }).safeParse({ kind, id, dir });
   if (!parsed.success) return { ok: false, error: issue(parsed.error) };
   try {
     return { ok: true, data: await moveMedia(parsed.data.kind, parsed.data.id, parsed.data.dir) };
   } catch (err) {
     return fail(err, "Sıra değiştirilemedi.");
-  }
-}
-
-const mockupPatchSchema = z.object({
-  colorValue: z.string().min(1).max(100).optional(),
-  genders: selectionSchema("Cinsiyet"),
-  placements: selectionSchema("Tasarım yeri"),
-  views: selectionSchema("Görünüm"),
-  viewNote: z.string().max(40).optional(),
-  printAreas: z.array(printAreaSchema).max(MAX_PRINT_AREAS).optional(),
-});
-
-export async function updateMockupAction(id: string, patch: z.input<typeof mockupPatchSchema>): Promise<MediaResult> {
-  await requireSession();
-  const parsedId = mediaIdSchema.safeParse(id);
-  const parsed = mockupPatchSchema.safeParse(patch);
-  if (!parsedId.success || !parsed.success) return { ok: false, error: parsed.success ? "Geçersiz istek." : issue(parsed.error) };
-  try {
-    return { ok: true, data: await updateMockup(parsedId.data, parsed.data) };
-  } catch (err) {
-    return fail(err, "Mockup kaydedilemedi.");
-  }
-}
-
-/** "Kutuları diğer mockup'lara uygula": kaynak mockup'ın baskı kutuları, aynı profilin seçilen hedef mockup'larına KOPYALANIR (hedeflerin kutuları değişir). */
-export async function applyBoxesToMockupsAction(
-  sourceId: string,
-  areas: z.input<typeof printAreaSchema>[],
-  targetIds: string[],
-): Promise<MediaResult<{ state: ProfileMediaState; updated: number }>> {
-  await requireSession();
-  const parsed = z
-    .object({ sourceId: mediaIdSchema, areas: z.array(printAreaSchema).max(MAX_PRINT_AREAS), targetIds: z.array(mediaIdSchema).min(1).max(60) })
-    .safeParse({ sourceId, areas, targetIds });
-  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
-  try {
-    return { ok: true, data: await applyBoxesToMockups(parsed.data.sourceId, parsed.data.areas as PrintArea[], parsed.data.targetIds) };
-  } catch (err) {
-    return fail(err, "Kutular uygulanamadı.");
   }
 }
 
@@ -149,29 +106,6 @@ export async function setFixedPhotosPositionAction(profileId: string, position: 
 }
 
 export type ImportOutcome = { state: ProfileMediaState; result: ImportResult };
-
-/** Drive Picker ile secilen gorselleri bos mockup olarak kaydeder (renk + gorunum kullanicidan). */
-export async function importBlankMockupsAction(input: {
-  profileId: string;
-  moveIntoFolder: boolean;
-  files: { driveFileId: string; colorValue: string; genders?: string[]; placements?: string[]; views?: string[]; viewNote?: string }[];
-}): Promise<MediaResult<ImportOutcome>> {
-  await requireSession();
-  const parsed = z
-    .object({
-      profileId: mediaIdSchema,
-      moveIntoFolder: z.boolean(),
-      files: z.array(z.object({ driveFileId: driveIdSchema, colorValue: z.string().min(1).max(100), genders: selectionSchema("Cinsiyet"), placements: selectionSchema("Tasarım yeri"), views: selectionSchema("Görünüm"), viewNote: z.string().max(40).optional() })).min(1).max(60),
-    })
-    .safeParse(input);
-  if (!parsed.success) return { ok: false, error: issue(parsed.error) };
-  try {
-    const result = await importBlankMockups(parsed.data);
-    return { ok: true, data: { result, state: (await getProfileMediaState(parsed.data.profileId))! } };
-  } catch (err) {
-    return fail(err, "Mockuplar eklenemedi.");
-  }
-}
 
 /** Drive Picker ile secilen foto/videoyu sabit medya olarak kaydeder. */
 export async function importProfileMediaAction(input: { profileId: string; moveIntoFolder: boolean; driveFileIds: string[] }): Promise<MediaResult<ImportOutcome>> {

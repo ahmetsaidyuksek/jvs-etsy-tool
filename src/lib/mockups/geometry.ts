@@ -3,7 +3,7 @@
 
 import { DESIGN_ROLES, DESIGN_ROLE_LABELS, type DesignRole } from "../design-roles";
 
-/** Baski yerlesimleri = tasarim dosyasi rolleri (7 adet). "sleeve" = Sag Kol Disi (geriye donuk kimlik). */
+/** Baski yerlesimleri = tasarim dosyasi rolleri (10 adet). "sleeve" = Sag Kol Disi (geriye donuk kimlik). */
 export const PRINT_ROLES = DESIGN_ROLES;
 export type PrintRole = DesignRole;
 export const PRINT_ROLE_LABELS: Record<PrintRole, string> = DESIGN_ROLE_LABELS;
@@ -50,7 +50,7 @@ export type Handle = "nw" | "ne" | "sw" | "se";
 
 /** Bir kutunun gorselin genislik/yuksekligine gore alabilecegi en kucuk boyut. */
 export const MIN_BOX_SIZE = 0.03;
-/** Her yerlesim icin bir kutu: en fazla 7. */
+/** Her yerlesim icin bir kutu: en fazla 10. */
 export const MAX_PRINT_AREAS = PRINT_ROLES.length;
 
 export const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
@@ -502,6 +502,13 @@ export function defaultBoxForRole(role: PrintRole): Rect {
       return { x: 0.8, y: 0.38, w: 0.14, h: 0.14 };
     case "collar":
       return { x: 0.4, y: 0.05, w: 0.2, h: 0.08 };
+    case "pocket":
+      // Giyenin sol gogsu (goruntunun sagi), kucuk cep alani
+      return { x: 0.58, y: 0.2, w: 0.12, h: 0.12 };
+    case "shoulder_right":
+      return { x: 0.2, y: 0.06, w: 0.14, h: 0.1 };
+    case "shoulder_left":
+      return { x: 0.66, y: 0.06, w: 0.14, h: 0.1 };
   }
 }
 

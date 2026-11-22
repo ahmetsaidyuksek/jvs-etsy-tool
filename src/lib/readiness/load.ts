@@ -48,7 +48,7 @@ export async function computeReadiness(listings: readonly ListingDTO[]): Promise
     for (const r of rows) colorNames.set(r.id, r.colorName);
   }
 
-  // Mockup'tan uretilmis gorsellerin renkleri: GeneratedMockup (driveFileId) -> BlankMockup.colorValue
+  // Mockup'tan uretilmis gorsellerin renkleri: GeneratedMockup (driveFileId) -> kutuphane mockup (renk adi; profil baglantisi varsa onun degeri)
   const blankByDrive = new Map<string, string>();
   for (const ids of chunks(mockupDriveIds)) {
     const rows = await prisma.generatedMockup.findMany({ where: { driveFileId: { in: ids } }, select: { driveFileId: true, blankMockupId: true } });
@@ -56,8 +56,14 @@ export async function computeReadiness(listings: readonly ListingDTO[]): Promise
   }
   const colorByBlank = new Map<string, string>();
   for (const ids of chunks(uniq([...blankByDrive.values()]))) {
-    const rows = await prisma.blankMockup.findMany({ where: { id: { in: ids } }, select: { id: true, colorValue: true } });
-    for (const r of rows) colorByBlank.set(r.id, r.colorValue);
+    const rows = await prisma.libraryMockup.findMany({ where: { id: { in: ids } }, select: { id: true, color: { select: { name: true } } } });
+    for (const r of rows) colorByBlank.set(r.id, r.color.name);
+  }
+  // Profil baglantisindaki renk degeri (adlar farkliysa) mockup rengi adinin onune gecer
+  const linkColor = new Map<string, string>();
+  for (const ids of chunks(uniq([...blankByDrive.values()]))) {
+    const rows = await prisma.profileMockupLink.findMany({ where: { libraryMockupId: { in: ids }, colorValue: { not: null } }, select: { profileId: true, libraryMockupId: true, colorValue: true } });
+    for (const r of rows) if (r.colorValue) linkColor.set(`${r.profileId}:${r.libraryMockupId}`, r.colorValue);
   }
 
   for (const l of apps) {
@@ -66,7 +72,8 @@ export async function computeReadiness(listings: readonly ListingDTO[]): Promise
     const mockupColors =
       mockupImages.length > 0
         ? mockupImages.flatMap((i) => {
-            const color = colorByBlank.get(blankByDrive.get(i.driveFileId as string) ?? "");
+            const blankId = blankByDrive.get(i.driveFileId as string) ?? "";
+            const color = linkColor.get(`${l.profileId ?? ""}:${blankId}`) ?? colorByBlank.get(blankId);
             return color ? [color] : [];
           })
         : undefined;

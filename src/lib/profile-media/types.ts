@@ -1,4 +1,5 @@
-// Profil medyasi (sabit fotograf/video, bos mockup): istemci ve sunucu ortak sabitleri, tipleri ve adlandirma.
+// Profil medyasi (sabit fotograf/video) + bos mockup adlandirma/DTO yardimcilari: istemci ve sunucu ortak sabitleri ve tipleri.
+// Bos mockup kutuphanesi (global) icin bkz. src/lib/mockup-library.
 import { z } from "zod";
 import { parseStoredList } from "./options";
 import {
@@ -17,9 +18,8 @@ export const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 export const MAX_LISTING_IMAGES = IMAGES_MAX;
 /** En az 1 mockup'a yer birakmak icin sabit fotograf ust siniri. */
 export const MAX_FIXED_PHOTOS = MAX_LISTING_IMAGES - 1;
-export const MAX_BLANK_MOCKUPS = 60;
 
-export const MEDIA_KINDS = ["photo", "video", "mockup"] as const;
+export const MEDIA_KINDS = ["photo", "video"] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 export const MEDIA_STATUSES = ["pending", "uploaded", "failed"] as const;
 export type MediaStatus = (typeof MEDIA_STATUSES)[number];
@@ -31,7 +31,7 @@ export const FIXED_PHOTO_POSITION_LABELS: Record<FixedPhotosPosition, string> = 
   before: "Mockup'lardan önce",
 };
 
-export const MEDIA_FOLDER_NAMES = { fixed: "Sabit görseller", mockups: "Boş mockuplar" } as const;
+export const MEDIA_FOLDER_NAMES = { fixed: "Sabit görseller" } as const;
 export const PROFILES_FOLDER_NAME = "_Profiller";
 
 const MIME_EXT: Record<string, string> = {
@@ -73,7 +73,7 @@ export function videoFileName(mime: string): string {
 /** Gorunum / aciklama alani azami uzunlugu. */
 export const MAX_VIEW_LENGTH = 40;
 
-export type MockupNameParts = { colorValue: string; genders: readonly string[]; placements: readonly string[]; views: readonly string[]; viewNote: string };
+export type MockupNameParts = { colorValue: string; garmentType: string; genders: readonly string[]; placements: readonly string[]; views: readonly string[]; viewNote: string };
 
 const joinMulti = (values: readonly string[]): string =>
   values
@@ -81,9 +81,9 @@ const joinMulti = (values: readonly string[]): string =>
     .filter(Boolean)
     .join(" + ");
 
-/** `Renk - Cinsiyet - Tasarım yeri - Görünüm - Açıklama.ext`; çoklu değerler " + " ile, boş parçalar tamamen atlanır (çakışma eki YOK). */
+/** `Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama.ext`; çoklu değerler " + " ile, boş parçalar tamamen atlanır (çakışma eki YOK). */
 export function mockupFileName(p: MockupNameParts, mime: string): string {
-  const parts = [sanitizeName(p.colorValue) || "Renk", joinMulti(p.genders), joinMulti(p.placements), joinMulti(p.views), sanitizeName(p.viewNote)].filter(Boolean);
+  const parts = [sanitizeName(p.colorValue) || "Renk", sanitizeName(p.garmentType), joinMulti(p.genders), joinMulti(p.placements), joinMulti(p.views), sanitizeName(p.viewNote)].filter(Boolean);
   return `${parts.join(" - ")}.${mimeExtension(mime)}`;
 }
 
@@ -93,7 +93,7 @@ export function viewLabelOf(views: readonly string[]): string {
 }
 
 /** Satirdan etkin alanlar: `views` bossa eski `viewLabel` tek gorunum sayilir (okuma zamani yedegi). */
-export function mockupFieldsOf(r: { viewLabel: string; viewNote: string; genders: string; placements: string; views: string }): Omit<MockupNameParts, "colorValue"> {
+export function mockupFieldsOf(r: { viewLabel: string; viewNote: string; genders: string; placements: string; views: string }): Omit<MockupNameParts, "colorValue" | "garmentType"> {
   const views = parseStoredList(r.views);
   const legacy = r.viewLabel.trim();
   return {
@@ -129,8 +129,8 @@ export function nextSeq(existing: readonly string[], build: (seq: number) => str
 export type MockupNameRow = MockupNameParts & { id: string; mimeType: string; rank: number; createdAt: Date | number };
 
 /**
- * Bir profilin TUM bos mockup'lari icin hedef dosya adlari (id -> ad). Sira: createdAt, rank, id; ayni ad cikarsa
- * sonrakiler " (2)", " (3)" alir. Kesinlikle deterministik; ayni profilde iki hedef ad asla cakismaz.
+ * Kutuphanenin TUM bos mockup'lari icin hedef dosya adlari (id -> ad). Sira: createdAt, rank, id; ayni ad cikarsa
+ * sonrakiler " (2)", " (3)" alir. Kesinlikle deterministik; kutuphanede iki hedef ad asla cakismaz.
  */
 export function planMockupNames(rows: readonly MockupNameRow[]): Map<string, string> {
   const t = (d: Date | number) => (typeof d === "number" ? d : d.getTime());
@@ -163,9 +163,14 @@ export type ProfileMediaDTO = {
   driveMissing?: boolean;
 };
 
+/** Profile BAGLI kutuphane mockup'i (profil formunda salt okunur). colorValue = profilde hizmet ettigi renk (baglanti degeri ya da mockup rengi adi). */
 export type BlankMockupDTO = {
+  /** Kutuphane mockup kimligi (eski BlankMockup kimligiyle ayni) */
   id: string;
   colorValue: string;
+  /** Mockup'in kutuphane rengi adi */
+  colorName: string;
+  garmentType: string;
   /** Gorunum ozeti (views " + " ile; eski satirlarda eski deger) */
   viewLabel: string;
   genders: string[];
@@ -218,11 +223,6 @@ export const prepareMediaSchema = z
     width: dimension,
     height: dimension,
     durationSec: z.number().min(0).max(100000).optional(),
-    colorValue: z.string().trim().min(1).max(100).optional(),
-    genders: selectionSchema("Cinsiyet"),
-    placements: selectionSchema("Tasarım yeri"),
-    views: selectionSchema("Görünüm"),
-    viewNote: z.string().trim().max(40, "Açıklama en fazla 40 karakter").optional(),
   })
   .superRefine((v, ctx) => {
     const isVideo = v.kind === "video";
@@ -235,9 +235,6 @@ export const prepareMediaSchema = z
     }
     if (isVideo && !isVideoDurationOk(v.durationSec)) {
       ctx.addIssue({ code: "custom", message: `Video süresi ${VIDEO_MIN_SEC}–${VIDEO_MAX_SEC} saniye arasında olmalı (Etsy kuralı).` });
-    }
-    if (v.kind === "mockup" && !v.colorValue) {
-      ctx.addIssue({ code: "custom", message: "Mockup için renk gerekli." });
     }
   });
 export type PrepareMediaInput = z.input<typeof prepareMediaSchema>;

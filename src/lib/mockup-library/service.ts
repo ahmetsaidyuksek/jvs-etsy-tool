@@ -1,0 +1,435 @@
+import "server-only";
+import { prisma } from "@/lib/db";
+import {
+  DriveError,
+  createResumableUpload,
+  ensureFolderPath,
+  ensureRootFolder,
+  getConnectionInfo,
+  getUploadedFile,
+  renameFile,
+} from "@/lib/drive";
+import { copyBoxesForTarget, validBoxCopyTargets } from "@/lib/copy/plan";
+import { parsePrintAreas, sanitizePrintAreas, type PrintArea } from "@/lib/mockups/geometry";
+import { cleanSelection } from "@/lib/profile-media/options";
+import { IMAGE_MIME_TYPES, MAX_VIEW_LENGTH, mockupFieldsOf, mockupFileName, uniqueFileName, viewLabelOf, type BlankMockupDTO, type MediaStatus } from "@/lib/profile-media/types";
+import { UploadError, errorMessage as message } from "@/lib/uploads/core";
+import { resolveLinkedMockups } from "./links";
+import {
+  LIBRARY_FOLDER_NAME,
+  MAX_LIBRARY_MOCKUPS,
+  MAX_MOCKUP_COLORS,
+  asShade,
+  colorKey,
+  colorNameError,
+  effectiveColorValue,
+  prepareLibraryMockupSchema,
+  type LibraryMockupDTO,
+  type LibraryState,
+  type MockupColorDTO,
+  type PrepareLibraryMockupInput,
+  type Shade,
+} from "./types";
+
+export { UploadError };
+
+const withRelations = { color: true, links: { select: { profile: { select: { id: true, name: true } } } } } as const;
+type Row = NonNullable<Awaited<ReturnType<typeof prisma.libraryMockup.findFirst<{ include: typeof withRelations }>>>>;
+
+async function assertConnected(): Promise<void> {
+  if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
+}
+
+// --- DTO / durum -----------------------------------------------------------------------
+
+function mockupDTO(r: Row): LibraryMockupDTO {
+  const f = mockupFieldsOf(r);
+  return {
+    id: r.id,
+    colorId: r.colorId,
+    colorName: r.color.name,
+    shade: asShade(r.color.shade),
+    garmentType: r.garmentType,
+    genders: [...f.genders],
+    placements: [...f.placements],
+    views: [...f.views],
+    viewNote: r.viewNote,
+    fileName: r.fileName,
+    originalName: r.originalName,
+    mimeType: r.mimeType,
+    sizeBytes: r.sizeBytes,
+    width: r.width,
+    height: r.height,
+    status: r.status as MediaStatus,
+    driveMissing: r.status === "failed" && Boolean(r.driveFileId),
+    printAreas: parsePrintAreas(r.printAreas),
+    linkedProfiles: r.links.map((l) => l.profile).sort((a, b) => a.name.localeCompare(b.name, "tr")),
+  };
+}
+
+/** Tum kutuphane: renkler (sirali, kullanan mockup sayisiyla) ve mockup'lar (renk sirasi, olusturma sirasi). */
+export async function getLibraryState(): Promise<LibraryState> {
+  const [colors, rows, connection] = await Promise.all([
+    prisma.mockupColor.findMany({ orderBy: [{ rank: "asc" }, { name: "asc" }], include: { _count: { select: { mockups: true } } } }),
+    prisma.libraryMockup.findMany({ include: withRelations, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
+    getConnectionInfo(),
+  ]);
+  const colorRank = new Map(colors.map((c) => [c.id, c.rank]));
+  const mockups = rows.map(mockupDTO).sort((a, b) => (colorRank.get(a.colorId) ?? 0) - (colorRank.get(b.colorId) ?? 0));
+  const colorDTOs: MockupColorDTO[] = colors.map((c) => ({ id: c.id, name: c.name, shade: asShade(c.shade), rank: c.rank, mockupCount: c._count.mockups }));
+  return { colors: colorDTOs, mockups, connected: connection !== null };
+}
+
+// --- Drive klasoru ---------------------------------------------------------------------------
+
+/** `Etsy Tasarımları/Boş Mockuplar` klasorunu bulur/olusturur. */
+export async function ensureLibraryFolder(): Promise<string> {
+  try {
+    const root = await ensureRootFolder();
+    return (await ensureFolderPath(root.id, LIBRARY_FOLDER_NAME)).id;
+  } catch (err) {
+    throw new UploadError(message(err, "Boş Mockuplar klasörü hazırlanamadı."));
+  }
+}
+
+// --- Renkler ---------------------------------------------------------------------------------
+
+async function colorNameTaken(name: string, exceptId?: string): Promise<boolean> {
+  const key = colorKey(name);
+  const all = await prisma.mockupColor.findMany({ select: { id: true, name: true } });
+  return all.some((c) => c.id !== exceptId && colorKey(c.name) === key);
+}
+
+export async function createColor(rawName: string, shade: Shade): Promise<LibraryState> {
+  const name = rawName.trim().replace(/\s+/g, " ");
+  const err = colorNameError(name);
+  if (err) throw new UploadError(err);
+  if (await colorNameTaken(name)) throw new UploadError(`"${name}" adlı bir renk zaten var.`);
+  if ((await prisma.mockupColor.count()) >= MAX_MOCKUP_COLORS) throw new UploadError(`En fazla ${MAX_MOCKUP_COLORS} renk olabilir.`);
+  const last = await prisma.mockupColor.aggregate({ _max: { rank: true } });
+  await prisma.mockupColor.create({ data: { name, shade, rank: (last._max.rank ?? 0) + 1 } });
+  return getLibraryState();
+}
+
+/**
+ * Rengi gunceller. Ad degisirse: (1) rengi kullanan mockup'larin dosya adlari yeni ada gore yenilenir (Drive'da en iyi caba),
+ * (2) adla eslesen profil baglantilari (colorValue bos) eski adi KALICI olarak tasir; boylece profillerin renk eslesmesi bozulmaz.
+ */
+export async function updateColor(id: string, patch: { name?: string; shade?: Shade }): Promise<LibraryState> {
+  const color = await prisma.mockupColor.findUnique({ where: { id } });
+  if (!color) throw new UploadError("Renk bulunamadı.");
+  const data: { name?: string; shade?: Shade } = {};
+  if (patch.shade && patch.shade !== asShade(color.shade)) data.shade = patch.shade;
+  const newName = patch.name === undefined ? undefined : patch.name.trim().replace(/\s+/g, " ");
+  if (newName !== undefined && newName !== color.name) {
+    const err = colorNameError(newName);
+    if (err) throw new UploadError(err);
+    if (await colorNameTaken(newName, id)) throw new UploadError(`"${newName}" adlı bir renk zaten var.`);
+    data.name = newName;
+  }
+  if (Object.keys(data).length === 0) return getLibraryState();
+
+  const renames: { driveFileId: string; to: string }[] = [];
+  await prisma.$transaction(async (tx) => {
+    await tx.mockupColor.update({ where: { id }, data });
+    if (data.name === undefined) return;
+    const mockups = await tx.libraryMockup.findMany({ where: { colorId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+    const ids = mockups.map((m) => m.id);
+    if (ids.length > 0) await tx.profileMockupLink.updateMany({ where: { libraryMockupId: { in: ids }, colorValue: null }, data: { colorValue: color.name } });
+    const others = await tx.libraryMockup.findMany({ where: { colorId: { not: id } }, select: { fileName: true } });
+    const taken = others.map((o) => o.fileName);
+    for (const m of mockups) {
+      const f = mockupFieldsOf(m);
+      const to = uniqueFileName(mockupFileName({ colorValue: data.name, garmentType: m.garmentType, ...f }, m.mimeType), taken);
+      taken.push(to);
+      if (to !== m.fileName) {
+        await tx.libraryMockup.update({ where: { id: m.id }, data: { fileName: to } });
+        if (m.driveFileId) renames.push({ driveFileId: m.driveFileId, to });
+      }
+    }
+  });
+  await renameInDrive(renames);
+  return getLibraryState();
+}
+
+/** Drive adlarini en iyi caba ile gunceller (bagli degilse/hata olursa sessizce atlanir; "Drive'i kontrol et" senkronu duzeltir). */
+async function renameInDrive(items: { driveFileId: string; to: string }[]): Promise<void> {
+  if (items.length === 0 || !(await getConnectionInfo())) return;
+  for (const it of items) {
+    try {
+      await renameFile(it.driveFileId, it.to);
+    } catch {
+      // ad sonradan senkronla duzeltilir
+    }
+  }
+}
+
+/** Yalnizca kullanilmayan renk silinir. */
+export async function deleteColor(id: string): Promise<LibraryState> {
+  const color = await prisma.mockupColor.findUnique({ where: { id }, include: { _count: { select: { mockups: true } } } });
+  if (!color) throw new UploadError("Renk bulunamadı.");
+  if (color._count.mockups > 0) throw new UploadError(`"${color.name}" rengini ${color._count.mockups} boş mockup kullanıyor; silinemez.`);
+  await prisma.mockupColor.delete({ where: { id } });
+  return getLibraryState();
+}
+
+export async function moveColor(id: string, dir: "up" | "down"): Promise<LibraryState> {
+  const all = await prisma.mockupColor.findMany({ orderBy: [{ rank: "asc" }, { name: "asc" }], select: { id: true } });
+  const ids = all.map((c) => c.id);
+  const i = ids.indexOf(id);
+  const j = dir === "up" ? i - 1 : i + 1;
+  if (i < 0 || j < 0 || j >= ids.length) return getLibraryState();
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  await prisma.$transaction(ids.map((cid, k) => prisma.mockupColor.update({ where: { id: cid }, data: { rank: k + 1 } })));
+  return getLibraryState();
+}
+
+// --- Yukleme ---------------------------------------------------------------------------------
+
+export type PreparedLibraryMockup = { id: string; fileName: string; uploadUrl: string };
+
+function cleanFields(v: { genders?: string[]; placements?: string[]; views?: string[]; garmentType?: string; viewNote?: string }) {
+  const sel = { genders: cleanSelection(v.genders ?? []), placements: cleanSelection(v.placements ?? []), views: cleanSelection(v.views ?? []) };
+  return { ...sel, garmentType: (v.garmentType ?? "").trim(), viewNote: (v.viewNote ?? "").trim() };
+}
+
+/** Satir (pending) + Drive resumable oturumu; dosya baytlari sunucudan gecmez. */
+export async function prepareLibraryMockup(raw: PrepareLibraryMockupInput, origin: string): Promise<PreparedLibraryMockup> {
+  const parsed = prepareLibraryMockupSchema.safeParse(raw);
+  if (!parsed.success) throw new UploadError(parsed.error.issues[0]?.message ?? "Geçersiz dosya.");
+  const v = parsed.data;
+  await assertConnected();
+  const color = await prisma.mockupColor.findUnique({ where: { id: v.colorId } });
+  if (!color) throw new UploadError("Renk bulunamadı; kütüphane renk listesinden seçin.");
+  const existing = await prisma.libraryMockup.findMany({ select: { fileName: true, rank: true, colorId: true } });
+  if (existing.length >= MAX_LIBRARY_MOCKUPS) throw new UploadError(`Kütüphanede en fazla ${MAX_LIBRARY_MOCKUPS} boş mockup olabilir.`);
+  const f = cleanFields(v);
+  const fileName = uniqueFileName(mockupFileName({ colorValue: color.name, ...f }, v.mimeType), existing.map((e) => e.fileName));
+  const rank = Math.max(0, ...existing.filter((e) => e.colorId === color.id).map((e) => e.rank)) + 1;
+  const folderId = await ensureLibraryFolder();
+  const row = await prisma.libraryMockup.create({
+    data: {
+      colorId: color.id,
+      garmentType: f.garmentType,
+      viewLabel: viewLabelOf(f.views),
+      viewNote: f.viewNote,
+      genders: JSON.stringify(f.genders),
+      placements: JSON.stringify(f.placements),
+      views: JSON.stringify(f.views),
+      rank,
+      fileName,
+      originalName: v.name.slice(0, 255),
+      mimeType: v.mimeType,
+      sizeBytes: v.size,
+      width: v.width ?? null,
+      height: v.height ?? null,
+      status: "pending",
+    },
+  });
+  try {
+    const { uploadUrl } = await createResumableUpload({ name: fileName, parentId: folderId, mimeType: v.mimeType, size: v.size, origin, allowedMimeTypes: IMAGE_MIME_TYPES });
+    return { id: row.id, fileName, uploadUrl };
+  } catch (err) {
+    await prisma.libraryMockup.deleteMany({ where: { id: row.id } });
+    throw new UploadError(message(err, "Yükleme oturumu açılamadı."));
+  }
+}
+
+/** Yuklenen dosyayi Drive'dan dogrular (ust klasor + boyut) ve satiri "uploaded" yapar. */
+export async function completeLibraryMockup(id: string, driveFileId: string): Promise<LibraryState> {
+  await assertConnected();
+  const row = await prisma.libraryMockup.findUnique({ where: { id } });
+  if (!row) throw new UploadError("Dosya kaydı bulunamadı.");
+  if (row.status === "uploaded" && row.driveFileId === driveFileId) return getLibraryState();
+  const fail = async (msg: string): Promise<never> => {
+    await prisma.libraryMockup.updateMany({ where: { id, status: { not: "uploaded" } }, data: { status: "failed" } });
+    throw new UploadError(msg);
+  };
+  let folderId: string;
+  try {
+    folderId = await ensureLibraryFolder();
+  } catch (err) {
+    return fail(message(err, "Kütüphane klasörü bulunamadı."));
+  }
+  let meta;
+  try {
+    meta = await getUploadedFile(driveFileId);
+  } catch (err) {
+    return fail(message(err, "Yüklenen dosya doğrulanamadı."));
+  }
+  if (!meta.parents?.includes(folderId)) return fail("Dosya beklenen klasörde değil.");
+  if (Number(meta.size) !== row.sizeBytes) return fail("Dosya boyutu beklenenle eşleşmiyor; yükleme eksik olabilir.");
+  try {
+    await prisma.libraryMockup.update({ where: { id }, data: { status: "uploaded", driveFileId: meta.id } });
+  } catch {
+    return fail("Dosya kaydedilemedi (bu Drive dosyası başka bir kayda bağlı olabilir).");
+  }
+  return getLibraryState();
+}
+
+export async function failLibraryMockup(id: string): Promise<void> {
+  await prisma.libraryMockup.updateMany({ where: { id, status: { not: "uploaded" } }, data: { status: "failed" } });
+}
+
+export async function retryLibraryMockup(id: string, origin: string): Promise<{ uploadUrl: string }> {
+  await assertConnected();
+  const row = await prisma.libraryMockup.findUnique({ where: { id } });
+  if (!row) throw new UploadError("Dosya kaydı bulunamadı.");
+  if (row.status === "uploaded") throw new UploadError("Bu dosya zaten yüklenmiş.");
+  const folderId = await ensureLibraryFolder();
+  try {
+    const { uploadUrl } = await createResumableUpload({ name: row.fileName, parentId: folderId, mimeType: row.mimeType, size: row.sizeBytes, origin, allowedMimeTypes: IMAGE_MIME_TYPES });
+    await prisma.libraryMockup.update({ where: { id }, data: { status: "pending" } });
+    return { uploadUrl };
+  } catch (err) {
+    throw new UploadError(message(err, "Yükleme oturumu açılamadı."));
+  }
+}
+
+// --- Duzenleme -------------------------------------------------------------------------------
+
+export type LibraryMockupPatch = {
+  colorId?: string;
+  garmentType?: string;
+  genders?: string[];
+  placements?: string[];
+  views?: string[];
+  viewNote?: string;
+  printAreas?: PrintArea[];
+};
+
+/** Alanlari/baski kutularini gunceller. Ad bilesenleri degisirse dosya adi (kutuphanede benzersiz) ve Drive adi (en iyi caba) guncellenir. */
+export async function updateLibraryMockup(id: string, patch: LibraryMockupPatch): Promise<LibraryState> {
+  const row = await prisma.libraryMockup.findUnique({ where: { id }, include: { color: true } });
+  if (!row) throw new UploadError("Mockup bulunamadı.");
+  const data: { colorId?: string; garmentType?: string; viewLabel?: string; genders?: string; placements?: string; views?: string; viewNote?: string; printAreas?: string; fileName?: string } = {};
+  let colorName = row.color.name;
+  if (patch.colorId !== undefined && patch.colorId !== row.colorId) {
+    const c = await prisma.mockupColor.findUnique({ where: { id: patch.colorId } });
+    if (!c) throw new UploadError("Renk bulunamadı.");
+    data.colorId = c.id;
+    colorName = c.name;
+  }
+  if (patch.garmentType !== undefined) {
+    const g = patch.garmentType.trim();
+    if (g.length > MAX_VIEW_LENGTH) throw new UploadError(`Tişört türü en fazla ${MAX_VIEW_LENGTH} karakter olmalı.`);
+    data.garmentType = g;
+  }
+  const cur = mockupFieldsOf(row);
+  const sel = { genders: cur.genders as string[], placements: cur.placements as string[], views: cur.views as string[] };
+  for (const k of ["genders", "placements", "views"] as const) {
+    const raw = patch[k];
+    if (raw === undefined) continue;
+    const list = cleanSelection(raw);
+    if (list.length > 10 || list.some((x) => x.length > MAX_VIEW_LENGTH)) throw new UploadError("Seçimler en fazla 10 değer ve 40 karakter olabilir.");
+    sel[k] = list;
+    data[k] = JSON.stringify(list);
+  }
+  if (patch.views !== undefined) data.viewLabel = viewLabelOf(sel.views);
+  let viewNote = row.viewNote;
+  if (patch.viewNote !== undefined) {
+    const note = patch.viewNote.trim();
+    if (note.length > MAX_VIEW_LENGTH) throw new UploadError(`Açıklama en fazla ${MAX_VIEW_LENGTH} karakter olmalı.`);
+    viewNote = data.viewNote = note;
+  }
+  if (patch.printAreas !== undefined) data.printAreas = JSON.stringify(sanitizePrintAreas(patch.printAreas));
+
+  const nameChanged = ["colorId", "garmentType", "genders", "placements", "views", "viewNote"].some((k) => k in data);
+  if (nameChanged) {
+    const siblings = await prisma.libraryMockup.findMany({ where: { NOT: { id } }, select: { fileName: true } });
+    data.fileName = uniqueFileName(mockupFileName({ colorValue: colorName, garmentType: data.garmentType ?? row.garmentType, ...sel, viewNote }, row.mimeType), siblings.map((s) => s.fileName));
+  }
+  await prisma.libraryMockup.update({ where: { id }, data });
+  if (data.fileName && row.driveFileId) await renameInDrive([{ driveFileId: row.driveFileId, to: data.fileName }]);
+  return getLibraryState();
+}
+
+/**
+ * Bir mockup'in baski kutularini kutuphanede secilen diger mockup'lara uygular: hedeflerin kutulari TAMAMEN degistirilir
+ * (rol, aci, quad, golge, kirisiklik, boyut/mini, hiza dahil; koordinatlar oransal oldugu icin dogrudan kopyalanir).
+ */
+export async function applyBoxesToLibraryMockups(sourceId: string, areas: PrintArea[], targetIds: string[]): Promise<{ state: LibraryState; updated: number }> {
+  const source = await prisma.libraryMockup.findUnique({ where: { id: sourceId }, select: { id: true } });
+  if (!source) throw new UploadError("Mockup bulunamadı.");
+  const all = await prisma.libraryMockup.findMany({ select: { id: true } });
+  const valid = validBoxCopyTargets(sourceId, targetIds, new Set(all.map((a) => a.id)));
+  if (valid.length === 0) throw new UploadError("Geçerli hedef mockup seçilmedi.");
+  await prisma.$transaction(valid.map((id) => prisma.libraryMockup.update({ where: { id }, data: { printAreas: JSON.stringify(copyBoxesForTarget(areas)) } })));
+  return { state: await getLibraryState(), updated: valid.length };
+}
+
+// --- Profil baglantilari ---------------------------------------------------------------------
+
+/** Profile bagli mockup'lar (profil formunda salt okunur gorunum; mockup uretimi de ayni cozumlemeyi kullanir). */
+export async function getLinkedMockupDTOs(profileId: string): Promise<BlankMockupDTO[]> {
+  const links = await prisma.profileMockupLink.findMany({ where: { profileId }, include: { libraryMockup: { include: { color: true } } }, orderBy: [{ rank: "asc" }, { createdAt: "asc" }] });
+  return links.map((l) => {
+    const m = l.libraryMockup;
+    const f = mockupFieldsOf(m);
+    return {
+      id: m.id,
+      colorValue: effectiveColorValue(l.colorValue, m.color.name),
+      colorName: m.color.name,
+      garmentType: m.garmentType,
+      viewLabel: m.viewLabel || viewLabelOf(f.views),
+      genders: [...f.genders],
+      placements: [...f.placements],
+      views: [...f.views],
+      viewNote: m.viewNote,
+      rank: l.rank,
+      fileName: m.fileName,
+      originalName: m.originalName,
+      mimeType: m.mimeType,
+      sizeBytes: m.sizeBytes,
+      width: m.width,
+      height: m.height,
+      status: m.status as MediaStatus,
+      driveMissing: m.status === "failed" && Boolean(m.driveFileId),
+      printAreas: parsePrintAreas(m.printAreas),
+    };
+  });
+}
+
+/** Mockup uretimi: profile bagli, yuklenmis kutuphane mockup'lari (etkin renk degeriyle). */
+export async function getLinkedMockupsForGeneration(profileId: string) {
+  const links = await prisma.profileMockupLink.findMany({ where: { profileId }, include: { libraryMockup: { include: { color: true } } } });
+  return resolveLinkedMockups(
+    links.map((l) => ({
+      linkColorValue: l.colorValue,
+      linkRank: l.rank,
+      mockup: { ...l.libraryMockup, colorName: l.libraryMockup.color.name },
+    })),
+  );
+}
+
+/** Mockup'lari profile baglar (var olanlar atlanir; sira sona eklenir). Eklenen sayiyi doner. */
+export async function linkMockupsToProfile(profileId: string, mockupIds: string[]): Promise<number> {
+  const profile = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { id: true } });
+  if (!profile) throw new UploadError("Profil bulunamadı.");
+  const have = new Set((await prisma.profileMockupLink.findMany({ where: { profileId }, select: { libraryMockupId: true } })).map((l) => l.libraryMockupId));
+  const requested = [...new Set(mockupIds)];
+  const existing = new Set((await prisma.libraryMockup.findMany({ where: { id: { in: requested } }, select: { id: true } })).map((m) => m.id));
+  const valid = requested.filter((id) => existing.has(id) && !have.has(id)); // istek sirasi korunur
+  const last = await prisma.profileMockupLink.aggregate({ where: { profileId }, _max: { rank: true } });
+  let rank = last._max.rank ?? 0;
+  for (const id of valid) await prisma.profileMockupLink.create({ data: { profileId, libraryMockupId: id, rank: ++rank } });
+  return valid.length;
+}
+
+export async function unlinkMockupFromProfile(profileId: string, mockupId: string): Promise<void> {
+  await prisma.profileMockupLink.deleteMany({ where: { profileId, libraryMockupId: mockupId } });
+}
+
+/** Baglantinin profil rengi degerini ayarlar (null = mockup rengi adi). */
+export async function setLinkColorValue(profileId: string, mockupId: string, colorValue: string | null): Promise<void> {
+  const res = await prisma.profileMockupLink.updateMany({ where: { profileId, libraryMockupId: mockupId }, data: { colorValue: colorValue && colorValue.trim() ? colorValue.trim() : null } });
+  if (res.count === 0) throw new UploadError("Bağlantı bulunamadı.");
+}
+
+/** Kucuk resim yolu icin: kimlikten Drive dosyasi. */
+export async function getLibraryMockupDriveInfo(id: string): Promise<{ driveFileId: string; mimeType: string } | null> {
+  const b = await prisma.libraryMockup.findUnique({ where: { id }, select: { driveFileId: true, mimeType: true } });
+  return b?.driveFileId ? { driveFileId: b.driveFileId, mimeType: b.mimeType } : null;
+}
+
+export { DriveError };

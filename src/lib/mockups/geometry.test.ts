@@ -368,9 +368,9 @@ test("resizeRotatedRect: en kucuk boyut korunur", () => {
 
 // --- Yerlesimler, boyut (full/mini), 6 yonlu hiza ---------------------------------------------
 
-test("7 yerlesim: kimlikler ve MAX_PRINT_AREAS", () => {
-  assert.deepEqual([...PRINT_ROLES], ["front", "back", "sleeve_right_inner", "sleeve_left_inner", "sleeve", "sleeve_left_outer", "collar"]);
-  assert.equal(MAX_PRINT_AREAS, 7);
+test("10 yerlesim: kimlikler ve MAX_PRINT_AREAS", () => {
+  assert.deepEqual([...PRINT_ROLES], ["front", "back", "sleeve_right_inner", "sleeve_left_inner", "sleeve", "sleeve_left_outer", "collar", "pocket", "shoulder_right", "shoulder_left"]);
+  assert.equal(MAX_PRINT_AREAS, 10);
   for (const r of PRINT_ROLES) {
     const b = defaultBoxForRole(r);
     assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= 1 && b.y + b.h <= 1, r);
@@ -406,9 +406,9 @@ test("size/miniScale: ayrisir, mini disinda yazilmaz, aralik kirpilir", () => {
   assert.ok(!("size" in sanitizePrintAreas([{ ...base, size: "huge" }])[0]));
 });
 
-test("sanitize: 7 kutuya kadar kabul, fazlasi atilir", () => {
+test("sanitize: 10 kutuya kadar kabul, fazlasi atilir", () => {
   const items = PRINT_ROLES.map((role, i) => ({ id: `b${i}`, role, x: 0.1, y: 0.1, w: 0.2, h: 0.2 }));
-  assert.equal(sanitizePrintAreas([...items, { id: "x", role: "front", x: 0, y: 0, w: 0.2, h: 0.2 }]).length, 7);
+  assert.equal(sanitizePrintAreas([...items, { id: "x", role: "front", x: 0, y: 0, w: 0.2, h: 0.2 }]).length, 10);
 });
 
 test("placeDesign: 6 hiza (kutu 400x400 px, yatay tasarim 200x100 -> 400x200)", () => {

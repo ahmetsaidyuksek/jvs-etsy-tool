@@ -6,6 +6,7 @@ import { MockupFlow, type MockupSection, type MockupProfile } from "@/components
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SkuCardDTO } from "@/lib/sections/types";
 import { prisma } from "@/lib/db";
+import { effectiveColorValue } from "@/lib/mockup-library/types";
 import { getConnectionInfo } from "@/lib/drive";
 import { listSkuCards } from "@/lib/repositories/skus";
 import { listProfiles } from "@/lib/repositories/profiles";
@@ -24,12 +25,14 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
     }),
     listProfiles(),
     getConnectionInfo(),
-    prisma.blankMockup.findMany({
-      where: { status: "uploaded", driveFileId: { not: null } },
-      select: { profileId: true, colorValue: true },
+    // Profile bagli, yuklenmis kutuphane mockup'lari (etkin renk = baglanti degeri ya da mockup rengi adi)
+    prisma.profileMockupLink.findMany({
+      where: { libraryMockup: { status: "uploaded", driveFileId: { not: null } } },
+      select: { profileId: true, colorValue: true, libraryMockup: { select: { color: { select: { name: true } } } } },
     }),
     prisma.profileMedia.findMany({ where: { status: "uploaded", driveFileId: { not: null } }, select: { profileId: true, kind: true } }),
   ]);
+  const linkRows = mockupRows.map((m) => ({ profileId: m.profileId, colorValue: effectiveColorValue(m.colorValue, m.libraryMockup.color.name) }));
   const sections: MockupSection[] = sectionRows.map((s) => ({
     id: s.id,
     name: s.name,
@@ -45,7 +48,7 @@ async function MockupContent({ searchParams }: { searchParams: Promise<SearchPar
     .map((p) => {
       const prices = listCells(p.variationModel, { priceCents: p.price, costCents: p.baseCostCents }).map((c) => c.priceCents);
       const shadeOf = new Map(p.colors.map((c) => [c.value, c.shade]));
-      const mine = mockupRows.filter((m) => m.profileId === p.id);
+      const mine = linkRows.filter((m) => m.profileId === p.id);
       const media = mediaRows.filter((m) => m.profileId === p.id);
       return {
         id: p.id,

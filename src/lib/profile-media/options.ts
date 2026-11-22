@@ -1,22 +1,35 @@
 // Bos mockup secenekleri (Cinsiyet / Tasarim yeri / Gorunum; Ayarlar'da duzenlenir): SAF dogrulama, istemci ve sunucu ortak.
 import type { DesignRole } from "@/lib/design-roles";
 
-export const MOCKUP_OPTION_KINDS = ["genders", "placements", "views"] as const;
+export const MOCKUP_OPTION_KINDS = ["garmentTypes", "genders", "placements", "views"] as const;
 export type MockupOptionKind = (typeof MOCKUP_OPTION_KINDS)[number];
 export type MockupOptionLists = Record<MockupOptionKind, string[]>;
 
-export const MOCKUP_OPTION_LABELS: Record<MockupOptionKind, string> = { genders: "Cinsiyet", placements: "Tasarım yeri", views: "Görünüm" };
+export const MOCKUP_OPTION_LABELS: Record<MockupOptionKind, string> = {
+  garmentTypes: "Tişört türü",
+  genders: "Cinsiyet",
+  placements: "Tasarım yeri",
+  views: "Görünüm",
+};
 export const MOCKUP_OPTION_KEYS: Record<MockupOptionKind, string> = {
+  garmentTypes: "mockup_garment_types",
   genders: "mockup_genders",
   placements: "mockup_placements",
   views: "mockup_views",
 };
 export const DEFAULT_MOCKUP_OPTIONS: Record<MockupOptionKind, readonly string[]> = {
-  genders: ["Kadın", "Erkek", "Unisex", "Çocuk"],
-  placements: ["Ön", "Arka", "Sağ Kol", "Sol Kol", "Yaka"],
+  garmentTypes: ["Short Sleeve", "Long Sleeve", "Sweatshirt", "Hoodie", "Tank Top", "Youth Short Sleeve"],
+  genders: ["Kadın", "Erkek", "Unisex", "Erkek Çocuk", "Kız Çocuk"],
+  placements: ["Ön", "Arka", "Cep", "Sağ Omuz", "Sol Omuz", "Sağ Kol İç", "Sağ Kol Dış", "Sol Kol İç", "Sol Kol Dış", "Yaka"],
   views: ["Ön", "Arka", "Yan", "Model", "Flat Lay", "Katlı", "Askıda", "Detay"],
 };
+/** Onceki surumlerin varsayilanlari: kayitli liste TAM OLARAK bunlardan biriyse yeni varsayilan sayilir (ozellestirilmis listeler korunur). */
+export const LEGACY_DEFAULT_MOCKUP_OPTIONS: Partial<Record<MockupOptionKind, readonly (readonly string[])[]>> = {
+  genders: [["Kadın", "Erkek", "Unisex", "Çocuk"]],
+  placements: [["Ön", "Arka", "Sağ Kol", "Sol Kol", "Yaka"]],
+};
 export const defaultMockupOptionLists = (): MockupOptionLists => ({
+  garmentTypes: [...DEFAULT_MOCKUP_OPTIONS.garmentTypes],
   genders: [...DEFAULT_MOCKUP_OPTIONS.genders],
   placements: [...DEFAULT_MOCKUP_OPTIONS.placements],
   views: [...DEFAULT_MOCKUP_OPTIONS.views],
@@ -61,7 +74,10 @@ export function parseOptionList(raw: string | null | undefined, kind: MockupOpti
       const j: unknown = JSON.parse(raw);
       if (Array.isArray(j) && j.every((x) => typeof x === "string")) {
         const r = validateOptionList(j);
-        if (r.ok) return r.list;
+        if (r.ok) {
+          const legacy = LEGACY_DEFAULT_MOCKUP_OPTIONS[kind]?.some((d) => d.length === r.list.length && d.every((x, i) => x === r.list[i]));
+          return legacy ? [...DEFAULT_MOCKUP_OPTIONS[kind]] : r.list;
+        }
       }
     } catch {
       // varsayilana dus
@@ -106,17 +122,24 @@ export function optionsWith(list: readonly string[], current: readonly string[] 
   return [...current.filter((c) => !list.includes(c)), ...list];
 }
 
-/** Baski kutusu rollerinden "Tasarim yeri" onerisi (Ayarlar listesinde karsiligi olanlar, liste sirasinda). */
-const ROLE_PLACEMENT: Record<DesignRole, string> = {
-  front: "Ön",
-  back: "Arka",
-  sleeve: "Sağ Kol",
-  sleeve_right_inner: "Sağ Kol",
-  sleeve_left_outer: "Sol Kol",
-  sleeve_left_inner: "Sol Kol",
-  collar: "Yaka",
+/** Baski kutusu rolu -> "Tasarim yeri" adaylari (ilk bulunan listedeki kullanilir; eski listeler icin geri donus adaylari var). */
+const ROLE_PLACEMENT: Record<DesignRole, readonly string[]> = {
+  front: ["Ön"],
+  back: ["Arka"],
+  sleeve: ["Sağ Kol Dış", "Sağ Kol"],
+  sleeve_right_inner: ["Sağ Kol İç", "Sağ Kol"],
+  sleeve_left_outer: ["Sol Kol Dış", "Sol Kol"],
+  sleeve_left_inner: ["Sol Kol İç", "Sol Kol"],
+  collar: ["Yaka"],
+  pocket: ["Cep"],
+  shoulder_right: ["Sağ Omuz"],
+  shoulder_left: ["Sol Omuz"],
 };
 export function suggestPlacements(roles: readonly DesignRole[], list: readonly string[]): string[] {
-  const want = new Set(roles.map((r) => ROLE_PLACEMENT[r]));
-  return orderBySettings([...want].filter((w) => list.includes(w)), list);
+  const want = new Set<string>();
+  for (const r of roles) {
+    const hit = ROLE_PLACEMENT[r].find((c) => list.includes(c));
+    if (hit) want.add(hit);
+  }
+  return orderBySettings([...want], list);
 }

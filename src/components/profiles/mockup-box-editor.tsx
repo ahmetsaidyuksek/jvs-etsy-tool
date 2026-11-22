@@ -67,6 +67,9 @@ const ROLE_COLOR: Record<PrintRole, string> = {
   sleeve: "#ea580c",
   sleeve_left_outer: "#ca8a04",
   collar: "#0891b2",
+  pocket: "#65a30d",
+  shoulder_right: "#e11d48",
+  shoulder_left: "#0d9488",
 };
 
 const ALIGN_H_BUTTONS: { v: AlignH; Icon: LucideIcon }[] = [

@@ -29,6 +29,12 @@ export type RestoreState = {
   driveFileIdsTaken: Set<string>;
   /** Ilan kimligi -> mevcut en buyuk gorsel sirasi */
   imageMaxRank: Record<string, number>;
+  /** Snapshot'in basvurdugu ve veritabaninda var olan kutuphane mockup'lari */
+  libraryMockupIds: Set<string>;
+  /** Veritabaninda var olan renk kimlikleri (snapshot'taki renkler arasindan) */
+  mockupColorIds: Set<string>;
+  /** kucuk harfli renk adi -> kimlik (snapshot'taki renk adlarindan veritabaninda var olanlar) */
+  mockupColorByName: Record<string, string>;
 };
 
 export function emptyRestoreState(): RestoreState {
@@ -50,6 +56,9 @@ export function emptyRestoreState(): RestoreState {
     listingSkuProfileKeys: new Set(),
     driveFileIdsTaken: new Set(),
     imageMaxRank: {},
+    libraryMockupIds: new Set(),
+    mockupColorIds: new Set(),
+    mockupColorByName: {},
   };
 }
 
@@ -221,8 +230,39 @@ export function resolveRestore(
     }
   }
 
+  // 3b) Bos mockup kutuphanesi: renk yoksa ada gore eslestirilir ya da yeniden kurulur; profil/mockup baglantilari yalniz hedefleri varsa geri gelir
+  const libRows = rowsOf(out, "LibraryMockup");
+  if (libRows.length > 0) {
+    const metaColors = new Map((out.meta.mockupColors ?? []).map((c) => [c.id, c]));
+    const create = new Map<string, NonNullable<Snapshot["meta"]["createColors"]>[number]>();
+    const byName = new Map<string, string>(Object.entries(state.mockupColorByName));
+    for (const m of libRows) {
+      const cid = str(m.colorId);
+      if (state.mockupColorIds.has(cid) || create.has(cid)) continue;
+      const mc = metaColors.get(cid);
+      if (!mc) return fail("Mockup'ın rengi kayıtta bulunamadı; geri yüklenemez.");
+      const sameName = byName.get(mc.name.toLocaleLowerCase("tr"));
+      if (sameName) {
+        m.colorId = sameName;
+        warnings.push(`"${mc.name}" rengi artık yok ya da değişmiş; mockup aynı adlı renge bağlandı.`);
+        continue;
+      }
+      create.set(cid, mc);
+      byName.set(mc.name.toLocaleLowerCase("tr"), cid);
+      warnings.push(`"${mc.name}" rengi yeniden oluşturuldu.`);
+    }
+    if (create.size > 0) out.meta = { ...out.meta, createColors: [...create.values()] };
+  }
+  const linkRows = rowsOf(out, "ProfileMockupLink");
+  if (linkRows.length > 0) {
+    const snapLibIds = new Set(libRows.map((r) => str(r.id)));
+    const keptLinks = linkRows.filter((l) => profileExists(str(l.profileId)) && (snapLibIds.has(str(l.libraryMockupId)) || state.libraryMockupIds.has(str(l.libraryMockupId))));
+    if (keptLinks.length !== linkRows.length) warnings.push(`${linkRows.length - keptLinks.length} profil-mockup bağlantısı, profil ya da mockup artık olmadığı için geri eklenmedi.`);
+    out.rows.ProfileMockupLink = keptLinks;
+  }
+
   // 4) Drive dosyasi cakismasi
-  for (const t of ["SkuFile", "GeneratedMockup", "ProfileMedia", "BlankMockup"] as const) {
+  for (const t of ["SkuFile", "GeneratedMockup", "ProfileMedia", "BlankMockup", "LibraryMockup"] as const) {
     for (const r of rowsOf(out, t)) {
       if (r.driveFileId && state.driveFileIdsTaken.has(str(r.driveFileId))) {
         return fail(`"${str(r.fileName)}" Drive dosyası artık başka bir kayda bağlı; geri yüklenemez.`);

@@ -14,9 +14,17 @@ test("validateOptionList", () => {
 
 test("parseOptionList: bozuk/bos veride tur varsayilani", () => {
   assert.deepEqual(parseOptionList(null, "genders"), [...DEFAULT_MOCKUP_OPTIONS.genders]);
-  assert.deepEqual(parseOptionList("{bozuk", "placements"), ["Ön", "Arka", "Sağ Kol", "Sol Kol", "Yaka"]);
+  assert.deepEqual(parseOptionList("{bozuk", "placements"), [...DEFAULT_MOCKUP_OPTIONS.placements]);
+  assert.deepEqual(parseOptionList(null, "garmentTypes"), ["Short Sleeve", "Long Sleeve", "Sweatshirt", "Hoodie", "Tank Top", "Youth Short Sleeve"]);
   assert.deepEqual(parseOptionList("[]", "views").slice(0, 2), ["Ön", "Arka"]);
   assert.deepEqual(parseOptionList('["A","B"]', "views"), ["A", "B"]);
+});
+
+test("eski varsayilan liste yeni varsayilana yukseltilir, ozellestirilmis liste korunur", () => {
+  assert.deepEqual(parseOptionList('["Kadın","Erkek","Unisex","Çocuk"]', "genders"), ["Kadın", "Erkek", "Unisex", "Erkek Çocuk", "Kız Çocuk"]);
+  assert.deepEqual(parseOptionList('["Ön","Arka","Sağ Kol","Sol Kol","Yaka"]', "placements"), [...DEFAULT_MOCKUP_OPTIONS.placements]);
+  assert.deepEqual(parseOptionList('["Kadın","Erkek","Unisex","Çocuk","Bebek"]', "genders"), ["Kadın", "Erkek", "Unisex", "Çocuk", "Bebek"]);
+  assert.deepEqual(parseOptionList('["Ön","Arka"]', "placements"), ["Ön", "Arka"]);
 });
 
 test("parseStoredList / orderBySettings / optionsWith", () => {
@@ -29,6 +37,8 @@ test("parseStoredList / orderBySettings / optionsWith", () => {
 test("suggestPlacements: kutu rollerinden tasarim yeri", () => {
   const list = [...DEFAULT_MOCKUP_OPTIONS.placements];
   assert.deepEqual(suggestPlacements(["back", "front"], list), ["Ön", "Arka"]);
-  assert.deepEqual(suggestPlacements(["sleeve_left_inner", "sleeve", "collar"], list), ["Sağ Kol", "Sol Kol", "Yaka"]);
+  assert.deepEqual(suggestPlacements(["sleeve_left_inner", "sleeve", "collar"], list), ["Sağ Kol Dış", "Sol Kol İç", "Yaka"]);
+  assert.deepEqual(suggestPlacements(["pocket", "shoulder_left", "shoulder_right", "sleeve_left_outer", "sleeve_right_inner"], list), ["Cep", "Sağ Omuz", "Sol Omuz", "Sağ Kol İç", "Sol Kol Dış"]);
+  assert.deepEqual(suggestPlacements(["sleeve", "sleeve_left_inner"], ["Ön", "Sağ Kol", "Sol Kol"]), ["Sağ Kol", "Sol Kol"]);
   assert.deepEqual(suggestPlacements(["collar"], ["Ön"]), []);
 });

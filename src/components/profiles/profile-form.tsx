@@ -66,7 +66,6 @@ import {
 } from "./variation-state";
 import { PersonalizationEditor, type PersonalizationState } from "./personalization-editor";
 import { MediaSection } from "./media-section";
-import type { MockupOptionLists } from "@/lib/profile-media/options";
 import { ReadinessCard } from "./readiness-card";
 import { TemplateCodeChips, TemplatePreview } from "@/components/templates/template-help";
 import { buildTemplateContext, resolveTemplate, unknownCodeWarning } from "@/lib/templates/listing-template";
@@ -235,10 +234,8 @@ export function ProfileForm({
   media: initialMedia = null,
   driveConnected = false,
   linkedCount = 0,
-  mockupOptions,
 }: {
   /** Ayarlar'daki bos mockup secenekleri */
-  mockupOptions?: MockupOptionLists;
   /** Profile bagli ilan sayisi (kayitli profil icin) */
   linkedCount?: number;
   profile: ProfileDTO | null;
@@ -876,7 +873,6 @@ export function ProfileForm({
         onChange={setMedia}
         colors={colorValuesOf(values.form)}
         driveConnected={driveConnected}
-        mockupOptions={mockupOptions}
       />
       </>
     ) },
