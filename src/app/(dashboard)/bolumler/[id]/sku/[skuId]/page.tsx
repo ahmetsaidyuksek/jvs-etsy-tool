@@ -29,7 +29,7 @@ export default async function SkuPage({ params }: { params: Promise<{ id: string
   const mockupTotal = mockupGroups.reduce((n, g) => n + g.items.length, 0);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <div>
         <h1 className="font-mono text-2xl font-semibold tracking-tight">{sku.code}</h1>
         <p className="text-muted-foreground">

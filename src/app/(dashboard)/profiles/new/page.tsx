@@ -15,7 +15,7 @@ async function NewProfileContent() {
 
 export default function NewProfilePage() {
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Yeni Profil</h1>
         <p className="text-muted-foreground">

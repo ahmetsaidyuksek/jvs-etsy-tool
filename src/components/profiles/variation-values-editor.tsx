@@ -83,7 +83,7 @@ export function VariationValuesEditor({
               <div className="flex flex-wrap items-center gap-2">
                 <Input
                   aria-label={`${label} değeri`}
-                  className="h-8 min-w-24 max-w-48 flex-1"
+                  className="h-8 min-w-40 flex-1"
                   value={r.value}
                   aria-invalid={err || tooLong ? true : undefined}
                   onChange={(e) => onUpdate((v) => renameRow(v, r.key, e.target.value))}
@@ -111,7 +111,7 @@ export function VariationValuesEditor({
         <Input
           id={`${idPrefix}-add`}
           aria-label={`${label} için değer ekle`}
-          className="h-8 min-w-40 max-w-md flex-1"
+          className="h-8 min-w-40 flex-1"
           placeholder={placeholder}
           value={quick}
           onChange={(e) => setQuick(e.target.value)}

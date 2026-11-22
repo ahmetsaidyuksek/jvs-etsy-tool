@@ -184,7 +184,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
   if (!listing) notFound();
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Listelemeyi Düzenle</h1>

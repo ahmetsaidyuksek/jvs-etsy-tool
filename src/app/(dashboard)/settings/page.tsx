@@ -171,7 +171,7 @@ export default function SettingsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Ayarlar</h1>
         <p className="text-muted-foreground">Etsy bağlantısı ve varsayılan listeleme ayarları.</p>

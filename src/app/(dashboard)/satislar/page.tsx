@@ -484,7 +484,7 @@ function SalesSkeleton() {
 
 export default function SalesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto w-full max-w-[1800px]">
       <Suspense fallback={<SalesSkeleton />}>
         <SalesContent searchParams={searchParams} />
       </Suspense>
