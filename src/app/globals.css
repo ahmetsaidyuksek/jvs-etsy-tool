@@ -2,8 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *, .cyberpunk *));
-@custom-variant cyberpunk (&:is(.cyberpunk *));
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
@@ -50,73 +49,76 @@
 }
 
 :root {
-  --font-heading-face: var(--font-sans);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --font-heading-face: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --background: oklch(0.975 0.012 80);
+  --foreground: oklch(0.22 0.02 50);
+  --card: oklch(0.99 0.008 80);
+  --card-foreground: oklch(0.22 0.02 50);
+  --popover: oklch(0.993 0.007 80);
+  --popover-foreground: oklch(0.22 0.02 50);
+  --primary: oklch(0.56 0.15 42);
+  --primary-foreground: oklch(0.99 0.005 80);
+  --secondary: oklch(0.93 0.02 78);
+  --secondary-foreground: oklch(0.32 0.05 195);
+  --muted: oklch(0.945 0.016 78);
+  --muted-foreground: oklch(0.5 0.025 60);
+  --accent: oklch(0.94 0.03 60);
+  --accent-foreground: oklch(0.4 0.1 42);
+  --destructive: oklch(0.55 0.22 25);
+  --border: oklch(0.89 0.02 75);
+  --input: oklch(0.86 0.022 75);
+  --ring: oklch(0.56 0.15 42 / 55%);
+  --chart-1: oklch(0.6 0.15 40);
+  --chart-2: oklch(0.45 0.07 195);
+  --chart-3: oklch(0.75 0.13 85);
+  --chart-4: oklch(0.45 0.1 340);
+  --chart-5: oklch(0.6 0.1 125);
+  --radius: 0.75rem;
+  --sidebar: oklch(0.945 0.018 78);
+  --sidebar-foreground: oklch(0.28 0.02 50);
+  --sidebar-primary: oklch(0.56 0.15 42);
+  --sidebar-primary-foreground: oklch(0.99 0.005 80);
+  --sidebar-accent: oklch(0.56 0.15 42 / 13%);
+  --sidebar-accent-foreground: oklch(0.45 0.13 40);
+  --sidebar-border: oklch(0.88 0.022 75);
+  --sidebar-ring: oklch(0.56 0.15 42 / 55%);
+  --shadow-card: 0 1px 2px oklch(0.3 0.04 60 / 8%), 0 1px 3px oklch(0.3 0.04 60 / 5%);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  color-scheme: dark;
+  --background: oklch(0.19 0.012 50);
+  --foreground: oklch(0.94 0.01 80);
+  --card: oklch(0.23 0.012 50);
+  --card-foreground: oklch(0.94 0.01 80);
+  --popover: oklch(0.255 0.012 50);
+  --popover-foreground: oklch(0.94 0.01 80);
+  --primary: oklch(0.68 0.15 42);
+  --primary-foreground: oklch(0.18 0.015 50);
+  --secondary: oklch(0.29 0.02 60);
+  --secondary-foreground: oklch(0.82 0.05 195);
+  --muted: oklch(0.27 0.014 50);
+  --muted-foreground: oklch(0.72 0.02 70);
+  --accent: oklch(0.31 0.04 50);
+  --accent-foreground: oklch(0.86 0.07 55);
+  --destructive: oklch(0.68 0.21 25);
+  --border: oklch(0.32 0.015 50);
+  --input: oklch(0.36 0.015 50);
+  --ring: oklch(0.68 0.15 42 / 60%);
+  --chart-1: oklch(0.68 0.15 40);
+  --chart-2: oklch(0.65 0.08 195);
+  --chart-3: oklch(0.8 0.13 85);
+  --chart-4: oklch(0.62 0.12 340);
+  --chart-5: oklch(0.7 0.11 125);
+  --sidebar: oklch(0.215 0.012 50);
+  --sidebar-foreground: oklch(0.9 0.01 80);
+  --sidebar-primary: oklch(0.68 0.15 42);
+  --sidebar-primary-foreground: oklch(0.18 0.015 50);
+  --sidebar-accent: oklch(0.68 0.15 42 / 16%);
+  --sidebar-accent-foreground: oklch(0.82 0.1 50);
+  --sidebar-border: oklch(0.31 0.015 50);
+  --sidebar-ring: oklch(0.68 0.15 42 / 60%);
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 30%);
 }
 
 @layer base {
@@ -128,6 +130,12 @@
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading-face);
+    letter-spacing: -0.01em;
   }
 }
 /* --- Toplu duzenleme tablosu (react-datasheet-grid) ------------------------------ */
@@ -173,566 +181,3 @@
   padding: 0 8px;
 }
 
-/* ---------------------------------------------------------------------------
- * Cyberpunk temasi: neon magenta + camgobegi, mor-siyah zemin, ince izgara, parlama.
- * next-themes "cyberpunk" sinifini <html>'e ekler; dark: varyantlari da gecerlidir.
- * ------------------------------------------------------------------------- */
-.cyberpunk {
-  color-scheme: dark;
-  --font-heading-face: var(--font-orbitron), var(--font-sans);
-  --radius: 0.3rem;
-
-  --neon-pink: oklch(0.7 0.29 340);
-  --neon-cyan: oklch(0.86 0.16 200);
-  --neon-yellow: oklch(0.92 0.19 105);
-
-  --background: oklch(0.13 0.035 290);
-  --foreground: oklch(0.94 0.03 200);
-  --card: oklch(0.17 0.045 290);
-  --card-foreground: oklch(0.94 0.03 200);
-  --popover: oklch(0.16 0.05 290);
-  --popover-foreground: oklch(0.94 0.03 200);
-  --primary: var(--neon-pink);
-  --primary-foreground: oklch(0.13 0.035 290);
-  --secondary: oklch(0.24 0.06 290);
-  --secondary-foreground: var(--neon-cyan);
-  --muted: oklch(0.22 0.05 290);
-  --muted-foreground: oklch(0.72 0.06 230);
-  --accent: oklch(0.26 0.08 300);
-  --accent-foreground: var(--neon-cyan);
-  --destructive: oklch(0.68 0.24 25);
-  --border: oklch(0.7 0.29 340 / 28%);
-  --input: oklch(0.86 0.16 200 / 30%);
-  --ring: var(--neon-cyan);
-  --chart-1: var(--neon-pink);
-  --chart-2: var(--neon-cyan);
-  --chart-3: var(--neon-yellow);
-  --chart-4: oklch(0.7 0.2 295);
-  --chart-5: oklch(0.78 0.18 150);
-  --sidebar: oklch(0.11 0.04 290);
-  --sidebar-foreground: oklch(0.9 0.03 200);
-  --sidebar-primary: var(--neon-pink);
-  --sidebar-primary-foreground: oklch(0.13 0.035 290);
-  --sidebar-accent: oklch(0.22 0.07 300);
-  --sidebar-accent-foreground: var(--neon-cyan);
-  --sidebar-border: oklch(0.86 0.16 200 / 22%);
-  --sidebar-ring: var(--neon-cyan);
-}
-
-/* ===== Cyberpunk: keskin bilesenler ===================================== */
-
-/* Her sey keskin kose */
-.cyberpunk *,
-.cyberpunk *::before,
-.cyberpunk *::after {
-  border-radius: 0 !important;
-}
-
-/* Zemin: ince izgara + koselerde neon isik */
-.cyberpunk body {
-  background-color: var(--background);
-  background-image:
-    radial-gradient(60rem 40rem at 100% 0%, oklch(0.7 0.29 340 / 14%), transparent 60%),
-    radial-gradient(50rem 40rem at 0% 100%, oklch(0.86 0.16 200 / 10%), transparent 60%),
-    linear-gradient(oklch(0.86 0.16 200 / 5%) 1px, transparent 1px),
-    linear-gradient(90deg, oklch(0.86 0.16 200 / 5%) 1px, transparent 1px);
-  background-size: auto, auto, 32px 32px, 32px 32px;
-  background-attachment: fixed;
-}
-/* CRT tarama cizgileri (tum ekran, tiklamayi engellemez) */
-.cyberpunk body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 100;
-  background: repeating-linear-gradient(to bottom, transparent 0 2px, oklch(0 0 0 / 18%) 2px 3px);
-  mix-blend-mode: multiply;
-}
-
-/* Basliklar: Orbitron, buyuk harf, kromatik sapma */
-.cyberpunk h1,
-.cyberpunk h2,
-.cyberpunk h3,
-.cyberpunk [data-slot="card-title"],
-.cyberpunk [data-slot="dialog-title"],
-.cyberpunk [data-slot="sheet-title"],
-.cyberpunk .cp-brand {
-  font-family: var(--font-heading-face);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-.cyberpunk h1 {
-  color: var(--neon-cyan);
-  text-shadow:
-    -2px 0 0 oklch(0.7 0.29 340 / 75%),
-    2px 0 0 oklch(0.86 0.16 200 / 55%),
-    0 0 18px oklch(0.86 0.16 200 / 45%);
-}
-.cyberpunk h1::before {
-  content: "> ";
-  color: var(--neon-pink);
-  text-shadow: none;
-}
-.cyberpunk .cp-brand {
-  color: var(--neon-pink);
-  text-shadow: -1px 0 0 var(--neon-cyan), 0 0 10px oklch(0.7 0.29 340 / 60%);
-}
-.cyberpunk [data-slot="label"],
-.cyberpunk [data-slot="table-head"] {
-  font-family: var(--font-geist-mono), monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.7rem;
-  color: var(--neon-cyan);
-}
-
-/* Ust cubuk: alt kenarda neon cizgi */
-.cyberpunk header {
-  border-bottom-color: transparent !important;
-  box-shadow: 0 1px 0 0 oklch(0.7 0.29 340 / 55%), 0 6px 20px -12px oklch(0.7 0.29 340 / 70%);
-}
-
-/* Kenar cubugu */
-.cyberpunk aside {
-  border-right-color: oklch(0.86 0.16 200 / 35%) !important;
-  box-shadow: 8px 0 30px -20px oklch(0.86 0.16 200 / 50%);
-}
-.cyberpunk .cp-nav-item {
-  font-family: var(--font-geist-mono), monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.75rem;
-  border-left: 2px solid transparent;
-}
-.cyberpunk .cp-nav-item:hover {
-  border-left-color: oklch(0.86 0.16 200 / 70%);
-  background: linear-gradient(90deg, oklch(0.86 0.16 200 / 14%), transparent) !important;
-}
-.cyberpunk .cp-nav-item[aria-current="page"] {
-  color: var(--neon-cyan) !important;
-  border-left: 3px solid var(--neon-pink);
-  background: linear-gradient(90deg, oklch(0.7 0.29 340 / 30%), transparent 85%) !important;
-  text-shadow: 0 0 8px oklch(0.86 0.16 200 / 60%);
-}
-
-/* ---- Dugmeler: kesik koseli, buyuk harf, mono ---- */
-.cyberpunk .cp-btn {
-  --cut: 9px;
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-  font-family: var(--font-geist-mono), monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  font-size: 0.72rem;
-  transition: background-color 0.12s, color 0.12s, box-shadow 0.12s, transform 0.08s;
-}
-.cyberpunk .cp-btn[class*="size-"],
-.cyberpunk .cp-btn.h-6,
-.cyberpunk .cp-btn.h-7 {
-  --cut: 5px;
-}
-.cyberpunk .cp-default {
-  background: var(--neon-pink) !important;
-  color: oklch(0.13 0.035 290) !important;
-  box-shadow: inset 0 -2px 0 oklch(0 0 0 / 30%);
-}
-.cyberpunk .cp-default:hover {
-  background: var(--neon-cyan) !important;
-  text-shadow: -1px 0 0 oklch(0.7 0.29 340 / 80%);
-}
-.cyberpunk .cp-outline {
-  background: oklch(0.86 0.16 200 / 6%) !important;
-  color: var(--neon-cyan) !important;
-  border-color: transparent !important;
-  box-shadow: inset 0 0 0 1px oklch(0.86 0.16 200 / 70%);
-}
-.cyberpunk .cp-outline:hover,
-.cyberpunk .cp-outline[aria-expanded="true"] {
-  background: oklch(0.86 0.16 200 / 18%) !important;
-  box-shadow: inset 0 0 0 1px var(--neon-cyan), inset 0 0 12px oklch(0.86 0.16 200 / 35%);
-}
-.cyberpunk .cp-secondary {
-  background: oklch(0.24 0.06 290) !important;
-  color: var(--neon-cyan) !important;
-  box-shadow: inset 0 0 0 1px oklch(0.7 0.29 340 / 45%);
-}
-.cyberpunk .cp-secondary:hover {
-  box-shadow: inset 0 0 0 1px var(--neon-pink), inset 0 0 12px oklch(0.7 0.29 340 / 35%);
-}
-.cyberpunk .cp-ghost {
-  color: oklch(0.82 0.06 220);
-}
-.cyberpunk .cp-ghost:hover,
-.cyberpunk .cp-ghost[aria-expanded="true"] {
-  color: var(--neon-cyan) !important;
-  background: oklch(0.86 0.16 200 / 12%) !important;
-}
-.cyberpunk .cp-destructive {
-  background: oklch(0.68 0.24 25 / 12%) !important;
-  color: oklch(0.75 0.2 25) !important;
-  box-shadow: inset 0 0 0 1px oklch(0.68 0.24 25 / 70%);
-}
-.cyberpunk .cp-destructive:hover {
-  background: oklch(0.68 0.24 25 / 28%) !important;
-}
-.cyberpunk .cp-link {
-  clip-path: none;
-  color: var(--neon-cyan) !important;
-}
-.cyberpunk .cp-btn:active:not(:disabled) {
-  transform: translate(1px, 1px);
-}
-
-/* ---- Rozetler: paralelkenar etiket ---- */
-.cyberpunk .cp-badge {
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
-  padding-inline: 0.65rem !important;
-  font-family: var(--font-geist-mono), monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.62rem;
-}
-
-/* ---- Kartlar: panel + kose parantezleri ---- */
-.cyberpunk [data-slot="card"] {
-  position: relative;
-  background: linear-gradient(180deg, oklch(0.18 0.05 290 / 92%), oklch(0.15 0.04 290 / 92%)) !important;
-  border: 1px solid oklch(0.7 0.29 340 / 22%) !important;
-  box-shadow: 0 0 26px -10px oklch(0.7 0.29 340 / 45%);
-  overflow: visible;
-}
-.cyberpunk [data-slot="card"]::before,
-.cyberpunk [data-slot="card"]::after {
-  content: "";
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  pointer-events: none;
-}
-.cyberpunk [data-slot="card"]::before {
-  top: -1px;
-  left: -1px;
-  border-top: 2px solid var(--neon-cyan);
-  border-left: 2px solid var(--neon-cyan);
-  filter: drop-shadow(0 0 4px var(--neon-cyan));
-}
-.cyberpunk [data-slot="card"]::after {
-  bottom: -1px;
-  right: -1px;
-  border-bottom: 2px solid var(--neon-pink);
-  border-right: 2px solid var(--neon-pink);
-  filter: drop-shadow(0 0 4px var(--neon-pink));
-}
-.cyberpunk [data-slot="card-title"] {
-  color: var(--neon-cyan);
-  font-size: 0.95rem;
-}
-.cyberpunk [data-slot="card-title"]::before {
-  content: "// ";
-  color: var(--neon-pink);
-}
-
-/* ---- Girdiler: terminal gibi ---- */
-.cyberpunk [data-slot="input"],
-.cyberpunk [data-slot="textarea"],
-.cyberpunk [data-slot="select-trigger"] {
-  background: oklch(0.1 0.03 290 / 85%) !important;
-  border: 1px solid oklch(0.86 0.16 200 / 28%) !important;
-  border-left: 2px solid oklch(0.7 0.29 340 / 70%) !important;
-  font-family: var(--font-geist-mono), monospace;
-  caret-color: var(--neon-pink);
-}
-.cyberpunk [data-slot="input"]:focus,
-.cyberpunk [data-slot="textarea"]:focus,
-.cyberpunk [data-slot="select-trigger"]:focus-visible,
-.cyberpunk [data-slot="select-trigger"][aria-expanded="true"] {
-  border-color: var(--neon-cyan) !important;
-  border-left-color: var(--neon-pink) !important;
-  box-shadow: 0 0 0 1px oklch(0.86 0.16 200 / 40%), 0 0 16px -4px oklch(0.86 0.16 200 / 60%) !important;
-  outline: none !important;
-}
-.cyberpunk [data-slot="input"]::placeholder,
-.cyberpunk [data-slot="textarea"]::placeholder {
-  color: oklch(0.6 0.05 240);
-}
-
-/* Onay kutusu ve anahtar */
-.cyberpunk [data-slot="checkbox"] {
-  border: 1px solid oklch(0.86 0.16 200 / 70%) !important;
-}
-.cyberpunk [data-slot="checkbox"][data-checked],
-.cyberpunk [data-slot="checkbox"][aria-checked="true"] {
-  background: var(--neon-pink) !important;
-  border-color: var(--neon-pink) !important;
-  box-shadow: 0 0 10px oklch(0.7 0.29 340 / 70%);
-}
-.cyberpunk [data-slot="switch"] {
-  box-shadow: inset 0 0 0 1px oklch(0.86 0.16 200 / 60%);
-}
-.cyberpunk [data-slot="switch"][data-checked],
-.cyberpunk [data-slot="switch"][aria-checked="true"] {
-  background: var(--neon-pink) !important;
-  box-shadow: 0 0 10px oklch(0.7 0.29 340 / 60%);
-}
-
-/* ---- Pencereler ve menuler ---- */
-.cyberpunk [data-slot="dialog-overlay"],
-.cyberpunk [data-slot="sheet-overlay"] {
-  background:
-    repeating-linear-gradient(to bottom, transparent 0 2px, oklch(0 0 0 / 25%) 2px 3px),
-    oklch(0.08 0.03 290 / 70%) !important;
-}
-.cyberpunk [data-slot="dialog-content"],
-.cyberpunk [data-slot="sheet-content"] {
-  background: oklch(0.15 0.045 290) !important;
-  border: 1px solid oklch(0.86 0.16 200 / 45%) !important;
-  box-shadow:
-    0 0 0 1px oklch(0.7 0.29 340 / 25%),
-    0 0 40px -10px oklch(0.86 0.16 200 / 55%) !important;
-}
-.cyberpunk [data-slot="dialog-content"] {
-  border-top: 3px solid var(--neon-pink) !important;
-}
-.cyberpunk [data-slot="dialog-title"] {
-  color: var(--neon-cyan);
-}
-.cyberpunk [data-slot="dropdown-menu-content"],
-.cyberpunk [data-slot="select-content"],
-.cyberpunk [data-slot="dropdown-menu-sub-content"],
-.cyberpunk [data-slot="tooltip-content"] {
-  background: oklch(0.12 0.04 290) !important;
-  border: 1px solid oklch(0.86 0.16 200 / 55%) !important;
-  box-shadow: 0 0 22px -6px oklch(0.86 0.16 200 / 55%) !important;
-  font-family: var(--font-geist-mono), monospace;
-}
-.cyberpunk [data-slot="dropdown-menu-item"],
-.cyberpunk [data-slot="dropdown-menu-radio-item"],
-.cyberpunk [data-slot="dropdown-menu-checkbox-item"],
-.cyberpunk [data-slot="select-item"] {
-  border-left: 2px solid transparent;
-  font-size: 0.78rem;
-}
-.cyberpunk [data-slot="dropdown-menu-item"][data-highlighted],
-.cyberpunk [data-slot="dropdown-menu-radio-item"][data-highlighted],
-.cyberpunk [data-slot="dropdown-menu-checkbox-item"][data-highlighted],
-.cyberpunk [data-slot="select-item"][data-highlighted] {
-  border-left-color: var(--neon-pink);
-  background: linear-gradient(90deg, oklch(0.7 0.29 340 / 28%), transparent) !important;
-  color: var(--neon-cyan) !important;
-}
-
-/* ---- Tablolar ---- */
-.cyberpunk [data-slot="table-container"] {
-  border-color: oklch(0.86 0.16 200 / 25%) !important;
-}
-.cyberpunk [data-slot="table-header"] [data-slot="table-row"] {
-  background: oklch(0.86 0.16 200 / 7%);
-  border-bottom: 1px solid oklch(0.86 0.16 200 / 45%) !important;
-}
-.cyberpunk [data-slot="table-row"] {
-  border-color: oklch(0.86 0.16 200 / 12%) !important;
-}
-.cyberpunk [data-slot="table-body"] [data-slot="table-row"]:hover {
-  background: linear-gradient(90deg, oklch(0.7 0.29 340 / 16%), transparent 70%) !important;
-  box-shadow: inset 2px 0 0 var(--neon-pink);
-}
-.cyberpunk [data-slot="table-cell"] {
-  font-variant-numeric: tabular-nums;
-}
-
-/* ---- Sekmeler ---- */
-.cyberpunk [data-slot="tabs-list"] {
-  background: transparent !important;
-  border-bottom: 1px solid oklch(0.86 0.16 200 / 30%);
-}
-.cyberpunk [data-slot="tabs-trigger"] {
-  font-family: var(--font-geist-mono), monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.72rem;
-}
-.cyberpunk [data-slot="tabs-trigger"][data-active],
-.cyberpunk [data-slot="tabs-trigger"][aria-selected="true"] {
-  color: var(--neon-cyan) !important;
-  background: oklch(0.7 0.29 340 / 18%) !important;
-  box-shadow: inset 0 -2px 0 var(--neon-pink), 0 6px 14px -8px var(--neon-pink) !important;
-}
-
-/* ---- Bildirimler (sonner) ---- */
-.cyberpunk [data-sonner-toast] {
-  background: oklch(0.13 0.04 290) !important;
-  border: 1px solid oklch(0.86 0.16 200 / 45%) !important;
-  border-left: 3px solid var(--neon-pink) !important;
-  font-family: var(--font-geist-mono), monospace;
-  box-shadow: 0 0 24px -8px oklch(0.86 0.16 200 / 60%) !important;
-}
-
-/* Odak halkasi */
-.cyberpunk :focus-visible {
-  outline: 1px solid var(--neon-cyan) !important;
-  outline-offset: 2px;
-}
-
-/* Secim, kaydirma cubugu */
-.cyberpunk ::selection {
-  background: oklch(0.7 0.29 340 / 50%);
-  color: white;
-}
-.cyberpunk * {
-  scrollbar-color: oklch(0.7 0.29 340 / 60%) transparent;
-}
-
-/* Hafif titreme: yalnizca hareket azaltma istenmediyse */
-@media (prefers-reduced-motion: no-preference) {
-  .cyberpunk h1 {
-    animation: cp-flicker 6s infinite;
-  }
-}
-@keyframes cp-flicker {
-  0%, 92%, 100% { opacity: 1; }
-  93% { opacity: 0.75; }
-  94% { opacity: 1; }
-  96% { opacity: 0.85; transform: translateX(1px); }
-  97% { opacity: 1; transform: none; }
-}
-
-/* ===== Cyberpunk: kalan alanlar ======================================== */
-
-/* Durum renkleri neon karsiliklarina: uyari = neon sari, basari = neon yesil, bilgi = camgobegi */
-.cyberpunk {
-  --color-amber-400: var(--neon-yellow);
-  --color-amber-500: oklch(0.88 0.19 100);
-  --color-amber-600: var(--neon-yellow);
-  --color-amber-700: var(--neon-yellow);
-  --color-emerald-400: oklch(0.86 0.21 150);
-  --color-emerald-500: oklch(0.82 0.22 150);
-  --color-emerald-600: oklch(0.86 0.21 150);
-  --color-emerald-700: oklch(0.86 0.21 150);
-  --color-green-600: oklch(0.86 0.21 150);
-  --color-sky-400: var(--neon-cyan);
-  --color-sky-500: var(--neon-cyan);
-  --color-sky-700: var(--neon-cyan);
-}
-
-/* Uyari kutulari: solda neon serit */
-.cyberpunk [class^="border-amber-500"],
-.cyberpunk [class*=" border-amber-500"] {
-  border-left: 3px solid var(--neon-yellow) !important;
-  box-shadow: 0 0 18px -10px var(--neon-yellow);
-}
-.cyberpunk .border-destructive,
-.cyberpunk [class^="border-destructive/"],
-.cyberpunk [class*=" border-destructive/"] {
-  border-left: 3px solid var(--destructive) !important;
-}
-
-/* Kesik cizgili alanlar (bos durumlar, birakma alanlari) */
-.cyberpunk .border-dashed {
-  border-color: oklch(0.86 0.16 200 / 35%) !important;
-  background-image: linear-gradient(135deg, oklch(0.86 0.16 200 / 4%) 25%, transparent 25%, transparent 50%, oklch(0.86 0.16 200 / 4%) 50%, oklch(0.86 0.16 200 / 4%) 75%, transparent 75%);
-  background-size: 14px 14px;
-}
-
-/* Kart icindeki istatistik kutulari ve kenarli bloklar */
-.cyberpunk [data-slot="card-content"] .border:not([data-slot]):not(.border-dashed):not(button) {
-  background: oklch(0.12 0.035 290 / 70%);
-  border-color: oklch(0.86 0.16 200 / 22%) !important;
-  box-shadow: inset 0 1px 0 oklch(0.86 0.16 200 / 25%);
-}
-.cyberpunk .tabular-nums.text-2xl,
-.cyberpunk .tabular-nums.text-xl,
-.cyberpunk .text-2xl.font-semibold,
-.cyberpunk .text-xl.font-semibold {
-  font-family: var(--font-heading-face);
-  color: var(--neon-cyan);
-  text-shadow: 0 0 10px oklch(0.86 0.16 200 / 45%);
-}
-
-/* Yerel <select> kutulari girdilerle ayni */
-.cyberpunk select {
-  background-color: oklch(0.1 0.03 290 / 85%) !important;
-  border: 1px solid oklch(0.86 0.16 200 / 28%) !important;
-  border-left: 2px solid oklch(0.7 0.29 340 / 70%) !important;
-  color: var(--foreground);
-  font-family: var(--font-geist-mono), monospace;
-}
-.cyberpunk select:focus {
-  border-color: var(--neon-cyan) !important;
-  box-shadow: 0 0 16px -4px oklch(0.86 0.16 200 / 60%) !important;
-}
-.cyberpunk select option {
-  background: oklch(0.12 0.04 290);
-  color: var(--foreground);
-}
-
-/* Toplu Duzenle tablosu (react-datasheet-grid) */
-.cyberpunk .bulk-grid {
-  --dsg-border-color: oklch(0.86 0.16 200 / 16%);
-  --dsg-cell-background-color: oklch(0.12 0.035 290);
-  --dsg-cell-disabled-background-color: oklch(0.16 0.04 290);
-  --dsg-header-text-color: var(--neon-cyan);
-  --dsg-header-active-text-color: var(--neon-pink);
-  --dsg-selection-border-color: var(--neon-pink);
-  --dsg-selection-background-color: oklch(0.7 0.29 340 / 12%);
-  font-family: var(--font-geist-mono), monospace;
-}
-.cyberpunk .bulk-grid .dsg-container {
-  border-color: oklch(0.86 0.16 200 / 35%) !important;
-  box-shadow: 0 0 26px -12px oklch(0.86 0.16 200 / 50%);
-}
-.cyberpunk .bulk-grid .dsg-row-header,
-.cyberpunk .bulk-grid .dsg-cell-header {
-  background: oklch(0.16 0.05 290) !important;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.68rem;
-}
-.cyberpunk .bulk-grid .dsg-row-header {
-  border-bottom: 1px solid oklch(0.7 0.29 340 / 60%);
-}
-.cyberpunk .bulk-grid .dsg-row.bulk-row-new,
-.cyberpunk .bulk-grid .dsg-row.bulk-row-modified {
-  --dsg-cell-background-color: color-mix(in oklch, var(--neon-yellow) 9%, oklch(0.12 0.035 290));
-}
-.cyberpunk .bulk-grid .dsg-row.bulk-row-selected {
-  --dsg-cell-background-color: color-mix(in oklch, var(--neon-pink) 14%, oklch(0.12 0.035 290));
-}
-.cyberpunk .bulk-grid .dsg-input,
-.cyberpunk .bulk-grid .dsg-input option {
-  background: oklch(0.12 0.035 290);
-  color: var(--foreground);
-}
-
-/* Gorseller: ince neon cerceve */
-.cyberpunk main img {
-  outline: 1px solid oklch(0.86 0.16 200 / 18%);
-}
-
-/* Kaydirma cubugu (WebKit) */
-.cyberpunk ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-.cyberpunk ::-webkit-scrollbar-track {
-  background: oklch(0.1 0.03 290);
-}
-.cyberpunk ::-webkit-scrollbar-thumb {
-  background: linear-gradient(var(--neon-pink), oklch(0.55 0.25 320));
-  border: 2px solid oklch(0.1 0.03 290);
-}
-
-/* Yukleniyor iskeleti: tarama parlamasi */
-.cyberpunk [data-slot="skeleton"] {
-  background: linear-gradient(90deg, oklch(0.18 0.05 290), oklch(0.26 0.08 300), oklch(0.18 0.05 290)) !important;
-  background-size: 200% 100% !important;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .cyberpunk [data-slot="skeleton"] {
-    animation: cp-scan 1.4s linear infinite !important;
-  }
-}
-@keyframes cp-scan {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}

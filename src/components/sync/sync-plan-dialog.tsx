@@ -131,7 +131,7 @@ export function PlanBody({
       <div className="space-y-4">
         {groups.map((g) => (
           <section key={g.action} className="space-y-1.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <h3 className="text-sm font-semibold text-muted-foreground">
               {SYNC_ACTION_LABELS[g.action]} ({g.items.length})
             </h3>
             <ul className="divide-y rounded-lg border">

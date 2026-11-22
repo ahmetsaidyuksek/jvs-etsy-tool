@@ -103,7 +103,7 @@ function Section({ step, title, children, className }: { step: string; title: st
   return (
     <Card className={className}>
       <CardHeader>
-        <CardDescription className="text-xs font-medium uppercase tracking-wide">{step}</CardDescription>
+        <CardDescription className="text-xs font-medium">{step}</CardDescription>
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>{children}</CardContent>
