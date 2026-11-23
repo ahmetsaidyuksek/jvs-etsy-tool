@@ -6,9 +6,9 @@ import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProfileRowActions } from "@/components/profiles/profile-row-actions";
 import { ProfilesToolbar } from "@/components/profiles/profiles-toolbar";
+import { getT } from "@/lib/i18n/server";
 import { cellProfit } from "@/lib/profiles/matrix";
 import { listCells, productCount } from "@/lib/variations/combos";
 import { modelProductCap } from "@/lib/variations/limits";
@@ -20,91 +20,84 @@ const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 async function ProfilesContent() {
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
-  const [profiles, fees] = await Promise.all([listProfiles(), getFeeConfig()]);
+  const [profiles, fees, { t }] = await Promise.all([listProfiles(), getFeeConfig(), getT()]);
 
   if (profiles.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
-        <p className="font-medium">Henüz profil yok.</p>
-        <p className="text-sm text-muted-foreground">
-          Profil; yeniden kullanılabilir bir taslak ilan şablonudur: açıklama, beden × renk fiyatları, kişiselleştirme ve Etsy ayarları.
-        </p>
+        <p className="font-medium">{t("profiles.list.emptyTitle")}</p>
+        <p className="max-w-xl text-sm text-muted-foreground">{t("profiles.list.emptyHint")}</p>
         <Link href="/profiles/new" className={buttonVariants()}>
-          <Plus /> Yeni Profil
+          <Plus /> {t("profiles.list.new")}
         </Link>
       </div>
     );
   }
 
   return (
-    <SelectionProvider kind="profile" noun="profil">
-    <div className="overflow-x-auto rounded-xl border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-8">
-              <HeaderCheck ids={profiles.map((p) => p.id)} />
-            </TableHead>
-            <TableHead>Ad</TableHead>
-            <TableHead>Fiyat</TableHead>
-            <TableHead className="text-right">Beden</TableHead>
-            <TableHead>Renkler</TableHead>
-            <TableHead className="text-right">Ürün</TableHead>
-            <TableHead>Marj</TableHead>
-            <TableHead className="text-right">İlan</TableHead>
-            <TableHead>Durum</TableHead>
-            <TableHead className="w-12">
-              <span className="sr-only">İşlemler</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {profiles.map((p) => {
-            const cells = listCells(p.variationModel, { priceCents: p.price, costCents: p.baseCostCents });
-            const prices = cells.map((c) => c.priceCents);
-            const min = Math.min(...prices);
-            const max = Math.max(...prices);
-            const light = p.colors.filter((c) => c.shade === "light").length;
-            const dark = p.colors.length - light;
-            const margins = cells
-              .map((c) => cellProfit(c, p.buyerShippingCents, fees)?.marginPct)
-              .filter((m): m is number => m != null);
-            const margin = margins.length ? { min: Math.min(...margins), max: Math.max(...margins) } : null;
-            const products = productCount(p.variationModel.variations);
-            return (
-              <TableRow key={p.id}>
-                <TableCell>
-                  <RowCheck id={p.id} label={p.name} />
-                </TableCell>
-                <TableCell>
-                  <Link href={`/profiles/${p.id}`} className="font-medium hover:underline">
-                    {p.name}
-                  </Link>
-                </TableCell>
-                <TableCell className="tabular-nums">{min === max ? usd(min) : `${usd(min)}–${usd(max)}`}</TableCell>
-                <TableCell className="text-right tabular-nums">{p.sizes.length}</TableCell>
-                <TableCell className="whitespace-nowrap tabular-nums">
-                  {p.colors.length === 0 ? "—" : `${light} açık / ${dark} koyu`}
-                </TableCell>
-                <TableCell className={`text-right tabular-nums ${products > modelProductCap(p.variationModel) ? "text-destructive" : ""}`}>{products}</TableCell>
-                <TableCell className="tabular-nums">
-                  {margin
-                    ? `${margin.min.toFixed(0)}%${Math.round(margin.min) === Math.round(margin.max) ? "" : `–${margin.max.toFixed(0)}%`}`
-                    : "—"}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">{p.listingCount}</TableCell>
-                <TableCell>
-                  <Badge variant={p.isActive ? "default" : "secondary"}>{p.isActive ? "Aktif" : "Pasif"}</Badge>
-                </TableCell>
-                <TableCell>
-                  <ProfileRowActions id={p.id} name={p.name} listingCount={p.listingCount} />
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
+    <SelectionProvider kind="profile">
+      <div className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+        <HeaderCheck ids={profiles.map((p) => p.id)} />
+        <span>{profiles.length}</span>
+      </div>
+      <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3" data-testid="profile-cards">
+        {profiles.map((p) => {
+          const cells = listCells(p.variationModel, { priceCents: p.price, costCents: p.baseCostCents });
+          const prices = cells.map((c) => c.priceCents);
+          const min = Math.min(...prices);
+          const max = Math.max(...prices);
+          const margins = cells
+            .map((c) => cellProfit(c, p.buyerShippingCents, fees)?.marginPct)
+            .filter((m): m is number => m != null);
+          const margin = margins.length ? { min: Math.min(...margins), max: Math.max(...margins) } : null;
+          const products = productCount(p.variationModel.variations);
+          const overCap = products > modelProductCap(p.variationModel);
+          const variations = p.variationModel.variations.map((v) => `${v.name} (${v.values.length})`).join(" · ");
+          return (
+            <li key={p.id} className="flex items-start gap-3 rounded-xl border bg-card p-4 text-card-foreground">
+              <div className="pt-0.5">
+                <RowCheck id={p.id} label={p.name} />
+              </div>
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link href={`/profiles/${p.id}`} className="block truncate font-medium hover:underline">
+                      {p.name}
+                    </Link>
+                    <p className="truncate text-xs text-muted-foreground">{variations || t("profiles.list.noVariations")}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Badge variant={p.isActive ? "default" : "secondary"}>{p.isActive ? t("profiles.list.active") : t("profiles.list.inactive")}</Badge>
+                    <ProfileRowActions id={p.id} name={p.name} listingCount={p.listingCount} />
+                  </div>
+                </div>
+                <dl className="grid grid-cols-4 gap-2 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{t("profiles.list.price")}</dt>
+                    <dd className="tabular-nums">{min === max ? usd(min) : `${usd(min)}–${usd(max)}`}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{t("profiles.list.products")}</dt>
+                    <dd className={`tabular-nums ${overCap ? "text-destructive" : ""}`}>{products}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{t("profiles.list.margin")}</dt>
+                    <dd className="tabular-nums">
+                      {margin
+                        ? `${margin.min.toFixed(0)}%${Math.round(margin.min) === Math.round(margin.max) ? "" : `–${margin.max.toFixed(0)}%`}`
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{t("profiles.list.listings")}</dt>
+                    <dd className="tabular-nums">{p.listingCount}</dd>
+                  </div>
+                </dl>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </SelectionProvider>
   );
 }
@@ -113,14 +106,23 @@ function ProfilesSkeleton() {
   return <Skeleton className="h-72 w-full" />;
 }
 
+async function ProfilesHeader() {
+  const { t } = await getT();
+  return (
+    <div>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("profiles.list.title")}</h1>
+      <p className="text-muted-foreground">{t("profiles.list.subtitle")}</p>
+    </div>
+  );
+}
+
 export default function ProfilesPage() {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Profiller</h1>
-          <p className="text-muted-foreground">Taslak ilan şablonları: açıklama, beden × renk fiyatları, kişiselleştirme ve Etsy ayarları.</p>
-        </div>
+        <Suspense fallback={<Skeleton className="h-12 w-72" />}>
+          <ProfilesHeader />
+        </Suspense>
         <ProfilesToolbar />
       </div>
       <Suspense fallback={<ProfilesSkeleton />}>

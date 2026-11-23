@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,15 +14,7 @@ async function NewProfileContent() {
 
 export default function NewProfilePage() {
   return (
-    <div className="mx-auto w-full max-w-[1800px] space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Yeni Profil</h1>
-        <p className="text-muted-foreground">
-          <Link href="/profiles" className="hover:underline">
-            Profillere dön
-          </Link>
-        </p>
-      </div>
+    <div className="mx-auto w-full max-w-[1800px]">
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
         <NewProfileContent />
       </Suspense>

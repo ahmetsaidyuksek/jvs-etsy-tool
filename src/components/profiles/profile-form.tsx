@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Info, RefreshCw, Save, Search } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Download, Info, MoreHorizontal, RefreshCw, Save, Search } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useT } from "@/lib/i18n/client";
 import { TagInput } from "@/components/listings/tag-input";
 import { TaxonomyDialog } from "@/components/bulk/taxonomy-picker";
 import { createProfileAction, loadTaxonomyPropertiesAction, updateProfileAction } from "@/app/(dashboard)/profiles/actions";
@@ -21,7 +24,7 @@ import {
 } from "@/app/(dashboard)/profiles/propagate-actions";
 import type { ApplyResult, PropagationPreview } from "@/lib/profiles/propagate-service";
 import { PropagationDialog } from "./propagation-dialog";
-import { WHO_MADE_LABELS, whenMadeLabel, type Option, type TaxonomyOption } from "@/lib/etsy/options";
+import { whenMadeLabel, type Option, type TaxonomyOption } from "@/lib/etsy/options";
 import {
   DIMENSION_UNITS,
   MAX_MATERIALS,
@@ -40,16 +43,22 @@ import {
 import { DEFAULT_TEXT_CHAR_LIMIT } from "@/lib/personalization";
 import { MATERIAL_MAX, QUANTITY_MAX, QUANTITY_MIN, validateMaterial, validateStyle, validateTag } from "@/lib/etsy/limits";
 import type { EtsyFeeConfig } from "@/lib/profiles/fees";
-import { computeReadiness, isReady, type ReadinessDefaults } from "@/lib/profiles/readiness";
-import { errorCountsByTab, tabForErrorKey, type ProfileTabId } from "@/lib/profiles/error-tabs";
-import { firstErrorTab } from "@/lib/section-tabs/resolve";
-import { SectionTabs, type SectionTabDef } from "@/components/section-tabs";
+import { computeReadiness, type ReadinessDefaults } from "@/lib/profiles/readiness";
+import {
+  PROFILE_STEPS,
+  errorCountsByStep,
+  firstErrorStep,
+  hasAdvancedError,
+  readinessTarget,
+  stepForErrorKey,
+  type ProfileStepId,
+} from "@/lib/profiles/steps";
 import { profileInputSchema, type ProfileDTO, type ProfileInput } from "@/lib/profiles/types";
 import { resolvePriceMode } from "@/lib/variations/combos";
 import { modelProductCap } from "@/lib/variations/limits";
 import { cn } from "@/lib/utils";
 import { AttributesEditor, type AttributeLoadState } from "./attributes-editor";
-import { FieldError, NONE, OptionSelect, Section, SimpleSelect, centsOf, dollars, nextKey, num, splitList } from "./form-parts";
+import { CollapsiblePanel, FieldError, NONE, OptionSelect, Section, SimpleSelect, centsOf, dollars, nextKey, num, splitList } from "./form-parts";
 import { VariationsCard } from "./variations-card";
 import {
   baseOf,
@@ -67,9 +76,11 @@ import {
 import { PersonalizationEditor, type PersonalizationState } from "./personalization-editor";
 import { MediaSection } from "./media-section";
 import { MockupLinksSection } from "./mockup-links-section";
-import { missingColors, type ProfileLinkDTO } from "@/lib/mockup-library/matching";
+import { type ProfileLinkDTO } from "@/lib/mockup-library/matching";
 import type { LibraryState } from "@/lib/mockup-library/types";
-import { ReadinessCard } from "./readiness-card";
+import { ReadinessPanel } from "./readiness-panel";
+import { ProfileStepper, useStepNavigation } from "./profile-stepper";
+import { ProfileCopyDialog } from "./profile-copy-dialog";
 import { TemplateCodeChips, TemplatePreview, useSyncedHeight } from "@/components/templates/template-help";
 import { buildTemplateContext, resolveTemplate, unknownCodeWarning } from "@/lib/templates/listing-template";
 import { validateDescription } from "@/lib/etsy/limits";
@@ -221,11 +232,7 @@ function toInput(v: Values): ProfileInput {
   };
 }
 
-const PROFILE_TAB_ORDER: ProfileTabId[] = ["genel", "varyasyonlar", "kisisellestirme", "etsy", "ozellikler", "ek-alanlar", "gorseller"];
-
-const WHEN_MADE_ITEMS: Option[] = WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabel(v) }));
-const WEIGHT_ITEMS: Option[] = [{ value: NONE, label: "Seçilmedi" }, ...WEIGHT_UNITS.map((u) => ({ value: u, label: u }))];
-const DIM_ITEMS: Option[] = [{ value: NONE, label: "Seçilmedi" }, ...DIMENSION_UNITS.map((u) => ({ value: u, label: u }))];
+const TRANSLATED_WHEN_MADE = ["made_to_order", "before_2007", "before_1700"] as const;
 
 // --- Form ------------------------------------------------------------------------
 
@@ -242,7 +249,7 @@ export function ProfileForm({
   linkedCount = 0,
   library = null,
   mockupLinks: initialLinks = NO_LINKS,
-  extraTabs = [],
+  linkedListings = null,
 }: {
   /** Profile bagli ilan sayisi (kayitli profil icin) */
   linkedCount?: number;
@@ -250,8 +257,8 @@ export function ProfileForm({
   library?: LibraryState | null;
   /** Profilin kutuphane baglantilari */
   mockupLinks?: ProfileLinkDTO[];
-  /** Sekme cubuguna eklenen ek sekmeler (ör. Bagli ilanlar) */
-  extraTabs?: SectionTabDef[];
+  /** "Bagli ilanlar" penceresinin icerigi (sunucu sayfasindan; kayitli profil) */
+  linkedListings?: ReactNode;
   profile: ProfileDTO | null;
   /** Profil medyasi (kayitli profil icin); yeni profilde null */
   media?: ProfileMediaState | null;
@@ -261,6 +268,7 @@ export function ProfileForm({
   /** Ayarlar'daki varsayilanlar (hazirlik listesinde bos alanlarin yerine gecer) */
   defaults: ReadinessDefaults;
 }) {
+  const t = useT();
   const router = useRouter();
   const [values, setValues] = useState<Values>(() => initialValues(profile));
   // Kayitli profil acilirken kurallara uymayan veri hemen kirmizi gorunur; yeni profilde ilk kayit denemesine kadar sessiz.
@@ -268,7 +276,12 @@ export function ProfileForm({
   const [summary, setSummary] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const [taxOpen, setTaxOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>("genel");
+  const [step, setStep] = useState<ProfileStepId>("urun");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [readinessOpen, setReadinessOpen] = useState(false);
+  const [linkedOpen, setLinkedOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const stepsRootRef = useRef<HTMLDivElement>(null);
   const [attrState, setAttrState] = useState<AttributeLoadState>({ status: "idle" });
   const [media, setMedia] = useState<ProfileMediaState>(initialMedia ?? EMPTY_MEDIA_STATE);
   // Senkron/yenileme sonrasi sunucudan yeni medya gelirse state'i tazele (medya degisiklikleri aninda kaydedilir)
@@ -313,6 +326,16 @@ export function ProfileForm({
 
   /** Varyasyon formunu isleviysel gunceller (kombinasyon/fiyat ayarlari ayni anda tutarli kalir). */
   const setVarForm = (fn: (f: VarForm) => VarForm) => setValues((prev) => ({ ...prev, form: fn(prev.form) }));
+
+  const { goTo } = useStepNavigation({
+    active: step,
+    onActive: setStep,
+    onPanel: (panel) => {
+      if (panel === "linked") setLinkedOpen(true);
+      else setReadinessOpen(true);
+    },
+    rootRef: stepsRootRef,
+  });
 
   const errors = useMemo<Record<string, string>>(() => {
     if (!showErrors) return {};
@@ -421,15 +444,15 @@ export function ProfileForm({
         if (!messages.includes(issue.message)) messages.push(issue.message);
       }
       setSummary(messages);
-      // Hatali ilk sekmeye gec (sekme sirasi: PROFILE_TAB_ORDER)
-      const counts: Partial<Record<ProfileTabId, number>> = {};
+      // Hatali ilk adima gec (adim sirasi: PROFILE_STEPS)
+      const counts: Partial<Record<ProfileStepId, number>> = {};
       for (const issue of parsed.error.issues) {
-        const tab = tabForErrorKey(String(issue.path[0] ?? ""));
-        counts[tab] = (counts[tab] ?? 0) + 1;
+        const hit = stepForErrorKey(String(issue.path[0] ?? ""));
+        counts[hit] = (counts[hit] ?? 0) + 1;
       }
-      const firstTab = firstErrorTab(PROFILE_TAB_ORDER.map((id) => ({ id, errorCount: counts[id] })));
-      if (firstTab) setActiveTab(firstTab);
-      toast.error("Lütfen formdaki hataları düzeltin.");
+      const firstStep = firstErrorStep(counts);
+      if (firstStep) goTo(firstStep);
+      toast.error(t("profiles.editor.toastFix"));
       return;
     }
     setSummary([]);
@@ -447,10 +470,11 @@ export function ProfileForm({
     });
   }
 
-  function reportPropagation(r: ApplyResult | undefined) {
-    if (!r) return "";
-    const skipped = r.lockedSkipped > 0 ? `, ${r.lockedSkipped} ilan kilitli olduğu için atlandı` : "";
-    return ` ${r.updated} ilan güncellendi${skipped}.`;
+  function savedMessage(r: ApplyResult | undefined): string {
+    if (!r) return t("profiles.editor.saved");
+    return r.lockedSkipped > 0
+      ? t("profiles.editor.savedPropagatedSkipped", { updated: r.updated, skipped: r.lockedSkipped })
+      : t("profiles.editor.savedPropagated", { updated: r.updated });
   }
 
   /** Profili kaydeder; propagate ise bagli ilanlara da uygular. Hata olursa false doner. */
@@ -462,7 +486,7 @@ export function ProfileForm({
         toast.error(created.error);
         return false;
       }
-      toast.success("Profil kaydedildi.");
+      toast.success(t("profiles.editor.saved"));
       router.push(`/profiles/${created.id}`);
       return true;
     }
@@ -471,7 +495,7 @@ export function ProfileForm({
       toast.error(res.error);
       return false;
     }
-    toast.success(`Profil kaydedildi.${reportPropagation(res.propagated)}`);
+    toast.success(savedMessage(res.propagated));
     router.refresh();
     return true;
   }
@@ -495,7 +519,11 @@ export function ProfileForm({
         return;
       }
       const r = res.result;
-      toast.success(`${r.updated} ilan profilden güncellendi.${r.lockedSkipped > 0 ? ` ${r.lockedSkipped} ilan kilitli olduğu için atlandı.` : ""}`);
+      toast.success(
+        r.lockedSkipped > 0
+          ? t("profiles.editor.appliedSkipped", { updated: r.updated, skipped: r.lockedSkipped })
+          : t("profiles.editor.applied", { updated: r.updated }),
+      );
       setDialog(null);
       setDiffPreview(null);
       router.refresh();
@@ -504,442 +532,100 @@ export function ProfileForm({
     }
   }
 
-  const ready = isReady(readiness);
-  const errorCounts = useMemo(() => errorCountsByTab(errors), [errors]);
-  const readyMissing = readiness.filter((i) => !i.ok && !i.optional).length;
-  const linkColors = colorValuesOf(values.form).map((c) => c.value);
-  const linkBadge = (() => {
-    if (!profile || !library) return { badge: null as string | number | null, tone: "default" as const };
-    const byId = new Map(library.mockups.map((m) => [m.id, m]));
-    const missing = linkColors.length > 0 ? missingColors(linkColors, links, byId).length : 0;
-    if (missing > 0) return { badge: `${missing} renk eksik`, tone: "warn" as const };
-    return { badge: links.length, tone: "default" as const };
-  })();
-  const tabs: SectionTabDef[] = [
-    { id: "hazirlik", label: "Etsy'ye hazırlık", badge: ready ? "Hazır" : `${readyMissing} eksik`, badgeTone: ready ? "success" : "error", content: <ReadinessCard items={readiness} /> },
-    { id: "genel", label: "Genel", badge: errorCounts["genel"], badgeTone: "error", content: (
-      <>
-      <Section
-        title="Genel"
-        description="Profil, yeniden kullanılabilir bir taslak ilan şablonudur. Profil adı yalnızca sizin içindir; oluşturulan ilanlarda (başlık, açıklama, etiket) geçmez."
-      >
-        <div className="space-y-1.5 md:max-w-md">
-          <Label htmlFor="name">Profil adı</Label>
-          <Input
-            id="name"
-            value={values.name}
-            maxLength={80}
-            placeholder="Örn. Comfort Colors Tişört"
-            aria-invalid={errors.name ? true : undefined}
-            onChange={(e) => set("name", e.target.value)}
-          />
-          <FieldError message={errors.name} />
-        </div>
+  const errorCounts = useMemo(() => errorCountsByStep(errors), [errors]);
+  const advancedError = hasAdvancedError(errors);
+  const stepIndex = PROFILE_STEPS.indexOf(step);
+  const stepDefs = PROFILE_STEPS.map((id) => ({ id, label: t(`profiles.editor.steps.${id}`), errorCount: errorCounts[id] }));
 
-        {/* Not, stok ve aktiflik üstte */}
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_12rem_auto]">
-          <div className="space-y-1.5">
-            <Label htmlFor="notes">Notlar</Label>
-            <Textarea
-              id="notes"
-              className="min-h-9"
-              value={values.notes}
-              onChange={(e) => set("notes", e.target.value)}
-              placeholder="Yalnızca sizin için; Etsy'ye gönderilmez."
-            />
-            <FieldError message={errors.notes} />
-          </div>
-          {/* Fiyat yalnizca "Fiyat" bolumunde (PriceVarySection) duzenlenir. */}
-          <div className="space-y-1.5">
-            <Label htmlFor="quantity">Stok adedi ({QUANTITY_MIN}–{QUANTITY_MAX})</Label>
-            <Input
-              id="quantity"
-              inputMode="numeric"
-              value={values.quantity}
-              aria-invalid={errors.quantity ? true : undefined}
-              onChange={(e) => set("quantity", e.target.value)}
-            />
-            <FieldError message={errors.quantity} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Durum</Label>
-            <label className="flex h-9 items-center gap-2 text-sm">
-              <Switch checked={values.isActive} onCheckedChange={(c) => set("isActive", c)} />
-              Aktif
-            </label>
-          </div>
-        </div>
+  const whoMadeItems: Option[] = WHO_MADE.map((v) => ({ value: v, label: t(`profiles.editor.etsy.whoMadeOptions.${v}`) }));
+  const whenMadeItems: Option[] = WHEN_MADE.map((v) => ({
+    value: v,
+    label: (TRANSLATED_WHEN_MADE as readonly string[]).includes(v) ? t(`profiles.editor.etsy.whenMadeOptions.${v as (typeof TRANSLATED_WHEN_MADE)[number]}`) : whenMadeLabel(v),
+  }));
+  const weightItems: Option[] = [{ value: NONE, label: t("profiles.editor.etsy.unitNone") }, ...WEIGHT_UNITS.map((u) => ({ value: u, label: u }))];
+  const dimItems: Option[] = [{ value: NONE, label: t("profiles.editor.etsy.unitNone") }, ...DIMENSION_UNITS.map((u) => ({ value: u, label: u }))];
 
-        <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
-          <Info className="mt-0.5 size-4 shrink-0" />
-          <span>
-            Taslak ilanın başlığı SKU kodudur (örn. <code>CHR-0001</code>); yapay zekâ başlıkları gelene kadar Toplu
-            Düzenle&apos;den değiştirilir.
-          </span>
-        </p>
+  const title = profile ? values.name.trim() || t("profiles.editor.editTitle") : t("profiles.editor.newTitle");
 
-        {/* Geniş ekranda açıklama ve önizleme yan yana, dar ekranda alt alta */}
-        {/* İkisi aynı yükseklikte; herhangi birinin sağ alt tutamağından boyutlandırılır, diğeri de değişir. */}
-        <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="space-y-1.5">
-          <div className="flex h-5 items-center justify-between">
-            <Label htmlFor="description">Açıklama</Label>
-            <span className={cn("text-xs tabular-nums", values.description.length > 13000 ? "text-destructive" : "text-muted-foreground")}>
-              {values.description.length}/13000
-            </span>
-          </div>
-          <Textarea
-            id="description"
-            ref={descSyncRef}
-            className="min-h-0 resize-y overflow-auto [field-sizing:fixed]"
-            style={{ height: descHeight }}
-            value={values.description}
-            aria-invalid={errors.description ? true : undefined}
-            onChange={(e) => set("description", e.target.value)}
-            placeholder="Ürün açıklaması (İngilizce)"
-          />
-          <p className="text-xs text-muted-foreground">
-            Şablon kodları Etsy&apos;ye gönderilirken ilanın o anki verisiyle değişir (ilanda kod olarak kalır). Eklemek için tıklayın:
-          </p>
-          <TemplateCodeChips targetId="description" value={values.description} onChange={(v) => set("description", v)} />
-          <FieldError message={errors.description} />
-        </div>
-        <div className="space-y-1.5">
-          <div className="flex h-5 items-center">
-            <Label>Önizleme</Label>
-          </div>
-          <TemplatePreview
-            label="Örnek değerlerle: başlık “Sample Title”, SKU ABC-0001, bölüm Halloween, 3 tasarım"
-            text={values.description.trim() ? descriptionPreview.text : "Açıklama yazınca Etsy'de nasıl görüneceği burada önizlenir."}
-            errors={values.description.trim() ? descriptionPreview.errors : []}
-            warnings={values.description.trim() ? descriptionPreview.warnings : []}
-            testId="description-preview"
-            height={descHeight}
-            boxRef={descSyncRef}
-          />
-        </div>
-        </div>
-      </Section>
-      </>
-    ) },
-    { id: "varyasyonlar", label: "Varyasyonlar", badge: errorCounts["varyasyonlar"], badgeTone: "error", anchors: ["fiyat", "bedenler"], content: (
-      <>
-      <VariationsCard
-        form={values.form}
-        onForm={setVarForm}
-        errors={errors}
-        pricing={{
-          basePrice: values.price,
-          baseCost: values.baseCost,
-          buyerShipping: values.buyerShipping,
-          onBasePrice: (v) => set("price", v),
-          onBaseCost: (v) => set("baseCost", v),
-          onBuyerShipping: (v) => set("buyerShipping", v),
-          feeConfig,
-          errors: { price: errors.price, baseCost: errors.baseCost, buyerShipping: errors.buyerShipping },
-        }}
-      />
-      </>
-    ) },
-    { id: "kisisellestirme", label: "Kişiselleştirme", badge: errorCounts["kisisellestirme"], badgeTone: "error", content: (
-      <>
-      <Section
-        id="kisisellestirme"
-        title="Kişiselleştirme"
-        description="Alıcının sipariş verirken doldurduğu alanlar. Etsy'ye soru listesi olarak gönderilir."
-      >
-        <PersonalizationEditor
-          value={values.personalization}
-          onChange={(next) => set("personalization", next)}
-          newKey={nextKey}
-          error={errors.personalization}
-        />
-      </Section>
-      </>
-    ) },
-    { id: "etsy", label: "Etsy Ayarları", badge: errorCounts["etsy"], badgeTone: "error", content: (
-      <>
-      <Section id="etsy" title="Etsy Ayarları" description="Boş bırakılırsa Ayarlar'daki varsayılan kullanılır.">
-        {!connected && (
-          <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-            Etsy&apos;ye bağlı değil veya seçenekler alınamadı ({options.error}). Kimlikleri elle girebilirsiniz; değerler
-            yine kaydedilir.
-          </p>
-        )}
+  function jumpReadiness(key: string) {
+    const target = readinessTarget(key);
+    goTo(target.step, target.anchor);
+  }
 
-        <div className="space-y-2">
-          <Label>Kategori (taxonomy)</Label>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-medium">{taxonomyPath ?? "Seçilmedi (Ayarlar'daki varsayılan)"}</span>
-            {values.taxonomyId != null && (
-              <Button type="button" variant="link" size="xs" onClick={() => set("taxonomyId", null)}>
-                Temizle
-              </Button>
-            )}
-          </div>
-          {connected && options.taxonomy.length > 0 ? (
-            <>
-              <Button type="button" variant="outline" size="sm" onClick={() => setTaxOpen(true)}>
-                <Search /> Kategori seç
-              </Button>
-              <TaxonomyDialog
-                open={taxOpen}
-                onOpenChange={setTaxOpen}
-                options={options.taxonomy}
-                onPick={(id) => {
-                  set("taxonomyId", id);
-                  setTaxOpen(false);
-                  void loadAttributes(id);
-                }}
-              />
-            </>
-          ) : (
-            <Input
-              aria-label="Kategori ID"
-              className="md:max-w-xs"
-              inputMode="numeric"
-              placeholder="Kategori ID (sayı)"
-              value={values.taxonomyId == null ? "" : String(values.taxonomyId)}
-              onChange={(e) => {
-                const n = Number(e.target.value.trim());
-                set("taxonomyId", e.target.value.trim() !== "" && Number.isInteger(n) && n > 0 ? n : null);
-              }}
-            />
-          )}
-          <FieldError message={errors.taxonomyId} />
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="shipping">Kargo profili</Label>
-            {connected ? (
-              <OptionSelect id="shipping" value={values.shippingProfileId} onChange={(v) => set("shippingProfileId", v)} items={options.shippingProfiles} placeholder="Kargo profili seçin" />
-            ) : (
-              <Input id="shipping" inputMode="numeric" placeholder="Kargo profili ID" value={values.shippingProfileId} onChange={(e) => set("shippingProfileId", e.target.value.trim())} />
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="return">İade politikası</Label>
-            {connected ? (
-              <OptionSelect id="return" value={values.returnPolicyId} onChange={(v) => set("returnPolicyId", v)} items={options.returnPolicies} placeholder="İade politikası seçin" />
-            ) : (
-              <Input id="return" inputMode="numeric" placeholder="İade politikası ID" value={values.returnPolicyId} onChange={(e) => set("returnPolicyId", e.target.value.trim())} />
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="readiness">Hazırlık süresi (processing profile)</Label>
-            {connected ? (
-              <OptionSelect id="readiness" value={values.readinessStateId} onChange={(v) => set("readinessStateId", v)} items={options.readinessStates} placeholder="Hazırlık süresi seçin" />
-            ) : (
-              <Input id="readiness" inputMode="numeric" placeholder="Readiness state ID" value={values.readinessStateId} onChange={(e) => set("readinessStateId", e.target.value.trim())} />
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="whomade">Kim yaptı?</Label>
-            <SimpleSelect id="whomade" value={values.whoMade} onChange={(v) => set("whoMade", v as WhoMade)} items={WHO_MADE.map((v) => ({ value: v, label: WHO_MADE_LABELS[v] }))} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="whenmade">Ne zaman yapıldı?</Label>
-            <SimpleSelect id="whenmade" value={values.whenMade} onChange={(v) => set("whenMade", v as WhenMade)} items={WHEN_MADE_ITEMS} />
-            <FieldError message={errors.whenMade} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="type">Ürün tipi</Label>
-            <SimpleSelect
-              id="type"
-              value={values.isDigital ? "download" : "physical"}
-              onChange={(v) => set("isDigital", v === "download")}
-              items={[
-                { value: "physical", label: "Fiziksel ürün" },
-                { value: "download", label: "Dijital indirme" },
-              ]}
-            />
-          </div>
-        </div>
-
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={values.isSupply} onCheckedChange={(c) => set("isSupply", c)} />
-          Malzeme/ekipman (supply) olarak etiketle
-        </label>
-
-        <div className="space-y-2">
-          <Label>Üretim ortakları (Etsy&apos;ye kayıtlı)</Label>
-          {connected && options.productionPartners.length > 0 ? (
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              {options.productionPartners.map((p) => (
-                <label key={p.value} className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={values.productionPartnerIds.includes(p.value)} onCheckedChange={(c) => togglePartner(p.value, c === true)} />
-                  {p.label}
-                </label>
-              ))}
-            </div>
-          ) : (
-            <Input
-              aria-label="Üretim ortağı ID'leri"
-              placeholder="Üretim ortağı ID'leri (virgülle ayırın)"
-              value={values.productionPartnerIds.join(", ")}
-              onChange={(e) => set("productionPartnerIds", splitList(e.target.value))}
-            />
-          )}
-        </div>
-      </Section>
-      </>
-    ) },
-    { id: "ozellikler", label: "Kategori özellikleri", badge: errorCounts["ozellikler"], badgeTone: "error", content: (
-      <>
-      <Section
-        id="ozellikler"
-        title="Kategori özellikleri"
-        description="Seçili kategorinin Etsy özellikleri (örn. Occasion, Holiday). Beden ve Renk burada değil, varyasyon olarak yönetilir."
-      >
-        <AttributesEditor
-          taxonomyLabel={effectiveTaxonomyLabel}
-          state={attrState}
-          value={values.attributes}
-          onChange={(next) => set("attributes", next)}
-          onReload={() => void loadAttributes(effectiveTaxonomyId)}
-          canLoad={connected && effectiveTaxonomyId != null}
-        />
-        <FieldError message={errors.attributes} />
-      </Section>
-      </>
-    ) },
-    { id: "ek-alanlar", label: "Etiketler ve ek alanlar", badge: errorCounts["ek-alanlar"], badgeTone: "error", content: (
-      <>
-      <Section id="ek-alanlar" title="Etiketler ve ek alanlar" description="Taslak ilanlara kopyalanan varsayılanlar.">
-        <div className="space-y-1.5">
-          <Label htmlFor="tags">Etiketler (profil etiket kütüphanesi)</Label>
-          <TagInput
-            id="tags"
-            value={values.tags}
-            onChange={(next) => set("tags", next)}
-            max={MAX_TAGS}
-            noun="etiket"
-            validate={validateTag}
-            placeholder="Örn. funny shirt"
-            error={errors.tags}
-          />
-          <p className="text-xs text-muted-foreground">
-            Yeni taslak ilanlara, bölüm etiketlerinden sonra eklenir (tekrarsız, en fazla {MAX_TAGS}). Mevcut ilanlar otomatik değişmez.
-          </p>
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="styles">Stiller</Label>
-          <TagInput
-            id="styles"
-            value={values.styles}
-            onChange={(next) => set("styles", next)}
-            max={MAX_STYLES}
-            maxLength={MAX_STYLE_LENGTH}
-            validate={validateStyle}
-            noun="stil"
-            placeholder="Örn. Casual"
-            error={errors.styles}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="materials">Malzemeler</Label>
-          <TagInput
-            id="materials"
-            value={values.materials}
-            onChange={(next) => set("materials", next)}
-            max={MAX_MATERIALS}
-            maxLength={MATERIAL_MAX}
-            validate={validateMaterial}
-            noun="malzeme"
-            placeholder="Örn. cotton, ink (yalnızca harf, rakam, boşluk)"
-            error={errors.materials}
-          />
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="itemWeight">Ürün ağırlığı</Label>
-            <div className="flex gap-2">
-              <Input id="itemWeight" inputMode="decimal" value={values.itemWeight} onChange={(e) => set("itemWeight", e.target.value)} aria-invalid={errors.itemWeight ? true : undefined} />
-              <SimpleSelect
-                className="w-28"
-                value={values.itemWeightUnit === "" ? NONE : values.itemWeightUnit}
-                onChange={(v) => set("itemWeightUnit", v === NONE ? "" : (v as WeightUnit))}
-                items={WEIGHT_ITEMS}
-              />
-            </div>
-            <FieldError message={errors.itemWeight ?? errors.itemWeightUnit} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Boyutlar (uzunluk × genişlik × yükseklik)</Label>
-            <div className="flex gap-2">
-              <Input aria-label="Uzunluk" inputMode="decimal" placeholder="U" value={values.itemLength} onChange={(e) => set("itemLength", e.target.value)} />
-              <Input aria-label="Genişlik" inputMode="decimal" placeholder="G" value={values.itemWidth} onChange={(e) => set("itemWidth", e.target.value)} />
-              <Input aria-label="Yükseklik" inputMode="decimal" placeholder="Y" value={values.itemHeight} onChange={(e) => set("itemHeight", e.target.value)} />
-              <SimpleSelect
-                className="w-28"
-                value={values.itemDimensionsUnit === "" ? NONE : values.itemDimensionsUnit}
-                onChange={(v) => set("itemDimensionsUnit", v === NONE ? "" : (v as DimensionUnit))}
-                items={DIM_ITEMS}
-              />
-            </div>
-            <FieldError message={errors.itemLength ?? errors.itemDimensionsUnit} />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-x-8 gap-y-3">
-          <label className="flex items-center gap-2 text-sm">
-            <Switch checked={values.shouldAutoRenew} onCheckedChange={(c) => set("shouldAutoRenew", c)} />
-            Otomatik yenile (süre dolunca 4 ay uzatır)
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <Switch checked={values.isTaxable} onCheckedChange={(c) => set("isTaxable", c)} />
-            Vergiye tabi (mağaza vergi oranları uygulanır)
-          </label>
-        </div>
-      </Section>
-      </>
-    ) },
-    { id: "gorseller", label: "Görseller", badge: errorCounts["gorseller"], badgeTone: "error", content: (
-      <>
-      <MediaSection
-        profileId={profile?.id ?? null}
-        state={media}
-        onChange={setMedia}
-        driveConnected={driveConnected}
-      />
-      </>
-    ) },
-    { id: "bos-mockup", label: "Boş mockup eşleştirme", badge: linkBadge.badge, badgeTone: linkBadge.tone, content: (
-      <MockupLinksSection profileId={profile?.id ?? null} library={library} links={links} onLinks={setLinks} colors={colorValuesOf(values.form)} />
-    ) },
-    ...extraTabs,
-  ];
+  const panel = (id: ProfileStepId, children: ReactNode) => (
+    <div
+      key={id}
+      role="tabpanel"
+      id={`step-panel-${id}`}
+      aria-labelledby={`step-tab-${id}`}
+      data-step={id}
+      hidden={id !== step}
+      className="min-w-0 space-y-6 [&_[id]]:scroll-mt-28"
+    >
+      {children}
+    </div>
+  );
 
   return (
     <form
-      className="space-y-6"
+      className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Link href="/profiles" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="size-3.5" /> {t("profiles.editor.back")}
+          </Link>
+          <h1 className="truncate text-2xl font-semibold tracking-tight" data-testid="profile-title">
+            {title}
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {profile && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setLinkedOpen(true)} data-testid="linked-open">
+              {t(linkedCount === 1 ? "profiles.editor.linkedOne" : "profiles.editor.linkedMany", { count: linkedCount })}
+            </Button>
+          )}
+          <Button type="submit" disabled={pending || overLimit}>
+            <Save /> {pending ? t("profiles.editor.saving") : t("profiles.editor.save")}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button type="button" variant="outline" size="icon" aria-label={t("profiles.editor.more")} />}>
+              <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {profile && (
+                <DropdownMenuItem onClick={() => setCopyOpen(true)}>
+                  <Copy /> {t("profiles.editor.copy")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem render={<a href="/api/profiles/export" download />}>
+                <Download /> {t("profiles.editor.exportAll")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+
       {diffPreview && diffPreview.summary.affected > 0 && (
         <div
           className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm"
           data-testid="propagation-banner"
         >
           <RefreshCw className="size-4 shrink-0 text-primary" />
-          <p className="min-w-0 flex-1">
-            Bağlı ilanlardan {diffPreview.summary.affected} tanesi profilin güncel halinden farklı.
-          </p>
+          <p className="min-w-0 flex-1">{t("profiles.editor.diffBanner", { count: diffPreview.summary.affected })}</p>
           <Button type="button" size="sm" onClick={() => setDialog("apply")}>
-            Önizle ve uygula
+            {t("profiles.editor.diffAction")}
           </Button>
         </div>
       )}
 
       {summary.length > 0 && (
         <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          <p className="font-medium">Kaydedilemedi, lütfen şunları düzeltin:</p>
+          <p className="font-medium">{t("profiles.editor.summaryTitle")}</p>
           <ul className="mt-1 list-disc pl-5">
             {summary.map((m) => (
               <li key={m}>{m}</li>
@@ -948,21 +634,429 @@ export function ProfileForm({
         </div>
       )}
 
-      <SectionTabs tabs={tabs} active={activeTab} onActiveChange={setActiveTab} defaultTab="genel" ariaLabel="Profil bölümleri" />
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
+        <ReadinessPanel
+          items={readiness}
+          open={readinessOpen}
+          onOpenChange={setReadinessOpen}
+          onJump={jumpReadiness}
+          className="xl:sticky xl:top-20 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto"
+        />
 
+        <div ref={stepsRootRef} className="min-w-0 scroll-mt-14 space-y-4 xl:col-start-1 xl:row-start-1">
+          <div>
+            <ProfileStepper steps={stepDefs} active={step} onSelect={(id) => goTo(id)} />
+            <p className="mt-1.5 px-1 text-sm font-medium sm:hidden" aria-hidden>
+              {stepIndex + 1}/{PROFILE_STEPS.length} · {stepDefs[stepIndex].label}
+            </p>
+          </div>
 
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
+          {panel(
+            "urun",
+            <>
+              <Section title={t("profiles.editor.product.title")} description={t("profiles.editor.product.description")}>
+                <div className="space-y-1.5 md:max-w-md">
+                  <Label htmlFor="name">{t("profiles.editor.product.name")}</Label>
+                  <Input
+                    id="name"
+                    value={values.name}
+                    maxLength={80}
+                    placeholder={t("profiles.editor.product.namePlaceholder")}
+                    aria-invalid={errors.name ? true : undefined}
+                    onChange={(e) => set("name", e.target.value)}
+                  />
+                  <FieldError message={errors.name} />
+                </div>
+
+                {/* Not, stok ve aktiflik üstte */}
+                <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_12rem_auto]">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="notes">{t("profiles.editor.product.notes")}</Label>
+                    <Textarea
+                      id="notes"
+                      className="min-h-9"
+                      value={values.notes}
+                      onChange={(e) => set("notes", e.target.value)}
+                      placeholder={t("profiles.editor.product.notesPlaceholder")}
+                    />
+                    <FieldError message={errors.notes} />
+                  </div>
+                  {/* Fiyat yalnizca "Varyasyon ve fiyat" adiminda duzenlenir. */}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="quantity">{t("profiles.editor.product.quantity", { min: QUANTITY_MIN, max: QUANTITY_MAX })}</Label>
+                    <Input
+                      id="quantity"
+                      inputMode="numeric"
+                      value={values.quantity}
+                      aria-invalid={errors.quantity ? true : undefined}
+                      onChange={(e) => set("quantity", e.target.value)}
+                    />
+                    <FieldError message={errors.quantity} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>{t("profiles.editor.product.status")}</Label>
+                    <label className="flex h-9 items-center gap-2 text-sm">
+                      <Switch checked={values.isActive} onCheckedChange={(c) => set("isActive", c)} />
+                      {t("profiles.editor.product.active")}
+                    </label>
+                  </div>
+                </div>
+
+                <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
+                  <Info className="mt-0.5 size-4 shrink-0" />
+                  <span>{t("profiles.editor.product.titleHint", { code: "CHR-0001" })}</span>
+                </p>
+
+                {/* Geniş ekranda açıklama ve önizleme yan yana, dar ekranda alt alta */}
+                {/* İkisi aynı yükseklikte; herhangi birinin sağ alt tutamağından boyutlandırılır, diğeri de değişir. */}
+                <div className="grid items-start gap-4 lg:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <div className="flex h-5 items-center justify-between">
+                      <Label htmlFor="description">{t("profiles.editor.product.descriptionLabel")}</Label>
+                      <span className={cn("text-xs tabular-nums", values.description.length > 13000 ? "text-destructive" : "text-muted-foreground")}>
+                        {values.description.length}/13000
+                      </span>
+                    </div>
+                    <Textarea
+                      id="description"
+                      ref={descSyncRef}
+                      className="min-h-0 resize-y overflow-auto [field-sizing:fixed]"
+                      style={{ height: descHeight }}
+                      value={values.description}
+                      aria-invalid={errors.description ? true : undefined}
+                      onChange={(e) => set("description", e.target.value)}
+                      placeholder={t("profiles.editor.product.descriptionPlaceholder")}
+                    />
+                    <p className="text-xs text-muted-foreground">{t("profiles.editor.product.codesHint")}</p>
+                    <TemplateCodeChips targetId="description" value={values.description} onChange={(v) => set("description", v)} />
+                    <FieldError message={errors.description} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="flex h-5 items-center">
+                      <Label>{t("profiles.editor.product.preview")}</Label>
+                    </div>
+                    <TemplatePreview
+                      label={t("profiles.editor.product.previewLabel")}
+                      text={values.description.trim() ? descriptionPreview.text : t("profiles.editor.product.previewEmpty")}
+                      errors={values.description.trim() ? descriptionPreview.errors : []}
+                      warnings={values.description.trim() ? descriptionPreview.warnings : []}
+                      testId="description-preview"
+                      height={descHeight}
+                      boxRef={descSyncRef}
+                    />
+                  </div>
+                </div>
+              </Section>
+
+              <Section id="ek-alanlar" title={t("profiles.editor.product.tagsTitle")} description={t("profiles.editor.product.tagsDescription")}>
+                <div className="space-y-1.5">
+                  <Label htmlFor="tags">{t("profiles.editor.product.tags")}</Label>
+                  <TagInput
+                    id="tags"
+                    value={values.tags}
+                    onChange={(next) => set("tags", next)}
+                    max={MAX_TAGS}
+                    noun={t("profiles.editor.product.tagNoun")}
+                    validate={validateTag}
+                    placeholder={t("profiles.editor.product.tagsPlaceholder")}
+                    error={errors.tags}
+                  />
+                  <p className="text-xs text-muted-foreground">{t("profiles.editor.product.tagsHelp", { max: MAX_TAGS })}</p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="styles">{t("profiles.editor.product.styles")}</Label>
+                  <TagInput
+                    id="styles"
+                    value={values.styles}
+                    onChange={(next) => set("styles", next)}
+                    max={MAX_STYLES}
+                    maxLength={MAX_STYLE_LENGTH}
+                    validate={validateStyle}
+                    noun={t("profiles.editor.product.styleNoun")}
+                    placeholder={t("profiles.editor.product.stylesPlaceholder")}
+                    error={errors.styles}
+                  />
+                </div>
+              </Section>
+            </>,
+          )}
+
+          {panel(
+            "varyasyon",
+            <VariationsCard
+              form={values.form}
+              onForm={setVarForm}
+              errors={errors}
+              pricing={{
+                basePrice: values.price,
+                baseCost: values.baseCost,
+                buyerShipping: values.buyerShipping,
+                onBasePrice: (v) => set("price", v),
+                onBaseCost: (v) => set("baseCost", v),
+                onBuyerShipping: (v) => set("buyerShipping", v),
+                feeConfig,
+                errors: { price: errors.price, baseCost: errors.baseCost, buyerShipping: errors.buyerShipping },
+              }}
+            />,
+          )}
+
+          {panel(
+            "etsy",
+            <>
+              {!connected && (
+                <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+                  {t("profiles.editor.etsy.notConnected", { error: options.error ?? "" })}
+                </p>
+              )}
+
+              <Section id="kategori" title={t("profiles.editor.etsy.categoryTitle")} description={t("profiles.editor.etsy.categoryDescription")}>
+                <div className="space-y-2">
+                  <Label>{t("profiles.editor.etsy.category")}</Label>
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-medium">{taxonomyPath ?? t("profiles.editor.etsy.categoryNone")}</span>
+                    {values.taxonomyId != null && (
+                      <Button type="button" variant="link" size="xs" onClick={() => set("taxonomyId", null)}>
+                        {t("profiles.editor.etsy.clear")}
+                      </Button>
+                    )}
+                  </div>
+                  {connected && options.taxonomy.length > 0 ? (
+                    <>
+                      <Button type="button" variant="outline" size="sm" onClick={() => setTaxOpen(true)}>
+                        <Search /> {t("profiles.editor.etsy.pickCategory")}
+                      </Button>
+                      <TaxonomyDialog
+                        open={taxOpen}
+                        onOpenChange={setTaxOpen}
+                        options={options.taxonomy}
+                        onPick={(id) => {
+                          set("taxonomyId", id);
+                          setTaxOpen(false);
+                          void loadAttributes(id);
+                        }}
+                      />
+                    </>
+                  ) : (
+                    <Input
+                      aria-label={t("profiles.editor.etsy.categoryIdAria")}
+                      className="md:max-w-xs"
+                      inputMode="numeric"
+                      placeholder={t("profiles.editor.etsy.categoryIdPlaceholder")}
+                      value={values.taxonomyId == null ? "" : String(values.taxonomyId)}
+                      onChange={(e) => {
+                        const n = Number(e.target.value.trim());
+                        set("taxonomyId", e.target.value.trim() !== "" && Number.isInteger(n) && n > 0 ? n : null);
+                      }}
+                    />
+                  )}
+                  <FieldError message={errors.taxonomyId} />
+                </div>
+
+                <div id="ozellikler" className="space-y-3 border-t pt-5">
+                  <div>
+                    <h3 className="font-medium">{t("profiles.editor.etsy.attributesTitle")}</h3>
+                    <p className="text-sm text-muted-foreground">{t("profiles.editor.etsy.attributesDescription")}</p>
+                  </div>
+                  <AttributesEditor
+                    taxonomyLabel={effectiveTaxonomyLabel}
+                    state={attrState}
+                    value={values.attributes}
+                    onChange={(next) => set("attributes", next)}
+                    onReload={() => void loadAttributes(effectiveTaxonomyId)}
+                    canLoad={connected && effectiveTaxonomyId != null}
+                  />
+                  <FieldError message={errors.attributes} />
+                </div>
+              </Section>
+
+              <Section id="etsy-ayarlari" title={t("profiles.editor.etsy.settingsTitle")} description={t("profiles.editor.etsy.settingsDescription")}>
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="shipping">{t("profiles.editor.etsy.shipping")}</Label>
+                    {connected ? (
+                      <OptionSelect id="shipping" value={values.shippingProfileId} onChange={(v) => set("shippingProfileId", v)} items={options.shippingProfiles} placeholder={t("profiles.editor.etsy.shippingPlaceholder")} noneLabel={t("profiles.editor.etsy.useDefault")} />
+                    ) : (
+                      <Input id="shipping" inputMode="numeric" placeholder={t("profiles.editor.etsy.shippingId")} value={values.shippingProfileId} onChange={(e) => set("shippingProfileId", e.target.value.trim())} />
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="return">{t("profiles.editor.etsy.returns")}</Label>
+                    {connected ? (
+                      <OptionSelect id="return" value={values.returnPolicyId} onChange={(v) => set("returnPolicyId", v)} items={options.returnPolicies} placeholder={t("profiles.editor.etsy.returnsPlaceholder")} noneLabel={t("profiles.editor.etsy.useDefault")} />
+                    ) : (
+                      <Input id="return" inputMode="numeric" placeholder={t("profiles.editor.etsy.returnsId")} value={values.returnPolicyId} onChange={(e) => set("returnPolicyId", e.target.value.trim())} />
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="readiness">{t("profiles.editor.etsy.processing")}</Label>
+                    {connected ? (
+                      <OptionSelect id="readiness" value={values.readinessStateId} onChange={(v) => set("readinessStateId", v)} items={options.readinessStates} placeholder={t("profiles.editor.etsy.processingPlaceholder")} noneLabel={t("profiles.editor.etsy.useDefault")} />
+                    ) : (
+                      <Input id="readiness" inputMode="numeric" placeholder={t("profiles.editor.etsy.processingId")} value={values.readinessStateId} onChange={(e) => set("readinessStateId", e.target.value.trim())} />
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="type">{t("profiles.editor.etsy.productType")}</Label>
+                    <SimpleSelect
+                      id="type"
+                      value={values.isDigital ? "download" : "physical"}
+                      onChange={(v) => set("isDigital", v === "download")}
+                      items={[
+                        { value: "physical", label: t("profiles.editor.etsy.physical") },
+                        { value: "download", label: t("profiles.editor.etsy.download") },
+                      ]}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="whomade">{t("profiles.editor.etsy.whoMade")}</Label>
+                    <SimpleSelect id="whomade" value={values.whoMade} onChange={(v) => set("whoMade", v as WhoMade)} items={whoMadeItems} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="whenmade">{t("profiles.editor.etsy.whenMade")}</Label>
+                    <SimpleSelect id="whenmade" value={values.whenMade} onChange={(v) => set("whenMade", v as WhenMade)} items={whenMadeItems} />
+                    <FieldError message={errors.whenMade} />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="materials">{t("profiles.editor.etsy.materials")}</Label>
+                  <TagInput
+                    id="materials"
+                    value={values.materials}
+                    onChange={(next) => set("materials", next)}
+                    max={MAX_MATERIALS}
+                    maxLength={MATERIAL_MAX}
+                    validate={validateMaterial}
+                    noun={t("profiles.editor.etsy.materialNoun")}
+                    placeholder={t("profiles.editor.etsy.materialsPlaceholder")}
+                    error={errors.materials}
+                  />
+                </div>
+              </Section>
+
+              <Section id="kisisellestirme" title={t("profiles.editor.etsy.personalizationTitle")} description={t("profiles.editor.etsy.personalizationDescription")}>
+                <PersonalizationEditor
+                  value={values.personalization}
+                  onChange={(next) => set("personalization", next)}
+                  newKey={nextKey}
+                  error={errors.personalization}
+                />
+              </Section>
+
+              <CollapsiblePanel
+                id="gelismis"
+                title={t("profiles.editor.etsy.advanced")}
+                summary={t("profiles.editor.etsy.advancedHint")}
+                open={advancedOpen || advancedError}
+                onToggle={() => setAdvancedOpen((o) => !o)}
+                hasError={advancedError}
+                errorLabel={t("profiles.editor.etsy.advancedHasErrors")}
+              >
+                <label className="flex items-center gap-2 text-sm">
+                  <Switch checked={values.isSupply} onCheckedChange={(c) => set("isSupply", c)} />
+                  {t("profiles.editor.etsy.supply")}
+                </label>
+
+                <div className="space-y-2">
+                  <Label>{t("profiles.editor.etsy.partners")}</Label>
+                  {connected && options.productionPartners.length > 0 ? (
+                    <div className="flex flex-wrap gap-x-6 gap-y-2">
+                      {options.productionPartners.map((p) => (
+                        <label key={p.value} className="flex items-center gap-2 text-sm">
+                          <Checkbox checked={values.productionPartnerIds.includes(p.value)} onCheckedChange={(c) => togglePartner(p.value, c === true)} />
+                          {p.label}
+                        </label>
+                      ))}
+                    </div>
+                  ) : (
+                    <Input
+                      aria-label={t("profiles.editor.etsy.partnersAria")}
+                      placeholder={t("profiles.editor.etsy.partnersPlaceholder")}
+                      value={values.productionPartnerIds.join(", ")}
+                      onChange={(e) => set("productionPartnerIds", splitList(e.target.value))}
+                    />
+                  )}
+                  <FieldError message={errors.productionPartnerIds} />
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="itemWeight">{t("profiles.editor.etsy.weight")}</Label>
+                    <div className="flex gap-2">
+                      <Input id="itemWeight" inputMode="decimal" value={values.itemWeight} onChange={(e) => set("itemWeight", e.target.value)} aria-invalid={errors.itemWeight ? true : undefined} />
+                      <SimpleSelect
+                        className="w-28"
+                        value={values.itemWeightUnit === "" ? NONE : values.itemWeightUnit}
+                        onChange={(v) => set("itemWeightUnit", v === NONE ? "" : (v as WeightUnit))}
+                        items={weightItems}
+                      />
+                    </div>
+                    <FieldError message={errors.itemWeight ?? errors.itemWeightUnit} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>{t("profiles.editor.etsy.dimensions")}</Label>
+                    <div className="flex gap-2">
+                      <Input aria-label={t("profiles.editor.etsy.length")} inputMode="decimal" placeholder={t("profiles.editor.etsy.lengthShort")} value={values.itemLength} onChange={(e) => set("itemLength", e.target.value)} />
+                      <Input aria-label={t("profiles.editor.etsy.width")} inputMode="decimal" placeholder={t("profiles.editor.etsy.widthShort")} value={values.itemWidth} onChange={(e) => set("itemWidth", e.target.value)} />
+                      <Input aria-label={t("profiles.editor.etsy.height")} inputMode="decimal" placeholder={t("profiles.editor.etsy.heightShort")} value={values.itemHeight} onChange={(e) => set("itemHeight", e.target.value)} />
+                      <SimpleSelect
+                        className="w-28"
+                        value={values.itemDimensionsUnit === "" ? NONE : values.itemDimensionsUnit}
+                        onChange={(v) => set("itemDimensionsUnit", v === NONE ? "" : (v as DimensionUnit))}
+                        items={dimItems}
+                      />
+                    </div>
+                    <FieldError message={errors.itemLength ?? errors.itemDimensionsUnit} />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-x-8 gap-y-3">
+                  <label className="flex items-center gap-2 text-sm">
+                    <Switch checked={values.shouldAutoRenew} onCheckedChange={(c) => set("shouldAutoRenew", c)} />
+                    {t("profiles.editor.etsy.autoRenew")}
+                  </label>
+                  <label className="flex items-center gap-2 text-sm">
+                    <Switch checked={values.isTaxable} onCheckedChange={(c) => set("isTaxable", c)} />
+                    {t("profiles.editor.etsy.taxable")}
+                  </label>
+                </div>
+              </CollapsiblePanel>
+            </>,
+          )}
+
+          {panel(
+            "medya",
+            <>
+              <MockupLinksSection profileId={profile?.id ?? null} library={library} links={links} onLinks={setLinks} colors={colorValuesOf(values.form)} />
+              <MediaSection profileId={profile?.id ?? null} state={media} onChange={setMedia} driveConnected={driveConnected} />
+            </>,
+          )}
+        </div>
+      </div>
+
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6">
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" disabled={stepIndex <= 0} onClick={() => goTo(PROFILE_STEPS[stepIndex - 1])} data-testid="step-prev">
+            <ChevronLeft /> {t("profiles.editor.prev")}
+          </Button>
+          <Button type="button" variant="outline" disabled={stepIndex >= PROFILE_STEPS.length - 1} onClick={() => goTo(PROFILE_STEPS[stepIndex + 1])} data-testid="step-next">
+            {t("profiles.editor.next")} <ChevronRight />
+          </Button>
+        </div>
         {stats.limitError && (
-          <p className="mr-auto text-sm text-destructive" role="alert">
-            {stats.limitError}; kaydedilemez.
+          <p className="text-sm text-destructive" role="alert">
+            {t("profiles.editor.limitBlocked", { error: stats.limitError })}
           </p>
         )}
-        <Link href="/profiles" className={buttonVariants({ variant: "outline" })}>
-          Vazgeç
-        </Link>
-        <Button type="submit" disabled={pending || overLimit}>
-          <Save /> {pending ? "Kaydediliyor..." : "Kaydet"}
-        </Button>
+        <div className="ml-auto flex items-center gap-2">
+          <Link href="/profiles" className={buttonVariants({ variant: "outline" })}>
+            {t("profiles.editor.cancel")}
+          </Link>
+          <Button type="submit" disabled={pending || overLimit}>
+            <Save /> {pending ? t("profiles.editor.saving") : t("profiles.editor.save")}
+          </Button>
+        </div>
       </div>
 
       <PropagationDialog
@@ -974,6 +1068,21 @@ export function ProfileForm({
         onApply={() => void (dialog === "apply" ? applyDiff() : confirmSave(true))}
         onSaveOnly={() => void confirmSave(false)}
       />
+
+      {profile && (
+        <>
+          <Dialog open={linkedOpen} onOpenChange={setLinkedOpen}>
+            <DialogContent className="sm:max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>{t("profiles.editor.linkedTitle")}</DialogTitle>
+                <DialogDescription>{t("profiles.editor.linkedDescription")}</DialogDescription>
+              </DialogHeader>
+              <div className="max-h-[60vh] overflow-y-auto">{linkedListings}</div>
+            </DialogContent>
+          </Dialog>
+          <ProfileCopyDialog profileId={profile.id} profileName={profile.name} open={copyOpen} onClose={() => setCopyOpen(false)} openAfterCopy />
+        </>
+      )}
     </form>
   );
 }

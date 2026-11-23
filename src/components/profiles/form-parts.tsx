@@ -49,6 +49,7 @@ export function CollapsiblePanel({
   open,
   onToggle,
   hasError,
+  errorLabel = "hata var",
   actions,
   children,
 }: {
@@ -58,6 +59,8 @@ export function CollapsiblePanel({
   open: boolean;
   onToggle: () => void;
   hasError?: boolean;
+  /** Hata varken başlıkta gösterilen metin */
+  errorLabel?: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -74,7 +77,7 @@ export function CollapsiblePanel({
         >
           <ChevronRight className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} />
           <span className="font-medium">{title}</span>
-          {hasError && <span className="text-xs text-destructive">hata var</span>}
+          {hasError && <span className="text-xs text-destructive">{errorLabel}</span>}
           {summary && <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5 text-right text-xs text-muted-foreground tabular-nums">{summary}</span>}
         </button>
         {actions && <div className="flex shrink-0 items-center pr-2">{actions}</div>}

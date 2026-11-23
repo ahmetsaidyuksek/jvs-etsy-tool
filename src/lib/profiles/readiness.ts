@@ -59,6 +59,8 @@ export type ReadinessItem = {
   hint?: string;
   /** Zorunlu degil; yalnizca oneri (sari) */
   optional?: boolean;
+  /** Cevrilmis metin icin degiskenler (sayi, renk adi...) */
+  vars?: Record<string, string | number>;
 };
 
 export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefaults): ReadinessItem[] {
@@ -106,6 +108,7 @@ export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefau
       key: "limit",
       label: `${generic ? "Varyasyon kombinasyonları" : "Beden × renk"} ≤ ${cap} (${count} ürün)`,
       ok: count <= cap,
+      vars: { count, cap, note: generic && generic.length >= 3 && cap === MAX_PRODUCTS ? 1 : 0 },
       hint: `Etsy bu ilanda en fazla ${cap} ürüne izin verir; varyasyon değerlerini azaltın.${generic && generic.length >= 3 && cap === MAX_PRODUCTS ? " (Fiyat tüm varyasyonlara göre değişiyorsa sınır 400'dür; tek varyasyona göre değişirse 2500.)" : ""}`,
     },
     {
@@ -150,6 +153,7 @@ export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefau
     label: input.tagCount > 0 ? `${input.tagCount} varsayılan etiket` : "Varsayılan etiket (isteğe bağlı)",
     ok: input.tagCount > 0,
     optional: true,
+    vars: { count: input.tagCount },
     hint: "Etiketler sonradan yapay zekâ etiketleriyle birleştirilir; boş bırakılabilir.",
   });
 
@@ -160,6 +164,7 @@ export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefau
       key: "attributes",
       label: `Zorunlu kategori özellikleri eksik: ${input.missingRequiredAttributes.join(", ")}`,
       ok: false,
+      vars: { names: input.missingRequiredAttributes.join(", ") },
       hint: "Kategori özellikleri bölümünden seçin.",
     });
   }
@@ -180,6 +185,7 @@ function mediaReadiness(m: ReadinessMedia): ReadinessItem[] {
         key: `mockup-${c}`,
         label: `"${c}" için boş mockup yok`,
         ok: false,
+        vars: { color: c },
         hint: "Görseller bölümünden bu renge ait boş bir mockup yükleyin.",
       });
     }
@@ -189,12 +195,14 @@ function mediaReadiness(m: ReadinessMedia): ReadinessItem[] {
     key: "print-areas",
     label: m.mockups.length === 0 ? "Boş mockup'larda baskı kutusu var" : noBoxes === 0 ? "Boş mockup'larda baskı kutusu var" : `${noBoxes} boş mockup'ta baskı kutusu yok`,
     ok: m.mockups.length > 0 && noBoxes === 0,
+    vars: { count: noBoxes, empty: m.mockups.length === 0 ? 1 : 0 },
     hint: m.mockups.length === 0 ? "Mockup yükleyip baskı alanı kutularını çizin." : "Mockup'a tıklayıp baskı alanı kutusu çizin.",
   });
   items.push({
     key: "image-total",
     label: `Görsel toplamı ≤ ${MAX_LISTING_IMAGES} (${m.photoCount} sabit fotoğraf + en az 1 mockup)`,
     ok: m.photoCount + 1 <= MAX_LISTING_IMAGES && m.mockups.length >= 1,
+    vars: { photos: m.photoCount, max: MAX_LISTING_IMAGES, empty: m.mockups.length === 0 ? 1 : 0 },
     hint:
       m.mockups.length === 0
         ? "En az 1 boş mockup yükleyin."
