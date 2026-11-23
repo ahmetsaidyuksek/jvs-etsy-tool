@@ -3,11 +3,12 @@
 
 import { buildWizardHref } from "@/lib/wizard/state";
 
-export const INBOX_CATEGORIES = ["orders", "listings", "mockups", "connections", "health"] as const;
+export const INBOX_CATEGORIES = ["orders", "stock", "listings", "mockups", "connections", "health"] as const;
 export type InboxCategoryId = (typeof INBOX_CATEGORIES)[number];
 
 export type InboxTaskKey =
   | "ordersUnprinted"
+  | "stockLow"
   | "listingsReadiness"
   | "listingsNeverSent"
   | "listingsDirty"
@@ -39,6 +40,8 @@ export type InboxCategory = { id: InboxCategoryId; tasks: InboxTask[]; total: nu
 
 export type InboxData = {
   orders: { unprintedItems: number; unprintedOrders: number };
+  /** Dusuk stoktaki (miktar <= esik) bos urun satirlari */
+  stock: { lowItems: number };
   listings: { readinessErrors: number; neverSent: number; dirty: number; pushErrors: number };
   mockups: {
     /** Tasarimi olan (hazir) ama hic ilani olmayan SKU'lar */
@@ -82,6 +85,9 @@ export function buildInbox(d: InboxData): InboxCategory[] {
   if (d.orders.unprintedItems > 0) {
     add("orders", "ordersUnprinted", d.orders.unprintedItems, "/satislar?view=siparis&print=unprinted", { orders: d.orders.unprintedOrders });
   }
+
+  // Stok
+  if (d.stock.lowItems > 0) add("stock", "stockLow", d.stock.lowItems, "/satislar/stok");
 
   // Ilanlar (yalnizca uygulama ilanlari)
   if (d.listings.pushErrors > 0) add("listings", "listingsError", d.listings.pushErrors, "/listings?origin=app&sync=error");

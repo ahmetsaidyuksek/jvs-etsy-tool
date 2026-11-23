@@ -1,5 +1,6 @@
 import type { Dictionary } from "../types";
 import { wizardPartsDe } from "./wizard-parts/de";
+import { printPartsDe } from "./print-parts/de";
 
 export const de: Dictionary = {
   app: {
@@ -23,6 +24,8 @@ export const de: Dictionary = {
       blankMockups: "Leere Mockups",
       mockup: "Mockups erstellen",
       sales: "Verkäufe",
+      printCenter: "Druckzentrale",
+      stock: "Rohlingsbestand",
       health: "Status & Sync",
       trash: "Papierkorb",
       log: "Protokoll",
@@ -93,6 +96,7 @@ export const de: Dictionary = {
     },
     categories: {
       orders: "Bestellungen",
+      stock: "Bestand",
       listings: "Inserate",
       mockups: "Mockups",
       connections: "Verbindungen",
@@ -100,6 +104,7 @@ export const de: Dictionary = {
     },
     tasks: {
       ordersUnprinted: { title: "{count} Artikel warten auf den Druck ({orders} Bestellungen)", action: "Bestellungen öffnen" },
+      stockLow: { title: "{count} Rohlingsbestände sind niedrig oder negativ", action: "Bestand öffnen" },
       listingsError: { title: "Bei {count} Inseraten ist das Senden an Etsy fehlgeschlagen", action: "Fehlerhafte ansehen" },
       listingsReadiness: { title: "{count} Inserate haben Probleme, die das Veröffentlichen blockieren", action: "Inserate korrigieren" },
       listingsNeverSent: { title: "{count} Inserate wurden noch nicht an Etsy gesendet", action: "Ungesendete ansehen" },
@@ -796,4 +801,5 @@ export const de: Dictionary = {
     wrongPassword: "Falsches Passwort.",
   },
   ...wizardPartsDe,
+  ...printPartsDe,
 };

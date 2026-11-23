@@ -1,5 +1,6 @@
 import type { Dictionary } from "../types";
 import { wizardPartsEn } from "./wizard-parts/en";
+import { printPartsEn } from "./print-parts/en";
 
 export const en: Dictionary = {
   app: {
@@ -23,6 +24,8 @@ export const en: Dictionary = {
       blankMockups: "Blank mockups",
       mockup: "Generate mockups",
       sales: "Sales",
+      printCenter: "Print center",
+      stock: "Blank stock",
       health: "Health & sync",
       trash: "Trash",
       log: "Activity log",
@@ -93,6 +96,7 @@ export const en: Dictionary = {
     },
     categories: {
       orders: "Orders",
+      stock: "Stock",
       listings: "Listings",
       mockups: "Mockups",
       connections: "Connections",
@@ -100,6 +104,7 @@ export const en: Dictionary = {
     },
     tasks: {
       ordersUnprinted: { title: "{count} items are waiting to be printed ({orders} orders)", action: "Open orders" },
+      stockLow: { title: "{count} blank stock rows are low or negative", action: "Open stock" },
       listingsError: { title: "{count} listings failed to send to Etsy", action: "View failed" },
       listingsReadiness: { title: "{count} listings have problems that block publishing", action: "Fix listings" },
       listingsNeverSent: { title: "{count} listings have not been sent to Etsy yet", action: "View unsent" },
@@ -796,4 +801,5 @@ export const en: Dictionary = {
     wrongPassword: "Incorrect password.",
   },
   ...wizardPartsEn,
+  ...printPartsEn,
 };

@@ -1,5 +1,6 @@
 // Kaynak sozluk (Turkce). Yeni metin once buraya eklenir; en.ts ve de.ts ayni sekle uymak zorundadir.
 import { wizardPartsTr } from "./wizard-parts/tr";
+import { printPartsTr } from "./print-parts/tr";
 
 export const tr = {
   app: {
@@ -23,6 +24,8 @@ export const tr = {
       blankMockups: "Boş mockuplar",
       mockup: "Mockup üret",
       sales: "Satışlar",
+      printCenter: "Baskı merkezi",
+      stock: "Stok",
       health: "Sağlık ve senkron",
       trash: "Silinenler",
       log: "Günlük",
@@ -93,6 +96,7 @@ export const tr = {
     },
     categories: {
       orders: "Siparişler",
+      stock: "Stok",
       listings: "İlanlar",
       mockups: "Mockup",
       connections: "Bağlantılar",
@@ -100,6 +104,7 @@ export const tr = {
     },
     tasks: {
       ordersUnprinted: { title: "{count} ürün basılmayı bekliyor ({orders} sipariş)", action: "Siparişleri aç" },
+      stockLow: { title: "{count} boş ürün stoğu düşük ya da eksiye indi", action: "Stoğa bak" },
       listingsError: { title: "{count} ilan Etsy'ye gönderilirken hata aldı", action: "Hatalıları gör" },
       listingsReadiness: { title: "{count} ilanda yayına engel sorun var", action: "İlanları düzelt" },
       listingsNeverSent: { title: "{count} ilan henüz Etsy'ye gönderilmedi", action: "Gönderilmemişleri gör" },
@@ -796,4 +801,5 @@ export const tr = {
     wrongPassword: "Şifre hatalı.",
   },
   ...wizardPartsTr,
+  ...printPartsTr,
 } as const;

@@ -6,6 +6,7 @@ import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { EtsyApiError, EtsyNotConnectedError } from "@/lib/etsy";
 import { syncSales } from "@/lib/sales/sync";
+import { applyPrintedStock } from "@/lib/stock/service";
 
 export type SalesActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -26,8 +27,11 @@ export async function syncSalesAction(): Promise<SalesActionResult<{ receipts: n
 
 const printedSchema = z.object({ ids: z.array(z.string().min(1).max(40)).min(1).max(500), printed: z.boolean() });
 
-/** Yerel "Basıldı" işareti. Etsy'ye hiçbir şey gönderilmez. */
-export async function setPrintedAction(input: z.input<typeof printedSchema>): Promise<SalesActionResult> {
+/**
+ * Yerel "Basıldı" işareti. Etsy'ye hiçbir şey gönderilmez.
+ * İşaretleme eşleşen bos ürün stoğundan adet düşer; kaldırma geri ekler (idempotent). `unmatched`: stoğa eşlenemeyen kalem sayısı.
+ */
+export async function setPrintedAction(input: z.input<typeof printedSchema>): Promise<SalesActionResult<{ unmatched: number }>> {
   await requireSession();
   const parsed = printedSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
@@ -35,6 +39,13 @@ export async function setPrintedAction(input: z.input<typeof printedSchema>): Pr
     where: { transactionId: { in: parsed.data.ids } },
     data: { printed: parsed.data.printed, printedAt: parsed.data.printed ? new Date() : null },
   });
-  revalidatePath("/satislar");
-  return { ok: true, data: undefined };
+  let unmatched = 0;
+  try {
+    unmatched = (await applyPrintedStock(parsed.data.ids, parsed.data.printed)).unmatched;
+  } catch {
+    return { ok: false, error: "Basıldı işareti kaydedildi ama stok güncellenemedi." };
+  }
+  revalidatePath("/satislar", "layout");
+  revalidatePath("/");
+  return { ok: true, data: { unmatched } };
 }

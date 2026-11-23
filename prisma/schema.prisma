@@ -249,6 +249,7 @@ model ListingProfile {
   media                ProfileMedia[]
   blankMockups         BlankMockup[]
   mockupLinks          ProfileMockupLink[]
+  stockRules           ProfileStockRule[]
   generatedMockups     GeneratedMockup[]
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
@@ -614,4 +615,65 @@ model SyncRun {
 
   @@index([kind, startedAt])
   @@index([startedAt])
+}
+
+/// Bos urun (tedarikci urunu): ornegin "Comfort Colors 1717 Short Sleeve". garmentType serbest metin (mockup kutuphanesindeki tur adlariyla uyumlu).
+model BlankProduct {
+  id           String             @id @default(cuid())
+  name         String             @unique
+  garmentType  String?
+  supplierCode String?
+  note         String             @default("")
+  stocks       BlankStock[]
+  rules        ProfileStockRule[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+/// Bos urun stogu: urun x renk x beden. quantity negatif olabilir; threshold: quantity <= threshold ise dusuk stok uyarisi.
+model BlankStock {
+  id        String          @id @default(cuid())
+  productId String
+  product   BlankProduct    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  color     String
+  size      String
+  quantity  Int             @default(0)
+  threshold Int             @default(0)
+  movements StockMovement[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([productId, color, size])
+}
+
+/// Stok hareketi (yalnizca ekleme). reason: print | manual | purchase | correction.
+/// print hareketlerinde transactionId = EtsyTransaction.transactionId (FK degil; siparis silinse de kayit kalir).
+model StockMovement {
+  id            String     @id @default(cuid())
+  stockId       String
+  stock         BlankStock @relation(fields: [stockId], references: [id], onDelete: Cascade)
+  delta         Int
+  reason        String
+  transactionId String?
+  note          String     @default("")
+  createdAt     DateTime   @default(now())
+
+  @@index([stockId, createdAt])
+  @@index([transactionId])
+}
+
+/// Profil varyasyonu -> bos urun eslesmesi. sizePrefix: beden degerinin on eki ("Long Sleeve" <- "Long Sleeve / M"); bos = her beden.
+/// Stok bedeni = on ek ve ayirici ("/", "-", ":" , bosluk) atilmis kalan ("M"); on ek bossa beden degeri aynen. Renk = profilin renk varyasyonu degeri.
+/// Ayni profilde en uzun on ek once denenir; bos on ek son caredir.
+model ProfileStockRule {
+  id         String         @id @default(cuid())
+  profileId  String
+  profile    ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  sizePrefix String         @default("")
+  productId  String
+  product    BlankProduct   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime       @default(now())
+
+  @@unique([profileId, sizePrefix])
+  @@index([productId])
 }

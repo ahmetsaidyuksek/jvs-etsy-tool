@@ -1,4 +1,4 @@
-import { Activity, FolderTree, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Shirt, Trash2, Wand2, type LucideIcon } from "lucide-react";
+import { Activity, Boxes, FolderTree, Printer, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Shirt, Trash2, Wand2, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -42,7 +42,11 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "sales",
     titleKey: "nav.groups.sales",
-    items: [{ label: "Satışlar", labelKey: "nav.items.sales", href: "/satislar", icon: TrendingUp }],
+    items: [
+      { label: "Satışlar", labelKey: "nav.items.sales", href: "/satislar", icon: TrendingUp },
+      { label: "Baskı merkezi", labelKey: "nav.items.printCenter", href: "/satislar/baski", icon: Printer },
+      { label: "Stok", labelKey: "nav.items.stock", href: "/satislar/stok", icon: Boxes },
+    ],
   },
   {
     id: "system",
@@ -60,6 +64,10 @@ export const NAV_GROUPS: NavGroup[] = [
 /** Tum ogeler duz liste (komut paleti vb.). */
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
+const matches = (pathname: string, href: string): boolean => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+
+/** En belirgin (en uzun) eslesen oge aktiftir: /satislar/baski acikken ust ogesi "Satislar" vurgulanmaz. */
 export function isNavActive(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  if (!matches(pathname, href)) return false;
+  return !NAV_ITEMS.some((i) => i.href.length > href.length && matches(pathname, i.href));
 }

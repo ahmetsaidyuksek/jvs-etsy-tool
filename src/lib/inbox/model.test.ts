@@ -5,6 +5,7 @@ import { ageInDays, buildInbox, inboxTaskTotal, mockupLinkForSkus, type InboxDat
 
 const clean = (): InboxData => ({
   orders: { unprintedItems: 0, unprintedOrders: 0 },
+  stock: { lowItems: 0 },
   listings: { readinessErrors: 0, neverSent: 0, dirty: 0, pushErrors: 0 },
   mockups: { skusWithoutListings: [], skusWithoutMockups: 0, profilesMissingColors: [] },
   connections: { etsyConnected: true, etsyTokenAgeDays: 1, driveConnected: true, driveRootFolder: true, cronSecretOk: true },
@@ -98,5 +99,15 @@ describe("ageInDays", () => {
     assert.equal(ageInDays(new Date("2026-11-20T12:00:00Z"), now), 3);
     assert.equal(ageInDays(null, now), null);
     assert.equal(ageInDays(new Date("2026-11-24T12:00:00Z"), now), 0);
+  });
+
+  test("dusuk stok Stok kategorisinde ve stok sayfasina baglanir", () => {
+    const d = clean();
+    d.stock.lowItems = 4;
+    const cats = buildInbox(d);
+    assert.deepEqual(cats.map((c) => c.id), ["stock"]);
+    assert.equal(cats[0].tasks[0].taskKey, "stockLow");
+    assert.equal(cats[0].tasks[0].href, "/satislar/stok");
+    assert.equal(cats[0].tasks[0].count, 4);
   });
 });
