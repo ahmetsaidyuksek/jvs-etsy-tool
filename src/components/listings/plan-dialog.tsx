@@ -6,16 +6,19 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { previewPushPlanAction } from "@/app/(dashboard)/listings/actions";
 import type { PlanRequest, PushPlan } from "@/lib/sync/push";
+import { useT } from "@/lib/i18n/client";
+import type { TFunction } from "@/lib/i18n/translate";
 
 export type PlanTarget = { id: string; label: string };
 type Entry = { state: "loading" } | { state: "error"; error: string } | { state: "done"; plan: PushPlan };
 
-function sizeText(n: number | null): string {
-  if (n == null) return "boyut bilinmiyor";
+function sizeText(n: number | null, t: TFunction): string {
+  if (n == null) return t("planDlg.sizeUnknown");
   return n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 }
 
 function RequestView({ r }: { r: PlanRequest }) {
+  const t = useT();
   const fields = r.body.kind === "form" || r.body.kind === "multipart" ? Object.entries(r.body.fields) : [];
   return (
     <div className="rounded-md border bg-muted/30 p-2 text-xs">
@@ -23,14 +26,14 @@ function RequestView({ r }: { r: PlanRequest }) {
         <span className="mr-2 rounded bg-primary/10 px-1.5 py-0.5 font-semibold">{r.method}</span>
         {r.path}
         {r.query && Object.keys(r.query).length > 0 ? `?${new URLSearchParams(r.query).toString()}` : ""}
-        {r.read && <span className="ml-2 text-muted-foreground">(okuma)</span>}
+        {r.read && <span className="ml-2 text-muted-foreground">{t("planDlg.read")}</span>}
       </p>
       {r.note && <p className="mt-1 text-muted-foreground">{r.note}</p>}
-      {r.body.kind === "form" && <p className="mt-1 text-muted-foreground">Gövde: form (application/x-www-form-urlencoded)</p>}
-      {r.body.kind === "json" && <p className="mt-1 text-muted-foreground">Gövde: JSON</p>}
+      {r.body.kind === "form" && <p className="mt-1 text-muted-foreground">{t("planDlg.bodyForm")}</p>}
+      {r.body.kind === "json" && <p className="mt-1 text-muted-foreground">{t("planDlg.bodyJson")}</p>}
       {r.body.kind === "multipart" && (
         <p className="mt-1">
-          Dosya: <strong>{r.body.file.filename}</strong> · {r.body.file.contentType} · {sizeText(r.body.file.size)}
+          {t("planDlg.file")} <strong>{r.body.file.filename}</strong> · {r.body.file.contentType} · {sizeText(r.body.file.size, t)}
         </p>
       )}
       {fields.length > 0 && (
@@ -51,11 +54,12 @@ function RequestView({ r }: { r: PlanRequest }) {
 }
 
 function PlanView({ plan }: { plan: PushPlan }) {
+  const t = useT();
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        <strong>{plan.title}</strong> — {plan.isNew ? "Etsy'de YENİ taslak oluşturulacak" : `Etsy #${plan.etsyListingId} güncellenecek`} · kişiselleştirme:{" "}
-        {plan.personalization.mode === "none" ? "yok" : "çoklu soru denenir (reddedilirse tek metin sorusu)"}
+        <strong>{plan.title}</strong> — {plan.isNew ? t("planDlg.newDraft") : t("planDlg.updateListing", { id: plan.etsyListingId ?? "" })} · {t("planDlg.personalization")}{" "}
+        {plan.personalization.mode === "none" ? t("planDlg.persNone") : t("planDlg.persMulti")}
       </p>
       {plan.errors.length > 0 && (
         <ul className="space-y-1 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
@@ -91,7 +95,7 @@ function PlanView({ plan }: { plan: PushPlan }) {
           ))}
           {s.alternatives.length > 0 && (
             <div className="space-y-1.5 border-l-2 pl-2">
-              <p className="text-xs font-medium">Yedek (reddedilirse otomatik denenir)</p>
+              <p className="text-xs font-medium">{t("planDlg.fallback")}</p>
               {s.alternatives.map((r, k) => (
                 <RequestView key={k} r={r} />
               ))}
@@ -100,7 +104,7 @@ function PlanView({ plan }: { plan: PushPlan }) {
         </div>
       ))}
       <details className="text-xs">
-        <summary className="cursor-pointer text-muted-foreground">Ham JSON</summary>
+        <summary className="cursor-pointer text-muted-foreground">{t("planDlg.rawJson")}</summary>
         <pre className="mt-1 max-h-72 overflow-auto rounded bg-muted p-2">{JSON.stringify(plan, null, 2)}</pre>
       </details>
     </div>
@@ -116,6 +120,7 @@ export function PlanDialog({
   onOpenChange: (open: boolean) => void;
   targets: PlanTarget[];
 }) {
+  const t = useT();
   const [entries, setEntries] = useState<Record<string, Entry>>({});
 
   useEffect(() => {
@@ -124,17 +129,17 @@ export function PlanDialog({
     void (async () => {
       setEntries({});
       // Eszamanlilik 1: istekler sirayla (Etsy hiz siniri)
-      for (const t of targets) {
+      for (const target of targets) {
         if (cancelled) return;
         let entry: Entry;
         try {
-          const res = await previewPushPlanAction(t.id);
+          const res = await previewPushPlanAction(target.id);
           entry = res.ok ? { state: "done", plan: res.plan } : { state: "error", error: res.error };
         } catch {
-          entry = { state: "error", error: "İstek başarısız oldu (ağ hatası)." };
+          entry = { state: "error", error: t("planDlg.networkError") };
         }
         if (cancelled) return;
-        setEntries((prev) => ({ ...prev, [t.id]: entry }));
+        setEntries((prev) => ({ ...prev, [target.id]: entry }));
       }
     })();
     return () => {
@@ -147,17 +152,16 @@ export function PlanDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Deneme: Etsy&apos;ye ne gidecek?</DialogTitle>
+          <DialogTitle>{t("planDlg.title")}</DialogTitle>
           <DialogDescription>
-            Hiçbir şey gönderilmez. Aşağıda, gönderim yapılsaydı Etsy&apos;ye sırayla gidecek istekler ve doğrulama sonuçları
-            görünür. İlanlar Etsy&apos;de her zaman taslak olarak oluşur.
+            {t("planDlg.description")}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-6">
-          {targets.map((t) => {
-            const e = entries[t.id];
+          {targets.map((target) => {
+            const e = entries[target.id];
             return (
-              <section key={t.id} className="space-y-2 rounded-lg border p-3">
+              <section key={target.id} className="space-y-2 rounded-lg border p-3">
                 <h3 className="flex items-center gap-2 text-sm font-semibold">
                   {!e || e.state === "loading" ? (
                     <Loader2 className="size-4 animate-spin" />
@@ -166,7 +170,7 @@ export function PlanDialog({
                   ) : (
                     <CheckCircle2 className="size-4 text-emerald-600" />
                   )}
-                  {t.label}
+                  {target.label}
                 </h3>
                 {e?.state === "error" && <p className="text-sm text-destructive">{e.error}</p>}
                 {e?.state === "done" && <PlanView plan={e.plan} />}
@@ -175,7 +179,7 @@ export function PlanDialog({
           })}
         </div>
         <DialogFooter>
-          <Button onClick={() => onOpenChange(false)}>Kapat</Button>
+          <Button onClick={() => onOpenChange(false)}>{t("planDlg.close")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

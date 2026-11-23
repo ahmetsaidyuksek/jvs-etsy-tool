@@ -6,7 +6,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
 import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { Label } from "@/components/ui/label";
+import type { TFunction } from "@/lib/i18n/translate";
 import { PRICE_MAX_USD, PRICE_MIN_USD } from "@/lib/etsy/limits";
 import type { EtsyFeeConfig } from "@/lib/profiles/fees";
 import { cellProfit } from "@/lib/profiles/matrix";
@@ -58,32 +60,33 @@ export type VariationPricingProps = {
   listing?: boolean;
 };
 
-function modeHelp(form: VarForm): string {
+function modeHelp(form: VarForm, t: TFunction): string {
   const k = priceModeIndex(form.mode);
   switch (form.mode) {
     case "none":
-      return "Tüm kombinasyonlar aynı fiyat ve maliyeti kullanır.";
+      return t("ppr.modeNone");
     case "all":
-      return "Her kombinasyon kendi fiyatını alır. Satır, sütun ve sekme başlıkları kapsamındaki tüm kombinasyonlara toplu fiyat yazar.";
+      return t("ppr.modeAll");
     default:
-      return `Fiyat yalnızca "${form.vars[k ?? 0]?.name.trim() || "seçili"}" varyasyonunun değerine göre değişir; diğer varyasyonlar fiyatı etkilemez.`;
+      return t("ppr.modeOne", { name: form.vars[k ?? 0]?.name.trim() || t("ppr.selectedFallback") });
   }
 }
 
-function etsyNote(form: VarForm): string {
-  const names = form.vars.map((v, i) => v.name.trim() || `Varyasyon ${i + 1}`);
+function etsyNote(form: VarForm, t: TFunction): string {
+  const names = form.vars.map((v, i) => v.name.trim() || t("ppr.variationN", { n: i + 1 }));
   const k = priceModeIndex(form.mode);
   switch (form.mode) {
     case "none":
-      return "Etsy'de: fiyat varyasyona göre değişmez (tek fiyat).";
+      return t("ppr.etsyNone");
     case "all":
-      return `Etsy'de: ${names.map((n) => `"Prices vary for each ${n}"`).join(" ve ")} seçilir (her kombinasyon ayrı fiyat).${form.vars.length >= 3 ? " Bu durumda ürün sınırı 400'dür." : ""}`;
+      return `${t("ppr.etsyAll", { list: names.map((n) => `"Prices vary for each ${n}"`).join(t("ppr.joinAnd")) })}${form.vars.length >= 3 ? t("ppr.cap400") : ""}`;
     default:
-      return `Etsy'de: "Prices vary for each ${names[k ?? 0]}" seçilir.${form.vars.length >= 3 ? " Ürün sınırı 2500." : ""}`;
+      return `${t("ppr.etsyOne", { name: names[k ?? 0] })}${form.vars.length >= 3 ? t("ppr.cap2500") : ""}`;
   }
 }
 
 export function VariationPricing(props: VariationPricingProps) {
+  const t = useT();
   const { form, onForm, basePrice, baseCost, buyerShipping, feeConfig, errors = {}, listing = false } = props;
   const hidden = hiddenOverrideCount(form);
   const none = form.mode === "none";
@@ -95,42 +98,46 @@ export function VariationPricing(props: VariationPricingProps) {
   return (
     <div className="space-y-5">
       <div className="space-y-1.5 md:max-w-md">
-        <Label htmlFor="priceVaryOn">Fiyat neye göre değişsin</Label>
+        <Label htmlFor="priceVaryOn">{t("ppr.varyOn")}</Label>
         <SimpleSelect
           id="priceVaryOn"
           value={form.mode}
           onChange={(m) => onForm((f) => ({ ...f, mode: m as VarForm["mode"] }))}
-          items={modeItems(form.vars)}
+          items={modeItems(form.vars, t)}
         />
-        <p className="text-xs text-muted-foreground">{modeHelp(form)}</p>
+        <p className="text-xs text-muted-foreground">{modeHelp(form, t)}</p>
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" />
-          <span>{etsyNote(form)}{listing ? "" : " Maliyet de aynı kipi izler."}</span>
+          <span>{etsyNote(form, t)}{listing ? "" : t("ppr.costFollows")}</span>
         </p>
       </div>
 
       <div className={cn("grid gap-4", !listing && "md:grid-cols-3")}>
         <div className="space-y-1.5">
           <Label htmlFor="pvPrice">
-            {listing ? "İlan fiyatı" : none ? "Fiyat" : "Baz fiyat"} (USD, {PRICE_MIN_USD.toFixed(2)} – {PRICE_MAX_USD.toLocaleString("en-US")})
+            {t("ppr.priceRange", {
+              label: listing ? t("ppr.listingPrice") : none ? t("ppr.price") : t("ppr.basePrice"),
+              min: PRICE_MIN_USD.toFixed(2),
+              max: PRICE_MAX_USD.toLocaleString("en-US"),
+            })}
           </Label>
           <MoneyInput id="pvPrice" value={basePrice} onChange={props.onBasePrice} invalid={Boolean(errors.price)} />
-          {!none && <p className="text-xs text-muted-foreground">Fiyatı boş olan değer/kombinasyon için.</p>}
+          {!none && <p className="text-xs text-muted-foreground">{t("ppr.emptyPriceHint")}</p>}
           <FieldError message={errors.price} />
         </div>
         {!listing && (
         <div className="space-y-1.5">
-          <Label htmlFor="baseCost">{none ? "Maliyet" : "Baz üretim maliyeti"} ($)</Label>
+          <Label htmlFor="baseCost">{t("ppr.costUsd", { label: none ? t("ppr.cost") : t("ppr.baseCost") })}</Label>
           <MoneyInput id="baseCost" value={baseCost} onChange={props.onBaseCost} invalid={Boolean(errors.baseCost)} />
-          {!none && <p className="text-xs text-muted-foreground">Kendi maliyeti olmayanlar için.</p>}
+          {!none && <p className="text-xs text-muted-foreground">{t("ppr.emptyCostHint")}</p>}
           <FieldError message={errors.baseCost} />
         </div>
         )}
         {!listing && (
         <div className="space-y-1.5">
-          <Label htmlFor="buyerShipping">Alıcının ödediği kargo ($)</Label>
+          <Label htmlFor="buyerShipping">{t("ppr.shipping")}</Label>
           <MoneyInput id="buyerShipping" value={buyerShipping} onChange={props.onBuyerShipping} invalid={Boolean(errors.buyerShipping)} />
-          <p className="text-xs text-muted-foreground">Yalnızca ücret/kâr hesabında kullanılır.</p>
+          <p className="text-xs text-muted-foreground">{t("ppr.shippingHint")}</p>
           <FieldError message={errors.buyerShipping} />
         </div>
         )}
@@ -138,14 +145,14 @@ export function VariationPricing(props: VariationPricingProps) {
 
       {!listing && (none || !hasVars) && (
         <div className="flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Net kâr (Etsy ücretleri düşülmüş):</span>
+          <span className="text-muted-foreground">{t("ppr.netProfit")}</span>
           <ProfitBadge priceCents={base.priceCents} costCents={base.costCents} shippingCents={ship} feeConfig={feeConfig} />
         </div>
       )}
 
       {k !== null && form.vars[k] && (
         <div className="space-y-2" data-testid="variation-price-table">
-          <p className="text-sm font-medium">&quot;{form.vars[k].name.trim() || "Varyasyon"}&quot; fiyat tablosu</p>
+          <p className="text-sm font-medium">{t("ppr.valueTable", { name: form.vars[k].name.trim() || t("ppr.variationFallback") })}</p>
           <VariationValuePriceTable
             variation={form.vars[k]}
             base={base}
@@ -159,11 +166,10 @@ export function VariationPricing(props: VariationPricingProps) {
 
       {hasVars && (
         <div className="space-y-2">
-          <p className="text-sm font-medium">{form.mode === "all" ? "Kombinasyon fiyat tablosu" : "Kombinasyonlar (aç / kapat)"}</p>
+          <p className="text-sm font-medium">{form.mode === "all" ? t("ppr.comboTableAll") : t("ppr.comboToggle")}</p>
           {form.mode !== "all" && (
             <p className="text-xs text-muted-foreground">
-              Kapattığınız kombinasyon Etsy&apos;de sunulmaz. Fiyat bu kipte kombinasyona özel girilmez (küçük yazı kombinasyonun
-              etkin fiyatıdır).
+              {t("ppr.comboOffHint")}
             </p>
           )}
           <ComboTable form={form} onForm={onForm} base={base} ship={ship} feeConfig={feeConfig} priceEditable={form.mode === "all"} hideCost={listing} />
@@ -172,7 +178,7 @@ export function VariationPricing(props: VariationPricingProps) {
 
       {hidden > 0 && (
         <p className="text-xs text-muted-foreground" role="note" data-testid="hidden-overrides-note">
-          Bu kipte kullanılmayan {hidden} fiyat ayarı saklanıyor (kipi değiştirince geri gelir, silinmez).
+          {t("ppr.hidden", { count: hidden })}
         </p>
       )}
     </div>
@@ -196,8 +202,9 @@ function VariationValuePriceTable({
   hideCost?: boolean;
   onVariation: (fn: (v: VState) => VState) => void;
 }) {
+  const t = useT();
   const rows = named(variation);
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">Fiyat tablosu için bu varyasyona en az bir değer ekleyin.</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">{t("ppr.valueTableEmpty")}</p>;
   const fieldCell = (value: string, ph: string, field: Field, label: string, onCommit: (v: string) => void) => (
     <PriceField field={field} label={label} value={value} placeholder={ph} onCommit={onCommit} className="w-24" />
   );
@@ -206,10 +213,10 @@ function VariationValuePriceTable({
       <table className="w-max min-w-full border-separate border-spacing-0 text-xs">
         <thead className="sticky top-0 z-10 bg-background">
           <tr>
-            <th className="border-b border-r p-1.5 text-left font-medium">{variation.name.trim() || "Değer"}</th>
-            <th className="border-b border-r p-1.5 text-right font-medium">Fiyat ($)</th>
-            {!hideCost && <th className="border-b border-r p-1.5 text-right font-medium">Maliyet ($)</th>}
-            {!hideCost && <th className="border-b p-1.5 text-left font-medium">Net kâr</th>}
+            <th className="border-b border-r p-1.5 text-left font-medium">{variation.name.trim() || t("ppr.valueFallback")}</th>
+            <th className="border-b border-r p-1.5 text-right font-medium">{t("ppr.colPrice")}</th>
+            {!hideCost && <th className="border-b border-r p-1.5 text-right font-medium">{t("ppr.colCost")}</th>}
+            {!hideCost && <th className="border-b p-1.5 text-left font-medium">{t("ppr.colProfit")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -221,11 +228,11 @@ function VariationValuePriceTable({
                   {r.value.trim()}
                 </th>
                 <td className="border-b border-r p-0.5">
-                  {fieldCell(r.price, e.pricePh, "price", `${r.value.trim()} fiyat`, (v) => onVariation((x) => setRowField(x, r.key, "price", v)))}
+                  {fieldCell(r.price, e.pricePh, "price", t("ppr.priceAria", { value: r.value.trim() }), (v) => onVariation((x) => setRowField(x, r.key, "price", v)))}
                 </td>
                 {!hideCost && (
                   <td className="border-b border-r p-0.5">
-                    {fieldCell(r.cost, e.costPh, "cost", `${r.value.trim()} maliyet`, (v) => onVariation((x) => setRowField(x, r.key, "cost", v)))}
+                    {fieldCell(r.cost, e.costPh, "cost", t("ppr.costAria", { value: r.value.trim() }), (v) => onVariation((x) => setRowField(x, r.key, "cost", v)))}
                   </td>
                 )}
                 {!hideCost && (
@@ -263,6 +270,7 @@ type CellProps = {
 };
 
 const ComboCell = memo(function ComboCell(p: CellProps) {
+  const t = useT();
   const { rowKey, colKey, field, onEdit, onToggle, tri } = p;
   const commit = useCallback((v: string) => onEdit(rowKey, colKey, field, v), [onEdit, rowKey, colKey, field]);
   const toggleKey = useCallback(() => onToggle({ kind: "cell", a: rowKey, b: colKey }, tri), [onToggle, rowKey, colKey, tri]);
@@ -270,10 +278,10 @@ const ComboCell = memo(function ComboCell(p: CellProps) {
   return (
     <td className={cn("border-b border-r p-0.5", off && "bg-muted/60")}>
       <div className={cn("flex w-24 items-center gap-1", off && "opacity-55")} title={p.title || undefined}>
-        <ToggleBox kind="cell" a={rowKey} b={colKey} state={tri} label={`${p.label} kombinasyonu`} onToggle={onToggle} />
+        <ToggleBox kind="cell" a={rowKey} b={colKey} state={tri} label={t("ppr.comboAria", { label: p.label })} onToggle={onToggle} />
         {p.priceEditable ? (
           <PriceField
-            label={`${p.label} ${field === "price" ? "fiyat" : "maliyet"}`}
+            label={`${p.label} ${field === "price" ? t("ppr.fieldPrice") : t("ppr.fieldCost")}`}
             value={p.value}
             placeholder={p.placeholder}
             field={field}
@@ -323,6 +331,7 @@ function ComboTable({
   priceEditable: boolean;
   hideCost?: boolean;
 }) {
+  const tx = useT();
   const vars = form.vars;
   const v0 = named(vars[0]);
   const v1 = vars[1] ? named(vars[1]) : null;
@@ -333,7 +342,7 @@ function ComboTable({
   const tabSel: string | null = v2 && tab !== ALL_TAB ? tab : null;
   const field: Field = priceEditable && !hideCost ? view : "price";
 
-  const columns = v1 ? v1.map((c) => ({ key: c.key, label: c.value.trim() })) : [{ key: SINGLE, label: vars[0].name.trim() || "Değer" }];
+  const columns = v1 ? v1.map((c) => ({ key: c.key, label: c.value.trim() })) : [{ key: SINGLE, label: vars[0].name.trim() || tx("ppr.valueFallback") }];
 
   // Kararlı geri çağrılar: hücreler memolanır
   const latest = useRef({ form, onForm, tabSel });
@@ -373,10 +382,10 @@ function ComboTable({
   const overall = { total: everyId.length, enabled: everyId.filter((id) => form.combos[id]?.off !== true).length };
 
   if (v0.length === 0 || (v1 && v1.length === 0) || (v2 && v2.length === 0)) {
-    return <p className="text-sm text-muted-foreground">Kombinasyon tablosu için her varyasyona en az bir değer ekleyin.</p>;
+    return <p className="text-sm text-muted-foreground">{tx("ppr.comboTableEmpty")}</p>;
   }
 
-  const label = field === "price" ? "fiyat" : "maliyet";
+  const label = field === "price" ? tx("ppr.fieldPrice") : tx("ppr.fieldCost");
   const header = (t: ToggleTarget, tag: string) => {
     if (!priceEditable) return null;
     const cf = commonField(form.combos, comboIds(vars, selOf(t, tabSel)), field);
@@ -386,7 +395,7 @@ function ComboTable({
         label={tag}
         className="h-6 w-[4.5rem] shrink-0"
         value={cf.value}
-        placeholder={cf.mixed ? "karışık" : ""}
+        placeholder={cf.mixed ? tx("ppr.mixed") : ""}
         onCommit={(val) => onHeaderEdit(t, field, val)}
       />
     );
@@ -404,11 +413,11 @@ function ComboTable({
     const keys = [r.value.trim(), ...(col ? [col.value.trim()] : []), ...(v2 ? [(t2 ?? v2[0]).value.trim()] : [])];
     const d = def(keys);
     const e = eff(keys);
-    const ph = cf.mixed ? "karışık" : field === "price" ? dollars(d.priceCents) : dollars(d.costCents);
+    const ph = cf.mixed ? tx("ppr.mixed") : field === "price" ? dollars(d.priceCents) : dollars(d.costCents);
     let title = "";
     if (!hideCost && !(v2 && !tabSel) && e.priceCents > 0 && e.costCents != null) {
       const pr = cellProfit({ priceCents: e.priceCents, costCents: e.costCents }, ship, feeConfig);
-      if (pr) title = `Net kâr ${usd(pr.profitCents)} (%${pr.marginPct.toFixed(0)})`;
+      if (pr) title = tx("ppr.profitTitle", { profit: usd(pr.profitCents), margin: pr.marginPct.toFixed(0) });
     }
     return { t, tri: triOf(form.combos, ids), value: cf.value, ph, eff: usd(e.priceCents), title };
   };
@@ -416,8 +425,8 @@ function ComboTable({
   return (
     <div className="min-w-0 space-y-3" data-testid="combo-table">
       {v2 && (
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={`${vars[2].name.trim() || "3. varyasyon"} sekmeleri`}>
-          {[{ key: ALL_TAB, label: "Tümü" }, ...v2.map((t) => ({ key: t.key, label: t.value.trim() }))].map((t) => (
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={tx("ppr.tabsAria", { name: vars[2].name.trim() || tx("ppr.thirdFallback") })}>
+          {[{ key: ALL_TAB, label: tx("ppr.all") }, ...v2.map((t) => ({ key: t.key, label: t.value.trim() }))].map((t) => (
             <button
               key={t.key}
               type="button"
@@ -437,8 +446,8 @@ function ComboTable({
       {v2 && (
         <p className="text-xs text-muted-foreground">
           {tabSel
-            ? `Bu sekmede yaptığınız değişiklik yalnızca "${t2?.value.trim()}" içeren kombinasyonları etkiler.`
-            : `"Tümü" sekmesi, ${vars[2].name.trim() || "3. varyasyon"} değerlerinin hepsine birden uygulanır (farklıysa "karışık" görünür).`}
+            ? tx("ppr.tabNote", { value: t2?.value.trim() ?? "" })
+            : tx("ppr.allTabNote", { name: vars[2].name.trim() || tx("ppr.thirdFallback") })}
         </p>
       )}
 
@@ -448,17 +457,17 @@ function ComboTable({
           role={overall.enabled === 0 ? "alert" : undefined}
           data-testid="enabled-counter"
         >
-          <strong>{overall.enabled}</strong> etkin / {overall.total} kombinasyon
-          {overall.enabled === 0 && " — En az bir kombinasyon etkin olmalı"}
+          <strong>{overall.enabled}</strong> {tx("ppr.enabledOf", { total: overall.total })}
+          {overall.enabled === 0 && ` — ${tx("ppr.atLeastOne")}`}
         </p>
         <Button type="button" variant="outline" size="sm" onClick={() => onToggle(allT, "off")}>
-          Tümünü aç{v2 && tabSel ? " (sekme)" : ""}
+          {tx("ppr.enableAll")}{v2 && tabSel ? tx("ppr.tabSuffix") : ""}
         </Button>
         <Button type="button" variant="outline" size="sm" onClick={() => onToggle(allT, "on")}>
-          Tümünü kapat{v2 && tabSel ? " (sekme)" : ""}
+          {tx("ppr.disableAll")}{v2 && tabSel ? tx("ppr.tabSuffix") : ""}
         </Button>
         {priceEditable && !hideCost && (
-          <div className="ml-auto inline-flex rounded-lg border p-0.5" role="group" aria-label="Görünüm">
+          <div className="ml-auto inline-flex rounded-lg border p-0.5" role="group" aria-label={tx("ppr.viewAria")}>
             {(["price", "cost"] as const).map((f) => (
               <button
                 key={f}
@@ -470,14 +479,14 @@ function ComboTable({
                   view === f ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
                 )}
               >
-                {f === "price" ? "Fiyat" : "Maliyet"}
+                {f === "price" ? tx("ppr.price") : tx("ppr.cost")}
               </button>
             ))}
           </div>
         )}
       </div>
       {noneEnabled && !(overall.enabled === 0) && (
-        <p className="text-xs text-muted-foreground">Bu kapsamdaki tüm kombinasyonlar kapalı.</p>
+        <p className="text-xs text-muted-foreground">{tx("ppr.scopeAllOff")}</p>
       )}
 
       <div data-ut-scroll className="max-h-[70vh] max-w-full overflow-auto rounded-xl border">
@@ -491,9 +500,9 @@ function ComboTable({
                     {v1 ? ` \\ ${vars[1].name.trim() || "2"}` : ""}
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <ToggleBox kind="all" state={triFor(allT)} label="Tüm kombinasyonlar" onToggle={onToggle} tabbable />
-                    <span className="min-w-0 flex-1 font-semibold">Tümü</span>
-                    {header(allT, `Tümü ${label}`)}
+                    <ToggleBox kind="all" state={triFor(allT)} label={tx("ppr.allCombosAria")} onToggle={onToggle} tabbable />
+                    <span className="min-w-0 flex-1 font-semibold">{tx("ppr.all")}</span>
+                    {header(allT, tx("ppr.allField", { field: label }))}
                   </div>
                 </div>
               </th>
@@ -503,12 +512,12 @@ function ComboTable({
                   <th key={c.key} className="min-w-24 border-b border-r bg-background p-1 align-top font-medium">
                     <div className="flex w-24 flex-col items-center gap-1">
                       <div className="flex max-w-full items-center gap-1">
-                        {v1 && <ToggleBox kind="col" a={c.key} state={triFor(t)} label={`${c.label} sütunu`} onToggle={onToggle} tabbable />}
+                        {v1 && <ToggleBox kind="col" a={c.key} state={triFor(t)} label={tx("ppr.colAria", { name: c.label })} onToggle={onToggle} tabbable />}
                         <span className="truncate" title={c.label}>
                           {v1 ? c.label : ""}
                         </span>
                       </div>
-                      {v1 && header(t, `${c.label} sütun ${label}`)}
+                      {v1 && header(t, tx("ppr.colField", { name: c.label, field: label }))}
                     </div>
                   </th>
                 );
@@ -522,11 +531,11 @@ function ComboTable({
                 <tr key={r.key}>
                   <th scope="row" className={cn("sticky left-0 z-10 border-b border-r bg-background p-1.5 text-left font-medium", HEAD_W)}>
                     <div className="flex items-center gap-1.5">
-                      <ToggleBox kind="row" a={r.key} state={triFor(rt)} label={`${r.value.trim()} satırı`} onToggle={onToggle} tabbable />
+                      <ToggleBox kind="row" a={r.key} state={triFor(rt)} label={tx("ppr.rowAria", { name: r.value.trim() })} onToggle={onToggle} tabbable />
                       <span className="min-w-0 flex-1 truncate" title={r.value.trim()}>
                         {r.value.trim()}
                       </span>
-                      {v1 && header(rt, `${r.value.trim()} satır ${label}`)}
+                      {v1 && header(rt, tx("ppr.rowField", { name: r.value.trim(), field: label }))}
                     </div>
                   </th>
                   {columns.map((c, ci) => {
@@ -558,8 +567,8 @@ function ComboTable({
         </table>
       </div>
       <p className="text-xs text-muted-foreground">
-        Dolu kutu = etkin; çizgili kutu = devre dışı (Etsy&apos;de sunulmaz, fiyatı yine de saklanır).
-        {priceEditable && " Enter / ↓ / ↑ komşu hücreye geçer, Ctrl+Boşluk hücreyi açıp kapatır; değişiklik kutudan çıkınca işlenir. Gri yazı, boş kutunun kullanacağı değerdir."}
+        {tx("ppr.legend")}
+        {priceEditable && tx("ppr.legendNav")}
       </p>
     </div>
   );

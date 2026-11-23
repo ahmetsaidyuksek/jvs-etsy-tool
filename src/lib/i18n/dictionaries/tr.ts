@@ -1,5 +1,6 @@
 // Kaynak sozluk (Turkce). Yeni metin once buraya eklenir; en.ts ve de.ts ayni sekle uymak zorundadir.
 import { wizardPartsTr } from "./wizard-parts/tr";
+import { catalogPartsTr } from "./catalog-parts/tr";
 import { printPartsTr } from "./print-parts/tr";
 import { seoPartsTr } from "./seo-parts/tr";
 
@@ -807,4 +808,5 @@ export const tr = {
   ...wizardPartsTr,
   ...printPartsTr,
   ...seoPartsTr,
+  ...catalogPartsTr,
 } as const;

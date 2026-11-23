@@ -25,10 +25,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import type { InkTone } from "@/lib/profiles/types";
 import { EXTRA_ROLES } from "@/lib/design-roles";
-import { FILE_ROLE_LABELS, type FileRole, type SkuCardDTO, type SkuDesignDTO } from "@/lib/sections/types";
+import { useT } from "@/lib/i18n/client";
+import type { TranslationKey } from "@/lib/i18n/types";
+import { type FileRole, type SkuCardDTO, type SkuDesignDTO } from "@/lib/sections/types";
 import { uploadDesignFile } from "@/lib/uploads/replace-client";
 
 const NOTES_MAX = 2000;
+
+function useRoleLabel(): (role: FileRole) => string {
+  const t = useT();
+  return (role) => t(`upload.roles.${role}` as TranslationKey);
+}
 const ACCEPT = ".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp";
 
 function thumbUrl(fileId: string, rev: number, size = 300): string {
@@ -131,17 +138,19 @@ function DesignRow({
   onFile: (role: FileRole, mode: "replace" | "add", file: File) => void;
   onRemoveFile: (fileId: string, role: FileRole) => void;
 }) {
+  const t = useT();
+  const roleLabel = useRoleLabel();
   const front = design.files.find((f) => f.role === "front");
   const extras = design.files.filter((f) => f.role !== "front");
   const fileOpsOff = busy || !driveConnected;
   return (
     <li className="flex flex-col gap-3 rounded-xl border bg-card p-3 sm:flex-row" data-testid="design-row">
       <div className="flex shrink-0 gap-2 self-start">
-        <Thumb fileId={front?.id} status={front?.status} alt={`Tasarım ${design.number} ön`} className="size-24" rev={rev} />
+        <Thumb fileId={front?.id} status={front?.status} alt={t("skus.editor.designAlt", { n: design.number })} className="size-24" rev={rev} />
         {extras.length > 0 && (
           <div className="flex flex-col gap-1">
             {extras.map((f) => (
-              <Thumb key={f.id} fileId={f.id} status={f.status} alt={`Tasarım ${design.number} ${FILE_ROLE_LABELS[f.role]}`} className="size-11" rev={rev} />
+              <Thumb key={f.id} fileId={f.id} status={f.status} alt={t("skus.editor.designRoleAlt", { n: design.number, role: roleLabel(f.role) })} className="size-11" rev={rev} />
             ))}
           </div>
         )}
@@ -149,13 +158,13 @@ function DesignRow({
       {front?.status === "uploaded" && <TeePreview src={thumbUrl(front.id, rev)} tone={design.inkTone} className="self-start" />}
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-lg font-semibold tabular-nums">Tasarım {design.number}</span>
-          <ToneControl value={design.inkTone} onChange={onTone} disabled={busy} label={`Tasarım ${design.number} mürekkep tonu`} />
+          <span className="text-lg font-semibold tabular-nums">{t("skus.editor.design", { n: design.number })}</span>
+          <ToneControl value={design.inkTone} onChange={onTone} disabled={busy} label={t("skus.editor.toneLabel", { n: design.number })} />
           <div className="ml-auto flex items-center gap-1">
-            <Button type="button" variant="outline" size="icon-sm" disabled={busy || index === 0} onClick={() => onMove(-1)} aria-label="Yukarı taşı">
+            <Button type="button" variant="outline" size="icon-sm" disabled={busy || index === 0} onClick={() => onMove(-1)} aria-label={t("skus.editor.moveUp")}>
               <ArrowUp />
             </Button>
-            <Button type="button" variant="outline" size="icon-sm" disabled={busy || index === count - 1} onClick={() => onMove(1)} aria-label="Aşağı taşı">
+            <Button type="button" variant="outline" size="icon-sm" disabled={busy || index === count - 1} onClick={() => onMove(1)} aria-label={t("skus.editor.moveDown")}>
               <ArrowDown />
             </Button>
             <Button
@@ -165,28 +174,28 @@ function DesignRow({
               className="text-muted-foreground hover:text-destructive"
               disabled={busy}
               onClick={onDelete}
-              aria-label="Tasarımı sil"
-              title={lastDesign ? "Son tasarım: SKU'nun tamamı silinir" : "Tasarımı sil"}
+              aria-label={t("skus.editor.deleteDesign")}
+              title={lastDesign ? t("skus.editor.deleteLastTitle") : t("skus.editor.deleteDesign")}
             >
               <Trash2 />
             </Button>
           </div>
         </div>
-        {design.originalName && <p className="truncate text-xs text-muted-foreground" title={design.originalName}>Özgün ad: {design.originalName}</p>}
+        {design.originalName && <p className="truncate text-xs text-muted-foreground" title={design.originalName}>{t("skus.editor.originalName", { name: design.originalName })}</p>}
         <ul className="space-y-1">
           {design.files.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-2 text-xs">
               <Badge variant="outline" className="font-normal">
-                {FILE_ROLE_LABELS[f.role]}
+                {roleLabel(f.role)}
               </Badge>
               <span className="font-mono">{f.fileName}</span>
-              {f.status === "failed" && <Badge variant="destructive">yüklenemedi</Badge>}
-              {f.status === "pending" && <Badge variant="secondary">yükleme bekliyor</Badge>}
+              {f.status === "failed" && <Badge variant="destructive">{t("skus.editor.failed")}</Badge>}
+              {f.status === "pending" && <Badge variant="secondary">{t("skus.editor.pending")}</Badge>}
               <FilePick
-                label="Değiştir"
-                ariaLabel={`Tasarım ${design.number} ${FILE_ROLE_LABELS[f.role]} dosyasını değiştir`}
+                label={t("skus.editor.replace")}
+                ariaLabel={t("skus.editor.replaceAria", { n: design.number, role: roleLabel(f.role) })}
                 disabled={fileOpsOff}
-                title="Yeni dosya seç: kontroller çalışır, Drive'a kanonik adla yüklenir, eski dosya çöpe taşınır"
+                title={t("skus.editor.replaceTitle")}
                 icon={<RefreshCw className="size-3" />}
                 onFile={(file) => onFile(f.role, "replace", file)}
               />
@@ -198,8 +207,8 @@ function DesignRow({
                   className="text-muted-foreground hover:text-destructive"
                   disabled={busy}
                   onClick={() => onRemoveFile(f.id, f.role)}
-                  aria-label={`${FILE_ROLE_LABELS[f.role]} dosyasını kaldır`}
-                  title="Dosyayı kaldır (Drive dosyası çöpe taşınır)"
+                  aria-label={t("skus.editor.removeFileAria", { role: roleLabel(f.role) })}
+                  title={t("skus.editor.removeFileTitle")}
                 >
                   <X />
                 </Button>
@@ -213,8 +222,8 @@ function DesignRow({
             .map((r) => (
               <FilePick
                 key={r}
-                label={`${FILE_ROLE_LABELS[r]} dosyası ekle`}
-                ariaLabel={`Tasarım ${design.number} ${FILE_ROLE_LABELS[r]} dosyası ekle`}
+                label={t("skus.editor.addFile", { role: roleLabel(r) })}
+                ariaLabel={t("skus.editor.addFileAria", { n: design.number, role: roleLabel(r) })}
                 disabled={fileOpsOff}
                 icon={<Paperclip className="size-3" />}
                 onFile={(file) => onFile(r, "add", file)}
@@ -243,6 +252,8 @@ export function SkuEditor({
   moveTargets: MoveSection[];
 }) {
   const router = useRouter();
+  const t = useT();
+  const roleLabel = useRoleLabel();
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const [rev, setRev] = useState(0);
@@ -274,20 +285,20 @@ export function SkuEditor({
   const move = (i: number, dir: -1 | 1) => {
     const ids = sku.designs.map((d) => d.id);
     [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]];
-    void run(() => reorderDesignsAction(sku.id, ids), "Sıra güncellendi; Drive dosyaları yeniden adlandırıldı.");
+    void run(() => reorderDesignsAction(sku.id, ids), t("skus.editor.orderUpdated"));
   };
 
   const removeDesign = (d: SkuDesignDTO) => {
     setDeleteTarget({
       kind: "design",
       ids: [d.id],
-      title: sku.designs.length <= 1 ? `${sku.code} SKU'sunun son tasarımı: SKU silinsin mi?` : `Tasarım ${d.number} silinsin mi?`,
+      title: sku.designs.length <= 1 ? t("skus.editor.deleteLastSku", { code: sku.code }) : t("skus.editor.deleteDesignTitle", { n: d.number }),
     });
   };
 
   async function fileOp(d: SkuDesignDTO, role: FileRole, mode: "replace" | "add", file: File) {
     setBusy(true);
-    const toastId = toast.loading("Dosya işleniyor…");
+    const toastId = toast.loading(t("skus.editor.fileProcessing"));
     try {
       const res = await uploadDesignFile({
         file,
@@ -299,9 +310,9 @@ export function SkuEditor({
       });
       toast.dismiss(toastId);
       if (res.ok) {
-        const label = `Tasarım ${d.number} ${FILE_ROLE_LABELS[role]} dosyası`;
+        const label = t("skus.editor.fileLabel", { n: d.number, role: roleLabel(role) });
         if (res.warning) toast.warning(res.warning, { duration: 12000 });
-        else toast.success(mode === "replace" ? `${label} değiştirildi.` : `${label} eklendi.`);
+        else toast.success(mode === "replace" ? t("skus.editor.fileReplaced", { label }) : t("skus.editor.fileAdded", { label }));
         setRev((v) => v + 1);
         router.refresh();
       } else if (!res.cancelled) {
@@ -314,17 +325,17 @@ export function SkuEditor({
   }
 
   function removeFile(d: SkuDesignDTO, fileId: string, role: FileRole) {
-    if (!window.confirm(`Tasarım ${d.number} ${FILE_ROLE_LABELS[role]} dosyası kaldırılsın mı? Drive dosyası çöpe taşınır.`)) return;
-    void run(() => removeDesignFileAction(fileId), "Dosya kaldırıldı.");
+    if (!window.confirm(t("skus.editor.confirmRemoveFile", { n: d.number, role: roleLabel(role) }))) return;
+    void run(() => removeDesignFileAction(fileId), t("skus.editor.fileRemoved"));
   }
 
   async function saveNotes() {
-    const ok = await run(() => updateSkuNotesAction(sku.id, noteText), "Not kaydedildi.");
+    const ok = await run(() => updateSkuNotesAction(sku.id, noteText), t("skus.editor.noteSaved"));
     if (ok) setSavedNote(noteText.trim());
   }
 
   function removeSku() {
-    setDeleteTarget({ kind: "sku", ids: [sku.id], title: `${sku.code} silinsin mi?` });
+    setDeleteTarget({ kind: "sku", ids: [sku.id], title: t("skus.editor.deleteSkuTitle", { code: sku.code }) });
   }
 
   return (
@@ -334,21 +345,21 @@ export function SkuEditor({
           type="button"
           onClick={() => setAdding((v) => !v)}
           disabled={busy || (!adding && sku.designs.length >= MAX_DESIGNS_PER_SKU)}
-          title={sku.designs.length >= MAX_DESIGNS_PER_SKU ? `Bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} tasarım olabilir (Etsy "Design" listesi sınırı)` : undefined}
+          title={sku.designs.length >= MAX_DESIGNS_PER_SKU ? t("skus.editor.maxDesignsTitle", { max: MAX_DESIGNS_PER_SKU }) : undefined}
         >
-          <Plus /> Tasarım ekle
+          <Plus /> {t("skus.editor.addDesign")}
         </Button>
         <span className="text-xs tabular-nums text-muted-foreground">
-          {sku.designs.length}/{MAX_DESIGNS_PER_SKU} tasarım
+          {t("skus.editor.designsCount", { count: sku.designs.length, max: MAX_DESIGNS_PER_SKU })}
         </span>
         <Button
           type="button"
           variant="outline"
           disabled={busy}
-          title="Drive'daki SKU klasörünü (konum ve ad) ve dosya adlarını buradaki durumla eşitler; taşıma/yeniden adlandırma yarım kaldıysa tekrar dener"
-          onClick={() => void run(() => syncDriveNamesAction(sku.id), "Drive klasörü ve dosya adları güncellendi.")}
+          title={t("skus.editor.syncNamesTitle")}
+          onClick={() => void run(() => syncDriveNamesAction(sku.id), t("skus.editor.namesSynced"))}
         >
-          Drive adlarını güncelle
+          {t("skus.editor.syncNames")}
         </Button>
         <DriveImportDesigns
           skuId={sku.id}
@@ -356,7 +367,7 @@ export function SkuEditor({
           existing={sku.designs.map((d) => ({ number: d.number, roles: d.files.filter((f) => f.status === "uploaded").map((f) => f.role) }))}
           disabled={busy || !driveConnected || sku.designs.length >= MAX_DESIGNS_PER_SKU}
         />
-        <SyncButton kind="designs" scope={`sku:${sku.id}`} label="Drive dosyalarını kontrol et" disabledReason={driveConnected ? null : "Drive bağlı değil."} />
+        <SyncButton kind="designs" scope={`sku:${sku.id}`} label={t("skus.editor.checkDrive")} disabledReason={driveConnected ? null : t("skus.editor.driveNotConnected")} />
         <MoveSkuDialog
           skuId={sku.id}
           skuCode={sku.code}
@@ -365,10 +376,10 @@ export function SkuEditor({
           onBusy={setBusy}
         />
         <Button type="button" variant="ghost" className="text-muted-foreground hover:text-destructive" disabled={busy} onClick={removeSku}>
-          <Trash2 /> SKU&apos;yu sil
+          <Trash2 /> {t("skus.editor.deleteSku")}
         </Button>
         {sku.listedWith.map((l) => (
-          <Badge key={l.profileName} variant="outline" className="font-normal" title="Bu profille ilan var">
+          <Badge key={l.profileName} variant="outline" className="font-normal" title={t("skus.card.listedWith")}>
             {l.count > 1 ? `${l.profileName} ×${l.count}` : l.profileName}
           </Badge>
         ))}
@@ -376,7 +387,7 @@ export function SkuEditor({
 
       <div className="space-y-2 rounded-xl border bg-card p-3">
         <label htmlFor="sku-notes" className="text-sm font-medium">
-          Not
+          {t("skus.editor.noteLabel")}
         </label>
         <Textarea
           id="sku-notes"
@@ -384,12 +395,12 @@ export function SkuEditor({
           maxLength={NOTES_MAX}
           rows={2}
           disabled={busy}
-          placeholder="Bu SKU hakkında kendinize not (yalnızca uygulamada saklanır)"
+          placeholder={t("skus.editor.notePlaceholder")}
           onChange={(e) => setNoteText(e.target.value)}
         />
         <div className="flex items-center gap-3">
           <Button type="button" size="sm" disabled={busy || noteText.trim() === savedNote.trim()} onClick={saveNotes}>
-            Notu kaydet
+            {t("skus.editor.saveNote")}
           </Button>
           <span className="text-xs tabular-nums text-muted-foreground">
             {noteText.length}/{NOTES_MAX}
@@ -428,7 +439,7 @@ export function SkuEditor({
           />
         ))}
       </ul>
-      {sku.designs.length === 0 && <p className="text-sm text-muted-foreground">Bu SKU&apos;da henüz tasarım yok.</p>}
+      {sku.designs.length === 0 && <p className="text-sm text-muted-foreground">{t("skus.editor.noDesigns")}</p>}
       <DeleteDialog
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}

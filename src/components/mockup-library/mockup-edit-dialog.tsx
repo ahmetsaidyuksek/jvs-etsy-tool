@@ -6,6 +6,7 @@ import { AlertTriangle, CopyCheck, Loader2 } from "lucide-react";
 import { applyBoxesToLibraryAction, updateLibraryMockupAction } from "@/app/(dashboard)/bos-mockuplar/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useT } from "@/lib/i18n/client";
 import { MockupBoxEditor } from "@/components/profiles/mockup-box-editor";
 import type { PrintArea } from "@/lib/mockups/geometry";
 import { mediaThumbUrl } from "@/lib/profile-media/client";
@@ -28,6 +29,7 @@ function ApplyBoxesDialog({
   onClose: () => void;
   onApplied: (s: LibraryState) => void;
 }) {
+  const t = useT();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const withBoxes = others.filter((m) => picked.has(m.id) && m.printAreas.length > 0).length;
@@ -49,7 +51,7 @@ function ApplyBoxesDialog({
       toast.error(res.error);
       return;
     }
-    toast.success(`Kutular ${res.data.updated} mockup'a uygulandı.`);
+    toast.success(t("mlib.edit.applied", { count: res.data.updated }));
     onApplied(res.data.state);
     onClose();
   }
@@ -58,19 +60,19 @@ function ApplyBoxesDialog({
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-lg" data-testid="apply-boxes-dialog">
         <DialogHeader>
-          <DialogTitle>Kutuları diğer mockup&apos;lara uygula</DialogTitle>
+          <DialogTitle>{t("mlib.edit.applyTitle")}</DialogTitle>
           <DialogDescription>
-            Şu an editördeki {areas.length} kutu (rol, açı, şekil, gölge, boyut ve hizalama dahil; kaydedilmemiş değişiklikler de) kütüphanede seçtiğiniz mockup&apos;lara kopyalanır. Koordinatlar oransal olduğu için aynı çekim düzenindeki fotoğraflarda doğrudan oturur.
+            {t("mlib.edit.applyDescription", { count: areas.length })}
           </DialogDescription>
         </DialogHeader>
         <div className="flex items-center justify-between text-xs">
-          <span className="text-muted-foreground">{picked.size} seçili</span>
+          <span className="text-muted-foreground">{t("mlib.edit.selectedCount", { count: picked.size })}</span>
           <div className="flex gap-2">
             <Button type="button" variant="ghost" size="xs" onClick={() => setPicked(new Set(others.map((m) => m.id)))} disabled={busy}>
-              Tümünü seç
+              {t("mlib.edit.selectAll")}
             </Button>
             <Button type="button" variant="ghost" size="xs" onClick={() => setPicked(new Set())} disabled={busy}>
-              Temizle
+              {t("mlib.edit.clear")}
             </Button>
           </div>
         </div>
@@ -80,22 +82,22 @@ function ApplyBoxesDialog({
               <label className="flex cursor-pointer items-center gap-2 text-sm">
                 <input type="checkbox" checked={picked.has(m.id)} disabled={busy} onChange={(e) => toggle(m.id, e.target.checked)} />
                 <span className="truncate">{[m.colorName, m.garmentType, ...m.genders, ...m.placements, ...m.views, ...(m.viewNote ? [m.viewNote] : [])].filter(Boolean).join(" · ")}</span>
-                <span className={cn("ml-auto shrink-0 text-xs", m.printAreas.length === 0 ? "text-muted-foreground" : "")}>{m.printAreas.length} kutu</span>
+                <span className={cn("ml-auto shrink-0 text-xs", m.printAreas.length === 0 ? "text-muted-foreground" : "")}>{t("mlib.edit.boxCount", { count: m.printAreas.length })}</span>
               </label>
             </li>
           ))}
         </ul>
         {withBoxes > 0 && (
           <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> Seçilenlerden {withBoxes} tanesinin mevcut kutuları silinip değiştirilecek.
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> {t("mlib.edit.replaceWarning", { count: withBoxes })}
           </p>
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Vazgeç
+            {t("mlib.edit.cancel")}
           </Button>
           <Button type="button" onClick={() => void apply()} disabled={busy || picked.size === 0} data-testid="apply-boxes-confirm">
-            {busy && <Loader2 className="animate-spin" />} Uygula ({picked.size})
+            {busy && <Loader2 className="animate-spin" />} {t("mlib.edit.apply", { count: picked.size })}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -126,6 +128,7 @@ export function MockupEditDialog({
   onApplied: (s: LibraryState) => void;
   onNewColor: (name: string, shade: Shade) => Promise<string | null>;
 }) {
+  const t = useT();
   const [applyOpen, setApplyOpen] = useState(false);
   const [areas, setAreas] = useState<PrintArea[]>(mockup.printAreas);
   const [fields, setFields] = useState<MockupFieldsValue>({
@@ -154,7 +157,7 @@ export function MockupEditDialog({
       toast.error(res.error);
       return;
     }
-    toast.success("Mockup kaydedildi.");
+    toast.success(t("mlib.edit.saved"));
     onSaved(res.data);
   }
 
@@ -163,10 +166,10 @@ export function MockupEditDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-6xl" data-testid="mockup-dialog">
         <DialogHeader>
-          <DialogTitle>Mockup&apos;ı düzenle</DialogTitle>
+          <DialogTitle>{t("mlib.edit.title")}</DialogTitle>
           <DialogDescription>
-            Baskı kutuları mockup&apos;a aittir ve bağlı tüm profiller tarafından paylaşılır. Bir fotoğrafta birden fazla kutu olabilir; koordinatlar görsele göre oransaldır.
-            {profiles.length > 0 ? ` Bağlı profiller: ${profiles.map((p) => p.name).join(", ")}.` : " Henüz hiçbir profile bağlı değil."}
+            {t("mlib.edit.description")}
+            {profiles.length > 0 ? t("mlib.edit.linkedProfiles", { names: profiles.map((p) => p.name).join(", ") }) : t("mlib.edit.notLinked")}
           </DialogDescription>
         </DialogHeader>
         <MockupFields
@@ -185,7 +188,7 @@ export function MockupEditDialog({
               onClick={() => setFields((f) => ({ ...f, placements: suggestPlacements(areas.map((a) => a.role), options.placements) }))}
               data-testid="suggest-placements"
             >
-              Kutulardan öner
+              {t("mlib.edit.suggestFromBoxes")}
             </button>
           }
         />
@@ -197,16 +200,16 @@ export function MockupEditDialog({
             className="sm:mr-auto"
             onClick={() => setApplyOpen(true)}
             disabled={saving || others.length === 0}
-            title={others.length === 0 ? "Kütüphanede başka boş mockup yok" : "Bu kutuları kütüphanedeki diğer boş mockup'lara kopyala"}
+            title={others.length === 0 ? t("mlib.edit.noOthers") : t("mlib.edit.copyTitle")}
             data-testid="apply-boxes"
           >
-            <CopyCheck /> Kutuları diğer mockup&apos;lara uygula
+            <CopyCheck /> {t("mlib.edit.applyTitle")}
           </Button>
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
-            {dirty ? "Vazgeç" : "Kapat"}
+            {dirty ? t("mlib.edit.cancel") : t("mlib.edit.close")}
           </Button>
           <Button type="button" onClick={() => void save()} disabled={saving || !dirty || !fields.colorId} data-testid="save-boxes">
-            {saving ? "Kaydediliyor..." : "Kaydet"}
+            {saving ? t("mlib.edit.saving") : t("mlib.edit.save")}
           </Button>
         </DialogFooter>
         {applyOpen && <ApplyBoxesDialog source={mockup} areas={areas} others={others} onClose={() => setApplyOpen(false)} onApplied={onApplied} />}

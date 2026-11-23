@@ -9,21 +9,26 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { emptyTrashAction, purgeTrashEntryAction, restoreTrashAction } from "@/app/(dashboard)/silinenler/actions";
-import { COUNT_LABELS, KIND_LABELS } from "@/lib/trash/model";
+import { COUNT_LABELS } from "@/lib/trash/model";
 import { CONFIRM_WORD, isConfirmed } from "@/lib/trash/confirm";
 import type { TrashItemDTO } from "@/lib/trash/service";
+import { useLocale, useT } from "@/lib/i18n/client";
+import type { TFunction } from "@/lib/i18n/translate";
 
-const dateFormatter = new Intl.DateTimeFormat("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
+const INTL_LOCALES = { tr: "tr-TR", en: "en-GB", de: "de-DE" } as const;
 
-function summary(item: TrashItemDTO): string {
+function summary(item: TrashItemDTO, t: TFunction): string {
   const parts = COUNT_LABELS.filter(([k]) => item.counts[k] > 0 && k !== "unlinkedListings" && k !== "importedRemoved")
-    .map(([k, label]) => `${item.counts[k]} ${label}`);
-  if (item.counts.importedRemoved > 0) parts.push(`${item.counts.importedRemoved} içe aktarılmış ilan`);
+    .map(([k]) => `${item.counts[k]} ${t(`trashUi.count.${k}`)}`);
+  if (item.counts.importedRemoved > 0) parts.push(t("trashUi.list.importedListings", { count: item.counts.importedRemoved }));
   return parts.join(" · ");
 }
 
 export function TrashList({ items }: { items: TrashItemDTO[] }) {
   const router = useRouter();
+  const t = useT();
+  const locale = useLocale();
+  const dateFormatter = new Intl.DateTimeFormat(INTL_LOCALES[locale], { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
   const [pending, startTransition] = useTransition();
   const [purge, setPurge] = useState<TrashItemDTO | null>(null);
   const [emptyOpen, setEmptyOpen] = useState(false);
@@ -36,7 +41,7 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
         toast.error(res.error, { duration: 12000 });
         return;
       }
-      toast.success(`Geri yüklendi: ${res.data.label}`);
+      toast.success(t("trashUi.list.restoredToast", { label: res.data.label }));
       if (res.warnings && res.warnings.length > 0) toast.warning(res.warnings.slice(0, 4).join(" · "), { duration: 15000 });
       router.refresh();
     });
@@ -48,7 +53,7 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
     startTransition(async () => {
       const res = await purgeTrashEntryAction(target.id);
       if (!res.ok) toast.error(res.error);
-      else toast.success("Kalıcı olarak silindi.");
+      else toast.success(t("trashUi.list.purgedToast"));
       setPurge(null);
       router.refresh();
     });
@@ -58,7 +63,7 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
     startTransition(async () => {
       const res = await emptyTrashAction();
       if (!res.ok) toast.error(res.error);
-      else toast.success(`${res.data.count} kayıt kalıcı olarak silindi.`);
+      else toast.success(t("trashUi.list.emptiedToast", { count: res.data.count }));
       setEmptyOpen(false);
       setTyped("");
       router.refresh();
@@ -67,7 +72,7 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
 
   if (items.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">Silinenler boş.</div>
+      <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">{t("trashUi.list.empty")}</div>
     );
   }
 
@@ -76,9 +81,9 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-muted-foreground tabular-nums">{items.length} kayıt</span>
+        <span className="text-sm text-muted-foreground tabular-nums">{t("trashUi.list.recordCount", { count: items.length })}</span>
         <Button variant="outline" size="sm" disabled={pending} onClick={() => setEmptyOpen(true)}>
-          <Trash2 /> Çöpü boşalt
+          <Trash2 /> {t("trashUi.list.emptyTrash")}
         </Button>
       </div>
       <ul className="divide-y rounded-xl border">
@@ -86,26 +91,26 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
           <li key={item.id} className="flex flex-wrap items-center gap-3 p-3">
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">{KIND_LABELS[item.kind] ?? item.kind}</Badge>
+                <Badge variant="secondary">{t(`trashUi.kind.${item.kind}`)}</Badge>
                 <span className="truncate font-medium" title={item.label}>
                   {item.label}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {summary(item) || "—"}
-                {item.etsyDraftsDeleted > 0 ? ` · ${item.etsyDraftsDeleted} Etsy taslağı silindi` : ""}
-                {item.driveItems > 0 ? ` · ${item.driveItems} Drive öğesi Drive çöpünde` : ""}
+                {summary(item, t) || "—"}
+                {item.etsyDraftsDeleted > 0 ? ` · ${t("trashUi.list.etsyDraftsDeleted", { count: item.etsyDraftsDeleted })}` : ""}
+                {item.driveItems > 0 ? ` · ${t("trashUi.list.driveInTrash", { count: item.driveItems })}` : ""}
               </p>
               <p className="text-xs text-muted-foreground">
-                Silindi: {dateFormatter.format(new Date(item.deletedAt))} · <span className="tabular-nums">{item.daysLeft}</span> gün sonra kalıcı silinir
+                {t("trashUi.list.deletedAt", { date: dateFormatter.format(new Date(item.deletedAt)) })}<span className="tabular-nums">{item.daysLeft}</span>{t("trashUi.list.daysLeft")}
               </p>
             </div>
             <div className="flex gap-2">
               <Button size="sm" disabled={pending} onClick={() => restore(item)}>
-                <RotateCcw /> Geri yükle
+                <RotateCcw /> {t("trashUi.list.restore")}
               </Button>
               <Button size="sm" variant="outline" disabled={pending} onClick={() => setPurge(item)}>
-                <Trash2 /> Kalıcı sil
+                <Trash2 /> {t("trashUi.list.purge")}
               </Button>
             </div>
           </li>
@@ -115,15 +120,15 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
       <Dialog open={purge !== null} onOpenChange={(o) => !o && setPurge(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Kalıcı olarak silinsin mi?</DialogTitle>
+            <DialogTitle>{t("trashUi.list.purgeTitle")}</DialogTitle>
             <DialogDescription>
-              &quot;{purge?.label}&quot; çöp kutusundan silinir ve artık geri yüklenemez. Drive&apos;daki dosyalar Drive çöpünde kalır (Google 30 gün sonra temizler).
+              {t("trashUi.list.purgeDescription", { label: purge?.label ?? "" })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>İptal</DialogClose>
+            <DialogClose render={<Button variant="outline" />}>{t("trashUi.list.cancel")}</DialogClose>
             <Button variant="destructive" disabled={pending} onClick={doPurge}>
-              <Trash2 /> Kalıcı sil
+              <Trash2 /> {t("trashUi.list.purge")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -138,21 +143,21 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Çöp kutusu boşaltılsın mı?</DialogTitle>
+            <DialogTitle>{t("trashUi.list.emptyTitle")}</DialogTitle>
             <DialogDescription>
-              {items.length} kayıt kalıcı olarak silinir ve geri yüklenemez. Drive çöpündeki dosyalara dokunulmaz.
+              {t("trashUi.list.emptyDescription", { count: items.length })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
             <label htmlFor="empty-confirm" className="block text-sm">
-              Onaylamak için <span className="rounded bg-muted px-1 font-mono font-semibold">{CONFIRM_WORD}</span> yazın:
+              {t("trashUi.list.confirmBefore")} <span className="rounded bg-muted px-1 font-mono font-semibold">{CONFIRM_WORD}</span> {t("trashUi.list.confirmAfter")}
             </label>
             <Input id="empty-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
           </div>
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>İptal</DialogClose>
+            <DialogClose render={<Button variant="outline" />}>{t("trashUi.list.cancel")}</DialogClose>
             <Button variant="destructive" disabled={pending || !isConfirmed(emptyReq, typed)} onClick={doEmpty}>
-              <Trash2 /> Çöpü boşalt
+              <Trash2 /> {t("trashUi.list.emptyTrash")}
             </Button>
           </DialogFooter>
         </DialogContent>

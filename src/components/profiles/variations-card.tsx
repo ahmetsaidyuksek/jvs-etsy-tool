@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n/client";
 import { VARIATION_VALUE_MAX } from "@/lib/etsy/limits";
 import { priceModeIndex } from "@/lib/variations/model";
 import { MAX_VARIATIONS } from "@/lib/variations/types";
@@ -50,6 +51,7 @@ export function VariationsCard({
   /** Fiyat panelinin altına eklenen ek panel (ör. değer başına adet/SKU) */
   extraPanel?: ReactNode;
 }) {
+  const t = useT();
   const panelsState = usePanelState(listing ? "listing-variation-panels-v1" : "profile-variation-panels-v2", PANEL_KEYS, [...PANEL_KEYS]);
   const panels = readOnly
     ? { ...panelsState, open: { p0: true, p1: true, p2: true, pricing: true } as typeof panelsState.open, toggle: () => {} }
@@ -62,7 +64,7 @@ export function VariationsCard({
 
   function onAdd() {
     if (atMax) return;
-    if (Object.keys(form.combos).length > 0 && !window.confirm("Yeni varyasyon eklenince mevcut kombinasyon ayarları (kapalı kombinasyonlar, özel fiyatlar) sıfırlanır. Devam edilsin mi?")) {
+    if (Object.keys(form.combos).length > 0 && !window.confirm(t("pvar.confirmAdd"))) {
       return;
     }
     const slot = ["p0", "p1", "p2"].find((k) => !form.vars.some((v) => v.key === k));
@@ -75,7 +77,8 @@ export function VariationsCard({
     const v = form.vars[i];
     const n = v.rows.length;
     if (n > 0 || Object.keys(form.combos).length > 0) {
-      const msg = `"${v.name.trim() || "Varyasyon"}" varyasyonu${n > 0 ? ` ve ${n} değeri` : ""} silinsin mi? Kombinasyon ayarları (kapalı kombinasyonlar, özel fiyatlar) sıfırlanır.`;
+      const name = v.name.trim() || t("pvar.variationFallback");
+      const msg = n > 0 ? t("pvar.confirmRemoveWithValues", { name, count: n }) : t("pvar.confirmRemove", { name });
       if (!window.confirm(msg)) return;
     }
     onForm((f) => removeVariation(f, i));
@@ -83,28 +86,26 @@ export function VariationsCard({
 
   const modeLabel = (() => {
     const k = priceModeIndex(form.mode);
-    if (form.mode === "none") return "tek fiyat";
-    if (form.mode === "all") return "kombinasyon başına fiyat";
-    return `${form.vars[k ?? 0]?.name.trim() || "varyasyon"} bazında fiyat`;
+    if (form.mode === "none") return t("pvar.modeNone");
+    if (form.mode === "all") return t("pvar.modeAll");
+    return t("pvar.modeOne", { name: form.vars[k ?? 0]?.name.trim() || t("pvar.modeOneFallback") });
   })();
 
   return (
     <Section
       id="varyasyonlar"
-      title="Varyasyonlar ve kombinasyonlar"
+      title={t("pvar.title")}
       description={
-        listing
-          ? "En fazla 3 varyasyon (ör. Size, Color, Style); her biri kendi değerlerini taşır. Fiyat ve kombinasyon açık/kapalı durumu aşağıdaki son bölümde. Başlığa tıklayarak bölümleri açıp kapatabilirsiniz."
-          : "En fazla 3 varyasyon (ör. Size, Color, Style); her biri kendi değerlerini taşır. Fiyat, maliyet ve kombinasyon açık/kapalı durumu aşağıdaki son bölümde. Başlığa tıklayarak bölümleri açıp kapatabilirsiniz."
+        listing ? t("pvar.descListing") : t("pvar.descProfile")
       }
       actions={
         readOnly ? undefined : (
         <>
           <Button type="button" variant="outline" size="sm" onClick={() => panels.setAll(true)}>
-            Hepsini aç
+            {t("pvar.openAll")}
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => panels.setAll(false)}>
-            Hepsini kapat
+            {t("pvar.closeAll")}
           </Button>
         </>
         )
@@ -117,7 +118,7 @@ export function VariationsCard({
         const hasError = errorIn(`variations.${i}`);
         const nValues = v.rows.filter((r) => r.value.trim()).length;
         const otherColor = colorIdx >= 0 && colorIdx !== i;
-        const title = `Varyasyon ${i + 1} · ${v.name.trim() || "(adsız)"}`;
+        const title = t("pvar.panelTitle", { n: i + 1, name: v.name.trim() || t("pvar.unnamed") });
         return (
           <CollapsiblePanel
             key={v.key}
@@ -128,14 +129,14 @@ export function VariationsCard({
             hasError={hasError}
             summary={
               <>
-                <span>{nValues} değer</span>
-                {v.isColor && <Badge variant="secondary">renk</Badge>}
+                <span>{t("pvar.valuesCount", { count: nValues })}</span>
+                {v.isColor && <Badge variant="secondary">{t("pvar.colorBadge")}</Badge>}
               </>
             }
             actions={
               <div className="flex items-center">
                 <MoveButtons index={i} count={form.vars.length} onMove={(a, b) => onForm((f) => moveVariation(f, a, b))} />
-                <Button type="button" variant="ghost" size="icon-sm" aria-label={`${v.name.trim() || "Varyasyon"} varyasyonunu sil`} onClick={() => onRemove(i)}>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={t("pvar.removeAria", { name: v.name.trim() || t("pvar.variationFallback") })} onClick={() => onRemove(i)}>
                   <Trash2 />
                 </Button>
               </div>
@@ -143,7 +144,7 @@ export function VariationsCard({
           >
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label htmlFor={`vname-${v.key}`}>Varyasyon adı (Etsy özellik adı)</Label>
+                <Label htmlFor={`vname-${v.key}`}>{t("pvar.nameLabel")}</Label>
                 <span className="text-xs tabular-nums text-muted-foreground">
                   {[...v.name].length}/{VARIATION_VALUE_MAX}
                 </span>
@@ -165,22 +166,24 @@ export function VariationsCard({
                   checked={v.isColor}
                   disabled={otherColor}
                   onCheckedChange={(c) => onForm((f) => setIsColor(f, i, c === true))}
-                  aria-label="Bu bir renk varyasyonu"
+                  aria-label={t("pvar.isColorAria")}
                 />
-                Bu bir renk varyasyonu (açık/koyu)
+                {t("pvar.isColor")}
               </label>
               {otherColor && (
                 <p className="text-xs text-muted-foreground">
-                  &quot;{form.vars[colorIdx].name.trim() || "Diğer varyasyon"}&quot; zaten renk varyasyonu; en fazla bir varyasyon renk olabilir.
+                  {t("pvar.otherColor", { name: form.vars[colorIdx].name.trim() || t("pvar.otherFallback") })}
                 </p>
               )}
               {v.isColor && (
                 <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
                   <Info className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    Açık renkli mürekkeple basılan tasarımlar yalnızca <strong>koyu</strong> kıyafetlere, koyu mürekkepli tasarımlar yalnızca{" "}
-                    <strong>açık</strong> kıyafetlere basılır. Tasarım &quot;her ikisi&quot; ise tüm renkler kullanılır. Boş mockup&apos;lar da bu
-                    varyasyonun renklerine bağlanır.
+                    {t("pvar.inkA")}
+                    <strong>{t("pvar.inkDark")}</strong>
+                    {t("pvar.inkB")}
+                    <strong>{t("pvar.inkLight")}</strong>
+                    {t("pvar.inkC")}
                   </span>
                 </p>
               )}
@@ -206,14 +209,14 @@ export function VariationsCard({
       {!atMax && (
         <div className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center">
           <Button type="button" variant="outline" onClick={onAdd} data-testid="add-variation">
-            <Plus /> Varyasyon ekle
+            <Plus /> {t("pvar.add")}
           </Button>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {form.vars.length}/{MAX_VARIATIONS} varyasyon
+            {t("pvar.count", { count: form.vars.length, max: MAX_VARIATIONS })}
           </span>
           {form.vars.length === 0 && (
             <span className="text-xs text-muted-foreground">
-              Varyasyonsuz ilan Etsy&apos;de tek üründür; bedenli/renkli ürün için varyasyon ekleyin.
+              {t("pvar.emptyHint")}
             </span>
           )}
         </div>
@@ -221,18 +224,18 @@ export function VariationsCard({
       </div>
       {atMax && (
         <p className="text-xs text-muted-foreground">
-          {MAX_VARIATIONS}/{MAX_VARIATIONS} varyasyon — Etsy en fazla {MAX_VARIATIONS} varyasyon özelliğine izin verir.
+          {t("pvar.atMax", { max: MAX_VARIATIONS })}
         </p>
       )}
 
       <CollapsiblePanel
         id="fiyat"
-        title="Fiyat, maliyet ve kombinasyonlar"
+        title={t("pvar.pricingTitle")}
         open={panels.open.pricing || pricingError}
         onToggle={() => panels.toggle("pricing")}
         hasError={pricingError}
         summary={
-          stats.total > 0 ? `${stats.enabled}/${stats.total} kombinasyon açık · ${modeLabel}` : `kombinasyon yok · ${modeLabel}`
+          stats.total > 0 ? t("pvar.pricingSummary", { enabled: stats.enabled, total: stats.total, mode: modeLabel }) : t("pvar.pricingSummaryNone", { mode: modeLabel })
         }
       >
         <VariationPricing form={form} onForm={onForm} {...pricing} listing={listing} />
@@ -248,6 +251,7 @@ export function VariationsCard({
 
 /** Canlı "Size × Color = N ürün / en fazla cap" sayacı. */
 function ProductBar({ form }: { form: VarForm }) {
+  const t = useT();
   const stats = comboStats(form);
   const over = stats.limitError !== null;
   const counts = form.vars.map((v) => v.rows.filter((r) => r.value.trim()).length);
@@ -262,10 +266,10 @@ function ProductBar({ form }: { form: VarForm }) {
       role={over ? "alert" : undefined}
       data-testid="product-counter"
     >
-      {counts.map((c, i) => `${c} ${names[i]}`).join(" × ")} = <strong>{stats.total}</strong> ürün / en fazla {stats.cap}
-      {form.vars.length >= 3 && stats.cap === 400 && " (fiyat tüm kombinasyonlara göre olduğu için; tek varyasyona göre ya da değişmez ise 2500)"}
-      {over && ` — Etsy sınırı aşıldı, kayıt engellenir. ${stats.total - stats.cap} ürün fazla.`}
-      {stats.noneEnabled && " — En az bir kombinasyon etkin olmalı."}
+      {counts.map((c, i) => `${c} ${names[i]}`).join(" × ")} = <strong>{stats.total}</strong> {t("pvar.productsMax", { cap: stats.cap })}
+      {form.vars.length >= 3 && stats.cap === 400 && ` (${t("pvar.cap400")})`}
+      {over && ` — ${t("pvar.overLimit", { extra: stats.total - stats.cap })}`}
+      {stats.noneEnabled && ` — ${t("pvar.noneEnabled")}`}
     </p>
   );
 }

@@ -33,6 +33,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useT } from "@/lib/i18n/client";
 import { SECTION_NAME_MAX, formatSkuCode, suggestSectionCode } from "@/lib/sections/code";
 import { validateSectionTitle } from "@/lib/etsy/limits";
 import type { SectionListItem } from "@/lib/sections/types";
@@ -45,6 +46,7 @@ type Props = {
 
 export function SectionsManager({ sections, etsyConnected, driveConnected }: Props) {
   const router = useRouter();
+  const t = useT();
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<SectionListItem | null>(null);
   const [deleting, setDeleting] = useState<SectionListItem | null>(null);
@@ -58,7 +60,7 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
         toast.error(res.error);
         return;
       }
-      toast.success("Drive klasörü oluşturuldu.");
+      toast.success(t("sections.folderCreated"));
       router.refresh();
     });
   }
@@ -67,9 +69,9 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
     <div className="space-y-4">
       {!driveConnected && (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          Google Drive bağlı değil; bölümler için Drive klasörü oluşturulmayacak.{" "}
+          {t("sections.driveNotConnected")}{" "}
           <Link href="/settings" className="font-medium underline underline-offset-4">
-            Ayarlar&apos;dan bağlayın
+            {t("sections.connectInSettings")}
           </Link>
           .
         </div>
@@ -77,17 +79,16 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" onClick={() => setCreateOpen(true)}>
-          <Plus /> Yeni Bölüm
+          <Plus /> {t("sections.newSection")}
         </Button>
-        <SyncButton kind="sections-etsy" label="Etsy ile senkronla" disabledReason={etsyConnected ? null : "Etsy bağlı değil."} />
+        <SyncButton kind="sections-etsy" label={t("sections.syncEtsy")} disabledReason={etsyConnected ? null : t("sections.etsyNotConnected")} />
       </div>
 
       {sections.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
-          <p className="font-medium">Henüz bölüm yok.</p>
+          <p className="font-medium">{t("sections.emptyTitle")}</p>
           <p className="max-w-md text-sm text-muted-foreground">
-            &quot;Yeni Bölüm&quot; ile oluşturun ya da Etsy mağazanızdaki bölümleri &quot;Etsy&apos;den eşleştir&quot; ile
-            içe aktarın.
+            {t("sections.emptyHint")}
           </p>
         </div>
       ) : (
@@ -95,12 +96,12 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Bölüm</TableHead>
-                <TableHead>Kod</TableHead>
-                <TableHead className="text-right">SKU</TableHead>
-                <TableHead>Sıradaki SKU</TableHead>
-                <TableHead>Etsy</TableHead>
-                <TableHead>Drive</TableHead>
+                <TableHead>{t("sections.th.section")}</TableHead>
+                <TableHead>{t("sections.th.code")}</TableHead>
+                <TableHead className="text-right">{t("sections.th.sku")}</TableHead>
+                <TableHead>{t("sections.th.nextSku")}</TableHead>
+                <TableHead>{t("sections.th.etsy")}</TableHead>
+                <TableHead>{t("sections.th.drive")}</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -112,7 +113,7 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
                       <Link href={`/bolumler/${s.id}`} className="font-medium hover:underline">
                         {s.name}
                       </Link>
-                      {!s.isActive && <Badge variant="secondary">Pasif</Badge>}
+                      {!s.isActive && <Badge variant="secondary">{t("sections.inactive")}</Badge>}
                     </div>
                   </TableCell>
                   <TableCell className="font-mono">{s.code}</TableCell>
@@ -129,7 +130,7 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline"
                       >
-                        <ExternalLink className="size-3.5" /> Drive&apos;da aç
+                        <ExternalLink className="size-3.5" /> {t("sections.openInDrive")}
                       </a>
                     ) : (
                       <Button
@@ -139,22 +140,22 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
                         disabled={!driveConnected || pending}
                         onClick={() => createFolder(s.id)}
                       >
-                        <FolderPlus /> Klasör oluştur
+                        <FolderPlus /> {t("sections.createFolder")}
                       </Button>
                     )}
                   </TableCell>
                   <TableCell>
                     <DropdownMenu>
-                      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="İşlemler" />}>
+                      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("sections.actions")} />}>
                         <MoreHorizontal />
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => setEditing(s)}>
-                          <Pencil /> Düzenle
+                          <Pencil /> {t("sections.edit")}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem variant="destructive" onClick={() => setDeleting(s)}>
-                          <Trash2 /> {s.origin === "imported" ? "Uygulamadan kaldır" : "Sil"}
+                          <Trash2 /> {s.origin === "imported" ? t("sections.removeFromApp") : t("sections.delete")}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -174,7 +175,7 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
             ? {
                 kind: "section",
                 ids: [deleting.id],
-                title: deleting.origin === "imported" ? `"${deleting.name}" bölümü uygulamadan kaldırılsın mı?` : `"${deleting.name}" bölümü silinsin mi?`,
+                title: deleting.origin === "imported" ? t("sections.deleteTitleImported", { name: deleting.name }) : t("sections.deleteTitle", { name: deleting.name }),
               }
             : null
         }
@@ -185,18 +186,19 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
 }
 
 export function EtsyBadge({ linked, origin }: { linked: boolean; origin?: "app" | "imported" }) {
+  const t = useT();
   if (origin === "imported") {
     return (
-      <Badge variant="secondary" title="Mağazadan içe aktarıldı; uygulama Etsy'deki bu bölümü hiçbir zaman değiştirmez/silmez">
-        Etsy&apos;den
+      <Badge variant="secondary" title={t("sections.badge.importedTitle")}>
+        {t("sections.badge.imported")}
       </Badge>
     );
   }
   return linked ? (
-    <Badge variant="default">Etsy ile eşli</Badge>
+    <Badge variant="default">{t("sections.badge.linked")}</Badge>
   ) : (
-    <Badge variant="outline" title="Bu bölüm Etsy'ye gönderilmeyi bekliyor">
-      Etsy&apos;de yok
+    <Badge variant="outline" title={t("sections.badge.missingTitle")}>
+      {t("sections.badge.missing")}
     </Badge>
   );
 }
@@ -211,6 +213,7 @@ function CreateDialog({
   codes: string[];
 }) {
   const router = useRouter();
+  const t = useT();
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [codeTouched, setCodeTouched] = useState(false);
@@ -233,7 +236,7 @@ function CreateDialog({
         toast.error(res.error);
         return;
       }
-      toast.success("Bölüm oluşturuldu.");
+      toast.success(t("sections.create.created"));
       if (res.warning) toast.warning(res.warning);
       reset();
       onOpenChange(false);
@@ -252,14 +255,14 @@ function CreateDialog({
       <DialogContent>
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Yeni Bölüm</DialogTitle>
+            <DialogTitle>{t("sections.create.title")}</DialogTitle>
             <DialogDescription>
-              Etsy mağaza bölümü adı (en fazla {SECTION_NAME_MAX} karakter) ve SKU ön eki olacak kısa kod.
+              {t("sections.create.description", { max: SECTION_NAME_MAX })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label htmlFor="section-name">Bölüm adı</Label>
+              <Label htmlFor="section-name">{t("sections.create.name")}</Label>
               <span className={`text-xs tabular-nums ${name.length > SECTION_NAME_MAX ? "text-destructive" : "text-muted-foreground"}`}>
                 {name.length}/{SECTION_NAME_MAX}
               </span>
@@ -276,7 +279,7 @@ function CreateDialog({
             {name && validateSectionTitle(name) && <p className="text-xs text-destructive">{validateSectionTitle(name)}</p>}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="section-code">Kod</Label>
+            <Label htmlFor="section-code">{t("sections.create.code")}</Label>
             <Input
               id="section-code"
               value={effectiveCode}
@@ -289,14 +292,14 @@ function CreateDialog({
               placeholder="HAL"
             />
             <p className="text-xs text-muted-foreground">
-              2-6 karakter (A-Z, 0-9). İlk SKU:{" "}
+              {t("sections.create.codeHint")}{" "}
               <span className="font-mono">{effectiveCode ? formatSkuCode(effectiveCode, 1) : "—"}</span>
             </p>
           </div>
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>İptal</DialogClose>
+            <DialogClose render={<Button type="button" variant="outline" />}>{t("sections.create.cancel")}</DialogClose>
             <Button type="submit" disabled={pending || validateSectionTitle(name) != null || effectiveCode.length < 2}>
-              {pending ? "Oluşturuluyor..." : "Oluştur"}
+              {pending ? t("sections.create.submitting") : t("sections.create.submit")}
             </Button>
           </DialogFooter>
         </form>
@@ -315,6 +318,7 @@ function EditDialog({ section, onClose }: { section: SectionListItem | null; onC
 
 function EditForm({ section, onClose }: { section: SectionListItem; onClose: () => void }) {
   const router = useRouter();
+  const t = useT();
   const [name, setName] = useState(section.name);
   const [code, setCode] = useState(section.code);
   const [pending, startTransition] = useTransition();
@@ -328,7 +332,7 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
         toast.error(res.error);
         return;
       }
-      toast.success("Bölüm güncellendi.");
+      toast.success(t("sections.editDialog.updated"));
       if (res.warning) toast.warning(res.warning);
       onClose();
       router.refresh();
@@ -338,18 +342,18 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
   return (
     <form onSubmit={submit} className="space-y-4">
       <DialogHeader>
-        <DialogTitle>Bölümü düzenle</DialogTitle>
-        <DialogDescription>Ad değişince Drive klasörü de yeniden adlandırılır.</DialogDescription>
+        <DialogTitle>{t("sections.editDialog.title")}</DialogTitle>
+        <DialogDescription>{t("sections.editDialog.description")}</DialogDescription>
       </DialogHeader>
       {section.origin === "imported" && (
         <p role="note" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-sm">
-          Bu bölüm Etsy mağazanızdan alındı. Yeniden adlandırma <strong>yalnızca bu uygulamada</strong> geçerlidir;
-          Etsy&apos;deki bölüm adı değişmez.
+          {t("sections.editDialog.importedNotePrefix")} <strong>{t("sections.editDialog.importedNoteBold")}</strong>
+          {t("sections.editDialog.importedNoteSuffix")}
         </p>
       )}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label htmlFor="edit-name">Bölüm adı</Label>
+          <Label htmlFor="edit-name">{t("sections.create.name")}</Label>
           <span className={`text-xs tabular-nums ${name.length > SECTION_NAME_MAX ? "text-destructive" : "text-muted-foreground"}`}>
             {name.length}/{SECTION_NAME_MAX}
           </span>
@@ -364,7 +368,7 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
         {validateSectionTitle(name) && <p className="text-xs text-destructive">{validateSectionTitle(name)}</p>}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="edit-code">Kod</Label>
+        <Label htmlFor="edit-code">{t("sections.create.code")}</Label>
         <Input
           id="edit-code"
           value={code}
@@ -374,13 +378,13 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
           onChange={(e) => setCode(e.target.value.toUpperCase())}
         />
         {codeLocked && (
-          <p className="text-xs text-muted-foreground">Kod, ilk SKU oluşturulduktan sonra değiştirilemez.</p>
+          <p className="text-xs text-muted-foreground">{t("sections.editDialog.codeLocked")}</p>
         )}
       </div>
       <DialogFooter>
-        <DialogClose render={<Button type="button" variant="outline" />}>İptal</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{t("sections.create.cancel")}</DialogClose>
         <Button type="submit" disabled={pending || validateSectionTitle(name) != null}>
-          {pending ? "Kaydediliyor..." : "Kaydet"}
+          {pending ? t("sections.editDialog.saving") : t("sections.editDialog.save")}
         </Button>
       </DialogFooter>
     </form>

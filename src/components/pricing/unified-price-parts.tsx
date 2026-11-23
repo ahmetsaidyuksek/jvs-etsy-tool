@@ -3,6 +3,7 @@
 // Birlesik fiyat tablosunun kucuk parcalari: fiyat kutusu (blur/Enter ile commit), ac/kapat kutusu, hucre.
 import { memo, useCallback, useState } from "react";
 import { Check, Minus } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
 import { centsOf, usd } from "@/components/profiles/money";
 import { validatePriceCents } from "@/lib/etsy/limits";
 import type { ProfitResult } from "@/lib/profiles/fees";
@@ -120,13 +121,14 @@ export const ToggleBox = memo(function ToggleBox({
   tabbable?: boolean;
   className?: string;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={state === "mixed" ? "mixed" : state === "on"}
       aria-label={label}
-      title={`${label}: ${state === "on" ? "kapat" : "aç"}`}
+      title={t("pup.toggleTitle", { label, action: state === "on" ? t("pup.turnOff") : t("pup.turnOn") })}
       tabIndex={tabbable ? 0 : -1}
       onClick={() => onToggle({ kind, a, b }, state)}
       className={cn(
@@ -164,6 +166,7 @@ export type CellViewProps = {
 
 /** Tek hucre: yalniz kendi ilkel degerleri degisince yeniden cizilir (400 hucrede her degisiklikte hepsi cizilmesin). */
 export const CellView = memo(function CellView(p: CellViewProps) {
+  const t = useT();
   const { rowKey, colKey, field, onEdit, onToggle, off } = p;
   const commit = useCallback((v: string) => onEdit(rowKey, colKey, field, v), [onEdit, rowKey, colKey, field]);
   const toggleKey = useCallback(
@@ -174,9 +177,9 @@ export const CellView = memo(function CellView(p: CellViewProps) {
   let profitText: string | null = null;
   if (p.profit && p.effPrice != null && p.effPrice > 0 && p.effCost != null) {
     const pr = p.profit(p.effPrice, p.effCost);
-    if (pr) profitText = `Net kâr ${usd(pr.profitCents)} (%${pr.marginPct.toFixed(0)})`;
+    if (pr) profitText = t("pup.profit", { profit: usd(pr.profitCents), margin: pr.marginPct.toFixed(0) });
   }
-  const title = [p.readOnly ? p.hint : null, off ? "Devre dışı (Etsy'de sunulmaz, fiyatı saklanır)" : null, profitText]
+  const title = [p.readOnly ? p.hint : null, off ? t("pup.disabledHint") : null, profitText]
     .filter(Boolean)
     .join(" · ");
 
@@ -189,20 +192,20 @@ export const CellView = memo(function CellView(p: CellViewProps) {
             a={rowKey}
             b={colKey}
             state={off ? "off" : "on"}
-            label={`${p.label} kombinasyonu`}
+            label={t("pup.comboAria", { label: p.label })}
             onToggle={onToggle}
           />
         )}
         {p.readOnly ? (
           <span
             className="h-7 min-w-0 flex-1 cursor-not-allowed truncate rounded-md bg-muted/40 px-1.5 text-right text-xs leading-7 tabular-nums text-muted-foreground"
-            aria-label={`${p.label} ${field === "price" ? "fiyat" : "maliyet"} (salt okunur)`}
+            aria-label={t("pup.readOnlyAria", { label: p.label, field: field === "price" ? t("pup.fieldPrice") : t("pup.fieldCost") })}
           >
             {p.value || p.placeholder || "—"}
           </span>
         ) : (
           <PriceField
-            label={`${p.label} ${field === "price" ? "fiyat" : "maliyet"}`}
+            label={`${p.label} ${field === "price" ? t("pup.fieldPrice") : t("pup.fieldCost")}`}
             value={p.value}
             placeholder={p.placeholder}
             field={field}

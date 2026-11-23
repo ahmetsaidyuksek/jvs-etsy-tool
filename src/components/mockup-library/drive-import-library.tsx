@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { importLibraryMockupsAction } from "@/app/(dashboard)/bos-mockuplar/actions";
 import { DrivePicker, type PickedItem } from "@/components/drive/drive-picker";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { classifyPicked } from "@/lib/profile-media/import-plan";
@@ -33,6 +34,7 @@ export function DriveImportLibrary({
   onState: (s: LibraryState) => void;
   onNewColor: (name: string, shade: Shade) => Promise<string | null>;
 }) {
+  const t = useT();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [move, setMove] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -63,7 +65,7 @@ export function DriveImportLibrary({
       }
       onState(res.data.state);
       const { added, errors, warnings } = res.data.result;
-      if (added > 0) toast.success(`${added} dosya Drive'dan eklendi.`);
+      if (added > 0) toast.success(t("mlib.import.added", { count: added }));
       for (const e of errors) toast.error(e);
       if (warnings.length > 0) toast.warning(warnings.join(" · "), { duration: 12000 });
       if (errors.length === 0) setRows(null);
@@ -77,14 +79,14 @@ export function DriveImportLibrary({
     <>
       <DrivePicker
         mode="files"
-        label="Drive'dan ekle"
-        title="Boş mockup görsellerini seçin"
+        label={t("mlib.import.pickerLabel")}
+        title={t("mlib.import.pickerTitle")}
         mimeTypes={[...IMAGE_MIME_TYPES]}
         maxItems={30}
         disabled={disabled || colors.length === 0}
         onPicked={(items) => {
           const imgs = items.filter((i) => classifyPicked(i.mimeType, i.sizeBytes).kind !== "rejected" && !i.mimeType.startsWith("video/"));
-          if (imgs.length < items.length) toast.error("Yalnızca görsel dosyaları eklenebilir; diğerleri atlandı.");
+          if (imgs.length < items.length) toast.error(t("mlib.import.onlyImages"));
           if (imgs.length === 0) return;
           setRows(imgs.map((item) => ({ item, fields: { ...EMPTY_FIELDS, ...defaults, colorId: defaults.colorId || (colors[0]?.id ?? "") } })));
         }}
@@ -92,8 +94,8 @@ export function DriveImportLibrary({
       <Dialog open={rows !== null} onOpenChange={(o) => !o && !saving && setRows(null)}>
         <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-6xl">
           <DialogHeader>
-            <DialogTitle>Boş mockup olarak ekle</DialogTitle>
-            <DialogDescription>Her dosya için renk seçin; tişört türü, cinsiyet, tasarım yeri, görünüm ve açıklama isteğe bağlıdır. Baskı kutularını sonra düzenleyebilirsiniz.</DialogDescription>
+            <DialogTitle>{t("mlib.import.dialogTitle")}</DialogTitle>
+            <DialogDescription>{t("mlib.import.dialogDescription")}</DialogDescription>
           </DialogHeader>
           <ul className="space-y-3">
             {rows?.map((r, i) => (
@@ -107,14 +109,14 @@ export function DriveImportLibrary({
           </ul>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={move} onCheckedChange={(v) => setMove(v === true)} />
-            Dosyaları Drive&apos;daki &quot;Boş Mockuplar&quot; klasörüne taşı
+            {t("mlib.import.moveIntoFolder")}
           </label>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setRows(null)} disabled={saving}>
-              İptal
+              {t("mlib.import.cancel")}
             </Button>
             <Button type="button" onClick={() => void save()} disabled={saving || invalid}>
-              {saving && <Loader2 className="animate-spin" />} Ekle ({rows?.length ?? 0})
+              {saving && <Loader2 className="animate-spin" />} {t("mlib.import.submit", { count: rows?.length ?? 0 })}
             </Button>
           </DialogFooter>
         </DialogContent>

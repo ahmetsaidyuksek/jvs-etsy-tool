@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/lib/i18n/client";
 import {
   DROPDOWN_OPTIONS_MAX,
   validateDropdownLabel,
@@ -21,7 +22,6 @@ import {
   MAX_UPLOAD_FILES,
   PERSONALIZATION_QUESTION_TYPES,
   QUESTION_TEXT_MAX,
-  QUESTION_TYPE_LABELS,
   TEXT_CHAR_LIMIT_MAX,
   UPLOAD_LABEL_MAX,
   emptyQuestion,
@@ -40,8 +40,7 @@ export type PersonalizationState = {
   questions: QuestionRow[];
 };
 
-const TYPE_ITEMS = PERSONALIZATION_QUESTION_TYPES.map((t) => ({ value: t, label: QUESTION_TYPE_LABELS[t] }));
-const isUpload = (t: PersonalizationQuestionType) => t === "unlabeled_upload" || t === "labeled_upload";
+const isUpload = (ty: PersonalizationQuestionType) => ty === "unlabeled_upload" || ty === "labeled_upload";
 
 export function PersonalizationEditor({
   value,
@@ -54,6 +53,8 @@ export function PersonalizationEditor({
   newKey: () => string;
   error?: string;
 }) {
+  const t = useT();
+  const TYPE_ITEMS = PERSONALIZATION_QUESTION_TYPES.map((ty) => ({ value: ty, label: t(`etsyOpts.qType.${ty}`) }));
   const set = (patch: Partial<PersonalizationState>) => onChange({ ...value, ...patch });
   const setQuestion = (key: string, patch: Partial<QuestionRow>) =>
     set({ questions: value.questions.map((q) => (q.key === key ? { ...q, ...patch } : q)) });
@@ -91,30 +92,29 @@ export function PersonalizationEditor({
     <div className="space-y-5">
       <label className="flex items-center gap-2 text-sm font-medium">
         <Switch checked={value.enabled} onCheckedChange={(c) => set({ enabled: c })} />
-        Kişiselleştirme açık
+        {t("ppers.enabled")}
       </label>
 
       <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
         <Info className="mt-0.5 size-4 shrink-0" />
         <span>
-          Birden çok tasarımlı SKU&apos;lar için taslak oluşturulurken alıcının tasarımı seçeceği zorunlu bir{" "}
-          <strong>&quot;Design&quot;</strong> açılır listesi (Design 1…N) otomatik eklenir; kişiselleştirme kapalı olsa
-          bile. Etsy ilan başına en fazla {MAX_PERSONALIZATION_QUESTIONS} soruya izin verir: ana metin kutusu + en fazla{" "}
-          {MAX_EXTRA_QUESTIONS} ek soru + tasarım listesi.
+          {t("ppers.infoA")}
+          <strong>&quot;Design&quot;</strong>
+          {t("ppers.infoB", { max: MAX_PERSONALIZATION_QUESTIONS, extra: MAX_EXTRA_QUESTIONS })}
         </span>
       </p>
 
       {value.enabled && (
         <>
           <div className="space-y-4 rounded-xl border p-4">
-            <p className="text-sm font-medium">Ana metin kutusu</p>
+            <p className="text-sm font-medium">{t("ppers.mainBox")}</p>
             <label className="flex items-center gap-2 text-sm">
               <Switch checked={value.required} onCheckedChange={(c) => set({ required: c })} />
-              Zorunlu
+              {t("ppers.required")}
             </label>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label htmlFor="persInstructions">Alıcı yönergesi</Label>
+                <Label htmlFor="persInstructions">{t("ppers.buyerInstr")}</Label>
                 <span className={`text-xs tabular-nums ${value.instructions.length > INSTRUCTIONS_MAX ? "text-destructive" : "text-muted-foreground"}`}>
                   {value.instructions.length}/{INSTRUCTIONS_MAX}
                 </span>
@@ -123,16 +123,16 @@ export function PersonalizationEditor({
                 id="persInstructions"
                 className="min-h-16"
                 maxLength={INSTRUCTIONS_MAX}
-                placeholder="Örn. Please enter the name exactly as it should be printed."
+                placeholder={t("ppers.instrPlaceholder")}
                 value={value.instructions}
                 aria-invalid={mainInstructionsError ? true : undefined}
                 onChange={(e) => set({ instructions: e.target.value })}
               />
               <FieldError message={mainInstructionsError ?? undefined} />
-              <p className="text-xs text-muted-foreground">Bir harf veya rakamla başlamalı; en fazla bir kelime 3+ büyük harfle başlayabilir.</p>
+              <p className="text-xs text-muted-foreground">{t("ppers.instrHint")}</p>
             </div>
             <div className="space-y-1.5 md:max-w-xs">
-              <Label htmlFor="persCharLimit">Karakter sınırı (1–{TEXT_CHAR_LIMIT_MAX})</Label>
+              <Label htmlFor="persCharLimit">{t("ppers.charLimit", { max: TEXT_CHAR_LIMIT_MAX })}</Label>
               <Input
                 id="persCharLimit"
                 inputMode="numeric"
@@ -147,7 +147,7 @@ export function PersonalizationEditor({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium">
-                Ek sorular{" "}
+                {t("ppers.extra")}{" "}
                 <span className="font-normal text-muted-foreground tabular-nums">
                   ({value.questions.length}/{MAX_EXTRA_QUESTIONS})
                 </span>
@@ -159,7 +159,7 @@ export function PersonalizationEditor({
                 disabled={value.questions.length >= MAX_EXTRA_QUESTIONS}
                 onClick={() => set({ questions: [...value.questions, { ...emptyQuestion("text_input"), key: newKey() }] })}
               >
-                <Plus /> Soru ekle
+                <Plus /> {t("ppers.addQuestion")}
               </Button>
             </div>
 
@@ -167,28 +167,28 @@ export function PersonalizationEditor({
               const textError = validateQuestionText(q.text);
               const insError = q.type !== "dropdown" ? validateInstructions(q.instructions) : null;
               const maxCharsError = q.type === "text_input" ? validateTextCharLimit(q.maxChars) : null;
-              const optionErrors = q.options.map((o) => (o.trim() ? (q.type === "dropdown" ? validateDropdownLabel(o) : null) : "Seçenek boş olamaz"));
+              const optionErrors = q.options.map((o) => (o.trim() ? (q.type === "dropdown" ? validateDropdownLabel(o) : null) : t("ppers.optionEmpty")));
               const optionsError =
                 q.type === "dropdown"
                   ? q.options.length > DROPDOWN_OPTIONS_MAX
-                    ? `Açılır listede en fazla ${DROPDOWN_OPTIONS_MAX} seçenek olabilir (şu an ${q.options.length})`
+                    ? t("ppers.tooManyOptions", { max: DROPDOWN_OPTIONS_MAX, count: q.options.length })
                     : q.options.length < 1
-                      ? "Açılır listede en az 1 seçenek olmalı"
+                      ? t("ppers.needOption")
                       : new Set(q.options.map((o) => o.trim().toLowerCase())).size !== q.options.length
-                        ? "Seçenekler benzersiz olmalı"
+                        ? t("ppers.optionsUnique")
                         : null
                   : q.type === "labeled_upload" && new Set(q.options.map((o) => o.trim().toLowerCase())).size !== q.options.length
-                    ? "Etiketler benzersiz olmalı"
+                    ? t("ppers.labelsUnique")
                     : null;
               return (
               <div key={q.key} className="space-y-3 rounded-xl border p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium">Soru {i + 1}</p>
+                  <p className="text-sm font-medium">{t("ppers.questionN", { n: i + 1 })}</p>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label="Soruyu kaldır"
+                    aria-label={t("ppers.removeQuestion")}
                     onClick={() => set({ questions: value.questions.filter((x) => x.key !== q.key) })}
                   >
                     <Trash2 />
@@ -196,23 +196,23 @@ export function PersonalizationEditor({
                 </div>
                 <div className="grid gap-3 md:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>Tip</Label>
+                    <Label>{t("ppers.type")}</Label>
                     <SimpleSelect
                       value={q.type}
                       onChange={(v) => changeType(q, v as PersonalizationQuestionType)}
-                      items={TYPE_ITEMS.map((t) => ({
-                        ...t,
+                      items={TYPE_ITEMS.map((ti) => ({
+                        ...ti,
                         // Etsy: ilanda en fazla bir yukleme sorusu
                         label:
-                          isUpload(t.value as PersonalizationQuestionType) && hasUpload && !isUpload(q.type)
-                            ? `${t.label} (zaten var)`
-                            : t.label,
+                          isUpload(ti.value as PersonalizationQuestionType) && hasUpload && !isUpload(q.type)
+                            ? t("ppers.alreadyExists", { label: ti.label })
+                            : ti.label,
                       }))}
                     />
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor={`q-${q.key}-text`}>Soru metni</Label>
+                      <Label htmlFor={`q-${q.key}-text`}>{t("ppers.questionText")}</Label>
                       <span className={`text-xs tabular-nums ${q.text.length > QUESTION_TEXT_MAX ? "text-destructive" : "text-muted-foreground"}`}>
                         {q.text.length}/{QUESTION_TEXT_MAX}
                       </span>
@@ -221,7 +221,7 @@ export function PersonalizationEditor({
                       id={`q-${q.key}-text`}
                       maxLength={QUESTION_TEXT_MAX}
                       value={q.text}
-                      placeholder="Örn. Font"
+                      placeholder={t("ppers.questionPlaceholder")}
                       aria-invalid={textError ? true : undefined}
                       onChange={(e) => setQuestion(q.key, { text: e.target.value })}
                     />
@@ -231,13 +231,13 @@ export function PersonalizationEditor({
 
                 <label className="flex items-center gap-2 text-sm">
                   <Switch checked={q.required} onCheckedChange={(c) => setQuestion(q.key, { required: c })} />
-                  Zorunlu
+                  {t("ppers.required")}
                 </label>
 
                 {q.type !== "dropdown" && (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor={`q-${q.key}-ins`}>Yönerge (isteğe bağlı)</Label>
+                      <Label htmlFor={`q-${q.key}-ins`}>{t("ppers.instrOptional")}</Label>
                       <span className={`text-xs tabular-nums ${q.instructions.length > INSTRUCTIONS_MAX ? "text-destructive" : "text-muted-foreground"}`}>
                         {q.instructions.length}/{INSTRUCTIONS_MAX}
                       </span>
@@ -255,7 +255,7 @@ export function PersonalizationEditor({
 
                 {q.type === "text_input" && (
                   <div className="space-y-1.5 md:max-w-xs">
-                    <Label htmlFor={`q-${q.key}-max`}>Karakter sınırı (1–{TEXT_CHAR_LIMIT_MAX})</Label>
+                    <Label htmlFor={`q-${q.key}-max`}>{t("ppers.charLimit", { max: TEXT_CHAR_LIMIT_MAX })}</Label>
                     <Input
                       id={`q-${q.key}-max`}
                       inputMode="numeric"
@@ -272,7 +272,7 @@ export function PersonalizationEditor({
 
                 {q.type === "unlabeled_upload" && (
                   <div className="space-y-1.5 md:max-w-xs">
-                    <Label htmlFor={`q-${q.key}-files`}>En fazla dosya (1–{MAX_UPLOAD_FILES})</Label>
+                    <Label htmlFor={`q-${q.key}-files`}>{t("ppers.maxFiles", { max: MAX_UPLOAD_FILES })}</Label>
                     <Input
                       id={`q-${q.key}-files`}
                       inputMode="numeric"
@@ -289,13 +289,13 @@ export function PersonalizationEditor({
                   <div className="space-y-2">
                     <Label>
                       {q.type === "dropdown"
-                        ? `Seçenekler (etiket en fazla ${DROPDOWN_LABEL_MAX} karakter)`
-                        : `Dosya etiketleri (en fazla ${UPLOAD_LABEL_MAX} karakter; dosya sayısı = etiket sayısı)`}
+                        ? t("ppers.optionsLabel", { max: DROPDOWN_LABEL_MAX })
+                        : t("ppers.fileLabels", { max: UPLOAD_LABEL_MAX })}
                     </Label>
                     {q.options.map((o, oi) => (
                       <div key={oi} className="flex gap-2">
                         <Input
-                          aria-label={`Seçenek ${oi + 1}`}
+                          aria-label={t("ppers.optionAria", { n: oi + 1 })}
                           maxLength={q.type === "dropdown" ? DROPDOWN_LABEL_MAX : UPLOAD_LABEL_MAX}
                           value={o}
                           aria-invalid={optionErrors[oi] ? true : undefined}
@@ -308,7 +308,7 @@ export function PersonalizationEditor({
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          aria-label="Seçeneği kaldır"
+                          aria-label={t("ppers.removeOption")}
                           disabled={q.type === "dropdown" ? q.options.length <= 1 : q.options.length <= 2}
                           onClick={() => removeOption(q, oi)}
                         >
@@ -323,7 +323,7 @@ export function PersonalizationEditor({
                       disabled={q.type === "labeled_upload" ? q.options.length >= MAX_UPLOAD_FILES : q.options.length >= DROPDOWN_OPTIONS_MAX}
                       onClick={() => addOption(q)}
                     >
-                      <Plus /> Seçenek ekle
+                      <Plus /> {t("ppers.addOption")}
                     </Button>
                     {q.type === "dropdown" && (
                       <span className="ml-2 text-xs tabular-nums text-muted-foreground">
@@ -337,9 +337,7 @@ export function PersonalizationEditor({
               );
             })}
             <p className="text-xs text-muted-foreground">
-              Etsy API tipleri: metin kutusu, açılır liste, dosya yükleme ve etiketli dosya yükleme. Etsy ilanda en fazla
-              bir yükleme sorusuna izin verir. Not: Etsy dokümanı çoklu soru/yeni tiplerin hesaplara kademeli açıldığını
-              belirtir; sorular burada saklanır ve Etsy yazma kilidi açıldığında gönderilir.
+              {t("ppers.footnote")}
             </p>
           </div>
         </>

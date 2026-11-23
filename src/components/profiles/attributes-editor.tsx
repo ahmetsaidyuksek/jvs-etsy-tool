@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n/client";
 import type { TaxonomyPropertyOption } from "@/lib/etsy/options";
 import type { ListingAttribute } from "@/lib/listing-types";
 import { validateAttributeValue } from "@/lib/etsy/limits";
@@ -46,6 +47,7 @@ export function AttributesEditor({
   /** Etsy bagli ve bir kategori secili mi */
   canLoad: boolean;
 }) {
+  const t = useT();
   function setValues(prop: TaxonomyPropertyOption, valueIds: number[]) {
     const rest = value.filter((a) => a.propertyId !== prop.propertyId);
     const attr = buildAttribute(prop, valueIds);
@@ -63,21 +65,21 @@ export function AttributesEditor({
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={onReload} disabled={!canLoad || state.status === "loading"}>
           <RefreshCw className={state.status === "loading" ? "animate-spin" : undefined} />
-          {state.status === "ok" ? "Yeniden yükle" : "Kategori özelliklerini yükle"}
+          {state.status === "ok" ? t("pattr.reload") : t("pattr.load")}
         </Button>
         <span className="text-xs text-muted-foreground">
-          {taxonomyLabel ? `Kategori: ${taxonomyLabel}` : "Önce bir kategori seçin."}
+          {taxonomyLabel ? t("pattr.category", { name: taxonomyLabel }) : t("pattr.pickCategory")}
         </span>
       </div>
       {!canLoad && (
         <p className="text-xs text-muted-foreground">
-          Özellik listesi Etsy&apos;den okunur; Etsy bağlı değilse yüklenemez. Kayıtlı özellikler aşağıda korunur.
+          {t("pattr.readFromEtsy")}
         </p>
       )}
-      {state.status === "error" && <p className="text-sm text-destructive">Özellikler alınamadı: {state.message}</p>}
+      {state.status === "error" && <p className="text-sm text-destructive">{t("pattr.loadFailed", { message: state.message })}</p>}
 
       {loaded && loaded.length === 0 && (
-        <p className="text-sm text-muted-foreground">Bu kategori için seçilebilir özellik yok (Beden ve Renk varyasyon olarak yönetilir).</p>
+        <p className="text-sm text-muted-foreground">{t("pattr.none")}</p>
       )}
 
       {loaded && loaded.length > 0 && (
@@ -95,7 +97,7 @@ export function AttributesEditor({
                   {p.required && <span className="ml-1 text-destructive">*</span>}
                 </Label>
                 {p.values.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Bu özellik için hazır değer listesi yok.</p>
+                  <p className="text-xs text-muted-foreground">{t("pattr.noValues")}</p>
                 ) : p.multivalued ? (
                   <div className="max-h-40 space-y-1 overflow-auto">
                     {visibleValues.map((v) => {
@@ -119,21 +121,21 @@ export function AttributesEditor({
                   <SimpleSelect
                     value={ids[0] == null ? NONE : String(ids[0])}
                     onChange={(v) => setValues(p, v === NONE ? [] : [Number(v)])}
-                    items={[{ value: NONE, label: "Seçilmedi" }, ...visibleValues.map((v) => ({ value: String(v.valueId), label: v.name }))]}
+                    items={[{ value: NONE, label: t("pattr.notSelected") }, ...visibleValues.map((v) => ({ value: String(v.valueId), label: v.name }))]}
                   />
                 )}
                 {selectedBad.length > 0 && (
                   <p className="text-xs text-destructive">
-                    {selectedBad.map((v) => validateAttributeValue(v.name)).join(" · ")} Başka bir değer seçin.
+                    {selectedBad.map((v) => validateAttributeValue(v.name)).join(" · ")} {t("pattr.pickAnother")}
                   </p>
                 )}
                 {hidden.length > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    {hidden.length} değer parantez içerdiği için Etsy tarafından kabul edilmez; listelenmedi.
+                    {t("pattr.hidden", { count: hidden.length })}
                   </p>
                 )}
                 {p.maxValues != null && p.multivalued && (
-                  <p className="text-xs text-muted-foreground">En fazla {p.maxValues} değer.</p>
+                  <p className="text-xs text-muted-foreground">{t("pattr.maxValues", { max: p.maxValues })}</p>
                 )}
               </div>
             );
@@ -143,7 +145,7 @@ export function AttributesEditor({
 
       {orphans.length > 0 && (
         <div className="space-y-1">
-          <p className="text-sm font-medium">Kayıtlı özellikler</p>
+          <p className="text-sm font-medium">{t("pattr.saved")}</p>
           <ul className="space-y-1 text-sm">
             {orphans.map((a) => (
               <li key={a.propertyId} className="flex items-center justify-between gap-2 rounded-lg border px-3 py-1.5">
@@ -151,7 +153,7 @@ export function AttributesEditor({
                   <span className="font-medium">{a.name || `#${a.propertyId}`}:</span> {a.values.join(", ") || a.valueIds.join(", ")}
                 </span>
                 <Button type="button" variant="ghost" size="xs" onClick={() => onChange(value.filter((x) => x.propertyId !== a.propertyId))}>
-                  Kaldır
+                  {t("pattr.remove")}
                 </Button>
               </li>
             ))}

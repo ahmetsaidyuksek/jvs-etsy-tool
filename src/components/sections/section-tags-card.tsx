@@ -9,12 +9,14 @@ import { TagInput } from "@/components/listings/tag-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n/client";
 import { MAX_TAGS } from "@/lib/listing-types";
 import { validateTag } from "@/lib/etsy/limits";
 
 /** Bölümün etiket kütüphanesi: yeni taslak ilanlara (bölüm etiketleri önce) eklenir; mevcut ilanlar değişmez. */
 export function SectionTagsCard({ sectionId, initial }: { sectionId: string; initial: string[] }) {
   const router = useRouter();
+  const t = useT();
   const [tags, setTags] = useState<string[]>(initial);
   const [saved, setSaved] = useState<string[]>(initial);
   const [pending, startTransition] = useTransition();
@@ -28,7 +30,7 @@ export function SectionTagsCard({ sectionId, initial }: { sectionId: string; ini
         return;
       }
       setSaved(tags);
-      toast.success("Bölüm etiketleri kaydedildi.");
+      toast.success(t("sections.tags.saved"));
       router.refresh();
     });
   }
@@ -37,24 +39,23 @@ export function SectionTagsCard({ sectionId, initial }: { sectionId: string; ini
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Tags className="size-4" /> Etiket kütüphanesi
+          <Tags className="size-4" /> {t("sections.tags.title")}
         </CardTitle>
         <CardDescription>
-          Bu bölümden oluşturulan yeni taslak ilanlara, profil etiketlerinden önce eklenir (en fazla {MAX_TAGS}). Mevcut ilanlar otomatik değişmez; ilan sayfasındaki
-          &quot;Kütüphaneden etiket ekle&quot; veya Toplu Düzenle ile ekleyebilirsiniz.
+          {t("sections.tags.description", { max: MAX_TAGS })}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <Label htmlFor="section-tags" className="sr-only">
-          Bölüm etiketleri
+          {t("sections.tags.label")}
         </Label>
-        <TagInput id="section-tags" value={tags} onChange={setTags} max={MAX_TAGS} noun="etiket" validate={validateTag} />
+        <TagInput id="section-tags" value={tags} onChange={setTags} max={MAX_TAGS} noun={t("sections.tags.noun")} validate={validateTag} />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" disabled={!dirty || pending} onClick={() => setTags(saved)}>
-            Geri al
+            {t("sections.tags.undo")}
           </Button>
           <Button type="button" disabled={!dirty || pending} onClick={save}>
-            {pending ? "Kaydediliyor..." : "Etiketleri kaydet"}
+            {pending ? t("sections.tags.saving") : t("sections.tags.save")}
           </Button>
         </div>
       </CardContent>

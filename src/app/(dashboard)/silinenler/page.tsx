@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { TrashList } from "@/components/trash/trash-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 import { listTrash } from "@/lib/trash/service";
 
 async function TrashContent() {
@@ -13,15 +14,22 @@ async function TrashContent() {
   return <TrashList items={items} />;
 }
 
+async function TrashHeader() {
+  const { t } = await getT();
+  return (
+    <div>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("trashUi.page.title")}</h1>
+      <p className="text-muted-foreground">{t("trashUi.page.description")}</p>
+    </div>
+  );
+}
+
 export default function TrashPage() {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Silinenler</h1>
-        <p className="text-muted-foreground">
-          Uygulamadan sildiğiniz her şey 30 gün burada kalır ve tek tıkla geri yüklenir. Süre dolunca otomatik olarak kalıcı silinir.
-        </p>
-      </div>
+      <Suspense fallback={<Skeleton className="h-14 w-full" />}>
+        <TrashHeader />
+      </Suspense>
       <Suspense fallback={<Skeleton className="h-72 w-full" />}>
         <TrashContent />
       </Suspense>

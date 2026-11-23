@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { SyncKind, SyncPlan, SyncResult } from "@/lib/sync-ops/types";
+import { useT } from "@/lib/i18n/client";
 import { applySyncAction, planSyncAction } from "./actions";
 import { SyncPlanDialog } from "./sync-plan-dialog";
 
@@ -22,6 +23,7 @@ type Props = {
 
 export function SyncButton({ kind, label, scope, disabledReason, variant = "outline", size }: Props) {
   const router = useRouter();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [plan, setPlan] = useState<SyncPlan | null>(null);
   const [result, setResult] = useState<SyncResult | null>(null);
@@ -49,8 +51,8 @@ export function SyncButton({ kind, label, scope, disabledReason, variant = "outl
         return;
       }
       setResult(res.data);
-      if (res.data.failed.length > 0) toast.warning(`${res.data.applied} uygulandı, ${res.data.failed.length} başarısız.`);
-      else toast.success(`Senkron tamamlandı: ${res.data.applied} öğe uygulandı.`);
+      if (res.data.failed.length > 0) toast.warning(t("syncUi.toastPartial", { applied: res.data.applied, failed: res.data.failed.length }));
+      else toast.success(t("syncUi.toastDone", { applied: res.data.applied }));
       router.refresh();
     });
   }
@@ -60,7 +62,7 @@ export function SyncButton({ kind, label, scope, disabledReason, variant = "outl
       <span className="inline-flex flex-col items-start gap-1">
         <Button type="button" variant={variant} size={size} onClick={start} disabled={Boolean(disabledReason) || planning || applying}>
           <RefreshCw className={planning ? "animate-spin" : undefined} />
-          {planning ? "Kontrol ediliyor…" : label}
+          {planning ? t("syncUi.checking") : label}
         </Button>
         {disabledReason && <span className="text-xs text-muted-foreground">{disabledReason}</span>}
       </span>

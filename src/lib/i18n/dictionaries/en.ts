@@ -1,5 +1,6 @@
 import type { Dictionary } from "../types";
 import { wizardPartsEn } from "./wizard-parts/en";
+import { catalogPartsEn } from "./catalog-parts/en";
 import { printPartsEn } from "./print-parts/en";
 import { seoPartsEn } from "./seo-parts/en";
 
@@ -807,4 +808,5 @@ export const en: Dictionary = {
   ...wizardPartsEn,
   ...printPartsEn,
   ...seoPartsEn,
+  ...catalogPartsEn,
 };

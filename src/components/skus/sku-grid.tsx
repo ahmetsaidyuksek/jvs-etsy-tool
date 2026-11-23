@@ -5,15 +5,17 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "cn";
+import { useT } from "@/lib/i18n/client";
+import type { TranslationKey } from "@/lib/i18n/types";
 import type { InkTone } from "@/lib/profiles/types";
 import type { SkuCardDTO } from "@/lib/sections/types";
 import { SkuCard } from "./sku-card";
 
-const FILTERS: { value: "all" | InkTone; label: string }[] = [
-  { value: "all", label: "Tümü" },
-  { value: "light", label: "Koyu tişört için" },
-  { value: "dark", label: "Açık tişört için" },
-  { value: "any", label: "Her ikisi / karışık" },
+const FILTERS: { value: "all" | InkTone; key: TranslationKey }[] = [
+  { value: "all", key: "skus.grid.filterAll" },
+  { value: "light", key: "upload.tone.light" },
+  { value: "dark", key: "upload.tone.dark" },
+  { value: "any", key: "skus.grid.filterAny" },
 ];
 
 /** Seçim modu: verilirse kartlarda seçim kutusu ve "Tümünü seç" / "Seçimi temizle" gösterilir. */
@@ -32,6 +34,7 @@ export function SkuGrid({
   /** Verilirse kartlar SKU sayfasına (/bolumler/<bölüm>/sku/<sku>) bağlanır */
   sectionId?: string;
 }) {
+  const t = useT();
   const [tone, setTone] = useState<"all" | InkTone>("all");
   const [query, setQuery] = useState("");
 
@@ -52,9 +55,9 @@ export function SkuGrid({
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="SKU ara..."
+            placeholder={t("skus.grid.searchPlaceholder")}
             className="pl-8"
-            aria-label="SKU ara"
+            aria-label={t("skus.grid.searchAria")}
           />
         </div>
         <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-0.5">
@@ -69,16 +72,16 @@ export function SkuGrid({
                 tone === f.value ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {f.label}
+              {t(f.key)}
             </button>
           ))}
         </div>
         <span className="text-sm text-muted-foreground tabular-nums">
-          {shown.length === skus.length ? `${skus.length} SKU` : `${shown.length} / ${skus.length} SKU`}
+          {shown.length === skus.length ? t("skus.grid.count", { total: skus.length }) : t("skus.grid.countOf", { shown: shown.length, total: skus.length })}
         </span>
         {selection && (
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-            <span className="text-sm tabular-nums">{selection.selectedIds.size} seçili</span>
+            <span className="text-sm tabular-nums">{t("skus.grid.selected", { count: selection.selectedIds.size })}</span>
             <Button
               type="button"
               variant="outline"
@@ -86,7 +89,7 @@ export function SkuGrid({
               disabled={shown.length === 0 || shown.every((d) => selection.selectedIds.has(d.id))}
               onClick={() => selection.onChange(new Set([...selection.selectedIds, ...shown.map((d) => d.id)]))}
             >
-              Tümünü seç
+              {t("skus.grid.selectAll")}
             </Button>
             <Button
               type="button"
@@ -95,7 +98,7 @@ export function SkuGrid({
               disabled={selection.selectedIds.size === 0}
               onClick={() => selection.onChange(new Set())}
             >
-              Seçimi temizle
+              {t("skus.grid.clearSelection")}
             </Button>
           </div>
         )}
@@ -103,7 +106,7 @@ export function SkuGrid({
 
       {shown.length === 0 ? (
         <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-          Filtreyle eşleşen SKU yok.
+          {t("skus.grid.noMatch")}
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">

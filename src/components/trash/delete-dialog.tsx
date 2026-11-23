@@ -10,6 +10,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input";
 import { deleteToTrashAction, previewDeleteAction } from "@/app/(dashboard)/silinenler/actions";
 import { isConfirmed } from "@/lib/trash/confirm";
+import { useT } from "@/lib/i18n/client";
 import { COUNT_LABELS, type TrashKind } from "@/lib/trash/model";
 import { ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
 import type { DeletePreview } from "@/lib/trash/service";
@@ -39,6 +40,7 @@ type PreviewState = { status: "loading" } | { status: "error"; message: string }
 
 function DeleteBody({ target, onClose, onDeleted }: { target: DeleteTarget; onClose: () => void; onDeleted?: (d: DeleteDone) => void }) {
   const router = useRouter();
+  const t = useT();
   const [state, setState] = useState<PreviewState>({ status: "loading" });
   const [alsoEtsy, setAlsoEtsy] = useState(false);
   const [typed, setTyped] = useState("");
@@ -72,17 +74,17 @@ function DeleteBody({ target, onClose, onDeleted }: { target: DeleteTarget; onCl
         return;
       }
       const o = res.data;
-      toast.success(`Silinenler'e taşındı: ${o.label}. 30 gün içinde geri yükleyebilirsiniz.`);
-      if (o.etsyDeleted > 0) toast.success(`${o.etsyDeleted} Etsy taslağı silindi.`);
+      toast.success(t("trashUi.del.movedToast", { label: o.label }));
+      if (o.etsyDeleted > 0) toast.success(t("trashUi.del.etsyDeletedToast", { count: o.etsyDeleted }));
       if (o.skipped.length > 0) {
-        toast.warning(`${o.skipped.length} ilan yerelde korundu: ${o.skipped.map((s) => `"${s.title}" (${s.reason})`).join(" · ")}`, { duration: 15000 });
+        toast.warning(t("trashUi.del.skippedToast", { count: o.skipped.length, list: o.skipped.map((s) => `"${s.title}" (${s.reason})`).join(" · ") }), { duration: 15000 });
       }
       if (o.warnings.length > 0) toast.warning(o.warnings.slice(0, 4).join(" · "), { duration: 12000 });
       onClose();
       onDeleted?.({ becameSku: o.becameSku, labels: [o.label] });
       router.refresh();
     } catch {
-      toast.error("Silme işlemi başarısız oldu.");
+      toast.error(t("trashUi.del.failedToast"));
     } finally {
       setBusy(false);
     }
@@ -93,13 +95,13 @@ function DeleteBody({ target, onClose, onDeleted }: { target: DeleteTarget; onCl
       <DialogHeader>
         <DialogTitle>{target.title}</DialogTitle>
         <DialogDescription>
-          Silinenler&apos;e taşınır; 30 gün içinde tek tıkla geri yüklenebilir. Drive dosyaları Drive çöpüne taşınır (kalıcı silinmez).
+          {t("trashUi.del.description")}
         </DialogDescription>
       </DialogHeader>
 
       {state.status === "loading" && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Önizleme hazırlanıyor…
+          <Loader2 className="size-4 animate-spin" /> {t("trashUi.del.loading")}
         </p>
       )}
       {state.status === "error" && (
@@ -116,23 +118,23 @@ function DeleteBody({ target, onClose, onDeleted }: { target: DeleteTarget; onCl
                 {i.label}
               </li>
             ))}
-            {preview.items.length > 6 && <li className="text-muted-foreground">… ve {preview.items.length - 6} öğe daha</li>}
+            {preview.items.length > 6 && <li className="text-muted-foreground">{t("trashUi.del.moreItems", { count: preview.items.length - 6 })}</li>}
           </ul>
 
           <ul className="list-disc space-y-0.5 pl-5">
-            {COUNT_LABELS.filter(([k]) => preview.counts[k] > 0).map(([k, label]) => (
+            {COUNT_LABELS.filter(([k]) => preview.counts[k] > 0).map(([k]) => (
               <li key={k}>
-                <span className="font-medium tabular-nums">{preview.counts[k]}</span> {label}
+                <span className="font-medium tabular-nums">{preview.counts[k]}</span> {t(`trashUi.count.${k}`)}
               </li>
             ))}
             {preview.etsyLinked > 0 && (
               <li>
-                <span className="font-medium tabular-nums">{preview.etsyLinked}</span> ilan Etsy&apos;ye bağlı
+                <span className="font-medium tabular-nums">{preview.etsyLinked}</span> {t("trashUi.del.etsyLinked")}
               </li>
             )}
             {preview.driveItems > 0 && (
               <li>
-                <span className="font-medium tabular-nums">{preview.driveItems}</span> Drive öğesi Drive çöpüne taşınır
+                <span className="font-medium tabular-nums">{preview.driveItems}</span> {t("trashUi.del.driveItems")}
               </li>
             )}
           </ul>
@@ -140,17 +142,17 @@ function DeleteBody({ target, onClose, onDeleted }: { target: DeleteTarget; onCl
           {preview.listings.length > 0 && (
             <div className="space-y-1">
               <p className="font-medium">
-                {preview.listingsAction === "modify" ? "Güncellenecek uygulama ilanları (Design listesi / görseller):" : "Silinecek uygulama ilanları:"}
+                {preview.listingsAction === "modify" ? t("trashUi.del.listingsModify") : t("trashUi.del.listingsDelete")}
               </p>
               <ul className="max-h-36 space-y-0.5 overflow-y-auto rounded-md border p-2 text-xs">
                 {preview.listings.map((l) => (
                   <li key={l.id} className="truncate">
                     {l.title}
                     {l.sku ? <span className="text-muted-foreground"> · {l.sku}</span> : null}
-                    {l.onEtsy ? <span className="text-muted-foreground"> · Etsy&apos;de</span> : null}
+                    {l.onEtsy ? <span className="text-muted-foreground"> · {t("trashUi.del.onEtsy")}</span> : null}
                   </li>
                 ))}
-                {preview.listingsHidden > 0 && <li className="text-muted-foreground">… ve {preview.listingsHidden} ilan daha</li>}
+                {preview.listingsHidden > 0 && <li className="text-muted-foreground">{t("trashUi.del.moreListings", { count: preview.listingsHidden })}</li>}
               </ul>
             </div>
           )}
@@ -165,10 +167,10 @@ function DeleteBody({ target, onClose, onDeleted }: { target: DeleteTarget; onCl
             <label className="flex items-start gap-2 rounded-md border p-3">
               <Checkbox checked={alsoEtsy} onCheckedChange={(c) => setAlsoEtsy(c === true)} disabled={!ETSY_WRITES_ENABLED || busy} className="mt-0.5" />
               <span>
-                Etsy&apos;deki taslakları da sil
+                {t("trashUi.del.alsoEtsy")}
                 <span className="block text-xs text-muted-foreground">
-                  Yalnızca Etsy&apos;de <b>taslak</b> durumundaki, uygulamanın oluşturduğu ilanlar silinir. Aktif veya başka durumdaki ilan Etsy&apos;de silinmez ve
-                  yerel kaydı da korunur. İçe aktarılmış ilanlara dokunulmaz.{!ETSY_WRITES_ENABLED ? " (Etsy yazma şu an kapalı.)" : ""}
+                  {t("trashUi.del.alsoEtsyHintBefore")} <b>{t("trashUi.del.alsoEtsyHintBold")}</b> {t("trashUi.del.alsoEtsyHintAfter")}
+                  {!ETSY_WRITES_ENABLED ? t("trashUi.del.etsyWritesOff") : ""}
                 </span>
               </span>
             </label>
@@ -177,8 +179,8 @@ function DeleteBody({ target, onClose, onDeleted }: { target: DeleteTarget; onCl
           {preview.confirm.required && preview.confirm.phrase && (
             <div className="space-y-1.5">
               <label htmlFor="trash-confirm" className="block text-sm">
-                {preview.confirm.reason}. Onaylamak için{" "}
-                <span className="rounded bg-muted px-1 font-mono font-semibold">{preview.confirm.phrase}</span> yazın:
+                {t("trashUi.del.confirmBefore", { reason: preview.confirm.reason ?? "" })}{" "}
+                <span className="rounded bg-muted px-1 font-mono font-semibold">{preview.confirm.phrase}</span> {t("trashUi.del.confirmAfter")}
               </label>
               <Input id="trash-confirm" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" disabled={busy} />
             </div>
@@ -187,9 +189,9 @@ function DeleteBody({ target, onClose, onDeleted }: { target: DeleteTarget; onCl
       )}
 
       <DialogFooter>
-        <DialogClose render={<Button variant="outline" disabled={busy} />}>İptal</DialogClose>
+        <DialogClose render={<Button variant="outline" disabled={busy} />}>{t("trashUi.del.cancel")}</DialogClose>
         <Button variant="destructive" onClick={() => void run()} disabled={!preview || !confirmed || busy}>
-          {busy ? <Loader2 className="animate-spin" /> : <Trash2 />} {busy ? "Taşınıyor…" : "Silinenler'e taşı"}
+          {busy ? <Loader2 className="animate-spin" /> : <Trash2 />} {busy ? t("trashUi.del.moving") : t("trashUi.del.moveToTrash")}
         </Button>
       </DialogFooter>
     </>

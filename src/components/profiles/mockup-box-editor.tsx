@@ -17,17 +17,15 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { DETECT_MAX_SIDE, LOW_CONFIDENCE, detectPrintArea, roleForViewLabel } from "@/lib/mockups/detect";
 import { MockupLivePreview } from "@/components/profiles/mockup-live-preview";
 import {
-  ALIGN_H_LABELS,
-  ALIGN_V_LABELS,
   DEFAULT_MINI_SCALE,
   MAX_MINI_SCALE,
   MAX_PRINT_AREAS,
   MIN_MINI_SCALE,
   PRINT_ROLES,
-  PRINT_ROLE_LABELS,
   PRINT_SIZES,
   PRINT_SIZE_LABELS,
   areaMiniScale,
@@ -102,8 +100,7 @@ type Drag =
   | { mode: "qcorner"; id: string; index: number }
   | { mode: "qmove"; id: string; start: Point; orig: Quad };
 
-const HANDLE_LABELS: Record<Handle, string> = { nw: "sol üst", ne: "sağ üst", sw: "sol alt", se: "sağ alt" };
-const QUAD_LABELS = ["sol üst", "sağ üst", "sağ alt", "sol alt"];
+const QUAD_KEYS = ["tl", "tr", "br", "bl"] as const;
 
 /** Kismi guncelleme; degeri undefined olan anahtarlar kutudan silinir (ör. rotation: 0 yazilmaz). */
 function mergeArea(a: PrintArea, p: Partial<Record<keyof PrintArea, unknown>>): PrintArea {
@@ -132,6 +129,8 @@ export function MockupBoxEditor({
   areas: PrintArea[];
   onChange: (areas: PrintArea[]) => void;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const surfaceRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -168,7 +167,7 @@ export function MockupBoxEditor({
     const role = roleForViewLabel(viewLabel);
     if (role === null) {
       setSuggestion(null);
-      setDetectMsg("Kol görünümü için otomatik öneri yapılmaz; kutuyu elle çizin.");
+      setDetectMsg(t("mbox.sleeveNoAuto"));
       return;
     }
     setDetecting(true);
@@ -178,12 +177,12 @@ export function MockupBoxEditor({
       const res = detectPrintArea(px.data, px.w, px.h);
       if (!res.ok) {
         setSuggestion(null);
-        setDetectMsg(`Baskı alanı bulunamadı${res.reason ? `: ${res.reason}` : ""}. Kutuyu elle çizin.`);
+        setDetectMsg(t("mbox.notFound", { reason: res.reason ? `: ${res.reason}` : "" }));
         return;
       }
       setSuggestion({ box: res.box, rotation: res.rotationDeg, role, confidence: res.confidence, reason: res.reason });
     } catch {
-      if (seq === detectSeq.current) setDetectMsg("Görsel okunamadı; otomatik öneri yapılamadı.");
+      if (seq === detectSeq.current) setDetectMsg(t("mbox.imageUnreadable"));
     } finally {
       if (seq === detectSeq.current) setDetecting(false);
     }
@@ -330,7 +329,7 @@ export function MockupBoxEditor({
     <div className="space-y-4">
       <div className="space-y-3 rounded-lg border p-3" data-testid="placement-toolbar">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Baskı boyutu">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("mbox.sizeGroupAria")}>
             {PRINT_SIZES.map((sz) => {
               const on = selected !== null && areaSize(selected) === sz;
               return (
@@ -353,9 +352,9 @@ export function MockupBoxEditor({
               );
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Hizalama">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("mbox.alignGroupAria")}>
             {[...ALIGN_H_BUTTONS.map((b) => ({ ...b, axis: "h" as const })), ...ALIGN_V_BUTTONS.map((b) => ({ ...b, axis: "v" as const }))].map(({ v, Icon, axis }) => {
-              const label = axis === "h" ? ALIGN_H_LABELS[v as AlignH] : ALIGN_V_LABELS[v as AlignV];
+              const label = axis === "h" ? t(`mbox.alignH.${v as AlignH}`) : t(`mbox.alignV.${v as AlignV}`);
               const on = selected !== null && (axis === "h" ? selected.alignH === v : selected.alignV === v);
               return (
                 <Button
@@ -376,7 +375,7 @@ export function MockupBoxEditor({
             })}
           </div>
         </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Baskı yerleşimleri">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("mbox.placementsGroupAria")}>
           {PRINT_ROLES.map((r) => {
             const box = areas.find((a) => a.role === r);
             const isSel = box !== undefined && box.id === selectedId;
@@ -392,7 +391,7 @@ export function MockupBoxEditor({
                 data-has-box={box ? "true" : "false"}
                 onClick={() => onPlacementClick(r)}
               >
-                {PRINT_ROLE_LABELS[r]}
+                {t(`mbox.role.${r}`)}
               </Button>
             );
           })}
@@ -401,12 +400,12 @@ export function MockupBoxEditor({
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            Boş alanda sürükleyerek kutu çizin; kutuyu sürükleyip taşıyın, köşelerinden boyutlandırın. Seçiliyken ok tuşları ince ayar, Delete siler.
+            {t("mbox.help")}
           </p>
           <div
             ref={surfaceRef}
             role="application"
-            aria-label="Baskı alanı kutusu editörü"
+            aria-label={t("mbox.surfaceAria")}
             data-testid="box-surface"
             tabIndex={0}
             className="relative mx-auto select-none overflow-hidden rounded-md border bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -420,7 +419,7 @@ export function MockupBoxEditor({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={imageUrl}
-              alt="Boş mockup"
+              alt={t("mbox.blankAlt")}
               draggable={false}
               className="pointer-events-none absolute inset-0 size-full object-fill"
               onLoad={(e) => {
@@ -432,7 +431,7 @@ export function MockupBoxEditor({
             />
             {imgError && (
               <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-muted-foreground">
-                Görsel yüklenemedi (Drive bağlantısını kontrol edin).
+                {t("mbox.imageFailed")}
               </p>
             )}
             {areas.map((a) => {
@@ -462,7 +461,7 @@ export function MockupBoxEditor({
                       className="pointer-events-none absolute rounded-br px-1 text-[10px] font-semibold text-white"
                       style={{ left: `${q[0].x * 100}%`, top: `${q[0].y * 100}%`, background: color, zIndex: z }}
                     >
-                      {PRINT_ROLE_LABELS[a.role]}
+                      {t(`mbox.role.${a.role}`)}
                     </span>
                     {active &&
                       q.map((pt, i) => (
@@ -471,7 +470,7 @@ export function MockupBoxEditor({
                           data-box={a.id}
                           data-handle={`q${i}`}
                           role="button"
-                          aria-label={`Köşe: ${QUAD_LABELS[i]}`}
+                          aria-label={t("mbox.cornerAria", { name: t(`mbox.quadCorner.${QUAD_KEYS[i]}`) })}
                           className="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow sm:size-3.5"
                           style={{ left: `${pt.x * 100}%`, top: `${pt.y * 100}%`, background: color, cursor: "crosshair", touchAction: "none", zIndex: 11 }}
                         />
@@ -502,7 +501,7 @@ export function MockupBoxEditor({
                   }}
                 >
                   <span className="pointer-events-none absolute left-0 top-0 rounded-br px-1 text-[10px] font-semibold text-white" style={{ background: color }}>
-                    {PRINT_ROLE_LABELS[a.role]}
+                    {t(`mbox.role.${a.role}`)}
                   </span>
                   {active && (
                     <>
@@ -510,7 +509,7 @@ export function MockupBoxEditor({
                       <span
                         data-handle="rotate"
                         role="button"
-                        aria-label="Döndür (Shift: 15 derece adım)"
+                        aria-label={t("mbox.rotateAria")}
                         className="absolute left-1/2 size-4 -translate-x-1/2 rounded-full border-2 border-white shadow"
                         style={{ top: -30, background: color, cursor: "grab", touchAction: "none" }}
                       />
@@ -522,7 +521,7 @@ export function MockupBoxEditor({
                         key={hd.h}
                         data-handle={hd.h}
                         role="button"
-                        aria-label={`Boyutlandır: ${HANDLE_LABELS[hd.h]}`}
+                        aria-label={t("mbox.resizeAria", { name: t(`mbox.handle.${hd.h}`) })}
                         className="absolute size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow sm:size-3"
                         style={{ ...hd.style, background: color, cursor: hd.cursor, touchAction: "none" }}
                       />
@@ -560,32 +559,32 @@ export function MockupBoxEditor({
           <div className="rounded-lg border p-3" data-testid="box-panel">
             <div className="mb-3 space-y-2 border-b pb-3">
               <Button type="button" size="sm" variant="outline" disabled={detecting} onClick={() => void runDetect()} data-testid="auto-detect">
-                <Wand2 /> {detecting ? "Aranıyor…" : "Otomatik bul"}
+                <Wand2 /> {detecting ? t("mbox.searching") : t("mbox.autoFind")}
               </Button>
               {detectMsg && <p className="text-xs text-muted-foreground">{detectMsg}</p>}
               {suggestion && (
                 <div className="space-y-2 rounded-md border border-dashed p-2" data-testid="suggestion-panel">
                   <p className="text-xs font-medium">
-                    Önerilen {PRINT_ROLE_LABELS[suggestion.role].toLocaleLowerCase("tr")} baskı alanı (kesikli kutu)
+                    {t("mbox.suggested", { role: t(`mbox.role.${suggestion.role}`).toLocaleLowerCase(locale) })}
                   </p>
                   {suggestion.confidence < LOW_CONFIDENCE && (
                     <p className="flex items-start gap-1 text-xs text-destructive">
-                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> Emin değilim, kontrol edin.
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" /> {t("mbox.unsure")}
                       {suggestion.reason ? ` (${suggestion.reason})` : ""}
                     </p>
                   )}
                   <div className="flex flex-wrap gap-1.5">
                     <Button type="button" size="sm" disabled={areas.length >= MAX_PRINT_AREAS} onClick={() => applySuggestion(false)}>
-                      Onayla
+                      {t("mbox.confirm")}
                     </Button>
                     <Button type="button" size="sm" variant="outline" disabled={areas.length >= MAX_PRINT_AREAS} onClick={() => applySuggestion(true)}>
-                      Düzelt
+                      {t("mbox.adjust")}
                     </Button>
                     <Button type="button" size="sm" variant="ghost" onClick={() => setSuggestion(null)}>
-                      Yok say
+                      {t("mbox.ignore")}
                     </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">Onayladığınızda kutu eklenir; kaydetmek için Kaydet&apos;e basın.</p>
+                  <p className="text-xs text-muted-foreground">{t("mbox.confirmHint")}</p>
                 </div>
               )}
             </div>
@@ -595,7 +594,7 @@ export function MockupBoxEditor({
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <label htmlFor="box-mini-scale" className="font-medium">
-                        Mini boyut
+                        {t("mbox.miniSize")}
                       </label>
                       <span className="tabular-nums text-muted-foreground">%{Math.round(areaMiniScale(selected) * 100)}</span>
                     </div>
@@ -617,7 +616,7 @@ export function MockupBoxEditor({
                 )}
                 <div className="space-y-1.5">
                   <label htmlFor="box-role" className="text-xs font-medium">
-                    Yerleşim
+                    {t("mbox.placement")}
                   </label>
                   <select
                     id="box-role"
@@ -628,25 +627,25 @@ export function MockupBoxEditor({
                   >
                     {PRINT_ROLES.filter((r) => r === selected.role || !usedRoles.has(r)).map((r) => (
                       <option key={r} value={r}>
-                        {PRINT_ROLE_LABELS[r]}
+                        {t(`mbox.role.${r}`)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium">Şekil</p>
+                  <p className="text-xs font-medium">{t("mbox.shape")}</p>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {selected.quad ? (
                       <Button type="button" size="sm" variant="outline" onClick={() => backToRect(selected)} data-testid="quad-off">
-                        <Square /> Düz dikdörtgene dön
+                        <Square /> {t("mbox.toRect")}
                       </Button>
                     ) : (
                       <>
                         <Button type="button" size="sm" variant="outline" onClick={() => toQuadMode(selected)} data-testid="quad-on">
-                          <Move3d /> 4 köşe
+                          <Move3d /> {t("mbox.fourCorners")}
                         </Button>
                         <label className="flex items-center gap-1.5 text-xs" htmlFor="box-angle">
-                          Açı
+                          {t("mbox.angle")}
                           <Input
                             id="box-angle"
                             type="number"
@@ -669,24 +668,24 @@ export function MockupBoxEditor({
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {selected.quad
-                      ? "Köşeleri sürükleyerek perspektif verin; gövdeyi sürükleyerek taşıyın."
-                      : "Üstteki yuvarlak tutamaçla döndürün (Shift: 15° adım). Perspektif için “4 köşe”."}
+                      ? t("mbox.quadHint")
+                      : t("mbox.rectHint")}
                   </p>
                 </div>
-                <RangeField id="box-shading" label="Gölge şiddeti" value={areaShading(selected)} onChange={(v) => patch(selected.id, { shading: v })} />
-                <RangeField id="box-warp" label="Kıvrım şiddeti" value={areaWarp(selected)} onChange={(v) => patch(selected.id, { warp: v })} />
+                <RangeField id="box-shading" label={t("mbox.shading")} value={areaShading(selected)} onChange={(v) => patch(selected.id, { shading: v })} />
+                <RangeField id="box-warp" label={t("mbox.warp")} value={areaWarp(selected)} onChange={(v) => patch(selected.id, { warp: v })} />
                 <Button type="button" size="sm" variant="outline" className="text-destructive" onClick={() => remove(selected.id)} data-testid="delete-box">
-                  <Trash2 /> Kutuyu sil
+                  <Trash2 /> {t("mbox.deleteBox")}
                 </Button>
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                {areas.length === 0 ? "Henüz baskı kutusu yok. Görselin üzerinde sürükleyerek çizin." : "Düzenlemek için bir kutu seçin."}
+                {areas.length === 0 ? t("mbox.noBoxes") : t("mbox.selectBox")}
               </p>
             )}
             <p className="mt-3 text-xs text-muted-foreground" data-testid="box-count">
-              {areas.length}/{MAX_PRINT_AREAS} kutu
-              {areas.length > 0 && ` · ${areas.map((a) => PRINT_ROLE_LABELS[a.role]).join(", ")}`}
+              {t("mbox.boxCount", { count: areas.length, max: MAX_PRINT_AREAS })}
+              {areas.length > 0 && ` · ${areas.map((a) => t(`mbox.role.${a.role}`)).join(", ")}`}
             </p>
           </div>
 

@@ -3,27 +3,29 @@
 import { Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SYNC_STATUS_LABELS } from "@/lib/etsy/options";
-import { LOCK_LABELS } from "@/lib/profiles/propagate";
+import { syncStatusLabelT } from "@/lib/etsy/options";
+import { useT } from "@/lib/i18n/client";
+import type { TFunction } from "@/lib/i18n/translate";
 import type { PropagationPreview } from "@/lib/profiles/propagate-service";
 
 /** "fiyatlar (3 ilan), sabit görseller (2 ilan)" biçiminde, yalnızca sıfırdan büyük kalemler. */
-function changeSummary(s: PropagationPreview["summary"]): string {
+function changeSummary(s: PropagationPreview["summary"], t: TFunction): string {
   const parts: string[] = [];
-  if (s.priceListings > 0) parts.push(`fiyatlar (${s.priceListings} ilan)`);
-  if (s.variationListings > 0) parts.push(`beden/renk (${s.variationListings} ilan)`);
-  if (s.mediaListings > 0) parts.push(`sabit görseller (${s.mediaListings} ilan)`);
+  if (s.priceListings > 0) parts.push(t("pprop.sumPrices", { count: s.priceListings }));
+  if (s.variationListings > 0) parts.push(t("pprop.sumVariations", { count: s.variationListings }));
+  if (s.mediaListings > 0) parts.push(t("pprop.sumMedia", { count: s.mediaListings }));
   return parts.join(", ");
 }
 
 export function PropagationSummaryText({ preview }: { preview: PropagationPreview }) {
+  const t = useT();
   const s = preview.summary;
-  const changes = changeSummary(s);
+  const changes = changeSummary(s, t);
   return (
     <>
-      {s.linked} ilan bu profile bağlı. {changes ? <>Değişecek: {changes}.</> : "Değişecek bir şey yok."}
-      {s.lockedSkipped > 0 && <> Kilitli olduğu için atlanacak: {s.lockedSkipped} ilan.</>}
-      {s.blocked > 0 && <> Uygulanamayacak: {s.blocked} ilan.</>}
+      {t("pprop.linked", { count: s.linked })} {changes ? t("pprop.willChange", { changes }) : t("pprop.nothingToChange")}
+      {s.lockedSkipped > 0 && <> {t("pprop.lockedSkipped", { count: s.lockedSkipped })}</>}
+      {s.blocked > 0 && <> {t("pprop.blocked", { count: s.blocked })}</>}
     </>
   );
 }
@@ -49,15 +51,16 @@ export function PropagationDialog({
   onApply: () => void;
   onSaveOnly?: () => void;
 }) {
+  const t = useT();
+  const lockLabel = (g: "pricing" | "media") => t(`etsyOpts.lock.${g}`);
   const canApply = (preview?.summary.affected ?? 0) > 0;
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{mode === "save" ? "Bağlı ilanlar güncellensin mi?" : "Profil değişikliklerini ilanlara uygula"}</DialogTitle>
+          <DialogTitle>{mode === "save" ? t("pprop.titleSave") : t("pprop.titleApply")}</DialogTitle>
           <DialogDescription>
-            {preview ? <PropagationSummaryText preview={preview} /> : "Önizleme hazırlanıyor…"} Etsy&apos;ye hiçbir şey gönderilmez;
-            Etsy&apos;ye gönderilmiş ilanlar &quot;Değişti&quot; durumuna geçer.
+            {preview ? <PropagationSummaryText preview={preview} /> : t("pprop.preparing")} {t("pprop.notSent")}
           </DialogDescription>
         </DialogHeader>
 
@@ -68,7 +71,7 @@ export function PropagationDialog({
                 <details>
                   <summary className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
                     <span className="font-medium">{item.label}</span>
-                    <span className="text-xs text-muted-foreground">{SYNC_STATUS_LABELS[item.syncStatus]}</span>
+                    <span className="text-xs text-muted-foreground">{syncStatusLabelT(t, item.syncStatus)}</span>
                     {item.changes.map((c) => (
                       <span key={c.group} className="rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">
                         {c.label}
@@ -79,11 +82,11 @@ export function PropagationDialog({
                         key={c.group}
                         className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-700 dark:text-amber-400"
                       >
-                        <Lock className="size-3" /> {LOCK_LABELS[c.group]} · atlanacak
+                        <Lock className="size-3" /> {t("pprop.skipLabel", { label: lockLabel(c.group) })}
                       </span>
                     ))}
                     {item.blocked.length > 0 && (
-                      <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-xs text-destructive">uygulanamaz</span>
+                      <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-xs text-destructive">{t("pprop.cannotApply")}</span>
                     )}
                   </summary>
                   <div className="space-y-2 border-t px-3 py-2 text-xs">
@@ -99,7 +102,7 @@ export function PropagationDialog({
                     ))}
                     {item.locked.map((c) => (
                       <div key={c.group}>
-                        <p className="font-medium">{LOCK_LABELS[c.group]} (atlanacak)</p>
+                        <p className="font-medium">{t("pprop.skipHeading", { label: lockLabel(c.group) })}</p>
                         <ul className="list-disc pl-5 text-muted-foreground">
                           {c.lines.map((l, i) => (
                             <li key={i}>{l}</li>
@@ -121,15 +124,15 @@ export function PropagationDialog({
 
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
-            {mode === "save" ? "Vazgeç" : "Kapat"}
+            {mode === "save" ? t("pprop.cancel") : t("pprop.close")}
           </Button>
           {mode === "save" && onSaveOnly && (
             <Button variant="outline" disabled={busy} onClick={onSaveOnly}>
-              Sadece profili kaydet
+              {t("pprop.saveOnly")}
             </Button>
           )}
           <Button disabled={busy || !preview || (mode === "apply" && !canApply)} onClick={onApply}>
-            {busy && <Loader2 className="animate-spin" />} Uygula
+            {busy && <Loader2 className="animate-spin" />} {t("pprop.apply")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import {
   Dialog,
   DialogContent,
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 type Preview = Extract<ImportPreview, { ok: true }> & { fileName: string };
 
 export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useT();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -42,11 +44,11 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
     if (!file) return;
     reset();
     if (!/\.(xlsx|csv)$/i.test(file.name)) {
-      setError("Yalnızca .xlsx veya .csv dosyaları desteklenir.");
+      setError(t("pimport.onlyXlsxCsv"));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError("Dosya 5 MB'den büyük olamaz.");
+      setError(t("pimport.tooBig"));
       return;
     }
     setBusy(true);
@@ -57,7 +59,7 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
       if (!res.ok) setError(res.error);
       else setPreview({ ...res, fileName: file.name });
     } catch {
-      setError("Dosya yüklenemedi. Lütfen tekrar deneyin.");
+      setError(t("pimport.uploadFailed"));
     } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -73,12 +75,12 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
         setError(res.error);
         return;
       }
-      toast.success(`${res.created} profil eklendi, ${res.updated} profil güncellendi.`);
+      toast.success(t("pimport.done", { created: res.created, updated: res.updated }));
       reset();
       onOpenChange(false);
       router.refresh();
     } catch {
-      setError("İçe aktarma başarısız oldu.");
+      setError(t("pimport.failed"));
     } finally {
       setBusy(false);
     }
@@ -97,10 +99,9 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
     >
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Profilleri İçe Aktar</DialogTitle>
+          <DialogTitle>{t("pimport.title")}</DialogTitle>
           <DialogDescription>
-            Şablondaki sütunlara sahip bir .xlsx veya .csv dosyası seçin. Her satır bir profildir; aynı adlı profil
-            güncellenir. Önce önizleme gösterilir, onaylamadan kaydedilmez.
+            {t("pimport.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -123,8 +124,8 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
           )}
         >
           {busy ? <Loader2 className="size-6 animate-spin" /> : <Upload className="size-6 text-muted-foreground" />}
-          <span className="font-medium">{busy ? "İşleniyor…" : "Dosyayı buraya sürükleyin veya tıklayıp seçin"}</span>
-          <span className="text-muted-foreground">.xlsx veya .csv · en fazla 5 MB</span>
+          <span className="font-medium">{busy ? t("pimport.processing") : t("pimport.drop")}</span>
+          <span className="text-muted-foreground">{t("pimport.limits")}</span>
         </button>
         <input
           ref={inputRef}
@@ -139,7 +140,7 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
           download
           className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
         >
-          <FileSpreadsheet className="size-4" /> Şablonu indir (.xlsx)
+          <FileSpreadsheet className="size-4" /> {t("pimport.template")}
         </a>
 
         {error && (
@@ -151,8 +152,8 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
         {preview && (
           <div className="space-y-2">
             <p className="text-sm">
-              <span className="font-medium">{preview.fileName}</span>: {preview.created} yeni, {preview.updated} güncellenecek
-              {badCount > 0 && <span className="text-destructive">, {badCount} hatalı satır (atlanır)</span>}
+              <span className="font-medium">{preview.fileName}</span>: {t("pimport.summary", { created: preview.created, updated: preview.updated })}
+              {badCount > 0 && <span className="text-destructive">{t("pimport.badRows", { count: badCount })}</span>}
             </p>
             {preview.warnings.map((w) => (
               <p key={w} className="text-sm text-muted-foreground">
@@ -163,10 +164,10 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12">Satır</TableHead>
-                    <TableHead>Ad</TableHead>
-                    <TableHead>Özet</TableHead>
-                    <TableHead>Durum</TableHead>
+                    <TableHead className="w-12">{t("pimport.colLine")}</TableHead>
+                    <TableHead>{t("pimport.colName")}</TableHead>
+                    <TableHead>{t("pimport.colSummary")}</TableHead>
+                    <TableHead>{t("pimport.colStatus")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -183,7 +184,7 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
                             ))}
                           </ul>
                         ) : (
-                          <span className="text-xs">{r.exists ? "Güncellenecek" : "Yeni"}</span>
+                          <span className="text-xs">{r.exists ? t("pimport.willUpdate") : t("pimport.isNew")}</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -196,10 +197,10 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
-            Kapat
+            {t("pimport.close")}
           </Button>
           <Button disabled={!preview || preview.inputs.length === 0 || busy} onClick={() => void commit()}>
-            İçe aktar{preview && preview.inputs.length > 0 ? ` (${preview.inputs.length})` : ""}
+            {t("pimport.submit")}{preview && preview.inputs.length > 0 ? ` (${preview.inputs.length})` : ""}
           </Button>
         </DialogFooter>
       </DialogContent>
