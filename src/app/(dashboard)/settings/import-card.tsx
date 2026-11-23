@@ -5,16 +5,18 @@ import { toast } from "sonner";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useT } from "@/lib/i18n/client";
 import { importListingsAction } from "./actions";
 
 export function ImportCard({ disabled }: { disabled: boolean }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
 
   function run() {
     startTransition(async () => {
       const res = await importListingsAction();
       if (res.ok && res.data) {
-        toast.success(`İçe aktarma tamamlandı: ${res.data.created} yeni, ${res.data.updated} güncellenen, ${res.data.appStatusUpdated} uygulama ilanının durumu yenilendi, ${res.data.missing} Etsy'de bulunamadı.`);
+        toast.success(t("st.imp.done", { created: res.data.created, updated: res.data.updated, status: res.data.appStatusUpdated, missing: res.data.missing }));
       } else if (!res.ok) {
         toast.error(res.error);
       }
@@ -24,17 +26,14 @@ export function ImportCard({ disabled }: { disabled: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Etsy&apos;den İçe Aktar</CardTitle>
-        <CardDescription>
-          Etsy mağazanızdaki tüm ilanları (aktif, taslak, pasif, tükenen, süresi dolan) okur. Aktarılmış ilanlar
-          Etsy&apos;deki haliyle güncellenir; uygulamada oluşturulan ilanların içeriğine dokunulmaz, yalnızca Etsy durumu yenilenir.
-        </CardDescription>
+        <CardTitle>{t("st.imp.title")}</CardTitle>
+        <CardDescription>{t("st.imp.description")}</CardDescription>
       </CardHeader>
       <CardContent>
         <Button onClick={run} disabled={pending || disabled}>
-          <Download /> {pending ? "İçe aktarılıyor..." : "İlanları İçe Aktar"}
+          <Download /> {pending ? t("st.imp.running") : t("st.imp.run")}
         </Button>
-        {disabled && <p className="mt-2 text-sm text-muted-foreground">Önce Etsy hesabını bağlayın.</p>}
+        {disabled && <p className="mt-2 text-sm text-muted-foreground">{t("st.imp.connectFirst")}</p>}
       </CardContent>
     </Card>
   );

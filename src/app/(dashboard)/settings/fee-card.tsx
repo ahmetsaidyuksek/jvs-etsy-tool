@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DEFAULT_FEE_CONFIG, type EtsyFeeConfig } from "@/lib/profiles/fees";
+import { useT } from "@/lib/i18n/client";
 import { resetFeeConfigAction, saveFeeConfigAction } from "./actions";
 
 type Form = { listingFee: string; transactionPct: string; paymentPct: string; paymentFixed: string; offsiteAdsPct: string };
@@ -28,6 +29,7 @@ function toForm(c: Required<EtsyFeeConfig>): Form {
 }
 
 export function FeeCard({ initial }: { initial: Required<EtsyFeeConfig> }) {
+  const t = useT();
   const [form, setForm] = useState<Form>(() => toForm(initial));
   const [pending, startTransition] = useTransition();
 
@@ -45,7 +47,7 @@ export function FeeCard({ initial }: { initial: Required<EtsyFeeConfig> }) {
         paymentFixed: num(form.paymentFixed),
         offsiteAdsPct: num(form.offsiteAdsPct),
       });
-      if (res.ok) toast.success("Etsy ücretleri kaydedildi");
+      if (res.ok) toast.success(t("st.fees.saved"));
       else toast.error(res.error);
     });
   }
@@ -55,26 +57,24 @@ export function FeeCard({ initial }: { initial: Required<EtsyFeeConfig> }) {
       const res = await resetFeeConfigAction();
       if (res.ok) {
         setForm(toForm(DEFAULT_FEE_CONFIG));
-        toast.success("Varsayılan ücretler geri yüklendi");
+        toast.success(t("st.fees.resetDone"));
       } else toast.error(res.error);
     });
   }
 
   const fields: { key: keyof Form; label: string; hint: string; unit: string }[] = [
-    { key: "listingFee", label: "Listeleme ücreti", hint: "İlan başına", unit: "$" },
-    { key: "transactionPct", label: "İşlem ücreti", hint: "Fiyat + kargo üzerinden", unit: "%" },
-    { key: "paymentPct", label: "Ödeme işleme oranı", hint: "Fiyat + kargo üzerinden", unit: "%" },
-    { key: "paymentFixed", label: "Ödeme işleme sabit ücreti", hint: "Sipariş başına", unit: "$" },
-    { key: "offsiteAdsPct", label: "Offsite Ads oranı", hint: "0 = kapalı", unit: "%" },
+    { key: "listingFee", label: t("st.fees.listingFee"), hint: t("st.fees.listingFeeHint"), unit: "$" },
+    { key: "transactionPct", label: t("st.fees.transaction"), hint: t("st.fees.transactionHint"), unit: "%" },
+    { key: "paymentPct", label: t("st.fees.payment"), hint: t("st.fees.paymentHint"), unit: "%" },
+    { key: "paymentFixed", label: t("st.fees.paymentFixed"), hint: t("st.fees.paymentFixedHint"), unit: "$" },
+    { key: "offsiteAdsPct", label: t("st.fees.offsite"), hint: t("st.fees.offsiteHint"), unit: "%" },
   ];
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Etsy Ücretleri</CardTitle>
-        <CardDescription>
-          Profillerdeki kâr ve marj hesabında kullanılır. Etsy ücretleri değişirse buradan güncelleyin.
-        </CardDescription>
+        <CardTitle>{t("st.fees.title")}</CardTitle>
+        <CardDescription>{t("st.fees.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
@@ -95,10 +95,10 @@ export function FeeCard({ initial }: { initial: Required<EtsyFeeConfig> }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={save} disabled={pending}>
-            <Save /> {pending ? "Kaydediliyor..." : "Kaydet"}
+            <Save /> {pending ? t("st.saving") : t("st.save")}
           </Button>
           <Button variant="outline" onClick={reset} disabled={pending}>
-            <RotateCcw /> Varsayılana dön
+            <RotateCcw /> {t("st.resetDefault")}
           </Button>
         </div>
       </CardContent>

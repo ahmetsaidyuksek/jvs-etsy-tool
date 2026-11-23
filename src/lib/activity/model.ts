@@ -1,4 +1,5 @@
 // Etkinlik gunlugu: saf (DB'siz) mantik. Kategoriler, gizli bilgi temizleme, filtre, gun gruplama, bellek suresi.
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 
 export const ACTIVITY_LEVELS = ["info", "warn", "error"] as const;
 export type ActivityLevel = (typeof ACTIVITY_LEVELS)[number];
@@ -118,13 +119,13 @@ const DETAIL_LABELS: Record<string, string> = {
   sectionId: "Bölüm kimliği",
 };
 
-export function formatDetails(details: Details): DetailRow[] {
+export function formatDetails(details: Details, t: TFunction = DEFAULT_T): DetailRow[] {
   return Object.entries(details)
     .filter(([, v]) => v !== null && v !== "")
     .map(([key, v]) => ({
       key,
-      label: DETAIL_LABELS[key] ?? key,
-      value: typeof v === "boolean" ? (v ? "Evet" : "Hayır") : String(v),
+      label: key in DETAIL_LABELS ? t(`log.detail.${key as "count"}`) : key,
+      value: typeof v === "boolean" ? (v ? t("log.yes") : t("log.no")) : String(v),
     }));
 }
 
@@ -168,15 +169,15 @@ export function dayKey(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: LOG_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
-export function formatTime(date: Date): string {
-  return new Intl.DateTimeFormat("tr-TR", { timeZone: LOG_TIME_ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(date);
+export function formatTime(date: Date, intl = "tr-TR"): string {
+  return new Intl.DateTimeFormat(intl, { timeZone: LOG_TIME_ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(date);
 }
 
-export function dayLabel(key: string, now: Date): string {
-  if (key === dayKey(now)) return "Bugün";
-  if (key === dayKey(new Date(now.getTime() - 24 * 60 * 60 * 1000))) return "Dün";
+export function dayLabel(key: string, now: Date, t: TFunction = DEFAULT_T, intl = "tr-TR"): string {
+  if (key === dayKey(now)) return t("log.today");
+  if (key === dayKey(new Date(now.getTime() - 24 * 60 * 60 * 1000))) return t("log.yesterday");
   const [y, m, d] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric", weekday: "long" }).format(new Date(Date.UTC(y, m - 1, d)));
+  return new Intl.DateTimeFormat(intl, { timeZone: "UTC", day: "numeric", month: "long", year: "numeric", weekday: "long" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
 export function groupByDay<T extends { createdAt: Date }>(rows: readonly T[]): { day: string; rows: T[] }[] {

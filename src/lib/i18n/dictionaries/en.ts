@@ -3,6 +3,7 @@ import { wizardPartsEn } from "./wizard-parts/en";
 import { catalogPartsEn } from "./catalog-parts/en";
 import { printPartsEn } from "./print-parts/en";
 import { seoPartsEn } from "./seo-parts/en";
+import { restPartsEn } from "./rest-parts/en";
 
 export const en: Dictionary = {
   app: {
@@ -809,4 +810,5 @@ export const en: Dictionary = {
   ...printPartsEn,
   ...seoPartsEn,
   ...catalogPartsEn,
+  ...restPartsEn,
 };

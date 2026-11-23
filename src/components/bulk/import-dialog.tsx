@@ -95,7 +95,7 @@ export function ImportDialog({
       if (matches) updates++;
       else news++;
     }
-    const bad = validateRows(parsed.rows).filter((e) => Object.keys(e).length > 0).length;
+    const bad = validateRows(parsed.rows, t).filter((e) => Object.keys(e).length > 0).length;
     return { news, updates, bad };
   })();
 

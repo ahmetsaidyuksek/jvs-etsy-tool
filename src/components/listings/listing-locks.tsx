@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { LockGroup } from "@/lib/listing-types";
-import { LOCK_LABELS } from "@/lib/profiles/propagate";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Elle duzenlendigi icin profil degisikliklerinden korunan gruplar. "Profile geri bagla" kilidi kaldirir
@@ -26,6 +26,7 @@ export function ListingLocks({
   profileName: string | null;
 }) {
   const router = useRouter();
+  const t = useT();
   const [group, setGroup] = useState<LockGroup | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -40,11 +41,11 @@ export function ListingLocks({
         toast.error(res.error);
         return;
       }
-      toast.success(applyNow ? "Profile geri bağlandı ve profil değerleri uygulandı." : "Profile geri bağlandı.");
+      toast.success(applyNow ? t("lf.locks.doneApplied") : t("lf.locks.done"));
       setGroup(null);
       router.refresh();
     } catch {
-      toast.error("Profile geri bağlanamadı.");
+      toast.error(t("lf.locks.failed"));
     } finally {
       setBusy(false);
     }
@@ -55,17 +56,17 @@ export function ListingLocks({
       <Card>
         <CardContent className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
-            {profileName ? `“${profileName}” profili` : "Profil"} değiştiğinde bu gruplar güncellenmez:
+            {t("lf.locks.intro", { profile: profileName ? t("lf.locks.profileNamed", { name: profileName }) : t("lf.locks.profileGeneric") })}
           </p>
           <div className="flex flex-wrap gap-2">
             {locks.map((g) => (
               <div key={g} className="flex items-center gap-2">
                 <Badge variant="outline" className="border-transparent bg-amber-500/15 text-amber-700 dark:text-amber-400">
-                  <Lock className="size-3" /> {LOCK_LABELS[g]}
+                  <Lock className="size-3" /> {g === "pricing" ? t("lf.locks.badgePricing") : t("lf.locks.badgeMedia")}
                 </Badge>
                 {profileName && (
                   <Button type="button" size="sm" variant="outline" onClick={() => setGroup(g)}>
-                    <Link2 /> Profile geri bağla
+                    <Link2 /> {t("lf.locks.relink")}
                   </Button>
                 )}
               </div>
@@ -77,21 +78,20 @@ export function ListingLocks({
       <Dialog open={group !== null} onOpenChange={(o) => !o && !busy && setGroup(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{group === "pricing" ? "Fiyatlar" : "Görseller"} profile geri bağlansın mı?</DialogTitle>
+            <DialogTitle>{t("lf.locks.dialogTitle", { group: group === "pricing" ? t("lf.locks.pricing") : t("lf.locks.media") })}</DialogTitle>
             <DialogDescription>
-              Kilit kaldırılır; bu ilan bundan sonra profildeki {group === "pricing" ? "fiyat ve beden/renk" : "sabit görsel ve video"}{" "}
-              değişikliklerini izler. Profilin güncel değerleri şimdi uygulanırsa elle yaptığınız düzenleme üzerine yazılır.
+              {t("lf.locks.dialogBody", { follow: group === "pricing" ? t("lf.locks.pricingFollow") : t("lf.locks.mediaFollow") })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => setGroup(null)}>
-              Vazgeç
+              {t("lf.locks.cancel")}
             </Button>
             <Button variant="outline" disabled={busy} onClick={() => void run(false)}>
-              Sadece kilidi kaldır
+              {t("lf.locks.onlyUnlock")}
             </Button>
             <Button disabled={busy} onClick={() => void run(true)}>
-              {busy && <Loader2 className="animate-spin" />} Geri bağla ve uygula
+              {busy && <Loader2 className="animate-spin" />} {t("lf.locks.relinkApply")}
             </Button>
           </DialogFooter>
         </DialogContent>

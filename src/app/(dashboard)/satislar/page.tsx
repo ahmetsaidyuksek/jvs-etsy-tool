@@ -12,10 +12,11 @@ import { PrintedCheckbox } from "@/components/sales/printed-checkbox";
 import { SalesChart, type SalesPoint } from "@/components/sales/sales-chart";
 import { SyncSalesButton } from "@/components/sales/sync-sales-button";
 import { requireSession } from "@/lib/auth";
+import { INTL_TAGS } from "@/lib/i18n/config";
+import { getT } from "@/lib/i18n/server";
 import { getFeeConfig } from "@/lib/settings";
 import {
   DIMENSIONS,
-  DIMENSION_LABELS,
   GROUPS,
   RANGE_PRESETS,
   breakdown,
@@ -23,11 +24,11 @@ import {
   dayKey,
   parseBreakdownSort,
   parseDimension,
-  dimensionLabel,
   variationNames,
   parseGroup,
   resolveRange,
   summarize,
+  UNKNOWN_LABEL,
   type Group,
 } from "@/lib/sales/aggregate";
 import { currentTimeMs, loadOpenItems, loadOrders, loadSalesMeta, loadUnsold, parsePrintFilter, PRINT_FILTERS } from "@/lib/sales/queries";
@@ -36,18 +37,8 @@ import { cn } from "@/lib/utils";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-const VIEWS = [
-  { id: "ciro", label: "Ciro ve kâr" },
-  { id: "top", label: "En çok satanlar" },
-  { id: "siparis", label: "Sipariş listesi" },
-  { id: "satmayan", label: "Satmayanlar" },
-] as const;
-type ViewId = (typeof VIEWS)[number]["id"];
-
-const GROUP_LABELS: Record<Group, string> = { day: "Günlük", week: "Haftalık", month: "Aylık" };
-const PRINT_LABELS = { unprinted: "Basılmamış", printed: "Basılmış", all: "Tümü" } as const;
-const dateFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const dateTimeFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+const VIEW_IDS = ["ciro", "top", "siparis", "satmayan"] as const;
+type ViewId = (typeof VIEW_IDS)[number];
 
 function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
@@ -89,17 +80,25 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
   );
 }
 
-function labelOf(key: string, group: Group): string {
+function labelOf(key: string, group: Group, intl: string, weekOf: (date: string) => string): string {
   if (group === "month") return key;
   const d = new Date(`${key}T00:00:00Z`);
-  const s = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", timeZone: "UTC" }).format(d);
-  return group === "week" ? `${s} haftası` : s;
+  const s = new Intl.DateTimeFormat(intl, { day: "numeric", month: "short", timeZone: "UTC" }).format(d);
+  return group === "week" ? weekOf(s) : s;
 }
 
 async function SalesContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   // Veritabani ve saat her istekte okunur.
   await connection();
   await requireSession();
+  const { t, locale } = await getT();
+  const intl = INTL_TAGS[locale];
+  const dateFmt = new Intl.DateTimeFormat(intl, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const dateTimeFmt = new Intl.DateTimeFormat(intl, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  const num = (n: number) => formatNumber(n, intl);
+  const VIEWS = VIEW_IDS.map((id) => ({ id, label: t(`sales.views.${id}`) }));
+  const GROUP_LABELS: Record<Group, string> = { day: t("sales.groups.day"), week: t("sales.groups.week"), month: t("sales.groups.month") };
+  const dimensionLabel = (d: string) => (d.startsWith("var:") ? d.slice(4) : t(`sales.dims.${d as "sku"}`));
   const sp = await searchParams;
   const get = (k: string) => first(sp[k]);
   const view: ViewId = VIEWS.some((v) => v.id === get("view")) ? (get("view") as ViewId) : "ciro";
@@ -109,9 +108,9 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Satışlar</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{t("sales.title")}</h1>
         <p className="text-sm text-muted-foreground">
-          {meta.lastSyncAt ? `Son senkron: ${dateTimeFmt.format(meta.lastSyncAt)} (UTC) · ${formatNumber(meta.receiptCount)} sipariş` : "Henüz senkronlanmadı."} Etsy&apos;den yalnızca okunur; alıcı ad/adres bilgisi saklanmaz.
+          {meta.lastSyncAt ? t("sales.lastSync", { date: dateTimeFmt.format(meta.lastSyncAt), count: num(meta.receiptCount) }) : t("sales.notSynced")} {t("sales.readOnlyNote")}
         </p>
       </div>
       <SyncSalesButton />
@@ -123,7 +122,7 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
       <div className="space-y-6">
         {header}
         <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          Henüz sipariş verisi yok. &quot;Satışları senkron et&quot; ile son 365 günün siparişlerini alın (Etsy bağlı olmalı).
+          {t("sales.empty")}
         </p>
       </div>
     );
@@ -153,13 +152,11 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
         {tabs}
         <Card>
           <CardHeader>
-            <CardTitle>Açık siparişler (gönderilmemiş)</CardTitle>
-            <CardDescription>
-              {formatNumber(items.length)} kalem, {formatNumber(totalQty)} adet. &quot;Basıldı&quot; işareti yalnızca bu uygulamada tutulur; Etsy&apos;ye gönderilmez.
-            </CardDescription>
+            <CardTitle>{t("sales.openOrdersTitle")}</CardTitle>
+            <CardDescription>{t("sales.openOrdersDesc", { items: num(items.length), qty: num(totalQty) })}</CardDescription>
             <div className="pt-2">
               <Pills
-                items={PRINT_FILTERS.map((id) => ({ id, label: PRINT_LABELS[id] }))}
+                items={PRINT_FILTERS.map((id) => ({ id, label: t(`sales.print.${id}`) }))}
                 active={filter}
                 hrefFor={(id) => buildHref({ view: "siparis", print: id })}
               />
@@ -167,21 +164,21 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
           </CardHeader>
           <CardContent>
             {items.length === 0 ? (
-              <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Bu filtrede kalem yok.</p>
+              <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("sales.noItems")}</p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12">Basıldı</TableHead>
-                    <TableHead>Tarih</TableHead>
-                    <TableHead>Sipariş</TableHead>
-                    <TableHead>SKU</TableHead>
-                    <TableHead>Tasarım</TableHead>
-                    <TableHead>Profil</TableHead>
-                    <TableHead>Renk</TableHead>
-                    <TableHead>Beden</TableHead>
-                    <TableHead className="text-right">Adet</TableHead>
-                    <TableHead>Kişiselleştirme</TableHead>
+                    <TableHead className="w-12">{t("sales.cols.printed")}</TableHead>
+                    <TableHead>{t("sales.cols.date")}</TableHead>
+                    <TableHead>{t("sales.cols.order")}</TableHead>
+                    <TableHead>{t("sales.cols.sku")}</TableHead>
+                    <TableHead>{t("sales.cols.design")}</TableHead>
+                    <TableHead>{t("sales.cols.profile")}</TableHead>
+                    <TableHead>{t("sales.cols.color")}</TableHead>
+                    <TableHead>{t("sales.cols.size")}</TableHead>
+                    <TableHead className="text-right">{t("sales.cols.qty")}</TableHead>
+                    <TableHead>{t("sales.cols.personalization")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -229,31 +226,31 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
         {header}
         {tabs}
         <Pills
-          items={UNSOLD_WINDOWS.map((d) => ({ id: String(d), label: `${d} gün` }))}
+          items={UNSOLD_WINDOWS.map((d) => ({ id: String(d), label: t("sales.days", { count: d }) }))}
           active={String(days)}
           hrefFor={(id) => buildHref({ view: "satmayan", unsold: id })}
         />
         {coverageShort && (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-            Yerel sipariş verisi {dateFmt.format(meta.firstReceiptAt!)} tarihinden başlıyor; seçili dönemin tamamını kapsamıyor olabilir.
+            {t("sales.coverageShort", { date: dateFmt.format(meta.firstReceiptAt!) })}
           </p>
         )}
         <Card>
           <CardHeader>
-            <CardTitle>Son {days} günde satmayan SKU&apos;lar ({formatNumber(skus.length)})</CardTitle>
-            <CardDescription>En az bir aktif ilanı olan ama hiç satışı olmayan SKU&apos;lar. Yaş: en eski aktif ilanından bugüne.</CardDescription>
+            <CardTitle>{t("sales.unsoldSkusTitle", { days, count: num(skus.length) })}</CardTitle>
+            <CardDescription>{t("sales.unsoldSkusDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
             {skus.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Yok.</p>
+              <p className="text-sm text-muted-foreground">{t("sales.none")}</p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>SKU</TableHead>
-                    <TableHead>Bölüm</TableHead>
-                    <TableHead className="text-right">Aktif ilan</TableHead>
-                    <TableHead className="text-right">Yaş (gün)</TableHead>
+                    <TableHead>{t("sales.cols.sku")}</TableHead>
+                    <TableHead>{t("sales.cols.section")}</TableHead>
+                    <TableHead className="text-right">{t("sales.cols.activeListings")}</TableHead>
+                    <TableHead className="text-right">{t("sales.cols.ageDays")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -262,7 +259,7 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
                       <TableCell className="font-medium">{s.skuCode}</TableCell>
                       <TableCell>{s.sectionName ?? "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{s.listingCount}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatNumber(s.ageDays)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{num(s.ageDays)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -272,20 +269,20 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Satmayan aktif ilanlar ({formatNumber(listings.length)})</CardTitle>
-            <CardDescription>Uygulamada oluşturulan ve Etsy&apos;den içe aktarılan aktif ilanlar.</CardDescription>
+            <CardTitle>{t("sales.unsoldListingsTitle", { count: num(listings.length) })}</CardTitle>
+            <CardDescription>{t("sales.unsoldListingsDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
             {listings.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Yok.</p>
+              <p className="text-sm text-muted-foreground">{t("sales.none")}</p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>İlan</TableHead>
-                    <TableHead>SKU</TableHead>
-                    <TableHead>Bölüm</TableHead>
-                    <TableHead className="text-right">Yaş (gün)</TableHead>
+                    <TableHead>{t("sales.cols.listing")}</TableHead>
+                    <TableHead>{t("sales.cols.sku")}</TableHead>
+                    <TableHead>{t("sales.cols.section")}</TableHead>
+                    <TableHead className="text-right">{t("sales.cols.ageDays")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -299,10 +296,10 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
                       <TableCell className="whitespace-nowrap">{l.sku ?? l.skuCode ?? "—"}</TableCell>
                       <TableCell>{l.sectionName ?? "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatNumber(l.ageDays)}
+                        {num(l.ageDays)}
                         {l.ageDays < days && (
                           <Badge variant="secondary" className="ml-2">
-                            yeni
+                            {t("sales.newBadge")}
                           </Badge>
                         )}
                       </TableCell>
@@ -323,8 +320,8 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
   const [orders, fees] = await Promise.all([loadOrders(range.fromMs, range.toMs), getFeeConfig()]);
 
   const rangeItems = [
-    ...RANGE_PRESETS.map((d) => ({ id: String(d), label: `${d} gün` })),
-    { id: "custom", label: "Özel" },
+    ...RANGE_PRESETS.map((d) => ({ id: String(d), label: t("sales.days", { count: d }) })),
+    { id: "custom", label: t("sales.custom") },
   ];
   const activeRange = range.preset ? String(range.preset) : "custom";
   const rangeBar = (
@@ -337,15 +334,15 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
         {keep.dim && <input type="hidden" name="dim" value={keep.dim} />}
         {keep.sort && <input type="hidden" name="sort" value={keep.sort} />}
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Başlangıç
+          {t("sales.from")}
           <input type="date" name="from" defaultValue={dayKey(range.fromMs)} className="h-8 rounded-md border bg-background px-2 text-sm text-foreground" />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Bitiş
+          {t("sales.to")}
           <input type="date" name="to" defaultValue={dayKey(range.toMs - 86_400_000)} className="h-8 rounded-md border bg-background px-2 text-sm text-foreground" />
         </label>
         <button type="submit" className={buttonVariants({ variant: "outline", size: "sm" })}>
-          Uygula
+          {t("sales.apply")}
         </button>
       </form>
     </div>
@@ -363,7 +360,7 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
         {rangeBar}
         <Pills
           items={[
-            ...DIMENSIONS.map((d) => ({ id: d as string, label: DIMENSION_LABELS[d] })),
+            ...DIMENSIONS.map((d) => ({ id: d as string, label: dimensionLabel(d) })),
             ...variationNames(orders)
               .filter((n) => !["color", "size", "renk", "beden"].includes(n.toLowerCase()))
               .map((n) => ({ id: `var:${n}`, label: n })),
@@ -373,14 +370,12 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
         />
         <Card>
           <CardHeader>
-            <CardTitle>En çok satanlar: {dimensionLabel(dim)}</CardTitle>
-            <CardDescription>
-              {dateFmt.format(new Date(range.fromMs))} – {dateFmt.format(new Date(range.toMs - 1))}. Ciro yalnızca kalem tutarlarıdır (kargo/indirim hariç). Eşleşmeyenler &quot;Bilinmiyor&quot; altında toplanır.
-            </CardDescription>
+            <CardTitle>{t("sales.topTitle", { dim: dimensionLabel(dim) })}</CardTitle>
+            <CardDescription>{t("sales.topDesc", { from: dateFmt.format(new Date(range.fromMs)), to: dateFmt.format(new Date(range.toMs - 1)) })}</CardDescription>
           </CardHeader>
           <CardContent>
             {rows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Bu aralıkta satış yok.</p>
+              <p className="text-sm text-muted-foreground">{t("sales.noSalesRange")}</p>
             ) : (
               <Table>
                 <TableHeader>
@@ -388,24 +383,24 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
                     <TableHead>{dimensionLabel(dim)}</TableHead>
                     <TableHead className="text-right">
                       <Link href={sortLink("quantity")} className={cn("hover:underline", sort === "quantity" && "font-semibold text-foreground")}>
-                        Adet {sort === "quantity" ? "↓" : ""}
+                        {t("sales.quantity")} {sort === "quantity" ? "↓" : ""}
                       </Link>
                     </TableHead>
                     <TableHead className="text-right">
                       <Link href={sortLink("revenue")} className={cn("hover:underline", sort === "revenue" && "font-semibold text-foreground")}>
-                        Ciro {sort === "revenue" ? "↓" : ""}
+                        {t("sales.revenue")} {sort === "revenue" ? "↓" : ""}
                       </Link>
                     </TableHead>
-                    <TableHead className="text-right">Sipariş</TableHead>
+                    <TableHead className="text-right">{t("sales.orders")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.slice(0, 200).map((r) => (
                     <TableRow key={r.key}>
-                      <TableCell className="font-medium">{r.key}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatNumber(r.quantity)}</TableCell>
+                      <TableCell className="font-medium">{r.key === UNKNOWN_LABEL ? t("sales.unknown") : r.key}</TableCell>
+                      <TableCell className="text-right tabular-nums">{num(r.quantity)}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatUsdCents(r.revenueCents)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{formatNumber(r.orders)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{num(r.orders)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -420,7 +415,7 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
   const totals = summarize(orders, fees);
   const series = buildSeries(orders, range, group, fees);
   const chart: SalesPoint[] = series.map((p) => ({
-    label: labelOf(p.key, group),
+    label: labelOf(p.key, group, intl, (date) => t("sales.weekOf", { date })),
     revenue: p.revenueCents / 100,
     profit: p.profitCents / 100,
     orders: p.orders,
@@ -433,30 +428,30 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
       {tabs}
       {rangeBar}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Stat label="Sipariş" value={formatNumber(totals.orders)} />
-        <Stat label="Ürün adedi" value={formatNumber(totals.items)} />
-        <Stat label="Ciro" value={formatUsdCents(totals.revenueCents)} hint="kalemler − indirim + kargo" />
-        <Stat label="Tahmini Etsy ücretleri" value={formatUsdCents(totals.feesCents)} hint="Ayarlar > Etsy Ücretleri" />
+        <Stat label={t("sales.stats.orders")} value={num(totals.orders)} />
+        <Stat label={t("sales.stats.items")} value={num(totals.items)} />
+        <Stat label={t("sales.stats.revenue")} value={formatUsdCents(totals.revenueCents)} hint={t("sales.stats.revenueHint")} />
+        <Stat label={t("sales.stats.fees")} value={formatUsdCents(totals.feesCents)} hint={t("sales.stats.feesHint")} />
         <Stat
-          label="Tahmini üretim maliyeti"
+          label={t("sales.stats.cost")}
           value={formatUsdCents(totals.costCents)}
-          hint={totals.unknownCostItems > 0 ? `${formatNumber(totals.unknownCostItems)} kalemde maliyet bilinmiyor` : undefined}
+          hint={totals.unknownCostItems > 0 ? t("sales.stats.costUnknown", { count: num(totals.unknownCostItems) }) : undefined}
         />
         <Stat
-          label="Tahmini net kâr"
+          label={t("sales.stats.profit")}
           value={formatUsdCents(totals.profitCents)}
-          hint={`%${margin.toFixed(1)} marj`}
+          hint={t("sales.stats.margin", { pct: margin.toFixed(1) })}
           tone={totals.profitCents < 0 ? "negative" : undefined}
         />
       </div>
       {totals.unknownCostItems > 0 && (
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          {formatNumber(totals.unknownCostItems)} kalem için üretim maliyeti bulunamadı (ilan bir profille eşleşmiyor ya da profilde maliyet tanımlı değil); net kâr bu kalemler maliyetsiz hesaplandı, olduğundan yüksek olabilir.
+          {t("sales.unknownCostNote", { count: num(totals.unknownCostItems) })}
         </p>
       )}
       <Card>
         <CardHeader>
-          <CardTitle>Ciro ve tahmini net kâr</CardTitle>
+          <CardTitle>{t("sales.chartTitle")}</CardTitle>
           <div className="pt-2">
             <Pills
               items={GROUPS.map((g) => ({ id: g, label: GROUP_LABELS[g] }))}

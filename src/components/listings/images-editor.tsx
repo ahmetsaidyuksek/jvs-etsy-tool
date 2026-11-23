@@ -7,11 +7,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ALT_TEXT_MAX, IMAGES_MAX } from "@/lib/etsy/limits";
+import { useT } from "@/lib/i18n/client";
 import { newKey, type ImageRow } from "./form-values";
 
 export const MAX_IMAGES = IMAGES_MAX;
 
-const urlSchema = z.url({ message: "Geçerli bir görsel adresi girin (https://…)" });
+const urlSchema = z.url();
 
 export function ImagesEditor({
   rows,
@@ -22,22 +23,23 @@ export function ImagesEditor({
   onChange: (next: ImageRow[]) => void;
   error?: string;
 }) {
+  const t = useT();
   const [url, setUrl] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
 
   function add() {
     const trimmed = url.trim();
     if (rows.length >= MAX_IMAGES) {
-      setUrlError(`En fazla ${MAX_IMAGES} görsel eklenebilir`);
+      setUrlError(t("lf.images.max", { max: MAX_IMAGES }));
       return;
     }
     const parsed = urlSchema.safeParse(trimmed);
     if (!parsed.success) {
-      setUrlError(parsed.error.issues[0]?.message ?? "Geçersiz adres");
+      setUrlError(t("lf.images.invalidUrl"));
       return;
     }
     if (rows.some((r) => r.url === trimmed)) {
-      setUrlError("Bu görsel zaten eklendi");
+      setUrlError(t("lf.images.duplicate"));
       return;
     }
     onChange([...rows, { key: newKey(), url: trimmed, altText: "" }]);
@@ -68,7 +70,7 @@ export function ImagesEditor({
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
-          aria-label="Görsel adresi"
+          aria-label={t("lf.images.addressAria")}
           placeholder="https://…"
           value={url}
           inputMode="url"
@@ -80,12 +82,12 @@ export function ImagesEditor({
           onKeyDown={onUrlKeyDown}
         />
         <Button type="button" variant="secondary" onClick={add} disabled={rows.length >= MAX_IMAGES} className="shrink-0">
-          <Plus /> Ekle
+          <Plus /> {t("lf.images.add")}
         </Button>
       </div>
       {urlError && <p className="text-xs text-destructive">{urlError}</p>}
       <p className="text-xs text-muted-foreground">
-        {rows.length}/{MAX_IMAGES} görsel. İlk görsel kapak görseli olur; sıra ile Etsy&apos;deki sıra belirlenir.
+        {t("lf.images.count", { count: rows.length, max: MAX_IMAGES })}
       </p>
 
       {rows.length > 0 && (
@@ -99,7 +101,7 @@ export function ImagesEditor({
                 <span className="w-5 shrink-0 text-center text-xs tabular-nums text-muted-foreground">{index + 1}</span>
                 {/* Harici (Etsy CDN vb.) gorseller icin next/image yerine duz img kullaniliyor */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={row.url} alt={row.altText || `Görsel ${index + 1}`} className="size-16 shrink-0 rounded-md bg-muted object-cover" />
+                <img src={row.url} alt={row.altText || t("lf.images.alt", { n: index + 1 })} className="size-16 shrink-0 rounded-md bg-muted object-cover" />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-2">
@@ -109,22 +111,22 @@ export function ImagesEditor({
                   </p>
                 </div>
                 <Input
-                  aria-label={`Görsel ${index + 1} alt metni`}
-                  placeholder={`Alt metin (isteğe bağlı, ${row.altText.length}/${ALT_TEXT_MAX})`}
+                  aria-label={t("lf.images.altAria", { n: index + 1 })}
+                  placeholder={t("lf.images.altPlaceholder", { n: row.altText.length, max: ALT_TEXT_MAX })}
                   maxLength={ALT_TEXT_MAX}
                   value={row.altText}
                   onChange={(e) => patch(row.key, e.target.value)}
                 />
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <Button type="button" variant="ghost" size="icon" aria-label="Yukarı taşı" disabled={index === 0} onClick={() => move(index, -1)}>
+                <Button type="button" variant="ghost" size="icon" aria-label={t("lf.images.up")} disabled={index === 0} onClick={() => move(index, -1)}>
                   <ArrowUp />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Aşağı taşı"
+                  aria-label={t("lf.images.down")}
                   disabled={index === rows.length - 1}
                   onClick={() => move(index, 1)}
                 >
@@ -134,7 +136,7 @@ export function ImagesEditor({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Görseli kaldır"
+                  aria-label={t("lf.images.remove")}
                   onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
                 >
                   <Trash2 />

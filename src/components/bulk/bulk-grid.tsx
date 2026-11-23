@@ -179,13 +179,13 @@ export function BulkGrid({
 
   // --- Turetilmis degerler ---
   const errors = useMemo<ErrorsByKey>(() => {
-    const list = validateRows(rows);
+    const list = validateRows(rows, t);
     const map: ErrorsByKey = {};
     rows.forEach((r, i) => {
       if (Object.keys(list[i]).length > 0) map[r._key] = list[i];
     });
     return map;
-  }, [rows]);
+  }, [rows, t]);
 
   const errorRowCount = Object.keys(errors).length;
   const errorCellCount = useMemo(
@@ -511,7 +511,7 @@ export function BulkGrid({
       toast.info(t("bulk.toast.nothingToSave"));
       return true;
     }
-    const list = validateRows(rowsRef.current);
+    const list = validateRows(rowsRef.current, t);
     const invalidKeys = new Set(
       rowsRef.current.filter((_, i) => Object.keys(list[i]).length > 0).map((r) => r._key),
     );

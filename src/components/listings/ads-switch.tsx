@@ -4,9 +4,11 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { setListingAdsAction } from "@/app/(dashboard)/listings/actions";
+import { useT } from "@/lib/i18n/client";
 
 /** Etsy Ads takip anahtari (yalnizca yerel). Iyimser guncelleme; hata olursa geri alinir. */
 export function AdsSwitch({ id, initial, size = "sm" }: { id: string; initial: boolean; size?: "sm" | "default" }) {
+  const t = useT();
   const [checked, setChecked] = useState(initial);
   const [pending, startTransition] = useTransition();
 
@@ -28,7 +30,7 @@ export function AdsSwitch({ id, initial, size = "sm" }: { id: string; initial: b
       checked={checked}
       onCheckedChange={(v) => change(v === true)}
       disabled={pending}
-      aria-label="Etsy Ads takibi"
+      aria-label={t("lf.ads.track")}
     />
   );
 }

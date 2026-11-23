@@ -1,6 +1,7 @@
 // Ilan sablon kodlari ({title}, {sku}, {colors} ...). Saf ve istemci-guvenli (I/O yok).
 // Sablon metni profilde/ilanda OLDUGU GIBI saklanir; kodlar Etsy'ye gonderilirken (canli) cozulur.
 import { priceMatrixKey, type PriceMatrixEntry } from "@/lib/listing-types";
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import { identifyAxes, type InventoryOpts } from "@/lib/sync/inventory";
 
 export type TemplateCode = "title" | "sku" | "design" | "section" | "designs" | "colors" | "sizes" | "variations" | "price" | "min_price";
@@ -101,11 +102,13 @@ export function resolveTemplate(text: string, ctx: TemplateContext): TemplateRes
 }
 
 /** Basliga ozgu kural: {title} baslikta kullanilamaz (kendine gonderme). Hata yoksa null. */
-export function validateTitleTemplate(title: string): string | null {
-  return extractCodes(title).includes("title") ? "Başlıkta {title} kullanılamaz" : null;
+export function validateTitleTemplate(title: string, t: TFunction = DEFAULT_T): string | null {
+  return extractCodes(title).includes("title") ? t("lim.titleCode") : null;
 }
 
-export const unknownCodeWarning = (code: string) => `Bilinmeyen kod: ${code}`;
+export const unknownCodeWarning = (code: string) => DEFAULT_T("lim.unknownCode", { code });
+/** Cevrilmis uyari: `.map(unknownCodeWarningT(t))`. */
+export const unknownCodeWarningT = (t: TFunction) => (code: string) => t("lim.unknownCode", { code });
 
 type VariationLike = { propertyName: string; value: string; isEnabled?: boolean; price?: number | null };
 

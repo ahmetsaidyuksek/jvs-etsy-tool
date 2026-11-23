@@ -139,7 +139,7 @@ export function ListingsSelectionBar() {
       let failed = 0;
       let invalid = 0;
       if (changedRows.length > 0) {
-        const errs = validateRows(changedRows);
+        const errs = validateRows(changedRows, t);
         const valid = changedRows.filter((_, i) => Object.keys(errs[i]).length === 0);
         invalid = changedRows.length - valid.length;
         for (let i = 0; i < valid.length; i += SAVE_CHUNK) {

@@ -13,3 +13,6 @@ export function isLocale(value: unknown): value is Locale {
 export function toLocale(value: unknown): Locale {
   return isLocale(value) ? value : DEFAULT_LOCALE;
 }
+
+/** Intl bicim etiketleri (tarih/sayi). */
+export const INTL_TAGS: Record<Locale, string> = { tr: "tr-TR", en: "en-US", de: "de-DE" };

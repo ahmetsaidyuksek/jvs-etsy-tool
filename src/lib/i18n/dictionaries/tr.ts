@@ -3,6 +3,7 @@ import { wizardPartsTr } from "./wizard-parts/tr";
 import { catalogPartsTr } from "./catalog-parts/tr";
 import { printPartsTr } from "./print-parts/tr";
 import { seoPartsTr } from "./seo-parts/tr";
+import { restPartsTr } from "./rest-parts/tr";
 
 export const tr = {
   app: {
@@ -809,4 +810,5 @@ export const tr = {
   ...printPartsTr,
   ...seoPartsTr,
   ...catalogPartsTr,
+  ...restPartsTr,
 } as const;

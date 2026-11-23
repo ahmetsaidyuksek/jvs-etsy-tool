@@ -9,6 +9,8 @@ import {
 } from "@/lib/etsy/options";
 import type { DefaultHints } from "@/components/listings/form-values";
 import type { ListingDefaults } from "@/lib/settings";
+import { getT } from "@/lib/i18n/server";
+import { serverError } from "@/lib/i18n/server-errors";
 
 export type EtsyOptions = {
   shippingProfiles: Option[];
@@ -25,6 +27,7 @@ export type EtsyOptions = {
  * hata mesajı ile birlikte boş listeler döner; form yine çalışır.
  */
 export async function loadEtsyOptions(): Promise<EtsyOptions> {
+  const { t } = await getT();
   try {
     const api = await getEtsy();
     const [shipping, returns, partners, taxonomy, readiness] = await Promise.all([
@@ -39,13 +42,20 @@ export async function loadEtsyOptions(): Promise<EtsyOptions> {
       returnPolicies: returns.map((r) => ({
         value: String(r.return_policy_id),
         label: r.accepts_returns
-          ? `İade kabul edilir${r.return_deadline ? ` (${r.return_deadline} gün)` : ""}`
-          : "İade kabul edilmez",
+          ? r.return_deadline
+            ? t("st.returnAcceptsDays", { days: r.return_deadline })
+            : t("st.returnAccepts")
+          : t("st.returnRejects"),
       })),
       productionPartners: partners.map((p) => ({ value: String(p.production_partner_id), label: p.partner_name })),
       readinessStates: readiness.map((r) => ({
         value: String(r.readiness_state_id),
-        label: `${r.readiness_state === "ready_to_ship" ? "Gönderime hazır" : "Siparişe göre"} · ${r.min_processing_time}-${r.max_processing_time} ${r.processing_time_unit === "weeks" ? "hafta" : "gün"}`,
+        label: t("st.processing", {
+          kind: r.readiness_state === "ready_to_ship" ? t("st.readyToShip") : t("st.madeToOrder"),
+          min: r.min_processing_time,
+          max: r.max_processing_time,
+          unit: r.processing_time_unit === "weeks" ? t("st.weeks") : t("st.days"),
+        }),
       })),
       taxonomy: flattenTaxonomy(taxonomy),
       error: null,
@@ -57,7 +67,7 @@ export async function loadEtsyOptions(): Promise<EtsyOptions> {
       productionPartners: [],
       readinessStates: [],
       taxonomy: [],
-      error: err instanceof Error && err.message ? err.message : "Bilinmeyen hata",
+      error: await serverError(err, "st.unknownError", 1000),
     };
   }
 }
@@ -88,6 +98,6 @@ export async function loadTaxonomyProperties(taxonomyId: number): Promise<Taxono
     const api = await getEtsy();
     return { ok: true, properties: parseTaxonomyProperties(await api.getTaxonomyNodeProperties(taxonomyId)) };
   } catch (err) {
-    return { ok: false, error: err instanceof Error && err.message ? err.message : "Bilinmeyen hata" };
+    return { ok: false, error: await serverError(err, "st.unknownError", 1000) };
   }
 }

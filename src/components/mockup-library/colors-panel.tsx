@@ -27,7 +27,7 @@ function ColorRow({ c, first, last, busy, run }: { c: MockupColorDTO; first: boo
   const t = useT();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(c.name);
-  const err = editing ? colorNameError(name) : null;
+  const err = editing ? colorNameError(name, t) : null;
 
   async function saveName() {
     if (name.trim() === c.name) return setEditing(false);
@@ -97,7 +97,7 @@ export function ColorsPanel({ colors, onState, onNewColor }: { colors: MockupCol
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
   const [shade, setShade] = useState<Shade>("light");
-  const err = name.trim() ? colorNameError(name) : null;
+  const err = name.trim() ? colorNameError(name, t) : null;
 
   async function run(p: Promise<LibResult>, okMsg?: string): Promise<boolean> {
     setBusy(true);

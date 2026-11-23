@@ -54,7 +54,7 @@ export function MockupFields({
   const garments = optionsWith(options.garmentTypes, keep?.garmentType ? [keep.garmentType] : []);
 
   async function addColor() {
-    const e = colorNameError(newName);
+    const e = colorNameError(newName, t);
     if (e) return setErr(e);
     setBusy(true);
     const id = await onNewColor?.(newName.trim(), newShade);

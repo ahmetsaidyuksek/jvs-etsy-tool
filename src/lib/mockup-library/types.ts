@@ -3,6 +3,7 @@
 // Veri modeli: MockupColor (ad benzersiz, ton light|dark) <- LibraryMockup.colorId; ProfileMockupLink(profileId, libraryMockupId, colorValue?)
 // profili mockup'a baglar. Baglantinin `colorValue`'u doluysa mockup o PROFIL rengine hizmet eder (adlar farkliysa); bossa mockup rengi adi kullanilir.
 import { z } from "zod";
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import type { PrintArea } from "@/lib/mockups/geometry";
 import { IMAGE_MIME_TYPES, MAX_MEDIA_BYTES, driveIdSchema, selectionSchema, type MediaStatus } from "@/lib/profile-media/types";
 
@@ -50,12 +51,12 @@ export type LibraryState = { colors: MockupColorDTO[]; mockups: LibraryMockupDTO
 export const EMPTY_LIBRARY_STATE: LibraryState = { colors: [], mockups: [], connected: false };
 
 /** Renk adi hatasi ya da null (dosya adinda kullanildigi icin yasak karakterler reddedilir). */
-export function colorNameError(raw: string): string | null {
-  const t = raw.trim();
-  if (!t) return "Renk adı boş olamaz.";
-  if (t.length > MAX_COLOR_NAME_LENGTH) return `Renk adı en fazla ${MAX_COLOR_NAME_LENGTH} karakter olmalı.`;
-  if (/[\\/:*?"<>|\u0000-\u001f]/.test(t)) return 'Renk adı şu karakterleri içeremez: \\ / : * ? " < > |';
-  if (t.startsWith(".")) return "Renk adı nokta ile başlayamaz.";
+export function colorNameError(raw: string, t: TFunction = DEFAULT_T): string | null {
+  const s = raw.trim();
+  if (!s) return t("opt.colorEmpty");
+  if (s.length > MAX_COLOR_NAME_LENGTH) return t("opt.colorMax", { max: MAX_COLOR_NAME_LENGTH });
+  if (/[\\/:*?"<>|\u0000-\u001f]/.test(s)) return t("opt.colorChars");
+  if (s.startsWith(".")) return t("opt.colorDot");
   return null;
 }
 

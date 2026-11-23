@@ -21,6 +21,8 @@ import { ListingReadinessCard } from "@/components/readiness/readiness-card";
 import { computeReadiness } from "@/lib/readiness/load";
 import { getListingDefaults } from "@/lib/settings";
 import { getT } from "@/lib/i18n/server";
+import { INTL_TAGS, type Locale } from "@/lib/i18n/config";
+import type { TFunction } from "@/lib/i18n/default-t";
 import { ListingStats } from "@/components/performance/listing-stats";
 import { SeoPanel } from "@/components/seo/seo-panel";
 import { ListingTranslationsPanel, type LanguageState } from "@/components/translations/listing-translations-panel";
@@ -32,20 +34,18 @@ import { generateFromProfile, getListingTranslations } from "@/lib/translations/
 // Duzenleme sayfasi blocking olarak isaretlenir (prerender sirasinda calisir hale gelmesi icin).
 export const instant = false;
 
-const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Europe/Istanbul",
-});
+function formatDate(d: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(INTL_TAGS[locale], { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(d);
+}
 
-function AdsPanel({ listing }: { listing: ListingDTO }) {
+function AdsPanel({ listing, t }: { listing: ListingDTO; t: TFunction }) {
   return (
     <Card>
       <CardContent className="space-y-2">
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm font-medium">
             <AdsSwitch id={listing.id} initial={listing.adsEnabled} size="default" />
-            Etsy Ads takibi
+            {t("lf.ads.track")}
           </label>
           <a
             href="https://www.etsy.com/your/shops/me/advertising"
@@ -53,24 +53,22 @@ function AdsPanel({ listing }: { listing: ListingDTO }) {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
           >
-            Etsy Ads&apos;te aç <ExternalLink className="size-3.5" />
+            {t("lf.ads.open")} <ExternalLink className="size-3.5" />
           </a>
           {listing.etsyListingId && (
             <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-              Etsy ilan no: <span className="font-mono">{listing.etsyListingId}</span>
+              {t("lf.ads.etsyId")} <span className="font-mono">{listing.etsyListingId}</span>
               <CopyIdButton value={listing.etsyListingId} />
             </span>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          Etsy&apos;de reklam ayarı Etsy Ads panelinden yapılır; burası yalnızca takip içindir.
-        </p>
+        <p className="text-xs text-muted-foreground">{t("lf.ads.note")}</p>
       </CardContent>
     </Card>
   );
 }
 
-function SyncInfo({ listing }: { listing: ListingDTO }) {
+function SyncInfo({ listing, t, locale }: { listing: ListingDTO; t: TFunction; locale: Locale }) {
   return (
     <>
       {listing.origin === "imported" && (
@@ -81,12 +79,8 @@ function SyncInfo({ listing }: { listing: ListingDTO }) {
         >
           <Lock className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" />
           <div>
-            <p className="font-medium">Mağazadan içe aktarıldı — salt okunur</p>
-            <p className="mt-0.5 text-muted-foreground">
-              Bu ilan Etsy mağazanızdan okundu. Uygulama Etsy&apos;deki bu ilanı hiçbir zaman değiştirmez, göndermez ya da
-              silmez; burada da düzenlenemez. İlan listesinden &quot;Uygulamadan kaldır&quot; yalnızca bu uygulamadaki
-              kaydı siler.
-            </p>
+            <p className="font-medium">{t("lf.sync.importedTitle")}</p>
+            <p className="mt-0.5 text-muted-foreground">{t("lf.sync.importedBody")}</p>
           </div>
         </div>
       )}
@@ -106,18 +100,18 @@ function SyncInfo({ listing }: { listing: ListingDTO }) {
                 Etsy #{listing.etsyListingId} <ExternalLink className="size-3.5" />
               </a>
             ) : (
-              <span className="text-sm text-muted-foreground">Henüz Etsy&apos;ye gönderilmedi</span>
+              <span className="text-sm text-muted-foreground">{t("lf.sync.notPushed")}</span>
             )}
           </div>
           <p className="text-sm text-muted-foreground">
-            Son senkron: {listing.lastSyncedAt ? dateFormatter.format(listing.lastSyncedAt) : "—"}
+            {t("lf.sync.lastSync", { date: listing.lastSyncedAt ? formatDate(listing.lastSyncedAt, locale) : "—" })}
           </p>
         </CardContent>
       </Card>
 
       {listing.syncStatus === "error" && listing.syncError && (
         <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          <p className="font-medium">Son Etsy gönderimi başarısız oldu</p>
+          <p className="font-medium">{t("lf.sync.failedTitle")}</p>
           <p className="mt-1 break-words">{listing.syncError}</p>
         </div>
       )}
@@ -126,16 +120,16 @@ function SyncInfo({ listing }: { listing: ListingDTO }) {
 }
 
 async function EditListingContent({ listing }: { listing: ListingDTO }) {
+  const { t, locale } = await getT();
   const [defaults, options, profile, skuRow, sectionRow, readiness] = await Promise.all([
     getListingDefaults(),
     loadEtsyOptions(),
     listing.profileId ? prisma.listingProfile.findUnique({ where: { id: listing.profileId }, select: { name: true } }) : null,
     listing.skuId ? prisma.sku.findUnique({ where: { id: listing.skuId }, select: { code: true, _count: { select: { designs: true } } } }) : null,
     listing.sectionId ? prisma.section.findUnique({ where: { id: listing.sectionId }, select: { name: true } }) : null,
-    computeReadiness([listing]),
+    computeReadiness([listing], t),
   ]);
   const readinessResult = readiness.get(listing.id);
-  const { t } = await getT();
   const imported = listing.origin === "imported";
   const [perf, seoMap, stored, generated] = await Promise.all([
     loadListingPerformance(listing),
@@ -150,8 +144,8 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
     const warnCount = readinessResult.items.filter((i) => i.level === "warn").length;
     extraTabs.push({
       id: "hazirlik",
-      label: "Yayına hazırlık",
-      badge: errorCount > 0 ? `${errorCount} sorun` : warnCount > 0 ? `${warnCount} uyarı` : "Hazır",
+      label: t("lf.tabs.readiness"),
+      badge: errorCount > 0 ? t("lf.tabs.issues", { count: errorCount }) : warnCount > 0 ? t("lf.tabs.warnings", { count: warnCount }) : t("lf.tabs.ready"),
       badgeTone: errorCount > 0 ? "error" : warnCount > 0 ? "warn" : "success",
       content: <ListingReadinessCard result={readinessResult} />,
     });
@@ -183,18 +177,18 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
       content: <ListingTranslationsPanel listingId={listing.id} hasProfile={listing.profileId != null} languages={languages} />,
     });
   }
-  extraTabs.push({ id: "reklam", label: "Etsy Ads", content: <AdsPanel listing={listing} /> });
+  extraTabs.push({ id: "reklam", label: t("lf.tabs.ads"), content: <AdsPanel listing={listing} t={t} /> });
   if (listing.origin !== "imported" && listing.lockedGroups.length > 0) {
     extraTabs.push({
       id: "kilitler",
-      label: "Profil kilitleri",
+      label: t("lf.tabs.locks"),
       badge: listing.lockedGroups.length,
       content: <ListingLocks listingId={listing.id} locks={listing.lockedGroups} profileName={profile?.name ?? null} />,
     });
   }
   return (
     <div className="space-y-6">
-      <SyncInfo listing={listing} />
+      <SyncInfo listing={listing} t={t} locale={locale} />
       <ListingStats perf={perf} />
       <ListingForm
         extraTabs={extraTabs}
@@ -224,6 +218,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
   // Oturum cerezi istek aninda okunur; sayfa statik kabuk olarak sunulmaz ve kayit yoksa
   // notFound() akis baslamadan calisir (404 durumu).
   await requireSession();
+  const { t } = await getT();
   const { id } = await params;
   const listing = await getListing(id);
   if (!listing) notFound();
@@ -232,10 +227,10 @@ export default async function EditListingPage({ params }: { params: Promise<{ id
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Listelemeyi Düzenle</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("lf.page.title")}</h1>
           <p className="text-muted-foreground">
             <Link href="/listings" className="hover:underline">
-              Listelemelere dön
+              {t("lf.page.back")}
             </Link>
           </p>
         </div>

@@ -233,7 +233,7 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
               const d = drafts[r.id];
               const dirty = dirtyIds.includes(r.id);
               const resolved = resolveTemplate(d.title, { ...r.ctx, title: "" }).text;
-              const titleProblem = d.title.trim() ? validateTitle(resolved) : t("wizard.text.titleRequired");
+              const titleProblem = d.title.trim() ? validateTitle(resolved, t) : t("wizard.text.titleRequired");
               const hasCodes = resolved !== d.title;
               return (
                 <TableRow key={r.id} data-state={selected.has(r.id) ? "selected" : undefined} className="align-top">
@@ -281,8 +281,8 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
                       value={d.tags}
                       onChange={(next) => setDraft(r.id, { tags: next })}
                       max={TAGS_MAX}
-                      noun="etiket"
-                      validate={validateTag}
+                      noun={t("lf.nouns.tag")}
+                      validate={(s) => validateTag(s, t)}
                     />
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={d.tags.length >= TAGS_MAX ? "default" : "outline"} className="tabular-nums">

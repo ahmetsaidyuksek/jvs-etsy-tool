@@ -7,14 +7,10 @@ import { Link2, Link2Off, PlugZap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useT } from "@/lib/i18n/client";
 import { disconnectAction, testConnectionAction } from "./actions";
 
-const ERROR_MESSAGES: Record<string, string> = {
-  config: "Etsy yapılandırması eksik (ETSY_API_KEY / ETSY_REDIRECT_URI).",
-  denied: "Etsy erişim izni verilmedi.",
-  state: "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin.",
-  exchange: "Etsy ile bağlantı kurulamadı. Lütfen tekrar deneyin.",
-};
+const ERROR_KEYS = { config: "st.conn.errConfig", denied: "st.conn.errDenied", state: "st.conn.errState", exchange: "st.conn.errExchange" } as const;
 
 type Props = {
   connected: boolean;
@@ -26,6 +22,7 @@ type Props = {
 
 export function ConnectionCard({ connected, shopName, shopId, expiresAtLabel, flash }: Props) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const shown = useRef(false);
 
@@ -34,19 +31,19 @@ export function ConnectionCard({ connected, shopName, shopId, expiresAtLabel, fl
     if (shown.current) return;
     if (flash.connected) {
       shown.current = true;
-      toast.success("Etsy hesabı bağlandı.");
+      toast.success(t("st.conn.okToast"));
       router.replace("/settings");
     } else if (flash.error) {
       shown.current = true;
-      toast.error(ERROR_MESSAGES[flash.error] ?? "Etsy bağlantısı sırasında bir hata oluştu.");
+      toast.error(t(ERROR_KEYS[flash.error as keyof typeof ERROR_KEYS] ?? "st.conn.errGeneric"));
       router.replace("/settings");
     }
-  }, [flash, router]);
+  }, [flash, router, t]);
 
   function disconnect() {
     startTransition(async () => {
       const res = await disconnectAction();
-      if (res.ok) toast.success("Bağlantı kesildi.");
+      if (res.ok) toast.success(t("st.conn.disconnected"));
       else toast.error(res.error);
     });
   }
@@ -54,7 +51,7 @@ export function ConnectionCard({ connected, shopName, shopId, expiresAtLabel, fl
   function test() {
     startTransition(async () => {
       const res = await testConnectionAction();
-      if (res.ok) toast.success(`Bağlantı başarılı (kullanıcı no: ${res.data?.userId}).`);
+      if (res.ok) toast.success(t("st.conn.testOk", { id: res.data?.userId ?? "" }));
       else toast.error(res.error);
     });
   }
@@ -62,17 +59,17 @@ export function ConnectionCard({ connected, shopName, shopId, expiresAtLabel, fl
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Etsy Bağlantısı</CardTitle>
-        <CardDescription>İlanları Etsy mağazanızla senkronize etmek için hesabınızı bağlayın.</CardDescription>
+        <CardTitle>{t("st.conn.title")}</CardTitle>
+        <CardDescription>{t("st.conn.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Badge variant={connected ? "default" : "secondary"}>{connected ? "Bağlı" : "Bağlı değil"}</Badge>
+          <Badge variant={connected ? "default" : "secondary"}>{connected ? t("st.conn.connected") : t("st.conn.notConnected")}</Badge>
           {connected && (
             <span className="text-muted-foreground">
-              {shopName ?? "Mağaza"}
+              {shopName ?? t("st.conn.shop")}
               {shopId ? ` (#${shopId})` : ""}
-              {expiresAtLabel ? ` · Token geçerlilik: ${expiresAtLabel}` : ""}
+              {expiresAtLabel ? t("st.conn.token", { date: expiresAtLabel }) : ""}
             </span>
           )}
         </div>
@@ -81,15 +78,15 @@ export function ConnectionCard({ connected, shopName, shopId, expiresAtLabel, fl
           {connected ? (
             <>
               <Button variant="outline" onClick={test} disabled={pending}>
-                <PlugZap /> Bağlantıyı Test Et
+                <PlugZap /> {t("st.conn.test")}
               </Button>
               <Button variant="destructive" onClick={disconnect} disabled={pending}>
-                <Link2Off /> Bağlantıyı Kes
+                <Link2Off /> {t("st.conn.disconnect")}
               </Button>
             </>
           ) : (
             <Button render={<a href="/api/etsy/connect" />} nativeButton={false}>
-              <Link2 /> Etsy&apos;ye Bağlan
+              <Link2 /> {t("st.conn.connect")}
             </Button>
           )}
         </div>

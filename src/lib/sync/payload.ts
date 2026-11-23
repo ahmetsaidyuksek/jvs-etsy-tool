@@ -24,7 +24,8 @@ import {
   type PersonalizationQuestion,
 } from "@/lib/personalization";
 import type { ListingDefaults } from "@/lib/settings";
-import { resolveListingTexts, unknownCodeWarning, type TemplateExtra } from "@/lib/templates/listing-template";
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
+import { resolveListingTexts, unknownCodeWarningT, type TemplateExtra } from "@/lib/templates/listing-template";
 import { CUSTOM_PROPERTY_IDS, buildInventory, inventoryProductCap, minOfferingPrice } from "./inventory";
 import { SyncError } from "./errors";
 
@@ -50,6 +51,8 @@ export type PayloadContext = {
   etsySectionId?: number | string;
   /** Sablon kodlari icin SKU/bolum bilgisi ({sku}, {section}, {designs}); verilmezse l.sku kullanilir */
   template?: TemplateExtra;
+  /** Uyari metinlerinin dili (verilmezse Turkce) */
+  t?: TFunction;
 };
 
 export type ResolvedListing = {
@@ -81,8 +84,9 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
   add(validateTitle(texts.title));
   if (!l.description.trim()) errors.push(RESOLVE_MESSAGES.descriptionEmpty);
   else add(validateDescription(texts.description));
-  for (const c of texts.unknown) warnings.push(unknownCodeWarning(c));
-  for (const c of texts.empty) warnings.push(`${c} kodu boş çözüldü (ilgili veri yok).`);
+  const T = ctx.t ?? DEFAULT_T;
+  for (const c of texts.unknown) warnings.push(unknownCodeWarningT(T)(c));
+  for (const c of texts.empty) warnings.push(T("lf.form.codeEmpty", { code: c }));
   add(validatePriceCents(l.price));
   add(validateQuantity(l.quantity));
   if (l.sku) add(validateSku(l.sku));

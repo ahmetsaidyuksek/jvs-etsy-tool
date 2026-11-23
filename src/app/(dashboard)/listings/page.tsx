@@ -96,7 +96,7 @@ async function ListingsContent({ searchParams }: PageProps) {
   if (query.view === "table") {
     const [all, options] = await Promise.all([listListingsFull({ ...filters, take: MAX_TABLE_ROWS }), loadEtsyOptions()]);
     // Yayina hazirlik: baglam bir kez toplu yuklenir; filtre varsa yalnizca uyanlar gosterilir
-    const readiness = await computeReadiness(all);
+    const readiness = await computeReadiness(all, t);
     const listings = ready
       ? all.filter((l) => {
           const r = readiness.get(l.id);
@@ -140,7 +140,7 @@ async function ListingsContent({ searchParams }: PageProps) {
   if (ready) {
     // "Yayina hazirlik" filtresi: uyan tum ilanlarin hazirligi hesaplanir (toplu), sonra sayfalanir
     const allIds = await listListingIds(filters);
-    const all = await computeReadinessByIds(allIds);
+    const all = await computeReadinessByIds(allIds, t);
     const matching = allIds.filter((id) => {
       const r = all.get(id);
       return r?.applicable && (ready === "errors" ? r.errors > 0 : r.warnings > 0);
@@ -154,7 +154,7 @@ async function ListingsContent({ searchParams }: PageProps) {
     total = await countListings(filters);
     currentPage = Math.min(page, Math.max(1, Math.ceil(total / LIST_PAGE_SIZE)));
     listings = await listListings({ ...filters, take: LIST_PAGE_SIZE, skip: (currentPage - 1) * LIST_PAGE_SIZE });
-    readinessMap = await computeReadinessByIds(listings.map((l) => l.id));
+    readinessMap = await computeReadinessByIds(listings.map((l) => l.id), t);
   }
 
   return (

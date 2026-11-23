@@ -15,6 +15,7 @@ import { loadCopyTargets, copyListingToTarget, ListingCopyError, type CopyTarget
 import { libraryTagsForListings } from "@/lib/tags/service";
 import { syncAllListingsFromEtsy, type SyncSummary } from "@/lib/sync/sync-all";
 import { previewPushPlan, pushListingToEtsy } from "@/lib/sync/listings";
+import { serverError, tr } from "@/lib/i18n/server-errors";
 import type { PushPlan } from "@/lib/sync/push";
 
 export type SaveResult =
@@ -24,14 +25,12 @@ export type SaveResult =
 const idSchema = z.string().min(1).max(64);
 export type SimpleResult = { ok: true } | { ok: false; error: string };
 
-function messageOf(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message ? err.message.slice(0, 300) : fallback;
-}
+const messageOf = serverError;
 
-function parseListing(input: unknown): { ok: true; data: ListingInput } | { ok: false; error: string } {
+async function parseListing(input: unknown): Promise<{ ok: true; data: ListingInput } | { ok: false; error: string }> {
   const parsed = listingInputSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değerler" };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? (await tr("srv.invalidValues")) };
   }
   return { ok: true, data: parsed.data };
 }
@@ -43,7 +42,7 @@ async function tryPush(id: string): Promise<string | undefined> {
     await logListingPush(id);
     return undefined;
   } catch (err) {
-    const message = messageOf(err, "Etsy'ye gönderilemedi.");
+    const message = await messageOf(err, "srv.pushFailed");
     await logListingPush(id, message);
     return message;
   }
@@ -55,17 +54,17 @@ export async function updateListingAction(
   opts: { push: boolean },
 ): Promise<SaveResult> {
   await requireSession();
-  const parsed = parseListing(input);
+  const parsed = await parseListing(input);
   if (!parsed.ok) return parsed;
   try {
     const updated = await updateListing(id, parsed.data, { source: "manual" });
-    if (!updated) return { ok: false, error: "İlan bulunamadı." };
+    if (!updated) return { ok: false, error: (await tr("srv.listingNotFound")) };
     const pushError = opts.push ? await tryPush(id) : undefined;
     revalidatePath("/listings");
     revalidatePath(`/listings/${id}`);
     return { ok: true, id, pushed: opts.push && !pushError, pushError };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "İlan kaydedilemedi.") };
+    return { ok: false, error: await messageOf(err, "srv.listingSaveFailed") };
   }
 }
 
@@ -75,12 +74,12 @@ export type CopyTargetsResult = { ok: true; targets: CopyTargetOptions } | { ok:
 export async function loadListingCopyTargetsAction(id: string): Promise<CopyTargetsResult> {
   await requireSession();
   const parsed = idSchema.safeParse(id);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidRequest")) };
   try {
     const targets = await loadCopyTargets(parsed.data);
-    return targets ? { ok: true, targets } : { ok: false, error: "İlan bulunamadı." };
+    return targets ? { ok: true, targets } : { ok: false, error: (await tr("srv.listingNotFound")) };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Seçenekler yüklenemedi.") };
+    return { ok: false, error: await messageOf(err, "srv.optionsLoadFailed") };
   }
 }
 
@@ -90,7 +89,7 @@ export type CopyListingActionResult = { ok: true; id: string; sku: string; image
 export async function copyListingAction(id: string, skuId: string, profileId: string): Promise<CopyListingActionResult> {
   await requireSession();
   const parsed = z.object({ id: idSchema, skuId: idSchema, profileId: idSchema }).safeParse({ id, skuId, profileId });
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidRequest")) };
   try {
     const res = await copyListingToTarget(parsed.data.id, { skuId: parsed.data.skuId, profileId: parsed.data.profileId });
     revalidatePath("/listings");
@@ -104,7 +103,7 @@ export async function copyListingAction(id: string, skuId: string, profileId: st
     return { ok: true, ...res };
   } catch (err) {
     if (err instanceof ListingCopyError) return { ok: false, error: err.message };
-    return { ok: false, error: messageOf(err, "İlan kopyalanamadı.") };
+    return { ok: false, error: await messageOf(err, "srv.copyFailed") };
   }
 }
 
@@ -114,12 +113,12 @@ export type LibraryTagsResult = { ok: true; tags: string[] } | { ok: false; erro
 export async function getListingLibraryTagsAction(id: string): Promise<LibraryTagsResult> {
   await requireSession();
   const parsed = idSchema.safeParse(id);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidRequest")) };
   try {
     const map = await libraryTagsForListings([parsed.data]);
     return { ok: true, tags: map.get(parsed.data) ?? [] };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Etiketler okunamadı.") };
+    return { ok: false, error: await messageOf(err, "srv.tagsReadFailed") };
   }
 }
 
@@ -130,7 +129,7 @@ export async function pushListingAction(id: string): Promise<SimpleResult> {
     await logListingPush(id);
     return { ok: true };
   } catch (err) {
-    const message = messageOf(err, "Etsy'ye gönderilemedi.");
+    const message = await messageOf(err, "srv.pushFailed");
     await logListingPush(id, message);
     return { ok: false, error: message };
   } finally {
@@ -145,11 +144,11 @@ export type PlanResult = { ok: true; plan: PushPlan } | { ok: false; error: stri
 export async function previewPushPlanAction(id: string): Promise<PlanResult> {
   await requireSession();
   const parsed = z.string().min(1).max(64).safeParse(id);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidRequest")) };
   try {
     return { ok: true, plan: await previewPushPlan(parsed.data) };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Deneme hesaplanamadı.") };
+    return { ok: false, error: await messageOf(err, "srv.planFailed") };
   }
 }
 
@@ -171,7 +170,7 @@ export async function relinkListingsAction(
 ): Promise<RelinkResult> {
   await requireSession();
   const parsed = relinkSchema.safeParse({ ids, groups, applyNow });
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidRequest")) };
   try {
     const res = await relinkListings(parsed.data.ids, parsed.data.groups, parsed.data.applyNow);
     await logActivity({
@@ -185,7 +184,7 @@ export async function relinkListingsAction(
     revalidatePath("/profiles/[id]", "page");
     return { ok: true, ...res };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Profile geri bağlanamadı.") };
+    return { ok: false, error: await messageOf(err, "srv.relinkFailed") };
   }
 }
 
@@ -193,15 +192,15 @@ export async function relinkListingsAction(
 export async function setListingAdsAction(id: string, enabled: boolean): Promise<SimpleResult> {
   await requireSession();
   const parsed = z.object({ id: z.string().min(1).max(64), enabled: z.boolean() }).safeParse({ id, enabled });
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidRequest")) };
   try {
     const ok = await setListingAdsEnabled(parsed.data.id, parsed.data.enabled);
-    if (!ok) return { ok: false, error: "İlan bulunamadı." };
+    if (!ok) return { ok: false, error: (await tr("srv.listingNotFound")) };
     revalidatePath("/listings");
     revalidatePath(`/listings/${parsed.data.id}`);
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Ads durumu kaydedilemedi.") };
+    return { ok: false, error: await messageOf(err, "srv.adsFailed") };
   }
 }
 
@@ -222,6 +221,6 @@ export async function syncAllListingsAction(): Promise<SyncAllResult> {
     revalidatePath("/listings");
     return { ok: true, summary };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Senkron başarısız.") };
+    return { ok: false, error: await messageOf(err, "srv.syncFailed") };
   }
 }

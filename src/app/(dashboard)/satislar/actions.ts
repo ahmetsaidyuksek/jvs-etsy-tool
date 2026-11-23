@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { EtsyApiError, EtsyNotConnectedError } from "@/lib/etsy";
 import { syncSales } from "@/lib/sales/sync";
 import { applyPrintedStock } from "@/lib/stock/service";
+import { serverError, tr } from "@/lib/i18n/server-errors";
 
 export type SalesActionResult<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -19,9 +20,9 @@ export async function syncSalesAction(): Promise<SalesActionResult<{ receipts: n
     revalidatePath("/");
     return { ok: true, data: { receipts: r.receipts, newReceipts: r.newReceipts } };
   } catch (err) {
-    if (err instanceof EtsyNotConnectedError) return { ok: false, error: err.message };
-    if (err instanceof EtsyApiError) return { ok: false, error: `Etsy hatası (${err.status}): ${err.message}`.slice(0, 300) };
-    return { ok: false, error: "Satışlar senkronlanamadı." };
+    if (err instanceof EtsyNotConnectedError) return { ok: false, error: await serverError(err, "srv.etsyNotConnected") };
+    if (err instanceof EtsyApiError) return { ok: false, error: (await tr("sales.errors.etsy", { status: err.status, message: err.message })).slice(0, 300) };
+    return { ok: false, error: (await tr("sales.errors.syncFailed")) };
   }
 }
 
@@ -34,7 +35,7 @@ const printedSchema = z.object({ ids: z.array(z.string().min(1).max(40)).min(1).
 export async function setPrintedAction(input: z.input<typeof printedSchema>): Promise<SalesActionResult<{ unmatched: number }>> {
   await requireSession();
   const parsed = printedSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidRequest")) };
   await prisma.etsyTransaction.updateMany({
     where: { transactionId: { in: parsed.data.ids } },
     data: { printed: parsed.data.printed, printedAt: parsed.data.printed ? new Date() : null },
@@ -43,7 +44,7 @@ export async function setPrintedAction(input: z.input<typeof printedSchema>): Pr
   try {
     unmatched = (await applyPrintedStock(parsed.data.ids, parsed.data.printed)).unmatched;
   } catch {
-    return { ok: false, error: "Basıldı işareti kaydedildi ama stok güncellenemedi." };
+    return { ok: false, error: (await tr("sales.errors.stockFailed")) };
   }
   revalidatePath("/satislar", "layout");
   revalidatePath("/");

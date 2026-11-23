@@ -8,6 +8,7 @@ import { copyListingAction, loadListingCopyTargetsAction } from "@/app/(dashboar
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { copiesImages, targetPairConflict } from "@/lib/copy/plan";
+import { useT } from "@/lib/i18n/client";
 import type { CopyTargetOptions } from "@/lib/repositories/listing-copy";
 
 const selectCls =
@@ -41,6 +42,7 @@ function CopyDialogBody({
   openAfterCopy?: boolean;
 }) {
   const router = useRouter();
+  const t = useT();
   const [targets, setTargets] = useState<CopyTargetOptions | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [skuId, setSkuId] = useState("");
@@ -83,6 +85,7 @@ function CopyDialogBody({
             const [s, p] = k.split("|");
             return { skuId: s, profileId: p };
           }),
+          t,
         )
       : null;
   const sameSku = skuId !== "" && copiesImages(targets?.source.skuId ?? null, skuId);
@@ -96,7 +99,7 @@ function CopyDialogBody({
       toast.error(res.error);
       return;
     }
-    toast.success(`İlan kopyalandı (yerel taslak, SKU ${res.sku}).`);
+    toast.success(t("lf.copy.done", { sku: res.sku }));
     if (res.warnings.length > 0) toast.warning(res.warnings.join(" · "), { duration: 12000 });
     onClose();
     if (openAfterCopy) router.push(`/listings/${res.id}`);
@@ -107,30 +110,27 @@ function CopyDialogBody({
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>&quot;{title.length > 60 ? `${title.slice(0, 57)}…` : title}&quot; kopyalansın mı?</DialogTitle>
-          <DialogDescription>
-            Kopya yeni bir yerel taslak olur; Etsy&apos;ye gönderilmez. Başlık, açıklama, etiketler, malzemeler, varyasyonlar, fiyatlar, kişiselleştirme ve Etsy ayarları kopyalanır.
-            İlan SKU&apos;su hedefe göre yeniden üretilir; hedef bölüm/tasarım/profil bağları ayarlanır.
-          </DialogDescription>
+          <DialogTitle>{t("lf.copy.title", { title: title.length > 60 ? `${title.slice(0, 57)}…` : title })}</DialogTitle>
+          <DialogDescription>{t("lf.copy.description")}</DialogDescription>
         </DialogHeader>
         {loadError && <p className="text-sm text-destructive">{loadError}</p>}
         {!targets && !loadError && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" /> Seçenekler yükleniyor…
+            <Loader2 className="size-4 animate-spin" /> {t("lf.copy.loading")}
           </p>
         )}
         {targets && (
           <div className="space-y-3 text-sm">
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Hedef tasarım (SKU) — aynı tasarım ya da başka bir bölümden herhangi biri</span>
-              <select className={selectCls} value={skuId} onChange={(e) => setSkuId(e.target.value)} disabled={busy} aria-label="Hedef tasarım">
-                <option value="">Tasarım seçin…</option>
+              <span className="text-xs font-medium text-muted-foreground">{t("lf.copy.targetDesign")}</span>
+              <select className={selectCls} value={skuId} onChange={(e) => setSkuId(e.target.value)} disabled={busy} aria-label={t("lf.copy.targetDesignAria")}>
+                <option value="">{t("lf.copy.pickDesign")}</option>
                 {sections.map((g) => (
                   <optgroup key={g.name} label={g.name}>
                     {g.skus.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.code}
-                        {s.id === targets.source.skuId ? " (bu ilanın tasarımı)" : ""}
+                        {s.id === targets.source.skuId ? t("lf.copy.sameDesignTag") : ""}
                       </option>
                     ))}
                   </optgroup>
@@ -138,17 +138,17 @@ function CopyDialogBody({
               </select>
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Hedef profil</span>
-              <select className={selectCls} value={profileId} onChange={(e) => setProfileId(e.target.value)} disabled={busy} aria-label="Hedef profil">
-                <option value="">Profil seçin…</option>
+              <span className="text-xs font-medium text-muted-foreground">{t("lf.copy.targetProfile")}</span>
+              <select className={selectCls} value={profileId} onChange={(e) => setProfileId(e.target.value)} disabled={busy} aria-label={t("lf.copy.targetProfileAria")}>
+                <option value="">{t("lf.copy.pickProfile")}</option>
                 {targets.profiles.map((p) => {
                   const used = skuId !== "" && taken.has(`${skuId}|${p.id}`);
                   return (
                     <option key={p.id} value={p.id} disabled={used}>
                       {p.name}
-                      {p.id === targets.source.profileId ? " (bu ilanın profili)" : ""}
-                      {used ? " — bu tasarımda zaten ilan var" : ""}
-                      {!p.isActive ? " (pasif)" : ""}
+                      {p.id === targets.source.profileId ? t("lf.copy.sameProfileTag") : ""}
+                      {used ? t("lf.copy.usedTag") : ""}
+                      {!p.isActive ? t("lf.copy.inactiveTag") : ""}
                     </option>
                   );
                 })}
@@ -157,19 +157,17 @@ function CopyDialogBody({
             {conflict && <p className="text-xs text-destructive">{conflict}</p>}
             {skuId && (
               <p className="rounded-lg border bg-muted/30 p-2 text-xs text-muted-foreground">
-                {sameSku
-                  ? "Aynı tasarım: mockup/sabit görseller de kopyalanır."
-                  : "Farklı tasarım: görseller kopyalanmaz (yayına hazırlık kontrolü uyarır); mockup oluşturup ekleyin."}
+                {sameSku ? t("lf.copy.sameDesignNote") : t("lf.copy.otherDesignNote")}
               </p>
             )}
           </div>
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Vazgeç
+            {t("lf.copy.cancel")}
           </Button>
           <Button type="button" onClick={() => void submit()} disabled={!canSubmit}>
-            {busy && <Loader2 className="animate-spin" />} Kopyala
+            {busy && <Loader2 className="animate-spin" />} {t("lf.copy.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>
