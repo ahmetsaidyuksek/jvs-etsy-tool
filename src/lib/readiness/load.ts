@@ -5,6 +5,7 @@ import type { ListingDTO } from "@/lib/listing-types";
 import { listListingsFull } from "@/lib/repositories/listings";
 import { getListingDefaults, type ListingDefaults } from "@/lib/settings";
 import { checkListingReadiness, type ReadinessResult } from "./check";
+import type { TFunction } from "@/lib/i18n/default-t";
 
 const CHUNK = 400;
 
@@ -20,10 +21,10 @@ const uniq = <T>(xs: readonly (T | null | undefined)[]): T[] => [...new Set(xs.f
  * Verilen ilanlar icin hazirlik sonuclari (ilan kimligi -> sonuc). Ayarlar, SKU/bolum/profil ve mockup bilgisi
  * ilan basina degil, toplu sorgularla bir kez okunur.
  */
-export async function computeReadiness(listings: readonly ListingDTO[]): Promise<Map<string, ReadinessResult>> {
+export async function computeReadiness(listings: readonly ListingDTO[], t?: TFunction): Promise<Map<string, ReadinessResult>> {
   const out = new Map<string, ReadinessResult>();
   const apps = listings.filter((l) => l.origin !== "imported");
-  for (const l of listings) if (l.origin === "imported") out.set(l.id, checkListingReadiness(l, { defaults: emptyDefaults }));
+  for (const l of listings) if (l.origin === "imported") out.set(l.id, checkListingReadiness(l, { defaults: emptyDefaults, t }));
   if (apps.length === 0) return out;
 
   const defaults = await getListingDefaults();
@@ -85,6 +86,7 @@ export async function computeReadiness(listings: readonly ListingDTO[]): Promise
         template: { skuCode: sku?.code ?? l.sku, sectionName: l.sectionId ? (sections.get(l.sectionId) ?? null) : null, designCount: sku?.designs ?? null },
         mockupColors,
         colorName: l.profileId ? colorNames.get(l.profileId) : undefined,
+        t,
       }),
     );
   }
@@ -102,11 +104,11 @@ const emptyDefaults: ListingDefaults = {
 };
 
 /** Kimliklerden tam ilanlari okuyup hazirlik sonuclarini uretir (parca parca). */
-export async function computeReadinessByIds(ids: readonly string[]): Promise<Map<string, ReadinessResult>> {
+export async function computeReadinessByIds(ids: readonly string[], t?: TFunction): Promise<Map<string, ReadinessResult>> {
   const out = new Map<string, ReadinessResult>();
   for (const part of chunks(ids)) {
     const listings = await listListingsFull({ ids: part, take: CHUNK });
-    for (const [id, r] of await computeReadiness(listings)) out.set(id, r);
+    for (const [id, r] of await computeReadiness(listings, t)) out.set(id, r);
   }
   return out;
 }

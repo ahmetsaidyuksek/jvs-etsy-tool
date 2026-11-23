@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/lib/i18n/client";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +24,7 @@ export function TaxonomyPicker({
   options: TaxonomyOption[];
   onPick: (id: number) => void;
 }) {
+  const t = useT();
   const [q, setQ] = useState("");
   const [manual, setManual] = useState("");
 
@@ -43,9 +45,7 @@ export function TaxonomyPicker({
     const id = Number(manual);
     return (
       <div className="space-y-2">
-        <p className="text-sm text-muted-foreground">
-          Kategori listesi alınamadı (Etsy bağlantısını kontrol edin). Kategori ID&apos;sini elle girebilirsiniz.
-        </p>
+        <p className="text-sm text-muted-foreground">{t("lf.taxonomy.loadFailed")}</p>
         <div className="flex gap-2">
           <Input
             inputMode="numeric"
@@ -54,7 +54,7 @@ export function TaxonomyPicker({
             onChange={(e) => setManual(e.target.value)}
           />
           <Button disabled={!Number.isInteger(id) || id <= 0} onClick={() => onPick(id)}>
-            Uygula
+            {t("sales.apply")}
           </Button>
         </div>
       </div>
@@ -68,13 +68,13 @@ export function TaxonomyPicker({
         <Input
           autoFocus
           className="pl-8"
-          placeholder="Kategori ara (ör. shirt, mug)"
+          placeholder={t("lf.taxonomy.search")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
       </div>
       <ul className="max-h-72 divide-y overflow-y-auto rounded-lg border">
-        {matches.length === 0 && <li className="p-3 text-sm text-muted-foreground">Sonuç yok.</li>}
+        {matches.length === 0 && <li className="p-3 text-sm text-muted-foreground">{t("lf.taxonomy.noResults")}</li>}
         {matches.map((o) => (
           <li key={o.id}>
             <button
@@ -89,7 +89,7 @@ export function TaxonomyPicker({
         ))}
       </ul>
       {matches.length >= MAX_SHOWN && (
-        <p className="text-xs text-muted-foreground">İlk {MAX_SHOWN} sonuç gösteriliyor; aramayı daraltın.</p>
+        <p className="text-xs text-muted-foreground">{t("lf.taxonomy.firstN", { count: MAX_SHOWN })}</p>
       )}
     </div>
   );
@@ -106,12 +106,13 @@ export function TaxonomyDialog({
   options: TaxonomyOption[];
   onPick: (id: number) => void;
 }) {
+  const t = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Kategori seç</DialogTitle>
-          <DialogDescription>Etsy kategori ağacında arayın ve bir kategori seçin.</DialogDescription>
+          <DialogTitle>{t("lf.taxonomy.dialogTitle")}</DialogTitle>
+          <DialogDescription>{t("lf.taxonomy.dialogDescription")}</DialogDescription>
         </DialogHeader>
         {open && <TaxonomyPicker options={options} onPick={onPick} />}
       </DialogContent>

@@ -2,6 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { orderBySettings } from "@/lib/profile-media/options";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,7 @@ export function MultiSelect({
   value,
   onChange,
   options,
-  placeholder = "Seçin",
+  placeholder,
   className,
 }: {
   id?: string;
@@ -23,12 +24,13 @@ export function MultiSelect({
   placeholder?: string;
   className?: string;
 }) {
+  const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button id={id} type="button" variant="outline" className={cn("justify-between gap-2 font-normal", className ?? "w-44")} />}
       >
-        <span className={cn("truncate", value.length === 0 && "text-muted-foreground")}>{value.length > 0 ? value.join(" + ") : placeholder}</span>
+        <span className={cn("truncate", value.length === 0 && "text-muted-foreground")}>{value.length > 0 ? value.join(" + ") : (placeholder ?? t("pform.select"))}</span>
         <ChevronDown className="size-4 shrink-0 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-44">
@@ -58,7 +60,7 @@ export function SingleSelect({
   value,
   onChange,
   options,
-  placeholder = "Seçin",
+  placeholder,
   clearLabel,
   className,
 }: {
@@ -70,13 +72,14 @@ export function SingleSelect({
   clearLabel?: string;
   className?: string;
 }) {
+  const t = useT();
   const current = options.find((o) => o.value === value);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button id={id} type="button" variant="outline" className={cn("justify-between gap-2 font-normal", className ?? "w-44")} />}
       >
-        <span className={cn("truncate", !current && "text-muted-foreground")}>{current ? current.label : placeholder}</span>
+        <span className={cn("truncate", !current && "text-muted-foreground")}>{current ? current.label : (placeholder ?? t("pform.select"))}</span>
         <ChevronDown className="size-4 shrink-0 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-44">

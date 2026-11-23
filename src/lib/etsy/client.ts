@@ -6,6 +6,7 @@ import type {
   EtsyListingInventory,
   EtsyListingImage,
   EtsyListingState,
+  ListingTranslationInput,
   EtsyListingsPage,
   EtsyProductionPartner,
   EtsyReadinessStateDefinition,
@@ -102,6 +103,10 @@ export interface EtsyApi {
   getListingImages(listingId: number): Promise<EtsyListingImage[]>;
   /** POST .../listings/{id}/variation-images (yazma; yalnizca uygulama ilani; mevcut varyasyon gorsellerini degistirir) */
   updateVariationImages(listingId: number, input: UpdateVariationImagesInput): Promise<void>;
+  /** PUT .../listings/{id}/translations/{language} (yazma; yalnizca uygulama ilani). Etsy 404 verirse (ceviri yok) createListingTranslation kullanilir. */
+  updateListingTranslation(listingId: number, language: string, input: ListingTranslationInput): Promise<void>;
+  /** POST .../listings/{id}/translations/{language} (yazma; yalnizca uygulama ilani) */
+  createListingTranslation(listingId: number, language: string, input: ListingTranslationInput): Promise<void>;
   getListingVideos(listingId: number): Promise<EtsyListingVideo[]>;
   getListingPersonalization(listingId: number): Promise<EtsyListingPersonalization>;
   /** POST /shops/{shop}/sections (yazma). Donus: olusan bolum. */
@@ -356,6 +361,14 @@ export class RealEtsyApi implements EtsyApi {
 
   async updateVariationImages(listingId: number, input: UpdateVariationImagesInput) {
     await this.send<unknown>(req.updateVariationImages(this.requireShopId(), listingId, input));
+  }
+
+  async updateListingTranslation(listingId: number, language: string, input: ListingTranslationInput) {
+    await this.send<unknown>(req.updateListingTranslation(this.requireShopId(), listingId, language, input));
+  }
+
+  async createListingTranslation(listingId: number, language: string, input: ListingTranslationInput) {
+    await this.send<unknown>(req.createListingTranslation(this.requireShopId(), listingId, language, input));
   }
 
   async getListingImages(listingId: number) {

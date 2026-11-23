@@ -9,6 +9,7 @@ import { DriveError } from "@/lib/drive";
 import { SectionError } from "@/lib/sections/service";
 import { SyncOpError } from "@/lib/sync-ops/define";
 import { applyAllSync, applySync, planAllSync, planSync } from "@/lib/sync-ops/registry";
+import { recordApplyError, recordApplyRun, recordPlanError, recordPlanRun } from "@/lib/sync-ops/run-store";
 import type { AllPlan, AllResult } from "@/lib/sync-ops/all";
 import { SYNC_KINDS, type SyncActionResult, type SyncPlan, type SyncResult } from "@/lib/sync-ops/types";
 
@@ -36,10 +37,21 @@ export async function planSyncAction(kind: string, scope?: string): Promise<Sync
   await requireSession();
   const parsed = inputSchema.safeParse({ kind, scope: scope || undefined });
   if (!parsed.success) return { ok: false, error: "Geçersiz senkron türü." };
+  const startedAt = new Date();
+  // Yalnizca kapsamsiz (genel) kontroller Senkron merkezine kaydedilir; kapsamli (baglamsal) kontroller durumu ezmez.
+  const record = !parsed.data.scope;
   try {
-    return { ok: true, data: await planSync(parsed.data.kind, parsed.data.scope) };
+    const plan = await planSync(parsed.data.kind, parsed.data.scope);
+    if (record) {
+      await recordPlanRun(parsed.data.kind, startedAt, plan);
+      revalidatePath("/sistem/saglik");
+      revalidatePath("/");
+    }
+    return { ok: true, data: plan };
   } catch (err) {
-    return fail(err, "Senkron planı hazırlanamadı.");
+    const res = fail(err, "Senkron planı hazırlanamadı.");
+    if (record) await recordPlanError(parsed.data.kind, startedAt, res.error);
+    return res;
   }
 }
 
@@ -48,8 +60,11 @@ export async function applySyncAction(kind: string, scope: string | undefined, i
   await requireSession();
   const parsed = applySchema.safeParse({ kind, scope: scope || undefined, itemIds });
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  const startedAt = new Date();
+  const record = !parsed.data.scope;
   try {
     const data = await applySync(parsed.data.kind, parsed.data.scope, parsed.data.itemIds);
+    if (record) await recordApplyRun(parsed.data.kind, startedAt, data);
     await logActivity({
       action: "sync.apply",
       entityType: "sync",
@@ -60,7 +75,9 @@ export async function applySyncAction(kind: string, scope: string | undefined, i
     revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Senkron uygulanamadı.");
+    const res = fail(err, "Senkron uygulanamadı.");
+    if (record) await recordApplyError(parsed.data.kind, startedAt, res.error);
+    return res;
   }
 }
 
@@ -71,8 +88,16 @@ const applyAllSchema = z.object({
 /** Tum turlerin plani (yalnizca okur); bir turun hatasi digerlerini engellemez. */
 export async function planAllSyncAction(): Promise<SyncActionResult<AllPlan>> {
   await requireSession();
+  const startedAt = new Date();
   try {
-    return { ok: true, data: await planAllSync() };
+    const data = await planAllSync();
+    for (const o of data.outcomes) {
+      if (o.plan) await recordPlanRun(o.kind, startedAt, o.plan);
+      else await recordPlanError(o.kind, startedAt, o.error ?? "hata");
+    }
+    revalidatePath("/sistem/saglik");
+    revalidatePath("/");
+    return { ok: true, data };
   } catch (err) {
     return fail(err, "Senkron planı hazırlanamadı.");
   }
@@ -84,7 +109,12 @@ export async function applyAllSyncAction(selections: { kind: string; ids: string
   const parsed = applyAllSchema.safeParse({ selections });
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
   try {
+    const startedAt = new Date();
     const data = await applyAllSync(parsed.data.selections);
+    for (const o of data.outcomes) {
+      if (o.result) await recordApplyRun(o.kind, startedAt, o.result);
+      else await recordApplyError(o.kind, startedAt, o.error ?? "hata");
+    }
     await logActivity({
       action: "sync.all",
       entityType: "sync",

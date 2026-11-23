@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { Input } from "@/components/ui/input";
 import { VARIATION_VALUE_MAX } from "@/lib/etsy/limits";
 import type { Shade } from "@/lib/variations/types";
@@ -12,9 +13,10 @@ import { MAX_VALUES, addValuesTo, moveRow, removeRow, renameRow, setRowShade, ty
 
 const lenOf = (s: string) => [...s].length;
 
-export function ShadeToggle({ shade, onChange, label = "Ton" }: { shade: Shade; onChange: (s: Shade) => void; label?: string }) {
+export function ShadeToggle({ shade, onChange, label }: { shade: Shade; onChange: (s: Shade) => void; label?: string }) {
+  const t = useT();
   return (
-    <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label={label}>
+    <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label={label ?? t("pvv.shadeLabel")}>
       {(["light", "dark"] as const).map((s) => (
         <button
           key={s}
@@ -26,7 +28,7 @@ export function ShadeToggle({ shade, onChange, label = "Ton" }: { shade: Shade; 
             shade === s ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
           )}
         >
-          {s === "light" ? "Açık" : "Koyu"}
+          {s === "light" ? t("pvv.shadeLight") : t("pvv.shadeDark")}
         </button>
       ))}
     </div>
@@ -52,26 +54,27 @@ export function VariationValuesEditor({
   idPrefix: string;
   placeholder: string;
 }) {
+  const t = useT();
   const rows = variation.rows;
   const [quick, setQuick] = useState("");
   const [addShade, setAddShade] = useState<Shade>("light");
   const [problem, setProblem] = useState<string | null>(null);
-  const label = variation.name.trim() || "Varyasyon";
+  const label = variation.name.trim() || t("pvv.variationFallback");
 
   /** Listenin sonuna değer(ler) ekler; hata/atlananı bildirir. Eklenebildiyse true. */
   function add(text: string): boolean {
     const labels = splitList(text);
     if (labels.length === 0) return false;
-    const res = addValuesTo(variation, labels, addShade);
+    const res = addValuesTo(variation, labels, addShade, t);
     setProblem(res.error);
     if (res.v === variation) return false;
-    onUpdate((v) => addValuesTo(v, labels, addShade).v);
+    onUpdate((v) => addValuesTo(v, labels, addShade, t).v);
     return true;
   }
 
   return (
     <div className="space-y-3">
-      {rows.length === 0 && <p className="text-xs text-muted-foreground">Değerleri aşağıya yazın (virgülle ayırın).</p>}
+      {rows.length === 0 && <p className="text-xs text-muted-foreground">{t("pvv.emptyHint")}</p>}
 
       <div className="space-y-1.5">
         {rows.map((r, ri) => {
@@ -82,21 +85,21 @@ export function VariationValuesEditor({
             <div key={r.key} className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Input
-                  aria-label={`${label} değeri`}
+                  aria-label={t("pvv.valueAria", { name: label })}
                   className="h-8 min-w-40 flex-1"
                   value={r.value}
                   aria-invalid={err || tooLong ? true : undefined}
                   onChange={(e) => onUpdate((v) => renameRow(v, r.key, e.target.value))}
                 />
                 {variation.isColor && (
-                  <ShadeToggle shade={r.shade} onChange={(s) => onUpdate((v) => setRowShade(v, r.key, s))} label={`${full || "Renk"} tonu`} />
+                  <ShadeToggle shade={r.shade} onChange={(s) => onUpdate((v) => setRowShade(v, r.key, s))} label={t("pvv.shadeOf", { name: full || t("pvv.colorFallback") })} />
                 )}
                 <span className={cn("text-xs tabular-nums", tooLong ? "text-destructive" : "text-muted-foreground")}>
                   {lenOf(full)}/{VARIATION_VALUE_MAX}
                 </span>
                 <div className="ml-auto flex">
                   <MoveButtons index={ri} count={rows.length} onMove={(a, b) => onUpdate((v) => moveRow(v, a, b))} />
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Değeri kaldır" onClick={() => onUpdate((v) => removeRow(v, r.key))}>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label={t("pvv.removeValue")} onClick={() => onUpdate((v) => removeRow(v, r.key))}>
                     <Trash2 />
                   </Button>
                 </div>
@@ -110,7 +113,7 @@ export function VariationValuesEditor({
       <div className="flex flex-wrap items-center gap-2">
         <Input
           id={`${idPrefix}-add`}
-          aria-label={`${label} için değer ekle`}
+          aria-label={t("pvv.addAria", { name: label })}
           className="h-8 min-w-40 flex-1"
           placeholder={placeholder}
           value={quick}
@@ -122,7 +125,7 @@ export function VariationValuesEditor({
             }
           }}
         />
-        {variation.isColor && <ShadeToggle shade={addShade} onChange={setAddShade} label="Eklenecek ton" />}
+        {variation.isColor && <ShadeToggle shade={addShade} onChange={setAddShade} label={t("pvv.addShade")} />}
         <Button
           type="button"
           variant="outline"
@@ -132,13 +135,13 @@ export function VariationValuesEditor({
             if (add(quick)) setQuick("");
           }}
         >
-          <Plus /> Değer ekle
+          <Plus /> {t("pvv.addValue")}
         </Button>
       </div>
 
       <FieldError message={problem ?? undefined} />
       <p className="text-xs text-muted-foreground tabular-nums">
-        Her değer en fazla {VARIATION_VALUE_MAX} karakter, parantez ( ) kullanılamaz. {rows.length}/{MAX_VALUES} değer.
+        {t("pvv.limits", { max: VARIATION_VALUE_MAX, count: rows.length, limit: MAX_VALUES })}
       </p>
     </div>
   );

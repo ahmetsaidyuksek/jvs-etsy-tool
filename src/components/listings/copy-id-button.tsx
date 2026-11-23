@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 
 export function CopyIdButton({ value }: { value: string }) {
+  const t = useT();
   const [done, setDone] = useState(false);
   async function copy() {
     try {
@@ -16,7 +18,7 @@ export function CopyIdButton({ value }: { value: string }) {
     }
   }
   return (
-    <Button type="button" variant="ghost" size="icon-sm" aria-label="Etsy ilan numarasını kopyala" onClick={copy}>
+    <Button type="button" variant="ghost" size="icon-sm" aria-label={t("lf.ads.copyId")} onClick={copy}>
       {done ? <Check /> : <Copy />}
     </Button>
   );

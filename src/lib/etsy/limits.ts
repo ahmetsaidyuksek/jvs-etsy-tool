@@ -1,6 +1,7 @@
 // Etsy alan sinirlarinin TEK KAYNAGI. Saf ve istemci-guvenli ("server-only" icermez, I/O yok).
 // Zod semalari, toplu duzenleme izgarasi, profil iceri aktarma ve UI ayni sabit/dogrulayicilari kullanir.
-// Dogrulayicilar Turkce hata metni (string) doner; gecerliyse null.
+// Dogrulayicilar hata metni (string) doner; gecerliyse null. Son parametre `t` verilmezse Turkce metin doner.
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 
 // --- Baslik ---------------------------------------------------------------------
 export const TITLE_MAX = 140;
@@ -82,27 +83,27 @@ export function usdToCents(usd: number): number {
 
 // --- Baslik ---------------------------------------------------------------------------
 
-export function validateTitle(raw: string): string | null {
-  const t = raw.trim();
-  if (!t) return "Başlık gerekli";
-  const n = charCount(t);
-  if (n > TITLE_MAX) return `Başlık en fazla ${TITLE_MAX} karakter olabilir (şu an ${n})`;
-  if (!TITLE_ALLOWED_RE.test(t)) {
-    const bad = Array.from(t).find((ch) => !TITLE_ALLOWED_RE.test(ch));
-    return `Başlıkta desteklenmeyen karakter var${bad ? `: "${bad}"` : ""} (emoji ve özel simgeler kullanılamaz; harf, rakam, noktalama ve ™ © ® kullanın)`;
+export function validateTitle(raw: string, t: TFunction = DEFAULT_T): string | null {
+  const s = raw.trim();
+  if (!s) return t("lim.titleRequired");
+  const n = charCount(s);
+  if (n > TITLE_MAX) return t("lim.titleMax", { max: TITLE_MAX, n });
+  if (!TITLE_ALLOWED_RE.test(s)) {
+    const bad = Array.from(s).find((ch) => !TITLE_ALLOWED_RE.test(ch));
+    return bad ? t("lim.titleBadCharNamed", { bad }) : t("lim.titleBadChar");
   }
   for (const ch of TITLE_ONCE_CHARS) {
-    if (t.split(ch).length - 1 > 1) return `Başlıkta "${ch}" karakteri en fazla bir kez kullanılabilir`;
+    if (s.split(ch).length - 1 > 1) return t("lim.titleOnce", { ch });
   }
   return null;
 }
 
 /** Aciklama (sablon cozulmus hali): bos olamaz, en fazla DESCRIPTION_MAX karakter. */
-export function validateDescription(raw: string): string | null {
-  const t = raw.trim();
-  if (!t) return "Açıklama boş olamaz";
-  const n = charCount(t);
-  if (n > DESCRIPTION_MAX) return `Açıklama en fazla ${DESCRIPTION_MAX} karakter olabilir (şu an ${n})`;
+export function validateDescription(raw: string, t: TFunction = DEFAULT_T): string | null {
+  const s = raw.trim();
+  if (!s) return t("lim.descRequired");
+  const n = charCount(s);
+  if (n > DESCRIPTION_MAX) return t("lim.descMax", { max: DESCRIPTION_MAX, n });
   return null;
 }
 
@@ -113,67 +114,66 @@ export function normalizeTag(raw: string): string {
 }
 
 /** Tek etiket (normalize edilmis ya da ham). */
-export function validateTag(raw: string): string | null {
-  const t = normalizeTag(raw);
-  if (!t) return "Etiket boş olamaz";
-  if (charCount(t) > TAG_MAX) return `Etiket en fazla ${TAG_MAX} karakter olabilir: "${t}"`;
-  if (!TAG_ALLOWED_RE.test(t)) {
-    return `Etiket yalnızca harf, rakam, boşluk, tire (-), kesme işareti (') ve ™ © ® içerebilir: "${t}"`;
-  }
+export function validateTag(raw: string, t: TFunction = DEFAULT_T): string | null {
+  const s = normalizeTag(raw);
+  if (!s) return t("lim.tagEmpty");
+  if (charCount(s) > TAG_MAX) return t("lim.tagMax", { max: TAG_MAX, tag: s });
+  if (!TAG_ALLOWED_RE.test(s)) return t("lim.tagChars", { tag: s });
   return null;
 }
 
-export function validateTags(raw: readonly string[]): string | null {
+export function validateTags(raw: readonly string[], t: TFunction = DEFAULT_T): string | null {
   const tags = raw.map(normalizeTag);
-  if (tags.length > TAGS_MAX) return `En fazla ${TAGS_MAX} etiket eklenebilir (şu an ${tags.length})`;
-  for (const t of tags) {
-    const e = validateTag(t);
+  if (tags.length > TAGS_MAX) return t("lim.tagsMax", { max: TAGS_MAX, n: tags.length });
+  for (const tag of tags) {
+    const e = validateTag(tag, t);
     if (e) return e;
   }
-  if (new Set(tags).size !== tags.length) return "Etiketler benzersiz olmalı";
+  if (new Set(tags).size !== tags.length) return t("lim.tagsUnique");
   return null;
 }
 
 // --- Malzeme / stil ----------------------------------------------------------------------
 
-function validateLettersDigitsSpaces(raw: string, label: string, max: number, hint?: (t: string) => string | null): string | null {
-  const t = raw.trim();
-  if (!t) return `${label} boş olamaz`;
-  if (charCount(t) > max) return `${label} en fazla ${max} karakter olabilir: "${t}"`;
-  if (!LETTERS_DIGITS_SPACES_RE.test(t)) {
-    return hint?.(t) ?? `${label} yalnızca harf, rakam ve boşluk içerebilir: "${t}"`;
+function validateLettersDigitsSpaces(raw: string, label: string, max: number, t: TFunction, hint?: (s: string) => string | null): string | null {
+  const s = raw.trim();
+  if (!s) return t("lim.lettersEmpty", { label });
+  if (charCount(s) > max) return t("lim.lettersMax", { label, max, v: s });
+  if (!LETTERS_DIGITS_SPACES_RE.test(s)) {
+    return hint?.(s) ?? t("lim.lettersChars", { label, v: s });
   }
   return null;
 }
 
-export function validateMaterial(raw: string): string | null {
-  return validateLettersDigitsSpaces(raw, "Malzeme", MATERIAL_MAX, (t) => {
-    const suggestion = t
+export function validateMaterial(raw: string, t: TFunction = DEFAULT_T): string | null {
+  const label = t("lim.label.material");
+  return validateLettersDigitsSpaces(raw, label, MATERIAL_MAX, t, (s) => {
+    const suggestion = s
       .replace(/[^\p{L}\p{Nd}\p{Zs}]+/gu, " ")
       .replace(/\b\d+\s*/gu, "")
       .replace(/\s+/g, " ")
       .trim();
-    return `Malzeme yalnızca harf, rakam ve boşluk içerebilir: "${t}"${suggestion ? `. Bunun yerine "${suggestion}" yazın` : ""}`;
+    return suggestion ? t("lim.materialSuggest", { label, v: s, s: suggestion }) : t("lim.lettersChars", { label, v: s });
   });
 }
 
-export function validateMaterials(raw: readonly string[]): string | null {
-  if (raw.length > MATERIALS_MAX) return `En fazla ${MATERIALS_MAX} malzeme eklenebilir (şu an ${raw.length})`;
+export function validateMaterials(raw: readonly string[], t: TFunction = DEFAULT_T): string | null {
+  if (raw.length > MATERIALS_MAX) return t("lim.materialsMax", { max: MATERIALS_MAX, n: raw.length });
   for (const m of raw) {
-    const e = validateMaterial(m);
+    const e = validateMaterial(m, t);
     if (e) return e;
   }
   return null;
 }
 
-export function validateStyle(raw: string): string | null {
-  return validateLettersDigitsSpaces(raw, "Stil", STYLE_MAX);
+export function validateStyle(raw: string, t: TFunction = DEFAULT_T): string | null {
+  return validateLettersDigitsSpaces(raw, t("lim.label.style"), STYLE_MAX, t);
 }
 
-export function validateStyles(raw: readonly string[]): string | null {
-  if (raw.length > STYLES_MAX) return `En fazla ${STYLES_MAX} stil eklenebilir (şu an ${raw.length})`;
+export function validateStyles(raw: readonly string[], t: TFunction = DEFAULT_T): string | null {
+  if (raw.length > STYLES_MAX) return t("lim.stylesMax", { max: STYLES_MAX, n: raw.length });
   for (const s of raw) {
-    const e = validateStyle(s);
+    const e = validateStyle(s, t);
     if (e) return e;
   }
   return null;
@@ -181,65 +181,66 @@ export function validateStyles(raw: readonly string[]): string | null {
 
 // --- SKU, fiyat, adet ------------------------------------------------------------------------
 
-export function validateSku(raw: string): string | null {
-  const t = raw.trim();
-  if (!t) return "SKU gerekli";
-  if (charCount(t) > SKU_MAX) return `SKU en fazla ${SKU_MAX} karakter olabilir (şu an ${charCount(t)})`;
+export function validateSku(raw: string, t: TFunction = DEFAULT_T): string | null {
+  const s = raw.trim();
+  if (!s) return t("lim.skuRequired");
+  if (charCount(s) > SKU_MAX) return t("lim.skuMax", { max: SKU_MAX, n: charCount(s) });
   return null;
 }
 
-/** Fiyat DOLAR cinsinden. `label` ornegin "Fiyat" / "Hücre fiyatı". */
-export function validatePriceUsd(price: number | null | undefined, label = "Fiyat"): string | null {
-  if (price == null || !Number.isFinite(price)) return `${label} geçerli bir sayı olmalı`;
+/** Fiyat DOLAR cinsinden. `label` ornegin "Fiyat" / "Hücre fiyatı" (verilmezse cevrilmis "Fiyat"). */
+export function validatePriceUsd(price: number | null | undefined, label?: string, t: TFunction = DEFAULT_T): string | null {
+  const lb = label ?? t("lim.label.price");
+  if (price == null || !Number.isFinite(price)) return t("lim.priceNumber", { label: lb });
   // Sent hassasiyetinde karsilastir (kayan nokta hatalarina karsi)
   const cents = usdToCents(price);
-  if (cents < usdToCents(PRICE_MIN_USD)) return `${label} en az $${PRICE_MIN_USD.toFixed(2)} olmalı (Etsy)`;
-  if (cents > usdToCents(PRICE_MAX_USD)) return `${label} en fazla $${PRICE_MAX_USD.toLocaleString("en-US")} olabilir (Etsy)`;
+  if (cents < usdToCents(PRICE_MIN_USD)) return t("lim.priceMin", { label: lb, min: PRICE_MIN_USD.toFixed(2) });
+  if (cents > usdToCents(PRICE_MAX_USD)) return t("lim.priceMax", { label: lb, max: PRICE_MAX_USD.toLocaleString("en-US") });
   return null;
 }
 
-export function validatePriceCents(cents: number | null | undefined, label = "Fiyat"): string | null {
-  return validatePriceUsd(cents == null ? null : cents / 100, label);
+export function validatePriceCents(cents: number | null | undefined, label?: string, t: TFunction = DEFAULT_T): string | null {
+  return validatePriceUsd(cents == null ? null : cents / 100, label, t);
 }
 
-export function validateQuantity(q: number | null | undefined, label = "Adet"): string | null {
-  if (q == null || !Number.isFinite(q) || !Number.isInteger(q)) return `${label} tam sayı olmalı`;
-  if (q < QUANTITY_MIN || q > QUANTITY_MAX) return `${label} ${QUANTITY_MIN} ile ${QUANTITY_MAX} arasında olmalı`;
+export function validateQuantity(q: number | null | undefined, label?: string, t: TFunction = DEFAULT_T): string | null {
+  const lb = label ?? t("lim.label.qty");
+  if (q == null || !Number.isFinite(q) || !Number.isInteger(q)) return t("lim.qtyInt", { label: lb });
+  if (q < QUANTITY_MIN || q > QUANTITY_MAX) return t("lim.qtyRange", { label: lb, min: QUANTITY_MIN, max: QUANTITY_MAX });
   return null;
 }
 
 // --- Varyasyon -----------------------------------------------------------------------------------
 
 /** Varyasyon ozellik adi ya da secenek degeri. */
-export function validateVariationValue(raw: string, label = "Varyasyon değeri"): string | null {
-  const t = raw.trim();
-  if (!t) return `${label} boş olamaz`;
-  if (charCount(t) > VARIATION_VALUE_MAX) return `${label} en fazla ${VARIATION_VALUE_MAX} karakter olabilir: "${t}"`;
-  if (/[()]/.test(t)) return `${label} parantez ( ) içeremez: "${t}"`;
+export function validateVariationValue(raw: string, label?: string, t: TFunction = DEFAULT_T): string | null {
+  const lb = label ?? t("lim.label.varValue");
+  const s = raw.trim();
+  if (!s) return t("lim.varEmpty", { label: lb });
+  if (charCount(s) > VARIATION_VALUE_MAX) return t("lim.varMax", { label: lb, max: VARIATION_VALUE_MAX, v: s });
+  if (/[()]/.test(s)) return t("lim.varParens", { label: lb, v: s });
   return null;
 }
 
-export function validateVariationOptions(values: readonly string[], label = "Varyasyon değeri"): string | null {
-  if (values.length > VARIATION_OPTIONS_MAX) {
-    return `Bir varyasyonda en fazla ${VARIATION_OPTIONS_MAX} seçenek olabilir (şu an ${values.length})`;
-  }
+export function validateVariationOptions(values: readonly string[], label?: string, t: TFunction = DEFAULT_T): string | null {
+  if (values.length > VARIATION_OPTIONS_MAX) return t("lim.varOptionsMax", { max: VARIATION_OPTIONS_MAX, n: values.length });
   for (const v of values) {
-    const e = validateVariationValue(v, label);
+    const e = validateVariationValue(v, label, t);
     if (e) return e;
   }
   return null;
 }
 
-export function validateProductCount(count: number, cap: number = MAX_PRODUCTS): string | null {
-  return count > cap ? `Toplam ürün sayısı en fazla ${cap} olabilir (şu an ${count})` : null;
+export function validateProductCount(count: number, cap: number = MAX_PRODUCTS, t: TFunction = DEFAULT_T): string | null {
+  return count > cap ? t("lim.productCount", { cap, n: count }) : null;
 }
 
 // --- Bolum ---------------------------------------------------------------------------------------
 
-export function validateSectionTitle(raw: string): string | null {
-  const t = raw.trim();
-  if (!t) return "Bölüm adı boş olamaz";
-  if (charCount(t) > SECTION_TITLE_MAX) return `Bölüm adı en fazla ${SECTION_TITLE_MAX} karakter olabilir (Etsy sınırı)`;
+export function validateSectionTitle(raw: string, t: TFunction = DEFAULT_T): string | null {
+  const s = raw.trim();
+  if (!s) return t("lim.sectionEmpty");
+  if (charCount(s) > SECTION_TITLE_MAX) return t("lim.sectionMax", { max: SECTION_TITLE_MAX });
   return null;
 }
 
@@ -250,69 +251,69 @@ export function countShoutingWords(text: string): number {
   return text.split(/\s+/).filter((w) => /^[^\p{L}\p{Nd}]*\p{Lu}{3,}/u.test(w)).length;
 }
 
-function validatePersonalizationText(raw: string, label: string, min: number, max: number): string | null {
-  const t = raw.trim();
-  if (t.length < min) return `${label} boş olamaz`;
-  if (t.length === 0) return null;
-  if (charCount(t) > max) return `${label} en fazla ${max} karakter olabilir (şu an ${charCount(t)})`;
-  if (!/^[\p{L}\p{Nd}]/u.test(t)) return `${label} bir harf veya rakamla başlamalı`;
-  if (countShoutingWords(t) > 1) return `${label} en fazla bir kelimeyi BÜYÜK HARFLE (3+ büyük harf) başlatabilir`;
+function validatePersonalizationText(raw: string, label: string, min: number, max: number, t: TFunction): string | null {
+  const s = raw.trim();
+  if (s.length < min) return t("lim.persEmpty", { label });
+  if (s.length === 0) return null;
+  if (charCount(s) > max) return t("lim.persMax", { label, max, n: charCount(s) });
+  if (!/^[\p{L}\p{Nd}]/u.test(s)) return t("lim.persStart", { label });
+  if (countShoutingWords(s) > 1) return t("lim.persShout", { label });
   return null;
 }
 
-export function validateQuestionText(raw: string): string | null {
-  return validatePersonalizationText(raw, "Soru metni", 1, QUESTION_TEXT_MAX);
+export function validateQuestionText(raw: string, t: TFunction = DEFAULT_T): string | null {
+  return validatePersonalizationText(raw, t("lim.label.question"), 1, QUESTION_TEXT_MAX, t);
 }
 
 /** Yonerge istege baglidir; bos gecerlidir. */
-export function validateInstructions(raw: string): string | null {
-  return validatePersonalizationText(raw, "Yönerge", 0, INSTRUCTIONS_MAX);
+export function validateInstructions(raw: string, t: TFunction = DEFAULT_T): string | null {
+  return validatePersonalizationText(raw, t("lim.label.instructions"), 0, INSTRUCTIONS_MAX, t);
 }
 
-export function validateDropdownLabel(raw: string): string | null {
-  const t = raw.trim();
-  if (!t) return "Seçenek boş olamaz";
-  if (charCount(t) > DROPDOWN_LABEL_MAX) return `Seçenek etiketi en fazla ${DROPDOWN_LABEL_MAX} karakter olabilir: "${t}"`;
+export function validateDropdownLabel(raw: string, t: TFunction = DEFAULT_T): string | null {
+  const s = raw.trim();
+  if (!s) return t("lim.dropdownEmpty");
+  if (charCount(s) > DROPDOWN_LABEL_MAX) return t("lim.dropdownLabelMax", { max: DROPDOWN_LABEL_MAX, v: s });
   return null;
 }
 
-export function validateDropdownOptions(labels: readonly string[]): string | null {
-  if (labels.length < 1) return "Açılır listede en az 1 seçenek olmalı";
-  if (labels.length > DROPDOWN_OPTIONS_MAX) return `Açılır listede en fazla ${DROPDOWN_OPTIONS_MAX} seçenek olabilir (şu an ${labels.length})`;
+export function validateDropdownOptions(labels: readonly string[], t: TFunction = DEFAULT_T): string | null {
+  if (labels.length < 1) return t("lim.dropdownMin");
+  if (labels.length > DROPDOWN_OPTIONS_MAX) return t("lim.dropdownMax", { max: DROPDOWN_OPTIONS_MAX, n: labels.length });
   for (const l of labels) {
-    const e = validateDropdownLabel(l);
+    const e = validateDropdownLabel(l, t);
     if (e) return e;
   }
-  if (new Set(labels.map((l) => l.trim().toLowerCase())).size !== labels.length) return "Seçenekler benzersiz olmalı";
+  if (new Set(labels.map((l) => l.trim().toLowerCase())).size !== labels.length) return t("lim.dropdownUnique");
   return null;
 }
 
-export function validateTextCharLimit(n: number | null | undefined): string | null {
-  if (n == null || !Number.isFinite(n) || !Number.isInteger(n)) return "Karakter sınırı tam sayı olmalı";
-  if (n < 1 || n > TEXT_CHARS_MAX) return `Karakter sınırı 1 ile ${TEXT_CHARS_MAX} arasında olmalı`;
+export function validateTextCharLimit(n: number | null | undefined, t: TFunction = DEFAULT_T): string | null {
+  if (n == null || !Number.isFinite(n) || !Number.isInteger(n)) return t("lim.charLimitInt");
+  if (n < 1 || n > TEXT_CHARS_MAX) return t("lim.charLimitRange", { max: TEXT_CHARS_MAX });
   return null;
 }
 
 // --- Gorsel / video / kategori -------------------------------------------------------------------------
 
-export function validateAltText(raw: string): string | null {
-  return charCount(raw.trim()) > ALT_TEXT_MAX ? `Alt metin en fazla ${ALT_TEXT_MAX} karakter olabilir` : null;
+export function validateAltText(raw: string, t: TFunction = DEFAULT_T): string | null {
+  return charCount(raw.trim()) > ALT_TEXT_MAX ? t("lim.altMax", { max: ALT_TEXT_MAX }) : null;
 }
 
 /** Kategori ozelligi degeri: parantez yok. */
-export function validateAttributeValue(raw: string): string | null {
-  return /[()]/.test(raw) ? `Kategori özelliği değeri parantez ( ) içeremez: "${raw.trim()}"` : null;
+export function validateAttributeValue(raw: string, t: TFunction = DEFAULT_T): string | null {
+  return /[()]/.test(raw) ? t("lim.attrParens", { v: raw.trim() }) : null;
 }
 
 export function isVideoDurationOk(sec: number | null | undefined): boolean {
   return typeof sec === "number" && Number.isFinite(sec) && sec >= VIDEO_MIN_SEC && sec <= VIDEO_MAX_SEC;
 }
 
-export function validateVideo(input: { mimeType: string; size: number; durationSec?: number | null }): string | null {
+export function validateVideo(input: { mimeType: string; size: number; durationSec?: number | null }, t: TFunction = DEFAULT_T): string | null {
   return first(
-    (VIDEO_MIME_TYPES as readonly string[]).includes(input.mimeType) ? null : "Video MP4 veya MOV olmalı.",
-    input.size > VIDEO_MAX_BYTES ? "Video çok büyük (en fazla 100 MB)." : null,
-    isVideoDurationOk(input.durationSec) ? null : `Video süresi ${VIDEO_MIN_SEC}–${VIDEO_MAX_SEC} saniye arasında olmalı (Etsy kuralı).`,
+    (VIDEO_MIME_TYPES as readonly string[]).includes(input.mimeType) ? null : t("lim.videoType"),
+    input.size > VIDEO_MAX_BYTES ? t("lim.videoSize") : null,
+    isVideoDurationOk(input.durationSec) ? null : t("lim.videoDuration", { min: VIDEO_MIN_SEC, max: VIDEO_MAX_SEC }),
   );
 }
 

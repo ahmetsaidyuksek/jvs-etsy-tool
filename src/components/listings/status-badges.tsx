@@ -1,9 +1,12 @@
+"use client";
+
 import { Badge } from "@/components/ui/badge";
-import { LISTING_STATE_LABELS, SYNC_STATUS_LABELS } from "@/lib/etsy/options";
+import { useLocale, useT } from "@/lib/i18n/client";
 import type { ListingState, SyncStatus } from "@/lib/listing-types";
 
 export function StateBadge({ state }: { state: ListingState }) {
-  return <Badge variant="outline">{LISTING_STATE_LABELS[state]}</Badge>;
+  const t = useT();
+  return <Badge variant="outline">{t(`listings.state.${state}`)}</Badge>;
 }
 
 const SYNC_CLASSES: Record<SyncStatus, string> = {
@@ -15,27 +18,26 @@ const SYNC_CLASSES: Record<SyncStatus, string> = {
 
 /** Senkron durumu. Hata durumunda hata metni title olarak gosterilir. */
 export function SyncBadge({ status, error }: { status: SyncStatus; error?: string | null }) {
+  const t = useT();
   return (
-    <Badge
-      variant="outline"
-      className={SYNC_CLASSES[status]}
-      title={status === "error" && error ? error : undefined}
-    >
-      {SYNC_STATUS_LABELS[status]}
+    <Badge variant="outline" className={SYNC_CLASSES[status]} title={status === "error" && error ? error : undefined}>
+      {t(`listings.sync.${status}`)}
     </Badge>
   );
 }
 
 /** Son senkronda Etsy hicbir durumda bu ilani dondurmediyse gosterilir. */
 export function MissingBadge({ at }: { at: Date | null }) {
+  const t = useT();
+  const locale = useLocale();
   if (!at) return null;
   return (
     <Badge
       variant="outline"
       className="border-transparent bg-destructive/15 text-destructive"
-      title={`Son senkronda Etsy'de bulunamadı (${at.toLocaleDateString("tr-TR")}). Yerel kayıt silinmedi.`}
+      title={t("listings.missing.title", { date: at.toLocaleDateString(locale) })}
     >
-      Etsy&apos;de yok
+      {t("listings.missing.badge")}
     </Badge>
   );
 }

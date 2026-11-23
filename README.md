@@ -59,9 +59,17 @@ Yerel veritabanı dosyası proje kökünde `dev.db` olarak oluşur ve git'e ekle
 
    Yeni bir şema değişikliğinde: önce yerelde `npm run db:migrate` ile migration oluşturun, sonra aynı komutu Turso için tekrar çalıştırın.
 
+   **Yeniden yapılanma dalı (F1–F8) ile gelen migration'lar** — Turso'ya uygulamayı unutmayın (komut yalnızca yenileri uygular):
+
+   | Migration | Ekledikleri |
+   | --- | --- |
+   | `20261203000000_sync_runs` | `SyncRun`: Sağlık ve senkron sayfasının son çalışma / gece kontrolü kayıtları |
+   | `20261204000000_print_center` | Baskı merkezi ve stok: `BlankProduct`, `BlankStock`, `StockMovement`, `ProfileStockRule` |
+   | `20261205000000_performance_seo_translations` | `ListingStatSnapshot` (günlük görüntülenme/favori), `ProfileTranslation`, `ListingTranslation` |
+
 ## Giriş
 
-Panel tek kullanıcılı, şifre korumalıdır. İki ortam değişkeni gerekir:
+Uygulama tek kullanıcılı, şifre korumalıdır. İki ortam değişkeni gerekir:
 
 - `APP_PASSWORD`: giriş şifresi
 - `SESSION_SECRET`: oturum çerezini imzalamak için en az 32 karakterlik rastgele değer
@@ -122,7 +130,7 @@ Uygulama, Etsy mağazanızdaki **mevcut ilan ve bölümlere asla yazmaz**. Bu bi
 - **Etsy kimliği sunucu-sahiplidir**: `etsyListingId` / `etsySectionId` hiçbir form, toplu düzenleme ya da içe aktarma sütunundan yazılamaz; yalnızca Etsy'de ilan/bölüm oluşturan kod (`recordEtsyListingCreated`, `recordEtsySectionCreated`) yazabilir.
 - **Merkezi sahiplik kilidi**: `src/lib/etsy/client.ts` içindeki her yazma isteği (POST/PUT/PATCH/DELETE), ağa çıkmadan önce hedef ilan/bölümün uygulamaya ait olup olmadığını denetler (`src/lib/etsy/ownership.ts`). Mağaza düzeyinde *oluşturma* serbesttir; tanınmayan yazma yolları reddedilir. Bu kilit, genel yazma kilidinin (`write-guard.ts`) **altında** çalışır; ikisi birlikte geçerlidir.
 - **Taslak zorunluluğu**: `state: "active"` içeren her yazma isteği reddedilir (`ETSY_ALLOW_PUBLISH = false`). Yeni ilanlar Etsy'ye yalnızca taslak olarak gider.
-- **Arayüz**: içe aktarılan ilanlar "Mağazadan içe aktarıldı — salt okunur" olarak gösterilir; düzenlenemez, toplu kayda/toplu değişikliğe/Etsy gönderimine girmez. "Uygulamadan kaldır" yalnızca uygulamadaki kaydı siler, Etsy'ye dokunmaz. İçe aktarılan bölümlerin yeniden adlandırılması/silinmesi de yalnızca yereldir. Listede ve Toplu Düzenle'de "Kaynak" filtresi vardır.
+- **Arayüz**: içe aktarılan ilanlar "Mağazadan içe aktarıldı — salt okunur" olarak gösterilir; düzenlenemez, toplu kayda/toplu değişikliğe/Etsy gönderimine girmez. "Uygulamadan kaldır" yalnızca uygulamadaki kaydı siler, Etsy'ye dokunmaz. İçe aktarılan bölümlerin yeniden adlandırılması/silinmesi de yalnızca yereldir. İlanlar sayfasında (Liste ve Tablo görünümlerinde) "Kaynak" filtresi vardır.
 
 ## Silinenler (çöp kutusu)
 
@@ -137,9 +145,9 @@ Arayüzden silinen **her şey** (bölüm, SKU, tasarım, ilan, üretilen mockup,
 - **Temizlik**: süresi dolan kayıtlar günlük Vercel Cron (`vercel.json`, `/api/cron/purge-trash`) ile silinir; sayfada ayrıca **Kalıcı sil** ve **Çöpü boşalt** vardır. Drive dosyalarına dokunulmaz (Google kendi çöpünü 30 gün sonra temizler). Cron rotası ana oturumdan muaftır ama `Authorization: Bearer $CRON_SECRET` başlığını kendisi doğrular; **`CRON_SECRET`** (en az 16 karakter) Vercel ortam değişkenlerine eklenmelidir, yoksa rota 503 döner.
 - Veritabanı: `20261124000000_trash_entry` migration'ı yalnızca `TrashEntry` tablosunu ekler (Turso'ya `npm run db:migrate:turso` ile uygulayın).
 
-## Toplu Düzenleme ve İçe Aktarma
+## Tablo görünümü, toplu düzenleme ve içe aktarma
 
-İlanları tek tek oluşturmak yerine **Toplu Düzenle** (`/bulk`) sayfasını kullanın. Sayfa Excel benzeri bir tablodur (hücre düzenleme, ok/Tab/Enter ile gezinme, Excel'den çok hücreli kopyala-yapıştır).
+İlanları tek tek oluşturmak yerine **İlanlar → Tablo** görünümünü (`/listings?view=table`; eski `/bulk` adresi buraya yönlenir) kullanın. Tablo Excel benzeridir (hücre düzenleme, ok/Tab/Enter ile gezinme, Excel'den çok hücreli kopyala-yapıştır). Yeni ilanlar için ise **Yeni ürün** sihirbazı (`/yeni-urun`) önerilir.
 
 ### Akış
 1. **Şablonu indirin**: `Dosya İçe Aktar` penceresindeki "Şablonu indir (.xlsx)" bağlantısı (`public/templates/etsy-import-sablonu.xlsx`; CSV sürümü de vardır). "Rehber" sayfasında alanların açıklaması bulunur.
@@ -299,9 +307,9 @@ Bu değişkenler yoksa Ayarlar'daki **Ana klasörü seç** düğmesi kapalı olu
 
 Her SKU'nun bir **mürekkep tonu** vardır (açık / koyu / her ikisi); profil renk uyumluluğu bunu kullanır. SKU durumu `draft` (dosya yok) veya `ready` (en az bir dosya yüklendi) olur.
 
-## Tasarım Yükle
+## Tasarım yükleme (Yeni ürün sihirbazının 1. adımı)
 
-`/tasarim-yukle` sayfası çok sayıda baskı dosyasını (PNG, JPG, WEBP; dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) SKU'lara ve tasarımlara ayırıp **tarayıcıdan doğrudan Google Drive'a** yükler. Dosya baytları sunucumuzdan geçmez (Vercel'in ~4,5 MB istek sınırına takılmaz); sunucu yalnızca yükleme oturumunu açar ve bitince dosyayı Drive'dan doğrular. Google Drive bağlı değilse veya hiç Bölüm yoksa sayfa uyarı gösterir ve yükleme kapalıdır.
+Yeni ürün sihirbazının **Yükle** adımı (`/yeni-urun`; eski `/tasarim-yukle` adresi buraya yönlenir) çok sayıda baskı dosyasını (PNG, JPG, WEBP; dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) SKU'lara ve tasarımlara ayırıp **tarayıcıdan doğrudan Google Drive'a** yükler. Dosya baytları sunucumuzdan geçmez (Vercel'in ~4,5 MB istek sınırına takılmaz); sunucu yalnızca yükleme oturumunu açar ve bitince dosyayı Drive'dan doğrular. Google Drive bağlı değilse veya hiç Bölüm yoksa sayfa uyarı gösterir ve yükleme kapalıdır.
 
 ### Veri modeli: SKU > tasarımlar > dosyalar
 
@@ -368,7 +376,7 @@ Bölüm sayfasındaki SKU kartı (`/bolumler/<bölüm>/sku/<sku>`) tasarımları
 
 ## Mockup (taslak oluşturma)
 
-`/mockup` sayfası bölüm, SKU ve profil seçimini tek sayfada üç adımda birleştirir ve seçilen her SKU × profil çifti için yerel bir **taslak ilan** oluşturur. Seçili bölüm `?section=` adres parametresinde tutulur.
+`/mockup` sayfası (ve sihirbazın **Mockup** adımı) bölüm, SKU ve profil seçimini tek sayfada üç adımda birleştirir ve seçilen her SKU × profil çifti için yerel bir **taslak ilan** oluşturur. Seçili bölüm `?section=` adres parametresinde tutulur.
 
 1. **Bölüm**: aktif bölümler (hazır SKU sayısı). Bölüm yoksa Bölümler sayfasına yönlendirilirsiniz.
 2. **SKU'lar**: bölümün yalnızca durumu "hazır" olan (dosyası yüklenmiş) SKU'ları. Ad/SKU araması, mürekkep filtresi, "Tümünü seç" / "Seçimi temizle" ve "Tüm profillerle listelenmişleri gizle" seçeneği vardır. Her kartta SKU'nun listelendiği profiller rozet olarak görünür.
@@ -378,7 +386,7 @@ Bölüm sayfasındaki SKU kartı (`/bolumler/<bölüm>/sku/<sku>`) tasarımları
 
 - Her çift için ilan `skuId` + `profileId` ile kaydedilir ve `sectionId` SKU'nun bölümüdür; aynı çift zaten varsa atlanır (benzersizlik veritabanında da zorunludur).
 - İlan SKU'su `<SKU KODU>-<PROFİL KODU>` olur (ör. `HAL-0001-CCT`, en fazla 32 karakter, yalnızca `A-Z0-9-`); aynı SKU'lu ilan varsa `-2`, `-3`... eklenir. Başlık, açıklama, bedenler ve SKU'nun mürekkep tonuna uygun renkler profilden alınır.
-- Taslaklar yalnızca yerel veritabanında oluşturulur; Etsy'ye gönderilmez. Sonuç kartındaki **Toplu Düzenle'de aç** düğmesi, eşitlenmemiş ilanları (`/bulk?filter=unsynced`) açar.
+- Taslaklar yalnızca yerel veritabanında oluşturulur; Etsy'ye gönderilmez. Sonuç kartındaki **İlanlarda aç** düğmesi, eşitlenmemiş ilanları (`/listings?view=table&sync=unsynced`) açar.
 
 Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 
@@ -415,9 +423,9 @@ Senkron türleri:
 - Tasarım dosyaları
 - Üretilen mockuplar
 
-**Ayarlar → Hepsini senkron et** hepsini bir arada çalıştırır.
+**Sistem → Sağlık ve senkron** (`/sistem/saglik`) tüm türleri tek sayfada toplar (**Hepsini kontrol et**); her çalışma `SyncRun` tablosuna yazılır. Gece Vercel Cron'u (`/api/cron/purge-trash`, `CRON_SECRET` gerekir) aynı kontrolleri **yalnızca okuyarak** çalıştırır (`src/lib/sync-ops/nightly.ts`); hiçbir şey uygulanmaz, bekleyen sorunlar Ana sayfa'daki Yapılacaklar'da görünür. Aynı gece işi satışları artımlı günceller ve ilan performansı sayaçlarını (`ListingStatSnapshot`) kaydeder. Ayarlar'daki eski senkron kartı kaldırıldı; yerine bu sayfaya bir bağlantı kartı vardır.
 
-**Listelemeler → Tüm listeleri senkron et** (`src/lib/sync/sync-all.ts`) Etsy'den ilanları okur ve Etsy'ye hiçbir şey yazmaz:
+**İlanlar → "…" menüsü → Tüm listeleri senkron et** (`src/lib/sync/sync-all.ts`) Etsy'den ilanları okur ve Etsy'ye hiçbir şey yazmaz:
 
 - Yeni ilanları içe aktarılmış (salt okunur) olarak ekler.
 - İçe aktarılan ilanları günceller.
@@ -426,11 +434,11 @@ Senkron türleri:
 
 ## Etsy Ads
 
-Etsy API'sinde Ads uç noktası yoktur. İlan sayfasındaki **Ads** anahtarı yalnızca yerel bir takip alanıdır (`Listing.adsEnabled`). Anahtar Etsy Ads sayfasına (`https://www.etsy.com/your/shops/me/advertising`) bağlantı verir; reklamı Etsy panelinden açarsınız. Listede Ads filtresi, Panel'de Ads sayacı vardır. Toplu Düzenle'de isteğe bağlı **Ads** sütunu (`ads`: TRUE/FALSE; Excel dışa/içe aktarmada da bulunur, boş = değişmez) ve `Toplu Değişiklik > Ads aç / Ads kapat` vardır; içe aktarılan ilanlarda da çalışır ve ilanı "gönderilmeli" yapmaz.
+Etsy API'sinde Ads uç noktası yoktur. İlan sayfasındaki **Ads** anahtarı yalnızca yerel bir takip alanıdır (`Listing.adsEnabled`). Anahtar Etsy Ads sayfasına (`https://www.etsy.com/your/shops/me/advertising`) bağlantı verir; reklamı Etsy panelinden açarsınız. Listede Ads filtresi vardır. Toplu Düzenle'de isteğe bağlı **Ads** sütunu (`ads`: TRUE/FALSE; Excel dışa/içe aktarmada da bulunur, boş = değişmez) ve `Toplu Değişiklik > Ads aç / Ads kapat` vardır; içe aktarılan ilanlarda da çalışır ve ilanı "gönderilmeli" yapmaz.
 
 ## Yayına hazırlık kontrolü
 
-`src/lib/readiness/check.ts` (`checkListingReadiness`) bir ilanın Etsy'ye gönderilmeye hazır olup olmadığını denetler. **Hatalar** gönderimi engeller (sunucuda `src/lib/sync/push.ts` içinde de uygulanır; tek ilan, toplu gönderim ve deneme aynı kodu kullanır): görsel yok, başlık boş/140+ karakter/geçersiz, açıklama boş, fiyat yok veya Etsy sınırı dışında, etkin kombinasyon yok, kategori / kargo profili / iade politikası / hazırlık süresi yok (Ayarlar varsayılanlarından sonra), geçersiz kişiselleştirme, 13'ten fazla ya da 20+ karakterli etiket ve gönderimin diğer doğrulamaları. **Uyarılar** engellemez: 13'ten az etiket, 5'ten az görsel, kısa başlık (<40) ve açıklama (<200; şablon kodları çözüldükten sonra), malzeme yok, profile bağlı değil, bilinmeyen şablon kodu, etkin renkler için üretilmiş mockup eksik. İçe aktarılan ilanlar kontrol edilmez. İlan sayfasında **Yayına hazırlık** kartı, Listelemeler ve Toplu Düzenle'de "Hazır / N sorun" rozeti ve **Sorunlular / Uyarılı** filtresi vardır.
+`src/lib/readiness/check.ts` (`checkListingReadiness`) bir ilanın Etsy'ye gönderilmeye hazır olup olmadığını denetler. **Hatalar** gönderimi engeller (sunucuda `src/lib/sync/push.ts` içinde de uygulanır; tek ilan, toplu gönderim ve deneme aynı kodu kullanır): görsel yok, başlık boş/140+ karakter/geçersiz, açıklama boş, fiyat yok veya Etsy sınırı dışında, etkin kombinasyon yok, kategori / kargo profili / iade politikası / hazırlık süresi yok (Ayarlar varsayılanlarından sonra), geçersiz kişiselleştirme, 13'ten fazla ya da 20+ karakterli etiket ve gönderimin diğer doğrulamaları. **Uyarılar** engellemez: 13'ten az etiket, 5'ten az görsel, kısa başlık (<40) ve açıklama (<200; şablon kodları çözüldükten sonra), malzeme yok, profile bağlı değil, bilinmeyen şablon kodu, etkin renkler için üretilmiş mockup eksik. İçe aktarılan ilanlar kontrol edilmez. İlan sayfasında **Yayına hazırlık** sekmesi, İlanlar'ın Liste ve Tablo görünümlerinde "Hazır / N sorun" rozeti ve **Sorunlular / Uyarılı** filtresi vardır.
 
 ### Profil dosya biçimi (genel varyasyonlar)
 

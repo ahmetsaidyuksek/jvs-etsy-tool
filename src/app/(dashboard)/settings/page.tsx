@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getConnectionStatus, getEtsy } from "@/lib/etsy";
-import { flattenTaxonomy, WHO_MADE_LABELS, whenMadeLabel, type Option, type TaxonomyOption } from "@/lib/etsy/options";
+import { flattenTaxonomy, whoMadeLabelT, whenMadeLabelT, type Option, type TaxonomyOption } from "@/lib/etsy/options";
+import { getT } from "@/lib/i18n/server";
+import { INTL_TAGS, type Locale } from "@/lib/i18n/config";
 import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { isDriveConfigured } from "@/lib/drive/client";
 import { getConnectionInfo } from "@/lib/drive/connection";
@@ -15,7 +17,7 @@ import { isPickerConfiguredOnServer } from "@/lib/drive/picker-config";
 import { FeeCard } from "./fee-card";
 import { MockupOptionsCard } from "./mockup-options-card";
 import { ImportCard } from "./import-card";
-import { SyncCard } from "./sync-card";
+import { SyncLinkCard } from "./sync-link-card";
 
 /** GOOGLE_REDIRECT_URI origin (Picker API anahtari kisiti ipucu). */
 function googleRedirectOrigin(): string | null {
@@ -26,11 +28,12 @@ function googleRedirectOrigin(): string | null {
   }
 }
 
-function formatDate(d: Date): string {
-  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(d);
+function formatDate(d: Date, locale: Locale): string {
+  return new Intl.DateTimeFormat(INTL_TAGS[locale], { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(d);
 }
 
 async function SettingsContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { t, locale } = await getT();
   const sp = await searchParams;
   const error = typeof sp.error === "string" ? sp.error : null;
   const connected = sp.connected === "1";
@@ -67,24 +70,31 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       returnPolicies = rp.map((r) => ({
         value: String(r.return_policy_id),
         label: r.accepts_returns
-          ? `İade kabul edilir${r.return_deadline ? ` (${r.return_deadline} gün)` : ""}`
-          : "İade kabul edilmez",
+          ? r.return_deadline
+            ? t("st.returnAcceptsDays", { days: r.return_deadline })
+            : t("st.returnAccepts")
+          : t("st.returnRejects"),
       }));
       readinessStates = rs.map((r) => ({
         value: String(r.readiness_state_id),
-        label: `${r.readiness_state === "ready_to_ship" ? "Gönderime hazır" : "Siparişe göre"} · ${r.min_processing_time}-${r.max_processing_time} ${r.processing_time_unit === "weeks" ? "hafta" : "gün"}`,
+        label: t("st.processing", {
+          kind: r.readiness_state === "ready_to_ship" ? t("st.readyToShip") : t("st.madeToOrder"),
+          min: r.min_processing_time,
+          max: r.max_processing_time,
+          unit: r.processing_time_unit === "weeks" ? t("st.weeks") : t("st.days"),
+        }),
       }));
       productionPartners = pp.map((p) => ({ value: String(p.production_partner_id), label: p.partner_name }));
       taxonomy = flattenTaxonomy(tx);
     } catch (err) {
-      loadError = err instanceof Error ? err.message : "Bilinmeyen hata";
+      loadError = err instanceof Error ? err.message : t("st.unknownError");
     }
   }
 
   const tabs: SectionTabDef[] = [
     {
       id: "baglanti",
-      label: "Etsy Bağlantısı",
+      label: t("st.tabs.connection"),
       badge: usable ? null : "!",
       badgeTone: "warn",
       content: (
@@ -92,14 +102,14 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
           connected={status.connected}
           shopName={status.shopName}
           shopId={status.shopId}
-          expiresAtLabel={status.expiresAt ? formatDate(status.expiresAt) : null}
+          expiresAtLabel={status.expiresAt ? formatDate(status.expiresAt, locale) : null}
           flash={{ connected, error }}
         />
       ),
     },
     {
       id: "varsayilanlar",
-      label: "Varsayılan Listeleme Ayarları",
+      label: t("st.tabs.defaults"),
       badge: loadError ? "!" : null,
       badgeTone: "error",
       content: (
@@ -110,17 +120,17 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
           readinessStates={readinessStates}
           productionPartners={productionPartners}
           taxonomy={taxonomy}
-          whoMadeOptions={WHO_MADE.map((v) => ({ value: v, label: WHO_MADE_LABELS[v] }))}
-          whenMadeOptions={WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabel(v) }))}
+          whoMadeOptions={WHO_MADE.map((v) => ({ value: v, label: whoMadeLabelT(t, v) }))}
+          whenMadeOptions={WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabelT(t, v) }))}
           loadError={loadError}
           connected={status.connected}
         />
       ),
     },
-    { id: "ucretler", label: "Etsy Ücretleri", content: <FeeCard initial={feeConfig} /> },
+    { id: "ucretler", label: t("st.tabs.fees"), content: <FeeCard initial={feeConfig} /> },
     {
       id: "drive",
-      label: "Google Drive",
+      label: t("st.tabs.drive"),
       badge: drive ? null : "!",
       badgeTone: "warn",
       content: (
@@ -136,14 +146,14 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
         />
       ),
     },
-    { id: "mockup", label: "Boş mockup seçenekleri", content: <MockupOptionsCard initial={mockupOptions} /> },
+    { id: "mockup", label: t("st.tabs.mockup"), content: <MockupOptionsCard initial={mockupOptions} /> },
     {
       id: "senkron",
-      label: "Senkron ve İçe Aktarma",
+      label: t("st.tabs.sync"),
       content: (
         <>
           <ImportCard disabled={!usable} />
-          <SyncCard etsyConnected={usable} driveConnected={drive !== null} />
+          <SyncLinkCard />
         </>
       ),
     },
@@ -151,7 +161,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
   // Baglanti donusu (?connected / ?error / ?gconnected / ?gerror) ilgili sekmede acilir.
   const defaultTab = gerror || gconnected ? "drive" : error || connected ? "baglanti" : undefined;
 
-  return <SectionTabs tabs={tabs} defaultTab={defaultTab} ariaLabel="Ayar bölümleri" />;
+  return <SectionTabs tabs={tabs} defaultTab={defaultTab} ariaLabel={t("st.tabsAria")} />;
 }
 
 function SettingsSkeleton() {
@@ -165,6 +175,16 @@ function SettingsSkeleton() {
   );
 }
 
+async function SettingsHeader() {
+  const { t } = await getT();
+  return (
+    <div>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("st.title")}</h1>
+      <p className="text-muted-foreground">{t("st.subtitle")}</p>
+    </div>
+  );
+}
+
 export default function SettingsPage({
   searchParams,
 }: {
@@ -172,10 +192,9 @@ export default function SettingsPage({
 }) {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Ayarlar</h1>
-        <p className="text-muted-foreground">Etsy bağlantısı ve varsayılan listeleme ayarları.</p>
-      </div>
+      <Suspense fallback={<Skeleton className="h-12 w-64" />}>
+        <SettingsHeader />
+      </Suspense>
       <Suspense fallback={<SettingsSkeleton />}>
         <SettingsContent searchParams={searchParams} />
       </Suspense>

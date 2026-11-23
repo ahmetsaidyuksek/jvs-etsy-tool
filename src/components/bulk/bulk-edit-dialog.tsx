@@ -13,14 +13,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { COLUMN_BY_KEY, formatList, parseList, parseNumber, parsePriceList, type BulkRow } from "@/lib/bulk/columns";
-import {
-  LISTING_STATE_LABELS,
-  WHO_MADE_LABELS,
-  whenMadeLabel,
-  type Option,
-  type TaxonomyOption,
-} from "@/lib/etsy/options";
+import { formatList, parseList, parseNumber, parsePriceList, type BulkRow } from "@/lib/bulk/columns";
+import { WHO_MADE_LABELS, whenMadeLabel, type Option, type TaxonomyOption } from "@/lib/etsy/options";
+import { useT } from "@/lib/i18n/client";
 import { LISTING_STATES, MAX_TAGS, WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { PRICE_MAX_USD, PRICE_MIN_USD, QUANTITY_MAX, QUANTITY_MIN, validatePriceUsd, validateQuantity, validateTag } from "@/lib/etsy/limits";
 import { TaxonomyPicker } from "./taxonomy-picker";
@@ -40,18 +35,6 @@ export type BulkEditKind =
 /** Satira uygulanacak degisiklik ya da atlama nedeni. */
 export type RowPatch = Partial<BulkRow> | { skip: string };
 export type PatchFn = (row: GridRow) => RowPatch;
-
-const TITLES: Record<BulkEditKind, string> = {
-  price: "Fiyatı değiştir",
-  quantity: "Adedi ayarla",
-  tags: "Etiketleri değiştir",
-  category: "Kategori ata",
-  state: "Durum ata",
-  who_made: "“Kim yaptı” ata",
-  when_made: "“Ne zaman yapıldı” ata",
-  shipping: "Kargo profili ata",
-  return: "İade politikası ata",
-};
 
 function SimpleSelect({
   value,
@@ -109,39 +92,22 @@ function money(n: number): string {
   return n.toFixed(2);
 }
 
-export function BulkEditDialog({
-  kind,
-  count,
-  shipping,
-  returns,
-  taxonomy,
-  onClose,
-  onApply,
-}: {
+type DialogProps = {
   kind: BulkEditKind | null;
   count: number;
   shipping: Option[];
   returns: Option[];
   taxonomy: TaxonomyOption[];
+  /** true = degisiklik hemen kaydedilir (liste gorunumu); false = yalnizca tabloda kalir */
+  immediate?: boolean;
   onClose: () => void;
   onApply: (patch: PatchFn) => void;
-}) {
+};
+
+export function BulkEditDialog({ kind, immediate, ...rest }: DialogProps) {
   return (
-    <Dialog open={kind !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        {kind && (
-          <EditBody
-            key={kind}
-            kind={kind}
-            count={count}
-            shipping={shipping}
-            returns={returns}
-            taxonomy={taxonomy}
-            onClose={onClose}
-            onApply={onApply}
-          />
-        )}
-      </DialogContent>
+    <Dialog open={kind !== null} onOpenChange={(o) => !o && rest.onClose()}>
+      <DialogContent className="sm:max-w-md">{kind && <EditBody key={kind} kind={kind} immediate={immediate} {...rest} />}</DialogContent>
     </Dialog>
   );
 }
@@ -152,17 +118,11 @@ function EditBody({
   shipping,
   returns,
   taxonomy,
+  immediate,
   onClose,
   onApply,
-}: {
-  kind: BulkEditKind;
-  count: number;
-  shipping: Option[];
-  returns: Option[];
-  taxonomy: TaxonomyOption[];
-  onClose: () => void;
-  onApply: (patch: PatchFn) => void;
-}) {
+}: Omit<DialogProps, "kind"> & { kind: BulkEditKind }) {
+  const t = useT();
   // fiyat
   const [priceMode, setPriceMode] = useState<"set" | "pct" | "fixed">("set");
   const [amount, setAmount] = useState("");
@@ -202,20 +162,24 @@ function EditBody({
     apply = () =>
       finish((row) => {
         const current = parseNumber(row.price);
-        if (priceMode !== "set" && current == null) return { skip: "Fiyat okunamadı" };
+        if (priceMode !== "set" && current == null) return { skip: t("bulk.edit.skip.priceUnreadable") };
         const next = transform(current ?? 0);
         const priceProblem = validatePriceUsd(next);
-        if (priceProblem) return { skip: `Yeni fiyat: ${priceProblem}` };
+        if (priceProblem) return { skip: t("bulk.edit.skip.newPrice", { problem: priceProblem }) };
         const patch: Partial<BulkRow> = { price: money(next) };
         const vp = parsePriceList(row.variation_1_prices);
         if (applyVariations && vp.length > 0) {
           const out: string[] = [];
           for (const v of vp) {
             const n = parseNumber(v);
-            if (n == null) return { skip: "Varyasyon fiyatı okunamadı" };
-            const t = transform(n);
-            if (validatePriceUsd(t) != null) return { skip: `Yeni varyasyon fiyatı $${PRICE_MIN_USD.toFixed(2)} – $${PRICE_MAX_USD.toLocaleString("en-US")} dışında` };
-            out.push(money(t));
+            if (n == null) return { skip: t("bulk.edit.skip.variationUnreadable") };
+            const tv = transform(n);
+            if (validatePriceUsd(tv) != null) {
+              return {
+                skip: t("bulk.edit.skip.variationRange", { min: PRICE_MIN_USD.toFixed(2), max: PRICE_MAX_USD.toLocaleString("en-US") }),
+              };
+            }
+            out.push(money(tv));
           }
           patch.variation_1_prices = formatList(out);
         }
@@ -228,24 +192,24 @@ function EditBody({
           value={priceMode}
           onChange={setPriceMode}
           items={[
-            { value: "set", label: "Sabit fiyat yap" },
-            { value: "pct", label: "Yüzde artır/azalt" },
-            { value: "fixed", label: "Tutar artır/azalt" },
+            { value: "set", label: t("bulk.edit.price.set") },
+            { value: "pct", label: t("bulk.edit.price.pct") },
+            { value: "fixed", label: t("bulk.edit.price.fixed") },
           ]}
         />
         <div className="space-y-1.5">
           <Label htmlFor="bulk-amount">
-            {priceMode === "set" ? "Yeni fiyat ($)" : priceMode === "pct" ? "Yüzde (ör. 10 veya -5)" : "Tutar ($, ör. 2 veya -1,5)"}
+            {priceMode === "set" ? t("bulk.edit.price.setLabel") : priceMode === "pct" ? t("bulk.edit.price.pctLabel") : t("bulk.edit.price.fixedLabel")}
           </Label>
           <Input id="bulk-amount" autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={round99} onChange={(e) => setRound99(e.target.checked)} />
-          Sonucu .99&apos;a yuvarla (ör. 24,30 → 24,99)
+          {t("bulk.edit.price.round99")}
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={applyVariations} onChange={(e) => setApplyVariations(e.target.checked)} />
-          Varyasyon fiyatlarına da uygula
+          {t("bulk.edit.price.applyVariations")}
         </label>
       </div>
     );
@@ -255,25 +219,25 @@ function EditBody({
     apply = () => finish(() => ({ quantity: String(q) }));
     body = (
       <div className="space-y-1.5">
-        <Label htmlFor="bulk-qty">Adet ({QUANTITY_MIN}–{QUANTITY_MAX})</Label>
+        <Label htmlFor="bulk-qty">{t("bulk.edit.quantity.label", { min: QUANTITY_MIN, max: QUANTITY_MAX })}</Label>
         <Input id="bulk-qty" autoFocus inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
       </div>
     );
   } else if (kind === "tags") {
-    const list = parseList(tagText).map((t) => t.toLowerCase());
-    const badTag = list.map((t) => validateTag(t)).find((e) => e != null);
+    const list = parseList(tagText).map((x) => x.toLowerCase());
+    const badTag = list.map((x) => validateTag(x)).find((e) => e != null);
     valid = (list.length > 0 || tagMode === "replace") && list.length <= MAX_TAGS && !badTag;
     apply = () =>
       finish((row) => {
-        const existing = parseList(row.tags).map((t) => t.toLowerCase());
+        const existing = parseList(row.tags).map((x) => x.toLowerCase());
         if (tagMode === "add") {
           const merged = [...new Set([...existing, ...list])];
-          if (merged.length > MAX_TAGS) return { skip: `${MAX_TAGS} etiket sınırı aşılır (${merged.length})` };
+          if (merged.length > MAX_TAGS) return { skip: t("bulk.edit.skip.tagLimit", { max: MAX_TAGS, count: merged.length }) };
           return { tags: formatList(merged) };
         }
         if (tagMode === "remove") {
           const drop = new Set(list);
-          return { tags: formatList(existing.filter((t) => !drop.has(t))) };
+          return { tags: formatList(existing.filter((x) => !drop.has(x))) };
         }
         return { tags: formatList([...new Set(list)]) };
       });
@@ -284,46 +248,37 @@ function EditBody({
           value={tagMode}
           onChange={setTagMode}
           items={[
-            { value: "add", label: "Ekle" },
-            { value: "remove", label: "Kaldır" },
-            { value: "replace", label: "Tümünü değiştir" },
+            { value: "add", label: t("bulk.edit.tags.add") },
+            { value: "remove", label: t("bulk.edit.tags.remove") },
+            { value: "replace", label: t("bulk.edit.tags.replace") },
           ]}
         />
         <div className="space-y-1.5">
-          <Label htmlFor="bulk-tags">Etiketler (virgülle ayırın)</Label>
+          <Label htmlFor="bulk-tags">{t("bulk.edit.tags.label")}</Label>
           <Input id="bulk-tags" autoFocus value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="retro shirt, gift for her" />
           {badTag && <p className="text-xs text-destructive">{badTag}</p>}
-          {list.length > MAX_TAGS && <p className="text-xs text-destructive">En fazla {MAX_TAGS} etiket.</p>}
-          {tagMode === "add" && (
-            <p className="text-xs text-muted-foreground">
-              Etiket sayısı {MAX_TAGS}&apos;i aşacak satırlar değiştirilmez ve raporlanır.
-            </p>
-          )}
+          {list.length > MAX_TAGS && <p className="text-xs text-destructive">{t("bulk.edit.tags.max", { max: MAX_TAGS })}</p>}
+          {tagMode === "add" && <p className="text-xs text-muted-foreground">{t("bulk.edit.tags.addHint", { max: MAX_TAGS })}</p>}
         </div>
       </div>
     );
   } else if (kind === "category") {
-    body = (
-      <TaxonomyPicker
-        options={taxonomy}
-        onPick={(id) => finish(() => ({ taxonomy_id: String(id) }))}
-      />
-    );
+    body = <TaxonomyPicker options={taxonomy} onPick={(id) => finish(() => ({ taxonomy_id: String(id) }))} />;
   } else if (kind === "state") {
     apply = () => finish(() => ({ state: stateValue }));
     body = (
       <SimpleSelect
-        label="Durum"
+        label={t("bulk.edit.state.label")}
         value={stateValue}
         onChange={setStateValue}
-        items={LISTING_STATES.map((s) => ({ value: s, label: `${LISTING_STATE_LABELS[s]} (${s})` }))}
+        items={LISTING_STATES.map((s) => ({ value: s, label: `${t(`listings.state.${s}`)} (${s})` }))}
       />
     );
   } else if (kind === "who_made") {
     apply = () => finish(() => ({ who_made: whoValue }));
     body = (
       <SimpleSelect
-        label="Kim yaptı"
+        label={t("bulk.edit.whoMade.label")}
         value={whoValue}
         onChange={setWhoValue}
         items={WHO_MADE.map((s) => ({ value: s, label: WHO_MADE_LABELS[s] }))}
@@ -333,7 +288,7 @@ function EditBody({
     apply = () => finish(() => ({ when_made: whenValue }));
     body = (
       <SimpleSelect
-        label="Ne zaman yapıldı"
+        label={t("bulk.edit.whenMade.label")}
         value={whenValue}
         onChange={setWhenValue}
         items={WHEN_MADE.map((s) => ({ value: s, label: whenMadeLabel(s) }))}
@@ -343,18 +298,16 @@ function EditBody({
     const isShipping = kind === "shipping";
     const opts = isShipping ? shipping : returns;
     const column = isShipping ? "shipping_profile_id" : "return_policy_id";
-    const items: Option[] = [{ value: DEFAULT_PICK, label: "Varsayılan (Ayarlar'daki)" }, ...opts];
+    const items: Option[] = [{ value: DEFAULT_PICK, label: t("bulk.edit.default") }, ...opts];
     const value = opts.length > 0 ? (pickValue === DEFAULT_PICK ? "" : pickValue) : manualValue.trim();
     apply = () => finish(() => ({ [column]: value }) as Partial<BulkRow>);
     body =
       opts.length > 0 ? (
-        <SimpleSelect label={COLUMN_BY_KEY[column].label} value={pickValue} onChange={setPickValue} items={items} />
+        <SimpleSelect label={t(`bulk.columns.${column}`)} value={pickValue} onChange={setPickValue} items={items} />
       ) : (
         <div className="space-y-1.5">
-          <p className="text-sm text-muted-foreground">
-            Etsy seçenekleri alınamadı. ID&apos;yi elle girin; boş bırakırsanız varsayılan kullanılır.
-          </p>
-          <Input value={manualValue} onChange={(e) => setManualValue(e.target.value)} placeholder="ID" />
+          <p className="text-sm text-muted-foreground">{t("bulk.edit.manualHint")}</p>
+          <Input value={manualValue} onChange={(e) => setManualValue(e.target.value)} placeholder={t("bulk.edit.manualPlaceholder")} />
         </div>
       );
   }
@@ -362,17 +315,17 @@ function EditBody({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{TITLES[kind]}</DialogTitle>
-        <DialogDescription>{count} seçili satıra uygulanır. Değişiklikler kaydedilene kadar yalnızca tabloda kalır.</DialogDescription>
+        <DialogTitle>{t(`bulk.edit.title.${kind}`)}</DialogTitle>
+        <DialogDescription>{t(immediate ? "bulk.edit.noteImmediate" : "bulk.edit.noteGrid", { count })}</DialogDescription>
       </DialogHeader>
       {body}
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>
-          Vazgeç
+          {t("bulk.cancel")}
         </Button>
         {apply && (
           <Button disabled={!valid} onClick={apply}>
-            Uygula ({count})
+            {t("bulk.edit.apply", { count })}
           </Button>
         )}
       </DialogFooter>

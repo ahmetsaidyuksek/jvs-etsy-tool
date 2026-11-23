@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { TEMPLATE_CODES, type TemplateCode } from "@/lib/templates/listing-template";
 
 const SYNC_MIN_HEIGHT = 200;
@@ -54,6 +55,7 @@ export function TemplateCodeChips({
   onChange: (next: string) => void;
   exclude?: TemplateCode[];
 }) {
+  const t = useT();
   const codes = TEMPLATE_CODES.filter((c) => !exclude.includes(c.code));
   return (
     <div className="flex flex-wrap gap-1.5" data-testid={`template-chips-${targetId}`}>
@@ -61,7 +63,7 @@ export function TemplateCodeChips({
         <button
           key={c.code}
           type="button"
-          title={`${c.description} — örn. ${c.example}`}
+          title={t("tplHelp.hint", { description: t(`tplHelp.code.${c.code}`), example: c.example })}
           onClick={() => insertAtCursor(targetId, value, c.code, onChange)}
           className="rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-xs hover:bg-muted"
         >

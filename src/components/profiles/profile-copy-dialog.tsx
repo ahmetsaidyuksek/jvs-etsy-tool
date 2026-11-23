@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { copyProfileAction } from "@/app/(dashboard)/profiles/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Profili kopyala: "<ad> (kopya)" adıyla tüm profil ayarları kopyalanır (aktiflik kaynakla aynı kalır); ilanlar kopyalanmaz.
@@ -26,6 +27,7 @@ export function ProfileCopyDialog({
   /** true = kopyalanan profilin sayfasına git; false = bulunulan sayfayı yenile */
   openAfterCopy?: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [withMedia, setWithMedia] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -39,10 +41,10 @@ export function ProfileCopyDialog({
       return;
     }
     const parts: string[] = [];
-    if (res.copiedMockups > 0) parts.push(`${res.copiedMockups} boş mockup bağlantısı`);
-    if (res.copiedPhotos > 0) parts.push(`${res.copiedPhotos} sabit fotoğraf`);
-    if (res.copiedVideos > 0) parts.push(`${res.copiedVideos} video`);
-    toast.success(`"${res.name}" oluşturuldu${parts.length ? ` (${parts.join(", ")} kopyalandı)` : ""}.`);
+    if (res.copiedMockups > 0) parts.push(t("profiles.copy.partMockups", { count: res.copiedMockups }));
+    if (res.copiedPhotos > 0) parts.push(t("profiles.copy.partPhotos", { count: res.copiedPhotos }));
+    if (res.copiedVideos > 0) parts.push(t("profiles.copy.partVideos", { count: res.copiedVideos }));
+    toast.success(parts.length ? t("profiles.copy.createdWith", { name: res.name, parts: parts.join(", ") }) : t("profiles.copy.created", { name: res.name }));
     if (res.warnings.length > 0) toast.warning(res.warnings.join(" · "), { duration: 15000 });
     onClose();
     if (openAfterCopy) router.push(`/profiles/${res.id}`);
@@ -53,27 +55,22 @@ export function ProfileCopyDialog({
     <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>&quot;{profileName}&quot; kopyalansın mı?</DialogTitle>
-          <DialogDescription>
-            Yeni profil &quot;(kopya)&quot; adıyla oluşur; fiyatlar, renkler, beden/hücre ayarları, Etsy ayarları, kişiselleştirme, etiketler ve notlar kopyalanır. Aktif/pasif durumu
-            kaynakla aynı kalır. İlanlar kopyalanmaz.
-          </DialogDescription>
+          <DialogTitle>{t("profiles.copy.title", { name: profileName })}</DialogTitle>
+          <DialogDescription>{t("profiles.copy.description")}</DialogDescription>
         </DialogHeader>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-1" checked={withMedia} disabled={busy} onChange={(e) => setWithMedia(e.target.checked)} />
           <span>
-            Boş mockup&apos;ları ve sabit medyayı da kopyala
-            <span className="block text-xs text-muted-foreground">
-              Sabit fotoğraflar ve video; Drive dosyaları yeni profilin klasörüne kopyalanır (dosya sayısına göre biraz sürebilir). Boş mockup bağlantıları her zaman kopyalanır.
-            </span>
+            {t("profiles.copy.withMedia")}
+            <span className="block text-xs text-muted-foreground">{t("profiles.copy.withMediaHint")}</span>
           </span>
         </label>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-            Vazgeç
+            {t("profiles.copy.cancel")}
           </Button>
           <Button type="button" onClick={() => void submit()} disabled={busy}>
-            {busy && <Loader2 className="animate-spin" />} Kopyala
+            {busy && <Loader2 className="animate-spin" />} {t("profiles.copy.submit")}
           </Button>
         </DialogFooter>
       </DialogContent>

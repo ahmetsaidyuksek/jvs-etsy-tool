@@ -6,6 +6,7 @@ import type {
   CreateDraftListingInput,
   UpdateInventoryInput,
   UpdateListingInput,
+  ListingTranslationInput,
   UpdateListingPropertyInput,
   UpdatePersonalizationInput,
 } from "./types";
@@ -145,6 +146,27 @@ export const req = {
       method: "PUT",
       path: `/shops/${shop}/listings/${listing}/properties/${propertyId}`,
       body: { kind: "form", fields: encodeFormFields(input) },
+    };
+  },
+  /**
+   * Ilan cevirisi (Etsy OpenAPI: createListingTranslation POST / updateListingTranslation PUT; govde x-www-form-urlencoded:
+   * title, description zorunlu; tags virgulle ayrilmis). Yol `/shops/{shop}/listings/{id}/...` oldugundan sahiplik kilidi
+   * (yalnizca uygulamanin kendi ilani) aynen uygulanir. Dil: Etsy IETF etiketi (de, fr, ...; "tr" Etsy tarafindan desteklenmez).
+   */
+  createListingTranslation(shop: Id, listing: Id, language: string, input: ListingTranslationInput): EtsyRequestSpec {
+    return {
+      op: "createListingTranslation",
+      method: "POST",
+      path: `/shops/${shop}/listings/${listing}/translations/${language}`,
+      body: { kind: "form", fields: encodeFormFields({ title: input.title, description: input.description, tags: input.tags }) },
+    };
+  },
+  updateListingTranslation(shop: Id, listing: Id, language: string, input: ListingTranslationInput): EtsyRequestSpec {
+    return {
+      op: "updateListingTranslation",
+      method: "PUT",
+      path: `/shops/${shop}/listings/${listing}/translations/${language}`,
+      body: { kind: "form", fields: encodeFormFields({ title: input.title, description: input.description, tags: input.tags }) },
     };
   },
   // --- okuma ---

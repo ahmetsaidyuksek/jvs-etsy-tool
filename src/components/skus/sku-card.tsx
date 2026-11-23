@@ -6,8 +6,10 @@ import { ImageOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "cn";
+import { useT } from "@/lib/i18n/client";
 import type { InkTone } from "@/lib/profiles/types";
 import type { SkuCardDTO } from "@/lib/sections/types";
+import type { TranslationKey } from "@/lib/i18n/types";
 import { INK_TONE_HINTS, INK_TONE_LABELS } from "@/lib/uploads/naming";
 
 export const INK_TONE_OPTIONS: { value: InkTone; label: string; hint: string }[] = (["light", "dark", "any"] as const).map((value) => ({
@@ -27,6 +29,7 @@ type Props = {
 };
 
 export function SkuCard({ sku, href, selectable = false, selected = false, onSelectChange }: Props) {
+  const t = useT();
   const hasFile = sku.designs.some((d) => d.files.some((f) => f.status === "uploaded"));
   const [imgFailed, setImgFailed] = useState(false);
   const failed = sku.designs.reduce((n, d) => n + d.files.filter((f) => f.status === "failed").length, 0);
@@ -63,16 +66,16 @@ export function SkuCard({ sku, href, selectable = false, selected = false, onSel
             <Checkbox
               checked={selected}
               onCheckedChange={(v) => onSelectChange?.(v === true)}
-              aria-label={`${sku.code} seç`}
+              aria-label={t("skus.card.selectAria", { code: sku.code })}
             />
           </label>
         )}
         {sku.status === "draft" && (
           <Badge variant="secondary" className="absolute right-2 top-2">
-            Taslak
+            {t("skus.card.draft")}
           </Badge>
         )}
-        {href && <Link href={href} aria-label={`${sku.code} detayı`} className="absolute inset-0" />}
+        {href && <Link href={href} aria-label={t("skus.card.detailAria", { code: sku.code })} className="absolute inset-0" />}
       </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-3">
@@ -84,22 +87,22 @@ export function SkuCard({ sku, href, selectable = false, selected = false, onSel
           ) : (
             title
           )}
-          <p className="px-1.5 text-xs text-muted-foreground">{sku.designCount} tasarım</p>
+          <p className="px-1.5 text-xs text-muted-foreground">{t("skus.card.designCount", { count: sku.designCount })}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1 px-1.5">
-          <Badge variant="outline" className="h-4 px-1.5 text-[10px] font-normal" title={INK_TONE_HINTS[sku.inkTone]}>
+          <Badge variant="outline" className="h-4 px-1.5 text-[10px] font-normal" title={t(`upload.toneHint.${sku.inkTone}` as TranslationKey)}>
             {sku.designs.length > 1 && sku.inkTone === "any" && new Set(sku.designs.map((d) => d.inkTone)).size > 1
-              ? "Karışık"
-              : INK_TONE_LABELS[sku.inkTone]}
+              ? t("skus.card.mixed")
+              : t(`upload.tone.${sku.inkTone}` as TranslationKey)}
           </Badge>
           {failed > 0 && (
             <Badge variant="destructive" className="h-4 px-1.5 text-[10px] font-normal">
-              {failed} dosya hatalı
+              {t("skus.card.failed", { count: failed })}
             </Badge>
           )}
           {pending > 0 && (
             <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal">
-              {pending} dosya bekliyor
+              {t("skus.card.pending", { count: pending })}
             </Badge>
           )}
         </div>
@@ -107,7 +110,7 @@ export function SkuCard({ sku, href, selectable = false, selected = false, onSel
         {sku.listedWith.length > 0 && (
           <div className="flex flex-wrap gap-1 px-1.5">
             {sku.listedWith.map((l) => (
-              <Badge key={l.profileName} variant="outline" className="font-normal" title="Bu profille ilan var">
+              <Badge key={l.profileName} variant="outline" className="font-normal" title={t("skus.card.listedWith")}>
                 {l.count > 1 ? `${l.profileName} ×${l.count}` : l.profileName}
               </Badge>
             ))}

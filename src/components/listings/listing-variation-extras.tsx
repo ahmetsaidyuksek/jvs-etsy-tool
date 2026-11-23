@@ -5,10 +5,12 @@
 import { useState } from "react";
 import { CollapsiblePanel } from "@/components/profiles/form-parts";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/lib/i18n/client";
 import { SKU_MAX } from "@/lib/etsy/limits";
 import { extrasErrors, setExtra, type ListingVarState } from "./listing-variation-state";
 
 export function ListingVariationExtras({ state, onChange }: { state: ListingVarState; onChange: (fn: (s: ListingVarState) => ListingVarState) => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const errs = extrasErrors(state);
   const filled = Object.keys(state.extras).length;
@@ -17,21 +19,21 @@ export function ListingVariationExtras({ state, onChange }: { state: ListingVarS
   return (
     <CollapsiblePanel
       id="variation-extras"
-      title="Değer başına adet ve SKU (isteğe bağlı)"
+      title={t("lf.variationExtras.title")}
       open={open || Object.keys(errs).length > 0}
       onToggle={() => setOpen((o) => !o)}
       hasError={Object.keys(errs).length > 0}
-      summary={filled > 0 ? `${filled} değerde özel adet/SKU var` : "boş: ilanın adedi/SKU'su geçerli"}
+      summary={filled > 0 ? t("lf.variationExtras.summaryFilled", { count: filled }) : t("lf.variationExtras.summaryEmpty")}
     >
       <p className="text-xs text-muted-foreground">
-        Boş bırakılan değer, ilan düzeyindeki adedi ve SKU&apos;yu kullanır. Bir kombinasyonun adedi/SKU&apos;su, içerdiği ilk dolu değerden alınır.
+        {t("lf.variationExtras.help")}
       </p>
       {state.form.vars.map((v) => {
         const rows = v.rows.filter((r) => r.value.trim());
         if (rows.length === 0) return null;
         return (
           <div key={v.key} className="space-y-1.5">
-            <p className="text-sm font-medium">{v.name.trim() || "Varyasyon"}</p>
+            <p className="text-sm font-medium">{v.name.trim() || t("lf.variationExtras.variation")}</p>
             <div className="grid gap-1.5 md:grid-cols-2">
               {rows.map((r) => {
                 const x = state.extras[r.key] ?? { quantity: "", sku: "" };
@@ -43,8 +45,8 @@ export function ListingVariationExtras({ state, onChange }: { state: ListingVarS
                     <Input
                       className="h-8 w-20"
                       inputMode="numeric"
-                      placeholder="Adet"
-                      aria-label={`${r.value.trim()} adet`}
+                      placeholder={t("lf.variationExtras.qty")}
+                      aria-label={t("lf.variationExtras.qtyAria", { value: r.value.trim() })}
                       value={x.quantity}
                       onChange={(e) => onChange((s) => setExtra(s, r.key, { quantity: e.target.value }))}
                     />
@@ -52,7 +54,7 @@ export function ListingVariationExtras({ state, onChange }: { state: ListingVarS
                       className="h-8 min-w-0 flex-1"
                       placeholder="SKU"
                       maxLength={SKU_MAX + 5}
-                      aria-label={`${r.value.trim()} SKU`}
+                      aria-label={t("lf.variationExtras.skuAria", { value: r.value.trim() })}
                       value={x.sku}
                       onChange={(e) => onChange((s) => setExtra(s, r.key, { sku: e.target.value }))}
                     />

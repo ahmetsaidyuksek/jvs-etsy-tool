@@ -42,7 +42,6 @@ export async function createDraftsAction(input: CreateDraftsInput): Promise<Crea
       distinct: ["sectionId"],
     });
     revalidatePath("/mockup");
-    revalidatePath("/bulk");
     revalidatePath("/listings");
     for (const s of sections) revalidatePath(`/bolumler/${s.sectionId}`);
     return { ok: true, ...outcome };
@@ -122,7 +121,6 @@ export async function finalizeMockupRunAction(input: { runId: string; trashPrevi
       level: data.warnings.length > 0 ? "warn" : "info",
     });
     revalidatePath("/mockup");
-    revalidatePath("/bulk");
     revalidatePath("/listings");
     revalidatePath(`/listings/${data.listingId}`);
     return { ok: true, data };

@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Orbitron } from "next/font/google";
+import { Inter, Fraunces, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
+import { LocaleProvider } from "@/lib/i18n/locale-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const geistSans = Geist({
+const inter = Inter({
   variable: "--font-sans",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
 });
 
-// Cyberpunk temasinda basliklar icin
-const orbitron = Orbitron({
-  variable: "--font-orbitron",
-  subsets: ["latin"],
+// Basliklar icin serif
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
+  subsets: ["latin", "latin-ext"],
 });
 
 const geistMono = Geist_Mono({
@@ -34,17 +36,21 @@ export default function RootLayout({
     <html
       lang="tr"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${orbitron.variable} h-full antialiased`}
+      className={`${inter.variable} ${fraunces.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
         <ThemeProvider
           attribute="class"
-          defaultTheme="cyberpunk"
-          themes={["light", "dark", "cyberpunk"]}
+          defaultTheme="system"
+          themes={["light", "dark"]}
+          storageKey="theme-v2"
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          {/* Dil çerezi okumak dinamiktir (cacheComponents): sağlayıcı Suspense içinde. <html lang> istemcide güncellenir. */}
+          <Suspense fallback={null}>
+            <LocaleProvider>{children}</LocaleProvider>
+          </Suspense>
           <Toaster />
         </ThemeProvider>
       </body>

@@ -30,6 +30,9 @@ import {
   type MediaSource,
 } from "./media";
 import { checkListingReadiness } from "@/lib/readiness/check";
+import { isEtsySupportedLanguage, TRANSLATION_TARGETS } from "@/lib/translations/languages";
+import { validateTranslation, type TranslationInput } from "@/lib/translations/resolve";
+import { generateFromProfile, getListingTranslations } from "@/lib/translations/service";
 import { buildFallbackPersonalization, resolveListing, type ResolvedListing } from "./payload";
 import { collectPropertyValues, describeVariationImages, planVariationImages, toVariationImageItems, type ColorImage } from "./variation-images";
 
@@ -37,7 +40,7 @@ type Id = number | string;
 
 // --- Adimlar ve gunluk ----------------------------------------------------------------------
 
-export const STEP_IDS = ["section", "listing", "inventory", "images", "variationImages", "video", "personalization", "properties", "reconcile"] as const;
+export const STEP_IDS = ["section", "listing", "inventory", "images", "variationImages", "video", "personalization", "properties", "translations", "reconcile"] as const;
 export type StepId = (typeof STEP_IDS)[number];
 
 export const STEP_TITLES: Record<StepId, string> = {
@@ -49,6 +52,7 @@ export const STEP_TITLES: Record<StepId, string> = {
   video: "Video",
   personalization: "Kişiselleştirme",
   properties: "Kategori özellikleri",
+  translations: "Çeviriler",
   reconcile: "Doğrulama",
 };
 
@@ -129,6 +133,8 @@ interface PushOps {
   setPersonalization(id: Id, input: UpdatePersonalizationInput): Promise<void>;
   deletePersonalization(id: Id): Promise<void>;
   setProperty(id: Id, propertyId: number, input: UpdateListingPropertyInput): Promise<void>;
+  /** Ceviri: once PUT (guncelle); Etsy 404 verirse (ceviri yok) POST (olustur). Donus: "updated" | "created" */
+  upsertTranslation(id: Id, language: string, input: TranslationInput): Promise<"updated" | "created">;
 }
 
 function realOps(api: EtsyApi): PushOps {
@@ -153,6 +159,16 @@ function realOps(api: EtsyApi): PushOps {
     setPersonalization: (id, input) => api.updateListingPersonalization(n(id), input),
     deletePersonalization: (id) => api.deleteListingPersonalization(n(id)),
     setProperty: (id, pid, input) => api.updateListingProperty(n(id), pid, input),
+    upsertTranslation: async (id, language, input) => {
+      try {
+        await api.updateListingTranslation(n(id), language, input);
+        return "updated";
+      } catch (err) {
+        if (!(err instanceof EtsyApiError && err.source === "etsy" && err.status === 404)) throw err;
+      }
+      await api.createListingTranslation(n(id), language, input);
+      return "created";
+    },
   };
 }
 
@@ -177,6 +193,7 @@ function planOps(shop: Id, rec: Recorder): PushOps {
     setPersonalization: async (id, input) => w(req.updateListingPersonalization(shop, id, input)),
     deletePersonalization: async (id) => w(req.deleteListingPersonalization(shop, id)),
     setProperty: async (id, pid, input) => w(req.updateListingProperty(shop, id, pid, input)),
+    upsertTranslation: async (id, language, input) => (w(req.updateListingTranslation(shop, id, language, input)), "updated"),
   };
 }
 
@@ -354,6 +371,8 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
 
   // Varyasyon gorselleri idempotent (tam degistirme) ve hata verse de gonderimi bozmaz: onceki denemede "tamam" sayilsa da her seferinde yeniden denenir.
   completed.delete("variationImages");
+  // Ceviriler de her gonderimde yeniden gonderilir (idempotent PUT; hata gonderimi bozmaz).
+  completed.delete("translations");
 
   const log: PushLog = {
     v: 1,
@@ -640,6 +659,70 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
       }
       for (const a of attrs) {
         await ops.setProperty(id, a.propertyId, { value_ids: a.valueIds, values: a.values, ...(a.scaleId ? { scale_id: a.scaleId } : {}) });
+      }
+    });
+
+    // 7b) Ceviriler (Etsy listing translations): yalnizca uygulamanin kendi ilani (sahiplik kilidi istemcide ayrica uygulanir).
+    // Kaynak: elle girilen ceviri (korunur) ya da profil dil sablonu (canli cozulur). Hata verirse uyari yazilir, gonderim basarisiz SAYILMAZ.
+    await runStep("translations", async () => {
+      const st = stepOf("translations");
+      const warn = (m: string) => {
+        log.warnings.push(m);
+        if (dry) plan.warnings.push(m);
+      };
+      try {
+        const stored = new Map((await getListingTranslations(localId)).map((t) => [t.language, t]));
+        const fromProfile = new Map((await generateFromProfile(listing)).map((g) => [g.language, g]));
+        const items: { language: (typeof TRANSLATION_TARGETS)[number]; input: TranslationInput; source: "profile" | "manual" }[] = [];
+        for (const language of TRANSLATION_TARGETS) {
+          const manual = stored.get(language);
+          const gen = fromProfile.get(language);
+          const source = manual?.source === "manual" ? "manual" : gen ? "profile" : null;
+          if (!source) continue;
+          if (!isEtsySupportedLanguage(language)) {
+            st.notes.push(`"${language}" dili Etsy tarafından desteklenmiyor; bu çeviri Etsy'ye gönderilmez (yerelde saklanır).`);
+            continue;
+          }
+          const input: TranslationInput = source === "manual" && manual ? { title: manual.title, description: manual.description, tags: manual.tags } : { title: gen!.title, description: gen!.description, tags: gen!.tags };
+          const problems = validateTranslation(input);
+          if (problems.length) {
+            warn(`Çeviri (${language}) atlandı: ${problems.join(" ")}`);
+            continue;
+          }
+          items.push({ language, input, source });
+        }
+        if (items.length === 0) {
+          st.skipped ??= "Gönderilecek çeviri yok (profilde dil şablonu ya da elle çeviri tanımlı değil).";
+          return;
+        }
+        for (const it of items) {
+          st.notes.push(`Çeviri ${it.language} (${it.source === "manual" ? "elle" : "profil şablonundan"}): PUT; Etsy 404 verirse POST ile oluşturulur.`);
+          if (dry) {
+            await ops.upsertTranslation(id, it.language, it.input);
+            st.alternatives.push(...[req.createListingTranslation(shop, id, it.language, it.input)].map((spec) => ({ read: false, op: spec.op, method: spec.method, path: spec.path, query: spec.query, body: spec.body, note: "PUT 404 verirse" })));
+            continue;
+          }
+          const data = { title: it.input.title, description: it.input.description, tags: JSON.stringify(it.input.tags), source: it.source };
+          try {
+            await ops.upsertTranslation(id, it.language, it.input);
+            await prisma.listingTranslation.upsert({
+              where: { listingId_language: { listingId: localId, language: it.language } },
+              create: { listingId: localId, language: it.language, ...data, etsySyncedAt: new Date() },
+              update: { ...data, etsySyncedAt: new Date() },
+            });
+          } catch (err) {
+            await prisma.listingTranslation
+              .upsert({
+                where: { listingId_language: { listingId: localId, language: it.language } },
+                create: { listingId: localId, language: it.language, ...data },
+                update: data,
+              })
+              .catch(() => undefined);
+            warn(`Çeviri (${it.language}) gönderilemedi (ilan yine de gönderildi): ${describeError(err)}`);
+          }
+        }
+      } catch (err) {
+        warn(`Çeviriler gönderilemedi (ilan yine de gönderildi): ${describeError(err)}`);
       }
     });
 

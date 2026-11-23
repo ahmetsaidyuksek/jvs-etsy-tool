@@ -31,7 +31,7 @@ function fail(err: unknown, fallback: string): { ok: false; error: string } {
 
 /** Silme ve geri yukleme birden cok sayfayi etkiler. */
 function revalidateAll() {
-  for (const p of ["/bolumler", "/listings", "/profiles", "/mockup", "/tasarim-yukle", "/silinenler"]) revalidatePath(p, "layout");
+  for (const p of ["/bolumler", "/listings", "/profiles", "/mockup", "/yeni-urun", "/silinenler"]) revalidatePath(p, "layout");
 }
 
 /** Silme onizlemesi: ne silinecek, hangi ilanlar etkilenecek, onay gerekir mi. Hicbir sey degismez. */

@@ -6,8 +6,9 @@ import { FileText, FolderTree, Layers, Package, Search, Shirt, Zap, type LucideI
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { globalSearchAction } from "@/app/(dashboard)/search-actions";
-import { MIN_QUERY_LENGTH, groupHits, type SearchGroup, type SearchHit } from "@/lib/search/normalize";
-import { ACTION_ENTRIES, PAGE_ENTRIES } from "@/lib/search/static";
+import { MIN_QUERY_LENGTH, groupHits, matchStatic, type SearchGroup, type SearchHit } from "@/lib/search/normalize";
+import { useT } from "@/lib/i18n/client";
+import { buildActionEntries, buildPageEntries } from "@/lib/search/static";
 import { cn } from "@/lib/utils";
 
 const GROUP_ICONS: Record<SearchGroup, LucideIcon> = {
@@ -24,11 +25,11 @@ const DEBOUNCE_MS = 200;
 const subscribeNone = () => () => undefined;
 const isMacClient = () => /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
-const DEFAULT_HITS: SearchHit[] = [...ACTION_ENTRIES, ...PAGE_ENTRIES].map((e) => ({ id: e.id, group: e.group, title: e.title, href: e.href }));
 
 /** Ctrl+K / Cmd+K ile acilan genel arama. cmdk kurulu olmadigi icin dialog + listbox + ok tusu gezinmesi. */
 export function CommandPalette() {
   const router = useRouter();
+  const t = useT();
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -85,7 +86,14 @@ export function CommandPalette() {
   }, [query, open]);
 
   const searching = query.trim().length >= MIN_QUERY_LENGTH;
-  const groups = useMemo(() => groupHits(searching ? remote : DEFAULT_HITS), [searching, remote]);
+  const staticEntries = useMemo(() => [...buildActionEntries(t), ...buildPageEntries(t)], [t]);
+  const hits = useMemo<SearchHit[]>(() => {
+    if (!searching) return staticEntries.map((e) => ({ id: e.id, group: e.group, title: e.title, href: e.href }));
+    // Sayfa/islem eslesmeleri istemcide (secili dilde); sunucudan yalnizca veri sonuclari alinir.
+    const dynamic = remote.filter((h) => h.group !== "page" && h.group !== "action");
+    return [...matchStatic(query, staticEntries, 8), ...dynamic];
+  }, [searching, remote, staticEntries, query]);
+  const groups = useMemo(() => groupHits(hits).map((g) => ({ ...g, label: t(`palette.groups.${g.group}`) })), [hits, t]);
   const flat = useMemo(() => groups.flatMap((g) => g.hits), [groups]);
 
   function go(hit: SearchHit) {
@@ -115,15 +123,15 @@ export function CommandPalette() {
 
   return (
     <>
-      <Button variant="outline" size="sm" className="gap-2 text-muted-foreground" onClick={() => setOpen(true)} aria-label="Ara (Ctrl+K)">
+      <Button variant="outline" size="sm" className="gap-2 text-muted-foreground" onClick={() => setOpen(true)} aria-label={t("header.searchAria")}>
         <Search className="size-4" />
-        <span className="hidden sm:inline">Ara</span>
+        <span className="hidden sm:inline">{t("header.search")}</span>
         <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] sm:inline">{mac ? "⌘K" : "Ctrl K"}</kbd>
       </Button>
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent showCloseButton={false} className="top-[20%] translate-y-0 gap-0 p-0 sm:max-w-xl">
-          <DialogTitle className="sr-only">Genel arama</DialogTitle>
-          <DialogDescription className="sr-only">SKU, ilan, bölüm ve profil arayın; sayfalara ve hızlı işlemlere gidin.</DialogDescription>
+          <DialogTitle className="sr-only">{t("palette.title")}</DialogTitle>
+          <DialogDescription className="sr-only">{t("palette.description")}</DialogDescription>
           <div className="flex items-center gap-2 border-b px-3">
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <input
@@ -134,18 +142,18 @@ export function CommandPalette() {
                 setActive(0);
               }}
               onKeyDown={onInputKey}
-              placeholder="SKU, ilan, bölüm, profil ara…"
+              placeholder={t("palette.placeholder")}
               role="combobox"
               aria-expanded
               aria-controls={listId}
               aria-activedescendant={flat[active] ? `${listId}-${active}` : undefined}
               className="h-11 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
             />
-            {loading ? <span className="shrink-0 text-xs text-muted-foreground">Aranıyor…</span> : null}
+            {loading ? <span className="shrink-0 text-xs text-muted-foreground">{t("palette.searching")}</span> : null}
           </div>
           <div id={listId} role="listbox" className="max-h-80 overflow-y-auto p-2">
             {error ? <p className="px-2 py-6 text-center text-sm text-destructive">{error}</p> : null}
-            {!error && searching && !loading && flat.length === 0 ? <p className="px-2 py-6 text-center text-sm text-muted-foreground">Sonuç bulunamadı.</p> : null}
+            {!error && searching && !loading && flat.length === 0 ? <p className="px-2 py-6 text-center text-sm text-muted-foreground">{t("palette.noResults")}</p> : null}
             {groups.map((g) => {
               const Icon = GROUP_ICONS[g.group];
               return (
@@ -174,9 +182,9 @@ export function CommandPalette() {
             })}
           </div>
           <div className="flex items-center gap-3 border-t px-3 py-2 text-xs text-muted-foreground">
-            <span>↑↓ gezin</span>
-            <span>Enter aç</span>
-            <span>Esc kapat</span>
+            <span>{t("palette.hintNavigate")}</span>
+            <span>{t("palette.hintOpen")}</span>
+            <span>{t("palette.hintClose")}</span>
           </div>
         </DialogContent>
       </Dialog>

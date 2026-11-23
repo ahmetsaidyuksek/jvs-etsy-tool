@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { FolderOpen, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { getPickerSessionAction } from "@/app/(dashboard)/drive-actions";
 import { mapPickerResponse, type PickedItem } from "@/lib/drive/picker";
 
@@ -41,7 +42,7 @@ function loadPicker(): Promise<void> {
     s.src = "https://apis.google.com/js/api.js";
     s.async = true;
     s.onload = ready;
-    s.onerror = () => reject(new Error("Google betiği yüklenemedi."));
+    s.onerror = () => reject(new Error("GOOGLE_SCRIPT_LOAD_FAILED"));
     document.head.appendChild(s);
   }).catch((err) => {
     loader = null; // sonraki denemede yeniden dene
@@ -62,6 +63,8 @@ export function DrivePicker({
   variant = "outline",
   className,
 }: DrivePickerProps) {
+  const t = useT();
+  const locale = useLocale();
   const [busy, setBusy] = useState(false);
 
   async function open() {
@@ -85,8 +88,8 @@ export function DrivePicker({
         .setAppId(projectNumber)
         .setDeveloperKey(apiKey)
         .setOAuthToken(token)
-        .setLocale("tr")
-        .setTitle(title ?? (mode === "folder" ? "Klasör seçin" : "Dosya seçin"))
+        .setLocale(locale)
+        .setTitle(title ?? (mode === "folder" ? t("lf.picker.pickFolder") : t("lf.picker.pickFile")))
         .addView(view)
         .setCallback((data) => {
           const items = mapPickerResponse(data);
@@ -99,7 +102,7 @@ export function DrivePicker({
       }
       builder.build().setVisible(true);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Google Picker açılamadı.");
+      toast.error(err instanceof Error && err.message !== "GOOGLE_SCRIPT_LOAD_FAILED" ? err.message : err instanceof Error ? t("lf.picker.scriptFailed") : t("lf.picker.openFailed"));
     } finally {
       setBusy(false);
     }
@@ -114,7 +117,7 @@ export function DrivePicker({
       disabled={disabled || busy}
     >
       {busy ? <Loader2 className="animate-spin" /> : <FolderOpen />}
-      {label ?? (mode === "folder" ? "Klasör seç" : "Drive'dan seç")}
+      {label ?? (mode === "folder" ? t("lf.picker.folderLabel") : t("lf.picker.driveLabel"))}
     </Button>
   );
 }

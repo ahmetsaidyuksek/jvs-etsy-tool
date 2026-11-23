@@ -4,24 +4,26 @@ import Link from "next/link";
 import { useState } from "react";
 import { Download, FileSpreadsheet, Plus, Upload } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { ProfileImportDialog } from "./profile-import-dialog";
 
 export function ProfilesToolbar() {
+  const t = useT();
   const [importOpen, setImportOpen] = useState(false);
   return (
     <>
       <div className="flex flex-wrap gap-2">
         <a href="/api/profiles/template" download className={buttonVariants({ variant: "ghost" })}>
-          <FileSpreadsheet /> Şablonu indir
+          <FileSpreadsheet /> {t("profiles.list.downloadTemplate")}
         </a>
         <a href="/api/profiles/export" download className={buttonVariants({ variant: "outline" })}>
-          <Download /> Excel&apos;e Aktar
+          <Download /> {t("profiles.list.exportExcel")}
         </a>
         <Button variant="outline" onClick={() => setImportOpen(true)}>
-          <Upload /> İçe Aktar (XLSX/CSV)
+          <Upload /> {t("profiles.list.import")}
         </Button>
         <Link href="/profiles/new" className={buttonVariants()}>
-          <Plus /> Yeni Profil
+          <Plus /> {t("profiles.list.new")}
         </Link>
       </div>
       <ProfileImportDialog open={importOpen} onOpenChange={setImportOpen} />

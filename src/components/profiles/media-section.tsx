@@ -16,9 +16,10 @@ import { DeleteDialog, type DeleteTarget } from "@/components/trash/delete-dialo
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n/client";
+import type { TFunction } from "@/lib/i18n/translate";
 import { checkFile, checkVideoDuration, convertWebpToJpeg, formatBytes, guessMime, mediaThumbUrl, readImageSize, readVideoMeta } from "@/lib/profile-media/client";
 import {
-  FIXED_PHOTO_POSITION_LABELS,
   FIXED_PHOTO_POSITIONS,
   MAX_FIXED_PHOTOS,
   MAX_LISTING_IMAGES,
@@ -36,13 +37,16 @@ import { DriveImportMedia } from "./drive-import";
 
 type Upload = { key: string; name: string; pct: number; phase: "hazırlanıyor" | "yükleniyor" | "doğrulanıyor" | "hata"; error?: string; canRetry?: boolean };
 
+/** Dahili asama degeri (Turkce sabit) -> gorunen metin anahtari. */
+const PHASE_KEYS = { "hazırlanıyor": "pmedia.phasePreparing", "yükleniyor": "pmedia.phaseUploading", "doğrulanıyor": "pmedia.phaseVerifying" } as const;
+
 let seq = 0;
 
-function StatusBadge({ status, driveMissing }: { status: string; driveMissing?: boolean }) {
+function StatusBadge({ status, driveMissing, t }: { status: string; driveMissing?: boolean; t: TFunction }) {
   if (status === "uploaded") return null;
   return (
     <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
-      {driveMissing ? "Drive'da bulunamadı" : status === "pending" ? "Yükleme tamamlanmadı" : "Yükleme başarısız"}
+      {driveMissing ? t("pmedia.driveMissing") : status === "pending" ? t("pmedia.statusPending") : t("pmedia.statusFailed")}
     </span>
   );
 }
@@ -63,6 +67,7 @@ export function MediaSection({
   onChange: (state: ProfileMediaState) => void;
   driveConnected: boolean;
 }) {
+  const t = useT();
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
@@ -86,7 +91,7 @@ export function MediaSection({
 
   /** Tek dosya: dogrula -> oturum ac -> Drive'a PUT -> sunucuda dogrula. Hata mesaji dondurur (basariysa null). */
   async function uploadOne(kind: MediaKind, file: File, key: string): Promise<string | null> {
-    if (!profileId) return "Önce profili kaydedin.";
+    if (!profileId) return t("pmedia.prepFirst");
     const fail = (msg: string) => {
       patchUpload(key, { phase: "hata", error: msg, canRetry: false });
       return msg;
@@ -98,7 +103,7 @@ export function MediaSection({
       try {
         file = await convertWebpToJpeg(file);
       } catch (err) {
-        return fail(err instanceof Error ? err.message : "WebP dosyası JPEG'e dönüştürülemedi.");
+        return fail(err instanceof Error ? err.message : t("pmedia.webpFailed"));
       }
     }
     let meta: { width: number; height: number; durationSec?: number };
@@ -111,7 +116,7 @@ export function MediaSection({
         meta = await readImageSize(file);
       }
     } catch (err) {
-      return fail(err instanceof Error ? err.message : "Dosya okunamadı.");
+      return fail(err instanceof Error ? err.message : t("pmedia.readFailed"));
     }
     const mime = guessMime(file);
     const prep = await prepareMediaUploadAction({
@@ -145,7 +150,7 @@ export function MediaSection({
       setUploads((u) => u.filter((x) => x.key !== key));
       return null;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Yükleme başarısız.";
+      const msg = err instanceof Error ? err.message : t("pmedia.uploadFailed");
       await failMediaUploadAction(kind, id).catch(() => undefined);
       patchUpload(key, { phase: "hata", error: msg, canRetry: true });
       return msg;
@@ -180,11 +185,11 @@ export function MediaSection({
       }
     }
     setBusy(false);
-    if (failed === 0) toast.success(files.length > 1 ? `${files.length} dosya yüklendi.` : "Dosya yüklendi.");
+    if (failed === 0) toast.success(files.length > 1 ? t("pmedia.uploadedMany", { count: files.length }) : t("pmedia.uploadedOne"));
   }
 
   function remove(kind: MediaKind, id: string, label: string) {
-    setDeleteTarget({ kind: "profileMedia", ids: [id], title: `"${label}" silinsin mi?` });
+    setDeleteTarget({ kind: "profileMedia", ids: [id], title: t("pmedia.confirmDelete", { name: label }) });
   }
 
   function toggle(set: ReadonlySet<string>, setter: (s: ReadonlySet<string>) => void, id: string, on: boolean) {
@@ -221,9 +226,9 @@ export function MediaSection({
   // --- Gorunum
   if (!profileId) {
     return (
-      <Section id="gorseller" title="Görseller" description="Sabit fotoğraflar ve video.">
+      <Section id="gorseller" title={t("pmedia.sectionTitle")} description={t("pmedia.sectionShort")}>
         <p className="text-sm text-muted-foreground" data-testid="media-needs-save">
-          Görselleri eklemek için önce profili kaydedin; ardından bu sayfaya dönüp yükleyebilirsiniz.
+          {t("pmedia.needsSave")}
         </p>
       </Section>
     );
@@ -235,38 +240,38 @@ export function MediaSection({
   return (
     <Section
       id="gorseller"
-      title="Görseller"
-      description={`Her ilana eklenen sabit görseller ve video. Boş mockup'lar "Boş mockup eşleştirme" sekmesinde kütüphaneden bağlanır. Dosyalar Google Drive'a yüklenir; değişiklikler anında kaydedilir. Etsy ilan başına en fazla ${MAX_LISTING_IMAGES} görsel ve 1 video kabul eder.`}
+      title={t("pmedia.sectionTitle")}
+      description={t("pmedia.description", { max: MAX_LISTING_IMAGES })}
     >
       {!driveConnected && (
         <p role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          Google Drive bağlı değil; yükleme yapılamaz. Ayarlar sayfasından Drive&apos;a bağlanın.
+          {t("pmedia.driveOff")}
         </p>
       )}
 
       <div className="flex flex-wrap items-start gap-2" data-testid="media-sync">
-        <SyncButton kind="profile-media" scope={profileId} label="Fotoğraf/video: Drive'ı kontrol et" size="sm" disabledReason={driveConnected ? null : "Drive bağlı değil."} />
+        <SyncButton kind="profile-media" scope={profileId} label={t("pmedia.syncLabel")} size="sm" disabledReason={driveConnected ? null : t("pmedia.driveNotConnected")} />
       </div>
 
       {/* Sabit fotograflar */}
       <div className="space-y-3" data-testid="fixed-photos">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold">Sabit fotoğraflar</h3>
+            <h3 className="text-sm font-semibold">{t("pmedia.photosTitle")}</h3>
             <p className="text-xs text-muted-foreground">
-              Ölçü tablosu, bakım bilgisi gibi her ilanda aynı kalan görseller; WebP yüklenirse tarayıcıda JPEG’e çevrilir ({uploadedPhotos}/{MAX_FIXED_PHOTOS}).
+              {t("pmedia.photosHint", { count: uploadedPhotos, max: MAX_FIXED_PHOTOS })}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor="fixed-pos" className="text-xs">
-              Yeri
+              {t("pmedia.position")}
             </Label>
             <SimpleSelect
               id="fixed-pos"
               className="w-48"
               value={state.fixedPhotosPosition}
               onChange={(v) => void setPosition(v as FixedPhotosPosition)}
-              items={FIXED_PHOTO_POSITIONS.map((p) => ({ value: p, label: FIXED_PHOTO_POSITION_LABELS[p] }))}
+              items={FIXED_PHOTO_POSITIONS.map((p) => ({ value: p, label: t(`etsyOpts.photoPos.${p}`) }))}
             />
             <input
               ref={photoInput}
@@ -282,41 +287,41 @@ export function MediaSection({
               }}
             />
             <Button type="button" size="sm" variant="outline" disabled={busy || !driveConnected || state.photos.length >= MAX_FIXED_PHOTOS} onClick={() => photoInput.current?.click()}>
-              <ImagePlus /> Fotoğraf ekle
+              <ImagePlus /> {t("pmedia.addPhoto")}
             </Button>
             <DriveImportMedia profileId={profileId} folderId={state.profileFolderId} disabled={busy || !driveConnected} onChange={onChange} />
           </div>
         </div>
         {selPhotos.size > 0 && (
           <div className="flex items-center gap-2 text-sm">
-            <span className="tabular-nums">{selPhotos.size} seçili</span>
-            <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => setDeleteTarget({ kind: "profileMedia", ids: [...selPhotos], title: `${selPhotos.size} fotoğraf silinsin mi?` })}>
-              <Trash2 /> Seçilenleri sil
+            <span className="tabular-nums">{t("pmedia.selected", { count: selPhotos.size })}</span>
+            <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => setDeleteTarget({ kind: "profileMedia", ids: [...selPhotos], title: t("pmedia.confirmDeleteMany", { count: selPhotos.size }) })}>
+              <Trash2 /> {t("pmedia.deleteSelected")}
             </Button>
           </div>
         )}
         {state.photos.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Henüz sabit fotoğraf yok.</p>
+          <p className="text-sm text-muted-foreground">{t("pmedia.noPhotos")}</p>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
             {state.photos.map((p, i) => (
               <li key={p.id} className="space-y-1.5 rounded-lg border p-2" data-testid="fixed-photo">
-                <Checkbox checked={selPhotos.has(p.id)} onCheckedChange={(v) => toggle(selPhotos, setSelPhotos, p.id, v === true)} aria-label={`${p.fileName} seç`} />
+                <Checkbox checked={selPhotos.has(p.id)} onCheckedChange={(v) => toggle(selPhotos, setSelPhotos, p.id, v === true)} aria-label={t("pmedia.selectAria", { name: p.fileName })} />
                 <Thumb media={p} />
                 <div className="flex items-center justify-between gap-1">
                   <span className="truncate text-xs" title={p.fileName}>
                     {i + 1}. {p.fileName}
                   </span>
-                  <StatusBadge status={p.status} driveMissing={p.driveMissing} />
+                  <StatusBadge status={p.status} driveMissing={p.driveMissing} t={t} />
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button type="button" size="icon-xs" variant="outline" aria-label="Yukarı taşı" disabled={busy || i === 0} onClick={() => void move("photo", p.id, "up")}>
+                  <Button type="button" size="icon-xs" variant="outline" aria-label={t("pmedia.moveUp")} disabled={busy || i === 0} onClick={() => void move("photo", p.id, "up")}>
                     <ArrowUp />
                   </Button>
-                  <Button type="button" size="icon-xs" variant="outline" aria-label="Aşağı taşı" disabled={busy || i === state.photos.length - 1} onClick={() => void move("photo", p.id, "down")}>
+                  <Button type="button" size="icon-xs" variant="outline" aria-label={t("pmedia.moveDown")} disabled={busy || i === state.photos.length - 1} onClick={() => void move("photo", p.id, "down")}>
                     <ArrowDown />
                   </Button>
-                  <Button type="button" size="icon-xs" variant="outline" className="ml-auto text-destructive" aria-label="Sil" disabled={busy} onClick={() => remove("photo", p.id, p.fileName)}>
+                  <Button type="button" size="icon-xs" variant="outline" className="ml-auto text-destructive" aria-label={t("pmedia.delete")} disabled={busy} onClick={() => remove("photo", p.id, p.fileName)}>
                     <Trash2 />
                   </Button>
                 </div>
@@ -330,9 +335,9 @@ export function MediaSection({
       <div className="space-y-3 border-t pt-5" data-testid="fixed-video">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold">Video</h3>
+            <h3 className="text-sm font-semibold">{t("pmedia.video")}</h3>
             <p className="text-xs text-muted-foreground">
-              Tek video; {VIDEO_MIN_SEC}–{VIDEO_MAX_SEC} saniye, en fazla 100 MB (MP4 veya MOV).
+              {t("pmedia.videoHint", { min: VIDEO_MIN_SEC, max: VIDEO_MAX_SEC })}
             </p>
           </div>
           <input
@@ -349,7 +354,7 @@ export function MediaSection({
           />
           {!state.video && (
             <Button type="button" size="sm" variant="outline" disabled={busy || !driveConnected} onClick={() => videoInput.current?.click()}>
-              <Film /> Video ekle
+              <Film /> {t("pmedia.addVideo")}
             </Button>
           )}
         </div>
@@ -363,20 +368,20 @@ export function MediaSection({
                 {state.video.fileName}
               </p>
               <p className="text-xs text-muted-foreground">
-                {state.video.durationSec != null ? `${Math.round(state.video.durationSec * 10) / 10} sn` : "Süre bilinmiyor"} · {formatBytes(state.video.sizeBytes)}
+                {state.video.durationSec != null ? t("pmedia.seconds", { value: Math.round(state.video.durationSec * 10) / 10 }) : t("pmedia.durationUnknown")} · {formatBytes(state.video.sizeBytes)}
                 {state.video.width && state.video.height ? ` · ${state.video.width}×${state.video.height}` : ""}
               </p>
               {state.video.durationSec != null && !isVideoDurationOk(state.video.durationSec) && (
-                <p className="text-xs text-destructive">Süre {VIDEO_MIN_SEC}–{VIDEO_MAX_SEC} sn dışında; Etsy reddeder.</p>
+                <p className="text-xs text-destructive">{t("pmedia.durationBad", { min: VIDEO_MIN_SEC, max: VIDEO_MAX_SEC })}</p>
               )}
             </div>
-            <StatusBadge status={state.video.status} driveMissing={state.video.driveMissing} />
-            <Button type="button" size="icon-sm" variant="outline" className="text-destructive" aria-label="Videoyu sil" disabled={busy} onClick={() => remove("video", state.video!.id, state.video!.fileName)}>
+            <StatusBadge status={state.video.status} driveMissing={state.video.driveMissing} t={t} />
+            <Button type="button" size="icon-sm" variant="outline" className="text-destructive" aria-label={t("pmedia.deleteVideo")} disabled={busy} onClick={() => remove("video", state.video!.id, state.video!.fileName)}>
               <Trash2 />
             </Button>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Video eklenmedi (isteğe bağlı).</p>
+          <p className="text-sm text-muted-foreground">{t("pmedia.noVideo")}</p>
         )}
       </div>
 
@@ -390,18 +395,18 @@ export function MediaSection({
                   <span className="text-destructive">{u.error}</span>
                   {u.canRetry && (
                     <Button type="button" size="xs" variant="outline" onClick={() => void retry(u.key)}>
-                      <RefreshCw /> Tekrar dene
+                      <RefreshCw /> {t("pmedia.retry")}
                     </Button>
                   )}
                   <Button type="button" size="xs" variant="ghost" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>
-                    Kapat
+                    {t("pmedia.close")}
                   </Button>
                 </>
               ) : (
                 <>
                   <Loader2 className="size-3.5 animate-spin" />
                   <span className="text-muted-foreground">
-                    {u.phase}
+                    {t(PHASE_KEYS[u.phase])}
                     {u.phase === "yükleniyor" ? ` %${u.pct}` : ""}
                   </span>
                 </>
@@ -410,7 +415,7 @@ export function MediaSection({
           ))}
         </ul>
       )}
-      {pendingUploads > 0 && <p className="text-xs text-muted-foreground">Yükleme sürerken sayfayı kapatmayın.</p>}
+      {pendingUploads > 0 && <p className="text-xs text-muted-foreground">{t("pmedia.keepOpen")}</p>}
 
       <DeleteDialog
         target={deleteTarget}

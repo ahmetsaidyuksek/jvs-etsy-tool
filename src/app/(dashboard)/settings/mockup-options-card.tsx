@@ -9,13 +9,13 @@ import { Input } from "@/components/ui/input";
 import {
   MAX_OPTIONS,
   MOCKUP_OPTION_KINDS,
-  MOCKUP_OPTION_LABELS,
   defaultMockupOptionLists,
   optionError,
   validateOptionList,
   type MockupOptionKind,
   type MockupOptionLists,
 } from "@/lib/profile-media/options";
+import { useT } from "@/lib/i18n/client";
 import { resetMockupOptionsAction, saveMockupOptionsAction } from "./actions";
 
 function ListEditor({
@@ -31,16 +31,17 @@ function ListEditor({
   disabled: boolean;
   onError: (e: string | null) => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState("");
-  const label = MOCKUP_OPTION_LABELS[kind];
+  const label = t(`st.mockup.kinds.${kind}`);
 
   function add() {
     const v = draft.trim();
     if (!v) return;
-    const err = optionError(v);
+    const err = optionError(v, t);
     if (err) return onError(`${label}: ${err}`);
-    if (list.some((x) => x.toLocaleLowerCase("tr") === v.toLocaleLowerCase("tr"))) return onError(`${label}: "${v}" zaten listede.`);
-    if (list.length >= MAX_OPTIONS) return onError(`${label}: en fazla ${MAX_OPTIONS} seçenek olabilir.`);
+    if (list.some((x) => x.toLocaleLowerCase("tr") === v.toLocaleLowerCase("tr"))) return onError(t("opt.already", { label, v }));
+    if (list.length >= MAX_OPTIONS) return onError(t("opt.maxOpts", { label, max: MAX_OPTIONS }));
     onChange([...list, v]);
     setDraft("");
     onError(null);
@@ -57,21 +58,20 @@ function ListEditor({
       <h3 className="text-sm font-semibold">{label}</h3>
       {kind === "garmentTypes" && (
         <p className="text-xs text-muted-foreground" data-testid="garment-rule-hint">
-          Eşleşme kuralı: türü dolu bir boş mockup, bir profilde yalnızca profilin beden değerlerinden biri o türle başlıyorsa kullanılır (örn. &quot;Long Sleeve / M&quot;).
-          Bedenleri hiçbir tür adıyla başlamayan profillerde (S, M, L…) tür elemesi yapılmaz; türü boş mockup her yerde kullanılır.
+          {t("st.mockup.garmentRule")}
         </p>
       )}
-      <ul className="space-y-1.5" aria-label={`${label} listesi`}>
+      <ul className="space-y-1.5" aria-label={t("st.mockup.listAria", { label })}>
         {list.map((v, i) => (
           <li key={v} className="flex items-center gap-1.5 rounded-md border px-2 py-1">
             <span className="flex-1 truncate text-sm">{v}</span>
-            <Button type="button" size="icon-xs" variant="outline" aria-label={`${v} yukarı`} disabled={i === 0 || disabled} onClick={() => move(i, -1)}>
+            <Button type="button" size="icon-xs" variant="outline" aria-label={t("st.mockup.up", { value: v })} disabled={i === 0 || disabled} onClick={() => move(i, -1)}>
               <ArrowUp />
             </Button>
-            <Button type="button" size="icon-xs" variant="outline" aria-label={`${v} aşağı`} disabled={i === list.length - 1 || disabled} onClick={() => move(i, 1)}>
+            <Button type="button" size="icon-xs" variant="outline" aria-label={t("st.mockup.down", { value: v })} disabled={i === list.length - 1 || disabled} onClick={() => move(i, 1)}>
               <ArrowDown />
             </Button>
-            <Button type="button" size="icon-xs" variant="outline" className="text-destructive" aria-label={`${v} sil`} disabled={disabled} onClick={() => onChange(list.filter((_, k) => k !== i))}>
+            <Button type="button" size="icon-xs" variant="outline" className="text-destructive" aria-label={t("st.mockup.remove", { value: v })} disabled={disabled} onClick={() => onChange(list.filter((_, k) => k !== i))}>
               <X />
             </Button>
           </li>
@@ -81,8 +81,8 @@ function ListEditor({
         <Input
           value={draft}
           maxLength={40}
-          placeholder="Yeni seçenek"
-          aria-label={`Yeni ${label}`}
+          placeholder={t("st.mockup.newOption")}
+          aria-label={t("st.mockup.newAria", { label })}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -92,7 +92,7 @@ function ListEditor({
           }}
         />
         <Button type="button" variant="outline" onClick={add} disabled={disabled || !draft.trim()}>
-          <Plus /> Ekle
+          <Plus /> {t("st.mockup.add")}
         </Button>
       </div>
     </div>
@@ -100,6 +100,7 @@ function ListEditor({
 }
 
 export function MockupOptionsCard({ initial }: { initial: MockupOptionLists }) {
+  const t = useT();
   const [lists, setLists] = useState<MockupOptionLists>(initial);
   const [saved, setSaved] = useState<MockupOptionLists>(initial);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +110,7 @@ export function MockupOptionsCard({ initial }: { initial: MockupOptionLists }) {
   function save() {
     const out = defaultMockupOptionLists();
     for (const k of MOCKUP_OPTION_KINDS) {
-      const r = validateOptionList(lists[k], MOCKUP_OPTION_LABELS[k]);
+      const r = validateOptionList(lists[k], t(`st.mockup.kinds.${k}`), t);
       if (!r.ok) return setError(r.error);
       out[k] = r.list;
     }
@@ -119,7 +120,7 @@ export function MockupOptionsCard({ initial }: { initial: MockupOptionLists }) {
         setSaved(out);
         setLists(out);
         setError(null);
-        toast.success("Boş mockup seçenekleri kaydedildi");
+        toast.success(t("st.mockup.saved"));
       } else toast.error(res.error);
     });
   }
@@ -132,7 +133,7 @@ export function MockupOptionsCard({ initial }: { initial: MockupOptionLists }) {
         setLists(d);
         setSaved(d);
         setError(null);
-        toast.success("Varsayılan seçenekler geri yüklendi");
+        toast.success(t("st.mockup.resetDone"));
       } else toast.error(res.error);
     });
   }
@@ -140,10 +141,8 @@ export function MockupOptionsCard({ initial }: { initial: MockupOptionLists }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Boş mockup seçenekleri</CardTitle>
-        <CardDescription>
-          Boş Mockuplar sayfasında Tişört türü (tek seçim), Cinsiyet, Tasarım yeri ve Görünüm (çoklu seçim) listelerinde çıkan seçenekler. Dosya adı: Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama. Listeden çıkardığınız bir değer, onu kullanan mevcut mockup&apos;lardan silinmez.
-        </CardDescription>
+        <CardTitle>{t("st.mockup.title")}</CardTitle>
+        <CardDescription>{t("st.mockup.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
@@ -158,10 +157,10 @@ export function MockupOptionsCard({ initial }: { initial: MockupOptionLists }) {
         )}
         <div className="flex flex-wrap gap-2">
           <Button onClick={save} disabled={pending || !dirty}>
-            <Save /> {pending ? "Kaydediliyor..." : "Kaydet"}
+            <Save /> {pending ? t("st.saving") : t("st.save")}
           </Button>
           <Button variant="outline" onClick={reset} disabled={pending}>
-            <RotateCcw /> Varsayılana dön
+            <RotateCcw /> {t("st.resetDefault")}
           </Button>
         </div>
       </CardContent>

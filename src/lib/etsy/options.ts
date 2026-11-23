@@ -1,6 +1,7 @@
 // Etsy secenekleri icin client ve server tarafinda ortak, saf yardimcilar.
 // "server-only" icermez; Etsy'ye erisen loadEtsyOptions() ise src/lib/etsy/load-options.ts icindedir.
 import type { EtsySellerTaxonomyNode, EtsyTaxonomyProperty } from "@/lib/etsy/types";
+import type { TFunction } from "@/lib/i18n/translate";
 import type { ListingState, SyncStatus, WhenMade, WhoMade } from "@/lib/listing-types";
 
 export type Option = { value: string; label: string };
@@ -36,6 +37,29 @@ export function whenMadeLabel(v: WhenMade | string): string {
   if (v === "2000_2009") return "2000–2009 (Etsy'de kaldırıldı)";
   if (/^\d{4}_\d{4}$/.test(v)) return v.replace("_", "–");
   return v.replace("_", " ");
+}
+
+// --- Arayuz katmaninda cevrilmis etiketler (Etsy'ye giden degerler degismez; yalniz gorunen metin) ---
+
+export function whoMadeLabelT(t: TFunction, v: WhoMade): string {
+  return t(`profiles.editor.etsy.whoMadeOptions.${v}`);
+}
+
+export function whenMadeLabelT(t: TFunction, v: WhenMade | string): string {
+  if (v === "made_to_order") return t("profiles.editor.etsy.whenMadeOptions.made_to_order");
+  if (v === "before_2007") return t("profiles.editor.etsy.whenMadeOptions.before_2007");
+  if (v === "before_1700") return t("profiles.editor.etsy.whenMadeOptions.before_1700");
+  if (v === "before_2000") return t("etsyOpts.before2000");
+  if (v === "2000_2009") return t("etsyOpts.y2000_2009");
+  return whenMadeLabel(v);
+}
+
+export function listingStateLabelT(t: TFunction, v: ListingState): string {
+  return t(`etsyOpts.state.${v}`);
+}
+
+export function syncStatusLabelT(t: TFunction, v: SyncStatus): string {
+  return t(`etsyOpts.sync.${v}`);
 }
 
 /** Hiyerarsik kategori agacini "Ust > Alt" yollarina duzlestirir. */

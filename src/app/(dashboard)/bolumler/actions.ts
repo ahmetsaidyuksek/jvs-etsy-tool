@@ -19,16 +19,18 @@ import { sectionCodeSchema, sectionNameSchema } from "@/lib/sections/types";
 import { TagLibraryError, setSectionTags } from "@/lib/tags/service";
 import { reorderDesigns, setDesignTone } from "@/lib/uploads/designs";
 import { importDesignFiles } from "@/lib/uploads/import";
+import { serverError, tr } from "@/lib/i18n/server-errors";
+import type { TranslationKey } from "@/lib/i18n/types";
 import { UploadError } from "@/lib/uploads/service";
 import { moveSku, previewMoveSku, removeDesignFile, syncSkuDrive, updateSkuNotes, type MovePreview } from "@/lib/uploads/sku-edit";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; warning?: string | null } | { ok: false; error: string };
 
-function fail(err: unknown, fallback: string): { ok: false; error: string } {
+async function fail(err: unknown, key: TranslationKey): Promise<{ ok: false; error: string }> {
   if (err instanceof SectionError || err instanceof TagLibraryError || err instanceof UploadError || err instanceof EtsyNotConnectedError || err instanceof EtsyApiError) {
-    return { ok: false, error: err.message.slice(0, 300) };
+    return { ok: false, error: await serverError(err, key) };
   }
-  return { ok: false, error: fallback };
+  return { ok: false, error: await tr(key) };
 }
 
 const idSchema = z.string().min(1).max(64);
@@ -50,13 +52,13 @@ const createSchema = z.object({ name: sectionNameSchema, code: sectionCodeSchema
 export async function createSectionAction(input: { name: string; code?: string }): Promise<ActionResult<{ id: string }>> {
   await requireSession();
   const parsed = createSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? (await tr("srv.invalidValue")) };
   try {
     const res = await createSection({ name: parsed.data.name, code: parsed.data.code || undefined });
     refresh();
     return { ok: true, data: { id: res.id }, warning: res.warning };
   } catch (err) {
-    return fail(err, "Bölüm oluşturulamadı.");
+    return await fail(err, "srv.section.createFailed");
   }
 }
 
@@ -65,26 +67,26 @@ const updateSchema = z.object({ id: idSchema, name: sectionNameSchema, code: sec
 export async function renameSectionAction(input: { id: string; name: string; code?: string }): Promise<ActionResult> {
   await requireSession();
   const parsed = updateSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? (await tr("srv.invalidValue")) };
   try {
     const res = await renameSection(parsed.data.id, parsed.data.name, parsed.data.code || undefined);
     refresh(parsed.data.id);
     return { ok: true, warning: res.warning };
   } catch (err) {
-    return fail(err, "Bölüm güncellenemedi.");
+    return await fail(err, "srv.section.updateFailed");
   }
 }
 
 export async function createSectionFolderAction(id: string): Promise<ActionResult> {
   await requireSession();
   const parsed = idSchema.safeParse(id);
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
     await ensureSectionFolder(parsed.data);
     refresh(parsed.data);
     return { ok: true };
   } catch (err) {
-    return fail(err, "Drive klasörü oluşturulamadı.");
+    return await fail(err, "srv.section.driveFolderFailed");
   }
 }
 
@@ -101,7 +103,7 @@ export async function syncSectionsAction(): Promise<ActionResult<SyncSectionsRes
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Etsy bölümleri alınamadı.");
+    return await fail(err, "srv.section.etsySectionsFailed");
   }
 }
 
@@ -111,13 +113,13 @@ const toneSchema = z.object({ id: idSchema, inkTone: z.enum(INK_TONES) });
 export async function setDesignToneAction(designId: string, inkTone: string): Promise<ActionResult> {
   await requireSession();
   const parsed = toneSchema.safeParse({ id: designId, inkTone });
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
     await setDesignTone(parsed.data.id, parsed.data.inkTone);
     revalidateSku();
     return { ok: true };
   } catch (err) {
-    return fail(err, "Kaydedilemedi.");
+    return fail(err, "srv.section.saveFailed");
   }
 }
 
@@ -125,12 +127,12 @@ export async function setDesignToneAction(designId: string, inkTone: string): Pr
 export async function syncDriveNamesAction(skuId: string): Promise<ActionResult> {
   await requireSession();
   const parsed = idSchema.safeParse(skuId);
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
     const { warnings } = await syncSkuDrive(parsed.data);
     return { ok: true, warning: warnings.length ? warnings.join(" · ") : null };
   } catch (err) {
-    return fail(err, "Drive adları güncellenemedi.");
+    return await fail(err, "srv.section.driveNamesFailed");
   }
 }
 
@@ -138,13 +140,13 @@ export async function syncDriveNamesAction(skuId: string): Promise<ActionResult>
 export async function reorderDesignsAction(skuId: string, orderedDesignIds: string[]): Promise<ActionResult> {
   await requireSession();
   const parsed = z.object({ skuId: idSchema, ids: z.array(idSchema).min(1).max(100) }).safeParse({ skuId, ids: orderedDesignIds });
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
     const { warnings } = await reorderDesigns(parsed.data.skuId, parsed.data.ids);
     revalidateSku();
     return { ok: true, warning: warnings.length ? warnings.join(" · ") : null };
   } catch (err) {
-    return fail(err, "Sıra kaydedilemedi.");
+    return await fail(err, "srv.section.orderFailed");
   }
 }
 
@@ -167,7 +169,7 @@ const importDesignsSchema = z.object({
 export async function importDesignFilesAction(input: z.input<typeof importDesignsSchema>): Promise<ActionResult<{ added: number }>> {
   await requireSession();
   const parsed = importDesignsSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidRequest")) };
   try {
     const r = await importDesignFiles(parsed.data);
     await logActivity({
@@ -180,20 +182,20 @@ export async function importDesignFilesAction(input: z.input<typeof importDesign
     revalidateSku();
     return { ok: true, data: { added: r.added }, warning: r.warnings.length ? r.warnings.join(" · ") : null };
   } catch (err) {
-    return fail(err, "Tasarımlar eklenemedi.");
+    return await fail(err, "srv.section.designsFailed");
   }
 }
 
 export async function updateSkuNotesAction(skuId: string, notes: string): Promise<ActionResult> {
   await requireSession();
   const parsed = z.object({ skuId: idSchema, notes: z.string().max(2000, "Not en fazla 2000 karakter olabilir.") }).safeParse({ skuId, notes });
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? (await tr("srv.invalidValue")) };
   try {
     await updateSkuNotes(parsed.data.skuId, parsed.data.notes);
     revalidateSku();
     return { ok: true };
   } catch (err) {
-    return fail(err, "Not kaydedilemedi.");
+    return fail(err, "srv.section.notesFailed");
   }
 }
 
@@ -201,13 +203,13 @@ export async function updateSkuNotesAction(skuId: string, notes: string): Promis
 export async function removeDesignFileAction(skuFileId: string): Promise<ActionResult> {
   await requireSession();
   const parsed = idSchema.safeParse(skuFileId);
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
     await removeDesignFile(parsed.data);
     revalidateSku();
     return { ok: true };
   } catch (err) {
-    return fail(err, "Dosya kaldırılamadı.");
+    return await fail(err, "srv.section.fileRemoveFailed");
   }
 }
 
@@ -217,11 +219,11 @@ const moveSchema = z.object({ skuId: idSchema, targetSectionId: idSchema });
 export async function previewMoveSkuAction(skuId: string, targetSectionId: string): Promise<ActionResult<MovePreview>> {
   await requireSession();
   const parsed = moveSchema.safeParse({ skuId, targetSectionId });
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
     return { ok: true, data: await previewMoveSku(parsed.data.skuId, parsed.data.targetSectionId) };
   } catch (err) {
-    return fail(err, "Önizleme hazırlanamadı.");
+    return await fail(err, "srv.section.previewFailed");
   }
 }
 
@@ -229,7 +231,7 @@ export async function previewMoveSkuAction(skuId: string, targetSectionId: strin
 export async function moveSkuAction(skuId: string, targetSectionId: string): Promise<ActionResult<{ sectionId: string; newCode: string; skuId: string }>> {
   await requireSession();
   const parsed = moveSchema.safeParse({ skuId, targetSectionId });
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
     const r = await moveSku(parsed.data.skuId, parsed.data.targetSectionId);
     await logActivity({
@@ -244,7 +246,7 @@ export async function moveSkuAction(skuId: string, targetSectionId: string): Pro
     revalidatePath("/listings", "layout");
     return { ok: true, data: { sectionId: r.sectionId, newCode: r.newCode, skuId: parsed.data.skuId }, warning: r.warnings.length ? r.warnings.join(" · ") : null };
   } catch (err) {
-    return fail(err, "SKU taşınamadı.");
+    return await fail(err, "srv.section.skuMoveFailed");
   }
 }
 
@@ -252,13 +254,13 @@ export async function moveSkuAction(skuId: string, targetSectionId: string): Pro
 export async function updateSectionTagsAction(sectionId: string, tags: string[]): Promise<ActionResult> {
   await requireSession();
   const parsed = z.object({ id: idSchema, tags: z.array(z.string().max(200)).max(50) }).safeParse({ id: sectionId, tags });
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
     const found = await setSectionTags(parsed.data.id, parsed.data.tags);
-    if (!found) return { ok: false, error: "Bölüm bulunamadı." };
+    if (!found) return { ok: false, error: (await tr("srv.sectionNotFound")) };
     refresh(parsed.data.id);
     return { ok: true };
   } catch (err) {
-    return fail(err, "Etiketler kaydedilemedi.");
+    return fail(err, "srv.section.tagsSaveFailed");
   }
 }

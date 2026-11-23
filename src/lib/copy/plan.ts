@@ -1,6 +1,7 @@
 // Kopyalama ozellikleri icin saf mantik (profil/ilan/kutu kopyalama). "server-only" ve I/O yok; node:test ile test edilir.
 import { DESIGN_QUESTION_TEXT, designQuestion, type PersonalizationQuestion } from "@/lib/personalization";
 import { sanitizePrintAreas, newBoxId, type PrintArea } from "@/lib/mockups/geometry";
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 
 export const PROFILE_NAME_MAX = 80;
 
@@ -24,9 +25,9 @@ export function partitionCopyable<T extends { status: string; driveFileId: strin
 export type ListingCopyTarget = { skuId: string; profileId: string };
 
 /** Hedef (SKU, profil) cifti zaten bir ilana sahipse Turkce hata, degilse null. `existing` = hedef SKU'daki ilanlarin profilId'leri. */
-export function targetPairConflict(target: ListingCopyTarget, existing: readonly { skuId: string | null; profileId: string | null }[]): string | null {
+export function targetPairConflict(target: ListingCopyTarget, existing: readonly { skuId: string | null; profileId: string | null }[], t: TFunction = DEFAULT_T): string | null {
   const hit = existing.some((e) => e.skuId === target.skuId && e.profileId === target.profileId);
-  return hit ? "Seçilen tasarım ve profil için zaten bir ilan var; her tasarım × profil çiftinin tek ilanı olabilir." : null;
+  return hit ? t("srv.pairConflict") : null;
 }
 
 /** Ayni tasarim (SKU) icin kopyada gorseller (mockup/sabit) tasinir; farkli SKU'da hic gorsel kopyalanmaz. */

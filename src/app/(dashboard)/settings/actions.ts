@@ -27,15 +27,17 @@ import {
   type DiagnoseLine,
 } from "@/lib/drive/picker-diagnose";
 import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
-import { MOCKUP_OPTION_KINDS, MOCKUP_OPTION_LABELS, defaultMockupOptionLists, validateOptionList, type MockupOptionLists } from "@/lib/profile-media/options";
+import { getT } from "@/lib/i18n/server";
+import { MOCKUP_OPTION_KINDS, defaultMockupOptionLists, validateOptionList, type MockupOptionLists } from "@/lib/profile-media/options";
 import { resetFeeConfig, resetMockupOptions, saveFeeConfig, saveListingDefaults, saveMockupOptions } from "@/lib/settings";
 import { syncAllListingsFromEtsy } from "@/lib/sync/sync-all";
+import { serverError, tr } from "@/lib/i18n/server-errors";
+import type { TranslationKey } from "@/lib/i18n/types";
 
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
-function fail(err: unknown, fallback: string): { ok: false; error: string } {
-  const message = err instanceof Error && err.message ? err.message : fallback;
-  return { ok: false, error: message.slice(0, 300) };
+async function fail(err: unknown, key: TranslationKey): Promise<{ ok: false; error: string }> {
+  return { ok: false, error: await serverError(err, key) };
 }
 
 export async function disconnectAction(): Promise<ActionResult> {
@@ -47,7 +49,7 @@ export async function disconnectAction(): Promise<ActionResult> {
     revalidatePath("/bos-mockuplar");
     return { ok: true };
   } catch (err) {
-    return fail(err, "Bağlantı kesilemedi.");
+    return await fail(err, "srv.settings.disconnectFailed");
   }
 }
 
@@ -57,11 +59,19 @@ export async function testConnectionAction(): Promise<ActionResult<{ userId: num
     const me = await (await getEtsy()).getMe();
     return { ok: true, data: { userId: me.user_id, shopId: me.shop_id ?? null } };
   } catch (err) {
-    return fail(err, "Bağlantı testi başarısız.");
+    return await fail(err, "srv.settings.testFailed");
   }
 }
 
 const numericId = z.string().regex(/^\d+$/, "Geçersiz kimlik");
+const feeSchema = (m: { listing: string; transaction: string; payment: string; fixed: string; offsite: string }) =>
+  z.object({
+    listingFee: z.number(m.listing).min(0).max(100),
+    transactionPct: z.number(m.transaction).min(0).max(50),
+    paymentPct: z.number(m.payment).min(0).max(50),
+    paymentFixed: z.number(m.fixed).min(0).max(100),
+    offsiteAdsPct: z.number(m.offsite).min(0).max(50),
+  });
 
 const defaultsSchema = z.object({
   shippingProfileId: numericId.nullable(),
@@ -87,7 +97,7 @@ export async function saveDefaultsAction(input: DefaultsInput): Promise<ActionRe
     revalidatePath("/bos-mockuplar");
     return { ok: true };
   } catch (err) {
-    return fail(err, "Ayarlar kaydedilemedi.");
+    return await fail(err, "srv.settings.saveFailed");
   }
 }
 
@@ -106,22 +116,21 @@ export async function importListingsAction(): Promise<ActionResult<{ created: nu
     revalidatePath("/listings");
     return { ok: true, data: { created: s.created, updated: s.updated, appStatusUpdated: s.appStatusUpdated, missing: s.missing } };
   } catch (err) {
-    return fail(err, "İçe aktarma başarısız.");
+    return await fail(err, "srv.settings.importFailed");
   }
 }
 
-const feeSchema = z.object({
-  listingFee: z.number("Listeleme ücreti sayı olmalı").min(0).max(100),
-  transactionPct: z.number("İşlem ücreti sayı olmalı").min(0).max(50),
-  paymentPct: z.number("Ödeme oranı sayı olmalı").min(0).max(50),
-  paymentFixed: z.number("Sabit ücret sayı olmalı").min(0).max(100),
-  offsiteAdsPct: z.number("Offsite Ads oranı sayı olmalı").min(0).max(50),
-});
-export type FeeInput = z.input<typeof feeSchema>;
+export type FeeInput = { listingFee: number; transactionPct: number; paymentPct: number; paymentFixed: number; offsiteAdsPct: number };
 
 export async function saveFeeConfigAction(input: FeeInput): Promise<ActionResult> {
   await requireSession();
-  const parsed = feeSchema.safeParse(input);
+  const parsed = feeSchema({
+    listing: await tr("srv.settings.feeListing"),
+    transaction: await tr("srv.settings.feeTransaction"),
+    payment: await tr("srv.settings.feePayment"),
+    fixed: await tr("srv.settings.feeFixed"),
+    offsite: await tr("srv.settings.feeOffsite"),
+  }).safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değerler." };
   }
@@ -140,7 +149,7 @@ export async function saveFeeConfigAction(input: FeeInput): Promise<ActionResult
     revalidatePath("/profiles");
     return { ok: true };
   } catch (err) {
-    return fail(err, "Ücret ayarları kaydedilemedi.");
+    return await fail(err, "srv.settings.feeSaveFailed");
   }
 }
 
@@ -154,7 +163,7 @@ export async function resetFeeConfigAction(): Promise<ActionResult> {
     revalidatePath("/profiles");
     return { ok: true };
   } catch (err) {
-    return fail(err, "Ücret ayarları sıfırlanamadı.");
+    return await fail(err, "srv.settings.feeResetFailed");
   }
 }
 
@@ -162,7 +171,7 @@ export async function resetFeeConfigAction(): Promise<ActionResult> {
 
 export async function testDriveAction(): Promise<ActionResult<{ name: string }>> {
   await requireSession();
-  if (!isDriveConfigured()) return { ok: false, error: "Google Drive yapılandırılmamış." };
+  if (!isDriveConfigured()) return { ok: false, error: (await tr("srv.settings.driveNotConfigured")) };
   try {
     const root = await ensureRootFolder();
     revalidatePath("/settings");
@@ -174,7 +183,7 @@ export async function testDriveAction(): Promise<ActionResult<{ name: string }>>
     revalidatePath("/bos-mockuplar"); // bağlantı geçersiz olduysa kart güncellensin
       return { ok: false, error: err.message };
     }
-    return fail(err, "Bağlantı testi başarısız.");
+    return await fail(err, "srv.settings.testFailed");
   }
 }
 
@@ -187,7 +196,7 @@ export async function disconnectDriveAction(): Promise<ActionResult> {
     revalidatePath("/bos-mockuplar");
     return { ok: true };
   } catch (err) {
-    return fail(err, "Bağlantı kesilemedi.");
+    return await fail(err, "srv.settings.disconnectFailed");
   }
 }
 
@@ -195,8 +204,8 @@ export type RootFolderCandidate = { id: string; name: string; webViewLink: strin
 
 async function verifyFolder(folderId: string): Promise<{ id: string; name: string; webViewLink: string | null }> {
   const f = await getFile(folderId, "id,name,mimeType,trashed,webViewLink");
-  if (f.mimeType !== FOLDER_MIME) throw new DriveError("Seçilen öğe bir klasör değil.", 400);
-  if (f.trashed) throw new DriveError("Seçilen klasör Drive'da çöpte.", 400);
+  if (f.mimeType !== FOLDER_MIME) throw new DriveError(await tr("srv.settings.notAFolder"), 400);
+  if (f.trashed) throw new DriveError(await tr("srv.settings.folderTrashed"), 400);
   return { id: f.id, name: f.name, webViewLink: f.webViewLink ?? null };
 }
 
@@ -205,11 +214,11 @@ export async function checkDriveRootFolderAction(folderId: string): Promise<Acti
   await requireSession();
   try {
     const info = await getConnectionInfo();
-    if (!info) return { ok: false, error: "Google Drive bağlı değil." };
+    if (!info) return { ok: false, error: (await tr("srv.settings.driveNotConnected")) };
     const f = await verifyFolder(String(folderId));
     return { ok: true, data: { ...f, isCurrent: f.id === info.rootFolderId } };
   } catch (err) {
-    return fail(err, "Klasör doğrulanamadı.");
+    return await fail(err, "srv.settings.folderVerifyFailed");
   }
 }
 
@@ -224,9 +233,9 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
   await requireSession();
   try {
     const info = await getConnectionInfo();
-    if (!info) return { ok: false, error: "Google Drive bağlı değil." };
+    if (!info) return { ok: false, error: (await tr("srv.settings.driveNotConnected")) };
     const target = await verifyFolder(String(folderId));
-    if (target.id === info.rootFolderId) return { ok: false, error: "Bu klasör zaten ana klasör." };
+    if (target.id === info.rootFolderId) return { ok: false, error: (await tr("srv.settings.sameRoot")) };
 
     const result: SetRootResult = { name: target.name, moved: [], skipped: [], failed: [] };
     const oldRootId = info.rootFolderId;
@@ -271,7 +280,7 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
     revalidatePath("/bos-mockuplar");
     return { ok: true, data: result };
   } catch (err) {
-    return fail(err, "Ana klasör değiştirilemedi.");
+    return await fail(err, "srv.settings.rootChangeFailed");
   }
 }
 
@@ -330,8 +339,9 @@ export async function saveMockupOptionsAction(input: MockupOptionLists): Promise
   const lists = defaultMockupOptionLists();
   for (const k of MOCKUP_OPTION_KINDS) {
     const v = input?.[k];
-    if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) return { ok: false, error: "Geçersiz liste." };
-    const r = validateOptionList(v, MOCKUP_OPTION_LABELS[k]);
+    if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) return { ok: false, error: (await tr("srv.invalidList")) };
+    const { t } = await getT();
+    const r = validateOptionList(v, t(`st.mockup.kinds.${k}`), t);
     if (!r.ok) return { ok: false, error: r.error };
     lists[k] = r.list;
   }
@@ -343,7 +353,7 @@ export async function saveMockupOptionsAction(input: MockupOptionLists): Promise
     revalidatePath("/profiles", "layout");
     return { ok: true, data: lists };
   } catch (err) {
-    return fail(err, "Seçenekler kaydedilemedi.");
+    return await fail(err, "srv.settings.optionsSaveFailed");
   }
 }
 
@@ -357,6 +367,6 @@ export async function resetMockupOptionsAction(): Promise<ActionResult> {
     revalidatePath("/profiles", "layout");
     return { ok: true };
   } catch (err) {
-    return fail(err, "Seçenekler sıfırlanamadı.");
+    return await fail(err, "srv.settings.optionsResetFailed");
   }
 }

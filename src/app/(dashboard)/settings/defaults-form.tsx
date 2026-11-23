@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Option, TaxonomyOption } from "@/lib/etsy/options";
 import type { WhenMade, WhoMade } from "@/lib/listing-types";
+import { useT } from "@/lib/i18n/client";
 import { saveDefaultsAction } from "./actions";
 
 export type DefaultsFormProps = {
@@ -51,9 +52,10 @@ function OptionSelect({
   placeholder: string;
   allowNone?: boolean;
 }) {
+  const t = useT();
   const items = useMemo(
-    () => (allowNone ? [{ value: NONE, label: "Seçilmedi" }, ...options] : options),
-    [options, allowNone],
+    () => (allowNone ? [{ value: NONE, label: t("st.defaults.notChosen") }, ...options] : options),
+    [options, allowNone, t],
   );
   return (
     <Select
@@ -77,6 +79,7 @@ function OptionSelect({
 
 export function DefaultsForm(props: DefaultsFormProps) {
   const { initial } = props;
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [shipping, setShipping] = useState(initial.shippingProfileId);
   const [returnPolicy, setReturnPolicy] = useState(initial.returnPolicyId);
@@ -87,11 +90,11 @@ export function DefaultsForm(props: DefaultsFormProps) {
   const [whenMade, setWhenMade] = useState<string>(initial.whenMade);
   const [query, setQuery] = useState("");
 
-  const selectedTaxonomy = props.taxonomy.find((t) => t.id === taxonomyId);
+  const selectedTaxonomy = props.taxonomy.find((x) => x.id === taxonomyId);
   const matches = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("tr");
     if (!q) return [];
-    return props.taxonomy.filter((t) => t.path.toLocaleLowerCase("tr").includes(q)).slice(0, 30);
+    return props.taxonomy.filter((x) => x.path.toLocaleLowerCase("tr").includes(q)).slice(0, 30);
   }, [query, props.taxonomy]);
 
   function togglePartner(id: string, checked: boolean) {
@@ -109,7 +112,7 @@ export function DefaultsForm(props: DefaultsFormProps) {
         whoMade: whoMade as WhoMade,
         whenMade: whenMade as WhenMade,
       });
-      if (res.ok) toast.success("Ayarlar kaydedildi");
+      if (res.ok) toast.success(t("st.defaults.saved"));
       else toast.error(res.error);
     });
   }
@@ -117,45 +120,45 @@ export function DefaultsForm(props: DefaultsFormProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Varsayılan Listeleme Ayarları</CardTitle>
-        <CardDescription>Bu değerler, ilanlar Etsy&apos;ye gönderilirken eksik alanlar için kullanılır.</CardDescription>
+        <CardTitle>{t("st.defaults.title")}</CardTitle>
+        <CardDescription>{t("st.defaults.description")}</CardDescription>
       </CardHeader>
       <CardContent>
-        {!props.connected && <p className="mb-4 text-sm text-muted-foreground">Önce Etsy&apos;ye bağlanın.</p>}
+        {!props.connected && <p className="mb-4 text-sm text-muted-foreground">{t("st.defaults.connectFirst")}</p>}
         <fieldset disabled={!props.connected} className="min-w-0 space-y-5">
         {props.loadError && (
           <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-            Etsy&apos;den seçenekler alınamadı: {props.loadError}
+            {t("st.defaults.loadError", { error: props.loadError })}
           </p>
         )}
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="shipping">Kargo profili</Label>
-            <OptionSelect id="shipping" value={shipping} onChange={setShipping} options={props.shippingProfiles} placeholder="Kargo profili seçin" />
+            <Label htmlFor="shipping">{t("st.defaults.shipping")}</Label>
+            <OptionSelect id="shipping" value={shipping} onChange={setShipping} options={props.shippingProfiles} placeholder={t("st.defaults.pickShipping")} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="return">İade politikası</Label>
-            <OptionSelect id="return" value={returnPolicy} onChange={setReturnPolicy} options={props.returnPolicies} placeholder="İade politikası seçin" />
+            <Label htmlFor="return">{t("st.defaults.returnPolicy")}</Label>
+            <OptionSelect id="return" value={returnPolicy} onChange={setReturnPolicy} options={props.returnPolicies} placeholder={t("st.defaults.pickReturn")} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="readiness">Hazırlık süresi (processing profile)</Label>
-            <OptionSelect id="readiness" value={readiness} onChange={setReadiness} options={props.readinessStates} placeholder="Hazırlık süresi seçin" />
+            <Label htmlFor="readiness">{t("st.defaults.readiness")}</Label>
+            <OptionSelect id="readiness" value={readiness} onChange={setReadiness} options={props.readinessStates} placeholder={t("st.defaults.pickReadiness")} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="whomade">Kim üretti?</Label>
-            <OptionSelect id="whomade" value={whoMade} onChange={(v) => v && setWhoMade(v)} options={props.whoMadeOptions} placeholder="Seçin" allowNone={false} />
+            <Label htmlFor="whomade">{t("st.defaults.whoMade")}</Label>
+            <OptionSelect id="whomade" value={whoMade} onChange={(v) => v && setWhoMade(v)} options={props.whoMadeOptions} placeholder={t("st.defaults.pick")} allowNone={false} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="whenmade">Ne zaman üretildi?</Label>
-            <OptionSelect id="whenmade" value={whenMade} onChange={(v) => v && setWhenMade(v)} options={props.whenMadeOptions} placeholder="Seçin" allowNone={false} />
+            <Label htmlFor="whenmade">{t("st.defaults.whenMade")}</Label>
+            <OptionSelect id="whenmade" value={whenMade} onChange={(v) => v && setWhenMade(v)} options={props.whenMadeOptions} placeholder={t("st.defaults.pick")} allowNone={false} />
           </div>
         </div>
 
         <div className="space-y-2">
-          <Label>Üretim ortakları</Label>
+          <Label>{t("st.defaults.partners")}</Label>
           {props.productionPartners.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Üretim ortağı bulunamadı.</p>
+            <p className="text-sm text-muted-foreground">{t("st.defaults.noPartners")}</p>
           ) : (
             <div className="flex flex-wrap gap-x-6 gap-y-2">
               {props.productionPartners.map((p) => (
@@ -169,33 +172,33 @@ export function DefaultsForm(props: DefaultsFormProps) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="taxonomy-search">Kategori (taxonomy)</Label>
+          <Label htmlFor="taxonomy-search">{t("st.defaults.category")}</Label>
           <p className="text-sm">
-            Seçili:{" "}
+            {t("st.defaults.selected")}{" "}
             <span className="font-medium">
-              {selectedTaxonomy ? selectedTaxonomy.path : taxonomyId ? `#${taxonomyId}` : "Seçilmedi"}
+              {selectedTaxonomy ? selectedTaxonomy.path : taxonomyId ? `#${taxonomyId}` : t("st.defaults.notChosen")}
             </span>
             {taxonomyId !== null && (
               <Button variant="link" size="xs" onClick={() => setTaxonomyId(null)}>
-                Temizle
+                {t("st.defaults.clear")}
               </Button>
             )}
           </p>
-          <Input id="taxonomy-search" placeholder="Kategori ara (ör. mug, poster, tote)" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <Input id="taxonomy-search" placeholder={t("st.defaults.searchCategory")} value={query} onChange={(e) => setQuery(e.target.value)} />
           {query.trim() !== "" && (
             <ul className="max-h-56 divide-y overflow-y-auto rounded-lg border text-sm">
-              {matches.length === 0 && <li className="p-2 text-muted-foreground">Sonuç yok.</li>}
-              {matches.map((t) => (
-                <li key={t.id}>
+              {matches.length === 0 && <li className="p-2 text-muted-foreground">{t("st.defaults.noResults")}</li>}
+              {matches.map((x) => (
+                <li key={x.id}>
                   <button
                     type="button"
                     className="w-full px-2 py-1.5 text-left hover:bg-muted"
                     onClick={() => {
-                      setTaxonomyId(t.id);
+                      setTaxonomyId(x.id);
                       setQuery("");
                     }}
                   >
-                    {t.path}
+                    {x.path}
                   </button>
                 </li>
               ))}
@@ -204,7 +207,7 @@ export function DefaultsForm(props: DefaultsFormProps) {
         </div>
 
         <Button onClick={save} disabled={pending || !props.connected}>
-          <Save /> {pending ? "Kaydediliyor..." : "Kaydet"}
+          <Save /> {pending ? t("st.saving") : t("st.save")}
         </Button>
         </fieldset>
       </CardContent>

@@ -6,9 +6,11 @@ import { toast } from "sonner";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { syncSalesAction } from "@/app/(dashboard)/satislar/actions";
+import { useT } from "@/lib/i18n/client";
 
 export function SyncSalesButton() {
   const router = useRouter();
+  const t = useT();
   const [pending, start] = useTransition();
   return (
     <Button
@@ -22,13 +24,13 @@ export function SyncSalesButton() {
             toast.error(res.error);
             return;
           }
-          toast.success(`Satışlar senkronlandı: ${res.data.newReceipts} yeni sipariş (${res.data.receipts} okundu).`);
+          toast.success(t("sales.syncDone", { added: res.data.newReceipts, read: res.data.receipts }));
           router.refresh();
         })
       }
     >
       {pending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-      Satışları senkron et
+      {t("sales.syncButton")}
     </Button>
   );
 }

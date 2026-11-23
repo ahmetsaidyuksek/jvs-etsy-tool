@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blockedReasons, countStatuses, overallPercent, progressLabel, runQueue, selectQueue, type QueueEntry } from "./bulk-queue";
+import { blockedReasons, chunkKeys, countStatuses, overallPercent, progressLabel, runQueue, selectQueue, type QueueEntry } from "./bulk-queue";
 
 const e = (key: string, status: QueueEntry["status"], selectedCount = 2, over = false): QueueEntry => ({ key, status, selectedCount, over });
 
@@ -75,4 +75,10 @@ test("runQueue: durdurma sonraki ciftleri atlar; hatalilari tekrar dene yalnizca
   const first = await runQueue({ keys: ["x", "y", "z"], run: async (k) => (k === "y" ? { ok: false, error: "h" } : { ok: true }) });
   const entries = ["x", "y", "z"].map((k) => e(k, first.failed.some((f) => f.key === k) ? "failed" : "done"));
   assert.deepEqual(selectQueue(entries, "failed"), ["y"]);
+});
+
+test("chunkKeys: listeyi parcalara boler", () => {
+  assert.deepEqual(chunkKeys([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  assert.deepEqual(chunkKeys([], 3), []);
+  assert.deepEqual(chunkKeys([1, 2], 0), [[1], [2]]);
 });

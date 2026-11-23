@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n/client";
 import { hashToId, nextTabIndex, pickInitialTab, resolveTabFromHash } from "@/lib/section-tabs/resolve";
 
 export type SectionTabBadgeTone = "default" | "error" | "success" | "warn";
@@ -37,7 +38,7 @@ export function SectionTabs({
   defaultTab,
   active,
   onActiveChange,
-  ariaLabel = "Bölümler",
+  ariaLabel,
   className,
 }: {
   tabs: readonly SectionTabDef[];
@@ -47,6 +48,7 @@ export function SectionTabs({
   ariaLabel?: string;
   className?: string;
 }) {
+  const t = useT();
   const uid = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
@@ -133,7 +135,7 @@ export function SectionTabs({
     <div ref={rootRef} className={cn("min-w-0 scroll-mt-14", className)}>
       <div
         role="tablist"
-        aria-label={ariaLabel}
+        aria-label={ariaLabel ?? t("lf.sections.aria")}
         onKeyDown={onKeyDown}
         data-testid="section-tabs"
         className="sticky top-14 z-10 mb-4 flex max-w-full flex-wrap gap-1 rounded-lg border bg-background/90 p-1 backdrop-blur"

@@ -12,24 +12,26 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { SidebarNav } from "@/components/app-sidebar";
+import { useT } from "@/lib/i18n/client";
 
 /** Hamburger button that opens the navigation in a slide-out sheet. Visible below md. */
 export function MobileSidebar() {
+  const t = useT();
   const [open, setOpen] = React.useState(false);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         render={
-          <Button variant="ghost" size="icon" className="md:hidden" aria-label="Menüyü aç" />
+          <Button variant="ghost" size="icon" className="md:hidden" aria-label={t("nav.openMenu")} />
         }
       >
         <Menu className="size-5" />
       </SheetTrigger>
       <SheetContent side="left" className="w-64 p-0">
         <SheetHeader className="border-b px-4 py-3">
-          <SheetTitle>Etsy Listeleme</SheetTitle>
-          <SheetDescription className="sr-only">Gezinme menüsü</SheetDescription>
+          <SheetTitle>{t("app.name")}</SheetTitle>
+          <SheetDescription className="sr-only">{t("nav.menuDescription")}</SheetDescription>
         </SheetHeader>
         <SidebarNav onNavigate={() => setOpen(false)} />
       </SheetContent>

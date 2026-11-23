@@ -10,6 +10,15 @@ const nextConfig: NextConfig = {
     // .xlsx/.csv ice aktarma (en fazla 5 MB) FormData ile server action uzerinden gelir
     serverActions: { bodySizeLimit: "6mb" },
   },
+  async redirects() {
+    // "Toplu Duzenle" Ilanlar sayfasinin tablo gorunumu oldu; sorgu parametreleri aynen aktarilir
+    // (eski ?filter=unsynced|error /listings'te sync filtresine cevrilir).
+    // "Tasarim Yukle" sayfasi "Yeni urun" sihirbazinin 1. adimi oldu.
+    return [
+      { source: "/bulk", destination: "/listings?view=table", permanent: false },
+      { source: "/tasarim-yukle", destination: "/yeni-urun", permanent: false },
+    ];
+  },
   turbopack: {
     root: path.dirname(fileURLToPath(import.meta.url)),
     rules: {

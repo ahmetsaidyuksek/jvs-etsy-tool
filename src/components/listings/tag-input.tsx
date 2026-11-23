@@ -3,6 +3,7 @@
 import { useState, type KeyboardEvent, type ClipboardEvent } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import { Input } from "@/components/ui/input";
 import { MAX_TAG_LENGTH } from "@/lib/listing-types";
 import { charCount } from "@/lib/etsy/limits";
@@ -38,6 +39,7 @@ export function TagInput({
   placeholder,
   error,
 }: TagInputProps) {
+  const t = useT();
   const [draft, setDraft] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -51,7 +53,7 @@ export function TagInput({
       if (!tag) continue;
       if (charCount(tag) > maxLength) {
         rejected.push(part);
-        problems.push(`"${tag}" en fazla ${maxLength} karakter olabilir`);
+        problems.push(t("ptag.tooLong", { tag, max: maxLength }));
         continue;
       }
       const invalid = validate?.(tag) ?? null;
@@ -62,12 +64,12 @@ export function TagInput({
       }
       if (next.includes(tag)) {
         rejected.push(part);
-        problems.push(`"${tag}" zaten eklendi`);
+        problems.push(t("ptag.duplicate", { tag }));
         continue;
       }
       if (next.length >= max) {
         rejected.push(part);
-        problems.push(`En fazla ${max} ${noun} eklenebilir`);
+        problems.push(t("ptag.limit", { max, noun }));
         continue;
       }
       next.push(tag);
@@ -141,7 +143,7 @@ export function TagInput({
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`${tag} ${noun} kaldır`}
+                aria-label={t("ptag.removeAria", { tag, noun })}
                 onClick={() => remove(tag)}
               >
                 <X />
@@ -154,7 +156,7 @@ export function TagInput({
         <Input
           id={id}
           value={draft}
-          placeholder={atLimit ? `En fazla ${max} ${noun}` : (placeholder ?? "Yazıp Enter veya virgül ile ekleyin")}
+          placeholder={atLimit ? t("ptag.placeholderMax", { max, noun }) : (placeholder ?? t("ptag.placeholder"))}
           disabled={atLimit}
           maxLength={maxLength}
           aria-invalid={shownError ? true : undefined}
@@ -164,7 +166,7 @@ export function TagInput({
           onBlur={commitDraft}
         />
         {draft && (
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title="Yazılan öğenin karakter sayısı">
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title={t("ptag.charCount")}>
             {charCount(draft.trim())}/{maxLength}
           </span>
         )}

@@ -8,19 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { AllPlan, AllResult } from "@/lib/sync-ops/all";
-import { SYNC_ACTION_LABELS, SYNC_ACTION_ORDER, isSelectableItem, type SyncKind } from "@/lib/sync-ops/types";
+import { SYNC_ACTION_ORDER, isSelectableItem } from "@/lib/sync-ops/types";
+import { useT } from "@/lib/i18n/client";
 import { applyAllSyncAction, planAllSyncAction } from "./actions";
 import { PlanBody } from "./sync-plan-dialog";
-
-const KIND_TITLES: Record<SyncKind, string> = {
-  "sections-etsy": "Bölümler ↔ Etsy",
-  "etsy-refs": "Etsy kargo / iade / hazırlık",
-  "drive-folders": "Drive klasörleri",
-  "profile-blank-mockups": "Boş mockuplar",
-  "profile-media": "Sabit fotoğraf / video",
-  designs: "Tasarım dosyaları",
-  "generated-mockups": "Üretilen mockuplar",
-};
 
 function initialSelection(plan: AllPlan): Record<string, Set<string>> {
   const out: Record<string, Set<string>> = {};
@@ -28,8 +19,9 @@ function initialSelection(plan: AllPlan): Record<string, Set<string>> {
   return out;
 }
 
-export function SyncAllButton({ disabledReason }: { disabledReason?: string | null }) {
+export function SyncAllButton({ disabledReason, label }: { disabledReason?: string | null; label?: string }) {
   const router = useRouter();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [plan, setPlan] = useState<AllPlan | null>(null);
   const [selected, setSelected] = useState<Record<string, Set<string>>>({});
@@ -72,8 +64,8 @@ export function SyncAllButton({ disabledReason }: { disabledReason?: string | nu
         return;
       }
       setResult(res.data);
-      if (res.data.failed > 0) toast.warning(`${res.data.applied} uygulandı, ${res.data.failed} başarısız.`);
-      else toast.success(`Senkron tamamlandı: ${res.data.applied} öğe uygulandı.`);
+      if (res.data.failed > 0) toast.warning(t("syncUi.toastPartial", { applied: res.data.applied, failed: res.data.failed }));
+      else toast.success(t("syncUi.toastDone", { applied: res.data.applied }));
       router.refresh();
     });
   }
@@ -83,7 +75,7 @@ export function SyncAllButton({ disabledReason }: { disabledReason?: string | nu
       <span className="inline-flex flex-col items-start gap-1">
         <Button type="button" onClick={start} disabled={Boolean(disabledReason) || planning || applying}>
           <RefreshCw className={planning ? "animate-spin" : undefined} />
-          {planning ? "Kontrol ediliyor…" : "Hepsini senkron et"}
+          {planning ? t("syncUi.checking") : (label ?? t("syncUi.all.defaultLabel"))}
         </Button>
         {disabledReason && <span className="text-xs text-muted-foreground">{disabledReason}</span>}
       </span>
@@ -92,9 +84,9 @@ export function SyncAllButton({ disabledReason }: { disabledReason?: string | nu
           {plan && !result && (
             <>
               <DialogHeader>
-                <DialogTitle>Hepsini senkron et: ne değişecek?</DialogTitle>
+                <DialogTitle>{t("syncUi.all.title")}</DialogTitle>
                 <DialogDescription>
-                  Drive&apos;da bulunamayan dosyaların kayıtları veritabanından silinir (&quot;Veritabanından silinecek&quot; grubu; işaretini kaldırarak koruyabilirsiniz); Drive ve Etsy&apos;de hiçbir şey silinmez. Seçilenler güvenli sırayla uygulanır: bölümler, Drive klasörleri, dosyalar, Etsy referansları.
+                  {t("syncUi.all.description")}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-2">
@@ -104,20 +96,20 @@ export function SyncAllButton({ disabledReason }: { disabledReason?: string | nu
                   return (
                     <details key={o.kind} className="rounded-lg border" open={changes > 0 || o.error !== null}>
                       <summary className="flex cursor-pointer flex-wrap items-center gap-2 p-3 font-medium">
-                        {KIND_TITLES[o.kind]}
+                        {t(`syncUi.kind.${o.kind}`)}
                         {o.error ? (
-                          <Badge variant="destructive">Kontrol edilemedi</Badge>
+                          <Badge variant="destructive">{t("syncUi.all.checkFailed")}</Badge>
                         ) : (
                           <>
                             {SYNC_ACTION_ORDER.filter((a) => a !== "unchanged" && (o.plan?.counts[a] ?? 0) > 0).map((a) => (
                               <Badge key={a} variant="secondary">
-                                {SYNC_ACTION_LABELS[a]}: {o.plan!.counts[a]}
+                                {t(`syncUi.action.${a}`)}: {o.plan!.counts[a]}
                               </Badge>
                             ))}
-                            {changes === 0 && <span className="text-xs font-normal text-muted-foreground">Değişiklik yok</span>}
+                            {changes === 0 && <span className="text-xs font-normal text-muted-foreground">{t("syncUi.all.noChanges")}</span>}
                             {changes > 0 && (
                               <span className="ml-auto text-xs font-normal text-muted-foreground">
-                                {sel.size}/{changes} seçili
+                                {t("syncUi.all.selectedCount", { selected: sel.size, total: changes })}
                               </span>
                             )}
                           </>
@@ -133,10 +125,10 @@ export function SyncAllButton({ disabledReason }: { disabledReason?: string | nu
               </div>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={applying}>
-                  İptal
+                  {t("syncUi.cancel")}
                 </Button>
                 <Button type="button" onClick={apply} disabled={applying || total === 0}>
-                  {applying ? "Uygulanıyor..." : `Uygula (${total})`}
+                  {applying ? t("syncUi.applying") : t("syncUi.applyAll", { total })}
                 </Button>
               </DialogFooter>
             </>
@@ -144,17 +136,19 @@ export function SyncAllButton({ disabledReason }: { disabledReason?: string | nu
           {plan && result && (
             <>
               <DialogHeader>
-                <DialogTitle>Hepsini senkron et: sonuç</DialogTitle>
+                <DialogTitle>{t("syncUi.all.resultTitle")}</DialogTitle>
                 <DialogDescription>
-                  {result.applied} öğe uygulandı{result.failed > 0 ? `, ${result.failed} öğe başarısız` : ""}.
+                  {result.failed > 0
+                    ? t("syncUi.resultDescFailed", { applied: result.applied, failed: result.failed })
+                    : t("syncUi.resultDesc", { applied: result.applied })}
                 </DialogDescription>
               </DialogHeader>
               <ul className="space-y-2 text-sm">
                 {result.outcomes.map((o) => (
                   <li key={o.kind} className="rounded-lg border p-3">
                     <div className="font-medium">
-                      {KIND_TITLES[o.kind]}
-                      {o.result && <span className="ml-2 text-xs font-normal text-muted-foreground">{o.result.applied} uygulandı</span>}
+                      {t(`syncUi.kind.${o.kind}`)}
+                      {o.result && <span className="ml-2 text-xs font-normal text-muted-foreground">{t("syncUi.all.itemApplied", { applied: o.result.applied })}</span>}
                     </div>
                     {o.error && <p className="mt-1 text-xs text-destructive">{o.error}</p>}
                     {o.result?.failed.map((f, i) => (
@@ -169,11 +163,11 @@ export function SyncAllButton({ disabledReason }: { disabledReason?: string | nu
                     ))}
                   </li>
                 ))}
-                {result.outcomes.length === 0 && <li className="text-muted-foreground">Uygulanacak öğe seçilmedi.</li>}
+                {result.outcomes.length === 0 && <li className="text-muted-foreground">{t("syncUi.all.nothingSelected")}</li>}
               </ul>
               <DialogFooter>
                 <Button type="button" onClick={() => setOpen(false)}>
-                  Kapat
+                  {t("syncUi.close")}
                 </Button>
               </DialogFooter>
             </>

@@ -16,6 +16,7 @@ import {
 } from "@/lib/listing-types";
 
 import { validateTitleTemplate } from "@/lib/templates/listing-template";
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import { initialVarState, varStateForSave, varStateProblem, type ListingVarState } from "./listing-variation-state";
 
 export type ImageRow = { key: string; url: string; altText: string };
@@ -137,21 +138,21 @@ export function buildListingInput(v: ListingFormValues): ListingInput {
 /**
  * Formu dogrular. Hata varsa input null olur; errors ust duzey alan adina gore Turkce mesajlar icerir.
  */
-export function validateForm(v: ListingFormValues): { input: ListingInput | null; errors: FormErrors; messages: string[] } {
+export function validateForm(v: ListingFormValues, t: TFunction = DEFAULT_T): { input: ListingInput | null; errors: FormErrors; messages: string[] } {
   const errors: FormErrors = {};
 
-  const titleError = validateTitleTemplate(v.title) ?? validateTitle(v.title);
+  const titleError = validateTitleTemplate(v.title, t) ?? validateTitle(v.title, t);
   if (titleError) errors.title = titleError;
   const price = parseNumber(v.price);
-  if (price === undefined) errors.price = "Fiyat gerekli";
+  if (price === undefined) errors.price = t("lf.form.requiredPrice");
   else {
-    const e = validatePriceUsd(price, "Fiyat");
+    const e = validatePriceUsd(price, undefined, t);
     if (e) errors.price = e;
   }
   const quantity = parseNumber(v.quantity);
-  if (quantity === undefined) errors.quantity = "Adet gerekli";
+  if (quantity === undefined) errors.quantity = t("lf.form.requiredQuantity");
   else {
-    const e = validateQuantity(quantity);
+    const e = validateQuantity(quantity, undefined, t);
     if (e) errors.quantity = e;
   }
 

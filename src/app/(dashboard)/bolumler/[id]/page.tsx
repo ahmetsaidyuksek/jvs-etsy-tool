@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 import { getSection } from "@/lib/repositories/sections";
 import { listSkuCards } from "@/lib/repositories/skus";
 
@@ -18,15 +19,16 @@ import { listSkuCards } from "@/lib/repositories/skus";
 export const instant = false;
 
 async function Skus({ sectionId }: { sectionId: string }) {
+  const { t } = await getT();
   const skus = await listSkuCards(sectionId);
   if (skus.length === 0) {
     return (
       <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-        Henüz tasarım yok —{" "}
-        <Link href="/tasarim-yukle" className="underline underline-offset-4">
-          Tasarım Yükle
+        {t("sections.page.emptyBefore")}{" "}
+        <Link href="/yeni-urun" className="underline underline-offset-4">
+          {t("sections.page.emptyLink")}
         </Link>{" "}
-        sayfasından yükleyin.
+        {t("sections.page.emptyAfter")}
       </div>
     );
   }
@@ -35,6 +37,7 @@ async function Skus({ sectionId }: { sectionId: string }) {
 
 export default async function SectionPage({ params }: { params: Promise<{ id: string }> }) {
   await requireSession();
+  const { t } = await getT();
   const { id } = await params;
   const section = await getSection(id);
   if (!section) notFound();
@@ -52,14 +55,14 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
           </h1>
           <p className="text-muted-foreground">
             <Link href="/bolumler" className="hover:underline">
-              Bölümlere dön
+              {t("sections.page.back")}
             </Link>
             {" · "}
-            {section.skuCount} SKU · sıradaki SKU <span className="font-mono">{section.nextSkuCode}</span>
+            {t("sections.page.meta", { count: section.skuCount })} <span className="font-mono">{section.nextSkuCode}</span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <SyncButton kind="designs" scope={`section:${section.id}`} label="Tasarım dosyalarını senkronla" disabledReason={section.driveFolderId ? null : "Drive klasörü yok."} />
+          <SyncButton kind="designs" scope={`section:${section.id}`} label={t("sections.page.syncDesigns")} disabledReason={section.driveFolderId ? null : t("sections.page.noDriveFolderReason")} />
           {section.driveFolderId ? (
             <a
               href={`https://drive.google.com/drive/folders/${section.driveFolderId}`}
@@ -67,21 +70,21 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
               rel="noreferrer"
               className={buttonVariants({ variant: "outline" })}
             >
-              <ExternalLink /> Drive&apos;da aç
+              <ExternalLink /> {t("sections.openInDrive")}
             </a>
           ) : (
             <Link href="/bolumler" className={buttonVariants({ variant: "outline" })}>
-              Drive klasörü yok (Bölümler&apos;den oluşturun)
+              {t("sections.page.noDriveFolder")}
             </Link>
           )}
         </div>
       </div>
       <SectionTabs
-        ariaLabel="Bölüm içeriği"
+        ariaLabel={t("sections.page.tabsAria")}
         tabs={[
           {
             id: "skular",
-            label: "SKU'lar",
+            label: t("sections.page.tabSkus"),
             badge: section.skuCount,
             content: (
               <Suspense fallback={<Skeleton className="h-96 w-full" />}>
@@ -91,7 +94,7 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
           },
           {
             id: "etiketler",
-            label: "Etiket kütüphanesi",
+            label: t("sections.page.tabTags"),
             badge: section.tags.length,
             content: <SectionTagsCard key={section.tags.join("|")} sectionId={section.id} initial={section.tags} />,
           },

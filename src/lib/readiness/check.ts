@@ -1,12 +1,13 @@
 // "Yayina hazirlik" kontrolu: SAF fonksiyon (I/O yok, "server-only" yok; client ve server kullanir).
 // Hatalar (error) Etsy'ye gonderimi engeller; uyarilar (warn) engellemez. Dogrulama kurallari tek kaynaktan gelir:
 // etsy/limits.ts dogrulayicilari ve sync/payload.ts resolveListing (gonderimle ayni kurallar).
-import { charCount, validatePriceCents, validateTags, validateTitle } from "@/lib/etsy/limits";
+import { charCount, validateDescription, validatePriceCents, validateTags, validateTitle } from "@/lib/etsy/limits";
 import type { ListingDTO } from "@/lib/listing-types";
 import { questionIssues } from "@/lib/personalization";
 import type { ListingDefaults } from "@/lib/settings";
 import { RESOLVE_MESSAGES, resolveListing } from "@/lib/sync/payload";
 import type { TemplateExtra } from "@/lib/templates/listing-template";
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 
 export const READINESS_TAGS_TARGET = 13;
 export const READINESS_IMAGES_MIN = 5;
@@ -29,6 +30,8 @@ export type ReadinessContext = {
   mockupColors?: readonly string[];
   /** Profilin renk varyasyonu adi (varsayilan "Color") */
   colorName?: string;
+  /** Mesajlarin dili (verilmezse Turkce) */
+  t?: TFunction;
 };
 
 export type ReadinessResult = {
@@ -41,10 +44,10 @@ export type ReadinessResult = {
   ready: boolean;
 };
 
-const settings = { href: "/settings", label: "Ayarlar'ı aç" };
-
 export function checkListingReadiness(l: ListingDTO, ctx: ReadinessContext): ReadinessResult {
   if (l.origin === "imported") return { applicable: false, items: [], errors: 0, warnings: 0, ready: true };
+  const T = ctx.t ?? DEFAULT_T;
+  const settings = { href: "/settings", label: T("rd.fixOpenSettings") };
 
   const edit = (label: string) => ({ href: `/listings/${l.id}`, label });
   const items: ReadinessItem[] = [];
@@ -52,47 +55,51 @@ export function checkListingReadiness(l: ListingDTO, ctx: ReadinessContext): Rea
   const warn = (id: string, message: string, fix?: ReadinessItem["fix"]) => items.push({ id, level: "warn", message, fix });
 
   // Gonderimle ayni cozumleme: sablon kodlari cozulmus baslik/aciklama + engelleyici hatalar
-  const resolved = resolveListing(l, { defaults: ctx.defaults, template: ctx.template });
+  const resolved = resolveListing(l, { defaults: ctx.defaults, template: ctx.template, t: ctx.t });
   const titleLen = charCount(resolved.title.trim());
   const descLen = charCount(resolved.description.trim());
 
   // --- Hatalar ---
-  if (l.images.length === 0) err("images_none", "İlanda hiç görsel yok. Etsy'de yayınlamak için en az 1 görsel gerekir.", edit("Görsel ekle"));
+  if (l.images.length === 0) err("images_none", T("rd.imagesNone"), edit(T("rd.fixAddImage")));
 
+  // titleProblem: Turkce kaynak metin (tekrar eleme icin); gosterilen metin T ile yeniden uretilir.
   const titleProblem = !l.title.trim() ? "Başlık gerekli" : (resolved.errors.find((e) => e.startsWith("Başlık")) ?? validateTitle(resolved.title));
-  if (titleProblem) err("title", titleProblem, edit("Başlığı düzenle"));
+  if (titleProblem) {
+    const shown = !l.title.trim() ? T("lim.titleRequired") : titleProblem.includes("{title}") ? T("lim.titleCode") : (validateTitle(resolved.title, T) ?? titleProblem);
+    err("title", shown, edit(T("rd.fixEditTitle")));
+  }
 
-  if (!l.description.trim()) err("description", RESOLVE_MESSAGES.descriptionEmpty, edit("Açıklama yaz"));
+  if (!l.description.trim()) err("description", T("rd.descEmpty"), edit(T("rd.fixWriteDesc")));
   else {
     const d = resolved.errors.find((e) => e.startsWith("Açıklama"));
-    if (d) err("description", d, edit("Açıklamayı düzenle"));
+    if (d) err("description", validateDescription(resolved.description, T) ?? d, edit(T("rd.fixEditDesc")));
   }
 
   const priceProblem = validatePriceCents(l.price);
-  if (priceProblem) err("price", priceProblem, edit("Fiyatı düzenle"));
+  if (priceProblem) err("price", validatePriceCents(l.price, undefined, T) ?? priceProblem, edit(T("rd.fixEditPrice")));
 
   const noCombo =
     resolved.errors.includes(RESOLVE_MESSAGES.noEnabledProduct) ||
     (l.variations.length > 0 && !l.variations.some((v) => v.isEnabled));
-  if (noCombo) err("no_combo", RESOLVE_MESSAGES.noEnabledProduct, edit("Varyasyonları düzenle"));
+  if (noCombo) err("no_combo", T("rd.noCombo"), edit(T("rd.fixEditVariations")));
 
-  if (!(l.taxonomyId ?? ctx.defaults.taxonomyId)) err("taxonomy", RESOLVE_MESSAGES.taxonomy, settings);
+  if (!(l.taxonomyId ?? ctx.defaults.taxonomyId)) err("taxonomy", T("rd.taxonomy"), settings);
   if (!l.isDigital) {
-    if (!(l.shippingProfileId ?? ctx.defaults.shippingProfileId)) err("shipping", RESOLVE_MESSAGES.shipping, settings);
-    if (!(l.returnPolicyId ?? ctx.defaults.returnPolicyId)) err("returns", RESOLVE_MESSAGES.returns, settings);
-    if (!(l.readinessStateId ?? ctx.defaults.readinessStateId)) err("readiness_state", RESOLVE_MESSAGES.readinessState, settings);
+    if (!(l.shippingProfileId ?? ctx.defaults.shippingProfileId)) err("shipping", T("rd.shipping"), settings);
+    if (!(l.returnPolicyId ?? ctx.defaults.returnPolicyId)) err("returns", T("rd.returns"), settings);
+    if (!(l.readinessStateId ?? ctx.defaults.readinessStateId)) err("readiness_state", T("rd.readinessState"), settings);
   }
 
   const personalizationMessages = new Set<string>();
   for (const q of l.personalization) {
     for (const issue of questionIssues(q)) {
       personalizationMessages.add(issue);
-      err("personalization", issue, edit("Kişiselleştirmeyi düzenle"));
+      err("personalization", issue, edit(T("rd.fixEditPersonalization")));
     }
   }
 
   const tagsProblem = validateTags(l.tags);
-  if (tagsProblem) err("tags", tagsProblem, edit("Etiketleri düzenle"));
+  if (tagsProblem) err("tags", validateTags(l.tags, T) ?? tagsProblem, edit(T("rd.fixEditTags")));
 
   // Gonderimin diger dogrulama hatalari (fiyat/adet/varyasyon/gorsel/malzeme/SKU...): yinelenenler elenir
   const specific = new Set<string>([
@@ -111,25 +118,25 @@ export function checkListingReadiness(l: ListingDTO, ctx: ReadinessContext): Rea
     if (specific.has(e) || personalizationMessages.has(e)) continue;
     if (e.startsWith("Başlık") || e.startsWith("Açıklama")) continue; // yukarida basliga/aciklamaya ozel raporlandi
     other += 1;
-    err(`etsy_${other}`, e, edit("İlanı düzenle"));
+    err(`etsy_${other}`, e, edit(T("rd.fixEditListing")));
   }
 
   // --- Uyarilar (engellemez) ---
   if (l.tags.length < READINESS_TAGS_TARGET && !tagsProblem) {
-    warn("tags_few", `${l.tags.length}/${READINESS_TAGS_TARGET} etiket var; 13 etiketin tamamını kullanmak aramada görünürlüğü artırır.`, edit("Etiket ekle"));
+    warn("tags_few", T("rd.tagsFew", { count: l.tags.length, target: READINESS_TAGS_TARGET }), edit(T("rd.fixAddTag")));
   }
   if (l.images.length > 0 && l.images.length < READINESS_IMAGES_MIN) {
-    warn("images_few", `${l.images.length} görsel var; en az ${READINESS_IMAGES_MIN} görsel önerilir.`, edit("Görsel ekle"));
+    warn("images_few", T("rd.imagesFew", { count: l.images.length, min: READINESS_IMAGES_MIN }), edit(T("rd.fixAddImage")));
   }
   if (!titleProblem && titleLen < READINESS_TITLE_MIN) {
-    warn("title_short", `Başlık kısa (${titleLen} karakter); arama için ~${READINESS_TITLE_MIN}+ karakter önerilir.`, edit("Başlığı düzenle"));
+    warn("title_short", T("rd.titleShort", { len: titleLen, min: READINESS_TITLE_MIN }), edit(T("rd.fixEditTitle")));
   }
   if (l.description.trim() && descLen < READINESS_DESCRIPTION_MIN) {
-    warn("description_short", `Açıklama kısa (${descLen} karakter); ~${READINESS_DESCRIPTION_MIN}+ karakter önerilir.`, edit("Açıklamayı düzenle"));
+    warn("description_short", T("rd.descShort", { len: descLen, min: READINESS_DESCRIPTION_MIN }), edit(T("rd.fixEditDesc")));
   }
-  if (l.materials.length === 0) warn("materials", "Malzeme girilmemiş.", edit("Malzeme ekle"));
-  if (!l.profileId) warn("no_profile", "İlan bir profile bağlı değil; profil değişiklikleri bu ilana yansımaz.");
-  for (const w of resolved.warnings) warn("template", w, edit("Şablon kodunu düzenle"));
+  if (l.materials.length === 0) warn("materials", T("rd.materialsNone"), edit(T("rd.fixAddMaterial")));
+  if (!l.profileId) warn("no_profile", T("rd.noProfile"));
+  for (const w of resolved.warnings) warn("template", w, edit(T("rd.fixEditTemplate")));
 
   if (ctx.mockupColors !== undefined) {
     const colorName = ctx.colorName ?? "Color";
@@ -138,7 +145,7 @@ export function checkListingReadiness(l: ListingDTO, ctx: ReadinessContext): Rea
     const missing = enabledColors.filter((c) => !have.has(c.toLowerCase()));
     if (missing.length > 0) {
       const shown = missing.slice(0, 5).join(", ") + (missing.length > 5 ? ` +${missing.length - 5}` : "");
-      warn("mockups_missing", `Şu renkler için üretilmiş mockup yok: ${shown}.`, { href: "/mockup", label: "Mockup üret" });
+      warn("mockups_missing", T("rd.mockupsMissing", { colors: shown }), { href: "/mockup", label: T("rd.fixMockup") });
     }
   }
 

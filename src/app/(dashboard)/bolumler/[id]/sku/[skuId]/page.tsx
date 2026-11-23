@@ -6,6 +6,7 @@ import { SkuEditor } from "@/components/skus/sku-editor";
 import { requireSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive";
+import { getT } from "@/lib/i18n/server";
 import { getSkuDetail, listGeneratedMockups } from "@/lib/repositories/skus";
 
 // Dinamik rota: blocking (bolumler/[id] ile aynı desen).
@@ -13,6 +14,7 @@ export const instant = false;
 
 export default async function SkuPage({ params }: { params: Promise<{ id: string; skuId: string }> }) {
   await requireSession();
+  const { t } = await getT();
   const { id, skuId } = await params;
   const [detail, drive, sections, mockupGroups] = await Promise.all([
     getSkuDetail(skuId),
@@ -37,15 +39,15 @@ export default async function SkuPage({ params }: { params: Promise<{ id: string
             {detail.sectionName}
           </Link>
           {" · "}
-          {sku.designCount} tasarım
+          {t("skus.card.designCount", { count: sku.designCount })}
         </p>
       </div>
       <SectionTabs
-        ariaLabel="SKU içeriği"
+        ariaLabel={t("skus.page.tabsAria")}
         tabs={[
           {
             id: "tasarimlar",
-            label: "Tasarımlar",
+            label: t("skus.page.tabDesigns"),
             badge: sku.designCount,
             content: (
               <SkuEditor
@@ -59,7 +61,7 @@ export default async function SkuPage({ params }: { params: Promise<{ id: string
             ),
           },
           ...(mockupTotal > 0
-            ? [{ id: "mockuplar", label: "Üretilen mockup'lar", badge: mockupTotal, content: <GeneratedMockupsCard groups={mockupGroups} /> }]
+            ? [{ id: "mockuplar", label: t("skus.mockups.title"), badge: mockupTotal, content: <GeneratedMockupsCard groups={mockupGroups} /> }]
             : []),
         ]}
       />

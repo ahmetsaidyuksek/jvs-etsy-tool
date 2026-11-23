@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImageUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n/client";
 import type { PrintArea } from "@/lib/mockups/geometry";
 import { composeToCanvas, type DrawableImage } from "@/lib/mockups/render";
 
@@ -12,7 +13,7 @@ const THROTTLE_MS = 70;
 type Ink = "light" | "dark";
 
 /** Yerlesik ornek tasarim: seffaf zeminde buyuk "SAMPLE" yazisi + sekil. */
-function makeSampleDesign(ink: Ink): HTMLCanvasElement {
+function makeSampleDesign(ink: Ink, caption: string): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = 600;
   c.height = 700;
@@ -36,7 +37,7 @@ function makeSampleDesign(ink: Ink): HTMLCanvasElement {
     ctx.textBaseline = "alphabetic";
     ctx.fillText("SAMPLE", 300, 560);
     ctx.font = "600 44px system-ui, Arial, sans-serif";
-    ctx.fillText("ÖRNEK TASARIM", 300, 640);
+    ctx.fillText(caption, 300, 640);
   }
   return c;
 }
@@ -57,6 +58,7 @@ export function MockupLivePreview({
   areas: PrintArea[];
   onNatural: (w: number, h: number) => void;
 }) {
+  const t = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [blank, setBlank] = useState<HTMLImageElement | null>(null);
@@ -84,16 +86,18 @@ export function MockupLivePreview({
     el.onerror = () => {
       if (cancelled) return;
       setBlank(null);
-      setError("Mockup görseli yüklenemedi.");
+      setError(t("mbox.preview.imageFailed"));
     };
     el.src = imageUrl;
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imageUrl]);
 
   // Yerlesik ornek (murekkep varyantina gore).
-  const sample = useMemo(() => (typeof document === "undefined" ? null : makeSampleDesign(ink)), [ink]);
+  const caption = t("mbox.preview.sampleCaption");
+  const sample = useMemo(() => (typeof document === "undefined" ? null : makeSampleDesign(ink, caption)), [ink, caption]);
 
   // Secilen bitmap'i degisimde/unmount'ta serbest birak.
   useEffect(() => {
@@ -144,10 +148,11 @@ export function MockupLivePreview({
           });
           setError("");
         } catch (e) {
-          setError(e instanceof Error ? e.message : "Önizleme çizilemedi.");
+          setError(e instanceof Error ? e.message : t("mbox.preview.drawFailed"));
         }
       });
     }, THROTTLE_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areas, blank, sample, custom, aspect]);
 
   useEffect(() => {
@@ -163,7 +168,7 @@ export function MockupLivePreview({
     if (!file) return;
     setFileError("");
     if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
-      setFileError("PNG, JPG veya WebP seçin.");
+      setFileError(t("mbox.preview.pickImage"));
       return;
     }
     try {
@@ -171,28 +176,28 @@ export function MockupLivePreview({
       setCustom(bmp);
       setCustomName(file.name);
     } catch {
-      setFileError("Dosya okunamadı.");
+      setFileError(t("mbox.preview.fileUnreadable"));
     }
   }
 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">Canlı önizleme</p>
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Örnek tasarım">
+        <p className="text-sm font-medium">{t("mbox.preview.title")}</p>
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("mbox.preview.sampleDesignAria")}>
           {!custom && (
             <>
-              <span className="mr-1 text-xs text-muted-foreground">Mürekkep</span>
+              <span className="mr-1 text-xs text-muted-foreground">{t("mbox.preview.ink")}</span>
               <Button type="button" size="xs" variant={ink === "dark" ? "default" : "outline"} aria-pressed={ink === "dark"} onClick={() => setInk("dark")}>
-                Koyu
+                {t("mbox.preview.dark")}
               </Button>
               <Button type="button" size="xs" variant={ink === "light" ? "default" : "outline"} aria-pressed={ink === "light"} onClick={() => setInk("light")}>
-                Açık
+                {t("mbox.preview.light")}
               </Button>
             </>
           )}
           <Button type="button" size="xs" variant="outline" onClick={() => fileRef.current?.click()}>
-            <ImageUp /> Tasarım seç…
+            <ImageUp /> {t("mbox.preview.pickDesign")}
           </Button>
           {custom && (
             <Button
@@ -204,7 +209,7 @@ export function MockupLivePreview({
                 setCustomName("");
               }}
             >
-              Örneğe dön
+              {t("mbox.preview.backToSample")}
             </Button>
           )}
           <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => {
@@ -216,14 +221,14 @@ export function MockupLivePreview({
       <canvas
         ref={canvasRef}
         data-testid="placement-preview"
-        aria-label="Gerçekçi mockup önizlemesi"
+        aria-label={t("mbox.preview.canvasAria")}
         className="mx-auto block h-auto rounded-md border bg-muted"
         style={{ width: `min(100%, calc(60vh * ${aspect}))` }}
       />
       {(error || fileError) && <p className="text-xs text-destructive">{error || fileError}</p>}
       <p className="text-xs text-muted-foreground">
-        {custom ? `Seçilen tasarım: ${customName} (yalnızca tarayıcıda, yüklenmez). ` : ""}
-        Önizleme nihai mockup ile aynı çiziciyi kullanır: perspektif, kumaş gölgesi ve kıvrım dahil, tüm kutular (yerleşimler) gösterilir.
+        {custom ? t("mbox.preview.chosen", { name: customName }) : ""}
+        {t("mbox.preview.note")}
       </p>
     </div>
   );

@@ -53,7 +53,7 @@ describe("scoreText / rank", () => {
 
 describe("statik girisler ve gruplama", () => {
   const entries = [
-    { id: "a1", group: "action" as const, title: "Tasarım Yükle", href: "/tasarim-yukle", keywords: ["yukle"] },
+    { id: "a1", group: "action" as const, title: "Tasarım Yükle", href: "/yeni-urun", keywords: ["yukle"] },
     { id: "p1", group: "page" as const, title: "Günlük", href: "/gunluk" },
   ];
   test("matchStatic anahtar kelimeyle ve aksansiz bulur", () => {

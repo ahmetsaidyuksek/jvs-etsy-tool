@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { pushListingAction } from "@/app/(dashboard)/listings/actions";
+import { useT } from "@/lib/i18n/client";
 
 export type PushTarget = {
   /** Veritabani kimligi */
@@ -44,6 +45,7 @@ export function PushDialog({
   onSaveFirst: () => void;
   onResult: (id: string, outcome: Outcome) => void;
 }) {
+  const t = useT();
   const [phase, setPhase] = useState<"confirm" | "running" | "done">("confirm");
   const [runIds, setRunIds] = useState<string[]>([]);
   const [results, setResults] = useState<Record<string, Outcome>>({});
@@ -81,7 +83,7 @@ export function PushDialog({
           const res = await pushListingAction(id);
           outcome = res.ok ? { ok: true } : { ok: false, error: res.error };
         } catch {
-          outcome = { ok: false, error: "İstek başarısız oldu (ağ hatası)." };
+          outcome = { ok: false, error: t("bulk.push.networkError") };
         }
         setResults((prev) => ({ ...prev, [id]: outcome }));
         onResult(id, outcome);
@@ -110,15 +112,15 @@ export function PushDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg" showCloseButton={phase !== "running"}>
         <DialogHeader>
-          <DialogTitle>Etsy&apos;ye gönder</DialogTitle>
+          <DialogTitle>{t("bulk.push.title")}</DialogTitle>
           <DialogDescription>
             {phase === "confirm"
-              ? `${targets.length} ilan Etsy'ye gönderilecek.`
+              ? t("bulk.push.confirm", { count: targets.length })
               : phase === "running"
-                ? "Gönderiliyor. Bu pencereyi kapatmayın."
+                ? t("bulk.push.running")
                 : cancelled
-                  ? "Gönderim iptal edildi."
-                  : "Gönderim tamamlandı."}
+                  ? t("bulk.push.cancelled")
+                  : t("bulk.push.done")}
           </DialogDescription>
         </DialogHeader>
 
@@ -126,11 +128,10 @@ export function PushDialog({
           <div className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
             <p className="flex items-start gap-2">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              Seçili satırlardan {unsavedCount} tanesinde kaydedilmemiş değişiklik var. Etsy&apos;ye göndermeden önce
-              kaydetmelisiniz.
+              {t("bulk.push.unsaved", { count: unsavedCount })}
             </p>
             <Button size="sm" onClick={onSaveFirst} disabled={saving}>
-              {saving && <Loader2 className="animate-spin" />} Önce kaydet
+              {saving && <Loader2 className="animate-spin" />} {t("bulk.push.saveFirst")}
             </Button>
           </div>
         )}
@@ -138,8 +139,7 @@ export function PushDialog({
         {phase === "confirm" && unsavedCount === 0 && (
           <div className="space-y-2 text-sm">
             <p>
-              Tüm ilanlar Etsy&apos;de <strong>taslak</strong> olarak oluşturulur; uygulama ilan yayınlamaz (yayınlamayı Etsy
-              panelinden yaparsınız). {activeCount > 0 && <>Durumu <code>active</code> olan {activeCount} satır da taslak kalır.</>}
+              {t("bulk.push.draftNote")} {activeCount > 0 && t("bulk.push.activeNote", { count: activeCount })}
             </p>
           </div>
         )}
@@ -150,7 +150,7 @@ export function PushDialog({
               <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
             </div>
             <p className="text-sm tabular-nums">
-              {finished}/{total} gönderildi · {errored} hata
+              {t("bulk.push.progress", { finished, total, errored })}
             </p>
             {failedIds.length > 0 && (
               <ul className="max-h-60 space-y-1.5 overflow-y-auto rounded-lg border p-2 text-sm">
@@ -167,7 +167,7 @@ export function PushDialog({
             )}
             {phase === "done" && failedIds.length === 0 && !cancelled && (
               <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
-                <CheckCircle2 className="size-4" /> Tüm ilanlar gönderildi.
+                <CheckCircle2 className="size-4" /> {t("bulk.push.allSent")}
               </p>
             )}
           </div>
@@ -177,10 +177,10 @@ export function PushDialog({
           {phase === "confirm" && (
             <>
               <Button variant="outline" onClick={() => handleOpenChange(false)}>
-                Vazgeç
+                {t("bulk.cancel")}
               </Button>
               <Button disabled={unsavedCount > 0 || targets.length === 0} onClick={() => void run(targets.map((t) => t.id))}>
-                <Send /> Gönder ({targets.length})
+                <Send /> {t("bulk.push.send", { count: targets.length })}
               </Button>
             </>
           )}
@@ -193,17 +193,17 @@ export function PushDialog({
                 setCancelled(true);
               }}
             >
-              {cancelled ? "İptal ediliyor…" : "İptal et"}
+              {cancelled ? t("bulk.push.cancelling") : t("bulk.push.cancel")}
             </Button>
           )}
           {phase === "done" && (
             <>
               {failedIds.length > 0 && (
                 <Button variant="outline" onClick={() => void run(failedIds)}>
-                  Hatalıları tekrar dene ({failedIds.length})
+                  {t("bulk.push.retry", { count: failedIds.length })}
                 </Button>
               )}
-              <Button onClick={() => handleOpenChange(false)}>Kapat</Button>
+              <Button onClick={() => handleOpenChange(false)}>{t("bulk.close")}</Button>
             </>
           )}
         </DialogFooter>

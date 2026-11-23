@@ -6,8 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useT } from "@/lib/i18n/client";
 import {
-  SYNC_ACTION_LABELS,
   SYNC_ACTION_ORDER,
   isSelectableItem,
   type SyncPlan,
@@ -56,6 +56,7 @@ function PlanView({
   onApply: (ids: string[]) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const [selected, setSelected] = useState<Set<string>>(() => new Set(plan.items.filter(isSelectableItem).map((i) => i.id)));
   const selectableCount = plan.items.filter(isSelectableItem).length;
 
@@ -71,11 +72,11 @@ function PlanView({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{plan.title}: ne değişecek?</DialogTitle>
+        <DialogTitle>{t("syncUi.planTitle", { title: plan.title })}</DialogTitle>
         <DialogDescription>
           {plan.counts.delete > 0
-            ? "Drive'da bulunamayan dosyaların kayıtları veritabanından silinir (Drive'da hiçbir şey silinmez). Silinmesini istemediklerinizin işaretini kaldırın."
-            : "Drive ve Etsy'de hiçbir şey silinmez. Uygulamadan önce aşağıdaki listeyi inceleyin."}
+            ? t("syncUi.descWithDelete")
+            : t("syncUi.descNoDelete")}
         </DialogDescription>
       </DialogHeader>
 
@@ -83,10 +84,10 @@ function PlanView({
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel} disabled={applying}>
-          İptal
+          {t("syncUi.cancel")}
         </Button>
         <Button type="button" onClick={() => onApply([...selected])} disabled={applying || selected.size === 0}>
-          {applying ? "Uygulanıyor..." : `Uygula (${selected.size}/${selectableCount})`}
+          {applying ? t("syncUi.applying") : t("syncUi.apply", { selected: selected.size, total: selectableCount })}
         </Button>
       </DialogFooter>
     </>
@@ -105,6 +106,7 @@ export function PlanBody({
   onToggle: (id: string, on: boolean) => void;
   disabled: boolean;
 }) {
+  const t = useT();
   const groups = useMemo(
     () => SYNC_ACTION_ORDER.map((a) => ({ action: a, items: plan.items.filter((i) => i.action === a) })).filter((g) => g.items.length > 0),
     [plan],
@@ -114,10 +116,10 @@ export function PlanBody({
       <div className="flex flex-wrap gap-1.5">
         {SYNC_ACTION_ORDER.filter((a) => plan.counts[a] > 0).map((a) => (
           <Badge key={a} variant={a === "unchanged" ? "outline" : "secondary"}>
-            {SYNC_ACTION_LABELS[a]}: {plan.counts[a]}
+            {t(`syncUi.action.${a}`)}: {plan.counts[a]}
           </Badge>
         ))}
-        {plan.items.length === 0 && <span className="text-muted-foreground">Gösterilecek öğe yok.</span>}
+        {plan.items.length === 0 && <span className="text-muted-foreground">{t("syncUi.noItems")}</span>}
       </div>
 
       {plan.warnings.length > 0 && (
@@ -131,8 +133,8 @@ export function PlanBody({
       <div className="space-y-4">
         {groups.map((g) => (
           <section key={g.action} className="space-y-1.5">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {SYNC_ACTION_LABELS[g.action]} ({g.items.length})
+            <h3 className="text-sm font-semibold text-muted-foreground">
+              {t(`syncUi.action.${g.action}`)} ({g.items.length})
             </h3>
             <ul className="divide-y rounded-lg border">
               {g.items.map((it) => {
@@ -167,12 +169,15 @@ export function PlanBody({
 }
 
 function ResultView({ plan, result, onClose }: { plan: SyncPlan; result: SyncResult; onClose: () => void }) {
+  const t = useT();
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{plan.title}: sonuç</DialogTitle>
+        <DialogTitle>{t("syncUi.resultTitle", { title: plan.title })}</DialogTitle>
         <DialogDescription>
-          {result.applied} öğe uygulandı{result.failed.length > 0 ? `, ${result.failed.length} öğe başarısız` : ""}.
+          {result.failed.length > 0
+            ? t("syncUi.resultDescFailed", { applied: result.applied, failed: result.failed.length })
+            : t("syncUi.resultDesc", { applied: result.applied })}
         </DialogDescription>
       </DialogHeader>
       {result.failed.length > 0 && (
@@ -193,7 +198,7 @@ function ResultView({ plan, result, onClose }: { plan: SyncPlan; result: SyncRes
       )}
       <DialogFooter>
         <Button type="button" onClick={onClose}>
-          Kapat
+          {t("syncUi.close")}
         </Button>
       </DialogFooter>
     </>

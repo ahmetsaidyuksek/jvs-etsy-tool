@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/lib/i18n/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Option } from "@/lib/etsy/options";
 
@@ -49,6 +50,7 @@ export function CollapsiblePanel({
   open,
   onToggle,
   hasError,
+  errorLabel,
   actions,
   children,
 }: {
@@ -58,9 +60,12 @@ export function CollapsiblePanel({
   open: boolean;
   onToggle: () => void;
   hasError?: boolean;
+  /** Hata varken başlıkta gösterilen metin */
+  errorLabel?: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
+  const t = useT();
   const bodyId = `${id}-panel`;
   return (
     <div id={id} className={cn("rounded-lg border", hasError && "border-destructive/60")} data-open={open ? "true" : "false"}>
@@ -74,7 +79,7 @@ export function CollapsiblePanel({
         >
           <ChevronRight className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} />
           <span className="font-medium">{title}</span>
-          {hasError && <span className="text-xs text-destructive">hata var</span>}
+          {hasError && <span className="text-xs text-destructive">{errorLabel ?? t("pform.errorLabel")}</span>}
           {summary && <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5 text-right text-xs text-muted-foreground tabular-nums">{summary}</span>}
         </button>
         {actions && <div className="flex shrink-0 items-center pr-2">{actions}</div>}
@@ -208,12 +213,13 @@ export function MoneyInput({
 }
 
 export function MoveButtons({ index, count, onMove }: { index: number; count: number; onMove: (from: number, to: number) => void }) {
+  const t = useT();
   return (
     <>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Yukarı taşı" disabled={index === 0} onClick={() => onMove(index, index - 1)}>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label={t("pform.moveUp")} disabled={index === 0} onClick={() => onMove(index, index - 1)}>
         <ArrowUp />
       </Button>
-      <Button type="button" variant="ghost" size="icon-sm" aria-label="Aşağı taşı" disabled={index === count - 1} onClick={() => onMove(index, index + 1)}>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label={t("pform.moveDown")} disabled={index === count - 1} onClick={() => onMove(index, index + 1)}>
         <ArrowDown />
       </Button>
     </>
@@ -227,7 +233,7 @@ export function OptionSelect({
   onChange,
   items,
   placeholder,
-  noneLabel = "Varsayılanı kullan",
+  noneLabel,
 }: {
   id: string;
   value: string;
@@ -236,7 +242,9 @@ export function OptionSelect({
   placeholder: string;
   noneLabel?: string;
 }) {
-  const all = useMemo(() => [{ value: NONE, label: noneLabel }, ...items], [items, noneLabel]);
+  const t = useT();
+  const noneText = noneLabel ?? t("pform.useDefault");
+  const all = useMemo(() => [{ value: NONE, label: noneText }, ...items], [items, noneText]);
   // Kayitli deger listede yoksa (ornegin baska bir magaza) yine de gorunsun
   const known = value === "" || items.some((i) => i.value === value);
   const shown = known ? all : [...all, { value, label: `#${value}` }];

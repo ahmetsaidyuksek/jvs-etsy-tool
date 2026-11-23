@@ -19,11 +19,6 @@ import { buildProfilePricing, type PricingProfile, type ProfilePricing } from ".
 
 export { LOCK_GROUPS, type LockGroup };
 
-export const LOCK_LABELS: Record<LockGroup, string> = {
-  pricing: "Fiyat elle düzenlendi",
-  media: "Görseller elle düzenlendi",
-};
-
 export function parseLockedGroups(value: string | null | undefined): LockGroup[] {
   if (!value) return [];
   try {

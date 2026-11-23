@@ -4,6 +4,7 @@
 // Bir satir = bir ilan. Satir degerleri HER ZAMAN string'dir (hucre metni). Donusumler:
 //   rowFromListing(dto)      ListingDTO (sent)  -> BulkRow (dolar metni)
 //   rowToListingInput(row)   BulkRow            -> ListingInput (dolar)
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import { LISTING_STATE_LABELS, WHO_MADE_LABELS, whenMadeLabel } from "@/lib/etsy/options";
 import {
   MAX_PRODUCTS,
@@ -407,77 +408,78 @@ export function validateRow(
   row: BulkRow,
   allRows: readonly BulkRow[],
   skuCounts: Map<string, number> = countSkus(allRows),
+  t: TFunction = DEFAULT_T,
 ): CellErrors {
   const e: CellErrors = {};
 
-  const skuError = validateSku(row.sku);
+  const skuError = validateSku(row.sku, t);
   if (skuError) e.sku = skuError;
-  else if ((skuCounts.get(normSku(row.sku)) ?? 0) > 1) e.sku = "Bu SKU birden fazla satırda var";
+  else if ((skuCounts.get(normSku(row.sku)) ?? 0) > 1) e.sku = t("bv.dupSku");
 
-  const titleError = validateTitle(row.title);
+  const titleError = validateTitle(row.title, t);
   if (titleError) e.title = titleError;
 
-  if (isBlank(row.description)) e.description = "Açıklama gerekli";
-  else if (row.description.trim().length > 13000) e.description = "Açıklama çok uzun (en fazla 13000)";
+  if (isBlank(row.description)) e.description = t("bv.descRequired");
+  else if (row.description.trim().length > 13000) e.description = t("bv.descLong");
 
-  if (isBlank(row.price)) e.price = "Fiyat gerekli";
+  if (isBlank(row.price)) e.price = t("bv.priceRequired");
   else {
     const p = parseNumber(row.price);
-    const priceError = validatePriceUsd(p, "Fiyat");
+    const priceError = validatePriceUsd(p, undefined, t);
     if (priceError) e.price = priceError;
   }
 
   if (!isBlank(row.quantity)) {
     const q = parseNumber(row.quantity);
-    const qtyError = validateQuantity(q);
+    const qtyError = validateQuantity(q, undefined, t);
     if (qtyError) e.quantity = qtyError;
   }
 
-  const tagsError = validateTags(parseList(row.tags));
+  const tagsError = validateTags(parseList(row.tags), t);
   if (tagsError) e.tags = tagsError;
 
-  const materialsError = validateMaterials(parseList(row.materials));
+  const materialsError = validateMaterials(parseList(row.materials), t);
   if (materialsError) e.materials = materialsError;
 
   if (!isBlank(row.taxonomy_id)) {
-    const t = parseNumber(row.taxonomy_id);
-    if (t == null || !Number.isInteger(t) || t <= 0) e.taxonomy_id = "Kategori ID pozitif tam sayı olmalı";
+    const tx = parseNumber(row.taxonomy_id);
+    if (tx == null || !Number.isInteger(tx) || tx <= 0) e.taxonomy_id = t("bv.taxonomy");
   }
 
   const checkEnum = (key: "who_made" | "when_made" | "state", allowed: readonly string[]) => {
     const v = row[key].trim().toLowerCase();
-    if (v && !allowed.includes(v)) e[key] = `Geçersiz değer. Seçenekler: ${allowed.join(", ")}`;
+    if (v && !allowed.includes(v)) e[key] = t("bv.enumInvalid", { list: allowed.join(", ") });
   };
   checkEnum("who_made", WHO_MADE);
   checkEnum("when_made", WHEN_MADE);
   checkEnum("state", LISTING_STATES);
 
   if (!isBlank(row.is_digital) && parseBool(row.is_digital) === null) {
-    e.is_digital = "TRUE veya FALSE olmalı";
+    e.is_digital = t("bv.bool");
   }
 
-  if (!isBlank(row.ads) && parseBool(row.ads) === null) e.ads = "TRUE veya FALSE olmalı";
+  if (!isBlank(row.ads) && parseBool(row.ads) === null) e.ads = t("bv.bool");
 
   const name1 = row.variation_1_name.trim();
   const values1 = parseList(row.variation_1_values);
   const prices1 = parsePriceList(row.variation_1_prices);
   if (name1) {
-    const err = validateVariationValue(name1, "Varyasyon adı");
+    const err = validateVariationValue(name1, t("bv.varNameLabel"), t);
     if (err) e.variation_1_name = err;
   }
-  if (name1 && values1.length === 0) e.variation_1_values = "Varyasyon değerleri gerekli";
-  if (!name1 && values1.length > 0) e.variation_1_name = "Varyasyon adı gerekli";
+  if (name1 && values1.length === 0) e.variation_1_values = t("bv.varValuesRequired");
+  if (!name1 && values1.length > 0) e.variation_1_name = t("bv.varNameRequired");
   {
-    const err = validateVariationOptions(values1);
+    const err = validateVariationOptions(values1, undefined, t);
     if (err) e.variation_1_values = err;
   }
-  if (new Set(values1).size !== values1.length) e.variation_1_values = "Varyasyon değerleri benzersiz olmalı";
+  if (new Set(values1).size !== values1.length) e.variation_1_values = t("bv.varValuesUnique");
   if (prices1.length > 0) {
     if (prices1.length !== values1.length) {
-      e.variation_1_prices = `Fiyat sayısı (${prices1.length}) değer sayısıyla (${values1.length}) aynı olmalı`;
+      e.variation_1_prices = t("bv.pricesCount", { prices: prices1.length, values: values1.length });
     } else {
       for (const p of prices1) {
-        const err = validatePriceUsd(parseNumber(p), "Varyasyon fiyatı");
+        const err = validatePriceUsd(parseNumber(p), t("bv.varPriceLabel"), t);
         if (err) {
           e.variation_1_prices = err;
           break;
@@ -493,18 +495,18 @@ export function validateRow(
     const name = row[nameKey].trim();
     const values = parseList(row[valuesKey]);
     if (name) {
-      const err = validateVariationValue(name, "Varyasyon adı");
+      const err = validateVariationValue(name, t("bv.varNameLabel"), t);
       if (err) e[nameKey] = err;
     }
-    if (name && values.length === 0) e[valuesKey] = "Varyasyon değerleri gerekli";
-    if (!name && values.length > 0) e[nameKey] = "Varyasyon adı gerekli";
+    if (name && values.length === 0) e[valuesKey] = t("bv.varValuesRequired");
+    if (!name && values.length > 0) e[nameKey] = t("bv.varNameRequired");
     {
-      const err = validateVariationOptions(values);
+      const err = validateVariationOptions(values, undefined, t);
       if (err) e[valuesKey] = err;
     }
-    if (new Set(values).size !== values.length) e[valuesKey] = "Varyasyon değerleri benzersiz olmalı";
+    if (new Set(values).size !== values.length) e[valuesKey] = t("bv.varValuesUnique");
     if (name) {
-      if (usedNames.includes(name.toLowerCase())) e[nameKey] = "Varyasyon adları farklı olmalı";
+      if (usedNames.includes(name.toLowerCase())) e[nameKey] = t("bv.varNamesDistinct");
       usedNames.push(name.toLowerCase());
     }
     if (name && values.length > 0) counts.push(values.length);
@@ -513,7 +515,7 @@ export function validateRow(
   const total = used.reduce((a, c) => a * c, 1);
   const cap = used.length >= 3 ? MAX_PRODUCTS_THREE_VARIATIONS : MAX_PRODUCTS;
   if (used.length > 0 && total > cap && !e.variation_1_values) {
-    e.variation_1_values = `Toplam ürün sayısı en fazla ${cap} olabilir (şu an ${total}; her varyasyonda en fazla ${VARIATION_OPTIONS_MAX} seçenek${cap === MAX_PRODUCTS ? `; 3 varyasyonda ${MAX_PRODUCTS_THREE_VARIATIONS}` : ""})`;
+    e.variation_1_values = t(cap === MAX_PRODUCTS ? "bv.totalMax3" : "bv.totalMax", { cap, total, opts: VARIATION_OPTIONS_MAX, max3: MAX_PRODUCTS_THREE_VARIATIONS });
   }
 
   for (const key of IMAGE_KEYS) {
@@ -529,15 +531,15 @@ export function validateRow(
         ok = false;
       }
     }
-    if (!ok) e[key] = "Görsel adresi http:// veya https:// ile başlamalı";
+    if (!ok) e[key] = t("bv.imageUrl");
   }
   return e;
 }
 
 /** Tum satirlari dogrular (SKU sayimi bir kez yapilir). */
-export function validateRows(rows: readonly BulkRow[]): CellErrors[] {
+export function validateRows(rows: readonly BulkRow[], t: TFunction = DEFAULT_T): CellErrors[] {
   const counts = countSkus(rows);
-  return rows.map((r) => validateRow(r, rows, counts));
+  return rows.map((r) => validateRow(r, rows, counts, t));
 }
 
 export function errorSummary(errors: CellErrors): string {

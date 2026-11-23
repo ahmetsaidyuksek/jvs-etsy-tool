@@ -5,6 +5,7 @@
 // yeniden siralamak ya da bir degeri yeniden adlandirmak kombinasyon ayarlarini kaybettirmez. Kayit girdisine cevrilirken
 // ("formToInput") anahtarlar varyasyon sirasiyla deger adlarina cevrilir.
 import { VARIATION_OPTIONS_MAX, validateVariationValue } from "@/lib/etsy/limits";
+import type { TFunction } from "@/lib/i18n/translate";
 import type { TemplateListingData } from "@/lib/templates/listing-template";
 import type { PriceMatrixEntry } from "@/lib/listing-types";
 import { enabledCount, listCells, makeResolver, productCount } from "@/lib/variations/combos";
@@ -193,11 +194,11 @@ export function modeAfterMove(mode: PriceMode, from: number, to: number): PriceM
   return mode;
 }
 
-export function modeItems(vars: readonly VState[]): { value: string; label: string }[] {
+export function modeItems(vars: readonly VState[], t: TFunction): { value: string; label: string }[] {
   return [
-    { value: "none", label: "Değişmez (tek fiyat)" },
-    ...vars.map((v, i) => ({ value: `variation:${i}`, label: `${v.name.trim() || `Varyasyon ${i + 1}`} varyasyonuna göre` })),
-    { value: "all", label: "Tüm kombinasyonlara göre (her kombinasyon ayrı)" },
+    { value: "none", label: t("ppr.modeItemNone") },
+    ...vars.map((v, i) => ({ value: `variation:${i}`, label: t("ppr.modeItemVar", { name: v.name.trim() || t("ppr.variationN", { n: i + 1 }) }) })),
+    { value: "all", label: t("ppr.modeItemAll") },
   ];
 }
 
@@ -266,7 +267,7 @@ export function variationHasData(v: VState): boolean {
 export type OpResult = { v: VState; error: string | null; skipped?: string[]; added?: number };
 
 /** Listenin sonuna deger(ler) ekler; her biri dogrulanir, ayni ad (buyuk/kucuk harf farksiz) atlanir, toplam sinir denetlenir. */
-export function addValuesTo(v: VState, labels: readonly string[], shade: Shade = "light"): OpResult {
+export function addValuesTo(v: VState, labels: readonly string[], shade: Shade = "light", t?: TFunction): OpResult {
   const clean = labels.map((l) => l.trim()).filter(Boolean);
   for (const l of clean) {
     const bad = validateVariationValue(l, `"${v.name || "Varyasyon"}" değeri`);
@@ -283,10 +284,10 @@ export function addValuesTo(v: VState, labels: readonly string[], shade: Shade =
     taken.add(l.toLowerCase());
     fresh.push(l);
   }
-  if (v.rows.length + fresh.length > MAX_VALUES) return { v, error: `Bir varyasyonda en fazla ${MAX_VALUES} değer olabilir.` };
+  if (v.rows.length + fresh.length > MAX_VALUES) return { v, error: t ? t("pvv.tooMany", { max: MAX_VALUES }) : `Bir varyasyonda en fazla ${MAX_VALUES} değer olabilir.` };
   return {
     v: { ...v, rows: [...v.rows, ...fresh.map((value) => ({ key: newVKey(), value, shade, price: "", cost: "" }))] },
-    error: skipped.length ? `Zaten var, atlandı: ${skipped.join(", ")}` : null,
+    error: skipped.length ? (t ? t("pvv.duplicate", { list: skipped.join(", ") }) : `Zaten var, atlandı: ${skipped.join(", ")}`) : null,
     skipped,
     added: fresh.length,
   };

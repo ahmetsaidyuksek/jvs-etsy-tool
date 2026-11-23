@@ -39,7 +39,6 @@ function revalidateAll(id: string) {
   revalidatePath("/profiles");
   revalidatePath(`/profiles/${id}`);
   revalidatePath("/listings");
-  revalidatePath("/bulk");
 }
 
 function validId(id: unknown): id is string {

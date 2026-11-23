@@ -1,4 +1,5 @@
 // Bos mockup secenekleri (Cinsiyet / Tasarim yeri / Gorunum; Ayarlar'da duzenlenir): SAF dogrulama, istemci ve sunucu ortak.
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import type { DesignRole } from "@/lib/design-roles";
 
 export const MOCKUP_OPTION_KINDS = ["garmentTypes", "genders", "placements", "views"] as const;
@@ -40,28 +41,28 @@ export const MAX_OPTIONS = 30;
 const INVALID_CHARS = /[\\/:*?"<>|\u0000-\u001f]/;
 
 /** Tek secenek hatasi ya da null. */
-export function optionError(v: string): string | null {
-  const t = v.trim();
-  if (!t) return "Değer boş olamaz.";
-  if (t.length > MAX_OPTION_LENGTH) return `En fazla ${MAX_OPTION_LENGTH} karakter olmalı.`;
-  if (INVALID_CHARS.test(t)) return 'Şu karakterleri içeremez: \\ / : * ? " < > |';
-  if (t.startsWith(".")) return "Nokta ile başlayamaz.";
+export function optionError(v: string, t: TFunction = DEFAULT_T): string | null {
+  const s = v.trim();
+  if (!s) return t("opt.empty");
+  if (s.length > MAX_OPTION_LENGTH) return t("opt.maxLen", { max: MAX_OPTION_LENGTH });
+  if (INVALID_CHARS.test(s)) return t("opt.chars");
+  if (s.startsWith(".")) return t("opt.dot");
   return null;
 }
 
 export type OptionListResult = { ok: true; list: string[] } | { ok: false; error: string };
 
 /** Listeyi kirpar ve dogrular: 1-30 oge, benzersiz (buyuk/kucuk harf duyarsiz). */
-export function validateOptionList(input: readonly string[], label = "Liste"): OptionListResult {
+export function validateOptionList(input: readonly string[], label = "Liste", t: TFunction = DEFAULT_T): OptionListResult {
   const list = input.map((v) => v.trim());
-  if (list.length === 0) return { ok: false, error: `${label}: en az bir seçenek olmalı.` };
-  if (list.length > MAX_OPTIONS) return { ok: false, error: `${label}: en fazla ${MAX_OPTIONS} seçenek olabilir.` };
+  if (list.length === 0) return { ok: false, error: t("opt.minOne", { label }) };
+  if (list.length > MAX_OPTIONS) return { ok: false, error: t("opt.maxOpts", { label, max: MAX_OPTIONS }) };
   const seen = new Set<string>();
   for (const v of list) {
-    const err = optionError(v);
+    const err = optionError(v, t);
     if (err) return { ok: false, error: `${label} "${v}": ${err}` };
     const k = v.toLocaleLowerCase("tr");
-    if (seen.has(k)) return { ok: false, error: `${label}: "${v}" birden fazla kez eklenmiş.` };
+    if (seen.has(k)) return { ok: false, error: t("opt.dup", { label, v }) };
     seen.add(k);
   }
   return { ok: true, list };

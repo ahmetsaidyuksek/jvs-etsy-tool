@@ -23,8 +23,8 @@ import {
   type ColumnKey,
   type ColumnSpec,
 } from "@/lib/bulk/columns";
-import { SYNC_STATUS_LABELS } from "@/lib/etsy/options";
-import { LOCK_LABELS } from "@/lib/profiles/propagate";
+import { useT } from "@/lib/i18n/client";
+import type { TFunction } from "@/lib/i18n/translate";
 import { SKU_MAX, TITLE_MAX, VARIATION_VALUE_MAX } from "@/lib/etsy/limits";
 import { cn } from "@/lib/utils";
 import type { ErrorsByKey, GridRow } from "./types";
@@ -34,7 +34,7 @@ type CellData = {
   errors: ErrorsByKey;
   taxonomyPaths?: Map<number, string>;
   openTaxonomy?: (rowKey: string) => void;
-  selected?: Set<string>;
+  selected?: ReadonlySet<string>;
   toggleRow?: (rowKey: string) => void;
   showSku?: boolean;
 };
@@ -57,6 +57,7 @@ const TEXT_LIMITS: Partial<Record<ColumnKey, number>> = {
 };
 
 function TextCell({ rowData, setRowData, focus, active, columnData }: Props) {
+  const t = useT();
   const { key, errors } = columnData;
   const spec = COLUMN_BY_KEY[key];
   const value = rowData[key];
@@ -90,7 +91,7 @@ function TextCell({ rowData, setRowData, focus, active, columnData }: Props) {
         tabIndex={-1}
         maxLength={limit}
         className={cn("dsg-input", spec.type === "number" && "dsg-input-align-right")}
-        placeholder={active && spec.required ? "zorunlu" : undefined}
+        placeholder={active && spec.required ? t("bulk.cell.required") : undefined}
         style={{ pointerEvents: focus ? "auto" : "none" }}
         onChange={(e) => setRowData(setCell(rowData, key, e.target.value))}
       />
@@ -159,6 +160,7 @@ function EnumCell({ rowData, setRowData, focus, stopEditing, columnData }: Props
 // --- Aciklama (buyuk editor) -------------------------------------------------------
 
 function DescriptionCell({ rowData, setRowData, focus, stopEditing, columnData }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const error = columnData.errors[rowData._key]?.description;
@@ -197,10 +199,10 @@ function DescriptionCell({ rowData, setRowData, focus, stopEditing, columnData }
             }}
           >
             <DialogHeader>
-              <DialogTitle>Açıklama</DialogTitle>
+              <DialogTitle>{t("bulk.cell.description")}</DialogTitle>
               <DialogDescription>
                 {rowData.sku ? `SKU: ${rowData.sku} · ` : ""}
-                {draft.length} / 13000 karakter
+                {t("bulk.cell.chars", { count: draft.length, max: 13000 })}
               </DialogDescription>
             </DialogHeader>
             <Textarea
@@ -211,9 +213,9 @@ function DescriptionCell({ rowData, setRowData, focus, stopEditing, columnData }
             />
             <DialogFooter>
               <Button variant="outline" onClick={() => close(false)}>
-                Vazgeç
+                {t("bulk.cancel")}
               </Button>
-              <Button onClick={() => close(true)}>Uygula</Button>
+              <Button onClick={() => close(true)}>{t("bulk.cell.apply")}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -225,6 +227,7 @@ function DescriptionCell({ rowData, setRowData, focus, stopEditing, columnData }
 // --- Kategori (taxonomy_id) --------------------------------------------------------
 
 function TaxonomyCell({ rowData, setRowData, focus, columnData }: Props) {
+  const t = useT();
   const { errors, taxonomyPaths, openTaxonomy } = columnData;
   const value = rowData.taxonomy_id;
   const error = errors[rowData._key]?.taxonomy_id;
@@ -258,7 +261,7 @@ function TaxonomyCell({ rowData, setRowData, focus, columnData }: Props) {
       <button
         type="button"
         tabIndex={-1}
-        aria-label="Kategori seç"
+        aria-label={t("bulk.cell.pickCategory")}
         className="mr-1 flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
         onClick={() => openTaxonomy?.(rowData._key)}
       >
@@ -271,12 +274,13 @@ function TaxonomyCell({ rowData, setRowData, focus, columnData }: Props) {
 // --- Secim kutusu ve durum (salt okunur) -------------------------------------------
 
 function SelectCell({ rowData, columnData }: Props) {
+  const t = useT();
   const { selected, toggleRow } = columnData;
   return (
     <input
       type="checkbox"
       className="dsg-checkbox shrink-0"
-      aria-label="Satırı seç"
+      aria-label={t("bulk.cell.selectRow")}
       tabIndex={-1}
       checked={selected?.has(rowData._key) ?? false}
       onMouseDown={(e) => {
@@ -298,6 +302,7 @@ const STATUS_CLASSES = {
 } as const;
 
 function StatusCell({ rowData, columnData }: Props) {
+  const t = useT();
   const rowErrors = columnData.errors[rowData._key] ?? {};
   const invalid = Object.keys(rowErrors).length;
   let cls: string;
@@ -305,21 +310,21 @@ function StatusCell({ rowData, columnData }: Props) {
   let title: string | undefined;
   if (rowData._saveError) {
     cls = STATUS_CLASSES.error;
-    label = "Kayıt hatası";
+    label = t("bulk.status.saveError");
     title = rowData._saveError;
   } else if (rowData._status === "new") {
     cls = STATUS_CLASSES.new;
-    label = "Yeni";
+    label = t("bulk.status.new");
   } else if (rowData._status === "modified") {
     cls = STATUS_CLASSES.modified;
-    label = "Değişti*";
+    label = t("bulk.status.modified");
   } else {
     const s = rowData._sync ?? "local";
     cls = STATUS_CLASSES[s];
-    label = SYNC_STATUS_LABELS[s];
+    label = t(`listings.sync.${s}`);
     if (s === "error" && rowData._syncError) title = rowData._syncError;
   }
-  if (invalid > 0) title = `${title ? `${title}\n\n` : ""}Hatalı alanlar:\n${errorSummary(rowErrors)}`;
+  if (invalid > 0) title = `${title ? `${title}\n\n` : ""}${t("bulk.status.invalidFields")}\n${errorSummary(rowErrors)}`;
   return (
     <div className="flex shrink-0 items-center gap-1" title={title}>
       <Badge variant="outline" className={cn("h-5 px-1.5 text-[0.7rem]", cls)}>
@@ -336,18 +341,19 @@ function StatusCell({ rowData, columnData }: Props) {
 
 /** Elle duzenlenen (profil degisikliklerinden korunan) gruplar icin kilit simgesi; iceri aktarilan satirlarda "Içe aktarıldı" rozeti. */
 function LockCell({ rowData }: Props) {
+  const t = useT();
   if (rowData._origin === "imported") {
-    const title = "Mağazadan içe aktarıldı — salt okunur. Kaydedilmez, toplu değişiklik ve Etsy gönderimi dışında tutulur.";
+    const title = t("bulk.lock.importedTitle");
     return (
       <Badge variant="outline" className="h-5 shrink-0 gap-1 px-1.5 text-[0.7rem]" title={title} aria-label={title}>
-        <Lock className="size-3" /> İçe aktarıldı
+        <Lock className="size-3" /> {t("listings.origin.imported")}
       </Badge>
     );
   }
   if (rowData._locks.length === 0) return <span className="w-3.5 shrink-0" />;
   const title = [
-    ...rowData._locks.map((g) => LOCK_LABELS[g]),
-    "Profil değişiklikleri bu grubu güncellemez. Kaldırmak için Profile geri bağla'yı kullanın.",
+    ...rowData._locks.map((g) => t(`bulk.lock.${g}`)),
+    t("bulk.lock.hint"),
   ].join("\n");
   return (
     <span className="flex shrink-0 items-center text-amber-600 dark:text-amber-400" title={title} aria-label={title}>
@@ -358,13 +364,14 @@ function LockCell({ rowData }: Props) {
 
 /** "Yayina hazirlik" rozeti (kayitli hal): Hazir / N sorun; ayrintilar title'da. */
 function ReadyCell({ rowData }: Props) {
+  const t = useT();
   const r = rowData._ready;
   if (!r || !r.applicable) return null;
-  const title = readinessTitle(r);
+  const title = readinessTitle(r, t);
   if (r.errors > 0) {
     return (
       <Badge variant="outline" className="h-5 shrink-0 border-transparent bg-destructive/15 px-1.5 text-[0.7rem] text-destructive" title={title}>
-        {r.errors} sorun
+        {t("listings.readiness.issues", { count: r.errors })}
       </Badge>
     );
   }
@@ -375,9 +382,9 @@ function ReadyCell({ rowData }: Props) {
         "h-5 shrink-0 border-transparent px-1.5 text-[0.7rem]",
         r.warnings > 0 ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
       )}
-      title={title || "Yayına hazır"}
+      title={title || t("listings.readiness.readyTitle")}
     >
-      {r.warnings > 0 ? `Hazır·${r.warnings}!` : "Hazır"}
+      {r.warnings > 0 ? t("listings.readiness.readyShort", { count: r.warnings }) : t("listings.readiness.ready")}
     </Badge>
   );
 }
@@ -418,17 +425,19 @@ function normalizeEnumPaste(spec: ColumnSpec, raw: string): string {
 export type BuildColumnsArgs = {
   visibleKeys: ColumnKey[];
   errors: ErrorsByKey;
-  selected: Set<string>;
+  selected: ReadonlySet<string>;
   toggleRow: (rowKey: string) => void;
   selectAllHeader: React.ReactNode;
   taxonomyPaths: Map<number, string>;
   openTaxonomy: (rowKey: string) => void;
+  t: TFunction;
 };
 
-function header(spec: ColumnSpec) {
+function header(spec: ColumnSpec, t: TFunction) {
+  const label = t(`bulk.columns.${spec.key as ColumnKey}`);
   return (
-    <span className="truncate" title={spec.label}>
-      {spec.label}
+    <span className="truncate" title={label}>
+      {label}
       {spec.required && <span className="text-destructive"> *</span>}
     </span>
   );
@@ -446,7 +455,7 @@ function dataColumn(spec: ColumnSpec, args: BuildColumnsArgs): Column<GridRow, C
           : TextCell;
   return {
     id: spec.key,
-    title: header(spec),
+    title: header(spec, args.t),
     basis: spec.width,
     grow: 0,
     shrink: 0,

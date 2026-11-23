@@ -314,6 +314,9 @@ export type EtsyListingVideo = {
   video_state?: string;
 };
 
+/** createListingTranslation / updateListingTranslation govdesi (form): title ve description zorunlu. */
+export type ListingTranslationInput = { title: string; description: string; tags?: string[] };
+
 /** updateVariationImages govdesi (JSON): mevcut varyasyon gorsellerinin yerine gecer; tek ozellik, tekrarsiz. */
 export type UpdateVariationImagesInput = { variation_images: { property_id: number; value_id: number; image_id: number }[] };
 

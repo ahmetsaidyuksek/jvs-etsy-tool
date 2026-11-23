@@ -4,6 +4,7 @@ import { SectionsManager } from "@/components/sections/sections-manager";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getConnectionInfo } from "@/lib/drive";
 import { getConnectionStatus } from "@/lib/etsy";
+import { getT } from "@/lib/i18n/server";
 import { listSections } from "@/lib/repositories/sections";
 
 async function SectionsContent() {
@@ -13,15 +14,22 @@ async function SectionsContent() {
   return <SectionsManager sections={sections} etsyConnected={etsy.connected} driveConnected={drive !== null} />;
 }
 
+async function SectionsHeader() {
+  const { t } = await getT();
+  return (
+    <div>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("sections.title")}</h1>
+      <p className="text-muted-foreground">{t("sections.subtitle")}</p>
+    </div>
+  );
+}
+
 export default function SectionsPage() {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Bölümler</h1>
-        <p className="text-muted-foreground">
-          Etsy mağaza bölümleri ve içindeki tasarımlar (SKU). Her bölüm Drive&apos;da bir klasöre karşılık gelir.
-        </p>
-      </div>
+      <Suspense fallback={<Skeleton className="h-16 w-full" />}>
+        <SectionsHeader />
+      </Suspense>
       <Suspense fallback={<Skeleton className="h-72 w-full" />}>
         <SectionsContent />
       </Suspense>

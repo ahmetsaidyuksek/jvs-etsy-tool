@@ -1,18 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, ChevronDown, ImagePlus, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ImagePlus, Wand2 } from "lucide-react";
 import { createDraftsAction } from "@/app/(dashboard)/mockup/actions";
-import { MockupRun, type RunPair } from "@/components/mockup/mockup-run";
+import { MockupRun, type RunPair, type RunResults } from "@/components/mockup/mockup-run";
 import { SkuGrid, type SkuSelection } from "@/components/skus/sku-grid";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MAX_COMBINATIONS_PER_CALL, MAX_SKUS_PER_CALL, MAX_PROFILES_PER_CALL, type CreateDraftsOutcome } from "@/lib/mockup/types";
 import { missingMockupTones, type InkTone as PlanTone } from "@/lib/mockups/plan";
+import { useT } from "@/lib/i18n/client";
+import type { TranslationKey } from "@/lib/i18n/types";
 import { compatibleColors } from "@/lib/profiles/colors";
+import { lastProfilesKey, parseRemembered, preselectProfiles, type ProfileUsage } from "@/lib/wizard/profiles";
+import { buildWizardHref } from "@/lib/wizard/state";
 import type { SkuCardDTO } from "@/lib/sections/types";
 import type { ColorOption, InkTone } from "@/lib/profiles/types";
 import { cn } from "cn";
@@ -52,9 +58,16 @@ type Props = {
   googleConnected: boolean;
   /** URL'den (?skus=) gelen, sunucuda dogrulanmis on secili SKU kimlikleri */
   preselectedSkuIds?: string[];
+  /** Bolumdeki ilanlarda daha once kullanilan profiller (akilli on secim) */
+  profileUsage?: ProfileUsage[];
+  /** true: "Yeni urun" sihirbazinin 2. adimi (bolum baglantilari ve "Devam" sihirbaza gider) */
+  wizard?: boolean;
 };
 
+/** Elle secim kipinde bir seferde en fazla bu kadar SKU x profil cifti cizilir (hepsi bellekte tutulur). */
 const MAX_RUN_PAIRS = 10;
+/** Otomatik kipte cift cift cizilip yuklenir ve gorseller serbest birakilir; bu yuzden sinir daha yuksek. */
+const MAX_AUTO_PAIRS = 60;
 
 type Result = CreateDraftsOutcome;
 
@@ -63,17 +76,13 @@ const EMPTY_SET: ReadonlySet<string> = new Set();
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
-function noColorsReason(inkTone: InkTone): string {
-  return inkTone === "light" ? "açık mürekkepli tasarım, profilde koyu renk yok" : "koyu mürekkepli tasarım, profilde açık renk yok";
-}
-
 type PlannedItem = { skuId: string; designName: string; profileName: string; title: string; colorCount: number; sizeCount: number };
 
 /** Ozet icin plan: istemcide hesaplanir; sunucu islemde her seyi yeniden kontrol eder. */
 function buildPlan(designs: SkuCardDTO[], profiles: MockupProfile[]) {
   let existing = 0;
   const toCreate: PlannedItem[] = [];
-  const noColors: { designName: string; profileName: string; reason: string }[] = [];
+  const noColors: { designName: string; profileName: string; inkTone: InkTone }[] = [];
 
   for (const d of designs) {
     for (const p of profiles) {
@@ -83,7 +92,7 @@ function buildPlan(designs: SkuCardDTO[], profiles: MockupProfile[]) {
       }
       const colors = compatibleColors(p.colors, d.inkTone);
       if (p.colors.length > 0 && colors.length === 0) {
-        noColors.push({ designName: d.displayName, profileName: p.name, reason: noColorsReason(d.inkTone) });
+        noColors.push({ designName: d.displayName, profileName: p.name, inkTone: d.inkTone });
         continue;
       }
       toCreate.push({
@@ -103,7 +112,7 @@ function Section({ step, title, children, className }: { step: string; title: st
   return (
     <Card className={className}>
       <CardHeader>
-        <CardDescription className="text-xs font-medium uppercase tracking-wide">{step}</CardDescription>
+        <CardDescription className="text-xs font-medium">{step}</CardDescription>
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>{children}</CardContent>
@@ -111,23 +120,25 @@ function Section({ step, title, children, className }: { step: string; title: st
   );
 }
 
-const TONE_MISSING_TEXT: Record<PlanTone, string> = {
-  light: "koyu tişört mockup'ı yok (açık mürekkepli tasarım için)",
-  dark: "açık tişört mockup'ı yok (koyu mürekkepli tasarım için)",
-  any: "boş mockup yok",
-};
+const subscribeNoop = () => () => undefined;
 
-export function MockupFlow({ sections, selectedSectionId, skus: designs, profiles, googleConnected, preselectedSkuIds }: Props) {
+export function MockupFlow({ sections, selectedSectionId, skus: designs, profiles, googleConnected, preselectedSkuIds, profileUsage, wizard = false }: Props) {
+  const t = useT();
+  const router = useRouter();
   const [hideListed, setHideListed] = useState(false);
   const [designSel, setDesignSel] = useState<{ sectionId: string | null; ids: Set<string> }>(() => ({
     sectionId: selectedSectionId,
     ids: new Set(preselectedSkuIds ?? []),
   }));
-  const [profileIds, setProfileIds] = useState<Set<string>>(new Set());
+  // Profil secimi: kullanici dokunana kadar akilli on secim (null = dokunulmadi)
+  const [userProfileIds, setUserProfileIds] = useState<Set<string> | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [pending, startTransition] = useTransition();
-  const [run, setRun] = useState<{ id: number; sectionId: string | null; pairs: RunPair[] } | null>(null);
+  const [run, setRun] = useState<{ id: number; sectionId: string | null; pairs: RunPair[]; auto: boolean } | null>(null);
   const [runBusy, setRunBusy] = useState(false);
+  const [runResults, setRunResults] = useState<RunResults | null>(null);
+  const [detailed, setDetailed] = useState(false);
+  const [editSkus, setEditSkus] = useState(false);
   const runRef = useRef<HTMLDivElement>(null);
   const onRunBusy = useCallback((b: boolean) => setRunBusy(b), []);
 
@@ -143,6 +154,31 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
   const rawSelected = designSel.sectionId === selectedSectionId ? designSel.ids : EMPTY_SET;
   const selectedDesigns = useMemo(() => visibleDesigns.filter((d) => rawSelected.has(d.id)), [visibleDesigns, rawSelected]);
   const effectiveSelected = useMemo(() => new Set(selectedDesigns.map((d) => d.id)), [selectedDesigns]);
+
+  // Akilli profil on secimi: bu bolumde son kullanilanlar (tarayici hafizasi) -> bolumde daha once kullanilanlar -> tek profil
+  const memoryKey = lastProfilesKey(selectedSectionId);
+  const rememberedRaw = useSyncExternalStore(
+    subscribeNoop,
+    () => {
+      try {
+        return window.localStorage.getItem(memoryKey) ?? "";
+      } catch {
+        return "";
+      }
+    },
+    () => "",
+  );
+  const preselect = useMemo(
+    () =>
+      preselectProfiles({
+        activeIds: profiles.map((p) => p.id),
+        remembered: parseRemembered(rememberedRaw),
+        usage: profileUsage,
+        max: MAX_PROFILES_PER_CALL,
+      }),
+    [profiles, rememberedRaw, profileUsage],
+  );
+  const profileIds = useMemo(() => userProfileIds ?? new Set(preselect.ids), [userProfileIds, preselect]);
   const selectedProfiles = useMemo(() => profiles.filter((p) => profileIds.has(p.id)), [profiles, profileIds]);
 
   const plan = useMemo(() => buildPlan(selectedDesigns, selectedProfiles), [selectedDesigns, selectedProfiles]);
@@ -158,13 +194,14 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
   };
 
   function toggleProfile(id: string, on: boolean) {
-    setProfileIds((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+    const next = new Set(profileIds);
+    if (on) next.add(id);
+    else next.delete(id);
+    setUserProfileIds(next);
   }
+
+  /** Sihirbazda bolum kartlari sihirbaza, aksi halde /mockup'a baglanir. */
+  const sectionHref = (id: string) => (wizard ? buildWizardHref({ step: "mockup", section: id }) : `/mockup?section=${encodeURIComponent(id)}`);
 
   function submit() {
     const designIds = selectedDesigns.map((d) => d.id);
@@ -179,8 +216,8 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
       void _ok;
       setResult(outcome);
       setDesignSel({ sectionId: selectedSectionId, ids: new Set() });
-      setProfileIds(new Set());
-      toast.success(`${outcome.created} taslak oluşturuldu`);
+      setUserProfileIds(new Set());
+      toast.success(t("mockupFlow.draftsCreated", { count: outcome.created }));
     });
   }
 
@@ -198,11 +235,19 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
     [selectedDesigns, selectedProfiles],
   );
   const runPairs = run && run.sectionId === selectedSectionId ? run.pairs : [];
-  const runOverLimit = runPairsNow.length > MAX_RUN_PAIRS;
+  const maxPairs = detailed ? MAX_RUN_PAIRS : MAX_AUTO_PAIRS;
+  const runOverLimit = runPairsNow.length > maxPairs;
   const runId = run?.id ?? 0;
 
   function startRun() {
-    setRun((prev) => ({ id: (prev?.id ?? 0) + 1, sectionId: selectedSectionId, pairs: runPairsNow }));
+    // Bu bolumde kullanilan profilleri hatirla (sonraki seferde on secilir)
+    try {
+      window.localStorage.setItem(memoryKey, JSON.stringify(selectedProfiles.map((p) => p.id)));
+    } catch {
+      // hafiza kullanilamiyorsa sessizce gec
+    }
+    setRunResults(null);
+    setRun((prev) => ({ id: (prev?.id ?? 0) + 1, sectionId: selectedSectionId, pairs: runPairsNow, auto: !detailed }));
   }
 
   useEffect(() => {
@@ -210,20 +255,35 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
   }, [runId]);
   const submitDisabled = pending || plan.toCreate.length === 0 || overLimit;
 
+  /** Sihirbaz: olusturulan taslak ilanlarla metin adimina gec (durum URL'de). */
+  function continueToText(listingIds: string[], skuIds: string[]) {
+    router.push(buildWizardHref({ step: "text", section: selectedSectionId ?? undefined, skus: skuIds, listings: listingIds }));
+  }
+
+  const runSkuIds = [...new Set(runPairs.map((p) => p.sku.id))];
+  const showContinue = !!runResults && runResults.listingIds.length > 0 && !runResults.busy;
+
   return (
     <div className="space-y-6">
-      {result && <ResultCard result={result} onNewSelection={resetResult} />}
+      {result && (
+        <ResultCard
+          result={result}
+          onNewSelection={resetResult}
+          wizard={wizard}
+          onContinue={wizard ? () => continueToText(result.ids, [...new Set(selectedDesigns.map((d) => d.id))]) : undefined}
+        />
+      )}
 
-      <Section step="Adım 1 – Bölüm" title="Bölüm seçin">
+      <Section step={t("mockupFlow.sectionStep")} title={t("mockupFlow.sectionTitle")}>
         {sections.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed p-6 text-sm">
-            <p className="font-medium">Aktif bölüm yok.</p>
+            <p className="font-medium">{t("mockupFlow.noSections")}</p>
             <p className="text-muted-foreground">
-              Önce{" "}
+              {t("mockupFlow.noSectionsHintBefore")}{" "}
               <Link href="/bolumler" className="underline underline-offset-4">
-                Bölümler
+                {t("nav.items.sections")}
               </Link>{" "}
-              sayfasından bir bölüm oluşturun.
+              {t("mockupFlow.noSectionsHintAfter")}
             </p>
           </div>
         ) : (
@@ -233,7 +293,7 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
               return (
                 <Link
                   key={n.id}
-                  href={`/mockup?section=${encodeURIComponent(n.id)}`}
+                  href={sectionHref(n.id)}
                   scroll={false}
                   aria-current={isSelected ? "true" : undefined}
                   className={cn(
@@ -245,7 +305,7 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
                     {n.name}
                     <span className="font-mono text-xs text-muted-foreground">{n.code}</span>
                   </span>
-                  <span className="text-sm text-muted-foreground tabular-nums">{n.readyCount} hazır tasarım</span>
+                  <span className="text-sm text-muted-foreground tabular-nums">{t("mockupFlow.readyDesigns", { count: n.readyCount })}</span>
                 </Link>
               );
             })}
@@ -257,31 +317,45 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
         <div className="min-w-0 space-y-6">
           {!selectedSection ? (
             <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-              Tasarım ve profil adımları için önce bir bölüm seçin.
+              {t("mockupFlow.pickSectionFirst")}
             </div>
           ) : (
             <>
-              <Section step="Adım 2 – SKU'lar" title={`${selectedSection.name} tasarımları`}>
+              <Section step={t("mockupFlow.skusStep")} title={t("mockupFlow.skusTitle", { section: selectedSection.name })}>
                 {designs.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    Bu bölümde hazır (dosyası yüklenmiş) tasarım yok.{" "}
+                    {t("mockupFlow.noReadyDesigns")}{" "}
                     <Link href={`/bolumler/${selectedSection.id}`} className="underline underline-offset-4">
-                      Bölüme git
+                      {t("mockupFlow.goToSection")}
                     </Link>
                   </p>
+                ) : !editSkus && (preselectedSkuIds?.length ?? 0) > 0 && effectiveSelected.size > 0 ? (
+                  <div className="space-y-3" data-testid="skus-compact">
+                    <p className="text-sm text-muted-foreground">{t("mockupFlow.preselected", { count: effectiveSelected.size })}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedDesigns.map((d) => (
+                        <Badge key={d.id} variant="outline" className="font-mono font-normal">
+                          {d.code}
+                        </Badge>
+                      ))}
+                    </div>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setEditSkus(true)}>
+                      {t("mockupFlow.changeSelection")}
+                    </Button>
+                  </div>
                 ) : (
                   <div className="space-y-4">
                     <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
                       <Checkbox
                         checked={hideListed}
                         onCheckedChange={(v) => setHideListed(v === true)}
-                        aria-label="Tüm profillerle listelenmişleri gizle"
+                        aria-label={t("mockupFlow.hideListed")}
                       />
-                      Tüm profillerle listelenmişleri gizle
+                      {t("mockupFlow.hideListed")}
                     </label>
                     {visibleDesigns.length === 0 ? (
                       <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-                        Tüm tasarımlar zaten her profilde listelenmiş.
+                        {t("mockupFlow.allListed")}
                       </p>
                     ) : (
                       <SkuGrid skus={visibleDesigns} selection={selection} />
@@ -290,83 +364,113 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
                 )}
               </Section>
 
-              <Section step="Adım 3 – Profiller" title="Profil seçin">
+              <Section step={t("mockupFlow.profilesStep")} title={t("mockupFlow.profilesTitle")}>
                 {profiles.length === 0 ? (
                   <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed p-6 text-sm">
-                    <p className="text-muted-foreground">Aktif profil yok.</p>
+                    <p className="text-muted-foreground">{t("mockupFlow.noProfiles")}</p>
                     <Link href="/profiles" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                      Profillere git
+                      {t("mockupFlow.goToProfiles")}
                     </Link>
                   </div>
                 ) : (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {profiles.map((p) => {
-                      const light = p.colors.filter((c) => c.shade === "light").length;
-                      const dark = p.colors.length - light;
-                      const checked = profileIds.has(p.id);
-                      return (
-                        <label
-                          key={p.id}
-                          className={cn(
-                            "flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50",
-                            checked && "border-primary ring-1 ring-primary",
-                          )}
-                        >
-                          <Checkbox
-                            checked={checked}
-                            onCheckedChange={(v) => toggleProfile(p.id, v === true)}
-                            className="mt-0.5"
-                          />
-                          <span className="min-w-0 space-y-0.5">
-                            <span className="block truncate font-medium">{p.name}</span>
-                            <span className="block text-xs text-muted-foreground tabular-nums">
-                              {p.minPriceCents === p.maxPriceCents
-                                ? usd(p.minPriceCents)
-                                : `${usd(p.minPriceCents)}–${usd(p.maxPriceCents)}`}
-                              {" · "}
-                              {p.colors.length === 0 ? "renk yok" : `${light} açık / ${dark} koyu`}
-                              {" · "}
-                              {p.sizeCount} beden
-                            </span>
-                            <span className="block text-xs text-muted-foreground tabular-nums">
-                              {p.mockupCount} boş mockup, {p.fixedCount} sabit görsel{p.hasVideo ? ", video" : ""}
-                            </span>
-                            {p.mockupCount === 0 ? (
-                              <span className="flex items-center gap-1 text-xs text-destructive">
-                                <AlertTriangle className="size-3" /> Boş mockup yok.{" "}
-                                <Link href={`/profiles/${p.id}#bos-mockup`} className="underline underline-offset-4" onClick={(e) => e.stopPropagation()}>
-                                  Eşleştirmeye git
-                                </Link>
+                  <div className="space-y-3">
+                    {userProfileIds === null && (preselect.source === "remembered" || preselect.source === "section") && (
+                      <p className="text-xs text-muted-foreground" data-testid="profiles-hint">
+                        {t(preselect.source === "remembered" ? "mockupFlow.profilesHintRemembered" : "mockupFlow.profilesHintSection")}
+                      </p>
+                    )}
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {profiles.map((p) => {
+                        const light = p.colors.filter((c) => c.shade === "light").length;
+                        const dark = p.colors.length - light;
+                        const checked = profileIds.has(p.id);
+                        return (
+                          <label
+                            key={p.id}
+                            className={cn(
+                              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50",
+                              checked && "border-primary ring-1 ring-primary",
+                            )}
+                          >
+                            <Checkbox checked={checked} onCheckedChange={(v) => toggleProfile(p.id, v === true)} className="mt-0.5" />
+                            <span className="min-w-0 space-y-0.5">
+                              <span className="block truncate font-medium">{p.name}</span>
+                              <span className="block text-xs text-muted-foreground tabular-nums">
+                                {p.minPriceCents === p.maxPriceCents
+                                  ? usd(p.minPriceCents)
+                                  : `${usd(p.minPriceCents)}–${usd(p.maxPriceCents)}`}
+                                {" · "}
+                                {p.colors.length === 0 ? t("mockupFlow.noColors") : t("mockupFlow.lightDark", { light, dark })}
+                                {" · "}
+                                {t("mockupFlow.sizes", { count: p.sizeCount })}
                               </span>
-                            ) : (
-                              p.missingColors.length > 0 && (
-                                <span className="flex flex-wrap items-center gap-1 text-xs text-amber-700 dark:text-amber-400" data-testid="profile-missing-colors">
-                                  <AlertTriangle className="size-3" /> Mockup&apos;ı olmayan renkler: {p.missingColors.join(", ")}.{" "}
+                              <span className="block text-xs text-muted-foreground tabular-nums">
+                                {t("mockupFlow.mockupCounts", { blanks: p.mockupCount, fixed: p.fixedCount })}
+                                {p.hasVideo ? `, ${t("mockupFlow.video")}` : ""}
+                              </span>
+                              {p.mockupCount === 0 ? (
+                                <span className="flex items-center gap-1 text-xs text-destructive">
+                                  <AlertTriangle className="size-3" /> {t("mockupFlow.noBlankMockups")}{" "}
                                   <Link href={`/profiles/${p.id}#bos-mockup`} className="underline underline-offset-4" onClick={(e) => e.stopPropagation()}>
-                                    Eşleştirmeye git
+                                    {t("mockupFlow.goToLinking")}
                                   </Link>
                                 </span>
-                              )
-                            )}
-                            {p.mockupCount > 0 && (
-                              checked &&
-                              missingMockupTones(selectedTones, { light: p.lightMockups, dark: p.darkMockups }).map((t) => (
-                                <span key={t} className="flex items-center gap-1 text-xs text-destructive">
-                                  <AlertTriangle className="size-3" /> {TONE_MISSING_TEXT[t]}
-                                </span>
-                              ))
-                            )}
-                          </span>
-                        </label>
-                      );
-                    })}
+                              ) : (
+                                p.missingColors.length > 0 && (
+                                  <span className="flex flex-wrap items-center gap-1 text-xs text-amber-700 dark:text-amber-400" data-testid="profile-missing-colors">
+                                    <AlertTriangle className="size-3" /> {t("mockupFlow.missingColors", { colors: p.missingColors.join(", ") })}{" "}
+                                    <Link href={`/profiles/${p.id}#bos-mockup`} className="underline underline-offset-4" onClick={(e) => e.stopPropagation()}>
+                                      {t("mockupFlow.goToLinking")}
+                                    </Link>
+                                  </span>
+                                )
+                              )}
+                              {p.mockupCount > 0 &&
+                                checked &&
+                                missingMockupTones(selectedTones, { light: p.lightMockups, dark: p.darkMockups }).map((tone) => (
+                                  <span key={tone} className="flex items-center gap-1 text-xs text-destructive">
+                                    <AlertTriangle className="size-3" /> {t(`mockupFlow.toneMissing.${tone}` as TranslationKey)}
+                                  </span>
+                                ))}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </Section>
               {runPairs.length > 0 && run && (
                 <div ref={runRef} className="scroll-mt-20">
-                  <Section step="Adım 4 – Üret" title="Hepsini çiz, seç ve taslakları oluştur">
-                    <MockupRun key={run.id} pairs={runPairs} onBusyChange={onRunBusy} />
+                  <Section step={t("mockupFlow.runStep")} title={t(run.auto ? "mockupFlow.runTitleAuto" : "mockupFlow.runTitleManual")}>
+                    <MockupRun key={run.id} pairs={runPairs} auto={run.auto} onBusyChange={onRunBusy} onResults={setRunResults} />
+                    {showContinue && runResults && (
+                      <div className="mt-4 space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-4" data-testid="run-continue">
+                        <p className="flex items-center gap-2 text-sm font-medium">
+                          <CheckCircle2 className="size-4 text-primary" />
+                          {t("mockupFlow.draftsReady", { count: runResults.listingIds.length })}
+                        </p>
+                        {runResults.failed > 0 && (
+                          <p className="text-xs text-muted-foreground">{t("mockupFlow.someFailed", { count: runResults.failed })}</p>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          {wizard ? (
+                            <Button type="button" onClick={() => continueToText(runResults.listingIds, runSkuIds)}>
+                              {t("mockupFlow.continueToText")} <ArrowRight />
+                            </Button>
+                          ) : (
+                            <>
+                              <Link href="/listings?view=table&sync=unsynced" className={buttonVariants()}>
+                                {t("mockupRun.openInTable")}
+                              </Link>
+                              <Link href={buildWizardHref({ step: "text", section: selectedSectionId ?? undefined, skus: runSkuIds, listings: runResults.listingIds })} className={buttonVariants({ variant: "outline" })}>
+                                {t("mockupFlow.continueInWizard")}
+                              </Link>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </Section>
                 </div>
               )}
@@ -378,28 +482,28 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
           <aside className="mt-6 lg:mt-0 lg:sticky lg:top-20">
             <Card>
               <CardHeader>
-                <CardTitle>Özet</CardTitle>
+                <CardTitle>{t("mockupFlow.summary")}</CardTitle>
                 <CardDescription>
-                  {selectedDesigns.length} tasarım × {selectedProfiles.length} profil = {combos} kombinasyon
+                  {t("mockupFlow.combos", { designs: selectedDesigns.length, profiles: selectedProfiles.length, combos })}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm tabular-nums">
-                  <dt className="text-muted-foreground">Zaten var (atlanır)</dt>
+                  <dt className="text-muted-foreground">{t("mockupFlow.alreadyExists")}</dt>
                   <dd>{plan.existing}</dd>
-                  <dt className="text-muted-foreground">Renk uyumsuz (atlanır)</dt>
+                  <dt className="text-muted-foreground">{t("mockupFlow.colorMismatch")}</dt>
                   <dd>{plan.noColors.length}</dd>
-                  <dt className="font-medium">Oluşturulacak taslak</dt>
+                  <dt className="font-medium">{t("mockupFlow.toCreate")}</dt>
                   <dd className="font-semibold">{plan.toCreate.length}</dd>
                 </dl>
 
                 {plan.noColors.length > 0 && (
                   <details className="rounded-lg border p-2 text-xs">
-                    <summary className="cursor-pointer font-medium">Renk uyumsuzluğu nedenleri</summary>
+                    <summary className="cursor-pointer font-medium">{t("mockupFlow.mismatchReasons")}</summary>
                     <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-muted-foreground">
                       {plan.noColors.slice(0, 100).map((s, i) => (
                         <li key={i}>
-                          {s.designName} · {s.profileName}: {s.reason}
+                          {s.designName} · {s.profileName}: {t(s.inkTone === "light" ? "mockupFlow.noColorsLight" : "mockupFlow.noColorsDark")}
                         </li>
                       ))}
                     </ul>
@@ -408,24 +512,23 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
 
                 {overLimit && (
                   <p className="text-xs text-destructive">
-                    Bir seferde en fazla {MAX_SKUS_PER_CALL} tasarım, {MAX_PROFILES_PER_CALL} profil ve{" "}
-                    {MAX_COMBINATIONS_PER_CALL} kombinasyon oluşturulabilir.
+                    {t("mockupFlow.overLimit", { skus: MAX_SKUS_PER_CALL, profiles: MAX_PROFILES_PER_CALL, combos: MAX_COMBINATIONS_PER_CALL })}
                   </p>
                 )}
 
                 <details className="rounded-lg border p-2 text-xs">
                   <summary className="flex cursor-pointer items-center gap-1 font-medium">
-                    <ChevronDown className="size-3.5" /> Önizleme (ilk {PREVIEW_LIMIT})
+                    <ChevronDown className="size-3.5" /> {t("mockupFlow.preview", { count: PREVIEW_LIMIT })}
                   </summary>
                   {plan.toCreate.length === 0 ? (
-                    <p className="mt-2 text-muted-foreground">Oluşturulacak taslak yok.</p>
+                    <p className="mt-2 text-muted-foreground">{t("mockupFlow.nothingToCreate")}</p>
                   ) : (
                     <ul className="mt-2 max-h-72 space-y-2 overflow-y-auto">
                       {plan.toCreate.slice(0, PREVIEW_LIMIT).map((item) => (
                         <li key={`${item.skuId}-${item.profileName}`} className="space-y-0.5">
                           <p className="font-medium leading-snug">{item.title}</p>
                           <p className="text-muted-foreground">
-                            {item.profileName} · {item.colorCount} renk · {item.sizeCount} beden
+                            {t("mockupFlow.previewMeta", { profile: item.profileName, colors: item.colorCount, sizes: item.sizeCount })}
                           </p>
                         </li>
                       ))}
@@ -437,16 +540,22 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
                   <p className="flex items-start gap-1.5 text-xs text-destructive">
                     <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                     <span>
-                      Mockup üretimi için Google Drive bağlı olmalı.{" "}
+                      {t("mockupFlow.driveRequired")}{" "}
                       <Link href="/settings" className="underline underline-offset-4">
-                        Ayarlar&apos;a git
+                        {t("mockupFlow.goToSettings")}
                       </Link>
                     </span>
                   </p>
                 )}
-                {runOverLimit && (
-                  <p className="text-xs text-destructive">Bir seferde en fazla {MAX_RUN_PAIRS} SKU × profil çifti üretilebilir.</p>
-                )}
+                {runOverLimit && <p className="text-xs text-destructive">{t("mockupFlow.runOverLimit", { max: maxPairs })}</p>}
+
+                <label className="flex cursor-pointer items-start gap-2 text-sm">
+                  <Checkbox checked={detailed} onCheckedChange={(v) => setDetailed(v === true)} className="mt-0.5" aria-label={t("mockupFlow.detailed")} />
+                  <span>
+                    <span className="block font-medium">{t("mockupFlow.detailed")}</span>
+                    <span className="block text-xs text-muted-foreground">{t("mockupFlow.detailedHint")}</span>
+                  </span>
+                </label>
                 <Button
                   type="button"
                   className="w-full"
@@ -454,12 +563,18 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
                   onClick={startRun}
                 >
                   <ImagePlus />
-                  Mockup üret ({runPairsNow.length})
+                  {detailed ? t("mockupFlow.renderAndPick", { count: runPairsNow.length }) : t("mockupFlow.generateAndUpload", { count: runPairsNow.length })}
                 </Button>
-                <Button type="button" variant="outline" className="w-full" disabled={submitDisabled} onClick={submit}>
-                  <Wand2 />
-                  {pending ? "Oluşturuluyor..." : `Yalnızca taslak oluştur, görselsiz (${plan.toCreate.length})`}
-                </Button>
+                <details className="rounded-lg border p-2 text-xs">
+                  <summary className="cursor-pointer font-medium">{t("mockupFlow.otherOptions")}</summary>
+                  <div className="mt-2 space-y-2">
+                    <p className="text-muted-foreground">{t("mockupFlow.draftOnlyHint")}</p>
+                    <Button type="button" variant="outline" className="w-full" disabled={submitDisabled} onClick={submit}>
+                      <Wand2 />
+                      {pending ? t("mockupFlow.creating") : t("mockupFlow.draftOnly", { count: plan.toCreate.length })}
+                    </Button>
+                  </div>
+                </details>
               </CardContent>
             </Card>
           </aside>
@@ -469,34 +584,46 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
   );
 }
 
-function ResultCard({ result, onNewSelection }: { result: Result; onNewSelection: () => void }) {
-  const reasons = [...result.skippedNoColors, ...result.failed];
+function ResultCard({
+  result,
+  onNewSelection,
+  wizard,
+  onContinue,
+}: {
+  result: Result;
+  onNewSelection: () => void;
+  wizard: boolean;
+  onContinue?: () => void;
+}) {
+  const t = useT();
+  const reasons = [
+    ...result.skippedNoColors.map((s) => ({ ...s, text: s.reason })),
+    ...result.failed.map((s) => ({ ...s, text: s.reason })),
+  ];
   return (
     <Card className="border-primary/40">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <CheckCircle2 className="size-5 text-primary" /> Taslaklar işlendi
+          <CheckCircle2 className="size-5 text-primary" /> {t("mockupFlow.result.title")}
         </CardTitle>
-        <CardDescription>
-          Oluşturulan taslaklar yerel olarak kaydedildi; Etsy&apos;ye henüz gönderilmedi.
-        </CardDescription>
+        <CardDescription>{t("mockupFlow.result.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm tabular-nums sm:grid-cols-4">
           <div>
-            <dt className="text-muted-foreground">Oluşturuldu</dt>
+            <dt className="text-muted-foreground">{t("mockupFlow.result.created")}</dt>
             <dd className="text-lg font-semibold">{result.created}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Zaten vardı</dt>
+            <dt className="text-muted-foreground">{t("mockupFlow.result.existed")}</dt>
             <dd className="text-lg font-semibold">{result.skippedExisting}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Renk uyumsuz</dt>
+            <dt className="text-muted-foreground">{t("mockupFlow.colorMismatch")}</dt>
             <dd className="text-lg font-semibold">{result.skippedNoColors.length}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Hata</dt>
+            <dt className="text-muted-foreground">{t("mockupFlow.result.errors")}</dt>
             <dd className="text-lg font-semibold">{result.failed.length}</dd>
           </div>
         </dl>
@@ -505,18 +632,24 @@ function ResultCard({ result, onNewSelection }: { result: Result; onNewSelection
           <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-muted-foreground">
             {reasons.slice(0, 100).map((s, i) => (
               <li key={i}>
-                {s.designName} · {s.profileName}: {s.reason}
+                {s.designName} · {s.profileName}: {s.text}
               </li>
             ))}
           </ul>
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Link href="/bulk?filter=unsynced" className={buttonVariants()}>
-            Toplu Düzenle&apos;de aç
-          </Link>
+          {wizard && onContinue && result.ids.length > 0 ? (
+            <Button type="button" onClick={onContinue}>
+              {t("mockupFlow.continueToText")} <ArrowRight />
+            </Button>
+          ) : (
+            <Link href="/listings?view=table&sync=unsynced" className={buttonVariants()}>
+              {t("mockupRun.openInTable")}
+            </Link>
+          )}
           <Button type="button" variant="outline" onClick={onNewSelection}>
-            Yeni seçim
+            {t("mockupFlow.result.newSelection")}
           </Button>
         </div>
       </CardContent>

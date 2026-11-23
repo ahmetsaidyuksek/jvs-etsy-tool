@@ -7,35 +7,38 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getT } from "@/lib/i18n/server";
 import { isAuthConfigured } from "@/lib/session-token";
 import { LoginForm } from "./login-form";
 
 async function LoginBody() {
   await connection(); // ortam değişkenleri istek anında okunsun
-  if (!isAuthConfigured()) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        Sunucu yapılandırması eksik: APP_PASSWORD ve SESSION_SECRET ayarlanmalı.
-      </p>
-    );
-  }
-  return <LoginForm />;
+  const { t } = await getT();
+  return (
+    <Card className="w-full max-w-sm">
+      <CardHeader>
+        <CardTitle className="text-xl">{t("login.title")}</CardTitle>
+        <CardDescription>{t("app.title")}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {isAuthConfigured() ? (
+          <LoginForm />
+        ) : (
+          <p role="alert" className="text-sm text-destructive">
+            {t("login.configMissing")}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle className="text-xl">Giriş Yap</CardTitle>
-          <CardDescription>Etsy Listeleme Aracı</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Suspense fallback={<div className="h-28" />}>
-            <LoginBody />
-          </Suspense>
-        </CardContent>
-      </Card>
+      <Suspense fallback={<div className="h-48 w-full max-w-sm" />}>
+        <LoginBody />
+      </Suspense>
     </main>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/lib/i18n/client";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cellProfit } from "@/lib/profiles/matrix";
 import type { EtsyFeeConfig } from "@/lib/profiles/fees";
@@ -20,11 +21,12 @@ export function ProfitBadge({
   feeConfig: Required<EtsyFeeConfig>;
   className?: string;
 }) {
+  const t = useT();
   const profit =
     priceCents != null && priceCents > 0 && costCents != null
       ? cellProfit({ priceCents, costCents }, shippingCents, feeConfig)
       : null;
-  if (!profit) return <p className={cn("text-[11px] text-muted-foreground", className)}>kâr: maliyet yok</p>;
+  if (!profit) return <p className={cn("text-[11px] text-muted-foreground", className)}>{t("pform.profitNoCost")}</p>;
   return (
     <Tooltip>
       <TooltipTrigger render={<p className={cn("cursor-help whitespace-nowrap text-[11px] tabular-nums", className)} />}>
@@ -33,10 +35,10 @@ export function ProfitBadge({
       </TooltipTrigger>
       <TooltipContent>
         <div className="space-y-0.5 tabular-nums">
-          <div>Satış: {usd(profit.revenueCents - (shippingCents ?? 0))}</div>
-          <div>Etsy kesintisi: {usd(profit.feesCents)}</div>
-          <div>Maliyet: {usd(profit.costCents)}</div>
-          <div>Net kâr: {usd(profit.profitCents)}</div>
+          <div>{t("pform.profitSales", { value: usd(profit.revenueCents - (shippingCents ?? 0)) })}</div>
+          <div>{t("pform.profitFee", { value: usd(profit.feesCents) })}</div>
+          <div>{t("pform.profitCost", { value: usd(profit.costCents) })}</div>
+          <div>{t("pform.profitNet", { value: usd(profit.profitCents) })}</div>
         </div>
       </TooltipContent>
     </Tooltip>

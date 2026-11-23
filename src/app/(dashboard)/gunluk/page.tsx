@@ -19,6 +19,8 @@ import {
   type ActivityCategoryId,
 } from "@/lib/activity/model";
 import { listActivity } from "@/lib/activity/service";
+import { INTL_TAGS } from "@/lib/i18n/config";
+import { getT } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -48,6 +50,8 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<SearchP
   // Veritabani her istekte okunur; "Bugun/Dun" etiketleri derleme aninda sabitlenmemeli.
   await connection();
   await requireSession();
+  const { t, locale } = await getT();
+  const intl = INTL_TAGS[locale];
   const filter = normalizeFilter(await searchParams);
   const data = await listActivity(filter);
   const now = new Date();
@@ -57,7 +61,7 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<SearchP
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link href={href({ category: null, q: filter.q }, 1)} className={buttonVariants({ variant: filter.category ? "outline" : "default", size: "sm" })}>
-          Tümü
+          {t("log.all")}
         </Link>
         {ACTIVITY_CATEGORIES.map((c) => {
           const Icon = CATEGORY_ICONS[c.id];
@@ -68,7 +72,7 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<SearchP
               className={buttonVariants({ variant: filter.category === c.id ? "default" : "outline", size: "sm" })}
             >
               <Icon className="size-3.5" />
-              {c.label}
+              {t(`log.cat.${c.id}`)}
             </Link>
           );
         })}
@@ -76,23 +80,23 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<SearchP
 
       <form action="/gunluk" method="get" className="flex max-w-md gap-2">
         {filter.category ? <input type="hidden" name="category" value={filter.category} /> : null}
-        <Input name="q" defaultValue={filter.q} placeholder="Günlükte ara…" aria-label="Günlükte ara" />
+        <Input name="q" defaultValue={filter.q} placeholder={t("log.searchPlaceholder")} aria-label={t("log.searchAria")} />
         <button type="submit" className={buttonVariants({ variant: "secondary" })}>
-          Ara
+          {t("log.search")}
         </button>
       </form>
 
       {groups.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Kayıt bulunamadı.</p>
+        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">{t("log.empty")}</p>
       ) : (
         groups.map((g) => (
           <section key={g.day} className="space-y-2">
-            <h2 className="text-sm font-semibold text-muted-foreground">{dayLabel(g.day, now)}</h2>
+            <h2 className="text-sm font-semibold text-muted-foreground">{dayLabel(g.day, now, t, intl)}</h2>
             <ul className="divide-y rounded-lg border">
               {g.rows.map((r) => {
                 const cat = categoryOf(r.action);
                 const Icon = r.level === "error" ? CircleAlert : r.level === "warn" ? AlertTriangle : cat ? CATEGORY_ICONS[cat.id] : Info;
-                const rows = formatDetails(r.details);
+                const rows = formatDetails(r.details, t);
                 return (
                   <li key={r.id} className="px-3 py-2.5">
                     <div className="flex items-start gap-3">
@@ -100,11 +104,11 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<SearchP
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-medium break-words">{r.label}</span>
-                          {cat ? <Badge variant="secondary">{cat.label}</Badge> : null}
+                          {cat ? <Badge variant="secondary">{t(`log.cat.${cat.id}`)}</Badge> : null}
                         </div>
                         {rows.length > 0 ? (
                           <details className="mt-1 text-xs text-muted-foreground">
-                            <summary className="cursor-pointer select-none">Ayrıntılar</summary>
+                            <summary className="cursor-pointer select-none">{t("log.details")}</summary>
                             <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
                               {rows.map((d) => (
                                 <div key={d.key} className="contents">
@@ -117,10 +121,10 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<SearchP
                         ) : null}
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground">
-                        <time dateTime={r.createdAt.toISOString()}>{formatTime(r.createdAt)}</time>
+                        <time dateTime={r.createdAt.toISOString()}>{formatTime(r.createdAt, intl)}</time>
                         {r.href ? (
                           <Link href={r.href} className="text-primary underline-offset-2 hover:underline">
-                            Aç
+                            {t("log.open")}
                           </Link>
                         ) : null}
                       </div>
@@ -135,17 +139,17 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<SearchP
 
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>
-          {data.total} kayıt · sayfa {data.page}/{data.pageCount}
+          {t("log.count", { total: data.total, page: data.page, pages: data.pageCount })}
         </span>
         <div className="flex gap-2">
           {data.page > 1 ? (
             <Link href={href(filter, data.page - 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Önceki
+              {t("log.prev")}
             </Link>
           ) : null}
           {data.page < data.pageCount ? (
             <Link href={href(filter, data.page + 1)} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Sonraki
+              {t("log.next")}
             </Link>
           ) : null}
         </div>
@@ -154,15 +158,22 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<SearchP
   );
 }
 
+async function ActivityHeader() {
+  const { t } = await getT();
+  return (
+    <div>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("log.title")}</h1>
+      <p className="text-muted-foreground">{t("log.subtitle", { days: RETENTION_DAYS })}</p>
+    </div>
+  );
+}
+
 export default function ActivityPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Günlük
-        </h1>
-        <p className="text-muted-foreground">Silme, Etsy gönderimi, senkron ve toplu işlemlerin kaydı. Kayıtlar {RETENTION_DAYS} gün saklanır.</p>
-      </div>
+      <Suspense fallback={<Skeleton className="h-12 w-64" />}>
+        <ActivityHeader />
+      </Suspense>
       <Suspense fallback={<Skeleton className="h-72 w-full" />}>
         <ActivityContent searchParams={searchParams} />
       </Suspense>
