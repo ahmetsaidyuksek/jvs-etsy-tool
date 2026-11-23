@@ -41,7 +41,7 @@ export function InboxView({ categories, t }: { categories: InboxCategory[]; t: T
         </span>
         <h2 className="font-heading text-lg font-medium">{t("inbox.allClear")}</h2>
         <p className="max-w-md text-sm text-muted-foreground">{t("inbox.allClearHint")}</p>
-        <Link href="/tasarim-yukle" className={buttonVariants()}>
+        <Link href="/yeni-urun" className={buttonVariants()}>
           {t("inbox.newProduct")}
         </Link>
       </div>

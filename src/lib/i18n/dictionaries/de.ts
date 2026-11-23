@@ -1,4 +1,5 @@
 import type { Dictionary } from "../types";
+import { wizardPartsDe } from "./wizard-parts/de";
 
 export const de: Dictionary = {
   app: {
@@ -231,6 +232,8 @@ export const de: Dictionary = {
       adsOff: "Aus",
       missing: "Bei Etsy nicht vorhanden",
       clear: "Filter zurücksetzen",
+      idsChip: "{count} Inserate (Neues Produkt)",
+      idsClear: "Inseratfilter entfernen",
     },
     state: {
       draft: "Entwurf",
@@ -792,4 +795,5 @@ export const de: Dictionary = {
     configMissing: "Serverkonfiguration fehlt: APP_PASSWORD und SESSION_SECRET müssen gesetzt sein.",
     wrongPassword: "Falsches Passwort.",
   },
+  ...wizardPartsDe,
 };

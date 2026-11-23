@@ -1,4 +1,6 @@
 // Kaynak sozluk (Turkce). Yeni metin once buraya eklenir; en.ts ve de.ts ayni sekle uymak zorundadir.
+import { wizardPartsTr } from "./wizard-parts/tr";
+
 export const tr = {
   app: {
     name: "Etsy Listeleme",
@@ -230,6 +232,8 @@ export const tr = {
       adsOff: "Kapalı",
       missing: "Etsy'de yok",
       clear: "Filtreleri temizle",
+      idsChip: "{count} ilan (Yeni ürün)",
+      idsClear: "İlan filtresini kaldır",
     },
     state: {
       draft: "Taslak",
@@ -791,4 +795,5 @@ export const tr = {
     configMissing: "Sunucu yapılandırması eksik: APP_PASSWORD ve SESSION_SECRET ayarlanmalı.",
     wrongPassword: "Şifre hatalı.",
   },
+  ...wizardPartsTr,
 } as const;

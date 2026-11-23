@@ -1,6 +1,8 @@
 // "Yapilacaklar" gelen kutusu: SAF toplama mantigi (I/O yok, "server-only" yok). Veri `InboxData` olarak enjekte edilir;
 // cikti, metni ceviri anahtarlariyla belirten gorevlerdir (arayuz `inbox.tasks.<taskKey>.title|action` anahtarlarini cevirir).
 
+import { buildWizardHref } from "@/lib/wizard/state";
+
 export const INBOX_CATEGORIES = ["orders", "listings", "mockups", "connections", "health"] as const;
 export type InboxCategoryId = (typeof INBOX_CATEGORIES)[number];
 
@@ -63,11 +65,12 @@ export const PROFILE_COLOR_LIST_MAX = 4;
 
 const MAX_SKU_IDS_IN_LINK = 40;
 
+/** Ilani olmayan SKU'lar: "Yeni urun" sihirbazinin Mockup adimi (tek bolumse bolum ve SKU'lar on secili). */
 export function mockupLinkForSkus(skus: readonly { id: string; sectionId: string }[]): string {
   const sections = new Set(skus.map((s) => s.sectionId));
-  if (skus.length === 0 || sections.size !== 1) return "/mockup";
+  if (skus.length === 0 || sections.size !== 1) return buildWizardHref({ step: "mockup" });
   const ids = skus.slice(0, MAX_SKU_IDS_IN_LINK).map((s) => s.id);
-  return `/mockup?section=${encodeURIComponent(skus[0].sectionId)}&skus=${ids.map(encodeURIComponent).join(",")}`;
+  return buildWizardHref({ step: "mockup", section: skus[0].sectionId, skus: ids });
 }
 
 export function buildInbox(d: InboxData): InboxCategory[] {

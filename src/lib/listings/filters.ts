@@ -32,7 +32,11 @@ export type ListingsFilters = {
   section?: string;
   /** Profil kimligi */
   profile?: string;
+  /** Yalnizca bu ilan kimlikleri ("Yeni urun" sihirbazinin sonundaki baglanti) */
+  ids?: string[];
 };
+
+export const MAX_FILTER_IDS = 200;
 
 export type ListingsQuery = ListingsFilters & {
   view: ListingsView;
@@ -53,6 +57,16 @@ function pick<T extends string>(values: readonly T[], v: string | undefined): T 
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
+function parseIds(value: string | undefined): string[] {
+  const out: string[] = [];
+  for (const part of (value ?? "").split(",")) {
+    const id = part.trim();
+    if (ID_RE.test(id) && !out.includes(id)) out.push(id);
+    if (out.length >= MAX_FILTER_IDS) break;
+  }
+  return out;
+}
+
 export function parseListingsQuery(sp: SearchParamsRecord): ListingsQuery {
   const pageNum = Number(first(sp.page));
   let sync = pick(SYNC_FILTER_VALUES, first(sp.sync));
@@ -64,6 +78,7 @@ export function parseListingsQuery(sp: SearchParamsRecord): ListingsQuery {
   const ads = first(sp.ads);
   const section = first(sp.section);
   const profile = first(sp.profile);
+  const ids = parseIds(first(sp.ids));
   return {
     q: (first(sp.q) ?? "").trim(),
     state: pick(LISTING_STATES, first(sp.state)),
@@ -74,6 +89,7 @@ export function parseListingsQuery(sp: SearchParamsRecord): ListingsQuery {
     ready: pick(READY_FILTER_VALUES, first(sp.ready)),
     section: section && ID_RE.test(section) ? section : undefined,
     profile: profile && ID_RE.test(profile) ? profile : undefined,
+    ids: ids.length > 0 ? ids : undefined,
     view: first(sp.view) === "table" ? "table" : "list",
     page: Number.isInteger(pageNum) && pageNum > 0 ? pageNum : 1,
     import: first(sp.import) === "1",
@@ -88,7 +104,7 @@ export function syncStatusesFor(sync: SyncFilter | undefined): SyncStatus[] | un
 }
 
 export function hasActiveFilters(f: ListingsFilters): boolean {
-  return Boolean(f.q || f.state || f.sync || f.origin || f.ads || f.missing || f.ready || f.section || f.profile);
+  return Boolean(f.q || f.state || f.sync || f.origin || f.ads || f.missing || f.ready || f.section || f.profile || f.ids);
 }
 
 /** Gorunum/sayfa disindaki filtreler: secim kapsami ve tablo yeniden yukleme anahtari. */
@@ -105,6 +121,7 @@ function buildQueryString(f: Partial<ListingsFilters>, extra?: { view?: Listings
   if (f.section) params.set("section", f.section);
   if (f.profile) params.set("profile", f.profile);
   if (f.ready) params.set("ready", f.ready);
+  if (f.ids && f.ids.length > 0) params.set("ids", f.ids.slice(0, MAX_FILTER_IDS).join(","));
   if (f.ads) params.set("ads", f.ads);
   if (f.missing) params.set("missing", "1");
   if (extra?.view === "table") params.set("view", "table");

@@ -23,7 +23,7 @@ async function Skus({ sectionId }: { sectionId: string }) {
     return (
       <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
         Henüz tasarım yok —{" "}
-        <Link href="/tasarim-yukle" className="underline underline-offset-4">
+        <Link href="/yeni-urun" className="underline underline-offset-4">
           Tasarım Yükle
         </Link>{" "}
         sayfasından yükleyin.

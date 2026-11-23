@@ -59,6 +59,14 @@ export function overallPercent(pairIndexZeroBased: number, pairTotal: number, fi
   return Math.min(100, Math.round(((pairIndexZeroBased + frac) / pairTotal) * 100));
 }
 
+/** Listeyi `size` boyutlu parcalara boler (otomatik kipte turlar icin). */
+export function chunkKeys<T>(list: readonly T[], size: number): T[][] {
+  const n = Math.max(1, Math.floor(size));
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n));
+  return out;
+}
+
 export type PairOutcome = { ok: true } | { ok: false; error: string };
 
 export type QueueResult = {

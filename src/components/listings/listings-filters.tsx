@@ -133,6 +133,14 @@ export function ListingsFilters({
           onChange={(e) => setQ(e.target.value)}
         />
       </div>
+      {filters.ids && filters.ids.length > 0 && (
+        <span className="inline-flex h-8 items-center gap-1 rounded-lg border bg-muted/50 pl-2.5 pr-1 text-sm" data-testid="ids-chip">
+          {t("listings.filters.idsChip", { count: filters.ids.length })}
+          <Button variant="ghost" size="icon-xs" aria-label={t("listings.filters.idsClear")} onClick={() => go({ ids: undefined })}>
+            <X />
+          </Button>
+        </span>
+      )}
       <FilterSelect
         label={t("listings.filters.syncAria")}
         className="w-40"
@@ -195,7 +203,7 @@ export function ListingsFilters({
           size="sm"
           onClick={() => {
             setQ("");
-            go({ q: "", state: undefined, sync: undefined, origin: undefined, ads: undefined, missing: undefined, ready: undefined, section: undefined, profile: undefined });
+            go({ q: "", state: undefined, sync: undefined, origin: undefined, ads: undefined, missing: undefined, ready: undefined, section: undefined, profile: undefined, ids: undefined });
           }}
         >
           <X /> {t("listings.filters.clear")}

@@ -95,7 +95,16 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
   - **Başka bölüme taşı:** SKU yeni bölümde yeni numara alır. Drive klasörü ve dosya adları güncellenir; bağlı ilanların bölümü değişir, Etsy'de olanlar "değişti" olarak işaretlenir. Önce önizleme gösterilir.
 - Yeni bölümler, ilk ilanları gönderildiğinde Etsy'de otomatik oluşturulur.
 
-## Tasarım Yükle (`/tasarim-yukle`)
+## Yeni ürün sihirbazı (`/yeni-urun`)
+
+- Üstte adım çubuğu: **1 Yükle → 2 Mockup → 3 Metin → 4 İncele ve gönder.** Durum adreste tutulur (`?step=`, `section`, `skus`, `listings`); sayfa yenilense ya da bağlantı paylaşılsa kaldığın yerden devam edilir.
+- **1 Yükle:** aşağıdaki "Tasarım Yükle" akışının aynısı. Bitince "Devam: Mockup" yüklenen SKU'larla 2. adımı açar. `/tasarim-yukle` bu adıma yönlenir.
+- **2 Mockup:** SKU'lar önceden seçili gelir. Profiller akıllı seçilir: o bölümde en son kullanılanlar, yoksa bölümdeki ilanlarda kullanılanlar, yoksa tek aktif profil. **Üret ve Drive'a yükle** tek düğmeyle çizer, varsayılan kurallarla (ana görsel önce) görselleri seçer, Drive'a yükler ve taslak ilanları oluşturur. **Ayrıntılı seçim** açılırsa tüm ızgara görünür ve görselleri elle seçersin. Yarıda kalırsa "Kaldığı yerden devam et" yalnızca bitmemiş çiftleri işler.
+- **3 Metin:** yeni taslak ilanların tablosu: başlık, etiket sayısı, şablondan çözülmüş açıklama önizlemesi. Başlık ve etiketler satır içinde düzenlenir; **toplu başlık kalıbı** (`{sku}`, `{section}`, `{colors}` ... kodları) ve **Kütüphaneden etiket ekle** vardır. Yapay zekâ yoktur; metinler profil şablonu ve etiket kütüphanesinden gelir.
+- **4 İncele ve gönder:** ilan başına yayına hazırlık özeti, **Deneme** ve **Etsy'ye taslak olarak gönder** (mevcut toplu gönderim penceresi). Kritik sorunlu ilanlar eskisi gibi gönderilmez. Bitince İlanlar'da bu ilanlara (`/listings?ids=...`) ve "Yeni ürün daha"ya bağlantı çıkar.
+- **Mockup üret** (`/mockup`) mevcut SKU'lar için aynı sadeleştirilmiş bileşenle çalışmaya devam eder.
+
+## Tasarım Yükle (`/tasarim-yukle`, artık Yeni ürün sihirbazının 1. adımı)
 
 - Dosyalar (PNG/JPG/WEBP, dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) **tarayıcıdan doğrudan Drive'a** yüklenir.
 - **Klasör sürükle** ya da **Klasör seç:**

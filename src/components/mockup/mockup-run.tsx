@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Loader2, RotateCcw, Square, Star, UploadCloud } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Loader2, RotateCcw, SlidersHorizontal, Square, Star, UploadCloud } from "lucide-react";
 import {
   completeMockupFileAction,
   failMockupFileAction,
@@ -19,11 +19,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/profiles/multi-select";
+import { useT } from "@/lib/i18n/client";
+import type { TFunction } from "@/lib/i18n/translate";
+import type { TranslationKey } from "@/lib/i18n/types";
 import {
   blockedReasons,
   countStatuses,
+  chunkKeys,
   overallPercent,
-  progressLabel,
   runQueue,
   selectQueue,
   type PairOutcome,
@@ -59,10 +62,15 @@ import { mediaThumbUrl } from "@/lib/profile-media/client";
 import { MAX_LISTING_IMAGES, sanitizeName } from "@/lib/profile-media/types";
 import type { SkuCardDTO } from "@/lib/sections/types";
 import { putFile } from "@/lib/uploads/browser";
-import { INK_TONE_LABELS } from "@/lib/uploads/naming";
 import { cn } from "cn";
 
 export type RunPair = { sku: SkuCardDTO; profile: MockupProfile };
+
+/** Ust bilesene bildirilen calisma sonucu: tamamlanan taslak ilanlar ve sayilar. */
+export type RunResults = { listingIds: string[]; total: number; done: number; failed: number; busy: boolean };
+
+/** Otomatik kipte bir turda cizilip yuklenen cift sayisi (bellek sinirli kalir). */
+const AUTO_CHUNK = 3;
 
 type Outcome = "ok" | "cancelled" | "error";
 type Img = RenderedImage & { url: string };
@@ -107,11 +115,11 @@ function visibleOf(s: PairState, filters: MockupFilters): string[] {
   return visibleKeys([...s.images.values()], mockupMapOf(s), filters);
 }
 
-function skipText(skipped: readonly SkippedDesign[]): string {
+function skipText(t: TFunction, skipped: readonly SkippedDesign[]): string {
   const parts = skipped.map((s) =>
     s.reason === "no-compatible-mockup"
-      ? `Tasarım ${s.designNumber}: mürekkep tonuna uyan boş mockup yok`
-      : `Tasarım ${s.designNumber}: mockup kutularına uyan tasarım dosyası yok`,
+      ? t("mockupRun.skipNoBlank", { n: s.designNumber })
+      : t("mockupRun.skipNoBoxes", { n: s.designNumber }),
   );
   return parts.join(" · ");
 }
@@ -139,7 +147,19 @@ function entryOf(key: string, s: PairState): QueueEntry {
 
 // --- Ana bilesen -----------------------------------------------------------------------------------
 
-export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyChange?: (busy: boolean) => void }) {
+export function MockupRun({
+  pairs,
+  auto = false,
+  onBusyChange,
+  onResults,
+}: {
+  pairs: RunPair[];
+  /** true: cizer, otomatik secer, Drive'a yukler ve taslak ilanlari olusturur (ayrintili secim istege bagli acilir) */
+  auto?: boolean;
+  onBusyChange?: (busy: boolean) => void;
+  onResults?: (r: RunResults) => void;
+}) {
+  const t = useT();
   const reader = useMemo<DriveReader>(() => createDriveReader({ getToken: getDriveReadTokenAction }), []);
   const pairByKey = useMemo(() => new Map(pairs.map((p) => [pairKey(p), p])), [pairs]);
   const keys = useMemo(() => pairs.map(pairKey), [pairs]);
@@ -156,6 +176,15 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
   const stopRef = useRef({ aborted: false });
   // Filtreler bu calismaya ozeldir (kalici degildir); yalnizca secim asamasinda hangi gorsellerin gorunecegini/toplu islemden etkilenecegini belirler.
   const [filters, setFilters] = useState<MockupFilters>(EMPTY_MOCKUP_FILTERS);
+  // Otomatik kipte ayrintili secim (tum izgara) baslangicta kapali
+  const [showGrid, setShowGrid] = useState(!auto);
+  const autoRef = useRef(auto);
+  const autoToken = useRef(0);
+  const autoStop = useRef(false);
+  const onResultsRef = useRef(onResults);
+  useEffect(() => {
+    onResultsRef.current = onResults;
+  }, [onResults]);
 
   const setMode = useCallback((m: "idle" | "rendering" | "uploading") => {
     modeRef.current = m;
@@ -217,11 +246,11 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
         if (!res.ok) return stop(res.error);
         const p = res.data;
         set({ plan: p });
-        if (p.mockups.length === 0) return stop(p.garmentNotes.length > 0 ? p.garmentNotes.join(" ") : "Bu profilde yüklenmiş boş mockup yok.", true);
+        if (p.mockups.length === 0) return stop(p.garmentNotes.length > 0 ? p.garmentNotes.join(" ") : t("mockupRun.noBlankInProfile"), true);
         const { jobs, skipped } = planRenders(p.designs, p.mockups, p.profile.colors);
-        if (jobs.length === 0) return stop(skipped.length > 0 ? skipText(skipped) : "Uyumlu boş mockup bulunamadı.", true);
-        if (jobs.length > MAX_RENDERS_PER_PAIR) return stop(`Çok fazla görsel üretilecek (${jobs.length}); en fazla ${MAX_RENDERS_PER_PAIR}.`);
-        if (skipped.length > 0 || p.garmentNotes.length > 0) set({ notes: [...p.garmentNotes, ...(skipped.length > 0 ? [skipText(skipped)] : [])] });
+        if (jobs.length === 0) return stop(skipped.length > 0 ? skipText(t, skipped) : t("mockupRun.noCompatibleBlank"), true);
+        if (jobs.length > MAX_RENDERS_PER_PAIR) return stop(t("mockupRun.tooManyImages", { count: jobs.length, max: MAX_RENDERS_PER_PAIR }));
+        if (skipped.length > 0 || p.garmentNotes.length > 0) set({ notes: [...p.garmentNotes, ...(skipped.length > 0 ? [skipText(t, skipped)] : [])] });
 
         onProgress(0, jobs.length);
         const outcome = await renderPlan({
@@ -243,24 +272,24 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
 
         const slots = listingBudget(p.fixedPhotos.length, 0).slots;
         const msgs: string[] = [...p.garmentNotes];
-        if (skipped.length > 0) msgs.push(skipText(skipped));
-        if (outcome.failed.length > 0) msgs.push(`${outcome.failed.length} görsel üretilemedi: ${outcome.failed[0].error}`);
-        if (outcome.cancelled) msgs.push(`İptal edildi; ${outcome.images.length} görsel hazır.`);
+        if (skipped.length > 0) msgs.push(skipText(t, skipped));
+        if (outcome.failed.length > 0) msgs.push(t("mockupRun.imagesFailed", { count: outcome.failed.length, error: outcome.failed[0].error }));
+        if (outcome.cancelled) msgs.push(t("mockupRun.cancelledReady", { count: outcome.images.length }));
 
         if (outcome.images.length === 0) {
           if (outcome.cancelled) {
             set({ status: "unrendered", notes: [] });
             return "cancelled";
           }
-          return stop(outcome.failed[0] ? `Hiç görsel üretilemedi: ${outcome.failed[0].error}` : "Hiç görsel üretilemedi.");
+          return stop(outcome.failed[0] ? t("mockupRun.noImagesError", { error: outcome.failed[0].error }) : t("mockupRun.noImages"));
         }
         set({ status: "ready", order: defaultSelectionPrimaryAware(outcome.images, new Map(p.mockups.map((m) => [m.id, m])), slots), notes: msgs });
         return outcome.cancelled ? "cancelled" : "ok";
       } catch (err) {
-        return stop(errMsg(err, "Üretim başarısız oldu."));
+        return stop(errMsg(err, t("mockupRun.renderFailed")));
       }
     },
-    [patch, reader, releasePair],
+    [patch, reader, releasePair, t],
   );
 
   const renderAll = useCallback(
@@ -296,11 +325,18 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
   useEffect(() => {
     renderAllRef.current = renderAll;
   }, [renderAll]);
+  const runAutoRef = useRef<(todo: string[], token: number) => Promise<void>>(async () => undefined);
+  /** Calisan otomatik tur varsa gecersiz kilar (kapanista / yeniden baslayista). */
+  const invalidateAuto = useCallback(() => {
+    autoToken.current++;
+  }, []);
   useEffect(() => {
     modeRef.current = "idle";
-    void renderAllRef.current(keys);
+    autoToken.current++;
+    if (!autoRef.current) void renderAllRef.current(keys);
     const urls = urlsRef.current;
     return () => {
+      invalidateAuto();
       const ctx = ctxRef.current;
       if (ctx) {
         ctx.stale = true;
@@ -309,7 +345,7 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
       for (const list of urls.values()) for (const u of list) URL.revokeObjectURL(u);
       urls.clear();
     };
-  }, [keys]);
+  }, [keys, invalidateAuto]);
 
   // --- Yukleme ---
 
@@ -317,7 +353,7 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
     async (key: string): Promise<PairOutcome> => {
       const pair = pairByKey.get(key);
       const s = statesRef.current[key];
-      if (!pair || !s?.plan) return { ok: false, error: "Çizim planı bulunamadı; yeniden çizin." };
+      if (!pair || !s?.plan) return { ok: false, error: t("mockupRun.planNotFound") };
       const { sku, profile } = pair;
       const selected = s.order.map((k) => s.images.get(k)).filter((i): i is Img => !!i);
       const extra = s.saveUnselected ? [...s.images.values()].filter((i) => !s.order.includes(i.key)) : [];
@@ -361,23 +397,23 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
         });
         const selectedFailed = failed.filter((f) => f.target.selected);
         if (selectedFailed.length > 0) {
-          return fail(`${selectedFailed.length} görsel Drive'a yüklenemedi (${selectedFailed[0].error}). İlan güncellenmedi; tekrar deneyin.`);
+          return fail(t("mockupRun.uploadFailedN", { count: selectedFailed.length, error: selectedFailed[0].error }));
         }
         const fin = await finalizeMockupRunAction({ runId: prep.data.runId, trashPrevious: s.trashPrevious });
         if (!fin.ok) return fail(fin.error);
         const result: FinalizeRunResult = {
           ...fin.data,
-          warnings: [...fin.data.warnings, ...(failed.length > 0 ? [`${failed.length} seçilmeyen görsel Drive'a kaydedilemedi.`] : [])],
+          warnings: [...fin.data.warnings, ...(failed.length > 0 ? [t("mockupRun.unselectedNotSaved", { count: failed.length })] : [])],
         };
         releasePair(key);
         patch(key, { status: "done", result, order: [], error: null });
-        toast.success(`${sku.code} · ${profile.name}: taslak ilan ${fin.data.listingCreated ? "oluşturuldu" : "güncellendi"}`);
+        toast.success(t(fin.data.listingCreated ? "mockupRun.pairCreated" : "mockupRun.pairUpdated", { sku: sku.code, profile: profile.name }));
         return { ok: true };
       } catch (err) {
-        return fail(errMsg(err, "Yükleme başarısız oldu."));
+        return fail(errMsg(err, t("mockupRun.uploadFailed")));
       }
     },
-    [pairByKey, patch, releasePair],
+    [pairByKey, patch, releasePair, t],
   );
 
   const startQueue = useCallback(
@@ -420,6 +456,63 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
   const curKey = queue ? queue.keys[queue.index] : null;
   const curUpload = curKey ? states[curKey]?.upload : null;
 
+  // --- Otomatik kip: kucuk turlarla ciz -> varsayilan secimle yukle -> gorselleri serbest birak ---
+  const runAuto = useCallback(
+    async (todo: string[], token: number) => {
+      autoStop.current = false;
+      setSummary(null);
+      const stopped = () => token !== autoToken.current || autoStop.current;
+      for (const chunk of chunkKeys(todo, AUTO_CHUNK)) {
+        if (stopped()) return;
+        const needRender = chunk.filter((k) => {
+          const st = statesRef.current[k]?.status;
+          return st === "unrendered" || st === "render-failed";
+        });
+        if (needRender.length > 0) {
+          await renderAll(needRender);
+          if (stopped()) return;
+        }
+        const entriesNow = chunk.map((k) => entryOf(k, statesRef.current[k]));
+        const ready = new Set([...selectQueue(entriesNow, "all"), ...selectQueue(entriesNow, "failed")]);
+        const upload = chunk.filter((k) => ready.has(k));
+        if (upload.length > 0) {
+          await startQueue(upload);
+          if (stopRef.current.aborted) autoStop.current = true;
+          if (stopped()) return;
+        }
+      }
+      if (token !== autoToken.current) return;
+      const all = Object.values(statesRef.current);
+      setSummary({
+        done: all.filter((x) => x.status === "done").length,
+        failed: all.filter((x) => x.status === "failed" || x.status === "render-failed").length,
+        skipped: all.filter((x) => x.status === "unrendered" || x.status === "ready").length,
+      });
+    },
+    [renderAll, startQueue],
+  );
+  useEffect(() => {
+    runAutoRef.current = runAuto;
+  }, [runAuto]);
+  // Otomatik kip: acilista cizim -> yukleme hattini baslatir (jeton, yukaridaki acilis etkisinde artirilir)
+  useEffect(() => {
+    if (autoRef.current) void runAutoRef.current(keys, autoToken.current);
+  }, [keys]);
+
+  function retryAuto() {
+    const todo = keys.filter((k) => ["unrendered", "render-failed", "failed", "ready"].includes(states[k].status));
+    const token = ++autoToken.current;
+    void runAuto(todo, token);
+  }
+
+  const listingIds = useMemo(
+    () => [...new Set(keys.flatMap((k) => (states[k]?.status === "done" && states[k].result ? [states[k].result!.listingId] : [])))],
+    [keys, states],
+  );
+  useEffect(() => {
+    onResultsRef.current?.({ listingIds, total: keys.length, done: counts.done, failed: counts.failed + counts["render-failed"], busy });
+  }, [listingIds, keys.length, counts, busy]);
+
   function setSel(key: string, fn: (o: string[]) => string[]) {
     patch(key, (s) => ({ order: fn(s.order) }));
   }
@@ -442,31 +535,36 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Önce tüm SKU × profil çiftleri bu sekmede (tarayıcıda) çizilir; sonra her çift için hangi görsellerin ilana gireceğini seçip tek
-        düğmeyle hepsini sırayla Drive&apos;a yükleyebilirsiniz. Çizim ve yükleme bitene kadar sayfayı açık tutun.
-      </p>
+      <p className="text-sm text-muted-foreground">{auto ? t("mockupRun.introAuto") : t("mockupRun.introManual")}</p>
 
       {mode === "rendering" && (
         <div className="space-y-2 rounded-xl border p-3">
           <ProgressBar done={renderProg.pair - 1 + (renderProg.total > 0 ? renderProg.done / renderProg.total : 0)} total={renderProg.pairs || 1} />
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span className="tabular-nums text-muted-foreground">
-              Çiziliyor: {Math.max(1, renderProg.pair)}/{renderProg.pairs} çift
-              {renderProg.total > 0 ? ` · görsel ${renderProg.done}/${renderProg.total}` : " · plan hazırlanıyor…"}
+              {t("mockupRun.rendering", { pair: Math.max(1, renderProg.pair), pairs: renderProg.pairs })}
+              {renderProg.total > 0 ? ` · ${t("mockupRun.renderImages", { done: renderProg.done, total: renderProg.total })}` : ` · ${t("mockupRun.planPreparing")}`}
             </span>
-            <Button type="button" variant="outline" size="sm" onClick={() => ctxRef.current?.ac.abort()}>
-              <Square /> İptal
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                autoStop.current = true;
+                ctxRef.current?.ac.abort();
+              }}
+            >
+              <Square /> {t("mockupRun.cancel")}
             </Button>
           </div>
         </div>
       )}
 
-      {mode === "idle" && toRender.length > 0 && (
+      {mode === "idle" && toRender.length > 0 && !auto && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed p-3 text-sm">
-          <span className="text-muted-foreground">{toRender.length} çift çizilmedi.</span>
+          <span className="text-muted-foreground">{t("mockupRun.notRendered", { count: toRender.length })}</span>
           <Button type="button" variant="outline" size="sm" onClick={() => void renderAll(toRender)}>
-            <RotateCcw /> Çizilmeyenleri çiz
+            <RotateCcw /> {t("mockupRun.renderRest")}
           </Button>
         </div>
       )}
@@ -474,9 +572,9 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
       <div className="space-y-3 rounded-xl border p-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="tabular-nums text-muted-foreground">
-            {counts.done}/{keys.length} tamam
-            {counts.failed + counts["render-failed"] > 0 ? ` · ${counts.failed + counts["render-failed"]} hata` : ""}
-            {totalMb > 0 ? ` · bellekte ≈ ${totalMb.toFixed(0)} MB` : ""}
+            {t("mockupRun.doneOf", { done: counts.done, total: keys.length })}
+            {counts.failed + counts["render-failed"] > 0 ? ` · ${t("mockupRun.errorsN", { count: counts.failed + counts["render-failed"] })}` : ""}
+            {totalMb > 0 ? ` · ${t("mockupRun.memory", { mb: totalMb.toFixed(0) })}` : ""}
           </span>
         </div>
 
@@ -488,13 +586,20 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
             />
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="tabular-nums text-muted-foreground">
-                {progressLabel(queue.index + 1, queue.keys.length, curUpload?.done ?? 0, curUpload?.total ?? 0)}
-                {curUpload && curUpload.total === 0 ? " · hazırlanıyor…" : ""}
+                {t("mockupRun.pairProgress", { i: Math.min(queue.index + 1, queue.keys.length), n: queue.keys.length })}
+                {(curUpload?.total ?? 0) > 0 ? ` · ${t("mockupRun.fileProgress", { done: curUpload?.done ?? 0, total: curUpload?.total ?? 0 })}` : ""}
+                {curUpload && curUpload.total === 0 ? ` · ${t("mockupRun.preparing")}` : ""}
               </span>
-              <Button type="button" variant="outline" size="sm" onClick={() => {
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
                   stopRef.current.aborted = true;
-                }}>
-                <Square /> Mevcut çiftten sonra durdur
+                  autoStop.current = true;
+                }}
+              >
+                <Square /> {t("mockupRun.stopAfterCurrent")}
               </Button>
             </div>
           </div>
@@ -507,7 +612,7 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
               return (
                 <li key={b.key}>
                   {p?.sku.code} × {p?.profile.name}:{" "}
-                  {b.reason === "over" ? `Etsy ${MAX_LISTING_IMAGES} görsel sınırı aşılıyor; seçimi azaltın.` : "ilana mockup seçilmedi; bu çift yüklenmeyecek."}
+                  {b.reason === "over" ? t("mockupRun.blockedOver", { max: MAX_LISTING_IMAGES }) : t("mockupRun.blockedEmpty")}
                 </li>
               );
             })}
@@ -515,13 +620,25 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" disabled={mode !== "idle" || allQueue.length === 0} onClick={() => void startQueue(allQueue)}>
-            {mode === "uploading" ? <Loader2 className="animate-spin" /> : <UploadCloud />}
-            Hepsini sırayla Drive&apos;a yükle ve taslaklara ekle ({allQueue.length})
-          </Button>
-          {failedQueue.length > 0 && (
+          {(!auto || showGrid) && (
+            <Button type="button" disabled={mode !== "idle" || allQueue.length === 0} onClick={() => void startQueue(allQueue)}>
+              {mode === "uploading" ? <Loader2 className="animate-spin" /> : <UploadCloud />}
+              {t("mockupRun.uploadAll", { count: allQueue.length })}
+            </Button>
+          )}
+          {(!auto || showGrid) && failedQueue.length > 0 && (
             <Button type="button" variant="outline" disabled={mode !== "idle"} onClick={() => void startQueue(failedQueue)}>
-              <RotateCcw /> Hatalıları tekrar dene ({failedQueue.length})
+              <RotateCcw /> {t("mockupRun.retryFailed", { count: failedQueue.length })}
+            </Button>
+          )}
+          {auto && mode === "idle" && counts.done < keys.length && (
+            <Button type="button" disabled={mode !== "idle"} onClick={retryAuto}>
+              <RotateCcw /> {t("mockupRun.resume")}
+            </Button>
+          )}
+          {auto && (
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowGrid((v) => !v)} aria-pressed={showGrid}>
+              <SlidersHorizontal /> {showGrid ? t("mockupRun.hideDetails") : t("mockupRun.showDetails")}
             </Button>
           )}
         </div>
@@ -534,24 +651,28 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
               <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
             )}
             <span>
-              Özet: {summary.done} çift tamamlandı
-              {summary.failed > 0 ? `, ${summary.failed} çift hata verdi (kartlarda nedenleri var; "Hatalıları tekrar dene" yalnızca bunları yükler)` : ""}
-              {summary.skipped > 0 ? `, ${summary.skipped} çift durdurulduğu için atlandı` : ""}.
+              {t("mockupRun.summaryDone", { count: summary.done })}
+              {summary.failed > 0 ? `, ${t("mockupRun.summaryFailed", { count: summary.failed })}` : ""}
+              {summary.skipped > 0 ? `, ${t("mockupRun.summarySkipped", { count: summary.skipped })}` : ""}.
             </span>
           </p>
         )}
       </div>
 
-      <FilterBar
-        options={filterOptions}
-        filters={filters}
-        onChange={setFilters}
-        disabled={mode !== "idle" || editableKeys.length === 0}
-        onSelectAll={() => editableKeys.forEach((k) => bulk(k, "select"))}
-        onClearAll={() => editableKeys.forEach((k) => bulk(k, "clear"))}
-      />
+      {auto && !showGrid && <CompactList pairs={pairs} states={states} keys={keys} />}
 
-      <div className="space-y-3">
+      {(!auto || showGrid) && (
+        <FilterBar
+          options={filterOptions}
+          filters={filters}
+          onChange={setFilters}
+          disabled={mode !== "idle" || editableKeys.length === 0}
+          onSelectAll={() => editableKeys.forEach((k) => bulk(k, "select"))}
+          onClearAll={() => editableKeys.forEach((k) => bulk(k, "clear"))}
+        />
+      )}
+
+      <div className={cn("space-y-3", auto && !showGrid && "hidden")}>
         {pairs.map((p) => {
           const key = pairKey(p);
           const s = states[key];
@@ -586,19 +707,60 @@ export function MockupRun({ pairs, onBusyChange }: { pairs: RunPair[]; onBusyCha
 
 // --- Tek SKU x profil karti ----------------------------------------------------------------------------
 
-const STATUS_LABEL: Record<PairStatus, string> = {
-  unrendered: "Çizim bekliyor",
-  rendering: "Çiziliyor",
-  "render-failed": "Hata",
-  ready: "Bekliyor",
-  uploading: "Yükleniyor",
-  done: "Tamam",
-  failed: "Hata",
-};
+const STATUS_KEY = {
+  unrendered: "mockupRun.status.unrendered",
+  rendering: "mockupRun.status.rendering",
+  "render-failed": "mockupRun.status.error",
+  ready: "mockupRun.status.ready",
+  uploading: "mockupRun.status.uploading",
+  done: "mockupRun.status.done",
+  failed: "mockupRun.status.error",
+} as const;
 
 function StatusChip({ status }: { status: PairStatus }) {
+  const t = useT();
   const bad = status === "failed" || status === "render-failed";
-  return <Badge variant={bad ? "destructive" : status === "done" ? "default" : "secondary"}>{STATUS_LABEL[status]}</Badge>;
+  return <Badge variant={bad ? "destructive" : status === "done" ? "default" : "secondary"}>{t(STATUS_KEY[status])}</Badge>;
+}
+
+/** Otomatik kipte (ayrintili secim kapaliyken) her cift icin tek satirlik durum. */
+function CompactList({ pairs, states, keys }: { pairs: RunPair[]; states: Record<string, PairState>; keys: string[] }) {
+  const t = useT();
+  return (
+    <ul className="divide-y rounded-xl border" data-testid="run-compact">
+      {pairs.map((p, i) => {
+        const s = states[keys[i]];
+        if (!s) return null;
+        return (
+          <li key={keys[i]} className="flex flex-wrap items-center gap-2 p-2.5 text-sm">
+            <span className="font-mono font-medium">{p.sku.code}</span>
+            <span className="text-muted-foreground">×</span>
+            <span className="min-w-0 truncate">{p.profile.name}</span>
+            <span className="ml-auto flex items-center gap-2">
+              {s.status === "uploading" && s.upload.total > 0 && (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {s.upload.done}/{s.upload.total}
+                </span>
+              )}
+              {s.status === "rendering" && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+              <StatusChip status={s.status} />
+              {s.status === "done" && s.result && (
+                <Link href={`/listings/${s.result.listingId}`} className="text-xs underline underline-offset-4">
+                  {t("mockupRun.openListing")}
+                </Link>
+              )}
+            </span>
+            {s.error && <p className="basis-full text-xs text-destructive">{s.error.message}</p>}
+            {s.status === "render-failed" && s.error?.noMockups && (
+              <Link href={`/profiles/${p.profile.id}`} className="basis-full text-xs underline underline-offset-4">
+                {t("mockupRun.goProfileMockups")}
+              </Link>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function PairCard({
@@ -628,11 +790,12 @@ function PairCard({
   onUploadOne: () => void;
   onRerender: () => void;
 }) {
+  const t = useT();
   const { sku, profile } = pair;
   const { status, plan, images, order, error, notes, result, upload } = state;
   const editable = idle && (status === "ready" || status === "failed");
   const budget = listingBudget(plan?.fixedPhotos.length ?? 0, order.length);
-  const folderPath = plan ? `Etsy Tasarımları / ${plan.sku.sectionName} / ${sku.code} / ${sanitizeName(profile.name, 120) || "Profil"}` : null;
+  const folderPath = plan ? `Etsy Tasarımları / ${plan.sku.sectionName} / ${sku.code} / ${sanitizeName(profile.name, 120) || t("mockupRun.profileFallback")}` : null;
   const orderedList = plan ? composeListingImages(order, plan.fixedPhotos, plan.profile.fixedPhotosPosition) : [];
   const showBody = status === "ready" || status === "uploading" || status === "failed";
   const filtersActive = hasActiveFilters(filters);
@@ -651,9 +814,9 @@ function PairCard({
               <span>{profile.name}</span>
             </CardTitle>
             <CardDescription>
-              {sku.designCount} tasarım · {profile.mockupCount} boş mockup · {profile.fixedCount} sabit görsel
-              {profile.hasVideo ? " · video" : ""}
-              {showBody ? ` · ${order.length} seçili` : ""}
+              {t("mockupRun.card.meta", { designs: sku.designCount, blanks: profile.mockupCount, fixed: profile.fixedCount })}
+              {profile.hasVideo ? ` · ${t("mockupRun.card.video")}` : ""}
+              {showBody ? ` · ${t("mockupRun.card.selected", { count: order.length })}` : ""}
             </CardDescription>
           </button>
           <div className="flex items-center gap-2">
@@ -675,7 +838,7 @@ function PairCard({
                 <p>{error.message}</p>
                 {error.noMockups && (
                   <Link href={`/profiles/${profile.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                    Profilin mockup&apos;larına git
+                    {t("mockupRun.goProfileMockups")}
                   </Link>
                 )}
               </div>
@@ -684,11 +847,11 @@ function PairCard({
 
           {(status === "render-failed" || status === "unrendered") && (
             <Button type="button" variant="outline" size="sm" disabled={!idle} onClick={onRerender}>
-              {status === "render-failed" ? "Tekrar çiz" : "Çiz"}
+              {status === "render-failed" ? t("mockupRun.card.reRender") : t("mockupRun.card.render")}
             </Button>
           )}
 
-          {status === "rendering" && <p className="text-sm text-muted-foreground">Çiziliyor…</p>}
+          {status === "rendering" && <p className="text-sm text-muted-foreground">{t("mockupRun.card.rendering")}</p>}
 
           {notes.length > 0 && (
             <ul className="space-y-1 text-xs text-muted-foreground">
@@ -701,14 +864,14 @@ function PairCard({
           {plan && showBody && images.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <Button type="button" variant="outline" size="xs" disabled={!editable} onClick={() => onBulk("select")} data-testid="select-visible">
-                {filtersActive ? "Filtredekileri seç" : "Tümünü seç"}
+                {filtersActive ? t("mockupRun.card.selectFiltered") : t("mockupRun.card.selectAll")}
               </Button>
               <Button type="button" variant="outline" size="xs" disabled={!editable} onClick={() => onBulk("clear")} data-testid="clear-visible">
-                {filtersActive ? "Filtredekileri temizle" : "Temizle"}
+                {filtersActive ? t("mockupRun.card.clearFiltered") : t("mockupRun.card.clear")}
               </Button>
               {filtersActive && (
                 <span data-testid="visible-count">
-                  {visible.size}/{images.size} görsel gösteriliyor
+                  {t("mockupRun.card.visibleCount", { visible: visible.size, total: images.size })}
                 </span>
               )}
             </div>
@@ -721,21 +884,21 @@ function PairCard({
           {plan && showBody && (
             <div className="space-y-4 rounded-xl border p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-medium">İlandaki sıra</h3>
+                <h3 className="text-sm font-medium">{t("mockupRun.card.orderInListing")}</h3>
                 <span
                   className={cn("text-sm font-semibold tabular-nums", budget.over ? "text-destructive" : "text-foreground")}
-                  aria-label="Seçilen görsel sayısı"
+                  aria-label={t("mockupRun.card.selectedCountAria")}
                 >
                   {budget.total}/{budget.limit}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {order.length} mockup + {budget.fixed} sabit fotoğraf
-                {plan.video ? " · video ilana ayrıca eklenir" : ""}. Sabit fotoğraflar mockup&apos;lardan{" "}
-                {plan.profile.fixedPhotosPosition === "before" ? "önce" : "sonra"} gelir.
+                {t("mockupRun.card.orderSummary", { mockups: order.length, fixed: budget.fixed })}
+                {plan.video ? ` · ${t("mockupRun.card.videoAdded")}` : ""}.{" "}
+                {t(plan.profile.fixedPhotosPosition === "before" ? "mockupRun.card.fixedBefore" : "mockupRun.card.fixedAfter")}
               </p>
               {orderedList.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Henüz görsel seçilmedi.</p>
+                <p className="text-sm text-muted-foreground">{t("mockupRun.card.noneSelected")}</p>
               ) : (
                 <ol className="space-y-1.5">
                   {(() => {
@@ -747,7 +910,7 @@ function PairCard({
                             <span className="w-6 text-center text-xs tabular-nums text-muted-foreground">{i + 1}</span>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={mediaThumbUrl(entry.item.id, 100)} alt="" className="size-10 rounded-md bg-muted object-cover" />
-                            <span className="min-w-0 flex-1 truncate">Sabit fotoğraf · {entry.item.fileName}</span>
+                            <span className="min-w-0 flex-1 truncate">{t("mockupRun.card.fixedPhoto", { name: entry.item.fileName })}</span>
                           </li>
                         );
                       }
@@ -760,18 +923,18 @@ function PairCard({
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           {img && <img src={img.url} alt="" className="size-10 rounded-md bg-muted object-cover" />}
                           <span className="min-w-0 flex-1 truncate">
-                            {img ? `Tasarım ${img.designNumber} · ${img.colorValue} · ${img.viewLabel}` : entry.item}
+                            {img ? t("mockupRun.card.imageLabel", { n: img.designNumber, color: img.colorValue, view: img.viewLabel }) : entry.item}
                           </span>
                           {img && primaryIds.has(img.mockupId) && (
-                            <span className="flex items-center gap-0.5 text-xs text-amber-600 dark:text-amber-400" title="Ana görsel: ilanda ilk sıraya konur">
-                              <Star className="size-3.5 fill-current" /> Ana
+                            <span className="flex items-center gap-0.5 text-xs text-amber-600 dark:text-amber-400" title={t("mockupRun.card.primaryTitle")}>
+                              <Star className="size-3.5 fill-current" /> {t("mockupRun.card.primaryShort")}
                             </span>
                           )}
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon"
-                            aria-label="Yukarı taşı"
+                            aria-label={t("mockupRun.card.moveUp")}
                             disabled={!editable || idx === 0}
                             onClick={() => onMove(idx, -1)}
                           >
@@ -781,7 +944,7 @@ function PairCard({
                             type="button"
                             variant="ghost"
                             size="icon"
-                            aria-label="Aşağı taşı"
+                            aria-label={t("mockupRun.card.moveDown")}
                             disabled={!editable || idx === order.length - 1}
                             onClick={() => onMove(idx, 1)}
                           >
@@ -796,20 +959,20 @@ function PairCard({
               {plan.video && <p className="text-xs text-muted-foreground">Video: {plan.video.fileName}</p>}
               {budget.over && (
                 <p className="text-xs text-destructive">
-                  Etsy ilan başına en fazla {budget.limit} görsel kabul eder; bazı mockup&apos;ların işaretini kaldırın.
+                  {t("mockupRun.card.overBudget", { limit: budget.limit })}
                 </p>
               )}
 
               <div className="space-y-2 border-t pt-3">
-                {folderPath && <p className="text-xs text-muted-foreground">Drive klasörü: {folderPath}</p>}
+                {folderPath && <p className="text-xs text-muted-foreground">{t("mockupRun.card.driveFolder", { path: folderPath })}</p>}
                 <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
                   <Checkbox
                     checked={state.saveUnselected}
                     disabled={!editable}
                     onCheckedChange={(v) => onSetOption({ saveUnselected: v === true })}
-                    aria-label="Seçilmeyenleri de Drive'a kaydet"
+                    aria-label={t("mockupRun.card.saveUnselected")}
                   />
-                  Seçilmeyenleri de Drive&apos;a kaydet
+                  {t("mockupRun.card.saveUnselected")}
                 </label>
                 {plan.previousCount > 0 && (
                   <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
@@ -817,14 +980,14 @@ function PairCard({
                       checked={state.trashPrevious}
                       disabled={!editable}
                       onCheckedChange={(v) => onSetOption({ trashPrevious: v === true })}
-                      aria-label="Önceki mockup'ları çöpe taşı"
+                      aria-label={t("mockupRun.card.trashPrevious")}
                     />
-                    Önceki mockup&apos;ları çöpe taşı ({plan.previousCount} dosya)
+                    {t("mockupRun.card.trashPreviousCount", { count: plan.previousCount })}
                   </label>
                 )}
                 {plan.listing && (
                   <p className="text-xs text-muted-foreground">
-                    Bu SKU × profil için taslak ilan zaten var; görselleri ve videosu güncellenecek (diğer alanlar korunur).
+                    {t("mockupRun.card.listingExists")}
                   </p>
                 )}
               </div>
@@ -833,13 +996,13 @@ function PairCard({
                 <div className="space-y-1">
                   <ProgressBar done={upload.done} total={upload.total || 1} />
                   <p className="text-xs text-muted-foreground tabular-nums">
-                    {upload.total === 0 ? "Yükleme hazırlanıyor…" : `Drive'a yükleniyor: ${upload.done}/${upload.total}`}
+                    {upload.total === 0 ? t("mockupRun.card.uploadPreparing") : t("mockupRun.card.uploading", { done: upload.done, total: upload.total })}
                   </p>
                 </div>
               )}
               <Button type="button" variant="outline" size="sm" disabled={!canUploadOne || order.length === 0 || budget.over} onClick={onUploadOne}>
                 {status === "uploading" ? <Loader2 className="animate-spin" /> : <UploadCloud />}
-                Yalnız bunu yükle
+                {t("mockupRun.card.uploadOne")}
               </Button>
             </div>
           )}
@@ -848,10 +1011,10 @@ function PairCard({
             <div className="space-y-3 rounded-xl border border-primary/40 p-3 text-sm">
               <p className="flex items-center gap-2 font-medium">
                 <CheckCircle2 className="size-4 text-primary" />
-                Taslak ilan {result.listingCreated ? "oluşturuldu" : "güncellendi"}: {result.imageCount} görsel
-                {result.hasVideo ? " + video" : ""}.
+                {t(result.listingCreated ? "mockupRun.card.draftCreated" : "mockupRun.card.draftUpdated", { count: result.imageCount })}
+                {result.hasVideo ? ` ${t("mockupRun.card.plusVideo")}` : ""}.
               </p>
-              {result.trashed > 0 && <p className="text-muted-foreground">{result.trashed} önceki mockup Drive çöpüne taşındı.</p>}
+              {result.trashed > 0 && <p className="text-muted-foreground">{t("mockupRun.card.trashed", { count: result.trashed })}</p>}
               {result.warnings.length > 0 && (
                 <ul className="space-y-1 text-xs text-muted-foreground">
                   {result.warnings.map((w, i) => (
@@ -861,13 +1024,13 @@ function PairCard({
               )}
               <div className="flex flex-wrap gap-2">
                 <Link href={`/listings/${result.listingId}`} className={buttonVariants({ size: "sm" })}>
-                  İlanı aç
+                  {t("mockupRun.openListing")}
                 </Link>
                 <Link href="/listings?view=table&sync=unsynced" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                  Toplu Düzenle&apos;de aç
+                  {t("mockupRun.openInTable")}
                 </Link>
                 <Button type="button" variant="outline" size="sm" disabled={!idle} onClick={onRerender}>
-                  Yeniden üret
+                  {t("mockupRun.card.regenerate")}
                 </Button>
               </div>
             </div>
@@ -907,6 +1070,7 @@ function PreviewGrid({
   full: boolean;
   onToggle: (key: string) => void;
 }) {
+  const t = useT();
   const primaryIds = new Set(plan.mockups.filter((m) => m.isPrimary).map((m) => m.id));
   return (
     <div className="space-y-5">
@@ -916,8 +1080,8 @@ function PreviewGrid({
         return (
           <section key={d.id} className="space-y-2">
             <h3 className="flex flex-wrap items-center gap-2 text-sm font-medium">
-              Tasarım {d.number}
-              <span className="text-xs font-normal text-muted-foreground">{INK_TONE_LABELS[d.inkTone]}</span>
+              {t("mockupRun.grid.design", { n: d.number })}
+              <span className="text-xs font-normal text-muted-foreground">{t(`mockupRun.tone.${d.inkTone}` as TranslationKey)}</span>
             </h3>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {list.map((img) => {
@@ -935,13 +1099,13 @@ function PreviewGrid({
                     )}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img.url} alt={`Tasarım ${img.designNumber} · ${img.colorValue} · ${img.viewLabel}`} className="aspect-[4/5] w-full bg-muted object-contain" />
+                    <img src={img.url} alt={t("mockupRun.card.imageLabel", { n: img.designNumber, color: img.colorValue, view: img.viewLabel })} className="aspect-[4/5] w-full bg-muted object-contain" />
                     <span className="absolute left-2 top-2 rounded-md bg-background/90 p-1 shadow-sm">
                       <Checkbox
                         checked={checked}
                         disabled={disabled}
                         onCheckedChange={() => onToggle(img.key)}
-                        aria-label={`Tasarım ${img.designNumber} ${img.colorValue} ${img.viewLabel} ilana ekle`}
+                        aria-label={t("mockupRun.grid.addToListing", { n: img.designNumber, color: img.colorValue, view: img.viewLabel })}
                       />
                     </span>
                     {checked && (
@@ -951,11 +1115,11 @@ function PreviewGrid({
                     )}
                     {primaryIds.has(img.mockupId) && (
                       <span className="absolute bottom-12 left-2 flex items-center gap-0.5 rounded-md bg-background/90 px-1.5 py-0.5 text-[11px] font-medium text-amber-600 shadow-sm dark:text-amber-400">
-                        <Star className="size-3 fill-current" /> Ana görsel
+                        <Star className="size-3 fill-current" /> {t("mockupRun.grid.primaryImage")}
                       </span>
                     )}
                     <span className="space-y-0.5 p-2 text-xs">
-                      <span className="block font-medium">Tasarım {img.designNumber}</span>
+                      <span className="block font-medium">{t("mockupRun.grid.design", { n: img.designNumber })}</span>
                       <span className="block truncate text-muted-foreground">
                         {img.colorValue} · {img.viewLabel}
                       </span>
@@ -988,11 +1152,12 @@ function FilterBar({
   onSelectAll: () => void;
   onClearAll: () => void;
 }) {
+  const t = useT();
   const dims: { key: keyof MockupFilters; label: string }[] = [
-    { key: "garmentTypes", label: "Tişört türü" },
-    { key: "genders", label: "Cinsiyet" },
-    { key: "views", label: "Görünüm" },
-    { key: "placements", label: "Tasarım yeri" },
+    { key: "garmentTypes", label: t("mockupRun.filters.garmentType") },
+    { key: "genders", label: t("mockupRun.filters.gender") },
+    { key: "views", label: t("mockupRun.filters.view") },
+    { key: "placements", label: t("mockupRun.filters.placement") },
   ];
   const shown = dims.filter((d) => options[d.key].length > 0);
   if (shown.length === 0) return null;
@@ -1011,26 +1176,26 @@ function FilterBar({
               value={filters[d.key]}
               onChange={(next) => onChange({ ...filters, [d.key]: next })}
               options={options[d.key]}
-              placeholder="Hepsi"
+              placeholder={t("mockupRun.filters.all")}
             />
           </div>
         ))}
         {active && (
           <Button type="button" variant="ghost" size="sm" onClick={() => onChange(EMPTY_MOCKUP_FILTERS)}>
-            Filtreleri temizle
+            {t("mockupRun.filters.clear")}
           </Button>
         )}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onSelectAll}>
-            {active ? "Filtredekileri tüm çiftlerde seç" : "Tümünü seç"}
+            {active ? t("mockupRun.filters.selectFilteredAll") : t("mockupRun.card.selectAll")}
           </Button>
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onClearAll}>
-            {active ? "Filtredekileri tüm çiftlerde temizle" : "Tümünü temizle"}
+            {active ? t("mockupRun.filters.clearFilteredAll") : t("mockupRun.filters.clearAll")}
           </Button>
         </span>
       </div>
       <p className="text-xs text-muted-foreground">
-        Filtreler yalnızca gösterilen önizlemeleri ve &quot;Tümünü seç / temizle&quot; düğmelerini etkiler; gizli görsellerin mevcut seçimi korunur. Filtre bu çalışmaya özeldir.
+        {t("mockupRun.filters.note")}
       </p>
     </div>
   );

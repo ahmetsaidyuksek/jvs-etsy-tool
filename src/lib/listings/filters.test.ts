@@ -74,4 +74,12 @@ describe("Ilanlar sorgusu", () => {
     assert.equal(filtersScope(a), filtersScope(b));
     assert.notEqual(filtersScope(a), filtersScope(parseListingsQuery({ origin: "imported" })));
   });
+
+  test("ids filtresi (Yeni urun sihirbazi baglantisi) temizlenir, URL'e yazilir", () => {
+    const q = parseListingsQuery({ ids: "a1,b2,../x,a1" });
+    assert.deepEqual(q.ids, ["a1", "b2"]);
+    assert.equal(hasActiveFilters(q), true);
+    assert.equal(buildListingsHref({ ids: ["a1", "b2"] }), "/listings?ids=a1%2Cb2");
+    assert.equal(parseListingsQuery({}).ids, undefined);
+  });
 });

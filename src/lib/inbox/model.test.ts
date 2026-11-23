@@ -54,7 +54,7 @@ describe("buildInbox", () => {
     const [cat] = buildInbox(d);
     assert.equal(cat.id, "mockups");
     assert.equal(cat.tasks.length, 2);
-    assert.equal(cat.tasks[0].href, "/mockup?section=x&skus=s1,s2");
+    assert.equal(cat.tasks[0].href, "/yeni-urun?step=mockup&section=x&skus=s1%2Cs2");
     assert.equal(cat.tasks[1].id, "profileColors:p1");
     assert.equal(cat.tasks[1].vars.colors, "A, B, C, D +2");
     assert.equal(cat.tasks[1].href, "/profiles/p1#bos-mockup");
@@ -66,9 +66,9 @@ describe("buildInbox", () => {
         { id: "a", sectionId: "x" },
         { id: "b", sectionId: "y" },
       ]),
-      "/mockup",
+      "/yeni-urun?step=mockup",
     );
-    assert.equal(mockupLinkForSkus([]), "/mockup");
+    assert.equal(mockupLinkForSkus([]), "/yeni-urun?step=mockup");
   });
 
   test("baglantilar: Etsy yok, Drive kok yok, cron sirri yok; jeton eskiyse uyari", () => {

@@ -38,7 +38,10 @@ import { cn } from "cn";
 import type { InkTone } from "@/lib/profiles/types";
 import { formatSkuCode } from "@/lib/sections/code";
 import { mockupHref } from "@/lib/mockup/preselect";
-import { FILE_ROLE_LABELS, type FileRole } from "@/lib/sections/types";
+import { type FileRole } from "@/lib/sections/types";
+import { useT } from "@/lib/i18n/client";
+import type { TFunction } from "@/lib/i18n/translate";
+import type { TranslationKey } from "@/lib/i18n/types";
 import { EXTRA_ROLES, type ExtraRole } from "@/lib/design-roles";
 import { putFile, runPool } from "@/lib/uploads/browser";
 import { fromFileList, readDrop, type PickedFile } from "@/lib/uploads/folder-drop";
@@ -130,6 +133,8 @@ function mimeFor(file: File): Mime | null {
   return byExt;
 }
 
+const roleKey = (role: FileRole) => `upload.roles.${role}` as TranslationKey;
+
 const selectCls =
   "h-8 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 
@@ -148,13 +153,17 @@ export function UploadClient({
   mode = "new",
   addTo,
   onDone,
+  continueHref,
 }: {
   sections: UploadSection[];
   driveConnected: boolean;
   mode?: "new" | "add";
   addTo?: AddTarget;
   onDone?: () => void;
+  /** Bitince "devam" baglantisi (bolum, yuklenen SKU kimlikleri) -> adres. Verilmezse eski davranis: /mockup on secimi. */
+  continueHref?: (sectionId: string, skuIds: string[]) => string;
 }) {
+  const t = useT();
   const adding = mode === "add" && !!addTo;
   const canUpload = driveConnected && (adding || sections.length > 0);
   const [draft, setDraft] = useState<Draft>(emptyDraft<Handle>());
@@ -248,13 +257,13 @@ export function UploadClient({
     for (const file of list) {
       const mime = mimeFor(file);
       if (!mime) {
-        toast.error(`"${file.name}" desteklenmiyor (yalnızca PNG, JPG, WEBP; uzantı ve tür uyuşmalı).`);
+        toast.error(t("upload.toast.unsupported", { name: file.name }));
         rejected++;
       } else if (file.size > MAX_FILE_BYTES) {
-        toast.error(`"${file.name}" 100 MB sınırını aşıyor.`);
+        toast.error(t("upload.toast.tooBig", { name: file.name }));
         rejected++;
       } else if (file.size === 0) {
-        toast.error(`"${file.name}" boş.`);
+        toast.error(t("upload.toast.empty", { name: file.name }));
         rejected++;
       } else {
         accepted.push({ file, mime });
@@ -263,10 +272,10 @@ export function UploadClient({
     const existing = countFiles(draft) + draft.orphans.length;
     const room = Math.max(MAX_FILES_PER_BATCH - existing, 0);
     if (accepted.length > room) {
-      toast.error(`Bir seferde en fazla ${MAX_FILES_PER_BATCH} dosya eklenebilir; ${accepted.length - room} dosya alınmadı.`);
+      toast.error(t("upload.toast.batchLimit", { max: MAX_FILES_PER_BATCH, skipped: accepted.length - room }));
       accepted.length = room;
     }
-    if (rejected > 0 && accepted.length > 0) toast.message(`${accepted.length} dosya eklendi, ${rejected} dosya reddedildi.`);
+    if (rejected > 0 && accepted.length > 0) toast.message(t("upload.toast.addedRejected", { added: accepted.length, rejected }));
     return accepted;
   }
 
@@ -287,7 +296,7 @@ export function UploadClient({
     if (fromFolder) {
       // Klasörlerde görsel olmayan dosyalar olağandır: tek tek hata vermek yerine sessizce atlanır, sayısı bildirilir.
       list = picked.filter((p) => mimeFor(p.file) !== null);
-      if (list.length < picked.length) toast.message(`${picked.length - list.length} dosya (PNG/JPG/WEBP dışı) atlandı.`);
+      if (list.length < picked.length) toast.message(t("upload.toast.skippedNonImage", { count: picked.length - list.length }));
     }
     const accepted = acceptFiles(list.map((p) => p.file));
     if (accepted.length === 0) return;
@@ -313,7 +322,7 @@ export function UploadClient({
 
   function onPickFolder(e: React.ChangeEvent<HTMLInputElement>) {
     const r = fromFileList(e.target.files ?? []);
-    if (r.truncated) toast.error("Klasörde çok fazla dosya var; ilk 2000 dosya okundu.");
+    if (r.truncated) toast.error(t("upload.toast.folderTruncated"));
     addPicked(r.picked);
     e.target.value = "";
   }
@@ -327,7 +336,7 @@ export function UploadClient({
   function onDropFiles(dt: DataTransfer) {
     // webkitGetAsEntry yalnızca bu (senkron) çağrıda geçerlidir; readDrop girdileri hemen toplar.
     void readDrop(dt).then((r) => {
-      if (r.truncated) toast.error("Klasörde çok fazla dosya var; ilk 2000 dosya okundu.");
+      if (r.truncated) toast.error(t("upload.toast.folderTruncated"));
       addPicked(r.picked);
     });
   }
@@ -427,11 +436,11 @@ export function UploadClient({
     const src = draft.skus.flatMap((s) => s.designs).find((d) => d.id === designId);
     if (role === "front" && EXTRA_ROLES.some((r) => src?.[r])) return out;
     draft.skus.forEach((s, si) => {
-      const code = estimates.codes.get(s.id) ?? `${si + 1}. SKU`;
-      s.designs.forEach((t, ti) => {
+      const code = estimates.codes.get(s.id) ?? t("upload.nthSku", { n: si + 1 });
+      s.designs.forEach((td, ti) => {
         for (const r of EXTRA_ROLES) {
-          if (t[r] !== null || (t.id === designId && (role === "front" || r === role))) continue;
-          out.push({ value: `${t.id}:${r}`, label: `${code} · ${(adding ? addTo.nextNumber - 1 : 0) + ti + 1}. tasarım → ${FILE_ROLE_LABELS[r]}` });
+          if (td[r] !== null || (td.id === designId && (role === "front" || r === role))) continue;
+          out.push({ value: `${td.id}:${r}`, label: `${code} · ${t("upload.nthDesign", { n: (adding ? addTo.nextNumber - 1 : 0) + ti + 1 })} → ${t(roleKey(r))}` });
         }
       });
     });
@@ -442,14 +451,14 @@ export function UploadClient({
     const out = new Map<string, string[]>();
     for (const s of draft.skus) {
       const errs: string[] = [];
-      if (!adding && (!s.sectionId || !sectionById.has(s.sectionId))) errs.push("Bölüm seçilmeli.");
-      if (s.designs.length === 0) errs.push("En az bir tasarım olmalı.");
+      if (!adding && (!s.sectionId || !sectionById.has(s.sectionId))) errs.push(t("upload.err.sectionRequired"));
+      if (s.designs.length === 0) errs.push(t("upload.err.needDesign"));
       const existing = adding ? addTo.nextNumber - 1 : 0;
-      if (s.designs.length + existing > MAX_DESIGNS_PER_SKU) errs.push(`Bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} tasarım olabilir.`);
+      if (s.designs.length + existing > MAX_DESIGNS_PER_SKU) errs.push(t("upload.err.maxDesigns", { max: MAX_DESIGNS_PER_SKU }));
       if (errs.length) out.set(s.id, errs);
     }
     return out;
-  }, [draft.skus, sectionById, adding, addTo]);
+  }, [draft.skus, sectionById, adding, addTo, t]);
 
   /** Taslaktaki her dosya: rol + kontrol sonucu + sorunlar (analiz sürerken kısmi) */
   const fileInfos = useMemo(() => {
@@ -513,14 +522,14 @@ export function UploadClient({
         if (!res.ok) throw Object.assign(new Error(res.error), { reported: true });
         patchFile(f.id, { status: "done", loaded: f.file.size, error: undefined });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Yükleme başarısız.";
+        const msg = err instanceof Error ? err.message : t("upload.err.uploadFailed");
         if (!(err as { reported?: boolean }).reported) {
           await failFileAction(f.skuFileId, msg).catch(() => undefined);
         }
         patchFile(f.id, { status: "failed", error: msg });
       }
     },
-    [patchFile],
+    [patchFile, t],
   );
 
   function payloadDesign(d: DDesign) {
@@ -612,7 +621,7 @@ export function UploadClient({
         if (finals.current.get(it.id)?.key !== key) {
           const fin = await finalizeFile(it.file, trim);
           if (fin.size > MAX_FILE_BYTES) {
-            toast.error(`"${it.file.name}" kırpıldıktan sonra 100 MB sınırını aşıyor.`);
+            toast.error(t("upload.toast.tooBigAfterTrim", { name: it.file.name }));
             return false;
           }
           finals.current.set(it.id, { key, blob: fin.blob, size: fin.size, hash: fin.hash });
@@ -628,9 +637,9 @@ export function UploadClient({
         try {
           const res = await findDuplicateHashesAction(hashes);
           if (res.ok) for (const m of res.data.matches) known.set(m.hash, [...(known.get(m.hash) ?? []), m]);
-          else toast.warning(`Tekrar kontrolü yapılamadı: ${res.error}`);
+          else toast.warning(t("upload.toast.dupCheckFailed", { error: res.error }));
         } catch {
-          toast.warning("Tekrar kontrolü yapılamadı; yükleme devam ediyor.");
+          toast.warning(t("upload.toast.dupCheckFailedContinue"));
         }
       }
 
@@ -642,17 +651,17 @@ export function UploadClient({
         if (k && k.length > 0) {
           report.set(h.id, { kind: "known", text: describeKnownDuplicate(k[0]) + (k.length > 1 ? ` (+${k.length - 1})` : "") });
         } else if (batch.has(h.id)) {
-          report.set(h.id, { kind: "batch", text: nameOf.get(batch.get(h.id)!) ?? "başka dosya" });
+          report.set(h.id, { kind: "batch", text: nameOf.get(batch.get(h.id)!) ?? t("upload.otherFile") });
         }
       }
       setDupReport(report);
       if (report.size > 0) {
-        toast.warning(`${report.size} dosya tekrar görünüyor; her biri için "Yine de yükle" veya "Atla" seçin.`);
+        toast.warning(t("upload.toast.dupsFound", { count: report.size }));
         return false;
       }
       return true;
     } catch {
-      toast.error("Dosyalar yüklemeye hazırlanamadı.");
+      toast.error(t("upload.toast.prepareFailed"));
       return false;
     } finally {
       setPreparing(null);
@@ -715,7 +724,7 @@ export function UploadClient({
       try {
         res = await call();
       } catch {
-        res = { ok: false, error: "Sunucuya ulaşılamadı." };
+        res = { ok: false, error: t("upload.err.serverUnreachable") };
       }
 
       if (!res.ok) {
@@ -780,7 +789,7 @@ export function UploadClient({
                   if (!p) return f;
                   const name = p.fileName ?? f.name;
                   if (p.error || !p.uploadUrl) {
-                    return { ...f, name, skuFileId: p.skuFileId, status: "failed" as const, error: p.error ?? "Yükleme adresi alınamadı." };
+                    return { ...f, name, skuFileId: p.skuFileId, status: "failed" as const, error: p.error ?? t("upload.err.noUploadUrl") };
                   }
                   return { ...f, name, skuFileId: p.skuFileId };
                 }),
@@ -829,11 +838,10 @@ export function UploadClient({
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
           <p>
-            Google Drive bağlı değil; yükleme kapalı. Dosyaların Drive&apos;a gidebilmesi için{" "}
+            {t("upload.driveNotConnected")}{" "}
             <Link href="/settings" className="font-medium underline underline-offset-4">
-              Ayarlar
+              {t("upload.goToSettings")}
             </Link>
-            &apos;dan bağlanın.
           </p>
         </div>
       )}
@@ -841,11 +849,10 @@ export function UploadClient({
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
           <p>
-            Henüz Bölüm yok; yükleme kapalı. Önce{" "}
+            {t("upload.noSections")}{" "}
             <Link href="/bolumler" className="font-medium underline underline-offset-4">
-              Bölümler
-            </Link>{" "}
-            sayfasından bir Bölüm oluşturun.
+              {t("upload.goToSections")}
+            </Link>
           </p>
         </div>
       )}
@@ -856,7 +863,7 @@ export function UploadClient({
     return (
       <div className="space-y-4">
         {notices}
-        <RunView run={run} phase={phase} sections={sectionById} addTo={adding ? addTo : undefined} onRetry={retry} onReset={reset} busy={busy} />
+        <RunView run={run} phase={phase} sections={sectionById} addTo={adding ? addTo : undefined} onRetry={retry} onReset={reset} busy={busy} continueHref={continueHref} />
       </div>
     );
   }
@@ -868,7 +875,7 @@ export function UploadClient({
         .filter((x) => x.d[role] === null)
         .map(({ s, d, i }) => ({
           id: d.id,
-          label: `${estimates.codes.get(s.id) ?? "SKU"} · ${(adding ? addTo.nextNumber - 1 : 0) + i + 1}. tasarım — ${d.front.name}`,
+          label: `${estimates.codes.get(s.id) ?? "SKU"} · ${t("upload.nthDesign", { n: (adding ? addTo.nextNumber - 1 : 0) + i + 1 })} — ${d.front.name}`,
         })),
     );
 
@@ -896,13 +903,12 @@ export function UploadClient({
         <Upload className="size-8 text-muted-foreground" />
         <div>
           <p className="font-medium">
-            {adding ? `${addTo.code} için yeni tasarım dosyalarını buraya bırakın` : "Tasarım dosyalarını buraya bırakın"}
+            {adding ? t("upload.dropAdd", { code: addTo.code }) : t("upload.drop")}
           </p>
           <p className="text-sm text-muted-foreground">
-            PNG, JPG veya WEBP · en fazla 100 MB · bir seferde {MAX_FILES_PER_BATCH} dosya · klasör de bırakabilirsiniz.{" "}
-            {adding ? "Her ön dosya yeni bir tasarım olur" : "Dosyalar tek tek bırakılırsa her ön dosya kendi SKU'su olur"}; arka/kol/yaka dosyaları adından eşleşir (
-            <span className="font-mono">kedi.png</span>, <span className="font-mono">kedi_arka.png</span>,{" "}
-            <span className="font-mono">kedi_kol.png</span>; ek: <span className="font-mono">front/ön/f</span>,{" "}
+            {t("upload.dropHint", { max: MAX_FILES_PER_BATCH })} {adding ? t("upload.dropHintAdd") : t("upload.dropHintNew")}{" "}
+            {t("upload.dropHintNaming")} (<span className="font-mono">cat.png</span>, <span className="font-mono">cat_back.png</span>,{" "}
+            <span className="font-mono">cat_sleeve.png</span>; <span className="font-mono">front/ön/f</span>,{" "}
             <span className="font-mono">back/arka/b</span>, <span className="font-mono">sleeve/kol/sagkol</span>,{" "}
             <span className="font-mono">solkol</span>, <span className="font-mono">sagkolic</span>, <span className="font-mono">solkolic</span>,{" "}
             <span className="font-mono">yaka/collar</span>).
@@ -928,10 +934,10 @@ export function UploadClient({
         />
         <div className="flex flex-wrap justify-center gap-2">
           <Button type="button" disabled={!canUpload} onClick={() => inputRef.current?.click()}>
-            Dosya seç
+            {t("upload.pickFiles")}
           </Button>
           <Button type="button" variant="outline" disabled={!canUpload} onClick={() => folderInputRef.current?.click()}>
-            <FolderOpen /> Klasör seç
+            <FolderOpen /> {t("upload.pickFolder")}
           </Button>
         </div>
       </div>
@@ -941,12 +947,12 @@ export function UploadClient({
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3 rounded-xl border bg-card p-4">
             {!adding && (
               <label className="space-y-1 text-sm">
-                <span className="block text-xs font-medium text-muted-foreground">Tüm SKU&apos;lar için Bölüm</span>
+                <span className="block text-xs font-medium text-muted-foreground">{t("upload.defaultSection")}</span>
                 <select
                   className={cn(selectCls, "w-52")}
                   value={defaultSectionId}
                   onChange={(e) => changeDefaultSection(e.target.value)}
-                  aria-label="Tüm SKU'lar için Bölüm"
+                  aria-label={t("upload.defaultSection")}
                 >
                   {sections.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -957,33 +963,33 @@ export function UploadClient({
               </label>
             )}
             <div className="space-y-1">
-              <span className="block text-xs font-medium text-muted-foreground">Tüm tasarımlar için mürekkep tonu</span>
-              <ToneControl value={defaultTone} onChange={changeDefaultTone} label="Varsayılan mürekkep tonu" />
+              <span className="block text-xs font-medium text-muted-foreground">{t("upload.defaultTone")}</span>
+              <ToneControl value={defaultTone} onChange={changeDefaultTone} label={t("upload.defaultToneLabel")} />
             </div>
             {!adding && hasFolderDesigns && (
               <label className="space-y-1 text-sm">
-                <span className="block text-xs font-medium text-muted-foreground">Klasör düzeni</span>
+                <span className="block text-xs font-medium text-muted-foreground">{t("upload.folderLayout")}</span>
                 <select
                   className={cn(selectCls, "w-64")}
                   value={folderMode}
                   onChange={(e) => changeFolderMode(e.target.value as FolderMode)}
-                  aria-label="Klasör düzeni"
-                  title="Değiştirince klasörden gelen tasarımlar yeniden gruplanır (elle yaptığınız birleştirmeler sıfırlanır)."
+                  aria-label={t("upload.folderLayout")}
+                  title={t("upload.folderLayoutTitle")}
                 >
-                  <option value="single">Hepsi tek SKU (30&apos;dan sonra yeni SKU)</option>
-                  <option value="perFolder">Her alt klasör ayrı SKU</option>
+                  <option value="single">{t("upload.layoutSingle")}</option>
+                  <option value="perFolder">{t("upload.layoutPerFolder")}</option>
                 </select>
               </label>
             )}
             <p className="ml-auto text-sm tabular-nums text-muted-foreground" data-testid="counters">
-              {draft.skus.length} SKU · {totalDesigns} tasarım · {totalFiles} dosya · toplam {fmtMB(totalBytes)}
+              {t("upload.counters", { skus: draft.skus.length, designs: totalDesigns, files: totalFiles, size: fmtMB(totalBytes) })}
             </p>
           </div>
 
           {!adding && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={selected.size < 2 || mergedDesignCount > MAX_DESIGNS_PER_SKU} onClick={merge} title={mergedDesignCount > MAX_DESIGNS_PER_SKU ? `Birleşince ${mergedDesignCount} tasarım olur; bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} olabilir` : undefined}>
-                <Combine /> Tek SKU&apos;da birleştir
+              <Button type="button" variant="outline" size="sm" disabled={selected.size < 2 || mergedDesignCount > MAX_DESIGNS_PER_SKU} onClick={merge} title={mergedDesignCount > MAX_DESIGNS_PER_SKU ? t("upload.mergeTooMany", { count: mergedDesignCount, max: MAX_DESIGNS_PER_SKU }) : undefined}>
+                <Combine /> {t("upload.merge")}
               </Button>
               <Button
                 type="button"
@@ -992,14 +998,12 @@ export function UploadClient({
                 disabled={draft.skus.length === 0 || selected.size === draft.skus.length}
                 onClick={() => setSelected(new Set(draft.skus.map((s) => s.id)))}
               >
-                Tümünü seç
+                {t("upload.selectAll")}
               </Button>
               <Button type="button" variant="ghost" size="sm" disabled={selected.size === 0} onClick={() => setSelected(new Set())}>
-                Seçimi temizle
+                {t("upload.clearSelection")}
               </Button>
-              <span className="text-xs text-muted-foreground">
-                {selected.size} SKU seçili — birleştirince seçilenlerin tasarımları ilk seçilen SKU&apos;da toplanır.
-              </span>
+              <span className="text-xs text-muted-foreground">{t("upload.selectedHint", { count: selected.size })}</span>
             </div>
           )}
 
@@ -1007,7 +1011,7 @@ export function UploadClient({
             <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
               {[...estimates.ranges].map(([sid, r]) => (
                 <Badge key={sid} variant="outline" className="font-normal">
-                  {sectionById.get(sid)?.name}: <span className="font-mono">{r.count === 1 ? r.first : `${r.first} – ${r.last}`}</span> · tahmini
+                  {sectionById.get(sid)?.name}: <span className="font-mono">{r.count === 1 ? r.first : `${r.first} – ${r.last}`}</span> · {t("upload.estimated")}
                 </Badge>
               ))}
             </div>
@@ -1016,15 +1020,14 @@ export function UploadClient({
           {draft.orphans.length > 0 && (
             <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3" data-testid="orphans">
               <p className="flex items-center gap-2 text-sm font-medium">
-                <AlertTriangle className="size-4 text-amber-600" /> Eşleşmeyen {draft.orphans.length} arka/kol dosyası — bir tasarıma
-                bağlamazsanız yüklenmez.
+                <AlertTriangle className="size-4 text-amber-600" /> {t("upload.orphans", { count: draft.orphans.length })}
               </p>
               <ul className="space-y-1.5">
                 {draft.orphans.map((o) => {
                   const choices = designChoices(o.role);
                   return (
                     <li key={o.id} className="flex flex-wrap items-center gap-2 text-sm">
-                      <Badge variant="outline">{FILE_ROLE_LABELS[o.role]}</Badge>
+                      <Badge variant="outline">{t(roleKey(o.role))}</Badge>
                       <span className="max-w-[16rem] truncate font-mono text-xs" title={o.name}>
                         {o.name}
                       </span>
@@ -1032,10 +1035,10 @@ export function UploadClient({
                         className={cn(selectCls, "h-7 w-64 max-w-full")}
                         value=""
                         onChange={(e) => e.target.value && setDraft((prev) => attachOrphan(prev, o.id, e.target.value))}
-                        aria-label={`${o.name} hangi tasarıma eklensin`}
+                        aria-label={t("upload.orphanAttachAria", { name: o.name })}
                         disabled={choices.length === 0}
                       >
-                        <option value="">{choices.length === 0 ? "Boş tasarım yok" : "Tasarıma ekle…"}</option>
+                        <option value="">{choices.length === 0 ? t("upload.noFreeDesign") : t("upload.attachToDesign")}</option>
                         {choices.map((c) => (
                           <option key={c.id} value={c.id}>
                             {c.label}
@@ -1048,7 +1051,7 @@ export function UploadClient({
                           if (c?.state === "done" && !c.a.empty) applyAutoTone(o.id, c.a.suggestion);
                         }}
                       >
-                        Ön dosya yap
+                        {t("upload.makeFront")}
                       </Button>
                       <Button
                         type="button"
@@ -1056,7 +1059,7 @@ export function UploadClient({
                         size="icon-xs"
                         className="text-muted-foreground hover:text-destructive"
                         onClick={() => setDraft((prev) => removeOrphan(prev, o.id))}
-                        aria-label={`${o.name} dosyasını kaldır`}
+                        aria-label={t("upload.removeFileAria", { name: o.name })}
                       >
                         <X />
                       </Button>
@@ -1126,7 +1129,7 @@ export function UploadClient({
                 moveTargets={moveTargets}
                 onMoveFile={onMoveFile}
                 onDetachFile={onDetachFile}
-                skuTargets={draft.skus.filter((o) => o.id !== s.id && o.designs.length < MAX_DESIGNS_PER_SKU).map((o) => ({ id: o.id, label: `${estimates.codes.get(o.id) ?? `${draft.skus.indexOf(o) + 1}. SKU`} (${o.designs.length} tasarım)` }))}
+                skuTargets={draft.skus.filter((o) => o.id !== s.id && o.designs.length < MAX_DESIGNS_PER_SKU).map((o) => ({ id: o.id, label: `${estimates.codes.get(o.id) ?? t("upload.nthSku", { n: draft.skus.indexOf(o) + 1 })} (${t("upload.designsCount", { count: o.designs.length })})` }))}
                 onMoveDesignToSku={onMoveDesignToSku}
               />
             ))}
@@ -1140,16 +1143,16 @@ export function UploadClient({
             >
               {preparing ? <Loader2 className="animate-spin" /> : <Upload />}{" "}
               {preparing
-                ? `Dosyalar hazırlanıyor ${preparing.done}/${preparing.total}…`
-                : `${draft.skus.length} SKU · ${totalDesigns} tasarım · ${totalFiles} dosyayı Drive'a yükle`}
+                ? t("upload.preparing", { done: preparing.done, total: preparing.total })
+                : t("upload.uploadButton", { skus: draft.skus.length, designs: totalDesigns, files: totalFiles })}
             </Button>
             <ChecksSummary warn={checkTotals.warn} block={checkTotals.block} dup={checkTotals.dup} analyzing={checkTotals.analyzing} />
-            {checkTotals.block > 0 && <p className="text-sm text-destructive">Engel olan dosyaları kaldırmadan yüklenemez.</p>}
+            {checkTotals.block > 0 && <p className="text-sm text-destructive">{t("upload.blockedFiles")}</p>}
             <Button type="button" variant="ghost" onClick={reset}>
-              Temizle
+              {t("upload.clear")}
             </Button>
-            {errors.size > 0 && <p className="text-sm text-destructive">{errors.size} SKU&apos;da düzeltilmesi gereken hata var.</p>}
-            {draft.orphans.length > 0 && <p className="text-sm text-amber-600">{draft.orphans.length} eşleşmeyen dosya yüklenmeyecek.</p>}
+            {errors.size > 0 && <p className="text-sm text-destructive">{t("upload.skuErrors", { count: errors.size })}</p>}
+            {draft.orphans.length > 0 && <p className="text-sm text-amber-600">{t("upload.orphansNotUploaded", { count: draft.orphans.length })}</p>}
           </div>
         </>
       )}
@@ -1234,17 +1237,18 @@ function SkuCard({
   skuTargets: { id: string; label: string }[];
   onMoveDesignToSku: (designId: string, skuId: string) => void;
 }) {
+  const t = useT();
   return (
     <div
       className={cn("space-y-3 rounded-xl border bg-card p-3", errors.length > 0 && "border-destructive/60", selected && "ring-2 ring-primary")}
       data-testid="sku-card"
     >
       <div className="flex flex-wrap items-center gap-2">
-        {!adding && <Checkbox checked={selected} onCheckedChange={(v) => onSelect(v === true)} aria-label={`${index + 1}. SKU'yu seç`} />}
+        {!adding && <Checkbox checked={selected} onCheckedChange={(v) => onSelect(v === true)} aria-label={t("upload.card.selectSku", { n: index + 1 })} />}
         <span className="text-sm tabular-nums text-muted-foreground">{index + 1}.</span>
         {code && (
-          <span className="font-mono text-sm font-medium" title={adding ? undefined : "Numara yükleme anında ayrılır; bu nedenle tahminidir."}>
-            {code} {!adding && <span className="font-sans text-xs font-normal text-muted-foreground">· tahmini</span>}
+          <span className="font-mono text-sm font-medium" title={adding ? undefined : t("upload.card.estimatedTitle")}>
+            {code} {!adding && <span className="font-sans text-xs font-normal text-muted-foreground">· {t("upload.estimated")}</span>}
           </span>
         )}
         {!adding && (
@@ -1252,9 +1256,9 @@ function SkuCard({
             className={cn(selectCls, "w-44", !sku.sectionId && "border-destructive")}
             value={sku.sectionId}
             onChange={(e) => onSection(e.target.value)}
-            aria-label="Bölüm"
+            aria-label={t("upload.card.section")}
           >
-            <option value="">Bölüm seç…</option>
+            <option value="">{t("upload.card.pickSection")}</option>
             {sections.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -1265,7 +1269,7 @@ function SkuCard({
         <span
           className={cn("text-xs tabular-nums", sku.designs.length > MAX_DESIGNS_PER_SKU ? "font-medium text-destructive" : "text-muted-foreground")}
         >
-          {sku.designs.length}/{MAX_DESIGNS_PER_SKU} tasarım
+          {t("upload.card.designsOfMax", { count: sku.designs.length, max: MAX_DESIGNS_PER_SKU })}
         </span>
         {!adding && (
           <Button
@@ -1274,8 +1278,8 @@ function SkuCard({
             size="icon-sm"
             className="ml-auto text-muted-foreground hover:text-destructive"
             onClick={onRemoveSku}
-            aria-label="SKU'yu kaldır"
-            title="SKU'yu kaldır"
+            aria-label={t("upload.card.removeSku")}
+            title={t("upload.card.removeSku")}
           >
             <Trash2 />
           </Button>
@@ -1301,16 +1305,16 @@ function SkuCard({
               <TeePreview src={d.front.handle.url} tone={d.inkTone} suggested={autoTone.get(d.front.id)?.tone ?? null} className="self-start" />
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold tabular-nums">Tasarım {n}</span>
+                  <span className="font-semibold tabular-nums">{t("upload.card.design", { n })}</span>
                   {d.front.handle.folder && (
                     <span className="inline-flex max-w-[12rem] items-center gap-1 truncate text-xs text-muted-foreground" title={d.front.handle.folder}>
                       <FolderOpen className="size-3 shrink-0" /> {d.front.handle.folder.split("/").pop()}
                     </span>
                   )}
-                  <ToneControl value={d.inkTone} onChange={(v) => onTone(d.id, v)} label={`Tasarım ${n} mürekkep tonu`} />
+                  <ToneControl value={d.inkTone} onChange={(v) => onTone(d.id, v)} label={t("upload.card.toneLabel", { n })} />
                   {!d.toneTouched && autoTone.get(d.front.id)?.tone === d.inkTone && <AutoToneBadge confidence={autoTone.get(d.front.id)!.confidence} />}
                   <div className="ml-auto flex items-center gap-1">
-                    <Button type="button" variant="outline" size="icon-sm" disabled={i === 0} onClick={() => onMove(d.id, -1)} aria-label="Yukarı taşı">
+                    <Button type="button" variant="outline" size="icon-sm" disabled={i === 0} onClick={() => onMove(d.id, -1)} aria-label={t("upload.card.moveUp")}>
                       <ArrowUp />
                     </Button>
                     <Button
@@ -1319,13 +1323,13 @@ function SkuCard({
                       size="icon-sm"
                       disabled={i === sku.designs.length - 1}
                       onClick={() => onMove(d.id, 1)}
-                      aria-label="Aşağı taşı"
+                      aria-label={t("upload.card.moveDown")}
                     >
                       <ArrowDown />
                     </Button>
                     {!adding && sku.designs.length > 1 && (
-                      <Button type="button" variant="outline" size="xs" onClick={() => onSplit(d.id)} title="Bu tasarımı kendi SKU'suna ayır">
-                        <Scissors /> Ayır
+                      <Button type="button" variant="outline" size="xs" onClick={() => onSplit(d.id)} title={t("upload.card.splitTitle")}>
+                        <Scissors /> {t("upload.card.split")}
                       </Button>
                     )}
                     {!adding && skuTargets.length > 0 && (
@@ -1333,10 +1337,10 @@ function SkuCard({
                         className={cn(selectCls, "h-6 w-32 text-xs")}
                         value=""
                         onChange={(e) => e.target.value && onMoveDesignToSku(d.id, e.target.value)}
-                        aria-label={`Tasarım ${n} başka SKU'ya taşınsın`}
-                        title="Bu tasarımı başka bir SKU'ya taşı"
+                        aria-label={t("upload.card.moveToSkuAria", { n })}
+                        title={t("upload.card.moveToSkuTitle")}
                       >
-                        <option value="">SKU&apos;ya taşı…</option>
+                        <option value="">{t("upload.card.moveToSku")}</option>
                         {skuTargets.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.label}
@@ -1350,8 +1354,8 @@ function SkuCard({
                       size="icon-sm"
                       className="text-muted-foreground hover:text-destructive"
                       onClick={() => onRemoveDesign(d.id)}
-                      aria-label="Tasarımı kaldır"
-                      title="Tasarımı kaldır"
+                      aria-label={t("upload.card.removeDesign")}
+                      title={t("upload.card.removeDesign")}
                     >
                       <Trash2 />
                     </Button>
@@ -1361,12 +1365,12 @@ function SkuCard({
                   {allFiles(d).map(({ role, f }) => (
                     <li key={f.id} className="flex flex-wrap items-center gap-2 text-xs">
                       <Badge variant="outline" className="font-normal">
-                        {FILE_ROLE_LABELS[role]}
+                        {t(roleKey(role))}
                       </Badge>
                       {code && (
-                        <span className="font-mono" title="Tahmini Drive dosya adı">
+                        <span className="font-mono" title={t("upload.card.estimatedFileName")}>
                           {designFileName(code, n, role, f.handle.ext)}
-                          {!adding && <span className="font-sans text-muted-foreground"> · tahmini</span>}
+                          {!adding && <span className="font-sans text-muted-foreground"> · {t("upload.estimated")}</span>}
                         </span>
                       )}
                       <span className="max-w-[16rem] truncate text-muted-foreground" title={f.name}>
@@ -1391,10 +1395,10 @@ function SkuCard({
                               className={cn(selectCls, "h-6 w-28 text-xs")}
                               value=""
                               onChange={(e) => e.target.value && onMoveFile(f.id, d.id, role, e.target.value)}
-                              aria-label={`${f.name} dosyasını taşı`}
-                              title={role === "front" ? "Bu ön dosyayı başka bir tasarıma ek dosya (arka/kol/yaka...) olarak birleştir" : "Bu dosyayı başka bir tasarıma / role taşı"}
+                              aria-label={t("upload.card.moveFileAria", { name: f.name })}
+                              title={role === "front" ? t("upload.card.mergeFrontTitle") : t("upload.card.moveFileTitle")}
                             >
-                              <option value="">{role === "front" ? "Birleştir…" : "Taşı…"}</option>
+                              <option value="">{role === "front" ? t("upload.card.mergeInto") : t("upload.card.moveInto")}</option>
                               {targets.map((t) => (
                                 <option key={t.value} value={t.value}>
                                   {t.label}
@@ -1405,8 +1409,8 @@ function SkuCard({
                         );
                       })()}
                       {role !== "front" && (
-                        <Button type="button" variant="outline" size="xs" onClick={() => onDetachFile(d.id, role, f.id)} title="Bu dosyayı kendi tasarımına ayır">
-                          <Scissors /> Ayrı tasarım
+                        <Button type="button" variant="outline" size="xs" onClick={() => onDetachFile(d.id, role, f.id)} title={t("upload.card.detachTitle")}>
+                          <Scissors /> {t("upload.card.detach")}
                         </Button>
                       )}
                       {role !== "front" && (
@@ -1416,7 +1420,7 @@ function SkuCard({
                           size="icon-xs"
                           className="text-muted-foreground hover:text-destructive"
                           onClick={() => onRemoveFile(d.id, role)}
-                          aria-label={`${FILE_ROLE_LABELS[role]} dosyasını kaldır`}
+                          aria-label={t("upload.card.removeRoleFile", { role: t(roleKey(role)) })}
                         >
                           <X />
                         </Button>
@@ -1432,12 +1436,12 @@ function SkuCard({
                         key={r}
                         className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-input px-2 text-xs hover:bg-muted"
                       >
-                        <Paperclip className="size-3" /> {FILE_ROLE_LABELS[r]} dosyası ekle
+                        <Paperclip className="size-3" /> {t("upload.card.addRoleFile", { role: t(roleKey(r)) })}
                         <input
                           type="file"
                           hidden
                           accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
-                          aria-label={`Tasarım ${n} ${FILE_ROLE_LABELS[r]} dosyası`}
+                          aria-label={t("upload.card.roleFileAria", { n, role: t(roleKey(r)) })}
                           onChange={(e) => {
                             onAttach(d.id, r, Array.from(e.target.files ?? []));
                             e.target.value = "";
@@ -1463,13 +1467,13 @@ function SkuCard({
   );
 }
 
-function skuStatus(g: RunSku): { label: string; tone: "muted" | "busy" | "ok" | "bad" } {
+function skuStatus(g: RunSku, t: TFunction): { label: string; tone: "muted" | "busy" | "ok" | "bad" } {
   const files = g.designs.flatMap((d) => d.files);
-  if (g.error) return { label: "Hata", tone: "bad" };
-  if (files.every((f) => f.status === "done")) return { label: "Tamam", tone: "ok" };
-  if (files.some((f) => f.status === "uploading")) return { label: "Yükleniyor", tone: "busy" };
-  if (files.some((f) => f.status === "failed") && !files.some((f) => f.status === "pending")) return { label: "Hata", tone: "bad" };
-  return { label: "Bekliyor", tone: "muted" };
+  if (g.error) return { label: t("upload.run.error"), tone: "bad" };
+  if (files.every((f) => f.status === "done")) return { label: t("upload.run.done"), tone: "ok" };
+  if (files.some((f) => f.status === "uploading")) return { label: t("upload.run.uploading"), tone: "busy" };
+  if (files.some((f) => f.status === "failed") && !files.some((f) => f.status === "pending")) return { label: t("upload.run.error"), tone: "bad" };
+  return { label: t("upload.run.waiting"), tone: "muted" };
 }
 
 function RunView({
@@ -1480,6 +1484,7 @@ function RunView({
   onRetry,
   onReset,
   busy,
+  continueHref,
 }: {
   run: RunSku[];
   phase: "uploading" | "done" | "edit";
@@ -1488,11 +1493,13 @@ function RunView({
   onRetry: (f: RunFile) => void;
   onReset: () => void;
   busy: boolean;
+  continueHref?: (sectionId: string, skuIds: string[]) => string;
 }) {
+  const t = useT();
   const files = run.flatMap((g) => g.designs.flatMap((d) => d.files));
   const doneFiles = files.filter((f) => f.status === "done").length;
   const failedFiles = files.filter((f) => f.status === "failed").length;
-  const doneSkus = run.filter((g) => skuStatus(g).tone === "ok").length;
+  const doneSkus = run.filter((g) => skuStatus(g, t).tone === "ok").length;
   const designTotal = run.reduce((n, g) => n + g.designs.length, 0);
   const totalBytes = files.reduce((n, f) => n + f.file.size, 0);
   const loadedBytes = files.reduce((n, f) => n + (f.status === "done" ? f.file.size : f.loaded), 0);
@@ -1506,11 +1513,11 @@ function RunView({
       <div className="space-y-2 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="font-medium tabular-nums">
-            {doneFiles}/{files.length} dosya · {designTotal} tasarım · {doneSkus}/{run.length} SKU
-            {failedFiles > 0 && <span className="text-destructive"> · {failedFiles} hata</span>}
+            {t("upload.run.summary", { done: doneFiles, files: files.length, designs: designTotal, skusDone: doneSkus, skus: run.length })}
+            {failedFiles > 0 && <span className="text-destructive"> · {t("upload.run.errorsN", { count: failedFiles })}</span>}
           </span>
           <span className="tabular-nums text-muted-foreground">
-            {phase === "uploading" ? "Yükleniyor — sayfayı kapatmayın" : "Tamamlandı"} · %{pct}
+            {phase === "uploading" ? t("upload.run.uploadingKeepOpen") : t("upload.run.completed")} · %{pct}
           </span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
@@ -1520,13 +1527,13 @@ function RunView({
 
       <div className="space-y-2">
         {run.map((g) => {
-          const st = skuStatus(g);
+          const st = skuStatus(g, t);
           return (
             <div key={g.id} className="rounded-xl border bg-card p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono font-medium">{g.code ?? "SKU"}</span>
                 <span className="text-xs text-muted-foreground">
-                  {g.designs.length} tasarım · {addTo ? addTo.sectionName : sections.get(g.sectionId)?.name}
+                  {t("upload.designsCount", { count: g.designs.length })} · {addTo ? addTo.sectionName : sections.get(g.sectionId)?.name}
                 </span>
                 <Badge variant={st.tone === "bad" ? "destructive" : st.tone === "ok" ? "default" : "secondary"} className="ml-auto">
                   {st.tone === "busy" && <Loader2 className="animate-spin" />}
@@ -1542,7 +1549,7 @@ function RunView({
                     return (
                       <li key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
                         <Badge variant="outline" className="font-normal">
-                          {FILE_ROLE_LABELS[f.role]}
+                          {t(roleKey(f.role))}
                         </Badge>
                         <span className="min-w-0 max-w-[18rem] truncate font-mono text-xs" title={f.name}>
                           {f.name}
@@ -1554,11 +1561,11 @@ function RunView({
                           />
                         </div>
                         <span className="w-24 text-right text-xs tabular-nums text-muted-foreground">
-                          {f.status === "done" ? "Tamam" : f.status === "uploading" ? `%${fp}` : f.status === "failed" ? "Hata" : "Bekliyor"}
+                          {f.status === "done" ? t("upload.run.done") : f.status === "uploading" ? `%${fp}` : f.status === "failed" ? t("upload.run.error") : t("upload.run.waiting")}
                         </span>
                         {f.status === "failed" && f.skuFileId && (
                           <Button type="button" size="xs" variant="outline" onClick={() => onRetry(f)}>
-                            <RotateCw /> Tekrar dene
+                            <RotateCw /> {t("upload.run.retry")}
                           </Button>
                         )}
                         {f.status === "failed" && f.error && <span className="basis-full pl-1 text-xs text-destructive">{f.error}</span>}
@@ -1574,30 +1581,30 @@ function RunView({
 
       {phase === "done" && (
         <div className="space-y-3 rounded-xl border bg-card p-4">
-          <h2 className="font-semibold">Özet</h2>
+          <h2 className="font-semibold">{t("upload.run.summaryTitle")}</h2>
           {bySection.size === 0 ? (
-            <p className="text-sm text-muted-foreground">Hiç SKU oluşturulamadı.</p>
+            <p className="text-sm text-muted-foreground">{t("upload.run.noSkus")}</p>
           ) : (
             [...bySection].map(([sid, list]) => (
               <div key={sid} className="space-y-1">
                 <Link href={`/bolumler/${sid}`} className="text-sm font-medium underline-offset-4 hover:underline">
-                  {addTo ? addTo.sectionName : (sections.get(sid)?.name ?? "Bölüm")}
+                  {addTo ? addTo.sectionName : (sections.get(sid)?.name ?? t("upload.run.sectionFallback"))}
                 </Link>
                 <div className="flex flex-wrap gap-1.5">
                   {list.map((g) => (
                     <Link key={g.id} href={`/bolumler/${sid}/sku/${g.skuId}`}>
                       <Badge variant="outline" className="font-mono font-normal">
-                        {g.code} · {g.designs.length} tasarım
+                        {g.code} · {t("upload.designsCount", { count: g.designs.length })}
                       </Badge>
                     </Link>
                   ))}
                 </div>
                 {(() => {
-                  const okIds = list.filter((g) => skuStatus(g).tone === "ok" && g.skuId).map((g) => g.skuId!);
+                  const okIds = list.filter((g) => skuStatus(g, t).tone === "ok" && g.skuId).map((g) => g.skuId!);
                   return (
                     okIds.length > 0 && (
-                      <Link href={mockupHref(sid, okIds)} className={buttonVariants({ variant: "default", size: "sm" })} data-testid="to-mockup">
-                        <Layers /> Bu SKU&apos;lar için mockup üret ({okIds.length})
+                      <Link href={continueHref ? continueHref(sid, okIds) : mockupHref(sid, okIds)} className={buttonVariants({ variant: "default", size: "sm" })} data-testid="to-mockup">
+                        <Layers /> {continueHref ? t("upload.run.continueMockup", { count: okIds.length }) : t("upload.run.toMockup", { count: okIds.length })}
                       </Link>
                     )
                   );
@@ -1607,11 +1614,11 @@ function RunView({
           )}
           {failedFiles > 0 && (
             <p className="text-sm text-destructive">
-              {failedFiles} dosya yüklenemedi. Yukarıdan &quot;Tekrar dene&quot; ile yeniden deneyebilir ya da SKU sayfasından ilgili tasarımı silebilirsiniz.
+              {t("upload.run.failedHint", { count: failedFiles })}
             </p>
           )}
           <Button type="button" onClick={onReset} disabled={busy}>
-            {addTo ? "Daha fazla ekle" : "Yeni yükleme"}
+            {addTo ? t("upload.run.addMore") : t("upload.run.newUpload")}
           </Button>
         </div>
       )}

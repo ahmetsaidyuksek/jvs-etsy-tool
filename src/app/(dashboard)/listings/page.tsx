@@ -43,6 +43,7 @@ function repoFilters(q: ListingsQuery) {
     search: q.q || undefined,
     sectionId: q.section,
     profileId: q.profile,
+    ids: q.ids,
   };
 }
 
@@ -63,7 +64,7 @@ async function ListingsHeader({ searchParams }: PageProps) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <ViewSwitch view={query.view} filters={query} />
-        <Link href="/tasarim-yukle" className={buttonVariants()}>
+        <Link href="/yeni-urun" className={buttonVariants()}>
           <Plus /> {t("listings.newProduct")}
         </Link>
         <Suspense fallback={<Skeleton className="size-8 rounded-lg" />}>

@@ -264,7 +264,7 @@ export async function listListings(params: ListListingsParams = {}): Promise<Lis
 }
 
 /** Filtrelere uyan tum ilan kimlikleri (en son guncellenen once); "Yayina hazirlik" filtresi icin. */
-export async function listListingIds(params: Omit<ListListingsParams, "take" | "skip" | "ids"> = {}): Promise<string[]> {
+export async function listListingIds(params: Omit<ListListingsParams, "take" | "skip"> = {}): Promise<string[]> {
   const rows = await prisma.listing.findMany({
     where: buildListWhere(params),
     orderBy: { updatedAt: "desc" },
