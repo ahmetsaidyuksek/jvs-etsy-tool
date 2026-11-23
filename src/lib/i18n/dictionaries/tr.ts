@@ -1,6 +1,7 @@
 // Kaynak sozluk (Turkce). Yeni metin once buraya eklenir; en.ts ve de.ts ayni sekle uymak zorundadir.
 import { wizardPartsTr } from "./wizard-parts/tr";
 import { printPartsTr } from "./print-parts/tr";
+import { seoPartsTr } from "./seo-parts/tr";
 
 export const tr = {
   app: {
@@ -26,6 +27,7 @@ export const tr = {
       sales: "Satışlar",
       printCenter: "Baskı merkezi",
       stock: "Stok",
+      performance: "Performans",
       health: "Sağlık ve senkron",
       trash: "Silinenler",
       log: "Günlük",
@@ -101,6 +103,7 @@ export const tr = {
       mockups: "Mockup",
       connections: "Bağlantılar",
       health: "Sağlık",
+      seo: "SEO",
     },
     tasks: {
       ordersUnprinted: { title: "{count} ürün basılmayı bekliyor ({orders} sipariş)", action: "Siparişleri aç" },
@@ -119,6 +122,7 @@ export const tr = {
       cronSecretMissing: { title: "CRON_SECRET tanımlı değil; gece kontrolü ve çöp temizliği çalışmaz", action: "Ayrıntı" },
       syncIssues: { title: "{count} senkron sorunu ({kinds} tür)", action: "Senkron merkezi" },
       syncErrors: { title: "{count} senkron türü kontrol edilemedi", action: "Senkron merkezi" },
+      seoLow: { title: "{count} uygulama ilanının SEO puanı 50'nin altında", action: "Performansı aç" },
     },
   },
   syncCenter: {
@@ -802,4 +806,5 @@ export const tr = {
   },
   ...wizardPartsTr,
   ...printPartsTr,
+  ...seoPartsTr,
 } as const;

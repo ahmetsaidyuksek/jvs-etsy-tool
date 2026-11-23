@@ -24,6 +24,7 @@ import {
   type SearchParamsRecord,
 } from "@/lib/listings/filters";
 import { computeReadiness, computeReadinessByIds } from "@/lib/readiness/load";
+import { computeSeoByIds } from "@/lib/seo/load";
 import { countListings, listListingIds, listListings, listListingsFull } from "@/lib/repositories/listings";
 import { listProfiles } from "@/lib/repositories/profiles";
 import { listSections } from "@/lib/repositories/sections";
@@ -164,6 +165,7 @@ async function ListingsContent({ searchParams }: PageProps) {
         t={t}
         listings={listings}
         readiness={readinessMap}
+        seo={await computeSeoByIds(listings.map((l) => l.id))}
         sectionNames={new Map(sections.map((s) => [s.id, s.name]))}
         total={total}
         page={currentPage}

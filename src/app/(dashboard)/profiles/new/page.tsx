@@ -2,6 +2,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProfileForm } from "@/components/profiles/profile-form";
+import { ProfileTranslationsEditor } from "@/components/translations/profile-translations-editor";
+import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations/languages";
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
 import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 
@@ -9,7 +11,16 @@ async function NewProfileContent() {
   // Etsy secenekleri ve ucret ayarlari her istekte okunur.
   await connection();
   const [options, feeConfig, defaults] = await Promise.all([loadEtsyOptions(), getFeeConfig(), getListingDefaults()]);
-  return <ProfileForm profile={null} options={options} feeConfig={feeConfig} defaults={defaults} />;
+  const languages = TRANSLATION_TARGETS.map((language) => ({ language, supported: isEtsySupportedLanguage(language), template: null }));
+  return (
+    <ProfileForm
+      profile={null}
+      options={options}
+      feeConfig={feeConfig}
+      defaults={defaults}
+      translations={<ProfileTranslationsEditor profileId={null} languages={languages} sample={{ colors: [], sizes: [], priceCents: 0 }} />}
+    />
+  );
 }
 
 export default function NewProfilePage() {

@@ -20,6 +20,14 @@ import type { SectionTabDef } from "@/components/section-tabs";
 import { ListingReadinessCard } from "@/components/readiness/readiness-card";
 import { computeReadiness } from "@/lib/readiness/load";
 import { getListingDefaults } from "@/lib/settings";
+import { getT } from "@/lib/i18n/server";
+import { ListingStats } from "@/components/performance/listing-stats";
+import { SeoPanel } from "@/components/seo/seo-panel";
+import { ListingTranslationsPanel, type LanguageState } from "@/components/translations/listing-translations-panel";
+import { loadListingPerformance } from "@/lib/performance/queries";
+import { computeSeo } from "@/lib/seo/load";
+import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations/languages";
+import { generateFromProfile, getListingTranslations } from "@/lib/translations/service";
 
 // Duzenleme sayfasi blocking olarak isaretlenir (prerender sirasinda calisir hale gelmesi icin).
 export const instant = false;
@@ -127,6 +135,15 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
     computeReadiness([listing]),
   ]);
   const readinessResult = readiness.get(listing.id);
+  const { t } = await getT();
+  const imported = listing.origin === "imported";
+  const [perf, seoMap, stored, generated] = await Promise.all([
+    loadListingPerformance(listing),
+    computeSeo([listing]),
+    imported ? [] : getListingTranslations(listing.id),
+    imported ? [] : generateFromProfile(listing),
+  ]);
+  const seo = seoMap.get(listing.id);
   const extraTabs: SectionTabDef[] = [];
   if (readinessResult?.applicable) {
     const errorCount = readinessResult.items.filter((i) => i.level === "error").length;
@@ -137,6 +154,33 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
       badge: errorCount > 0 ? `${errorCount} sorun` : warnCount > 0 ? `${warnCount} uyarı` : "Hazır",
       badgeTone: errorCount > 0 ? "error" : warnCount > 0 ? "warn" : "success",
       content: <ListingReadinessCard result={readinessResult} />,
+    });
+  }
+  if (seo) {
+    extraTabs.push({
+      id: "seo",
+      label: "SEO",
+      badge: seo.score,
+      badgeTone: seo.band === "poor" ? "error" : seo.band === "ok" ? "warn" : "success",
+      content: <SeoPanel result={seo} imported={imported} />,
+    });
+  }
+  if (!imported) {
+    const languages: LanguageState[] = TRANSLATION_TARGETS.map((language) => {
+      const st = stored.find((x) => x.language === language);
+      const gen = generated.find((x) => x.language === language);
+      return {
+        language,
+        supported: isEtsySupportedLanguage(language),
+        stored: st ? { title: st.title, description: st.description, tags: st.tags, source: st.source, etsySyncedAt: st.etsySyncedAt ? st.etsySyncedAt.toISOString() : null } : null,
+        generated: gen ? { title: gen.title, description: gen.description, tags: gen.tags, titleFromMain: gen.titleFromMain } : null,
+      };
+    });
+    extraTabs.push({
+      id: "ceviriler",
+      label: t("trans.title"),
+      badge: stored.length > 0 ? stored.length : undefined,
+      content: <ListingTranslationsPanel listingId={listing.id} hasProfile={listing.profileId != null} languages={languages} />,
     });
   }
   extraTabs.push({ id: "reklam", label: "Etsy Ads", content: <AdsPanel listing={listing} /> });
@@ -151,6 +195,7 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
   return (
     <div className="space-y-6">
       <SyncInfo listing={listing} />
+      <ListingStats perf={perf} />
       <ListingForm
         extraTabs={extraTabs}
         readOnly={listing.origin === "imported"}

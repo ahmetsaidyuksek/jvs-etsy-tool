@@ -12,12 +12,15 @@ import type { ProfileDTO } from "@/lib/profiles/types";
 import { listLinkedListings } from "@/lib/profiles/propagate-service";
 import { getProfile } from "@/lib/repositories/profiles";
 import { getFeeConfig, getListingDefaults } from "@/lib/settings";
+import { ProfileTranslationsEditor, type ProfileLanguage } from "@/components/translations/profile-translations-editor";
+import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations/languages";
+import { getProfileTemplates } from "@/lib/translations/service";
 
 // Duzenleme sayfasi blocking olarak isaretlenir (listings/[id] ile ayni desen).
 export const instant = false;
 
 async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
-  const [options, feeConfig, defaults, media, drive, linked, library, mockupLinks] = await Promise.all([
+  const [options, feeConfig, defaults, media, drive, linked, library, mockupLinks, templates] = await Promise.all([
     loadEtsyOptions(),
     getFeeConfig(),
     getListingDefaults(),
@@ -26,7 +29,12 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
     listLinkedListings(profile.id),
     getLibraryState(),
     getProfileLinks(profile.id),
+    getProfileTemplates(profile.id),
   ]);
+  const languages: ProfileLanguage[] = TRANSLATION_TARGETS.map((language) => {
+    const tpl = templates.find((x) => x.language === language);
+    return { language, supported: isEtsySupportedLanguage(language), template: tpl ? { title: tpl.title, description: tpl.description, tags: tpl.tags } : null };
+  });
   return (
     <ProfileForm
       key={profile.updatedAt.getTime()}
@@ -40,6 +48,13 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
       library={library}
       mockupLinks={mockupLinks}
       linkedListings={<LinkedListings items={linked} />}
+      translations={
+        <ProfileTranslationsEditor
+          profileId={profile.id}
+          languages={languages}
+          sample={{ colors: profile.colors.map((c) => c.value), sizes: profile.sizes.map((s) => s.value), priceCents: profile.price }}
+        />
+      }
     />
   );
 }

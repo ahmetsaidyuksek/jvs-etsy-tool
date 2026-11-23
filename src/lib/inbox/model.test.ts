@@ -7,6 +7,7 @@ const clean = (): InboxData => ({
   orders: { unprintedItems: 0, unprintedOrders: 0 },
   stock: { lowItems: 0 },
   listings: { readinessErrors: 0, neverSent: 0, dirty: 0, pushErrors: 0 },
+  seo: { lowScore: 0 },
   mockups: { skusWithoutListings: [], skusWithoutMockups: 0, profilesMissingColors: [] },
   connections: { etsyConnected: true, etsyTokenAgeDays: 1, driveConnected: true, driveRootFolder: true, cronSecretOk: true },
   health: { syncPending: 0, syncKindsWithIssues: 0, syncErrorKinds: 0 },
@@ -40,6 +41,16 @@ describe("buildInbox", () => {
     assert.equal(cats[1].tasks[1].href, "/listings?origin=app&ready=errors");
     assert.equal(cats[2].tasks[0].vars.kinds, 2);
     assert.equal(inboxTaskTotal(cats), 6);
+  });
+
+  test("SEO: puani dusuk uygulama ilanlari SEO kategorisinde ve performans sayfasina baglanir", () => {
+    const d = clean();
+    d.seo = { lowScore: 4 };
+    const cats = buildInbox(d);
+    assert.equal(cats[0].id, "seo");
+    assert.equal(cats[0].tasks[0].taskKey, "seoLow");
+    assert.equal(cats[0].tasks[0].count, 4);
+    assert.equal(cats[0].tasks[0].href, "/satislar/performans?seo=low");
   });
 
   test("mockup: profil basina gorev, renk listesi kisaltilir; SKU baglantisi tek bolumde on secim", () => {

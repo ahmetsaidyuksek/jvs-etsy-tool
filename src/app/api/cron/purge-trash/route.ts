@@ -2,6 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { syncSales } from "@/lib/sales/sync";
 import { prisma } from "@/lib/db";
+import { getEtsy } from "@/lib/etsy";
+import { snapshotActiveListings } from "@/lib/performance/snapshots";
 import { purgeOldActivity } from "@/lib/activity/service";
 import { purgeExpired } from "@/lib/trash/service";
 import { runNightlySyncCheck } from "@/lib/sync-ops/nightly";
@@ -47,10 +49,21 @@ export async function GET(request: Request) {
     } catch (err) {
       sales = { error: err instanceof Error ? err.name : "hata" };
     }
+    // Ilan performansi: aktif ilanlarin goruntulenme/favori sayaclari yerel tabloya yazilir (salt okunur Etsy GET; sure butceli).
+    // Hata temizligi bozmaz; Etsy bagli degilse atlanir.
+    let stats: { recorded: number; truncated: boolean } | { error: string } | null = null;
+    try {
+      if (await prisma.etsyConnection.findUnique({ where: { id: "default" }, select: { id: true } })) {
+        const r = await snapshotActiveListings(await getEtsy(), { budgetMs: 10_000 });
+        stats = { recorded: r.recorded, truncated: r.truncated };
+      }
+    } catch (err) {
+      stats = { error: err instanceof Error ? err.name : "hata" };
+    }
     // Gece senkron kontrolu: planlar yalnizca HESAPLANIR ve kaydedilir (Etsy/Drive'a yazilmaz, hicbir sey uygulanmaz).
     // Temizligi bozmaz (kendi icinde hata yutar); maxDuration'a sigmak icin sure butcesi sinirlidir.
     const syncCheck = await runNightlySyncCheck({ budgetMs: 25_000 });
-    return NextResponse.json({ ok: true, purged, activityPurged, sales, syncCheck }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: true, purged, activityPurged, sales, stats, syncCheck }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Temizlik başarısız oldu." }, { status: 500 });
   }

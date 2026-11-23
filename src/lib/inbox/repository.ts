@@ -9,6 +9,7 @@ import { listListingsFull } from "@/lib/repositories/listings";
 import { listProfiles } from "@/lib/repositories/profiles";
 import { getSyncIssues } from "@/lib/sync-ops/run-store";
 import { countLowStock } from "@/lib/stock/queries";
+import { countLowSeoListings } from "@/lib/seo/load";
 import { ageInDays, type InboxData } from "./model";
 
 const READINESS_TAKE = 1000;
@@ -75,6 +76,6 @@ async function loadHealth(): Promise<InboxData["health"]> {
 
 /** Gelen kutusu icin tum veriyi toplu okur (yalnizca okur). */
 export async function loadInboxData(now = new Date()): Promise<InboxData> {
-  const [orders, listings, mockups, connections, health, lowItems] = await Promise.all([loadOrders(), loadListings(), loadMockups(), loadConnections(now), loadHealth(), countLowStock()]);
-  return { orders, stock: { lowItems }, listings, mockups, connections, health };
+  const [orders, listings, mockups, connections, health, lowItems, lowScore] = await Promise.all([loadOrders(), loadListings(), loadMockups(), loadConnections(now), loadHealth(), countLowStock(), countLowSeoListings()]);
+  return { orders, stock: { lowItems }, listings, seo: { lowScore }, mockups, connections, health };
 }

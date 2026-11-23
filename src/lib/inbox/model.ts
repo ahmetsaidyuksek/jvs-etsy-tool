@@ -3,7 +3,7 @@
 
 import { buildWizardHref } from "@/lib/wizard/state";
 
-export const INBOX_CATEGORIES = ["orders", "stock", "listings", "mockups", "connections", "health"] as const;
+export const INBOX_CATEGORIES = ["orders", "stock", "listings", "seo", "mockups", "connections", "health"] as const;
 export type InboxCategoryId = (typeof INBOX_CATEGORIES)[number];
 
 export type InboxTaskKey =
@@ -12,6 +12,7 @@ export type InboxTaskKey =
   | "listingsReadiness"
   | "listingsNeverSent"
   | "listingsDirty"
+  | "seoLow"
   | "listingsError"
   | "skusNoListings"
   | "skusNoMockups"
@@ -43,6 +44,8 @@ export type InboxData = {
   /** Dusuk stoktaki (miktar <= esik) bos urun satirlari */
   stock: { lowItems: number };
   listings: { readinessErrors: number; neverSent: number; dirty: number; pushErrors: number };
+  /** SEO puani 50'nin altindaki uygulama ilanlari sayisi */
+  seo: { lowScore: number };
   mockups: {
     /** Tasarimi olan (hazir) ama hic ilani olmayan SKU'lar */
     skusWithoutListings: { id: string; sectionId: string }[];
@@ -94,6 +97,9 @@ export function buildInbox(d: InboxData): InboxCategory[] {
   if (d.listings.readinessErrors > 0) add("listings", "listingsReadiness", d.listings.readinessErrors, "/listings?origin=app&ready=errors");
   if (d.listings.neverSent > 0) add("listings", "listingsNeverSent", d.listings.neverSent, "/listings?origin=app&sync=local");
   if (d.listings.dirty > 0) add("listings", "listingsDirty", d.listings.dirty, "/listings?origin=app&sync=dirty");
+
+  // SEO (yalnizca uygulama ilanlari)
+  if (d.seo.lowScore > 0) add("seo", "seoLow", d.seo.lowScore, "/satislar/performans?seo=low");
 
   // Mockup
   const noListings = d.mockups.skusWithoutListings;

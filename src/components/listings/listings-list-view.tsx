@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ReadinessBadge, type ReadinessSummary } from "@/components/readiness/readiness-badge";
+import { SeoBadge, type SeoSummary } from "@/components/seo/seo-badge";
 import type { TFunction } from "@/lib/i18n/translate";
 import type { ListingListItemDTO } from "@/lib/listing-types";
 import { LISTINGS_PATH, buildListingsHref, type ListingsFilters } from "@/lib/listings/filters";
@@ -18,6 +19,7 @@ type Props = {
   t: TFunction;
   listings: ListingListItemDTO[];
   readiness: Map<string, ReadinessSummary>;
+  seo: Map<string, SeoSummary>;
   sectionNames: Map<string, string>;
   total: number;
   page: number;
@@ -26,7 +28,7 @@ type Props = {
 };
 
 /** Sade liste gorunumu: gorsel, baslik/SKU, bolum, fiyat, hazirlik ve senkron durumu; islemler satir menusunde. */
-export function ListingsListView({ t, listings, readiness, sectionNames, total, page, filters, hasFilters }: Props) {
+export function ListingsListView({ t, listings, readiness, seo, sectionNames, total, page, filters, hasFilters }: Props) {
   const pageCount = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
   const from = total === 0 ? 0 : (page - 1) * LIST_PAGE_SIZE + 1;
   const to = Math.min(page * LIST_PAGE_SIZE, total);
@@ -73,6 +75,7 @@ export function ListingsListView({ t, listings, readiness, sectionNames, total, 
               <TableHead className="hidden md:table-cell">{t("listings.list.section")}</TableHead>
               <TableHead>{t("listings.list.price")}</TableHead>
               <TableHead>{t("listings.list.readiness")}</TableHead>
+              <TableHead>{t("seo.column")}</TableHead>
               <TableHead>{t("listings.list.sync")}</TableHead>
               <TableHead className="w-12">
                 <span className="sr-only">{t("listings.list.actions")}</span>
@@ -116,6 +119,9 @@ export function ListingsListView({ t, listings, readiness, sectionNames, total, 
                 <TableCell className="tabular-nums">${(l.price / 100).toFixed(2)}</TableCell>
                 <TableCell>
                   <ReadinessBadge result={readiness.get(l.id)} />
+                </TableCell>
+                <TableCell>
+                  <SeoBadge result={seo.get(l.id)} />
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-col items-start gap-1">

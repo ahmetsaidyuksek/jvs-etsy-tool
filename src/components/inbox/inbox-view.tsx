@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ChevronDown, CircleCheck, FileText, Link2, Boxes, Package, PartyPopper, Shirt, Stethoscope, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, CircleCheck, FileText, Link2, Boxes, Package, PartyPopper, Shirt, Stethoscope, Search, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { INBOX_CATEGORIES, type InboxCategory, type InboxCategoryId, type InboxTask } from "@/lib/inbox/model";
@@ -11,6 +11,7 @@ const ICONS: Record<InboxCategoryId, LucideIcon> = {
   orders: Package,
   stock: Boxes,
   listings: FileText,
+  seo: Search,
   mockups: Shirt,
   connections: Link2,
   health: Stethoscope,

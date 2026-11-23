@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ChevronDown, Copy, Loader2, PencilRuler, Search, Send, Trash2, X } from "lucide-react";
+import { ChevronDown, Copy, Languages, Loader2, PencilRuler, Search, Send, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,6 +28,7 @@ import { applyPatchToRows, libraryTagsPatch, skippedSummary } from "@/components
 import { BulkEditDialog, type BulkEditKind, type PatchFn } from "@/components/bulk/bulk-edit-dialog";
 import { PushDialog, type PushTarget } from "@/components/bulk/push-dialog";
 import { gridRowFromSaved, valuesOf, type GridRow } from "@/components/bulk/types";
+import { regenerateTranslationsBulkAction } from "@/app/(dashboard)/listings/translation-actions";
 import { PlanDialog } from "./plan-dialog";
 import { ListingCopyDialog } from "./listing-copy-dialog";
 import { validateRows } from "@/lib/bulk/columns";
@@ -198,6 +199,19 @@ export function ListingsSelectionBar() {
     });
   }
 
+  async function generateTranslations() {
+    await withBusy(async () => {
+      const res = await regenerateTranslationsBulkAction(ids);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      if (res.generated === 0) toast.info(t("trans.bulk.none"));
+      else toast.success(t("trans.bulk.done", { count: res.generated, skipped: res.skipped }));
+      router.refresh();
+    });
+  }
+
   async function openCopy() {
     await withBusy(async () => {
       const rows = await loadRows();
@@ -253,6 +267,9 @@ export function ListingsSelectionBar() {
             <DropdownMenuItem onClick={() => void setAds(false)}>{t("bulk.menu.adsOff")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <Button size="sm" variant="outline" onClick={() => void generateTranslations()} disabled={busy} title={t("trans.bulk.title")}>
+          <Languages /> {t("trans.bulk.action")}
+        </Button>
         <Button
           size="sm"
           variant="outline"

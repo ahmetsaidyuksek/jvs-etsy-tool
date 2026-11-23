@@ -73,6 +73,8 @@ function newFakeFor(lid: number) {
     nextImage: 9000,
     nextVideo: 7000,
     listingState: "draft",
+    /** Etsy'de ceviri kaydi olan diller (PUT yalniz bunlar icin 200 doner; digerleri 404) */
+    translations: new Set<string>(),
   };
   const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(status === 204 ? null : JSON.stringify(body), { status, headers });
@@ -154,6 +156,15 @@ function newFakeFor(lid: number) {
       return json(204, null);
     }
     if (m === "PUT" && new RegExp(`^/shops/9/listings/${lid}/properties/\\d+$`).test(p)) return json(200, {});
+    const trMatch = new RegExp(`^/shops/9/listings/${lid}/translations/([A-Za-z-]+)$`).exec(p);
+    if (trMatch && m === "PUT") {
+      if (!state.translations.has(trMatch[1])) return json(404, { error: "no translation" });
+      return json(200, { language: trMatch[1] });
+    }
+    if (trMatch && m === "POST") {
+      state.translations.add(trMatch[1]);
+      return json(200, { language: trMatch[1] });
+    }
     return json(404, { error: `fake: ${m} ${p} yok` });
   }) as typeof fetch;
 
@@ -400,7 +411,7 @@ describe("gönderim hattı", () => {
     assert.equal(row!.lastPushMode, "multi");
     assert.equal(row!.syncStatus, "synced");
     const log = push.parsePushLog(row!.pushLog)!;
-    assert.deepEqual(log.steps.map((s) => s.status), ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"]);
+    assert.deepEqual(log.steps.map((s) => s.status), ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"]);
     const sectionRow = await prisma.section.findUnique({ where: { id: sec.id } });
     assert.equal(sectionRow!.etsySectionId, "600");
     // görsel dosya adları/ranklar
@@ -735,6 +746,109 @@ describe("varyasyon görselleri (renk -> mockup görseli)", () => {
 
   test("içe aktarılan ilan: hiçbir zaman variation-images isteği gitmez", async () => {
     const id = await mkListing({ images: 2, variations: true, imageColors: ["Black", "White"], origin: "imported" });
+    const f = newFake();
+    await assert.rejects(push.runPush(id, depsOf(f)));
+    assert.equal(f.calls.length, 0);
+  });
+});
+
+describe("ilan çevirileri (Etsy listing translations)", () => {
+  async function withProfile(id: string, tpl: { language: string; title?: string | null; description: string; tags?: string[] }[]) {
+    const profile = await prisma.listingProfile.create({ data: { name: `P${++seq}`, description: "d", price: 2000 } });
+    for (const t of tpl) {
+      await prisma.profileTranslation.create({
+        data: { profileId: profile.id, language: t.language, title: t.title ?? null, description: t.description, tags: JSON.stringify(t.tags ?? []) },
+      });
+    }
+    await prisma.listing.update({ where: { id }, data: { profileId: profile.id } });
+    return profile.id;
+  }
+  const trCalls = (f: ReturnType<typeof newFake>) => f.calls.filter((c) => c.path.includes("/translations/"));
+
+  test("profil şablonu: PUT 404 verince POST ile oluşturulur; tr (Etsy desteklemiyor) gönderilmez; satır kaydedilir", async () => {
+    const id = await mkListing({ title: "Sunset Tee" });
+    const sku = (await prisma.listing.findUnique({ where: { id } }))!.sku!;
+    await withProfile(id, [
+      { language: "de", title: "Sonnenuntergang T-Shirt {sku}", description: "Hallo {title}", tags: ["geschenk", "t-shirt"] },
+      { language: "tr", description: "Merhaba" },
+    ]);
+    const f = newFake();
+    await push.runPush(id, depsOf(f));
+    const calls = trCalls(f);
+    assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), [`PUT /shops/9/listings/${f.id}/translations/de`, `POST /shops/9/listings/${f.id}/translations/de`]);
+    assert.equal(calls[1].form!.title, `Sonnenuntergang T-Shirt ${sku}`);
+    assert.equal(calls[1].form!.tags, "geschenk,t-shirt");
+    assert.equal(calls[1].form!.description, `Hallo Sonnenuntergang T-Shirt ${sku}`);
+    assert.equal("state" in calls[1].form!, false);
+    const rows = await prisma.listingTranslation.findMany({ where: { listingId: id } });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].language, "de");
+    assert.equal(rows[0].source, "profile");
+    assert.ok(rows[0].etsySyncedAt);
+  });
+
+  test("Etsy'de çeviri varsa yalnızca PUT gider", async () => {
+    const id = await mkListing();
+    await withProfile(id, [{ language: "de", description: "Hallo" }]);
+    const f = newFake();
+    f.state.translations.add("de");
+    await push.runPush(id, depsOf(f));
+    assert.deepEqual(trCalls(f).map((c) => c.method), ["PUT"]);
+  });
+
+  test("elle çeviri korunur ve profil şablonuna ezilmez", async () => {
+    const id = await mkListing();
+    await withProfile(id, [{ language: "de", description: "Aus Profil" }]);
+    await prisma.listingTranslation.create({ data: { listingId: id, language: "de", title: "Mein Titel", description: "Manuell", tags: "[]", source: "manual" } });
+    const f = newFake();
+    f.state.translations.add("de");
+    await push.runPush(id, depsOf(f));
+    const c = trCalls(f);
+    assert.equal(c.length, 1);
+    assert.equal(c[0].form!.description, "Manuell");
+    assert.equal(c[0].form!.title, "Mein Titel");
+    assert.equal((await prisma.listingTranslation.findFirst({ where: { listingId: id } }))!.source, "manual");
+  });
+
+  test("çeviri hatası gönderimi bozmaz; uyarı yazılır", async () => {
+    const id = await mkListing();
+    await withProfile(id, [{ language: "de", description: "Hallo" }]);
+    const f = newFake();
+    f.failures.push({ match: (r) => r.path.includes("/translations/"), status: 400, body: { error: "bad translation" }, times: 10 });
+    await push.runPush(id, depsOf(f));
+    const row = (await prisma.listing.findUnique({ where: { id } }))!;
+    assert.equal(row.syncStatus, "synced");
+    assert.ok(push.parsePushLog(row.pushLog)!.warnings.some((w) => /Çeviri \(de\) gönderilemedi/.test(w)));
+    assert.equal((await prisma.listingTranslation.findFirst({ where: { listingId: id } }))!.etsySyncedAt, null);
+  });
+
+  test("şablonu olmayan profilde çeviri isteği gitmez", async () => {
+    const id = await mkListing();
+    const f = newFake();
+    await push.runPush(id, depsOf(f));
+    assert.equal(trCalls(f).length, 0);
+  });
+
+  test("deneme planı: PUT + yedek POST görünür, hiçbir şey yazılmaz ve satır oluşmaz", async () => {
+    const id = await mkListing();
+    await withProfile(id, [
+      { language: "de", description: "Hallo" },
+      { language: "tr", description: "Merhaba" },
+    ]);
+    const f = newFake();
+    const plan = await push.buildPushPlan(id, depsOf(f));
+    assert.equal(plan.ok, true, plan.errors.join("; "));
+    assert.equal(f.writes().length, 0);
+    const step = plan.steps.find((s) => s.id === "translations")!;
+    assert.deepEqual(step.requests.filter((r) => !r.read).map((r) => `${r.method} ${r.path}`), ["PUT /shops/9/listings/{listing_id}/translations/de"]);
+    assert.deepEqual(step.alternatives.map((r) => r.method), ["POST"]);
+    assert.ok(step.notes.some((n) => /"tr" dili Etsy tarafından desteklenmiyor/.test(n)));
+    assert.equal(await prisma.listingTranslation.count({ where: { listingId: id } }), 0);
+  });
+
+  test("içe aktarılan ilan: çeviri isteği hiçbir zaman gitmez", async () => {
+    const id = await mkListing({ origin: "imported" });
+    await withProfile(id, [{ language: "de", description: "Hallo" }]);
     const f = newFake();
     await assert.rejects(push.runPush(id, depsOf(f)));
     assert.equal(f.calls.length, 0);

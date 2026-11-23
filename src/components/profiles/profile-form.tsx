@@ -250,6 +250,7 @@ export function ProfileForm({
   library = null,
   mockupLinks: initialLinks = NO_LINKS,
   linkedListings = null,
+  translations = null,
 }: {
   /** Profile bagli ilan sayisi (kayitli profil icin) */
   linkedCount?: number;
@@ -259,6 +260,8 @@ export function ProfileForm({
   mockupLinks?: ProfileLinkDTO[];
   /** "Bagli ilanlar" penceresinin icerigi (sunucu sayfasindan; kayitli profil) */
   linkedListings?: ReactNode;
+  /** Dil sablonlari (ceviriler) bolumu; Urun adiminda aciklamanin altinda gosterilir */
+  translations?: ReactNode;
   profile: ProfileDTO | null;
   /** Profil medyasi (kayitli profil icin); yeni profilde null */
   media?: ProfileMediaState | null;
@@ -747,6 +750,8 @@ export function ProfileForm({
                   </div>
                 </div>
               </Section>
+
+              {translations}
 
               <Section id="ek-alanlar" title={t("profiles.editor.product.tagsTitle")} description={t("profiles.editor.product.tagsDescription")}>
                 <div className="space-y-1.5">

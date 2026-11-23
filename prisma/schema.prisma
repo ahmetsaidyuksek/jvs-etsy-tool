@@ -99,6 +99,8 @@ model Listing {
   etsyVideoDriveFileId String?
   images               ListingImage[]
   variations           ListingVariation[]
+  statSnapshots        ListingStatSnapshot[]
+  translations         ListingTranslation[]
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
@@ -251,6 +253,7 @@ model ListingProfile {
   mockupLinks          ProfileMockupLink[]
   stockRules           ProfileStockRule[]
   generatedMockups     GeneratedMockup[]
+  translations         ProfileTranslation[]
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 }
@@ -676,4 +679,53 @@ model ProfileStockRule {
 
   @@unique([profileId, sizePrefix])
   @@index([productId])
+}
+
+/// Gunluk anlik goruntu: Etsy goruntulenme/favori sayaclari (kumulatif). Yalnizca yerel; Etsy'ye yazilmaz.
+model ListingStatSnapshot {
+  id        String   @id @default(cuid())
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  /// YYYY-MM-DD (UTC)
+  date      String
+  views     Int      @default(0)
+  favorites Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([listingId, date])
+  @@index([date])
+}
+
+/// Profil basina dil sablonlari (aciklama zorunlu; baslik sablonu ve etiketler istege bagli). Etsy dili: de, tr, ...
+model ProfileTranslation {
+  id          String         @id @default(cuid())
+  profileId   String
+  profile     ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  language    String
+  title       String?
+  description String         @default("")
+  /// JSON dizi
+  tags        String         @default("[]")
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([profileId, language])
+}
+
+/// Ilan cevirisi (Etsy listing translation). source: profile (profil sablonundan; gonderimde yenilenir) | manual (elle; korunur).
+model ListingTranslation {
+  id           String    @id @default(cuid())
+  listingId    String
+  listing      Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  language     String
+  title        String    @default("")
+  description  String    @default("")
+  /// JSON dizi
+  tags         String    @default("[]")
+  source       String    @default("profile")
+  etsySyncedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([listingId, language])
 }

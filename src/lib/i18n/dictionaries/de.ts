@@ -1,6 +1,7 @@
 import type { Dictionary } from "../types";
 import { wizardPartsDe } from "./wizard-parts/de";
 import { printPartsDe } from "./print-parts/de";
+import { seoPartsDe } from "./seo-parts/de";
 
 export const de: Dictionary = {
   app: {
@@ -26,6 +27,7 @@ export const de: Dictionary = {
       sales: "Verkäufe",
       printCenter: "Druckzentrale",
       stock: "Rohlingsbestand",
+      performance: "Leistung",
       health: "Status & Sync",
       trash: "Papierkorb",
       log: "Protokoll",
@@ -101,6 +103,7 @@ export const de: Dictionary = {
       mockups: "Mockups",
       connections: "Verbindungen",
       health: "Status",
+      seo: "SEO",
     },
     tasks: {
       ordersUnprinted: { title: "{count} Artikel warten auf den Druck ({orders} Bestellungen)", action: "Bestellungen öffnen" },
@@ -119,6 +122,7 @@ export const de: Dictionary = {
       cronSecretMissing: { title: "CRON_SECRET ist nicht gesetzt; nächtliche Prüfung und Papierkorb-Bereinigung laufen nicht", action: "Details" },
       syncIssues: { title: "{count} Sync-Probleme ({kinds} Arten)", action: "Sync-Zentrale" },
       syncErrors: { title: "{count} Sync-Arten konnten nicht geprüft werden", action: "Sync-Zentrale" },
+      seoLow: { title: "{count} App-Inserate haben eine SEO-Punktzahl unter 50", action: "Leistung öffnen" },
     },
   },
   syncCenter: {
@@ -802,4 +806,5 @@ export const de: Dictionary = {
   },
   ...wizardPartsDe,
   ...printPartsDe,
+  ...seoPartsDe,
 };
