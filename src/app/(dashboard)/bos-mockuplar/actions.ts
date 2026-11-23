@@ -12,13 +12,15 @@ import {
   createColor,
   deleteColor,
   failLibraryMockup,
+  importProfileColors,
   moveColor,
+  setColorSort,
   prepareLibraryMockup,
   retryLibraryMockup,
   updateColor,
   updateLibraryMockup,
 } from "@/lib/mockup-library/service";
-import { SHADES, libraryImportFileSchema, libraryMockupPatchSchema, prepareLibraryMockupSchema, type LibraryState, type PrepareLibraryMockupInput } from "@/lib/mockup-library/types";
+import { COLOR_SORTS, SHADES, libraryImportFileSchema, libraryMockupPatchSchema, prepareLibraryMockupSchema, type LibraryState, type PrepareLibraryMockupInput } from "@/lib/mockup-library/types";
 import { MAX_PRINT_AREAS, type PrintArea } from "@/lib/mockups/geometry";
 import { driveIdSchema, printAreaSchema } from "@/lib/profile-media/types";
 import type { ImportResult } from "@/lib/profile-media/import";
@@ -91,6 +93,33 @@ export async function moveColorAction(id: string, dir: "up" | "down"): Promise<L
     return { ok: true, data };
   } catch (err) {
     return fail(err, "Sıra değiştirilemedi.");
+  }
+}
+
+export async function setColorSortAction(mode: string): Promise<LibResult> {
+  await requireSession();
+  const p = z.enum(COLOR_SORTS).safeParse(mode);
+  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const data = await setColorSort(p.data);
+    refresh();
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Sıralama değiştirilemedi.");
+  }
+}
+
+export async function importProfileColorsAction(profileId: string): Promise<LibResult<{ state: LibraryState; added: number; skipped: number }>> {
+  await requireSession();
+  const p = id64.safeParse(profileId);
+  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  try {
+    const data = await importProfileColors(p.data);
+    if (data.added > 0) await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Profilden ${data.added} boş mockup rengi eklendi` });
+    refresh();
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Renkler eklenemedi.");
   }
 }
 

@@ -20,6 +20,7 @@ import {
   LIBRARY_FOLDER_NAME,
   MAX_LIBRARY_MOCKUPS,
   MAX_MOCKUP_COLORS,
+  asColorSort,
   asShade,
   colorKey,
   colorNameError,
@@ -30,7 +31,12 @@ import {
   type MockupColorDTO,
   type PrepareLibraryMockupInput,
   type Shade,
+  sortColors,
+  type ColorSort,
+  type ColorProfileOption,
 } from "./types";
+import { getSetting, setSetting } from "@/lib/settings";
+import { colorVariationIndex, parseVariationModel, shadeOf } from "@/lib/variations/model";
 
 export { UploadError };
 
@@ -70,15 +76,16 @@ function mockupDTO(r: Row): LibraryMockupDTO {
 
 /** Tum kutuphane: renkler (sirali, kullanan mockup sayisiyla) ve mockup'lar (renk sirasi, olusturma sirasi). */
 export async function getLibraryState(): Promise<LibraryState> {
-  const [colors, rows, connection] = await Promise.all([
+  const [colors, rows, connection, colorSort] = await Promise.all([
     prisma.mockupColor.findMany({ orderBy: [{ rank: "asc" }, { name: "asc" }], include: { _count: { select: { mockups: true } } } }),
     prisma.libraryMockup.findMany({ include: withRelations, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
     getConnectionInfo(),
+    getColorSort(),
   ]);
   const colorRank = new Map(colors.map((c) => [c.id, c.rank]));
   const mockups = rows.map(mockupDTO).sort((a, b) => (colorRank.get(a.colorId) ?? 0) - (colorRank.get(b.colorId) ?? 0));
   const colorDTOs: MockupColorDTO[] = colors.map((c) => ({ id: c.id, name: c.name, shade: asShade(c.shade), rank: c.rank, mockupCount: c._count.mockups }));
-  return { colors: colorDTOs, mockups, connected: connection !== null };
+  return { colors: colorDTOs, mockups, connected: connection !== null, colorSort };
 }
 
 // --- Drive klasoru ---------------------------------------------------------------------------
@@ -109,6 +116,7 @@ export async function createColor(rawName: string, shade: Shade): Promise<Librar
   if ((await prisma.mockupColor.count()) >= MAX_MOCKUP_COLORS) throw new UploadError(`En fazla ${MAX_MOCKUP_COLORS} renk olabilir.`);
   const last = await prisma.mockupColor.aggregate({ _max: { rank: true } });
   await prisma.mockupColor.create({ data: { name, shade, rank: (last._max.rank ?? 0) + 1 } });
+  await applyColorSort();
   return getLibraryState();
 }
 
@@ -150,6 +158,7 @@ export async function updateColor(id: string, patch: { name?: string; shade?: Sh
     }
   });
   await renameInDrive(renames);
+  await applyColorSort();
   return getLibraryState();
 }
 
@@ -182,7 +191,71 @@ export async function moveColor(id: string, dir: "up" | "down"): Promise<Library
   if (i < 0 || j < 0 || j >= ids.length) return getLibraryState();
   [ids[i], ids[j]] = [ids[j], ids[i]];
   await prisma.$transaction(ids.map((cid, k) => prisma.mockupColor.update({ where: { id: cid }, data: { rank: k + 1 } })));
+  // Elle tasima otomatik siralamayi kapatir (o anki sira korunur).
+  await setSetting(COLOR_SORT_KEY, "manual");
   return getLibraryState();
+}
+
+// --- Renk siralamasi ---------------------------------------------------------------------------
+
+const COLOR_SORT_KEY = "mockup_color_sort";
+
+export async function getColorSort(): Promise<ColorSort> {
+  return asColorSort(await getSetting(COLOR_SORT_KEY));
+}
+
+/** Otomatik kipte rank'lari kipe gore yeniden yazar (rank her yerde renk sirasi olarak kullanilir). Elle kipte dokunmaz. */
+async function applyColorSort(mode?: ColorSort): Promise<void> {
+  const m = mode ?? (await getColorSort());
+  if (m === "manual") return;
+  const all = await prisma.mockupColor.findMany({ select: { id: true, name: true, shade: true, rank: true } });
+  const sorted = sortColors(all.map((c) => ({ ...c, shade: asShade(c.shade) })), m);
+  const changed = sorted.map((c, k) => ({ id: c.id, rank: k + 1, old: c.rank })).filter((x) => x.rank !== x.old);
+  if (changed.length) await prisma.$transaction(changed.map((x) => prisma.mockupColor.update({ where: { id: x.id }, data: { rank: x.rank } })));
+}
+
+export async function setColorSort(mode: ColorSort): Promise<LibraryState> {
+  await setSetting(COLOR_SORT_KEY, mode);
+  await applyColorSort(mode);
+  return getLibraryState();
+}
+
+export type { ColorProfileOption };
+
+/** Renk varyasyonu olan profiller ("Profilden renk al" secicisi icin). */
+export async function listColorProfiles(): Promise<ColorProfileOption[]> {
+  const rows = await prisma.listingProfile.findMany({ select: { id: true, name: true, variationsJson: true }, orderBy: { name: "asc" } });
+  return rows.flatMap((r) => {
+    const m = parseVariationModel(r.variationsJson);
+    const idx = m ? colorVariationIndex(m.variations) : -1;
+    return m && idx >= 0 ? [{ id: r.id, name: r.name, colorCount: m.variations[idx].values.length }] : [];
+  });
+}
+
+/** Profilin renk varyasyonundaki renkleri (tonlariyla) kutuphaneye ekler; adi zaten olanlar atlanir. */
+export async function importProfileColors(profileId: string): Promise<{ state: LibraryState; added: number; skipped: number }> {
+  const profile = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { variationsJson: true } });
+  if (!profile) throw new UploadError("Profil bulunamadı.");
+  const model = parseVariationModel(profile.variationsJson);
+  const idx = model ? colorVariationIndex(model.variations) : -1;
+  if (!model || idx < 0) throw new UploadError("Bu profilde renk varyasyonu yok.");
+  const existing = await prisma.mockupColor.findMany({ select: { name: true, rank: true } });
+  const taken = new Set(existing.map((c) => colorKey(c.name)));
+  let rank = Math.max(0, ...existing.map((c) => c.rank));
+  let added = 0;
+  let skipped = 0;
+  for (const v of model.variations[idx].values) {
+    const name = v.value.trim().replace(/\s+/g, " ");
+    if (!name || colorNameError(name) || taken.has(colorKey(name)) || existing.length + added >= MAX_MOCKUP_COLORS) {
+      skipped++;
+      continue;
+    }
+    await prisma.mockupColor.create({ data: { name, shade: shadeOf(v), rank: ++rank } });
+    taken.add(colorKey(name));
+    added++;
+  }
+  await applyColorSort();
+  return { state: await getLibraryState(), added, skipped };
 }
 
 // --- Yukleme ---------------------------------------------------------------------------------

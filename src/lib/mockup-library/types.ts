@@ -47,8 +47,32 @@ export type LibraryMockupDTO = {
   linkedProfiles: { id: string; name: string }[];
 };
 
-export type LibraryState = { colors: MockupColorDTO[]; mockups: LibraryMockupDTO[]; connected: boolean };
-export const EMPTY_LIBRARY_STATE: LibraryState = { colors: [], mockups: [], connected: false };
+/** Renk listesi siralamasi: elle (rank) ya da otomatik; otomatikte yeni/degisen renkler de hemen yerine oturur. */
+export const COLOR_SORTS = ["manual", "alpha", "alpha-desc", "dark-first", "light-first"] as const;
+export type ColorSort = (typeof COLOR_SORTS)[number];
+export const asColorSort = (v: unknown): ColorSort => (COLOR_SORTS as readonly unknown[]).includes(v) ? (v as ColorSort) : "manual";
+
+/** Renkleri secilen kipe gore siralar (saf). "manual" mevcut rank sirasini korur; esitlikte ad sirasi. */
+export function sortColors<T extends { name: string; shade: Shade; rank: number }>(colors: readonly T[], mode: ColorSort): T[] {
+  const byName = (a: T, b: T) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true });
+  const shadeOrder = (s: Shade) => (mode === "dark-first" ? (s === "dark" ? 0 : 1) : s === "light" ? 0 : 1);
+  return [...colors].sort((a, b) => {
+    switch (mode) {
+      case "alpha":
+        return byName(a, b);
+      case "alpha-desc":
+        return byName(b, a);
+      case "dark-first":
+      case "light-first":
+        return shadeOrder(a.shade) - shadeOrder(b.shade) || byName(a, b);
+      default:
+        return a.rank - b.rank || byName(a, b);
+    }
+  });
+}
+
+export type LibraryState = { colors: MockupColorDTO[]; mockups: LibraryMockupDTO[]; connected: boolean; colorSort?: ColorSort };
+export const EMPTY_LIBRARY_STATE: LibraryState = { colors: [], mockups: [], connected: false, colorSort: "manual" };
 
 /** Renk adi hatasi ya da null (dosya adinda kullanildigi icin yasak karakterler reddedilir). */
 export function colorNameError(raw: string, t: TFunction = DEFAULT_T): string | null {
@@ -125,3 +149,6 @@ export function filterMockups(list: readonly LibraryMockupDTO[], f: LibraryFilte
       (!f.view || m.views.includes(f.view)),
   );
 }
+
+/** "Profilden renk al" seçicisi: renk varyasyonu olan profil. */
+export type ColorProfileOption = { id: string; name: string; colorCount: number };

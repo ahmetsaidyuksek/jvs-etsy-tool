@@ -27,6 +27,7 @@ import { putFile } from "@/lib/uploads/browser";
 import { EMPTY_FILTERS, filterMockups, type LibraryFilters, type LibraryMockupDTO, type LibraryState, type Shade } from "@/lib/mockup-library/types";
 import { cn } from "@/lib/utils";
 import { ColorsPanel, ShadeDot } from "./colors-panel";
+import type { ColorProfileOption } from "@/lib/mockup-library/types";
 import { DriveImportLibrary } from "./drive-import-library";
 import { MockupEditDialog } from "./mockup-edit-dialog";
 import { EMPTY_FIELDS, MockupFields, type MockupFieldsValue } from "./mockup-fields";
@@ -138,7 +139,7 @@ function MockupCard({ m, selected, onSelect, onEdit, onDelete }: { m: LibraryMoc
  * "Boş Mockuplar" sayfası: global kütüphane. Renk listesi, yükleme satırı (Renk · Tişört türü · Cinsiyet · Tasarım yeri · Görünüm · Açıklama),
  * mockup ızgarası + süzgeçler, düzenleme (baskı kutuları dahil) ve Drive'dan ekleme. Dosyalar tarayıcıdan doğrudan Drive'a yüklenir.
  */
-export function LibraryClient({ initial, options, driveConnected }: { initial: LibraryState; options: MockupOptionLists; driveConnected: boolean }) {
+export function LibraryClient({ initial, options, driveConnected, colorProfiles = [] }: { initial: LibraryState; options: MockupOptionLists; driveConnected: boolean; colorProfiles?: ColorProfileOption[] }) {
   const t = useT();
   const [state, setState] = useState<LibraryState>(initial);
   const [fields, setFields] = useState<MockupFieldsValue>(EMPTY_FIELDS);
@@ -437,7 +438,7 @@ export function LibraryClient({ initial, options, driveConnected }: { initial: L
             label: t("mlib.client.tabColors"),
             badge: colors.length,
             badgeTone: noMockupColors.length > 0 ? "warn" : "default",
-            content: <ColorsPanel colors={colors} onState={setState} onNewColor={addColor} />,
+            content: <ColorsPanel colors={colors} sort={state.colorSort ?? "manual"} profiles={colorProfiles} onState={setState} onNewColor={addColor} />,
           },
         ]}
       />
