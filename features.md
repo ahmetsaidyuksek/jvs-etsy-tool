@@ -13,7 +13,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Kenar çubuğu:**
   - Ana: **Ana sayfa** (Yapılacaklar), **Yeni ürün**, **İlanlar**.
   - **Katalog:** Bölümler, Sezon takvimi, Profiller, Boş mockuplar, Mockup üret.
-  - **Satışlar:** Satışlar, Baskı merkezi, Stok, Performans.
+  - **Satışlar:** Satışlar, Baskı merkezi, Stok, Performans, Hesap hareketleri, Yorumlar.
   - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar.
 - **Ctrl+K:** SKU, ilan, bölüm, profil ve sayfa arar.
 
@@ -174,6 +174,31 @@ Etsy siparişlerini yalnızca okur. Alıcının adı ve adresi saklanmaz, yalnı
 - **Uyarı bayrakları:** "çok görülüyor, satmıyor", "az görülüyor" gibi.
 - İlan sayfasında ilanın kendi performans kartı vardır. Yalnızca uygulamanın kendi ilanları için hesaplanır.
 
+### Hesap hareketleri (`/satislar/hesap`)
+
+Etsy ödeme hesabının gerçek hareketleri. **Etsy'den yalnızca okunur** (`GET .../payment-account/ledger-entries`, `transactions_r` izni); Etsy'ye hiçbir şey yazılmaz ve sayfada da bu açıkça yazar.
+
+- **Senkron:** "Hesap hareketlerini senkron et" düğmesi. İlk senkron son 365 günü 30 günlük pencerelerle, sayfa sayfa okur (Etsy bu uçta `min_created` ve `max_created` ister). Sonrakiler en son kayıttan 1 gün öncesinden bugüne artımlıdır. Süre dolarsa yalnızca tamamlanan pencereler yazılır; düğmeye tekrar basınca kaldığı yerden sürer. Gece işi yalnızca **en az bir kayıt varsa** çalışır (satışlardaki gibi; ilk senkron elle).
+- **Kategoriler:** Satış, İade, Etsy ücreti, Reklam (Etsy Ads / Offsite Ads), Kargo etiketi, Vergi, Para çekme, Diğer. **Etsy `ledger_type`, `reference_type` ve `description` değerlerini belgelemediği için** sabit bir liste varsayılmaz: varsayılan sınıflandırma anahtar kelime tahminidir (ör. "offsite"/ayrı "ad" → Reklam, "fee"/"listing"/"transaction"/"processing" → Etsy ücreti, "shipping_label"/"postage" → Kargo etiketi, "vat"/"tax" → Vergi, "disburse"/"deposit" → Para çekme, "refund" → İade, "payment"/"sale" → Satış). Reklam yalnızca açıkça eşleşince seçilir.
+- **Türler tablosu:** veritabanında görülen her (tür, referans, açıklama) üçlüsü adet ve toplamıyla listelenir (açıklamadaki rakamlar `#` olarak birleştirilir); her satırda bir seçici vardır. Seçim yerelde **Ayarlar** tablosunda `ledger_type_map` (JSON) olarak saklanır ve tüm toplamlar buna göre hesaplanır; "Otomatik" ezmeyi kaldırır.
+- **Toplamlar:** ay seçici (varsayılan bu ay), kategori başına toplamlar ve **net** (para çekme hariç tüm kategorilerin toplamı); **son 12 ay** tablosu (satış, Etsy ücretleri, reklam, iade, kargo etiketi, vergi ve diğer, net); ayın hareket listesi (kategori süzgeci, en fazla 300 satır). Aylar Europe/Istanbul takvimine göredir.
+- **Satışlar sayfasındaki kâr kartı:** hesap hareketleri seçili dönemi kapsıyorsa (en eski kayıt dönem başından en fazla 3 gün sonra, son kayıt dönem sonundan en fazla 3 gün önce) tahmini ücretin yanında **Gerçek Etsy ücretleri** (Etsy ücreti + reklam) görünür. Tahmin korunur; ikisi ayrı etiketlenir. Gerçek tutar hareketin kaydedildiği tarihe göredir, siparişin tarihine göre değildir.
+
+### Yorumlar (`/satislar/yorumlar`)
+
+Etsy mağaza yorumları. **Yalnızca okunur** (`GET .../shops/{id}/reviews`); alıcı kimliği okunmaz ve saklanmaz.
+
+- **Senkron:** ilk düğme basışında tüm yorumlar (sayfa sayfa) okunur; sonra yalnızca yeniler (`min_created`, 7 gün örtüşmeyle) ve her gece otomatik. Etsy yorum kimliği vermediği için yorumun anahtarı işlem kimliği + oluşturma zamanıdır.
+- **Özet:** ortalama puan, 1–5 yıldız dağılımı. Süzgeçler: puan (ya da "3 yıldız ve altı"), dönem (30 / 90 / 365 gün / tümü), yalnızca metni olanlar, yalnızca görülmemişler.
+- **Bağlantı:** her yorum, işlem kimliği üzerinden yerel sipariş kalemine, oradan ilana / SKU'ya / profile / renk ve bedene bağlanır (satışlardaki eşleştirme yardımcıları). İşlem bulunamazsa yalnızca Etsy ilan kimliğiyle ilana bağlanır (renk/beden bilinmez; "yalnızca ilanla eşleşti" yazar).
+- **Kırılımlar:** profile göre (boş ürün markası, ör. Comfort Colors ve Gildan), SKU'ya ve renge göre ortalama puan ve yorum sayısı.
+- **Konu bayrakları (kural tabanlı, yapay zekâ yok):** yorum metnindeki İngilizce anahtar kelimelerden: Beden / kalıp (small, large, size, fit, runs), Kalite / solma (fade, shrink, crack, peel, thin), Kargo (late, shipping, arrived, took), Renk (color, colour).
+- **Yapılacaklar:** son 30 günde ≤3 yıldızlı ve henüz "Gördüm" işaretlenmemiş yorumlar için görev çıkar (yorum sayfasına süzgeçle götürür). "Gördüm" işareti yalnızca yerelde (`seenAt`) tutulur; yeniden senkron onu ezmez.
+
+### Mağaza özeti (Ana sayfa)
+
+- Her gece Etsy'den yalnızca okunan mağaza sayaçları (`GET /shops/{id}`: favoriye ekleyen, yorum sayısı ve ortalaması, toplam satış, aktif ilan) **günde bir satır** olarak kaydedilir (Europe/Istanbul günü; aynı gün tekrar yazılırsa güncellenir). Ana sayfada küçük bir kartta güncel değerler ve **7 / 30 günlük farklar** görünür; geçmiş hedeften kısaysa mevcut en eski kayda göre fark ve gerçek gün sayısı yazılır. Hiç geçmiş yoksa yalnızca değerler görünür. Karttaki "Şimdi kaydet" düğmesi bugünün kaydını hemen yazar.
+
 ## Sistem
 
 ### Sağlık ve senkron (`/sistem/saglik`)
@@ -190,7 +215,7 @@ Tüm senkronlar tek yerde. Her kontrol önce **ne değişecek** listesini göste
 | Tasarım dosyaları | SKU dosyalarını Drive'la karşılaştırır |
 | Üretilen mockuplar | İlanlara bağlı mockup görsellerini Drive'la karşılaştırır |
 
-- **Gece kontrolleri:** her gece (Vercel Cron, `CRON_SECRET` gerekir) Etsy ve Drive **yalnızca okunarak** kontrol edilir; hiçbir şey uygulanmaz. Bekleyen sorunlar Yapılacaklar'da görünür. Aynı gece işinde süresi dolan Silinenler temizlenir, satışlar artımlı güncellenir ve ilan performansı kaydedilir.
+- **Gece kontrolleri:** her gece (Vercel Cron, `CRON_SECRET` gerekir) Etsy ve Drive **yalnızca okunarak** kontrol edilir; hiçbir şey uygulanmaz. Bekleyen sorunlar Yapılacaklar'da görünür. Aynı gece işinde süresi dolan Silinenler temizlenir, satışlar artımlı güncellenir, ilan performansı kaydedilir; ayrıca hesap hareketleri (ilk senkron yapılmışsa) ve yorumlar artımlı okunur ve mağaza sayaçları kaydedilir (her iş kendi hata yakalamasında, süre bütçeli; Etsy bağlı değilse atlanır).
 - **Tüm listeleri senkron et** (Etsy ilanları) İlanlar sayfasındaki "…" menüsündedir.
 - Uygulama yalnızca `drive.file` iznini kullanır, yani Drive'a **elle** koyduğun dosyaları kendiliğinden göremez. Bunlar **Drive'dan ekle** (Google Picker) düğmeleriyle uygulamaya alınır.
 

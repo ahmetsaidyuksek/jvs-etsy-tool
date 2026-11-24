@@ -13,6 +13,7 @@ import { ShipByBadge } from "@/components/sales/ship-by-badge";
 import { SalesChart, type SalesPoint } from "@/components/sales/sales-chart";
 import { SyncSalesButton } from "@/components/sales/sync-sales-button";
 import { requireSession } from "@/lib/auth";
+import { loadRealFees } from "@/lib/ledger/queries";
 import { INTL_TAGS } from "@/lib/i18n/config";
 import { getT } from "@/lib/i18n/server";
 import { getFeeConfig } from "@/lib/settings";
@@ -322,7 +323,7 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
   // ciro + top: tarih araligi
   const range = resolveRange({ range: get("range"), from: get("from"), to: get("to") }, now);
   const group = parseGroup(get("group"));
-  const [orders, fees] = await Promise.all([loadOrders(range.fromMs, range.toMs), getFeeConfig()]);
+  const [orders, fees, realFees] = await Promise.all([loadOrders(range.fromMs, range.toMs), getFeeConfig(), loadRealFees(range.fromMs, range.toMs, now)]);
 
   const rangeItems = [
     ...RANGE_PRESETS.map((d) => ({ id: String(d), label: t("sales.days", { count: d }) })),
@@ -436,7 +437,8 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
         <Stat label={t("sales.stats.orders")} value={num(totals.orders)} />
         <Stat label={t("sales.stats.items")} value={num(totals.items)} />
         <Stat label={t("sales.stats.revenue")} value={formatUsdCents(totals.revenueCents)} hint={t("sales.stats.revenueHint")} />
-        <Stat label={t("sales.stats.fees")} value={formatUsdCents(totals.feesCents)} hint={t("sales.stats.feesHint")} />
+        <Stat label={realFees ? t("ledger.profit.estimated") : t("sales.stats.fees")} value={formatUsdCents(totals.feesCents)} hint={realFees ? t("ledger.profit.estimatedHint") : t("sales.stats.feesHint")} />
+        {realFees && <Stat label={t("ledger.profit.realFees")} value={formatUsdCents(realFees.feesCents)} hint={t("ledger.profit.realFeesHint")} />}
         <Stat
           label={t("sales.stats.cost")}
           value={formatUsdCents(totals.costCents)}

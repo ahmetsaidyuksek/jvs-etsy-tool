@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { formatNumber, formatUsdCents } from "@/components/dashboard/format";
 import { InboxView, StatusPill } from "@/components/inbox/inbox-view";
+import { ShopStatsCard } from "@/components/money/shop-stats-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
@@ -91,6 +92,9 @@ export default function HomePage() {
       </Suspense>
       <Suspense fallback={<Skeleton className="h-24 w-full" />}>
         <Kpis />
+      </Suspense>
+      <Suspense fallback={<Skeleton className="h-24 w-full" />}>
+        <ShopStatsCard />
       </Suspense>
     </div>
   );

@@ -17,6 +17,10 @@ export type EtsyShop = {
   currency_code?: string;
   listing_active_count?: number;
   num_favorers?: number;
+  /** Mağaza yorum sayısı / ortalaması (yorum yoksa null) */
+  review_count?: number | null;
+  review_average?: number | null;
+  transaction_sold_count?: number;
   url?: string;
 };
 
@@ -196,6 +200,43 @@ export type EtsyShopReceipt = {
 };
 
 export type EtsyReceiptsPage = { count: number; results: EtsyShopReceipt[] };
+
+/** GET /shops/{shop_id}/reviews (yalnizca API anahtari). Alici kimligi okunmaz/saklanmaz. */
+export type EtsyShopReview = {
+  shop_id?: number;
+  listing_id: number;
+  transaction_id?: number | null;
+  buyer_user_id?: number | null;
+  rating: number;
+  review?: string | null;
+  language?: string | null;
+  image_url_fullxfull?: string | null;
+  create_timestamp?: number;
+  created_timestamp?: number;
+  update_timestamp?: number;
+  updated_timestamp?: number;
+};
+export type EtsyReviewsPage = { count: number; results: EtsyShopReview[] };
+
+/** GET /shops/{shop_id}/payment-account/ledger-entries (kapsam transactions_r). Tutarlar isaretli, para biriminin en kucuk biriminde. */
+export type EtsyLedgerEntryRaw = {
+  entry_id: number | string;
+  ledger_id?: number | string;
+  sequence_number?: number;
+  amount: number;
+  currency?: string;
+  description?: string | null;
+  balance?: number | null;
+  create_date?: number;
+  created_timestamp?: number;
+  /** Degerleri Etsy'de belgelenmemistir; sabit liste varsayilmaz. */
+  ledger_type?: string | null;
+  reference_type?: string | null;
+  reference_id?: string | null;
+  parent_entry_id?: number | string | null;
+  payment_adjustments?: unknown[];
+};
+export type EtsyLedgerPage = { count: number; results: EtsyLedgerEntryRaw[] };
 
 // --- Yazma yukleri -----------------------------------------------------------
 // Kaynak: Etsy OpenAPI v3 (createDraftListing / updateListing gövde şemaları). Yalnızca şemanın izin verdiği alanlar.

@@ -5,6 +5,7 @@ import { printPartsEn } from "./print-parts/en";
 import { seoPartsEn } from "./seo-parts/en";
 import { restPartsEn } from "./rest-parts/en";
 import { opsPartsEn } from "./ops-parts/en";
+import { moneyPartsEn } from "./money-parts/en";
 
 export const en: Dictionary = {
   app: {
@@ -31,6 +32,8 @@ export const en: Dictionary = {
       sales: "Sales",
       printCenter: "Print center",
       stock: "Blank stock",
+      ledger: "Account activity",
+      reviews: "Reviews",
       performance: "Performance",
       health: "Health & sync",
       trash: "Trash",
@@ -109,6 +112,7 @@ export const en: Dictionary = {
       health: "Health",
       seo: "SEO",
       seasons: "Seasons",
+      reviews: "Reviews",
     },
     tasks: {
       ordersUnprinted: { title: "{count} items are waiting to be printed ({orders} orders)", action: "Open orders" },
@@ -131,6 +135,7 @@ export const en: Dictionary = {
       shipOverdue: { title: "{count} orders are past their ship-by date", action: "Open print center" },
       shipSoon: { title: "{count} orders must ship today or tomorrow", action: "Open print center" },
       seasonPrep: { title: "Time to prepare for {name} ({days} days left): linked sections have {count} app listings, target {min}", action: "Open calendar" },
+      reviewsLow: { title: "{count} low-rated reviews (3 stars or fewer) waiting to be seen", action: "Open reviews" },
     },
   },
   syncCenter: {
@@ -818,4 +823,5 @@ export const en: Dictionary = {
   ...catalogPartsEn,
   ...restPartsEn,
   ...opsPartsEn,
+  ...moneyPartsEn,
 };

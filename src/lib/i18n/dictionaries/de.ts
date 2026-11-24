@@ -5,6 +5,7 @@ import { printPartsDe } from "./print-parts/de";
 import { seoPartsDe } from "./seo-parts/de";
 import { restPartsDe } from "./rest-parts/de";
 import { opsPartsDe } from "./ops-parts/de";
+import { moneyPartsDe } from "./money-parts/de";
 
 export const de: Dictionary = {
   app: {
@@ -31,6 +32,8 @@ export const de: Dictionary = {
       sales: "Verkäufe",
       printCenter: "Druckzentrale",
       stock: "Rohlingsbestand",
+      ledger: "Kontobewegungen",
+      reviews: "Bewertungen",
       performance: "Leistung",
       health: "Status & Sync",
       trash: "Papierkorb",
@@ -109,6 +112,7 @@ export const de: Dictionary = {
       health: "Status",
       seo: "SEO",
       seasons: "Saisons",
+      reviews: "Bewertungen",
     },
     tasks: {
       ordersUnprinted: { title: "{count} Artikel warten auf den Druck ({orders} Bestellungen)", action: "Bestellungen öffnen" },
@@ -131,6 +135,7 @@ export const de: Dictionary = {
       shipOverdue: { title: "{count} Bestellungen haben ihr Versanddatum überschritten", action: "Druckzentrale öffnen" },
       shipSoon: { title: "{count} Bestellungen müssen heute oder morgen versendet werden", action: "Druckzentrale öffnen" },
       seasonPrep: { title: "Zeit für die Vorbereitung auf {name} (noch {days} Tage): verknüpfte Abschnitte haben {count} App-Inserate, Ziel {min}", action: "Kalender öffnen" },
+      reviewsLow: { title: "{count} schlechte Bewertungen (3 Sterne oder weniger) warten darauf, gesehen zu werden", action: "Bewertungen öffnen" },
     },
   },
   syncCenter: {
@@ -818,4 +823,5 @@ export const de: Dictionary = {
   ...catalogPartsDe,
   ...restPartsDe,
   ...opsPartsDe,
+  ...moneyPartsDe,
 };

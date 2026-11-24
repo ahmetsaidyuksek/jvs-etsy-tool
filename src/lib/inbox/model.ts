@@ -3,7 +3,7 @@
 
 import { buildWizardHref } from "@/lib/wizard/state";
 
-export const INBOX_CATEGORIES = ["orders", "stock", "listings", "seasons", "seo", "mockups", "connections", "health"] as const;
+export const INBOX_CATEGORIES = ["orders", "stock", "listings", "seasons", "seo", "reviews", "mockups", "connections", "health"] as const;
 export type InboxCategoryId = (typeof INBOX_CATEGORIES)[number];
 
 export type InboxTaskKey =
@@ -16,6 +16,7 @@ export type InboxTaskKey =
   | "listingsNeverSent"
   | "listingsDirty"
   | "seoLow"
+  | "reviewsLow"
   | "listingsError"
   | "skusNoListings"
   | "skusNoMockups"
@@ -58,6 +59,8 @@ export type InboxData = {
   seasons: { prep: { key: string; daysLeft: number; listingCount: number }[] };
   /** SEO puani 50'nin altindaki uygulama ilanlari sayisi */
   seo: { lowScore: number };
+  /** Son 30 gunde <=3 yildizli ve henuz "gordum" isaretlenmemis yorum sayisi */
+  reviews: { lowUnseen: number };
   mockups: {
     /** Tasarimi olan (hazir) ama hic ilani olmayan SKU'lar */
     skusWithoutListings: { id: string; sectionId: string }[];
@@ -122,6 +125,9 @@ export function buildInbox(d: InboxData): InboxCategory[] {
 
   // SEO (yalnizca uygulama ilanlari)
   if (d.seo.lowScore > 0) add("seo", "seoLow", d.seo.lowScore, "/satislar/performans?seo=low");
+
+  // Yorumlar: dusuk puanli ve gorulmemis
+  if (d.reviews.lowUnseen > 0) add("reviews", "reviewsLow", d.reviews.lowUnseen, "/satislar/yorumlar?rating=low&unseen=1&period=30");
 
   // Mockup
   const noListings = d.mockups.skusWithoutListings;

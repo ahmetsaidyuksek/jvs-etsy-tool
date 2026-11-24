@@ -9,6 +9,7 @@ const clean = (): InboxData => ({
   stock: { lowItems: 0 },
   listings: { readinessErrors: 0, neverSent: 0, dirty: 0, pushErrors: 0 },
   seo: { lowScore: 0 },
+  reviews: { lowUnseen: 0 },
   mockups: { skusWithoutListings: [], skusWithoutMockups: 0, profilesMissingColors: [] },
   connections: { etsyConnected: true, etsyTokenAgeDays: 1, driveConnected: true, driveRootFolder: true, cronSecretOk: true },
   health: { syncPending: 0, syncKindsWithIssues: 0, syncErrorKinds: 0 },
@@ -152,5 +153,18 @@ describe("ageInDays", () => {
     assert.equal(cats[0].tasks[0].taskKey, "stockLow");
     assert.equal(cats[0].tasks[0].href, "/satislar/stok");
     assert.equal(cats[0].tasks[0].count, 4);
+  });
+});
+
+describe("buildInbox: dusuk puanli yorumlar", () => {
+  test("gorulmemis dusuk yorum gorevi yorum sayfasina suzgecli baglanir; yoksa gorev yok", () => {
+    const d = clean();
+    assert.deepEqual(buildInbox(d), []);
+    d.reviews = { lowUnseen: 2 };
+    const [cat] = buildInbox(d);
+    assert.equal(cat.id, "reviews");
+    assert.equal(cat.tasks[0].taskKey, "reviewsLow");
+    assert.equal(cat.tasks[0].count, 2);
+    assert.equal(cat.tasks[0].href, "/satislar/yorumlar?rating=low&unseen=1&period=30");
   });
 });
