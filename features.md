@@ -12,7 +12,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Dil değiştirici (TR / EN / DE):** üst çubukta. Arayüz Türkçe, İngilizce ve Almanca çalışır; tercih çerezde saklanır. Almanca terimler: *Inserat* (ilan), *Abschnitt* (bölüm), *Papierkorb* (silinenler). Gizli `/admin` paneli ve veritabanına yazılmış eski günlük kayıtları Türkçe kalır.
 - **Kenar çubuğu:**
   - Ana: **Ana sayfa** (Yapılacaklar), **Yeni ürün**, **İlanlar**.
-  - **Katalog:** Bölümler, Sezon takvimi, Profiller, Boş mockuplar, Mockup üret.
+  - **Katalog:** Bölümler, Sezon takvimi, Profiller, Marka kataloğu, Boş mockuplar, Mockup üret.
   - **Satışlar:** Satışlar, Baskı merkezi, Stok, Performans, Hesap hareketleri, Yorumlar.
   - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar.
 - **Ctrl+K:** SKU, ilan, bölüm, profil ve sayfa arar.
@@ -96,7 +96,7 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 
 - **Temel bilgiler:** başlık eki, İngilizce açıklama şablonu, adet, not, aktif/pasif.
 - **Şablon kodları:** Başlık ve açıklamada kullanılabilir. Etsy'ye gönderim anında canlı olarak doldurulur; şablon ilanda olduğu gibi kalır, önizlemede doldurulmuş hâli görünür.
-  - Kodlar: `{title}` `{sku}` `{design}` `{section}` `{designs}` `{colors}` `{sizes}` `{price}` `{min_price}`.
+  - Kodlar: `{title}` `{sku}` `{design}` `{section}` `{designs}` `{colors}` `{sizes}` `{price}` `{min_price}`; boş ürün modeli seçiliyse ayrıca `{size_chart}` `{fabric}` `{brand}` `{care}` (bkz. Katalog: Marka kataloğu).
   - Açıklama sınırı 13.000 karakterdir.
 - **Varyasyonlar (en fazla 3):** her varyasyonun adı ve sıralı değer listesi vardır; en fazla biri **renk** olarak işaretlenir. Renk değerleri *açık* ya da *koyu* olarak işaretlenir. Açık mürekkepli tasarımlar yalnızca koyu kıyafetlere, koyu mürekkepliler yalnızca açık kıyafetlere gider.
 - **Fiyat neye göre değişsin** (Etsy'deki gibi): *Değişmez*, *<varyasyon adı>'na göre* (her varyasyon için), *Tüm kombinasyonlar*. Maliyet de aynı kipi izler.
@@ -129,6 +129,24 @@ ABD Etsy sezonlarına göre ne zaman hazırlık yapacağını gösterir (Bölüm
 - **Zaman çizelgesi:** bugünden itibaren 12 ay. Her sezon için tarih, kalan gün, "hazırlık başlangıcı", bağlı bölümler, SKU sayısı, uygulama ilanları (taslak / aktif) ve **geçen yıl aynı hazırlık penceresinde** o bölümlerin sattığı ürün adedi görünür. Durum: **Hazırlık zamanı** (hazırlık penceresinin içinde), **Yaklaşıyor**, **Geçti** (bayramdan sonra 14 gün görünür kalır).
 - **Bölüm ↔ sezon eşleşmesi:** Ayarlar tablosunda (`section_seasons`, JSON) tutulur; şema değişmez. Bölüm adından ve kodundan otomatik önerilir (ör. Halloween / `HAL` → Halloween, Christmas / Xmas / `CHR` → Noel); sayfanın altındaki listeden değiştirilir, "Sezon yok" seçilebilir, "Otomatik öneri" ile öneriye dönülür. Bir bölüm tek sezona bağlıdır.
 - **Yapılacaklar:** hazırlık penceresine girmiş ve bağlı bölümlerinde 10'dan az uygulama ilanı olan sezon için görev çıkar.
+
+## Katalog: Marka kataloğu (`/katalog/markalar`)
+
+Yalnızca **Comfort Colors** (1717, 6014, 1566) ve **Gildan** (5000, 64000, 18000, 18500) kullanıldığı için bu 7 boş ürün modeli uygulamaya **sabit veri** olarak gömülüdür (`src/lib/brand-catalog/data.ts`). Her model: kumaş, gramaj, kalıp, özellikler, bedenler, ölçü tablosu (inç) ve renkler. **Her şey yereldir; Etsy'ye hiçbir çağrı yapılmaz.**
+
+- **Liste:** modeller markaya göre gruplanmış kartlar (kumaş, gramaj, kalıp, bedenler, renk sayısı). Karta tıklayınca model sayfası açılır (`?style=cc-1717`).
+- **Model sayfası:**
+  - **Renk ızgarası:** koyu/açık/tümü süzgeci, arama, renk adı + tahmini renk noktası + ton rozeti; koyu/açık ayrımı belirsiz renkler uyarı simgesiyle işaretlenir. **Renk noktaları marka fotoğraflarından tahminidir** (yalnızca ekranda göstermek içindir; veritabanına yazılmaz). Ton (açık/koyu) bir önerisidir; senin mevcut tonların her zaman geçerlidir. Seçim yardımcıları: tümünü / koyuları / açıkları seç, temizle. Varsayılan seçim boştur.
+  - **Beden ölçüleri:** genişlik, boy, kol; **inç / cm** düğmesi.
+  - **Boş mockup renklerine ekle:** seçili renklerden kütüphanede olmayanlar katalog tonuyla eklenir (ad büyük/küçük harf ve boşluktan bağımsız eşleşir; var olanlar atlanır, tonları değişmez). Mevcut renk sıralama kipi uygulanır. Eklenen/atlanan sayısı bildirilir.
+  - **Stoğa boş ürün olarak ekle:** "Comfort Colors 1717" adlı boş ürün (yoksa; tür ve tedarikçi kodu = model numarası) ve seçili renkler × modelin bedenleri için 0 adetli stok satırları eklenir; var olanlar atlanır.
+  - **Bu modelden profil oluştur:** yeni, **pasif** ve yerel bir profil açılır (ör. "Comfort Colors 1717 Tee"): 1. varyasyon **Size** = modelin bedenleri, 2. varyasyon **Color** (renk olarak işaretli) = seçili renkler, tonları katalogdan (kütüphanede aynı renk varsa onun tonu). Açıklama şablonu yeni kodları içerir; boş ürün varsa stok kuralı bağlanır. Sonra profil düzenleyicisi açılır. Beden × renk en fazla 400 olabildiğinden bir modelde seçilebilecek renk sayısı sınırlıdır (ör. 8 bedenli Gildan 5000 için 50). **Etsy'nin 20 karakterlik değer sınırı** nedeniyle "Heather Military Green" gibi uzun adlar profilde, kütüphanede ve stokta "Hthr Military Green" biçiminde kısaltılır; katalog bu kısaltmayı aynı renk sayar.
+  - **Renk uyumu:** modelin renklerinden Boş mockuplar kütüphanesinde **olmayanlar** (hangi boş mockupları çekeceğin/yükleyeceğin) ve kütüphanede olup bu modelin **sunmadığı** renkler.
+- **Profil ↔ katalog bağlantısı:** profil düzenleyicisinin **Ürün** adımında **Boş ürün modeli** seçilir (yok + 7 model; profilde `catalogStyle`). Seçiliyken açıklama/başlıkta şu kodlar çözülür (model yoksa boş gelir):
+  - `{size_chart}` — düz metin ölçü tablosu (inç ve cm; profilin sunduğu bedenlerle sınırlı, eşleşen beden yoksa tümü). Etsy açıklaması düz metin olduğu için tablo satır satırdır.
+  - `{fabric}` — kumaş satırı. `{brand}` — örn. "Comfort Colors 1717". `{care}` — kısa bakım metni (Comfort Colors: garment-dyed notu; Gildan: standart pamuk).
+  - Kodlar tıklanabilir kod çiplerinde TR/EN/DE açıklamalarıyla listelenir. Profil dışa/içe aktarmasında `catalog_style` sütunu taşınır (sütun hiç yoksa mevcut değer korunur; boş hücre temizler).
+- **Renk noktaları:** Boş mockuplar renk listesinde ve profildeki renk değerlerinin yanında katalogdan **ada göre** küçük bir renk noktası görünür; katalogda olmayan renkte nokta yoktur.
 
 ## Katalog: Boş mockuplar (`/bos-mockuplar`) ve Mockup üret (`/mockup`)
 

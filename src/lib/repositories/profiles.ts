@@ -83,6 +83,7 @@ function toDTO(row: ListingProfile): ProfileDTO {
     baseCostCents: row.baseCostCents,
     buyerShippingCents: row.buyerShippingCents,
     notes: row.notes,
+    catalogStyle: row.catalogStyle,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -175,6 +176,8 @@ function toData(p: ParsedProfileInput, existing?: ListingProfile): Prisma.Listin
     baseCostCents: p.baseCost == null ? null : toCents(p.baseCost),
     buyerShippingCents: p.buyerShipping == null ? null : toCents(p.buyerShipping),
     notes: p.notes || null,
+    // undefined = mevcut deger korunur (eski dosyalar/formlar); null = temizle
+    catalogStyle: p.catalogStyle === undefined ? (existing?.catalogStyle ?? null) : p.catalogStyle,
   };
 }
 

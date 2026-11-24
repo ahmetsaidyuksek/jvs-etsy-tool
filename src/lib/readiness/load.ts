@@ -44,9 +44,13 @@ export async function computeReadiness(listings: readonly ListingDTO[], t?: TFun
     for (const r of rows) sections.set(r.id, r.name);
   }
   const colorNames = new Map<string, string>();
+  const catalogStyles = new Map<string, string | null>();
   for (const ids of chunks(profileIds)) {
-    const rows = await prisma.listingProfile.findMany({ where: { id: { in: ids } }, select: { id: true, colorName: true } });
-    for (const r of rows) colorNames.set(r.id, r.colorName);
+    const rows = await prisma.listingProfile.findMany({ where: { id: { in: ids } }, select: { id: true, colorName: true, catalogStyle: true } });
+    for (const r of rows) {
+      colorNames.set(r.id, r.colorName);
+      catalogStyles.set(r.id, r.catalogStyle);
+    }
   }
 
   // Mockup'tan uretilmis gorsellerin renkleri: GeneratedMockup (driveFileId) -> kutuphane mockup (renk adi; profil baglantisi varsa onun degeri)
@@ -83,7 +87,7 @@ export async function computeReadiness(listings: readonly ListingDTO[], t?: TFun
       l.id,
       checkListingReadiness(l, {
         defaults,
-        template: { skuCode: sku?.code ?? l.sku, sectionName: l.sectionId ? (sections.get(l.sectionId) ?? null) : null, designCount: sku?.designs ?? null },
+        template: { skuCode: sku?.code ?? l.sku, sectionName: l.sectionId ? (sections.get(l.sectionId) ?? null) : null, designCount: sku?.designs ?? null, catalogStyle: l.profileId ? (catalogStyles.get(l.profileId) ?? null) : null },
         mockupColors,
         colorName: l.profileId ? colorNames.get(l.profileId) : undefined,
         t,

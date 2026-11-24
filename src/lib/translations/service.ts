@@ -15,12 +15,13 @@ export type StoredTranslation = TranslationInput & {
 export type ProfileTemplateRow = { language: TranslationLanguage; title: string; description: string; tags: string[] };
 
 /** Sablon kodlari icin SKU/bolum bilgisi (push ile ayni kaynaklar). */
-export async function loadTemplateExtra(l: Pick<ListingDTO, "skuId" | "sectionId" | "sku">): Promise<TemplateExtra> {
-  const [sku, section] = await Promise.all([
+export async function loadTemplateExtra(l: Pick<ListingDTO, "skuId" | "sectionId" | "sku"> & { profileId?: string | null }): Promise<TemplateExtra> {
+  const [sku, section, profile] = await Promise.all([
     l.skuId ? prisma.sku.findUnique({ where: { id: l.skuId }, select: { code: true, _count: { select: { designs: true } } } }) : null,
     l.sectionId ? prisma.section.findUnique({ where: { id: l.sectionId }, select: { name: true } }) : null,
+    l.profileId ? prisma.listingProfile.findUnique({ where: { id: l.profileId }, select: { catalogStyle: true } }) : null,
   ]);
-  return { skuCode: sku?.code ?? l.sku, sectionName: section?.name ?? null, designCount: sku?._count.designs ?? null };
+  return { skuCode: sku?.code ?? l.sku, sectionName: section?.name ?? null, designCount: sku?._count.designs ?? null, catalogStyle: profile?.catalogStyle ?? null };
 }
 
 export async function getProfileTemplates(profileId: string): Promise<ProfileTemplateRow[]> {

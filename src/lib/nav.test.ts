@@ -20,3 +20,9 @@ test("en belirgin oge aktif: /satislar/baski acikken Satislar degil Baski merkez
   assert.equal(isNavActive("/satislar/stok", "/satislar/baski"), false);
   assert.equal(isNavActive("/", "/"), true);
 });
+
+test("Marka kataloğu: Katalog'ta Profiller'den hemen sonra", () => {
+  const hrefs = NAV_GROUPS.find((g) => g.id === "catalog")!.items.map((i) => i.href);
+  assert.equal(hrefs[hrefs.indexOf("/profiles") + 1], "/katalog/markalar");
+  assert.equal(isNavActive("/katalog/markalar", "/katalog/markalar"), true);
+});

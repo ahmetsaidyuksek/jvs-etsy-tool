@@ -6,6 +6,7 @@ import { seoPartsEn } from "./seo-parts/en";
 import { restPartsEn } from "./rest-parts/en";
 import { opsPartsEn } from "./ops-parts/en";
 import { moneyPartsEn } from "./money-parts/en";
+import { brandPartsEn } from "./brand-parts/en";
 
 export const en: Dictionary = {
   app: {
@@ -27,6 +28,7 @@ export const en: Dictionary = {
       seasons: "Season calendar",
       sections: "Sections",
       profiles: "Profiles",
+      brands: "Brand catalog",
       blankMockups: "Blank mockups",
       mockup: "Generate mockups",
       sales: "Sales",
@@ -824,4 +826,5 @@ export const en: Dictionary = {
   ...restPartsEn,
   ...opsPartsEn,
   ...moneyPartsEn,
+  ...brandPartsEn,
 };

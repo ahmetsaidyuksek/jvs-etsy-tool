@@ -62,6 +62,7 @@ const base0: Omit<ProfileDTO, "variationModel"> = {
   baseCostCents: null,
   buyerShippingCents: null,
   notes: null,
+  catalogStyle: null,
   createdAt: new Date(0),
   updatedAt: new Date(0),
 };
@@ -344,4 +345,23 @@ test("şablon/dışa aktarma sütunlarında eski sütun yok; özet", () => {
   for (const k of ["variation_3_name", "variation_3_values", "variation_2_shades", "combo_prices", "disabled_combos", "price_vary_on"]) assert.ok(keys.includes(k));
   assert.equal(profileRowSummary(rowFromProfile(gBase)), "$24.99 · 3 Size × 3 Color × 2 Style");
   assert.equal(profileRowSummary(legacyRowFromProfile(base)), "$24.99 · 4 beden · 3 renk");
+});
+
+test("catalog_style: disa aktar / ice aktar gidis-donus; sutun yoksa mevcut korunur, bos hucre temizler", () => {
+  const withStyle = { ...base, catalogStyle: "cc-1717" };
+  const row = rowFromProfile(withStyle);
+  assert.equal(row.catalog_style, "cc-1717");
+  const res = parseProfileRow({ ...emptyProfileRow(), ...row });
+  assert.ok(res.ok, JSON.stringify(res));
+  if (res.ok) assert.equal(res.input.catalogStyle, "cc-1717");
+  // bos hucre: temizle (null)
+  const cleared = parseProfileRow({ ...emptyProfileRow(), ...row, catalog_style: "" });
+  assert.ok(cleared.ok);
+  if (cleared.ok) assert.equal(cleared.input.catalogStyle, null);
+  // sutun hic yok (eski dosya): undefined = mevcut deger korunur
+  const absent = parseProfileRow({ ...emptyProfileRow(), ...row, absent: ["catalog_style"] });
+  assert.ok(absent.ok);
+  if (absent.ok) assert.equal(absent.input.catalogStyle, undefined);
+  // bilinmeyen model reddedilir
+  assert.ok(!parseProfileRow({ ...emptyProfileRow(), ...row, catalog_style: "nope-1" }).ok);
 });

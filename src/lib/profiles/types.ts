@@ -28,6 +28,7 @@ import {
 } from "@/lib/personalization";
 import { MAX_PRODUCTS, QUANTITY_MAX, VARIATION_OPTIONS_MAX, validateVariationValue } from "@/lib/etsy/limits";
 import { refineWith } from "@/lib/etsy/zod";
+import { isCatalogStyleKey } from "@/lib/brand-catalog/catalog";
 import { variationsInputSchema } from "@/lib/variations/schema";
 import type { VariationModel } from "@/lib/variations/types";
 
@@ -119,6 +120,8 @@ export type ProfileDTO = {
   baseCostCents: number | null;
   buyerShippingCents: number | null;
   notes: string | null;
+  /** Marka katalogu modeli (ornegin "cc-1717"); null = yok */
+  catalogStyle: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -295,6 +298,8 @@ export const profileInputSchema = z
       .nullable()
       .optional(),
     notes: z.string().trim().max(2000, "Not en fazla 2000 karakter").nullable().optional(),
+    /** Marka katalogu modeli; verilmezse (undefined) mevcut deger korunur, null = temizle */
+    catalogStyle: z.string().trim().refine(isCatalogStyleKey, "Bilinmeyen boş ürün modeli").nullable().optional(),
   })
   .refine((p) => p.itemWeight == null || p.itemWeightUnit != null, {
     message: "Ağırlık için birim seçin",

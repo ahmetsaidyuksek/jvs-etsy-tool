@@ -6,6 +6,7 @@ import { seoPartsTr } from "./seo-parts/tr";
 import { restPartsTr } from "./rest-parts/tr";
 import { opsPartsTr } from "./ops-parts/tr";
 import { moneyPartsTr } from "./money-parts/tr";
+import { brandPartsTr } from "./brand-parts/tr";
 
 export const tr = {
   app: {
@@ -27,6 +28,7 @@ export const tr = {
       seasons: "Sezon takvimi",
       sections: "Bölümler",
       profiles: "Profiller",
+      brands: "Marka kataloğu",
       blankMockups: "Boş mockuplar",
       mockup: "Mockup üret",
       sales: "Satışlar",
@@ -824,4 +826,5 @@ export const tr = {
   ...restPartsTr,
   ...opsPartsTr,
   ...moneyPartsTr,
+  ...brandPartsTr,
 } as const;

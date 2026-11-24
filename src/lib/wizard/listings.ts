@@ -76,12 +76,13 @@ export async function loadWizardListings(ids: readonly string[]): Promise<Wizard
   const [skus, sections, profiles, readiness] = await Promise.all([
     skuIds.length ? prisma.sku.findMany({ where: { id: { in: skuIds } }, select: { id: true, code: true, _count: { select: { designs: true } } } }) : [],
     sectionIds.length ? prisma.section.findMany({ where: { id: { in: sectionIds } }, select: { id: true, name: true } }) : [],
-    profileIds.length ? prisma.listingProfile.findMany({ where: { id: { in: profileIds } }, select: { id: true, name: true } }) : [],
+    profileIds.length ? prisma.listingProfile.findMany({ where: { id: { in: profileIds } }, select: { id: true, name: true, catalogStyle: true } }) : [],
     computeReadiness(listings),
   ]);
   const skuMap = new Map(skus.map((s) => [s.id, s]));
   const sectionMap = new Map(sections.map((s) => [s.id, s.name]));
   const profileMap = new Map(profiles.map((p) => [p.id, p.name]));
+  const catalogMap = new Map(profiles.map((p) => [p.id, p.catalogStyle]));
 
   return listings.map((l) => {
     const sku = l.skuId ? skuMap.get(l.skuId) : undefined;
@@ -89,6 +90,7 @@ export async function loadWizardListings(ids: readonly string[]): Promise<Wizard
       skuCode: sku?.code ?? l.sku,
       sectionName: l.sectionId ? (sectionMap.get(l.sectionId) ?? null) : null,
       designCount: sku?._count.designs ?? null,
+      catalogStyle: l.profileId ? (catalogMap.get(l.profileId) ?? null) : null,
     };
     const texts = resolveListingTexts(l, extra);
     const r = readiness.get(l.id);

@@ -220,6 +220,27 @@ export async function setColorSort(mode: ColorSort): Promise<LibraryState> {
   return getLibraryState();
 }
 
+/** Marka katalogundan renk ekler (ad + ton); adi zaten olanlar atlanir (mevcut ton korunur). Siralama kipi uygulanir. */
+export async function addCatalogColors(items: readonly { name: string; shade: Shade }[]): Promise<{ added: string[]; skipped: string[] }> {
+  const existing = await prisma.mockupColor.findMany({ select: { name: true, rank: true } });
+  const taken = new Set(existing.map((c) => colorKey(c.name)));
+  let rank = Math.max(0, ...existing.map((c) => c.rank));
+  const added: string[] = [];
+  const skipped: string[] = [];
+  for (const it of items) {
+    const name = it.name.trim().replace(/\s+/g, " ");
+    if (!name || colorNameError(name) || taken.has(colorKey(name)) || existing.length + added.length >= MAX_MOCKUP_COLORS) {
+      skipped.push(it.name);
+      continue;
+    }
+    await prisma.mockupColor.create({ data: { name, shade: it.shade, rank: ++rank } });
+    taken.add(colorKey(name));
+    added.push(name);
+  }
+  if (added.length > 0) await applyColorSort();
+  return { added, skipped };
+}
+
 export type { ColorProfileOption };
 
 /** Renk varyasyonu olan profiller ("Profilden renk al" secicisi icin). */
