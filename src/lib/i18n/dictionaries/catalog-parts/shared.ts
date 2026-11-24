@@ -157,6 +157,10 @@ export const sharedTr = {
       variations: "Tüm açık varyasyonlar (1-3): ad ve değerler",
       price: "İlanın taban fiyatı",
       min_price: "Açık kombinasyonlar arasındaki en düşük fiyat",
+      size_chart: "Beden ölçü tablosu (profilin boş ürün modeli; yalnızca sunulan bedenler)",
+      fabric: "Kumaş satırı (profilin boş ürün modeli)",
+      brand: "Marka ve model (profilin boş ürün modeli)",
+      care: "Kısa bakım metni (profilin boş ürün modeli)",
     },
   },
 } as const;
@@ -317,6 +321,10 @@ export const sharedEn: Widen<typeof sharedTr> = {
       variations: "All active variations (1-3): name and values",
       price: "Base price of the listing",
       min_price: "Lowest price among the active combinations",
+      size_chart: "Size chart (the profile's blank model; only the sizes offered)",
+      fabric: "Fabric line (the profile's blank model)",
+      brand: "Brand and style (the profile's blank model)",
+      care: "Short care text (the profile's blank model)",
     },
   },
 };
@@ -477,6 +485,10 @@ export const sharedDe: Widen<typeof sharedTr> = {
       variations: "Alle aktiven Variationen (1-3): Name und Werte",
       price: "Basispreis des Inserats",
       min_price: "Niedrigster Preis unter den aktiven Kombinationen",
+      size_chart: "Größentabelle (Rohling-Modell des Profils; nur angebotene Größen)",
+      fabric: "Stoffzeile (Rohling-Modell des Profils)",
+      brand: "Marke und Modell (Rohling-Modell des Profils)",
+      care: "Kurzer Pflegehinweis (Rohling-Modell des Profils)",
     },
   },
 };

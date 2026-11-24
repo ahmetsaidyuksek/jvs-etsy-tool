@@ -8,14 +8,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PrintedCheckbox } from "@/components/sales/printed-checkbox";
+import { ShipByBadge } from "@/components/sales/ship-by-badge";
 import { DesignThumb } from "@/components/print/design-thumb";
 import { useLocale, useT } from "@/lib/i18n/client";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { uniqueNames, zipEntryName, type PrintFile, type PrintLine } from "@/lib/print/lines";
 import { cn } from "@/lib/utils";
 
-export type LineDTO = Omit<PrintLine, "createdAt"> & { createdAt: string };
-export type GroupDTO = { receiptId: string; createdAt: string; lines: LineDTO[] };
+export type LineDTO = Omit<PrintLine, "createdAt" | "shipBy"> & { createdAt: string; shipBy: string | null };
+export type GroupDTO = { receiptId: string; createdAt: string; shipBy: string | null; lines: LineDTO[] };
 
 const INTL: Record<string, string> = { tr: "tr-TR", en: "en-US", de: "de-DE" };
 const MAX_LIST_IDS = 150;
@@ -55,7 +56,7 @@ async function buildZip(lines: LineDTO[], onProgress: (done: number, total: numb
   return { blob: new Blob([zipped.buffer as ArrayBuffer], { type: "application/zip" }), ok: Object.keys(entries).length, failed };
 }
 
-export function PrintCenter({ groups, listQuery }: { groups: GroupDTO[]; listQuery: string }) {
+export function PrintCenter({ groups, listQuery, nowMs }: { groups: GroupDTO[]; listQuery: string; nowMs: number }) {
   const t = useT();
   const locale = useLocale();
   const dateFmt = useMemo(() => new Intl.DateTimeFormat(INTL[locale] ?? "tr-TR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }), [locale]);
@@ -151,6 +152,7 @@ export function PrintCenter({ groups, listQuery }: { groups: GroupDTO[]; listQue
               <ExternalLink className="size-3" aria-hidden />
             </a>
             <span className="text-muted-foreground">{dateFmt.format(new Date(g.createdAt))}</span>
+            <ShipByBadge shipBy={g.shipBy} nowMs={nowMs} className="ml-auto" />
           </header>
           <ul className="divide-y">
             {g.lines.map((l) => {

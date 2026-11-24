@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Check, Download, Pencil, Plus, Trash2, X } from "lucide-react";
 import { deleteColorAction, importProfileColorsAction, moveColorAction, setColorSortAction, updateColorAction, type LibResult } from "@/app/(dashboard)/bos-mockuplar/actions";
 import { Button } from "@/components/ui/button";
+import { ColorSwatch } from "@/components/brand/color-swatch";
 import { Input } from "@/components/ui/input";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
@@ -37,6 +38,7 @@ function ColorRow({ c, first, last, busy, manual, run }: { c: MockupColorDTO; fi
   return (
     <li className="flex flex-wrap items-center gap-2 rounded-md border px-2 py-1.5" data-testid="color-row" data-color={c.name}>
       <ShadeDot shade={c.shade} />
+      <ColorSwatch name={c.name} />
       {editing ? (
         <>
           <Input

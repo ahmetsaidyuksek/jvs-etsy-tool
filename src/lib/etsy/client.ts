@@ -11,6 +11,8 @@ import type {
   EtsyProductionPartner,
   EtsyReadinessStateDefinition,
   EtsyReceiptsPage,
+  EtsyReviewsPage,
+  EtsyLedgerPage,
   EtsyReturnPolicy,
   EtsySellerTaxonomyNode,
   EtsyShippingProfile,
@@ -83,6 +85,10 @@ export type ReceiptsQuery = {
   offset?: number;
 };
 
+export type ReviewsQuery = { minCreated?: number; maxCreated?: number; limit?: number; offset?: number };
+/** Hesap hareketlerinde min/max zorunludur (unix saniye). */
+export type LedgerQuery = { minCreated: number; maxCreated: number; limit?: number; offset?: number };
+
 export type UploadImageInput = { data: Buffer; filename: string; contentType?: string; rank?: number; altText?: string };
 export type UploadVideoInput = { data: Buffer; filename: string; contentType?: string };
 
@@ -126,6 +132,10 @@ export interface EtsyApi {
   /** PUT .../listings/{id}/properties/{property_id} (yazma; kilitliyken reddedilir) */
   updateListingProperty(listingId: number, propertyId: number, input: UpdateListingPropertyInput): Promise<void>;
   getShopReceipts(q: ReceiptsQuery): Promise<EtsyReceiptsPage>;
+  /** GET /shops/{id}/reviews (salt okunur) */
+  getShopReviews(q: ReviewsQuery): Promise<EtsyReviewsPage>;
+  /** GET /shops/{id}/payment-account/ledger-entries (salt okunur; min_created ve max_created zorunlu) */
+  getShopLedgerEntries(q: LedgerQuery): Promise<EtsyLedgerPage>;
 }
 
 const MAX_TRIES = 5;
@@ -458,6 +468,18 @@ export class RealEtsyApi implements EtsyApi {
   getShopReceipts(q: ReceiptsQuery) {
     return this.request<EtsyReceiptsPage>(`/shops/${this.requireShopId()}/receipts`, {
       query: { min_created: q.minCreated, max_created: q.maxCreated, limit: q.limit ?? 100, offset: q.offset ?? 0 },
+    });
+  }
+
+  getShopReviews(q: ReviewsQuery) {
+    return this.request<EtsyReviewsPage>(`/shops/${this.requireShopId()}/reviews`, {
+      query: { min_created: q.minCreated, max_created: q.maxCreated, limit: Math.min(q.limit ?? 100, 100), offset: q.offset ?? 0 },
+    });
+  }
+
+  getShopLedgerEntries(q: LedgerQuery) {
+    return this.request<EtsyLedgerPage>(`/shops/${this.requireShopId()}/payment-account/ledger-entries`, {
+      query: { min_created: q.minCreated, max_created: q.maxCreated, limit: Math.min(q.limit ?? 100, 100), offset: q.offset ?? 0 },
     });
   }
 }

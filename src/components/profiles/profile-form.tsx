@@ -84,6 +84,7 @@ import { ProfileCopyDialog } from "./profile-copy-dialog";
 import { TemplateCodeChips, TemplatePreview, useSyncedHeight } from "@/components/templates/template-help";
 import { buildTemplateContext, resolveTemplate, unknownCodeWarning } from "@/lib/templates/listing-template";
 import { validateDescription } from "@/lib/etsy/limits";
+import { CATALOG_STYLES, brandLabel } from "@/lib/brand-catalog/catalog";
 import { EMPTY_MEDIA_STATE, type ProfileMediaState } from "@/lib/profile-media/types";
 
 export type ProfileFormOptions = {
@@ -103,6 +104,8 @@ type Values = {
   price: string;
   quantity: string;
   notes: string;
+  /** Marka katalogu modeli ("" = yok) */
+  catalogStyle: string;
   /** Genel varyasyonlar (1-3), fiyat kipi ve kombinasyon ayarlari */
   form: VarForm;
   taxonomyId: number | null;
@@ -145,6 +148,7 @@ function initialValues(p: ProfileDTO | null): Values {
     price: p ? dollars(p.price) : "",
     quantity: String(p?.quantity ?? 999),
     notes: p?.notes ?? "",
+    catalogStyle: p?.catalogStyle ?? "",
     form,
     taxonomyId: p?.taxonomyId ?? null,
     shippingProfileId: p?.shippingProfileId ?? "",
@@ -229,6 +233,7 @@ function toInput(v: Values): ProfileInput {
     baseCost: num(v.baseCost),
     buyerShipping: num(v.buyerShipping),
     notes: v.notes.trim() || null,
+    catalogStyle: v.catalogStyle || null,
   };
 }
 
@@ -388,7 +393,7 @@ export function ProfileForm({
   const { height: descHeight, syncRef: descSyncRef } = useSyncedHeight(480);
   const descriptionPreview = useMemo(() => {
     const data = templatePreviewData(values.form, baseOf(values.price, values.baseCost), "Sample Title");
-    const ctx = buildTemplateContext(data, { skuCode: "ABC-0001", sectionName: "Halloween", designCount: 3 }, templateAxisNames(values.form));
+    const ctx = buildTemplateContext(data, { skuCode: "ABC-0001", sectionName: "Halloween", designCount: 3, catalogStyle: values.catalogStyle || null }, templateAxisNames(values.form));
     const r = resolveTemplate(values.description, ctx);
     const limit = values.description.trim() ? validateDescription(r.text) : null;
     return { text: r.text, errors: limit ? [limit] : [], warnings: r.unknown.map(unknownCodeWarning) };
@@ -669,6 +674,17 @@ export function ProfileForm({
                     onChange={(e) => set("name", e.target.value)}
                   />
                   <FieldError message={errors.name} />
+                </div>
+
+                <div className="space-y-1.5 md:max-w-md">
+                  <Label htmlFor="catalogStyle">{t("brand.editor.label")}</Label>
+                  <SimpleSelect
+                    id="catalogStyle"
+                    value={values.catalogStyle || NONE}
+                    onChange={(v) => set("catalogStyle", v === NONE ? "" : v)}
+                    items={[{ value: NONE, label: t("brand.editor.none") }, ...CATALOG_STYLES.map((s) => ({ value: s.key, label: `${brandLabel(s)} – ${s.name}` }))]}
+                  />
+                  <p className="text-xs text-muted-foreground">{t("brand.editor.hint")}</p>
                 </div>
 
                 {/* Not, stok ve aktiflik üstte */}

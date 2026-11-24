@@ -7,6 +7,7 @@ import { unitCostCents } from "./cost";
 import { loadSalesRefs, type SalesRefs } from "./data";
 import { resolveTransaction } from "./match";
 import { countsAsSale } from "./parse";
+import { compareShipBy } from "./ship-by";
 import { findUnsold } from "./unsold";
 
 const DAY_MS = 86_400_000;
@@ -100,6 +101,7 @@ export type OpenItem = {
   transactionId: string;
   receiptId: string;
   createdAt: Date;
+  shipBy: Date | null;
   sku: string;
   skuCode: string | null;
   designNumber: number | null;
@@ -115,7 +117,7 @@ export const PRINT_FILTERS = ["unprinted", "printed", "all"] as const;
 export type PrintFilter = (typeof PRINT_FILTERS)[number];
 export const parsePrintFilter = (v: string | undefined): PrintFilter => ((PRINT_FILTERS as readonly string[]).includes(v ?? "") ? (v as PrintFilter) : "unprinted");
 
-/** Acik (gonderilmemis, odenmis, iptal edilmemis) siparislerin kalemleri; en eskiden yeniye. */
+/** Acik (gonderilmemis, odenmis, iptal edilmemis) siparislerin kalemleri; kargo tarihi en yakin once (tarihsizler sonda), sonra en eskiden yeniye. */
 export async function loadOpenItems(filter: PrintFilter): Promise<OpenItem[]> {
   const refs = await loadSalesRefs();
   const rows = await prisma.etsyTransaction.findMany({
@@ -124,16 +126,18 @@ export async function loadOpenItems(filter: PrintFilter): Promise<OpenItem[]> {
       ...(filter === "unprinted" ? { printed: false } : filter === "printed" ? { printed: true } : {}),
     },
     orderBy: [{ createdAt: "asc" }, { transactionId: "asc" }],
-    include: { receipt: { select: { status: true, isPaid: true } } },
+    include: { receipt: { select: { status: true, isPaid: true, shipBy: true } } },
   });
   return rows
     .filter((t) => countsAsSale(t.receipt))
+    .sort((a, b) => compareShipBy(a.receipt.shipBy, b.receipt.shipBy))
     .map((t) => {
       const { line } = lineOf(refs, t);
       return {
         transactionId: t.transactionId,
         receiptId: t.receiptId,
         createdAt: t.createdAt,
+        shipBy: t.receipt.shipBy,
         sku: t.sku,
         skuCode: line.skuCode,
         designNumber: t.designNumber,

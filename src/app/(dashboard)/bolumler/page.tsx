@@ -1,6 +1,9 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
+import Link from "next/link";
+import { CalendarDays } from "lucide-react";
 import { SectionsManager } from "@/components/sections/sections-manager";
+import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getConnectionInfo } from "@/lib/drive";
 import { getConnectionStatus } from "@/lib/etsy";
@@ -17,9 +20,15 @@ async function SectionsContent() {
 async function SectionsHeader() {
   const { t } = await getT();
   return (
-    <div>
-      <h1 className="text-2xl font-semibold tracking-tight">{t("sections.title")}</h1>
-      <p className="text-muted-foreground">{t("sections.subtitle")}</p>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("sections.title")}</h1>
+        <p className="text-muted-foreground">{t("sections.subtitle")}</p>
+      </div>
+      <Link href="/bolumler/takvim" className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="season-calendar-link">
+        <CalendarDays className="size-4" />
+        {t("seasons.open")}
+      </Link>
     </div>
   );
 }

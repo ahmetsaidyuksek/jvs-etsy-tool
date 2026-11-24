@@ -73,6 +73,7 @@ export const printPartsTr = {
     title: "Boş ürün stoku",
     subtitle: "Tedarikçiden aldığın boş tişört/sweatshirt stoğu. Bir sipariş kalemi \"Basıldı\" işaretlenince eşleşen stoktan düşer; işaret kaldırılırsa geri eklenir.",
     tabs: {
+      forecast: "Tahmin",
       stock: "Stok",
       needs: "Eksikler",
       movements: "Hareketler",

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ColorSwatch } from "@/components/brand/color-swatch";
 import { useT } from "@/lib/i18n/client";
 import { Input } from "@/components/ui/input";
 import { VARIATION_VALUE_MAX } from "@/lib/etsy/limits";
@@ -84,6 +85,7 @@ export function VariationValuesEditor({
           return (
             <div key={r.key} className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
+                {variation.isColor && <ColorSwatch name={r.value} />}
                 <Input
                   aria-label={t("pvv.valueAria", { name: label })}
                   className="h-8 min-w-40 flex-1"

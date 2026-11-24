@@ -247,6 +247,8 @@ model ListingProfile {
   driveFolderId        String?
   /// Sabit fotograflarin mockup'lara gore yeri: after | before
   fixedPhotosPosition  String    @default("after")
+  /// Marka katalogu modeli (src/lib/brand-catalog; ornegin "cc-1717"); null = yok. {size_chart} {fabric} {brand} {care} sablon kodlari icin.
+  catalogStyle         String?
   listings             Listing[]
   media                ProfileMedia[]
   blankMockups         BlankMockup[]
@@ -556,6 +558,8 @@ model EtsyReceipt {
   shippingCents  Int               @default(0)
   taxCents       Int               @default(0)
   discountCents  Int               @default(0)
+  /// Kalemlerin en erken expected_ship_date'i (Etsy); bilinmiyorsa null
+  shipBy         DateTime?
   /// Minimal JSON: { updated, shipped, gift }
   raw            String            @default("{}")
   syncedAt       DateTime          @default(now())
@@ -563,6 +567,7 @@ model EtsyReceipt {
 
   @@index([createdAt])
   @@index([isShipped])
+  @@index([shipBy])
 }
 
 /// Siparisin kalemi. printed = YALNIZCA yerel "Basildi" isareti (Etsy'ye hicbir zaman gonderilmez; senkron ezmez).
@@ -728,4 +733,60 @@ model ListingTranslation {
   updatedAt    DateTime  @updatedAt
 
   @@unique([listingId, language])
+}
+
+/// Etsy odeme hesabi hareketi (GET payment-account/ledger-entries; SALT-OKUNUR). amountCents isaretli (+ gelir, - gider).
+/// ledgerType/referenceType/description degerleri Etsy'de belgelenmemistir; siniflandirma src/lib/ledger/classify.ts'te (kullanici ezmesi Setting `ledger_type_map`).
+model EtsyLedgerEntry {
+  id            String   @id @default(cuid())
+  /// Etsy entry_id (metin)
+  entryId       String   @unique
+  createdAt     DateTime
+  amountCents   Int
+  currency      String   @default("USD")
+  description   String   @default("")
+  ledgerType    String   @default("")
+  referenceType String   @default("")
+  referenceId   String?
+  balanceCents  Int?
+  /// Minimal JSON: { ledgerId, sequence, parent }
+  raw           String   @default("{}")
+  syncedAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([ledgerType, referenceType])
+}
+
+/// Etsy magaza yorumu (GET shops/{id}/reviews; SALT-OKUNUR). Alici kimligi saklanmaz. seenAt = yalnizca yerel "gordum" isareti.
+model EtsyReview {
+  id            String    @id @default(cuid())
+  /// transaction_id + ":" + created_timestamp (yoksa "l<listingId>:<ts>")
+  reviewKey     String    @unique
+  listingId     String
+  transactionId String?
+  rating        Int
+  text          String    @default("")
+  language      String?
+  imageUrl      String?
+  createdAt     DateTime
+  updatedAt     DateTime
+  seenAt        DateTime?
+  syncedAt      DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([transactionId])
+  @@index([listingId])
+  @@index([rating])
+}
+
+/// Magaza sayaclarinin gunluk goruntusu (gece cron'u); day = Europe/Istanbul takvim gunu (YYYY-MM-DD).
+model ShopStatSnapshot {
+  id             String   @id @default(cuid())
+  day            String   @unique
+  numFavorers    Int?
+  reviewCount    Int?
+  reviewAverage  Float?
+  soldCount      Int?
+  activeListings Int?
+  createdAt      DateTime @default(now())
 }

@@ -39,6 +39,11 @@ export async function computeSeo(listings: readonly ListingDTO[]): Promise<Map<s
     const rows = await prisma.listingTranslation.findMany({ where: { listingId: { in: ids } }, select: { listingId: true, language: true } });
     for (const r of rows) ownLangs.set(r.listingId, (ownLangs.get(r.listingId) ?? new Set()).add(r.language));
   }
+  const catalogStyles = new Map<string, string | null>();
+  for (const ids of chunks(uniq(apps.map((l) => l.profileId)))) {
+    const rows = await prisma.listingProfile.findMany({ where: { id: { in: ids } }, select: { id: true, catalogStyle: true } });
+    for (const r of rows) catalogStyles.set(r.id, r.catalogStyle);
+  }
   const profileLangs = new Map<string, Set<string>>();
   for (const ids of chunks(uniq(apps.map((l) => l.profileId)))) {
     const rows = await prisma.profileTranslation.findMany({ where: { profileId: { in: ids } }, select: { profileId: true, language: true, description: true } });
@@ -51,7 +56,7 @@ export async function computeSeo(listings: readonly ListingDTO[]): Promise<Map<s
     let description = l.description;
     if (!imported) {
       const sku = l.skuId ? skus.get(l.skuId) : undefined;
-      const r = resolveListingTexts(l, { skuCode: sku?.code ?? l.sku, sectionName: l.sectionId ? (sections.get(l.sectionId) ?? null) : null, designCount: sku?.designs ?? null });
+      const r = resolveListingTexts(l, { skuCode: sku?.code ?? l.sku, sectionName: l.sectionId ? (sections.get(l.sectionId) ?? null) : null, designCount: sku?.designs ?? null, catalogStyle: l.profileId ? (catalogStyles.get(l.profileId) ?? null) : null });
       title = r.title;
       description = r.description;
     }

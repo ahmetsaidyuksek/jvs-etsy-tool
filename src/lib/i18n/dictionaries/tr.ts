@@ -4,6 +4,9 @@ import { catalogPartsTr } from "./catalog-parts/tr";
 import { printPartsTr } from "./print-parts/tr";
 import { seoPartsTr } from "./seo-parts/tr";
 import { restPartsTr } from "./rest-parts/tr";
+import { opsPartsTr } from "./ops-parts/tr";
+import { moneyPartsTr } from "./money-parts/tr";
+import { brandPartsTr } from "./brand-parts/tr";
 
 export const tr = {
   app: {
@@ -22,13 +25,17 @@ export const tr = {
       home: "Ana sayfa",
       newProduct: "Yeni ürün",
       listings: "İlanlar",
+      seasons: "Sezon takvimi",
       sections: "Bölümler",
       profiles: "Profiller",
+      brands: "Marka kataloğu",
       blankMockups: "Boş mockuplar",
       mockup: "Mockup üret",
       sales: "Satışlar",
       printCenter: "Baskı merkezi",
       stock: "Stok",
+      ledger: "Hesap hareketleri",
+      reviews: "Yorumlar",
       performance: "Performans",
       health: "Sağlık ve senkron",
       trash: "Silinenler",
@@ -106,6 +113,8 @@ export const tr = {
       connections: "Bağlantılar",
       health: "Sağlık",
       seo: "SEO",
+      seasons: "Sezonlar",
+      reviews: "Yorumlar",
     },
     tasks: {
       ordersUnprinted: { title: "{count} ürün basılmayı bekliyor ({orders} sipariş)", action: "Siparişleri aç" },
@@ -125,6 +134,10 @@ export const tr = {
       syncIssues: { title: "{count} senkron sorunu ({kinds} tür)", action: "Senkron merkezi" },
       syncErrors: { title: "{count} senkron türü kontrol edilemedi", action: "Senkron merkezi" },
       seoLow: { title: "{count} uygulama ilanının SEO puanı 50'nin altında", action: "Performansı aç" },
+      shipOverdue: { title: "{count} siparişin kargo tarihi geçti", action: "Baskı merkezini aç" },
+      shipSoon: { title: "{count} siparişin kargo tarihi bugün ya da yarın", action: "Baskı merkezini aç" },
+      seasonPrep: { title: "{name} için hazırlık zamanı ({days} gün kaldı): bağlı bölümlerde {count} uygulama ilanı var, hedef {min}", action: "Takvimi aç" },
+      reviewsLow: { title: "{count} düşük puanlı (3 yıldız ve altı) yorum görülmeyi bekliyor", action: "Yorumları aç" },
     },
   },
   syncCenter: {
@@ -811,4 +824,7 @@ export const tr = {
   ...seoPartsTr,
   ...catalogPartsTr,
   ...restPartsTr,
+  ...opsPartsTr,
+  ...moneyPartsTr,
+  ...brandPartsTr,
 } as const;

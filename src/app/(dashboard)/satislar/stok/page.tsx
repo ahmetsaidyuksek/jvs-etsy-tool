@@ -15,13 +15,14 @@ import { getT } from "@/lib/i18n/server";
 import type { Locale } from "@/lib/i18n/config";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { detectPrefixes } from "@/lib/stock/resolve";
-import { loadMovements, loadNeeds, loadProducts, loadRuleViews } from "@/lib/stock/queries";
+import { loadForecast, loadMovements, loadNeeds, loadProducts, loadRuleViews } from "@/lib/stock/queries";
+import { FORECAST_WEEKS, FORECAST_WINDOWS, parseForecastWeeks, parseForecastWindow } from "@/lib/stock/forecast";
 import { rowToLegacyView } from "@/lib/variations/legacy";
 import { cn } from "@/lib/utils";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-const TABS = ["stock", "needs", "movements", "mapping"] as const;
+const TABS = ["stock", "needs", "forecast", "movements", "mapping"] as const;
 type Tab = (typeof TABS)[number];
 const INTL: Record<Locale, string> = { tr: "tr-TR", en: "en-US", de: "de-DE" };
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -124,6 +125,103 @@ async function StockContent({ searchParams }: { searchParams: Promise<SearchPara
                 </TableBody>
               </Table>
             )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (tab === "forecast") {
+    const days = parseForecastWindow(first(sp.days));
+    const weeks = parseForecastWeeks(first(sp.weeks));
+    const data = await loadForecast(days, weeks);
+    const name = new Map(data.products.map((p) => [p.id, p.name]));
+    const href = (d: number, w: number) => `/satislar/stok?tab=forecast&days=${d}&weeks=${w}`;
+    const num = new Intl.NumberFormat(INTL[locale], { maximumFractionDigits: 1 });
+    const file = (format: "xlsx" | "csv") => `/api/stock/forecast?days=${days}&weeks=${weeks}&format=${format}`;
+    return (
+      <div className="space-y-6">
+        {header}
+        {tabs}
+        {data.unmatchedLines > 0 && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{t("forecast.unmatched", { count: data.unmatchedLines })}</p>}
+        {data.effectiveDays < days && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{t("forecast.shortHistory", { days: data.effectiveDays })}</p>}
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("forecast.title")}</CardTitle>
+            <CardDescription>{t("forecast.description")}</CardDescription>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-sm" data-testid="forecast-controls">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">{t("forecast.window")}</span>
+                {FORECAST_WINDOWS.map((d) => (
+                  <Link key={d} href={href(d, weeks)} aria-current={d === days ? "page" : undefined} className={buttonVariants({ variant: d === days ? "default" : "ghost", size: "sm" })}>
+                    {t("forecast.days", { count: d })}
+                  </Link>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">{t("forecast.weeks")}</span>
+                {FORECAST_WEEKS.map((w) => (
+                  <Link key={w} href={href(days, w)} aria-current={w === weeks ? "page" : undefined} className={buttonVariants({ variant: w === weeks ? "default" : "ghost", size: "sm" })}>
+                    {t("forecast.weeksValue", { count: w })}
+                  </Link>
+                ))}
+              </div>
+              <div className="ml-auto flex gap-2">
+                <a href={file("xlsx")} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="forecast-export-xlsx">
+                  <Download className="size-4" />
+                  {t("forecast.exportXlsx")}
+                </a>
+                <a href={file("csv")} className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="forecast-export-csv">
+                  <Download className="size-4" />
+                  {t("forecast.exportCsv")}
+                </a>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {data.rows.length === 0 ? (
+              <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("forecast.empty")}</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("forecast.cols.product")}</TableHead>
+                    <TableHead>{t("forecast.cols.color")}</TableHead>
+                    <TableHead>{t("forecast.cols.size")}</TableHead>
+                    <TableHead className="text-right">{t("forecast.cols.sold")}</TableHead>
+                    <TableHead className="text-right">{t("forecast.cols.perWeek")}</TableHead>
+                    <TableHead className="text-right">{t("forecast.cols.inStock")}</TableHead>
+                    <TableHead className="text-right">{t("forecast.cols.open")}</TableHead>
+                    <TableHead className="text-right">{t("forecast.cols.cover")}</TableHead>
+                    <TableHead className="text-right">{t("forecast.cols.suggested")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.rows.map((r) => (
+                    <TableRow key={`${r.productId}|${r.color}|${r.size}`}>
+                      <TableCell className="font-medium">{name.get(r.productId) ?? r.productId}</TableCell>
+                      <TableCell>{r.color}</TableCell>
+                      <TableCell>{r.size}</TableCell>
+                      <TableCell className="text-right tabular-nums">{r.sold}</TableCell>
+                      <TableCell className="text-right tabular-nums">{num.format(r.perWeek)}</TableCell>
+                      <TableCell className={cn("text-right tabular-nums", r.inStock < 0 && "text-destructive")}>{r.inStock}</TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">{r.openNeeded || "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        <Badge
+                          variant="outline"
+                          className={cn(r.daysOfCover < 7 && "border-destructive/40 text-destructive", r.daysOfCover >= 7 && r.daysOfCover < 21 && "border-amber-500/50 text-amber-700 dark:text-amber-400")}
+                        >
+                          {num.format(r.daysOfCover)}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">{r.suggested}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+            <p className="text-xs text-muted-foreground">{t("forecast.notShown")}</p>
+            <p className="text-xs text-muted-foreground">{t("forecast.formula")}</p>
           </CardContent>
         </Card>
       </div>

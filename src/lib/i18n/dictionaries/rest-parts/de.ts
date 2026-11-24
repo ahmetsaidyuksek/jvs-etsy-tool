@@ -271,6 +271,7 @@ export const restPartsDe: RestParts = {
     openOrdersDesc: "{items} Positionen, {qty} Stück. Die Markierung „Gedruckt“ wird nur in dieser App gespeichert und nicht an Etsy gesendet.",
     noItems: "Keine Positionen für diesen Filter.",
     cols: {
+      shipBy: "Versand bis",
       printed: "Gedruckt",
       date: "Datum",
       order: "Bestellung",

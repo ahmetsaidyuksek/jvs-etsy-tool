@@ -269,6 +269,7 @@ export const restPartsTr = {
     openOrdersDesc: "{items} kalem, {qty} adet. \"Basıldı\" işareti yalnızca bu uygulamada tutulur; Etsy'ye gönderilmez.",
     noItems: "Bu filtrede kalem yok.",
     cols: {
+      shipBy: "Kargo tarihi",
       printed: "Basıldı",
       date: "Tarih",
       order: "Sipariş",

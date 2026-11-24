@@ -193,7 +193,7 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört, Gildan tişört, sweat
 ### Profil formu (`/profiles`)
 
 - **Genel**: ad, başlık eki (canlı önizleme: "Spooky Cat Comfort Colors T-Shirt"), İngilizce açıklama, adet, not, aktif/pasif.
-- **Şablon kodları**: başlık ve açıklamada `{title}` `{sku}` `{design}` `{section}` `{designs}` `{colors}` `{sizes}` `{price}` `{min_price}` kullanılabilir. Kodlar Etsy'ye gönderim anında çözülür (`src/lib/sync/payload.ts` → `resolveListing`); şablon ilanda olduğu gibi saklanır, önizlemede çözülmüş hâli görünür. Açıklama en fazla 13.000 karakter olabilir.
+- **Şablon kodları**: başlık ve açıklamada `{title}` `{sku}` `{design}` `{section}` `{designs}` `{colors}` `{sizes}` `{price}` `{min_price}` kullanılabilir; profilde boş ürün modeli (marka kataloğu) seçiliyse `{size_chart}` `{fabric}` `{brand}` `{care}` de çözülür. Kodlar Etsy'ye gönderim anında çözülür (`src/lib/sync/payload.ts` → `resolveListing`); şablon ilanda olduğu gibi saklanır, önizlemede çözülmüş hâli görünür. Açıklama en fazla 13.000 karakter olabilir.
 - **Genel varyasyonlar (en fazla 3)**: profil `variationsJson` modelini kullanır (1-3 varyasyon; her biri ad + sıralı düz değer listesi, en fazla biri renk işaretli; değerdeki " / " düz metindir, grup sayılmaz). Eski kayıtlardaki grup fiyatları (`groupPrices`, `sizeGroupPrices`) okunurken, fiyat kipi onları kullanıyorsa değerlerin boş fiyat/maliyetine yazılıp atılır (`src/lib/variations/legacy-groups.ts`); etkin fiyatlar değişmez. Fiyat kipi `none` / `variation:<i>` / `all` (eski adlar: `size` = 1. varyasyon, `color` = 2., `both` = all; ilanlarda `Listing.priceVaryOn` bu eski adları saklamaya devam eder, konuma göre birebir eşleşir). Kombinasyon ayarları N'li anahtarla (`combos`). Ürün sınırı: 3 varyasyonda 2500 (fiyat tüm varyasyonlara bağlıysa 400), diğerlerinde 400. Etsy'ye `max_variations_supported=3` ile gider. Aşağıdaki Bedenler/Renkler/Fiyat maddeleri bu modelin iki eksenli (beden/renk) görünümünü anlatır.
 - **İlan sayfası** aynı düzenleyiciyi kullanır (maliyet/kâr yok; değer başına adet/SKU isteğe bağlı). Depolama: `ListingVariation` satırları + `priceMatrix` (N'li anahtar, tüm kombinasyonlar) + `priceVaryOn`.
 - **Bedenler**: sıralı liste, "S, M, L, XL, 2XL" gibi hızlı ekleme. Etsy'ye her beden ayrı gider.
@@ -238,6 +238,7 @@ Bir satır = bir profil; `name` ile eşleşen profil güncellenir. Listeler virg
 | `cell_prices`, `cell_costs` | hayır | Hücre fiyat/maliyet ($): `Short Sleeve / M\|Black=26.99; Youth / S\|White=19.99` (`beden\|renk=tutar`) |
 | `disabled_combos` | hayır | Kapalı kombinasyonlar: `Youth / XS\|Black; Youth / XS\|Navy` |
 | `base_cost`, `buyer_shipping`, `notes` | hayır | Baz maliyet ($), alıcının ödediği kargo ($), not |
+| `catalog_style` | hayır | Boş ürün modeli (marka kataloğu): `cc-1717`, `cc-6014`, `cc-1566`, `gildan-5000`, `gildan-64000`, `gildan-18000`, `gildan-18500`; boşsa yok |
 
 Bir profil silindiğinde o profille oluşturulmuş ilanlar silinmez; yalnızca profil bağlantısı kalkar.
 

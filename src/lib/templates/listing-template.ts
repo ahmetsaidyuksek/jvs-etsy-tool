@@ -1,10 +1,11 @@
 // Ilan sablon kodlari ({title}, {sku}, {colors} ...). Saf ve istemci-guvenli (I/O yok).
 // Sablon metni profilde/ilanda OLDUGU GIBI saklanir; kodlar Etsy'ye gonderilirken (canli) cozulur.
 import { priceMatrixKey, type PriceMatrixEntry } from "@/lib/listing-types";
+import { catalogTemplateValues, type CatalogTemplateValues } from "@/lib/brand-catalog/catalog";
 import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import { identifyAxes, type InventoryOpts } from "@/lib/sync/inventory";
 
-export type TemplateCode = "title" | "sku" | "design" | "section" | "designs" | "colors" | "sizes" | "variations" | "price" | "min_price";
+export type TemplateCode = "title" | "sku" | "design" | "section" | "designs" | "colors" | "sizes" | "variations" | "price" | "min_price" | "size_chart" | "fabric" | "brand" | "care";
 
 export const TEMPLATE_CODES: { code: TemplateCode; description: string; example: string }[] = [
   { code: "title", description: "İlanın güncel başlığı (başlıkta kullanılamaz)", example: "Retro Sunset Graphic Tee" },
@@ -17,6 +18,10 @@ export const TEMPLATE_CODES: { code: TemplateCode; description: string; example:
   { code: "variations", description: "Tüm açık varyasyonlar (1-3): ad ve değerler", example: "Size: S, M, L; Color: Black, White" },
   { code: "price", description: "İlanın taban fiyatı", example: "$29.98" },
   { code: "min_price", description: "Açık kombinasyonlar arasındaki en düşük fiyat", example: "$29.98" },
+  { code: "size_chart", description: "Beden ölçü tablosu (profilin boş ürün modeli; yalnızca sunulan bedenler)", example: "SIZE CHART (inches / cm) ..." },
+  { code: "fabric", description: "Kumaş satırı (boş ürün modeli)", example: "6.1 oz/yd2, 100% ring spun US cotton" },
+  { code: "brand", description: "Marka ve model (boş ürün modeli)", example: "Comfort Colors 1717" },
+  { code: "care", description: "Kısa bakım metni (boş ürün modeli)", example: "Machine wash cold inside out, tumble dry low." },
 ];
 
 const KNOWN = new Set<string>(TEMPLATE_CODES.map((c) => c.code));
@@ -45,6 +50,8 @@ export type TemplateContext = {
   priceCents: number | null;
   /** Sent */
   minPriceCents: number | null;
+  /** Marka katalogu degerleri ({size_chart} {fabric} {brand} {care}); profilde model yoksa yok/bos */
+  catalog?: CatalogTemplateValues;
 };
 
 export const formatUsdCents = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -81,6 +88,14 @@ function valueOf(code: TemplateCode, ctx: TemplateContext): string {
       return ctx.priceCents == null ? "" : formatUsdCents(ctx.priceCents);
     case "min_price":
       return ctx.minPriceCents == null ? "" : formatUsdCents(ctx.minPriceCents);
+    case "size_chart":
+      return ctx.catalog?.sizeChart ?? "";
+    case "fabric":
+      return ctx.catalog?.fabric ?? "";
+    case "brand":
+      return ctx.catalog?.brand ?? "";
+    case "care":
+      return ctx.catalog?.care ?? "";
   }
 }
 
@@ -124,6 +139,8 @@ export type TemplateExtra = {
   skuCode?: string | null;
   sectionName?: string | null;
   designCount?: number | null;
+  /** Profilin marka katalogu modeli (ornegin "cc-1717"); yoksa katalog kodlari bos cozulur */
+  catalogStyle?: string | null;
 };
 
 /**
@@ -171,6 +188,7 @@ export function buildTemplateContext(l: TemplateListingData, extra: TemplateExtr
     variations: props.map((p, i) => ({ name: p.name, values: valuesOf(i) })),
     priceCents: l.price,
     minPriceCents,
+    catalog: catalogTemplateValues(extra.catalogStyle, valuesOf(axes.size)),
   };
 }
 

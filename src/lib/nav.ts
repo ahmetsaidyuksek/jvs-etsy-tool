@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Boxes, FolderTree, Printer, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Shirt, Trash2, Wand2, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Landmark, MessageSquareText, CalendarDays, Boxes, FolderTree, Tags, Printer, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Shirt, Trash2, Wand2, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -34,7 +34,9 @@ export const NAV_GROUPS: NavGroup[] = [
     titleKey: "nav.groups.catalog",
     items: [
       { label: "Bölümler", labelKey: "nav.items.sections", href: "/bolumler", icon: FolderTree },
+      { label: "Sezon takvimi", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
       { label: "Profiller", labelKey: "nav.items.profiles", href: "/profiles", icon: Shirt },
+      { label: "Marka kataloğu", labelKey: "nav.items.brands", href: "/katalog/markalar", icon: Tags },
       { label: "Boş mockuplar", labelKey: "nav.items.blankMockups", href: "/bos-mockuplar", icon: Images },
       { label: "Mockup üret", labelKey: "nav.items.mockup", href: "/mockup", icon: Wand2 },
     ],
@@ -47,6 +49,8 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Baskı merkezi", labelKey: "nav.items.printCenter", href: "/satislar/baski", icon: Printer },
       { label: "Stok", labelKey: "nav.items.stock", href: "/satislar/stok", icon: Boxes },
       { label: "Performans", labelKey: "nav.items.performance", href: "/satislar/performans", icon: BarChart3 },
+      { label: "Hesap hareketleri", labelKey: "nav.items.ledger", href: "/satislar/hesap", icon: Landmark },
+      { label: "Yorumlar", labelKey: "nav.items.reviews", href: "/satislar/yorumlar", icon: MessageSquareText },
     ],
   },
   {
