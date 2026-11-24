@@ -8,6 +8,7 @@ const line = (over: Partial<PrintLine>): PrintLine => ({
   receiptId: "100",
   lineNo: 1,
   createdAt: new Date("2026-11-10T10:00:00Z"),
+  shipBy: null,
   sku: "HAL-0001-CCT",
   skuCode: "HAL-0001",
   designNumber: 2,
@@ -64,5 +65,15 @@ describe("filtre ve gruplama", () => {
   });
   test("sortFiles on yuz basta", () => {
     assert.deepEqual(sortFiles([{ role: "back" }, { role: "front" }, { role: "x" }]).map((f) => f.role), ["front", "back", "x"]);
+  });
+});
+
+describe("groupByReceipt kargo tarihi sirasi", () => {
+  test("kargo tarihi en yakin once, tarihsiz sonda, esitlikte eskiden yeniye", () => {
+    const a = line({ transactionId: "a", receiptId: "1", createdAt: new Date("2026-11-01T00:00:00Z"), shipBy: null });
+    const b = line({ transactionId: "b", receiptId: "2", createdAt: new Date("2026-11-05T00:00:00Z"), shipBy: new Date("2026-11-20T00:00:00Z") });
+    const c = line({ transactionId: "c", receiptId: "3", createdAt: new Date("2026-11-06T00:00:00Z"), shipBy: new Date("2026-11-18T00:00:00Z") });
+    const d = line({ transactionId: "d", receiptId: "4", createdAt: new Date("2026-11-02T00:00:00Z"), shipBy: new Date("2026-11-20T00:00:00Z") });
+    assert.deepEqual(groupByReceipt([a, b, c, d]).map((g) => g.receiptId), ["3", "4", "2", "1"]);
   });
 });

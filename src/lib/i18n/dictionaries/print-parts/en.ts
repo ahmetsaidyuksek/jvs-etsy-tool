@@ -75,6 +75,7 @@ export const printPartsEn: PrintParts = {
     title: "Blank garment stock",
     subtitle: "Blank tees and sweatshirts you buy from your supplier. Marking an order line \"Printed\" deducts the matching stock; unmarking adds it back.",
     tabs: {
+      forecast: "Forecast",
       stock: "Stock",
       needs: "Shortages",
       movements: "Movements",

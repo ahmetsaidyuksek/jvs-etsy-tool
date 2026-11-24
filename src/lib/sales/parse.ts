@@ -103,6 +103,8 @@ export type ParsedReceipt = {
   shippingCents: number;
   taxCents: number;
   discountCents: number;
+  /** Kalemlerin en erken expected_ship_date'i; yoksa null */
+  shipBy: Date | null;
   raw: string;
 };
 
@@ -128,8 +130,11 @@ export function parseReceipt(
   const status = typeof raw.status === "string" ? raw.status : "";
   const currency = raw.grandtotal?.currency_code || raw.subtotal?.currency_code || "USD";
   const transactions: ParsedTransaction[] = [];
+  let shipBy: Date | null = null;
   for (const t of raw.transactions ?? ([] as EtsyTransaction[])) {
     if (t.transaction_id == null || t.listing_id == null) continue;
+    const ship = tsToDate(t.expected_ship_date);
+    if (ship && (!shipBy || ship < shipBy)) shipBy = ship;
     const sku = (t.sku ?? "").trim();
     const parsed = parseVariations(t.variations, hintsFor?.({ listingId: t.listing_id, sku }));
     transactions.push({
@@ -158,6 +163,7 @@ export function parseReceipt(
     shippingCents: priceToCents(raw.total_shipping_cost),
     taxCents: priceToCents(raw.total_tax_cost),
     discountCents: priceToCents(raw.discount_amt),
+    shipBy,
     raw: JSON.stringify({ updated: raw.updated_timestamp ?? null, gift: raw.is_gift === true }),
   };
   return { receipt, transactions };

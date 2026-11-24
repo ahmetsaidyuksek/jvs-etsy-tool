@@ -160,6 +160,8 @@ export type EtsyTransaction = {
   price: EtsyPrice;
   shipping_cost?: EtsyPrice;
   created_timestamp?: number;
+  /** Etsy: beklenen kargo tarihi (unix saniye); bos olabilir */
+  expected_ship_date?: number | null;
   /** Etsy: ilanin / varyasyonun SKU'su (bos olabilir) */
   sku?: string | null;
   product_id?: number;

@@ -1,7 +1,16 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/nav.test.ts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isNavActive } from "./nav";
+import { NAV_GROUPS, isNavActive } from "./nav";
+
+test("Sezon takvimi: Katalog'ta Bolumler'den hemen sonra; takvim acikken Bolumler vurgulanmaz", () => {
+  const catalog = NAV_GROUPS.find((g) => g.id === "catalog")!;
+  const hrefs = catalog.items.map((i) => i.href);
+  assert.equal(hrefs[hrefs.indexOf("/bolumler") + 1], "/bolumler/takvim");
+  assert.equal(isNavActive("/bolumler/takvim", "/bolumler/takvim"), true);
+  assert.equal(isNavActive("/bolumler/takvim", "/bolumler"), false);
+  assert.equal(isNavActive("/bolumler/abc", "/bolumler"), true);
+});
 
 test("en belirgin oge aktif: /satislar/baski acikken Satislar degil Baski merkezi", () => {
   assert.equal(isNavActive("/satislar/baski", "/satislar/baski"), true);

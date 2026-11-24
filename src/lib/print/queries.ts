@@ -21,7 +21,7 @@ export async function loadPrintLines(): Promise<PrintLine[]> {
   const rows = await prisma.etsyTransaction.findMany({
     where: { receipt: { isShipped: false, isPaid: true } },
     orderBy: [{ createdAt: "asc" }, { transactionId: "asc" }],
-    include: { receipt: { select: { status: true, isPaid: true } } },
+    include: { receipt: { select: { status: true, isPaid: true, shipBy: true } } },
   });
   const open = rows.filter((t) => countsAsSale(t.receipt));
   const receiptIds = [...new Set(open.map((t) => t.receiptId))];
@@ -69,6 +69,7 @@ export async function loadPrintLines(): Promise<PrintLine[]> {
       receiptId: t.receiptId,
       lineNo: lineNo.get(t.transactionId) ?? 1,
       createdAt: t.createdAt,
+      shipBy: t.receipt.shipBy,
       sku: t.sku,
       skuCode: m.skuCode,
       designNumber: t.designNumber,

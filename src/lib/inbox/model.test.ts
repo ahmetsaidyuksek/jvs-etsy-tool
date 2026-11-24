@@ -1,10 +1,11 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/inbox/model.test.ts
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { ageInDays, buildInbox, inboxTaskTotal, mockupLinkForSkus, type InboxData } from "./model";
+import { SEASON_MIN_LISTINGS, ageInDays, buildInbox, inboxTaskTotal, mockupLinkForSkus, type InboxData } from "./model";
 
 const clean = (): InboxData => ({
-  orders: { unprintedItems: 0, unprintedOrders: 0 },
+  orders: { unprintedItems: 0, unprintedOrders: 0, shipOverdue: 0, shipSoon: 0 },
+  seasons: { prep: [] },
   stock: { lowItems: 0 },
   listings: { readinessErrors: 0, neverSent: 0, dirty: 0, pushErrors: 0 },
   seo: { lowScore: 0 },
@@ -22,7 +23,7 @@ describe("buildInbox", () => {
 
   test("siparisler: basilmamis kalem + siparis sayisi, derin baglanti", () => {
     const d = clean();
-    d.orders = { unprintedItems: 5, unprintedOrders: 3 };
+    d.orders = { unprintedItems: 5, unprintedOrders: 3, shipOverdue: 0, shipSoon: 0 };
     const [cat] = buildInbox(d);
     assert.equal(cat.id, "orders");
     assert.equal(cat.tasks[0].count, 5);
@@ -41,6 +42,37 @@ describe("buildInbox", () => {
     assert.equal(cats[1].tasks[1].href, "/listings?origin=app&ready=errors");
     assert.equal(cats[2].tasks[0].vars.kinds, 2);
     assert.equal(inboxTaskTotal(cats), 6);
+  });
+
+  test("kargo tarihi: gecikmis ve yakin siparisler siparis kategorisinde en ustte, baski merkezine baglanir", () => {
+    const d = clean();
+    d.orders = { unprintedItems: 4, unprintedOrders: 2, shipOverdue: 2, shipSoon: 1 };
+    const [cat] = buildInbox(d);
+    assert.equal(cat.id, "orders");
+    assert.deepEqual(cat.tasks.map((t) => t.taskKey), ["shipOverdue", "shipSoon", "ordersUnprinted"]);
+    assert.equal(cat.tasks[0].count, 2);
+    assert.equal(cat.tasks[0].href, "/satislar/baski");
+    assert.equal(cat.tasks[1].href, "/satislar/baski");
+    const none = clean();
+    assert.deepEqual(buildInbox(none), []);
+  });
+
+  test("sezon: hazirlik penceresinde ve ilan sayisi esigin altindaysa gorev; esik ve ustu sessiz", () => {
+    const d = clean();
+    d.seasons.prep = [
+      { key: "halloween", daysLeft: 40, listingCount: SEASON_MIN_LISTINGS - 1 },
+      { key: "christmas", daysLeft: 20, listingCount: SEASON_MIN_LISTINGS },
+      { key: "thanksgiving", daysLeft: 2, listingCount: 0 },
+    ];
+    const cats = buildInbox(d);
+    assert.deepEqual(cats.map((c) => c.id), ["seasons"]);
+    const tasks = cats[0].tasks;
+    assert.deepEqual(tasks.map((t) => t.id), ["seasonPrep:halloween", "seasonPrep:thanksgiving"]);
+    assert.equal(tasks[0].count, SEASON_MIN_LISTINGS - 1);
+    assert.equal(tasks[0].vars.seasonKey, "halloween");
+    assert.equal(tasks[0].vars.days, 40);
+    assert.equal(tasks[0].vars.min, SEASON_MIN_LISTINGS);
+    assert.equal(tasks[0].href, "/bolumler/takvim");
   });
 
   test("SEO: puani dusuk uygulama ilanlari SEO kategorisinde ve performans sayfasina baglanir", () => {

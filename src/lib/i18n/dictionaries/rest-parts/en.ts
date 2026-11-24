@@ -271,6 +271,7 @@ export const restPartsEn: RestParts = {
     openOrdersDesc: "{items} items, {qty} units. The \"Printed\" mark is kept only in this app; it is not sent to Etsy.",
     noItems: "No items for this filter.",
     cols: {
+      shipBy: "Ship by",
       printed: "Printed",
       date: "Date",
       order: "Order",

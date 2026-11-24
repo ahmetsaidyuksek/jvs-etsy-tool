@@ -75,6 +75,7 @@ export const printPartsDe: PrintParts = {
     title: "Rohlingsbestand",
     subtitle: "Leere T-Shirts und Sweatshirts von deinem Lieferanten. Wird eine Bestellposition als \"Gedruckt\" markiert, wird der passende Bestand abgebucht; wird die Markierung entfernt, wird er zurückgebucht.",
     tabs: {
+      forecast: "Prognose",
       stock: "Bestand",
       needs: "Fehlmengen",
       movements: "Bewegungen",

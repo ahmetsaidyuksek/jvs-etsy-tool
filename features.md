@@ -12,7 +12,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Dil değiştirici (TR / EN / DE):** üst çubukta. Arayüz Türkçe, İngilizce ve Almanca çalışır; tercih çerezde saklanır. Almanca terimler: *Inserat* (ilan), *Abschnitt* (bölüm), *Papierkorb* (silinenler). Gizli `/admin` paneli ve veritabanına yazılmış eski günlük kayıtları Türkçe kalır.
 - **Kenar çubuğu:**
   - Ana: **Ana sayfa** (Yapılacaklar), **Yeni ürün**, **İlanlar**.
-  - **Katalog:** Bölümler, Profiller, Boş mockuplar, Mockup üret.
+  - **Katalog:** Bölümler, Sezon takvimi, Profiller, Boş mockuplar, Mockup üret.
   - **Satışlar:** Satışlar, Baskı merkezi, Stok, Performans.
   - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar.
 - **Ctrl+K:** SKU, ilan, bölüm, profil ve sayfa arar.
@@ -35,7 +35,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 
 Önceki Panel'in yerini alan **Yapılacaklar** kutusudur: yapılması gerekenler öncelik sırasıyla, ilgili sayfaya götüren bağlantılarla listelenir.
 
-- **Kategoriler:** Siparişler (basılmayı bekleyenler), Stok (eşik altı), İlanlar (gönderim hatası, yayına engel sorun, hiç gönderilmemiş / değişmiş), Mockup (ilanı ya da mockup'ı olmayan SKU'lar, boş mockup'ı eksik renkler), Bağlantılar (Etsy/Drive, `CRON_SECRET`), Sağlık (gece kontrolünün bulduğu senkron sorunları), SEO (puanı 50'nin altındaki ilanlar).
+- **Kategoriler:** Siparişler (kargo tarihi geçmiş veya bugün/yarın olanlar, basılmayı bekleyenler), Stok (eşik altı), Sezonlar (hazırlık zamanı gelmiş ama ilanı az sezon), İlanlar (gönderim hatası, yayına engel sorun, hiç gönderilmemiş / değişmiş), Mockup (ilanı ya da mockup'ı olmayan SKU'lar, boş mockup'ı eksik renkler), Bağlantılar (Etsy/Drive, `CRON_SECRET`), Sağlık (gece kontrolünün bulduğu senkron sorunları), SEO (puanı 50'nin altındaki ilanlar).
 - **Son 30 gün** kutusu: sipariş, ürün adedi, ciro ve tahmini net kâr.
 - Sorun yoksa "Her şey yolunda" görünür.
 
@@ -120,6 +120,16 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 - **SKU sayfası** (`/bolumler/[id]/sku/[skuId]`): tasarımları yeniden sıralama (Drive dosyaları da yeniden adlandırılır), tasarım ekleme/silme (silinenler çöpe gider), mürekkep tonu, dosyayı **Değiştir** (kalite ve kopya kontrolleriyle), arka/kol dosyası, notlar, üretilen mockup'lar, **Başka bölüme taşı** (SKU yeni numara alır; Drive klasörü ve dosya adları güncellenir; önce önizleme gösterilir).
 - Yeni bölümler, ilk ilanları gönderildiğinde Etsy'de otomatik oluşturulur.
 
+## Katalog: Sezon takvimi (`/bolumler/takvim`)
+
+ABD Etsy sezonlarına göre ne zaman hazırlık yapacağını gösterir (Bölümler sayfasının başlığındaki düğmeden ve kenar çubuğundan açılır).
+
+- **Sezonlar:** Yılbaşı, Super Bowl (Şubat'ın 2. Pazarı), Sevgililer Günü, St. Patrick's Günü, Paskalya (computus ile hesaplanır), Öğretmenler Haftası (Mayıs'ın ilk Pazartesi'si), Anneler Günü (Mayıs'ın 2. Pazarı), Mezuniyet (20 Mayıs), Memorial Day (Mayıs'ın son Pazartesi'si), Pride (1 Haziran), Babalar Günü (Haziran'ın 3. Pazarı), 4 Temmuz, Okula dönüş (1 Ağustos), Labor Day (Eylül'ün ilk Pazartesi'si), Halloween, Şükran Günü (Kasım'ın 4. Perşembesi), Black Friday / Cyber Monday ve Noel. Tarihler her yıl için kurala göre hesaplanır.
+- **Hazırlık süresi:** Halloween 60, Noel 75, diğerleri 45 gün (alıcı aramaları bayramdan haftalar önce yükselir).
+- **Zaman çizelgesi:** bugünden itibaren 12 ay. Her sezon için tarih, kalan gün, "hazırlık başlangıcı", bağlı bölümler, SKU sayısı, uygulama ilanları (taslak / aktif) ve **geçen yıl aynı hazırlık penceresinde** o bölümlerin sattığı ürün adedi görünür. Durum: **Hazırlık zamanı** (hazırlık penceresinin içinde), **Yaklaşıyor**, **Geçti** (bayramdan sonra 14 gün görünür kalır).
+- **Bölüm ↔ sezon eşleşmesi:** Ayarlar tablosunda (`section_seasons`, JSON) tutulur; şema değişmez. Bölüm adından ve kodundan otomatik önerilir (ör. Halloween / `HAL` → Halloween, Christmas / Xmas / `CHR` → Noel); sayfanın altındaki listeden değiştirilir, "Sezon yok" seçilebilir, "Otomatik öneri" ile öneriye dönülür. Bir bölüm tek sezona bağlıdır.
+- **Yapılacaklar:** hazırlık penceresine girmiş ve bağlı bölümlerinde 10'dan az uygulama ilanı olan sezon için görev çıkar.
+
 ## Katalog: Boş mockuplar (`/bos-mockuplar`) ve Mockup üret (`/mockup`)
 
 - **Boş mockuplar:** global kütüphane. Her mockup bir kütüphane rengine bağlıdır (Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama) ve ön/arka/cep/omuz/kol/yaka için birden çok baskı kutusu taşıyabilir. Seçenek listeleri **Ayarlar → Boş mockup seçenekleri** kartından yönetilir. Drive'dan toplu içe aktarma vardır.
@@ -136,7 +146,7 @@ Etsy siparişlerini yalnızca okur. Alıcının adı ve adresi saklanmaz, yalnı
 - **Senkron:** ilk senkronu "Satışları senkron et" düğmesiyle yaparsın (son 365 gün); sonrasında her gece kendiliğinden güncellenir.
 - **Ciro ve kâr:** Etsy ücretleri ve profil maliyetleriyle tahmini kâr; günlük / haftalık / aylık grafik.
 - **En çok satanlar:** SKU, tasarım, bölüm, profil, renk ve beden kırılımları; ayrıca herhangi bir varyasyon adına göre (ör. Style).
-- **Sipariş listesi:** açık (gönderilmemiş) siparişler; "Basıldı" işareti yalnızca uygulamada tutulur.
+- **Sipariş listesi:** açık (gönderilmemiş) siparişler; "Basıldı" işareti yalnızca uygulamada tutulur. Her sipariş için **kargo tarihi** rozeti vardır; liste kargo tarihine göre (en yakın önce, tarihsizler sonda) sıralıdır.
 - **Satmayanlar:** seçtiğin süre boyunca hiç satmayan SKU'lar ve aktif ilanlar.
 
 ### Baskı merkezi (`/satislar/baski`)
@@ -145,11 +155,14 @@ Etsy siparişlerini yalnızca okur. Alıcının adı ve adresi saklanmaz, yalnı
 - **Baskı dosyaları ZIP:** seçili kalemlerin tasarım dosyaları (ön/arka/kol) Drive'dan alınıp tek ZIP olarak indirilir.
 - **Yazdırılabilir baskı listesi** (`/satislar/baski/liste`): seçili kalemlerin yazdırmaya uygun özeti.
 - "Basıldı" işaretlemek eşleşen boş ürün stoğundan düşer; işareti kaldırmak geri ekler.
+- **Kargo tarihi:** Etsy'nin her sipariş kaleminde verdiği `expected_ship_date` değerlerinin en erkeni siparişe yazılır (satış senkronu sırasında, yalnızca okuma). Rozet: gecikmiş kırmızı, bugün/yarın amber, diğerleri sönük renkte tarihle birlikte. Siparişler kargo tarihine göre (en yakın önce, tarihsizler sonda) gruplanır. Gün karşılaştırması Europe/Istanbul takvim gününe göredir. Bu özellikten önce senkronlanmış siparişlerde tarih, sonraki satış senkronunda dolar.
+- Gönderilmemiş ve iptal edilmemiş siparişlerden kargo tarihi geçmiş ya da bugün/yarın olanlar Yapılacaklar'da görünür ve Baskı merkezine götürür.
 
 ### Stok (`/satislar/stok`)
 
 - **Boş ürünler:** tedarikçiden aldığın boş tişört/sweatshirt (ürün × renk × beden adet matrisi, uyarı eşiği).
 - **Basıldı'da otomatik düşme / geri alma:** sipariş kalemi "Basıldı" olunca, **profil → stok eşleştirme kuralları** ile bulunan boş ürün/renk/beden stoğundan adet düşer; işaret kaldırılırsa geri eklenir. Eşleşemeyen kalemler uyarı olarak gösterilir.
+- **Tahmin:** son 30 / 60 / 90 günün satışları (profil → stok eşleştirme kurallarıyla boş ürün × renk × bedene eşlenir) ve hedef süre (2 / 4 / 8 hafta) seçilir. Her satır için satılan adet, haftalık hız, stok, açık siparişlerin ihtiyacı, **stoğun kaç gün yeteceği** (stok ÷ günlük hız) ve **önerilen sipariş** (hedef sürenin tahmini satışı − (stok − açık siparişlerin ihtiyacı), yukarı yuvarlanır, negatif olmaz) görünür. En az günü kalan satır en üstte. Pencerede hiç satmayan renk/bedenler gösterilmez; eşlenemeyen satışlar uyarı olarak sayılır; satış verisi seçilen pencereden kısaysa hız veri süresine göre hesaplanır. **Excel** ve **CSV** dışa aktarma vardır.
 - **Eksikler:** eşik altındaki stoklar ve bekleyen siparişlerin gerektirdiği adetler; **tedarikçi Excel'i** (sipariş listesi) indirilebilir.
 - **Hareketler:** her artış/azalış kaydı. **Profil eşleştirme:** hangi profil değeri hangi boş ürüne denk geliyor.
 - Eşik altı stoklar Yapılacaklar'da "Stok" kategorisiyle görünür.

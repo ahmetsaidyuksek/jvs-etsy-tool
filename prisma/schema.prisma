@@ -556,6 +556,8 @@ model EtsyReceipt {
   shippingCents  Int               @default(0)
   taxCents       Int               @default(0)
   discountCents  Int               @default(0)
+  /// Kalemlerin en erken expected_ship_date'i (Etsy); bilinmiyorsa null
+  shipBy         DateTime?
   /// Minimal JSON: { updated, shipped, gift }
   raw            String            @default("{}")
   syncedAt       DateTime          @default(now())
@@ -563,6 +565,7 @@ model EtsyReceipt {
 
   @@index([createdAt])
   @@index([isShipped])
+  @@index([shipBy])
 }
 
 /// Siparisin kalemi. printed = YALNIZCA yerel "Basildi" isareti (Etsy'ye hicbir zaman gonderilmez; senkron ezmez).

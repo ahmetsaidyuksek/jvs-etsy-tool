@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
 import { filterLines, filtersQuery, groupByReceipt, parsePrintFilters } from "@/lib/print/lines";
 import { loadPrintLines } from "@/lib/print/queries";
+import { currentTimeMs } from "@/lib/sales/queries";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -25,7 +26,8 @@ async function PrintContent({ searchParams }: { searchParams: Promise<SearchPara
   const groups: GroupDTO[] = groupByReceipt(filterLines(all, filters)).map((g) => ({
     receiptId: g.receiptId,
     createdAt: g.createdAt.toISOString(),
-    lines: g.lines.map((l) => ({ ...l, createdAt: l.createdAt.toISOString() })),
+    shipBy: g.shipBy?.toISOString() ?? null,
+    lines: g.lines.map((l) => ({ ...l, createdAt: l.createdAt.toISOString(), shipBy: l.shipBy?.toISOString() ?? null })),
   }));
 
   return (
@@ -81,7 +83,7 @@ async function PrintContent({ searchParams }: { searchParams: Promise<SearchPara
         </a>
       </form>
 
-      <PrintCenter groups={groups} listQuery={filtersQuery(filters)} />
+      <PrintCenter groups={groups} listQuery={filtersQuery(filters)} nowMs={currentTimeMs()} />
     </div>
   );
 }

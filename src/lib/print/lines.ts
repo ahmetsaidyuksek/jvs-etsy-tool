@@ -1,5 +1,6 @@
 // Baski merkezi: satir modeli, filtre, siparise gruplama ve ZIP dosya adlari. Saf modul ("server-only" yok).
 import { DESIGN_ROLES, DESIGN_ROLE_SUFFIX, type DesignRole } from "@/lib/design-roles";
+import { compareShipBy } from "@/lib/sales/ship-by";
 import type { UnmatchedReason } from "@/lib/stock/resolve";
 
 export type PrintFile = { id: string; role: string; mimeType: string };
@@ -14,6 +15,8 @@ export type PrintLine = {
   /** Siparis icindeki kalem sirasi (1 tabanli; tum kalemler uzerinden, filtreden bagimsiz) */
   lineNo: number;
   createdAt: Date;
+  /** Siparisin beklenen kargo tarihi (bilinmiyorsa null) */
+  shipBy: Date | null;
   sku: string;
   skuCode: string | null;
   designNumber: number | null;
@@ -69,19 +72,19 @@ export function filterLines(lines: readonly PrintLine[], f: PrintFilters): Print
   });
 }
 
-export type ReceiptGroup = { receiptId: string; createdAt: Date; lines: PrintLine[] };
+export type ReceiptGroup = { receiptId: string; createdAt: Date; shipBy: Date | null; lines: PrintLine[] };
 
-/** Siparise gore gruplar (en eskiden yeniye); kalemler sirayla. */
+/** Siparise gore gruplar: kargo tarihi en yakin once (tarihsizler sonda), esitlikte en eskiden yeniye; kalemler sirayla. */
 export function groupByReceipt(lines: readonly PrintLine[]): ReceiptGroup[] {
   const map = new Map<string, ReceiptGroup>();
   for (const l of lines) {
-    const g = map.get(l.receiptId) ?? { receiptId: l.receiptId, createdAt: l.createdAt, lines: [] };
+    const g = map.get(l.receiptId) ?? { receiptId: l.receiptId, createdAt: l.createdAt, shipBy: l.shipBy, lines: [] };
     g.lines.push(l);
     map.set(l.receiptId, g);
   }
   return [...map.values()]
     .map((g) => ({ ...g, lines: g.lines.sort((a, b) => a.lineNo - b.lineNo) }))
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.receiptId.localeCompare(b.receiptId));
+    .sort((a, b) => compareShipBy(a.shipBy, b.shipBy) || a.createdAt.getTime() - b.createdAt.getTime() || a.receiptId.localeCompare(b.receiptId));
 }
 
 const roleRank = (r: string) => {

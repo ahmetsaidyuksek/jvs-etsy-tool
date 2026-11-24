@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatNumber, formatUsdCents } from "@/components/dashboard/format";
 import { PrintedCheckbox } from "@/components/sales/printed-checkbox";
+import { ShipByBadge } from "@/components/sales/ship-by-badge";
 import { SalesChart, type SalesPoint } from "@/components/sales/sales-chart";
 import { SyncSalesButton } from "@/components/sales/sync-sales-button";
 import { requireSession } from "@/lib/auth";
@@ -171,6 +172,7 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
                   <TableRow>
                     <TableHead className="w-12">{t("sales.cols.printed")}</TableHead>
                     <TableHead>{t("sales.cols.date")}</TableHead>
+                    <TableHead>{t("sales.cols.shipBy")}</TableHead>
                     <TableHead>{t("sales.cols.order")}</TableHead>
                     <TableHead>{t("sales.cols.sku")}</TableHead>
                     <TableHead>{t("sales.cols.design")}</TableHead>
@@ -188,6 +190,9 @@ async function SalesContent({ searchParams }: { searchParams: Promise<SearchPara
                         <PrintedCheckbox transactionId={i.transactionId} printed={i.printed} />
                       </TableCell>
                       <TableCell className="whitespace-nowrap">{dateFmt.format(i.createdAt)}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <ShipByBadge shipBy={i.shipBy?.toISOString() ?? null} nowMs={now} />
+                      </TableCell>
                       <TableCell>
                         <a
                           href={`https://www.etsy.com/your/orders/sold?order_id=${encodeURIComponent(i.receiptId)}`}
