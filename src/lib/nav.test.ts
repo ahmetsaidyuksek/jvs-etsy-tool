@@ -26,3 +26,9 @@ test("Marka kataloğu: Katalog'ta Profiller'den hemen sonra", () => {
   assert.equal(hrefs[hrefs.indexOf("/profiles") + 1], "/katalog/markalar");
   assert.equal(isNavActive("/katalog/markalar", "/katalog/markalar"), true);
 });
+
+test("Vektöre çevir: Katalog'ta Mockup üret'ten hemen sonra", () => {
+  const hrefs = NAV_GROUPS.find((g) => g.id === "catalog")!.items.map((i) => i.href);
+  assert.equal(hrefs[hrefs.indexOf("/mockup") + 1], "/katalog/vektor");
+  assert.equal(isNavActive("/katalog/vektor", "/katalog/vektor"), true);
+});

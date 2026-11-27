@@ -157,6 +157,18 @@ Yalnızca **Comfort Colors** (1717, 6014, 1566) ve **Gildan** (5000, 64000, 1800
   - **Etsy varyasyon görselleri:** renk varyasyonlu ilan Etsy'ye gönderilirken her rengin ilk mockup görseli o rengin varyasyon görseli yapılır; hata verirse gönderim başarısız sayılmaz, uyarı yazılır.
 - **Mockup yerleşimleri:** Ön Yüz, Arka Yüz, Sağ/Sol Kol İçi, Sağ/Sol Kol Dışı, Yaka. Her yerleşim kendi tasarım dosyasını basar (`_back`/`_arka`, `_sagkolic`, `_solkolic`, `_sagkol`/`_kol`, `_solkol`, `_yaka`). **Full Size / Mini Size** (Mini'de tasarım kutunun %15–80'i), 6 hizalama düğmesi, **kutuları diğer mockup'lara uygula**.
 
+## Katalog: Vektöre çevir (`/katalog/vektor`)
+
+Tişört tasarımını baskıya hazır dosyalara çevirir: **SVG**, **PDF** (vektör; Illustrator ikisini de açar) ve **4000×4000 px, 300 ppi, şeffaf PNG** (vektörden çizilir). Etsy ile ilgisi yoktur; yapay zekâ yoktur.
+
+- **Girdi:** PNG/JPG/WEBP'yi sürükle-bırak ya da seç (en fazla 25 MB) veya **SKU tasarımından seç**: bölüm → SKU → tasarım dosyası. Dosya mevcut `/api/drive/file/[id]` yolundan (oturumlu, salt okunur) alınır; özgün dosyaya dokunulmaz.
+- **Ücretsiz motor (varsayılan):** `imagetracerjs` renk izleyicisi, **tarayıcıda bir Web Worker içinde** çalışır: arayüz donmaz, Vercel süre/boyut sınırı ve maliyet yoktur; görsel hiçbir yere gönderilmez. İzleme eşzamanlı olduğundan gerçek yüzde yoktur: "hazırlanıyor / izleniyor" aşaması, geçen süre ve **İptal** (worker sonlandırılır) gösterilir.
+- **Ayarlar:** renk sayısı 2–32 (varsayılan 8); ayrıntı önayarı **Logo/Yazı · Dengeli · Detaylı** (ltres/qtres/pathomit/blur'a eşlenir, `src/lib/vector/options.ts`); **Arka planı kaldır** (kenardaki baskın rengi algılar ve o rengi şeffaf yapar; görselde zaten şeffaflık varsa korunur; yarı saydam pikseller baskı için tam saydam/opak olarak ikiliye indirilir); **Tek renk (siluet)** (siyah tek renkli şekil); **×2 büyüt** (1250 px altı girdilerde izleme öncesi). Uzun kenarı 2500 px'i aşan görsel izleme için küçültülür ve arayüzde açıklanır.
+- **Ücretli motor (isteğe bağlı):** sunucuda `VECTORIZER_API_ID` ve `VECTORIZER_API_SECRET` tanımlıysa **Vectorizer.ai** seçilebilir (HTTP Basic, `POST /api/v1/vectorize`, `output.file_format=svg`). Görsel (en fazla 2048 px, 4 MB) `/api/vector/vectorizer-ai` üzerinden gider; oturum gerekir, anahtar istemciye çıkmaz. **Deneme kipi** (`mode=test`, ücretsiz, filigranlı) varsayılan açıktır; kapatılırsa gerçek kip kredi harcar. Tanımlı değilse seçenek devre dışıdır ve nasıl açılacağı yazar (README).
+- **Önizleme:** özgün ↔ vektör yan yana, eşzamanlı kaydırma, %100–400 yakınlaştırma, şeffaf (damalı) / beyaz / siyah zemin (tişört rengi önizlemesi); yol sayısı, renk sayısı ve SVG boyutu.
+- **Çıktı:** `<kaynak adı>_vector.svg|pdf|png` (ör. `CHR-0001 - 1_vector.svg`). PDF sayfası tasarım oranında, uzun kenar 13,333 inç (4000 px @ 300 ppi), `jspdf` + `svg2pdf.js` ile vektör kalır. PNG tasarımı 4000×4000 içine oranı koruyarak ortalar ve `pHYs` parçasına 11811 px/m (300 ppi) yazar (`src/lib/vector/png-phys.ts`, CRC'li, testli).
+- **SKU klasörüne kaydet:** kaynak SKU tasarımıysa SVG, PDF ve PNG, SKU klasörü içindeki **`Vektör`** alt klasörüne yüklenir (tarayıcıdan doğrudan Drive'a, mevcut resumable yükleme düzeniyle). Özgün tasarım dosyası değiştirilmez/silinmez; aynı ad tekrar kaydedilirse Drive yinelenen dosya oluşturur. Ücretli motorun deneme sonucu filigranlı olduğundan Drive'a kaydedilmez (adında `_test` olur). Günlüğe `upload.vector` yazılır.
+
 ## Satışlar (`/satislar`)
 
 Etsy siparişlerini yalnızca okur. Alıcının adı ve adresi saklanmaz, yalnızca ülkesi tutulur.
