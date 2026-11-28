@@ -58,3 +58,22 @@ const istanbulFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbu
 export function istanbulDay(d: Date): string {
   return istanbulFmt.format(d);
 }
+
+/** Hanuka'nin ilk tam gunu (ilk mum bir onceki aksam yakilir). Ibrani takvimi hesaplanmaz; bilinen yillar tablodan, digerleri 10 Aralik. */
+const HANUKKAH: Record<number, string> = {
+  2024: "2024-12-26",
+  2025: "2025-12-15",
+  2026: "2026-12-05",
+  2027: "2027-12-25",
+  2028: "2028-12-13",
+  2029: "2029-12-02",
+  2030: "2030-12-21",
+  2031: "2031-12-10",
+  2032: "2032-11-28",
+  2033: "2033-12-17",
+  2034: "2034-12-07",
+  2035: "2035-12-26",
+};
+export function hanukkahStart(year: number): string {
+  return HANUKKAH[year] ?? ymd(year, 12, 10);
+}

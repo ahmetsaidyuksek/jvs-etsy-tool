@@ -8,6 +8,7 @@ import type {
   EtsyListingState,
   ListingTranslationInput,
   EtsyListingsPage,
+  EtsyActiveListingsPage,
   EtsyProductionPartner,
   EtsyReadinessStateDefinition,
   EtsyReturnPolicy,
@@ -74,6 +75,17 @@ export type EtsyTokenStore = {
 };
 
 export type ListingsQuery = { state: EtsyListingState; limit?: number; offset?: number };
+/** Etsy acik ilan aramasi (GET /listings/active; yalnizca API anahtari). Fiyatlar birim (USD), sent degil. */
+export type ActiveSearchQuery = {
+  keywords: string;
+  limit?: number;
+  offset?: number;
+  sortOn?: "score" | "created" | "price" | "updated";
+  sortOrder?: "asc" | "desc";
+  minPrice?: number;
+  maxPrice?: number;
+};
+
 export type UploadImageInput = { data: Buffer; filename: string; contentType?: string; rank?: number; altText?: string };
 export type UploadVideoInput = { data: Buffer; filename: string; contentType?: string };
 
@@ -116,6 +128,8 @@ export interface EtsyApi {
   updateListingPersonalization(listingId: number, input: UpdatePersonalizationInput): Promise<void>;
   /** PUT .../listings/{id}/properties/{property_id} (yazma; kilitliyken reddedilir) */
   updateListingProperty(listingId: number, propertyId: number, input: UpdateListingPropertyInput): Promise<void>;
+  /** GET /listings/active: Etsy genel aramasi (salt okunur; magazaya dokunmaz). Nis bulucu icin. */
+  searchActiveListings(q: ActiveSearchQuery): Promise<EtsyActiveListingsPage>;
 }
 
 const MAX_TRIES = 5;
@@ -443,6 +457,24 @@ export class RealEtsyApi implements EtsyApi {
 
   async updateListingProperty(listingId: number, propertyId: number, input: UpdateListingPropertyInput) {
     await this.send<void>(req.updateListingProperty(this.requireShopId(), listingId, propertyId, input));
+  }
+
+  searchActiveListings(q: ActiveSearchQuery) {
+    // Yalnizca API anahtari ile (kullanici jetonu gerekmez); GET oldugu icin yazma kilidi devrede kalir.
+    return this.request<EtsyActiveListingsPage>("/listings/active", {
+      skipAuth: true,
+      query: {
+        keywords: q.keywords,
+        limit: Math.min(Math.max(q.limit ?? 100, 1), 100),
+        offset: q.offset ?? 0,
+        sort_on: q.sortOn ?? "score",
+        sort_order: q.sortOrder ?? "desc",
+        min_price: q.minPrice,
+        max_price: q.maxPrice,
+        currency: "USD",
+        is_safe: "true",
+      },
+    });
   }
 }
 

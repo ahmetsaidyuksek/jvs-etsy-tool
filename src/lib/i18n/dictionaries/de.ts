@@ -6,6 +6,7 @@ import { restPartsDe } from "./rest-parts/de";
 import { opsPartsDe } from "./ops-parts/de";
 import { brandPartsDe } from "./brand-parts/de";
 import { trimPartsDe } from "./trim-parts/de";
+import { nichePartsDe } from "./niche-parts/de";
 
 export const de: Dictionary = {
   app: {
@@ -23,13 +24,14 @@ export const de: Dictionary = {
       home: "Startseite",
       newProduct: "Neues Produkt",
       listings: "Inserate",
-      seasons: "Saisonkalender",
+      seasons: "Nischenkalender",
       sections: "Abschnitte",
       profiles: "Profile",
       brands: "Markenkatalog",
       blankMockups: "Leere Mockups",
       mockup: "Mockups erstellen",
       imgtrim: "Ränder zuschneiden",
+      niche: "Nischenfinder",
       health: "Status & Sync",
       trash: "Papierkorb",
       log: "Protokoll",
@@ -112,6 +114,7 @@ export const de: Dictionary = {
       syncIssues: { title: "{count} Sync-Probleme ({kinds} Arten)", action: "Sync-Zentrale" },
       syncErrors: { title: "{count} Sync-Arten konnten nicht geprüft werden", action: "Sync-Zentrale" },
       seasonPrep: { title: "Zeit für die Vorbereitung auf {name} (noch {days} Tage): verknüpfte Abschnitte haben {count} App-Inserate, Ziel {min}", action: "Kalender öffnen" },
+      nicheIdeasPending: { title: "{name}: {count} gemerkte Nischen sind noch Ideen; Inserate sollten in {days} Tagen live sein", action: "Merkliste öffnen" },
     },
   },
   syncCenter: {
@@ -800,4 +803,5 @@ export const de: Dictionary = {
   ...opsPartsDe,
   ...brandPartsDe,
   ...trimPartsDe,
+  ...nichePartsDe,
 };

@@ -70,15 +70,18 @@ describe("durum ve zaman cizelgesi", () => {
     assert.equal(o.daysLeft, 31);
     assert.equal(o.status, "prep");
   });
-  test("zaman cizelgesi: 12 ay, sirali, yil sinirini asar, her sezon bir kez", () => {
+  test("zaman cizelgesi: 12 ay, sirali, yil sinirini asar, her sezon bir kez (yeni gecmis olan haric)", () => {
     const tl = timeline("2026-11-24", 12);
     assert.ok(tl.every((o, i) => i === 0 || tl[i - 1].date <= o.date));
-    assert.equal(tl[0].key, "thanksgiving"); // 26 Kasim ilk
+    assert.equal(tl[0].key, "veteransDay"); // 11 Kasim (14 gun icinde gecti) ilk
+    assert.equal(tl[0].status, "past");
+    assert.ok(tl.some((o) => o.key === "thanksgiving" && o.date === "2026-11-26"));
     assert.ok(tl.some((o) => o.key === "newYear" && o.date === "2027-01-01"));
     assert.ok(tl.some((o) => o.key === "halloween" && o.date === "2027-10-31"));
     const counts = new Map<string, number>();
     for (const o of tl) counts.set(o.key, (counts.get(o.key) ?? 0) + 1);
-    assert.ok([...counts.values()].every((n) => n === 1));
+    // Yalnizca yeni gecmis bir sezon gelecek yilki tekrariyla iki kez gorunebilir
+    for (const [k, n] of counts) assert.ok(n === 1 || (n === 2 && tl.some((o) => o.key === k && o.status === "past")), k);
     assert.equal(counts.size, SEASON_KEYS.length);
   });
   test("gecmis sezon kisa sure 'past' olarak kalir", () => {

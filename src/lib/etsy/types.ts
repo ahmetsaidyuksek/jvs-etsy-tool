@@ -156,6 +156,26 @@ export type EtsySellerTaxonomyNode = {
   full_path_taxonomy_ids?: number[];
 };
 
+/** GET /listings/active sonucundaki ilan (Nis bulucunun kullandigi alanlar; digerleri yok sayilir). */
+export type EtsyActiveListing = {
+  listing_id: number;
+  shop_id?: number;
+  title: string;
+  tags?: string[];
+  price?: EtsyPrice;
+  /** currency=USD verildiginde Etsy donusturulmus fiyati da dondurur */
+  converted_price?: EtsyPrice | null;
+  num_favorers?: number;
+  views?: number | null;
+  original_creation_timestamp?: number;
+  creation_timestamp?: number;
+  url?: string;
+  is_personalizable?: boolean;
+  has_variations?: boolean;
+  taxonomy_id?: number | null;
+};
+export type EtsyActiveListingsPage = { count: number; results: EtsyActiveListing[] };
+
 // --- Yazma yukleri -----------------------------------------------------------
 // Kaynak: Etsy OpenAPI v3 (createDraftListing / updateListing gövde şemaları). Yalnızca şemanın izin verdiği alanlar.
 

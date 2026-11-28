@@ -1,24 +1,42 @@
 // ABD Etsy sezonlari (tisort satici icin): tarih kurallari, hazirlik suresi ve zaman cizelgesi. SAF modul.
-import { addDays, diffDays, easterSunday, lastWeekday, nthWeekday, ymd } from "./dates";
+import { addDays, diffDays, easterSunday, hanukkahStart, lastWeekday, nthWeekday, ymd } from "./dates";
 
 export const SEASON_KEYS = [
   "newYear",
+  "blackHistory",
   "superBowl",
   "valentines",
+  "mardiGras",
+  "womensHistory",
   "stPatricks",
+  "autismAwareness",
   "easter",
+  "earthDay",
+  "mentalHealth",
+  "cincoDeMayo",
   "teacherWeek",
+  "nursesWeek",
   "mothersDay",
   "graduation",
   "memorialDay",
   "pride",
+  "summerVacation",
   "fathersDay",
+  "juneteenth",
   "july4",
   "backToSchool",
+  "gameDay",
   "laborDay",
+  "grandparentsDay",
+  "hispanicHeritage",
+  "fallSeason",
+  "breastCancer",
   "halloween",
+  "diaDeMuertos",
+  "veteransDay",
   "thanksgiving",
   "blackFriday",
+  "hanukkah",
   "christmas",
 ] as const;
 export type SeasonKey = (typeof SEASON_KEYS)[number];
@@ -37,26 +55,56 @@ const LEAD_DEFAULT = 45;
 
 export const SEASONS: readonly SeasonDef[] = [
   { key: "newYear", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 1, 1) },
+  // Siyahi Tarihi Ayi: Subat boyunca
+  { key: "blackHistory", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 2, 1) },
   // Super Bowl: Subat'in 2. Pazari (yaklasik)
   { key: "superBowl", leadDays: LEAD_DEFAULT, date: (y) => nthWeekday(y, 2, 0, 2) },
   { key: "valentines", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 2, 14) },
+  // Mardi Gras (Fat Tuesday): Paskalyadan 47 gun once
+  { key: "mardiGras", leadDays: LEAD_DEFAULT, date: (y) => addDays(easterSunday(y), -47) },
+  // Kadin Tarihi Ayi: Mart boyunca
+  { key: "womensHistory", leadDays: 30, date: (y) => ymd(y, 3, 1) },
   { key: "stPatricks", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 3, 17) },
+  // Otizm farkindalik/kabul ayi: Nisan (2 Nisan farkindalik gunu)
+  { key: "autismAwareness", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 4, 2) },
   { key: "easter", leadDays: LEAD_DEFAULT, date: easterSunday },
+  { key: "earthDay", leadDays: 30, date: (y) => ymd(y, 4, 22) },
+  // Ruh sagligi farkindalik ayi: Mayis boyunca
+  { key: "mentalHealth", leadDays: 30, date: (y) => ymd(y, 5, 1) },
+  { key: "cincoDeMayo", leadDays: 30, date: (y) => ymd(y, 5, 5) },
   // Ogretmenler Haftasi: Mayis'ta Pazartesi baslayan ilk tam hafta
   { key: "teacherWeek", leadDays: LEAD_DEFAULT, date: (y) => nthWeekday(y, 5, 1, 1) },
+  // Hemsireler Haftasi: 6-12 Mayis
+  { key: "nursesWeek", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 5, 6) },
   { key: "mothersDay", leadDays: LEAD_DEFAULT, date: (y) => nthWeekday(y, 5, 0, 2) },
   // Mezuniyet: Mayis sonuna dogru (sabit 20 Mayis)
   { key: "graduation", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 5, 20) },
   { key: "memorialDay", leadDays: LEAD_DEFAULT, date: (y) => lastWeekday(y, 5, 1) },
   { key: "pride", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 6, 1) },
+  // Yaz tatili / aile gezisi / cruise / aile bulusmasi: Haziran ortasi
+  { key: "summerVacation", leadDays: 60, date: (y) => ymd(y, 6, 15) },
   { key: "fathersDay", leadDays: LEAD_DEFAULT, date: (y) => nthWeekday(y, 6, 0, 3) },
+  { key: "juneteenth", leadDays: 30, date: (y) => ymd(y, 6, 19) },
   { key: "july4", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 7, 4) },
   { key: "backToSchool", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 8, 1) },
+  // Amerikan futbolu sezonu (lise/kolej/NFL): Eylul basi
+  { key: "gameDay", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 9, 1) },
   { key: "laborDay", leadDays: LEAD_DEFAULT, date: (y) => nthWeekday(y, 9, 1, 1) },
+  // Buyukanne/buyukbaba gunu: Labor Day sonrasindaki Pazar
+  { key: "grandparentsDay", leadDays: LEAD_DEFAULT, date: (y) => addDays(nthWeekday(y, 9, 1, 1), 6) },
+  // Hispanik Miras Ayi: 15 Eylul - 15 Ekim
+  { key: "hispanicHeritage", leadDays: 30, date: (y) => ymd(y, 9, 15) },
+  // Sonbahar (pumpkin spice, fall vibes): ekinoks
+  { key: "fallSeason", leadDays: 50, date: (y) => ymd(y, 9, 22) },
+  // Meme kanseri farkindalik ayi: Ekim boyunca
+  { key: "breastCancer", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 10, 1) },
   { key: "halloween", leadDays: 60, date: (y) => ymd(y, 10, 31) },
+  { key: "diaDeMuertos", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 11, 1) },
+  { key: "veteransDay", leadDays: LEAD_DEFAULT, date: (y) => ymd(y, 11, 11) },
   { key: "thanksgiving", leadDays: LEAD_DEFAULT, date: (y) => nthWeekday(y, 11, 4, 4) },
   // Black Friday = Sukran Gunu'nun ertesi (Cyber Monday 3 gun sonra)
   { key: "blackFriday", leadDays: LEAD_DEFAULT, date: (y) => addDays(nthWeekday(y, 11, 4, 4), 1) },
+  { key: "hanukkah", leadDays: LEAD_DEFAULT, date: hanukkahStart },
   { key: "christmas", leadDays: 75, date: (y) => ymd(y, 12, 25) },
 ];
 

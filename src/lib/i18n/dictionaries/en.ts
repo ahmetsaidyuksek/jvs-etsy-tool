@@ -6,6 +6,7 @@ import { restPartsEn } from "./rest-parts/en";
 import { opsPartsEn } from "./ops-parts/en";
 import { brandPartsEn } from "./brand-parts/en";
 import { trimPartsEn } from "./trim-parts/en";
+import { nichePartsEn } from "./niche-parts/en";
 
 export const en: Dictionary = {
   app: {
@@ -23,13 +24,14 @@ export const en: Dictionary = {
       home: "Home",
       newProduct: "New product",
       listings: "Listings",
-      seasons: "Season calendar",
+      seasons: "Niche calendar",
       sections: "Sections",
       profiles: "Profiles",
       brands: "Brand catalog",
       blankMockups: "Blank mockups",
       mockup: "Generate mockups",
       imgtrim: "Trim whitespace",
+      niche: "Niche finder",
       health: "Health & sync",
       trash: "Trash",
       log: "Activity log",
@@ -112,6 +114,7 @@ export const en: Dictionary = {
       syncIssues: { title: "{count} sync issues ({kinds} kinds)", action: "Sync center" },
       syncErrors: { title: "{count} sync kinds could not be checked", action: "Sync center" },
       seasonPrep: { title: "Time to prepare for {name} ({days} days left): linked sections have {count} app listings, target {min}", action: "Open calendar" },
+      nicheIdeasPending: { title: "{name}: {count} tracked niches are still ideas; listings should be live within {days} days", action: "Open watchlist" },
     },
   },
   syncCenter: {
@@ -800,4 +803,5 @@ export const en: Dictionary = {
   ...opsPartsEn,
   ...brandPartsEn,
   ...trimPartsEn,
+  ...nichePartsEn,
 };

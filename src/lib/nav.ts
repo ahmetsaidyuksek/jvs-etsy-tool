@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, FolderTree, Tags, Images, History, LayoutDashboard, Package, Plus, Settings, Shirt, Trash2, Wand2, Crop, type LucideIcon } from "lucide-react";
+import { Activity, CalendarDays, Radar, FolderTree, Tags, Images, History, LayoutDashboard, Package, Plus, Settings, Shirt, Trash2, Wand2, Crop, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -34,7 +34,8 @@ export const NAV_GROUPS: NavGroup[] = [
     titleKey: "nav.groups.catalog",
     items: [
       { label: "Bölümler", labelKey: "nav.items.sections", href: "/bolumler", icon: FolderTree },
-      { label: "Sezon takvimi", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
+      { label: "Niş takvimi", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
+      { label: "Niş bulucu", labelKey: "nav.items.niche", href: "/nisler", icon: Radar },
       { label: "Profiller", labelKey: "nav.items.profiles", href: "/profiles", icon: Shirt },
       { label: "Marka kataloğu", labelKey: "nav.items.brands", href: "/katalog/markalar", icon: Tags },
       { label: "Boş mockuplar", labelKey: "nav.items.blankMockups", href: "/bos-mockuplar", icon: Images },

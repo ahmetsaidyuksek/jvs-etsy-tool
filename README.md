@@ -397,6 +397,11 @@ Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 - Önce tüm kombinasyonlar çizilip tek ekranda gösterilir. Her ilana girecek görseller seçilir; beğenilmeyenler **Tekrar çiz** ile yenilenir.
 - **Hepsini sırayla Drive'a yükle**: görseller `<SKU klasörü> / <profil adı>` altına sırayla yüklenir ve taslak ilanlara bağlanır. Yarıda kalırsa kaldığı yerden devam eder. **Seçilmeyenleri de Drive'a kaydet** ve **Önceki mockup'ları çöpe taşı** seçenekleri vardır.
 
+## Niş bulucu (`/nisler`) ve Niş takvimi (`/bolumler/takvim`)
+
+- Niş bulucu Etsy'nin herkese açık aramasını (`GET /v3/application/listings/active`) **yalnızca API anahtarıyla** okur (`ETSY_API_KEY` + `ETSY_SHARED_SECRET`; mağaza bağlantısı gerekmez). Analiz başına en fazla 3 istek; sonuçlar `NicheSearch` tablosunda 6 saat önbellekte. Takip listesi `NicheIdea` tablosunda (yerel).
+- Niş takvimi verisi koddadır (`src/lib/niche/seasons-data.ts`): 36 dönem, son tarihler, renk önerileri, niş ifadeleri. Migration: `20261210000000_niche_finder`.
+
 ## Boşluk kırp (`/katalog/kirp`)
 
 Tasarımın etrafındaki boş alanı (şeffaf ya da düz renk kenar) sıfır boşlukla keser; pikseller ve çözünürlük değişmez, arka plan silinmez. Çıktı PNG, 300 ppi. **Tamamen tarayıcıda çalışır**: ortam değişkeni, API anahtarı, model indirmesi veya sunucu işi yoktur (eski `/katalog/vektor` ve `/katalog/arka-plan` buraya yönlenir).

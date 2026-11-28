@@ -10,6 +10,7 @@ import {
 } from "./client";
 
 export { EtsyApiError, EtsyNotConnectedError, buildApiKeyHeader } from "./client";
+export type { ActiveSearchQuery } from "./client";
 export type { EtsyApi } from "./client";
 
 export const CONNECTION_ID = "default";
@@ -87,6 +88,19 @@ export async function getEtsy(): Promise<EtsyApi> {
   const conn = await prisma.etsyConnection.findUnique({ where: { id: CONNECTION_ID } });
   if (!conn) throw new EtsyNotConnectedError();
   return new RealEtsyApi(dbTokenStore, conn.shopId);
+}
+
+/** Jeton gerektirmeyen acik uclar (Nis bulucu aramasi) icin istemci: jeton istenirse hata verir, magaza kimligi yoktur. */
+const noTokenStore: EtsyTokenStore = {
+  async load() {
+    throw new EtsyNotConnectedError();
+  },
+  async save() {
+    throw new EtsyNotConnectedError();
+  },
+};
+export function getPublicEtsy(): EtsyApi {
+  return new RealEtsyApi(noTokenStore, null);
 }
 
 /** OAuth callback'te, baglanti henuz kaydedilmemisken kullanilir. */

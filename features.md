@@ -12,7 +12,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Dil değiştirici (TR / EN / DE):** üst çubukta. Arayüz Türkçe, İngilizce ve Almanca çalışır; tercih çerezde saklanır. Almanca terimler: *Inserat* (ilan), *Abschnitt* (bölüm), *Papierkorb* (silinenler). Gizli `/admin` paneli ve veritabanına yazılmış eski günlük kayıtları Türkçe kalır.
 - **Kenar çubuğu:**
   - Ana: **Ana sayfa** (Yapılacaklar), **Yeni ürün**, **İlanlar**.
-  - **Katalog:** Bölümler, Sezon takvimi, Profiller, Marka kataloğu, Boş mockuplar, Mockup üret, Boşluk kırp.
+  - **Katalog:** Bölümler, Niş takvimi, Niş bulucu, Profiller, Marka kataloğu, Boş mockuplar, Mockup üret, Boşluk kırp.
   - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar.
 - **Ctrl+K:** SKU, ilan, bölüm, profil ve sayfa arar.
 
@@ -117,15 +117,36 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 - **SKU sayfası** (`/bolumler/[id]/sku/[skuId]`): tasarımları yeniden sıralama (Drive dosyaları da yeniden adlandırılır), tasarım ekleme/silme (silinenler çöpe gider), mürekkep tonu, dosyayı **Değiştir** (kalite ve kopya kontrolleriyle), arka/kol dosyası, notlar, üretilen mockup'lar, **Başka bölüme taşı** (SKU yeni numara alır; Drive klasörü ve dosya adları güncellenir; önce önizleme gösterilir).
 - Yeni bölümler, ilk ilanları gönderildiğinde Etsy'de otomatik oluşturulur.
 
-## Katalog: Sezon takvimi (`/bolumler/takvim`)
+## Katalog: Niş takvimi (`/bolumler/takvim`)
 
-ABD Etsy sezonlarına göre ne zaman hazırlık yapacağını gösterir (Bölümler sayfasının başlığındaki düğmeden ve kenar çubuğundan açılır).
+ABD Etsy bayramları, farkındalık/miras ayları, meslek haftaları ve yaşam sezonları için **ne zaman tasarlayacağını, ilanların ne zaman yayında olması gerektiğini, son sipariş gününü ve alıcıların aradığı nişleri** gösterir. Kenar çubuğunda Katalog → Niş takvimi.
 
-- **Sezonlar:** Yılbaşı, Super Bowl (Şubat'ın 2. Pazarı), Sevgililer Günü, St. Patrick's Günü, Paskalya (computus ile hesaplanır), Öğretmenler Haftası (Mayıs'ın ilk Pazartesi'si), Anneler Günü (Mayıs'ın 2. Pazarı), Mezuniyet (20 Mayıs), Memorial Day (Mayıs'ın son Pazartesi'si), Pride (1 Haziran), Babalar Günü (Haziran'ın 3. Pazarı), 4 Temmuz, Okula dönüş (1 Ağustos), Labor Day (Eylül'ün ilk Pazartesi'si), Halloween, Şükran Günü (Kasım'ın 4. Perşembesi), Black Friday / Cyber Monday ve Noel. Tarihler her yıl için kurala göre hesaplanır.
-- **Hazırlık süresi:** Halloween 60, Noel 75, diğerleri 45 gün (alıcı aramaları bayramdan haftalar önce yükselir).
-- **Zaman çizelgesi:** bugünden itibaren 12 ay. Her sezon için tarih, kalan gün, "hazırlık başlangıcı", bağlı bölümler, SKU sayısı ve uygulama ilanları (taslak / aktif) görünür. Durum: **Hazırlık zamanı** (hazırlık penceresinin içinde), **Yaklaşıyor**, **Geçti** (bayramdan sonra 14 gün görünür kalır).
-- **Bölüm ↔ sezon eşleşmesi:** Ayarlar tablosunda (`section_seasons`, JSON) tutulur; şema değişmez. Bölüm adından ve kodundan otomatik önerilir (ör. Halloween / `HAL` → Halloween, Christmas / Xmas / `CHR` → Noel); sayfanın altındaki listeden değiştirilir, "Sezon yok" seçilebilir, "Otomatik öneri" ile öneriye dönülür. Bir bölüm tek sezona bağlıdır.
-- **Yapılacaklar:** hazırlık penceresine girmiş ve bağlı bölümlerinde 10'dan az uygulama ilanı olan sezon için görev çıkar.
+- **36 dönem:** Yılbaşı, Siyahi Tarihi Ayı, Super Bowl, Sevgililer Günü, Mardi Gras (Paskalya − 47 gün), Kadın Tarihi Ayı, St. Patrick's, Otizm Kabul Ayı, Paskalya, Dünya Günü, Ruh Sağlığı Ayı, Cinco de Mayo, Öğretmenler Haftası, Hemşireler Haftası (6-12 Mayıs), Anneler Günü, Mezuniyet, Memorial Day, Pride, Yaz tatili/aile gezileri, Babalar Günü, Juneteenth, 4 Temmuz, Okula dönüş, Futbol sezonu (Game Day), Labor Day, Büyükanne-Büyükbaba Günü (Labor Day'den sonraki Pazar), Hispanik Miras Ayı, Sonbahar, Meme Kanseri Farkındalık Ayı, Halloween, Ölüler Günü, Gaziler Günü, Şükran Günü, Black Friday, Hanuka (2024-2035 tablo, sonrası 10 Aralık) ve Noel. Tarihler her yıl kurala göre hesaplanır.
+- **Kategori:** Bayram / özel gün, Farkındalık / miras, Meslek / okul, Yaşam / sezon. Süzgeç düğmeleri ve "Yalnızca şu an etkin olanlar" (`?cat=…&active=1`).
+- **Son tarihler (`src/lib/niche/deadlines.ts`):** *Tasarıma başla* (etkinlik − hazırlık süresi), *İlanlar yayında* (etkinlik − dönem başına yayın süresi; ör. Noel 50, Halloween 40, Sevgililer 28 gün), *Son sipariş* (etkinliğin bitişi − 10 gün ABD kargo tamponu; ay boyu etkinliklerde ay sonuna göre), *Bitiş*.
+- **Aşama:** Yaklaşıyor → **Tasarla ve listele** → **Satış zirvesi** → Son çağrı → Bitti; ilerleme çubuğu hazırlık başlangıcından son siparişe.
+- **Şimdi listele:** tasarım ve satış aşamasındaki dönemler, en acil üstte (yayın tarihine/son siparişe kalan gün), ilk 6 niş bağlantısıyla.
+- **12 aylık görünüm:** ay ay etkinlikler, aşama renkleriyle; tıklayınca ayrıntı kartına gider.
+- **Ayrıntı kartı:** ipucu (TR/EN/DE), ürün odağı (tişört / sweatshirt / ikisi), **Comfort Colors 1717 ve Gildan 5000 renk önerileri** (marka kataloğundaki adlarla, renk noktalarıyla; test adların katalogda olduğunu denetler), gruplanmış **niş arama ifadeleri** (Aile, Öğretmen, Hemşire, Komik, Retro, Kişiye özel, Eşleşen/grup, Evcil hayvan…). İfadeler Etsy ABD alıcısının yazdığı İngilizce terimlerdir; yıl geçenler (`class of {year}`) etkinlik yılıyla dolar. Tıklayınca **Niş bulucu** o ifadeyi analiz eder; takip listesindekilerde durum noktası görünür. Takip sayıları (fikir / tasarımda / listelendi), bağlı bölümler, SKU ve ilan sayıları da kartta.
+- **Her zaman satan nişler:** meslek, aile, hobi, evcil hayvan, inanç, komik, parti, estetik, farkındalık ve kişiye özel tarihsiz nişler.
+- **Bölüm ↔ sezon eşleşmesi:** Ayarlar tablosunda (`section_seasons`, JSON); bölüm adından/kodundan otomatik öneri (yeni dönemler için de: Nurse → Hemşireler Haftası, Autism → Otizm, Football → Game Day, Fall → Sonbahar…).
+- **Yapılacaklar:** hazırlık penceresindeki ve bağlı bölümlerinde 10'dan az uygulama ilanı olan sezon; ayrıca tasarım/satış aşamasındaki bir sezona bağlı ama hâlâ "Fikir" durumundaki takip edilen nişler.
+- Veri: `src/lib/niche/seasons-data.ts`, görünüm modeli `src/lib/niche/calendar-view.ts` (saf, testli).
+
+## Katalog: Niş bulucu (`/nisler`)
+
+Bir arama ifadesinin Etsy'deki durumunu ölçer. **Etsy'nin herkese açık aramasını yalnızca okur** (`GET /v3/application/listings/active`, yalnızca API anahtarı; mağaza jetonu gerekmez); mağazaya hiçbir şey yazılmaz, yazma kilidi değişmedi.
+
+- **Arama:** İngilizce ifade; "Sonuna shirt ekle" (giyim sözcüğü yoksa), isteğe bağlı fiyat aralığı. Her analiz en fazla **3 GET** (alaka sırasıyla 2 × 100 ilan + en yeni 100 ilan); aynı arama **6 saat** önbellekte (`NicheSearch` tablosu), "Yeniden ara" önbelleği atlar. Aramalar 365 gün / en fazla 2000 kayıt saklanır.
+- **Ölçümler:** toplam ilan (rekabet), ilk 48 ilanın (ilk 2 sayfa) favori medyanı/ortalaması/üst çeyreği (talep; Etsy satış adedi vermez), fiyat bandı (çeyrekler, medyan, en düşük/yüksek; USD), yeni ilan hızı (en yeni 100 ilandan günde ~kaç), ön sayfa ilan yaşı ve son 180 günde açılanların payı, ön sayfadaki mağaza sayısı ve en kalabalık mağazanın payı, kişiselleştirme oranı, giyim oranı (görüntülenme Etsy'den gelirse görüntülenme/gün).
+- **Fırsat puanı (0-100):** %45 talep + %35 (100 − rekabet) + %20 tazelik; tek mağaza ön sayfanın ≥%25'ini tutuyorsa −8; 50'den az ilanda en fazla 55. Yüksek (≥60) / Orta (≥40) / Zor. **Neden?** listesi her etkeni açıklar (rekabet, talep, tazelik, yeni kazananlar, tekel, hızla dolan niş, giyim dışı sonuçlar, kişiselleştirme, fiyat bandı). Puan sezgiseldir; karar öncesi ilanlara bakılmalı.
+- **Etiketler:** rakiplerin en çok kullandığı 40 etiket ve kullanım oranı; uzun (3+ sözcük) etiketler "uzun kuyruk" diye işaretlenir; tıklayınca o etiketle arar; **İlk 13 etiketi kopyala** (Etsy'nin 20 karakter sınırını aşanlar atlanır). Başlıklarda sık geçen iki sözcüklü ifadeler.
+- **Ön sıradaki ilanlar:** ilk 24 ilan (başlık Etsy'de açılır, fiyat, favori, yaş).
+- **Senin ilanların:** başlığı/etiketi ifadenin tüm anlamlı sözcüklerini içeren kendi ilanların (uygulama + içe aktarılan).
+- **Önceki aramaya göre:** aynı ifade en az 20 saat önce arandıysa ilan sayısı ve puan farkı.
+- **Takip listesi** (`NicheIdea`): sezon (ifadeden otomatik öneri), durum (Fikir / Tasarlanıyor / Listelendi / Vazgeçildi), öncelik, notlar; listede son puan, rekabet, kendi ilan sayısı; durum/sezon süzgeci; satırda düzenleme, arama, takipten çıkarma. Değişiklikler Günlük'e yazılır.
+- **Son aramalar:** ifade başına son kayıt, kaç kez arandığı ve ilk aramadan bugüne rekabet değişimi.
+- Kod: `src/lib/niche/` (`keyword`, `analyze`, `deadlines`, `calendar-view` saf ve testli; `service.ts` sunucu), arayüz `src/components/niche/`. i18n: `niche-parts` (TR/EN/DE).
 
 ## Katalog: Marka kataloğu (`/katalog/markalar`)
 

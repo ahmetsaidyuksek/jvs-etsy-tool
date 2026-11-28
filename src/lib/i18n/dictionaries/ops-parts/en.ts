@@ -3,9 +3,9 @@ import type { OpsParts } from "./types";
 
 export const opsPartsEn: OpsParts = {
   seasons: {
-    title: "Season calendar",
-    subtitle: "US Etsy seasons and when to prepare. Buyer searches ramp up weeks before the holiday; have your listings ready by then.",
-    open: "Season calendar",
+    title: "Niche calendar",
+    subtitle: "US Etsy holidays, awareness months and occupation weeks: when to design, when listings must be live, the last order day and the niches buyers search for in each period.",
+    open: "Niche calendar",
     names: {
       newYear: "New Year",
       superBowl: "Super Bowl",
@@ -25,6 +25,24 @@ export const opsPartsEn: OpsParts = {
       thanksgiving: "Thanksgiving",
       blackFriday: "Black Friday / Cyber Monday",
       christmas: "Christmas",
+      blackHistory: "Black History Month",
+      mardiGras: "Mardi Gras",
+      womensHistory: "Women's History Month",
+      autismAwareness: "Autism Acceptance Month",
+      earthDay: "Earth Day",
+      mentalHealth: "Mental Health Awareness Month",
+      cincoDeMayo: "Cinco de Mayo",
+      nursesWeek: "Nurses Week",
+      summerVacation: "Summer vacation & family trips",
+      juneteenth: "Juneteenth",
+      gameDay: "Football season (Game Day)",
+      grandparentsDay: "Grandparents Day",
+      hispanicHeritage: "Hispanic Heritage Month",
+      fallSeason: "Fall season",
+      breastCancer: "Breast Cancer Awareness Month",
+      diaDeMuertos: "Day of the Dead",
+      veteransDay: "Veterans Day",
+      hanukkah: "Hanukkah",
     },
     status: {
       prep: "Time to prepare",

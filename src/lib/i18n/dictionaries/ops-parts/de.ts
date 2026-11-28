@@ -3,9 +3,9 @@ import type { OpsParts } from "./types";
 
 export const opsPartsDe: OpsParts = {
   seasons: {
-    title: "Saisonkalender",
-    subtitle: "US-Etsy-Saisons und wann du dich vorbereiten solltest. Käufersuchen steigen Wochen vor dem Feiertag; halte deine Inserate bis dahin bereit.",
-    open: "Saisonkalender",
+    title: "Nischenkalender",
+    subtitle: "US-Etsy-Feiertage, Aktionsmonate und Berufswochen: wann du gestaltest, wann Inserate live sein müssen, der letzte Bestelltag und die Nischen, nach denen Käufer suchen.",
+    open: "Nischenkalender",
     names: {
       newYear: "Neujahr",
       superBowl: "Super Bowl",
@@ -25,6 +25,24 @@ export const opsPartsDe: OpsParts = {
       thanksgiving: "Thanksgiving",
       blackFriday: "Black Friday / Cyber Monday",
       christmas: "Weihnachten",
+      blackHistory: "Black History Month",
+      mardiGras: "Mardi Gras",
+      womensHistory: "Monat der Frauengeschichte",
+      autismAwareness: "Autismus-Akzeptanzmonat",
+      earthDay: "Tag der Erde",
+      mentalHealth: "Monat der psychischen Gesundheit",
+      cincoDeMayo: "Cinco de Mayo",
+      nursesWeek: "Woche der Pflegekräfte",
+      summerVacation: "Sommerurlaub & Familienreisen",
+      juneteenth: "Juneteenth",
+      gameDay: "Football-Saison (Game Day)",
+      grandparentsDay: "Großelterntag",
+      hispanicHeritage: "Hispanic Heritage Month",
+      fallSeason: "Herbstsaison",
+      breastCancer: "Brustkrebs-Aufklärungsmonat",
+      diaDeMuertos: "Tag der Toten",
+      veteransDay: "Veterans Day",
+      hanukkah: "Chanukka",
     },
     status: {
       prep: "Zeit zur Vorbereitung",

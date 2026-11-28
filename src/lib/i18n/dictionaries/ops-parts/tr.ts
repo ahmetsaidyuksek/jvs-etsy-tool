@@ -1,9 +1,9 @@
 // Operasyon özellikleri (kargo tarihi, stok tahmini, sezon takvimi) — Türkçe kaynak. tr.ts içine yayılır; en/de aynı şekle uymak zorundadır.
 export const opsPartsTr = {
   seasons: {
-    title: "Sezon takvimi",
-    subtitle: "ABD Etsy sezonları ve hazırlık zamanları. Alıcı aramaları bayramdan haftalar önce yükselir; ilanları o zamana kadar hazır et.",
-    open: "Sezon takvimi",
+    title: "Niş takvimi",
+    subtitle: "ABD Etsy sezonları, farkındalık ayları ve meslek haftaları: ne zaman tasarlayacağın, ilanların ne zaman yayında olması gerektiği, son sipariş günü ve her dönem için aranan nişler.",
+    open: "Niş takvimi",
     names: {
       newYear: "Yılbaşı",
       superBowl: "Super Bowl",
@@ -23,6 +23,24 @@ export const opsPartsTr = {
       thanksgiving: "Şükran Günü (Thanksgiving)",
       blackFriday: "Black Friday / Cyber Monday",
       christmas: "Noel (Christmas)",
+      blackHistory: "Siyahi Tarihi Ayı",
+      mardiGras: "Mardi Gras",
+      womensHistory: "Kadın Tarihi Ayı",
+      autismAwareness: "Otizm Farkındalık Ayı",
+      earthDay: "Dünya Günü",
+      mentalHealth: "Ruh Sağlığı Farkındalık Ayı",
+      cincoDeMayo: "Cinco de Mayo",
+      nursesWeek: "Hemşireler Haftası",
+      summerVacation: "Yaz tatili ve aile gezileri",
+      juneteenth: "Juneteenth",
+      gameDay: "Futbol sezonu (Game Day)",
+      grandparentsDay: "Büyükanne-Büyükbaba Günü",
+      hispanicHeritage: "Hispanik Miras Ayı",
+      fallSeason: "Sonbahar sezonu",
+      breastCancer: "Meme Kanseri Farkındalık Ayı",
+      diaDeMuertos: "Ölüler Günü (Día de Muertos)",
+      veteransDay: "Gaziler Günü (Veterans Day)",
+      hanukkah: "Hanuka",
     },
     status: {
       prep: "Hazırlık zamanı",

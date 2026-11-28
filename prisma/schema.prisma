@@ -588,3 +588,34 @@ model ListingTranslation {
 
   @@unique([listingId, language])
 }
+
+/// Nis bulucu aramasi (Etsy acik arama GET /listings/active; SALT-OKUNUR). metrics = analiz JSON, top = ilk ilanlarin kisa ozeti (JSON).
+model NicheSearch {
+  id        String   @id @default(cuid())
+  /// normalize edilmis arama (kucuk harf, tek bosluk)
+  keyword   String
+  total     Int
+  /// Firsat puani 0-100
+  score     Int
+  metrics   String   @default("{}")
+  top       String   @default("[]")
+  createdAt DateTime @default(now())
+
+  @@index([keyword, createdAt])
+  @@index([createdAt])
+}
+
+/// Takip edilen nis fikri (yalnizca yerel). status: idea | designing | listed | dropped; priority: 1 yuksek, 2 normal, 3 dusuk.
+model NicheIdea {
+  id        String   @id @default(cuid())
+  keyword   String   @unique
+  seasonKey String?
+  status    String   @default("idea")
+  priority  Int      @default(2)
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([seasonKey])
+  @@index([status])
+}

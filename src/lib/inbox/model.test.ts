@@ -107,3 +107,20 @@ describe("ageInDays", () => {
     assert.equal(ageInDays(new Date("2026-11-24T12:00:00Z"), now), 0);
   });
 });
+
+describe("buildInbox: bekleyen nis fikirleri", () => {
+  test("aktif sezonda fikir asamasindaki takip edilen nisler gorev olur; sayi 0 ise yok", () => {
+    const d = clean();
+    d.seasons.pendingIdeas = [
+      { key: "christmas", count: 3, daysToLiveBy: -5 },
+      { key: "hanukkah", count: 0, daysToLiveBy: 4 },
+    ];
+    const [cat] = buildInbox(d);
+    assert.equal(cat.id, "seasons");
+    assert.equal(cat.tasks.length, 1);
+    assert.equal(cat.tasks[0].taskKey, "nicheIdeasPending");
+    assert.equal(cat.tasks[0].href, "/nisler?tab=ideas");
+    assert.equal(cat.tasks[0].vars.seasonKey, "christmas");
+    assert.equal(cat.tasks[0].vars.days, 0);
+  });
+});

@@ -6,6 +6,7 @@ import { restPartsTr } from "./rest-parts/tr";
 import { opsPartsTr } from "./ops-parts/tr";
 import { brandPartsTr } from "./brand-parts/tr";
 import { trimPartsTr } from "./trim-parts/tr";
+import { nichePartsTr } from "./niche-parts/tr";
 
 export const tr = {
   app: {
@@ -23,13 +24,14 @@ export const tr = {
       home: "Ana sayfa",
       newProduct: "Yeni ürün",
       listings: "İlanlar",
-      seasons: "Sezon takvimi",
+      seasons: "Niş takvimi",
       sections: "Bölümler",
       profiles: "Profiller",
       brands: "Marka kataloğu",
       blankMockups: "Boş mockuplar",
       mockup: "Mockup üret",
       imgtrim: "Boşluk kırp",
+      niche: "Niş bulucu",
       health: "Sağlık ve senkron",
       trash: "Silinenler",
       log: "Günlük",
@@ -112,6 +114,7 @@ export const tr = {
       syncIssues: { title: "{count} senkron sorunu ({kinds} tür)", action: "Senkron merkezi" },
       syncErrors: { title: "{count} senkron türü kontrol edilemedi", action: "Senkron merkezi" },
       seasonPrep: { title: "{name} için hazırlık zamanı ({days} gün kaldı): bağlı bölümlerde {count} uygulama ilanı var, hedef {min}", action: "Takvimi aç" },
+      nicheIdeasPending: { title: "{name}: takip ettiğin {count} niş hâlâ fikir aşamasında; ilanlar {days} gün içinde yayında olmalı", action: "Takip listesini aç" },
     },
   },
   syncCenter: {
@@ -800,4 +803,5 @@ export const tr = {
   ...opsPartsTr,
   ...brandPartsTr,
   ...trimPartsTr,
+  ...nichePartsTr,
 } as const;
