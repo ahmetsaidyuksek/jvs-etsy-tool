@@ -397,20 +397,13 @@ Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 - Önce tüm kombinasyonlar çizilip tek ekranda gösterilir. Her ilana girecek görseller seçilir; beğenilmeyenler **Tekrar çiz** ile yenilenir.
 - **Hepsini sırayla Drive'a yükle**: görseller `<SKU klasörü> / <profil adı>` altına sırayla yüklenir ve taslak ilanlara bağlanır. Yarıda kalırsa kaldığı yerden devam eder. **Seçilmeyenleri de Drive'a kaydet** ve **Önceki mockup'ları çöpe taşı** seçenekleri vardır.
 
-## Vektöre çevir (`/katalog/vektor`)
+## Arka plan temizle (`/katalog/arka-plan`)
 
-Tasarım görselini SVG + PDF + 4000×4000 px (300 ppi) şeffaf PNG'ye çevirir. Varsayılan motor ücretsizdir ve **tarayıcıda** çalışır (`imagetracerjs`, Web Worker); ek ayar gerekmez.
+Tasarımın arka planını siler, leke/halesini temizler, boş alanı kırpar; çıktı şeffaf PNG (özgün çözünürlük, 300 ppi). **Tamamen tarayıcıda çalışır ve ücretsizdir**: ortam değişkeni, API anahtarı veya sunucu işi yoktur (eski `/katalog/vektor` bu sayfaya yönlenir; Vectorizer.ai kaldırıldı).
 
-**İsteğe bağlı ücretli motor (Vectorizer.ai):** hesabın API kimliği ve sırrı sunucu ortam değişkenlerine eklenirse sayfada "Vectorizer.ai (ücretli)" seçeneği açılır; yoksa devre dışı görünür.
-
-| Değişken | Açıklama |
-| --- | --- |
-| `VECTORIZER_API_ID` | vectorizer.ai → API → kimlik (HTTP Basic kullanıcı adı) |
-| `VECTORIZER_API_SECRET` | aynı hesabın API sırrı (HTTP Basic parola) |
-
-Yerelde `.env` dosyasına, Vercel'de Project Settings → Environment Variables'a ekleyip yeniden dağıtın. Anahtarlar yalnızca sunucuda okunur (`/api/vector/vectorizer-ai`, oturum gerekir), tarayıcıya gönderilmez. Sayfadaki **Deneme kipi** (`mode=test`) ücretsiz ve filigranlıdır; kapatınca gerçek kip kredi harcar. Gönderilen görsel en fazla 2048 px ve 4 MB'dir (Vercel istek sınırı nedeniyle).
-
-SKU'ya kaydetme, SKU klasörü altındaki `Vektör` alt klasörüne Drive'a tarayıcıdan yükler (Drive bağlı olmalı).
+- **Düz zemin / şeffaf girdi:** saf piksel kodu (`src/lib/bgclean/`), Web Worker'da.
+- **Karmaşık zemin:** IS-Net "general use" (DIS, **Apache-2.0**, `BritishWerewolf/IS-Net`) `@huggingface/transformers` ile tarayıcıda çalışır. Model ilk kullanımda HuggingFace'ten indirilir (~179 MB fp32) ve tarayıcı önbelleğinde kalır; ONNX çalışma zamanı dosyası jsDelivr CDN'inden gelir. İnternet yoksa ilk indirme yapılamaz; düz zemin/şeffaf modları etkilenmez.
+- **SKU klasörüne kaydet:** sonuç `<ad>_temiz.png` olarak SKU klasöründeki `Temiz` alt klasörüne yüklenir; özgün dosya değişmez.
 
 ## Senkron
 

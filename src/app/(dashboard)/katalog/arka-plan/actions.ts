@@ -8,11 +8,11 @@ import { DriveError, createResumableUpload, ensureFolderPath, getConnectionInfo 
 import { listSkuCards } from "@/lib/repositories/skus";
 import { ensureSkuFolder } from "@/lib/sections/service";
 import { verifiedOrigin } from "@/lib/uploads/origin";
-import { VECTOR_FOLDER, VECTOR_MIME } from "@/lib/vector/filenames";
+import { CLEAN_FOLDER, CLEAN_MIME } from "@/lib/bgclean/filenames";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
-export type VectorSkuOption = {
+export type BgSkuOption = {
   id: string;
   code: string;
   files: { id: string; label: string; fileName: string }[];
@@ -21,7 +21,7 @@ export type VectorSkuOption = {
 const id64 = z.string().trim().min(1).max(64);
 
 /** Bolumdeki SKU'lar ve yuklenmis tasarim dosyalari (yalnizca okuma). */
-export async function listVectorSkusAction(sectionId: string): Promise<Result<VectorSkuOption[]>> {
+export async function listBgSkusAction(sectionId: string): Promise<Result<BgSkuOption[]>> {
   await requireSession();
   const parsed = id64.safeParse(sectionId);
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
@@ -49,21 +49,20 @@ const prepareSchema = z.object({
     .array(
       z.object({
         name: z.string().trim().min(1).max(200),
-        ext: z.enum(["svg", "pdf", "png"]),
-        size: z.number().int().positive().max(60 * 1024 * 1024),
+        size: z.number().int().positive().max(120 * 1024 * 1024),
       }),
     )
     .min(1)
-    .max(3),
+    .max(1),
 });
 
-export type VectorUploadSlot = { name: string; ext: "svg" | "pdf" | "png"; uploadUrl: string };
+export type BgUploadSlot = { name: string; uploadUrl: string };
 
 /**
- * SKU klasoru altindaki "Vektör" alt klasorunde yukleme oturumlari acar (tarayici baytlari dogrudan Drive'a PUT eder).
- * Mevcut tasarim dosyalarina dokunulmaz; yalnizca yeni dosyalar eklenir.
+ * SKU klasoru altindaki "Temiz" alt klasorunde yukleme oturumu acar (tarayici baytlari dogrudan Drive'a PUT eder).
+ * Ozgun tasarim dosyasina dokunulmaz; yalnizca yeni `<ad>_temiz.png` eklenir.
  */
-export async function prepareVectorUploadAction(input: z.input<typeof prepareSchema>): Promise<Result<VectorUploadSlot[]>> {
+export async function prepareCleanUploadAction(input: z.input<typeof prepareSchema>): Promise<Result<BgUploadSlot[]>> {
   await requireSession();
   const parsed = prepareSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
@@ -74,19 +73,18 @@ export async function prepareVectorUploadAction(input: z.input<typeof prepareSch
     const sku = await prisma.sku.findUnique({ where: { id: parsed.data.skuId }, select: { id: true, code: true } });
     if (!sku) return { ok: false, error: "SKU bulunamadı." };
     const skuFolder = await ensureSkuFolder(sku.id);
-    const folder = await ensureFolderPath(skuFolder.driveFolderId, VECTOR_FOLDER);
-    const slots: VectorUploadSlot[] = [];
+    const folder = await ensureFolderPath(skuFolder.driveFolderId, CLEAN_FOLDER);
+    const slots: BgUploadSlot[] = [];
     for (const f of parsed.data.files) {
-      if (!/_vector(_[A-Za-z0-9-]+)?\.(svg|pdf|png)$/.test(f.name)) return { ok: false, error: "Geçersiz dosya adı." };
-      const mime = VECTOR_MIME[f.ext];
-      const { uploadUrl } = await createResumableUpload({ name: f.name, parentId: folder.id, mimeType: mime, size: f.size, origin: o.origin, allowedMimeTypes: Object.values(VECTOR_MIME) });
-      slots.push({ name: f.name, ext: f.ext, uploadUrl });
+      if (!/_temiz( \(\d+\))?\.png$/.test(f.name)) return { ok: false, error: "Geçersiz dosya adı." };
+      const { uploadUrl } = await createResumableUpload({ name: f.name, parentId: folder.id, mimeType: CLEAN_MIME, size: f.size, origin: o.origin, allowedMimeTypes: [CLEAN_MIME] });
+      slots.push({ name: f.name, uploadUrl });
     }
     await logActivity({
-      action: "upload.vector",
+      action: "upload.bgclean",
       entityType: "sku",
       entityId: sku.id,
-      label: `${sku.code}: vektör dosyaları Drive'a yüklendi (${parsed.data.files.length})`,
+      label: `${sku.code}: temizlenmiş tasarım Drive'a yüklendi (${parsed.data.files[0].name})`,
       details: { files: parsed.data.files.map((f) => f.name).join(", ") },
     });
     return { ok: true, data: slots };

@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Landmark, MessageSquareText, CalendarDays, Boxes, FolderTree, Tags, Printer, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Shirt, Trash2, Wand2, FileCode2, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Landmark, MessageSquareText, CalendarDays, Boxes, FolderTree, Tags, Printer, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Shirt, Trash2, Wand2, Eraser, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -39,7 +39,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Marka kataloğu", labelKey: "nav.items.brands", href: "/katalog/markalar", icon: Tags },
       { label: "Boş mockuplar", labelKey: "nav.items.blankMockups", href: "/bos-mockuplar", icon: Images },
       { label: "Mockup üret", labelKey: "nav.items.mockup", href: "/mockup", icon: Wand2 },
-      { label: "Vektöre çevir", labelKey: "nav.items.vector", href: "/katalog/vektor", icon: FileCode2 },
+      { label: "Arka plan temizle", labelKey: "nav.items.bgclean", href: "/katalog/arka-plan", icon: Eraser },
     ],
   },
   {

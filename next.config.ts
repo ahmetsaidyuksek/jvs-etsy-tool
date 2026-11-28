@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/bulk", destination: "/listings?view=table", permanent: false },
       { source: "/tasarim-yukle", destination: "/yeni-urun", permanent: false },
+      // "Vektore cevir" sayfasi "Arka plan temizle" ile degistirildi.
+      { source: "/katalog/vektor", destination: "/katalog/arka-plan", permanent: false },
     ];
   },
   turbopack: {

@@ -7,7 +7,7 @@ import { restPartsEn } from "./rest-parts/en";
 import { opsPartsEn } from "./ops-parts/en";
 import { moneyPartsEn } from "./money-parts/en";
 import { brandPartsEn } from "./brand-parts/en";
-import { vectorPartsEn } from "./vector-parts/en";
+import { bgcleanPartsEn } from "./bgclean-parts/en";
 
 export const en: Dictionary = {
   app: {
@@ -32,7 +32,7 @@ export const en: Dictionary = {
       brands: "Brand catalog",
       blankMockups: "Blank mockups",
       mockup: "Generate mockups",
-      vector: "Vectorize",
+      bgclean: "Clean background",
       sales: "Sales",
       printCenter: "Print center",
       stock: "Blank stock",
@@ -829,5 +829,5 @@ export const en: Dictionary = {
   ...opsPartsEn,
   ...moneyPartsEn,
   ...brandPartsEn,
-  ...vectorPartsEn,
+  ...bgcleanPartsEn,
 };

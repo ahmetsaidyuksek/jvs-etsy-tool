@@ -1,4 +1,4 @@
-// Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/vector/png-phys.test.ts
+// Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/bgclean/png-phys.test.ts
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
 import { test } from "node:test";
