@@ -2,7 +2,7 @@
 export const brandPartsTr = {
   brand: {
     title: "Marka kataloğu",
-    subtitle: "Kullandığın boş ürün modelleri: kumaş, beden ölçüleri ve renkler. Buradan boş mockup renklerini, stoğu ve yeni profilleri hazırlarsın.",
+    subtitle: "Kullandığın boş ürün modelleri: kumaş, beden ölçüleri ve renkler. Buradan boş mockup renklerini ve yeni profilleri hazırlarsın.",
     localNote: "Katalog uygulamanın içindedir; Etsy'ye hiçbir şey gönderilmez.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
     colorCount: "{count} renk",
@@ -46,12 +46,8 @@ export const brandPartsTr = {
       addMockups: "Boş mockup renklerine ekle",
       addMockupsHint: "Eksik renkleri Boş mockuplar kütüphanesine katalog tonuyla ekler. Var olanlar atlanır; sıralama kipin uygulanır.",
       addMockupsDone: "{added} renk eklendi, {skipped} renk zaten vardı.",
-      addStock: "Stoğa boş ürün olarak ekle",
-      addStockHint: "Boş ürünü (yoksa) oluşturur ve seçili renkler × bedenler için 0 adetli stok satırları ekler. Var olanlar atlanır.",
-      addStockDone: "{product}: {added} stok satırı eklendi, {skipped} zaten vardı.",
-      addStockCreated: "Boş ürün oluşturuldu.",
       createProfile: "Bu modelden profil oluştur",
-      createProfileHint: "Yeni, pasif bir yerel profil açar: Size = modelin bedenleri, Color = seçili renkler. Kütüphanede aynı renk varsa onun tonu geçerli olur. Boş ürün varsa stok kuralı bağlanır.",
+      createProfileHint: "Yeni, pasif bir yerel profil açar: Size = modelin bedenleri, Color = seçili renkler. Kütüphanede aynı renk varsa onun tonu geçerli olur.",
       createProfileDone: "Profil oluşturuldu: {name}",
       working: "Çalışıyor…",
       failed: "İşlem tamamlanamadı.",

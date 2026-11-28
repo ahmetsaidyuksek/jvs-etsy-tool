@@ -1,6 +1,6 @@
 # Özellikler
 
-Bu uygulama, Etsy mağazası için tişört ve benzeri baskılı ürün ilanlarını hazırlar ve Etsy'ye **taslak** olarak gönderir. Akış kısaca şöyledir: **Yeni ürün** sihirbazı (tasarım yükle → mockup üret → metin → incele ve gönder). Sonrasında ilanları yönet, satışları, baskıyı, stoku ve ilan performansını izle.
+Bu uygulama, Etsy mağazası için tişört ve benzeri baskılı ürün ilanlarını hazırlar ve Etsy'ye **taslak** olarak gönderir. Akış kısaca şöyledir: **Yeni ürün** sihirbazı (tasarım yükle → mockup üret → metin → incele ve gönder). Sonrasında ilanları yönet.
 
 Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve ortam değişkenleri [README.md](README.md) dosyasında.
 
@@ -13,7 +13,6 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Kenar çubuğu:**
   - Ana: **Ana sayfa** (Yapılacaklar), **Yeni ürün**, **İlanlar**.
   - **Katalog:** Bölümler, Sezon takvimi, Profiller, Marka kataloğu, Boş mockuplar, Mockup üret.
-  - **Satışlar:** Satışlar, Baskı merkezi, Stok, Performans, Hesap hareketleri, Yorumlar.
   - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar.
 - **Ctrl+K:** SKU, ilan, bölüm, profil ve sayfa arar.
 
@@ -27,7 +26,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - Kilitler kodda tek yerde durur: `src/lib/etsy/write-guard.ts` (yazma açık, toplu gönderim açık, yayınlama kapalı) ve `src/lib/etsy/ownership.ts` (sahiplik kilidi).
 - **Senkronlar Drive'da hiçbir dosyayı silmez.** Her senkron önce bir önizleme gösterir; yalnızca işaretlediğin maddeler uygulanır.
 - **Drive'dan elle sildiğin dosyaların kayıtları** senkronda "Veritabanından silinecek" olarak işaretli gelir ve uygulayınca veritabanından silinir. Ön dosyası silinen tasarım tümüyle silinir ve kalan tasarımlar yeniden numaralanır. Son tasarımı giden SKU, ilanı yoksa SKU olarak da silinir.
-- **Satış, performans, stok ve çeviri özellikleri Etsy'den yalnızca okur** (ilan çevirileri hariç: bunlar yalnızca uygulamanın kendi ilanlarına, ilan gönderilirken yazılır).
+- **Senkron kontrolleri ve çeviri özellikleri Etsy'den yalnızca okur** (ilan çevirileri hariç: bunlar yalnızca uygulamanın kendi ilanlarına, ilan gönderilirken yazılır).
 
 ---
 
@@ -35,8 +34,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 
 Önceki Panel'in yerini alan **Yapılacaklar** kutusudur: yapılması gerekenler öncelik sırasıyla, ilgili sayfaya götüren bağlantılarla listelenir.
 
-- **Kategoriler:** Siparişler (kargo tarihi geçmiş veya bugün/yarın olanlar, basılmayı bekleyenler), Stok (eşik altı), Sezonlar (hazırlık zamanı gelmiş ama ilanı az sezon), İlanlar (gönderim hatası, yayına engel sorun, hiç gönderilmemiş / değişmiş), Mockup (ilanı ya da mockup'ı olmayan SKU'lar, boş mockup'ı eksik renkler), Bağlantılar (Etsy/Drive, `CRON_SECRET`), Sağlık (gece kontrolünün bulduğu senkron sorunları), SEO (puanı 50'nin altındaki ilanlar).
-- **Son 30 gün** kutusu: sipariş, ürün adedi, ciro ve tahmini net kâr.
+- **Kategoriler:** Sezonlar (hazırlık zamanı gelmiş ama ilanı az sezon), İlanlar (gönderim hatası, yayına engel sorun, hiç gönderilmemiş / değişmiş), Mockup (ilanı ya da mockup'ı olmayan SKU'lar, boş mockup'ı eksik renkler), Bağlantılar (Etsy/Drive, `CRON_SECRET`), Sağlık (gece kontrolünün bulduğu senkron sorunları).
 - Sorun yoksa "Her şey yolunda" görünür.
 
 ## Yeni ürün sihirbazı (`/yeni-urun`)
@@ -106,7 +104,6 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 - **Kişiselleştirme:** çok tasarımlı SKU'larda alıcı tasarımı seçer. Etsy açılır listeyi reddederse otomatik olarak İngilizce tek metin sorusuna geçilir: "Design number" / "Enter the design number (1-N)".
 - **Medya ve boş mockup eşleştirme:** sabit fotoğraf/video; global **Boş mockuplar** kütüphanesinden her renge mockup bağlama (otomatik eşleştir, süzgeçli ekle, sıralama, **ana görsel yıldızı**), tişört türü ↔ beden kuralı. Eksik renkler uyarılır. Bağlantılar anında kaydedilir; profil kopyalanırken de taşınır.
 - **Baskı kutusu düzenleyicisi** (Boş mockuplar sayfasında): taşıma, boyutlandırma, **döndürme**, **4 köşe perspektif**, kutu başına **gölge** ve **kırışıklık**, örnek tasarımla canlı önizleme, **Otomatik bul** (göğüs bölgesi önerisi).
-- **Stok eşleştirme kuralları:** profilin renk/beden değerlerini bir **boş ürüne** eşler (bkz. Stok).
 - **Çeviri şablonları:** Almanca başlık/açıklama/etiket şablonu (bkz. Etsy çevirileri).
 - **Değişiklikleri ilanlara yay:** profil kaydedilince bağlı ilanlara neyin değişeceği önizlenir. Bağlı ilanlar profil sayfasında listelenir.
 - **İçe/dışa aktarma** (`.xlsx`/`.csv`): en fazla 3 varyasyon kayıpsız taşınır (`variation_N_*`, `price_vary_on`, `combo_prices`, `combo_costs`, `disabled_combos`; ayrıntı README ve şablonun Rehber sayfasında). Eski beden/renk sütunlu dosyalar aynen içe aktarılır.
@@ -126,7 +123,7 @@ ABD Etsy sezonlarına göre ne zaman hazırlık yapacağını gösterir (Bölüm
 
 - **Sezonlar:** Yılbaşı, Super Bowl (Şubat'ın 2. Pazarı), Sevgililer Günü, St. Patrick's Günü, Paskalya (computus ile hesaplanır), Öğretmenler Haftası (Mayıs'ın ilk Pazartesi'si), Anneler Günü (Mayıs'ın 2. Pazarı), Mezuniyet (20 Mayıs), Memorial Day (Mayıs'ın son Pazartesi'si), Pride (1 Haziran), Babalar Günü (Haziran'ın 3. Pazarı), 4 Temmuz, Okula dönüş (1 Ağustos), Labor Day (Eylül'ün ilk Pazartesi'si), Halloween, Şükran Günü (Kasım'ın 4. Perşembesi), Black Friday / Cyber Monday ve Noel. Tarihler her yıl için kurala göre hesaplanır.
 - **Hazırlık süresi:** Halloween 60, Noel 75, diğerleri 45 gün (alıcı aramaları bayramdan haftalar önce yükselir).
-- **Zaman çizelgesi:** bugünden itibaren 12 ay. Her sezon için tarih, kalan gün, "hazırlık başlangıcı", bağlı bölümler, SKU sayısı, uygulama ilanları (taslak / aktif) ve **geçen yıl aynı hazırlık penceresinde** o bölümlerin sattığı ürün adedi görünür. Durum: **Hazırlık zamanı** (hazırlık penceresinin içinde), **Yaklaşıyor**, **Geçti** (bayramdan sonra 14 gün görünür kalır).
+- **Zaman çizelgesi:** bugünden itibaren 12 ay. Her sezon için tarih, kalan gün, "hazırlık başlangıcı", bağlı bölümler, SKU sayısı ve uygulama ilanları (taslak / aktif) görünür. Durum: **Hazırlık zamanı** (hazırlık penceresinin içinde), **Yaklaşıyor**, **Geçti** (bayramdan sonra 14 gün görünür kalır).
 - **Bölüm ↔ sezon eşleşmesi:** Ayarlar tablosunda (`section_seasons`, JSON) tutulur; şema değişmez. Bölüm adından ve kodundan otomatik önerilir (ör. Halloween / `HAL` → Halloween, Christmas / Xmas / `CHR` → Noel); sayfanın altındaki listeden değiştirilir, "Sezon yok" seçilebilir, "Otomatik öneri" ile öneriye dönülür. Bir bölüm tek sezona bağlıdır.
 - **Yapılacaklar:** hazırlık penceresine girmiş ve bağlı bölümlerinde 10'dan az uygulama ilanı olan sezon için görev çıkar.
 
@@ -139,8 +136,7 @@ Yalnızca **Comfort Colors** (1717, 6014, 1566) ve **Gildan** (5000, 64000, 1800
   - **Renk ızgarası:** koyu/açık/tümü süzgeci, arama, renk adı + tahmini renk noktası + ton rozeti; koyu/açık ayrımı belirsiz renkler uyarı simgesiyle işaretlenir. **Renk noktaları marka fotoğraflarından tahminidir** (yalnızca ekranda göstermek içindir; veritabanına yazılmaz). Ton (açık/koyu) bir önerisidir; senin mevcut tonların her zaman geçerlidir. Seçim yardımcıları: tümünü / koyuları / açıkları seç, temizle. Varsayılan seçim boştur.
   - **Beden ölçüleri:** genişlik, boy, kol; **inç / cm** düğmesi.
   - **Boş mockup renklerine ekle:** seçili renklerden kütüphanede olmayanlar katalog tonuyla eklenir (ad büyük/küçük harf ve boşluktan bağımsız eşleşir; var olanlar atlanır, tonları değişmez). Mevcut renk sıralama kipi uygulanır. Eklenen/atlanan sayısı bildirilir.
-  - **Stoğa boş ürün olarak ekle:** "Comfort Colors 1717" adlı boş ürün (yoksa; tür ve tedarikçi kodu = model numarası) ve seçili renkler × modelin bedenleri için 0 adetli stok satırları eklenir; var olanlar atlanır.
-  - **Bu modelden profil oluştur:** yeni, **pasif** ve yerel bir profil açılır (ör. "Comfort Colors 1717 Tee"): 1. varyasyon **Size** = modelin bedenleri, 2. varyasyon **Color** (renk olarak işaretli) = seçili renkler, tonları katalogdan (kütüphanede aynı renk varsa onun tonu). Açıklama şablonu yeni kodları içerir; boş ürün varsa stok kuralı bağlanır. Sonra profil düzenleyicisi açılır. Beden × renk en fazla 400 olabildiğinden bir modelde seçilebilecek renk sayısı sınırlıdır (ör. 8 bedenli Gildan 5000 için 50). **Etsy'nin 20 karakterlik değer sınırı** nedeniyle "Heather Military Green" gibi uzun adlar profilde, kütüphanede ve stokta "Hthr Military Green" biçiminde kısaltılır; katalog bu kısaltmayı aynı renk sayar.
+  - **Bu modelden profil oluştur:** yeni, **pasif** ve yerel bir profil açılır (ör. "Comfort Colors 1717 Tee"): 1. varyasyon **Size** = modelin bedenleri, 2. varyasyon **Color** (renk olarak işaretli) = seçili renkler, tonları katalogdan (kütüphanede aynı renk varsa onun tonu). Açıklama şablonu yeni kodları içerir. Sonra profil düzenleyicisi açılır. Beden × renk en fazla 400 olabildiğinden bir modelde seçilebilecek renk sayısı sınırlıdır (ör. 8 bedenli Gildan 5000 için 50). **Etsy'nin 20 karakterlik değer sınırı** nedeniyle "Heather Military Green" gibi uzun adlar profilde ve kütüphanede "Hthr Military Green" biçiminde kısaltılır; katalog bu kısaltmayı aynı renk sayar.
   - **Renk uyumu:** modelin renklerinden Boş mockuplar kütüphanesinde **olmayanlar** (hangi boş mockupları çekeceğin/yükleyeceğin) ve kütüphanede olup bu modelin **sunmadığı** renkler.
 - **Profil ↔ katalog bağlantısı:** profil düzenleyicisinin **Ürün** adımında **Boş ürün modeli** seçilir (yok + 7 model; profilde `catalogStyle`). Seçiliyken açıklama/başlıkta şu kodlar çözülür (model yoksa boş gelir):
   - `{size_chart}` — düz metin ölçü tablosu (inç ve cm; profilin sunduğu bedenlerle sınırlı, eşleşen beden yoksa tümü). Etsy açıklaması düz metin olduğu için tablo satır satırdır.
@@ -168,69 +164,9 @@ Eski "Vektöre çevir" sayfasının yerini aldı (`/katalog/vektor` buraya yönl
 - **Temizlik (hepsi açılıp kapanır):** soluk alfa gürültüsünü sil (varsayılan alfa < 12); **leke sil** (alfası > 0 olan 8 komşulu parçalardan N pikselden küçükler; varsayılan N = görsel alanının %0,002'si, 4000×4000'de 320, elle de ayarlanır; silinen parça sayısı gösterilir, önizlemede **kırmızı kaplama**); **küçük delikleri doldur** (varsayılan KAPALI: harf içleri kalır); **hale temizliği** (alfayı 0/1/2 px erit); **kenarları sertleştir (DTF)** (alfa %50'de ikili, varsayılan KAPALI).
 - **Kırp:** alfası gürültü eşiğinin üstündeki piksellerin sınır kutusuna, **kenar boşluğu sıfır**, yeniden boyutlandırma yok. Çıktı özgün çözünürlüktedir.
 - **Önizleme:** önce/sonra, senkron kaydırma, %100–400 yakınlaştırma (sonuç, özgün koordinatlarda kesikli çerçeveyle gösterilir), zemin: damalı / beyaz / siyah / seçilebilir tişört rengi. İstatistik: özgün → kırpılmış boyut, kırpılan boşluk %, silinen leke, doldurulan delik, algılanan zemin rengi.
-- **Çıktı:** `<ad>_temiz.png`, şeffaf, **300 ppi** (`pHYs` 11811 px/m, `src/lib/bgclean/png-phys.ts`, CRC'li, testli). Tek tek indir ya da kuyruğun tamamını **ZIP** (fflate, baskı merkeziyle aynı kütüphane) indir. Kuyruk: aynı ayarlarla hepsini işle, dosya başına durum.
+- **Çıktı:** `<ad>_temiz.png`, şeffaf, **300 ppi** (`pHYs` 11811 px/m, `src/lib/bgclean/png-phys.ts`, CRC'li, testli). Tek tek indir ya da kuyruğun tamamını **ZIP** (fflate) indir. Kuyruk: aynı ayarlarla hepsini işle, dosya başına durum.
 - **SKU klasörüne kaydet:** kaynak SKU tasarımıysa PNG, SKU klasörü içindeki **`Temiz`** alt klasörüne yüklenir (tarayıcıdan doğrudan Drive'a). Özgün dosya değiştirilmez/silinmez. Günlüğe `upload.bgclean` yazılır.
 - Kod: `src/lib/bgclean/` (`detect`, `keying`, `cleanup`, `trim`, `mask`, `pipeline` saf ve testli; `clean.worker.ts`, `segment.worker.ts`, `browser.ts`), arayüz `src/components/bgclean/bgclean-tool.tsx`. i18n: `bgclean-parts` (TR/EN/DE).
-
-## Satışlar (`/satislar`)
-
-Etsy siparişlerini yalnızca okur. Alıcının adı ve adresi saklanmaz, yalnızca ülkesi tutulur.
-
-- **Senkron:** ilk senkronu "Satışları senkron et" düğmesiyle yaparsın (son 365 gün); sonrasında her gece kendiliğinden güncellenir.
-- **Ciro ve kâr:** Etsy ücretleri ve profil maliyetleriyle tahmini kâr; günlük / haftalık / aylık grafik.
-- **En çok satanlar:** SKU, tasarım, bölüm, profil, renk ve beden kırılımları; ayrıca herhangi bir varyasyon adına göre (ör. Style).
-- **Sipariş listesi:** açık (gönderilmemiş) siparişler; "Basıldı" işareti yalnızca uygulamada tutulur. Her sipariş için **kargo tarihi** rozeti vardır; liste kargo tarihine göre (en yakın önce, tarihsizler sonda) sıralıdır.
-- **Satmayanlar:** seçtiğin süre boyunca hiç satmayan SKU'lar ve aktif ilanlar.
-
-### Baskı merkezi (`/satislar/baski`)
-
-- Basılmayı bekleyen sipariş kalemleri tek ekranda: tasarım dosyası önizlemesi, renk, beden, adet, kişiselleştirme ve eşleşen boş ürün stoğu. Tarih, bölüm ve boş ürüne göre süzülür.
-- **Baskı dosyaları ZIP:** seçili kalemlerin tasarım dosyaları (ön/arka/kol) Drive'dan alınıp tek ZIP olarak indirilir.
-- **Yazdırılabilir baskı listesi** (`/satislar/baski/liste`): seçili kalemlerin yazdırmaya uygun özeti.
-- "Basıldı" işaretlemek eşleşen boş ürün stoğundan düşer; işareti kaldırmak geri ekler.
-- **Kargo tarihi:** Etsy'nin her sipariş kaleminde verdiği `expected_ship_date` değerlerinin en erkeni siparişe yazılır (satış senkronu sırasında, yalnızca okuma). Rozet: gecikmiş kırmızı, bugün/yarın amber, diğerleri sönük renkte tarihle birlikte. Siparişler kargo tarihine göre (en yakın önce, tarihsizler sonda) gruplanır. Gün karşılaştırması Europe/Istanbul takvim gününe göredir. Bu özellikten önce senkronlanmış siparişlerde tarih, sonraki satış senkronunda dolar.
-- Gönderilmemiş ve iptal edilmemiş siparişlerden kargo tarihi geçmiş ya da bugün/yarın olanlar Yapılacaklar'da görünür ve Baskı merkezine götürür.
-
-### Stok (`/satislar/stok`)
-
-- **Boş ürünler:** tedarikçiden aldığın boş tişört/sweatshirt (ürün × renk × beden adet matrisi, uyarı eşiği).
-- **Basıldı'da otomatik düşme / geri alma:** sipariş kalemi "Basıldı" olunca, **profil → stok eşleştirme kuralları** ile bulunan boş ürün/renk/beden stoğundan adet düşer; işaret kaldırılırsa geri eklenir. Eşleşemeyen kalemler uyarı olarak gösterilir.
-- **Tahmin:** son 30 / 60 / 90 günün satışları (profil → stok eşleştirme kurallarıyla boş ürün × renk × bedene eşlenir) ve hedef süre (2 / 4 / 8 hafta) seçilir. Her satır için satılan adet, haftalık hız, stok, açık siparişlerin ihtiyacı, **stoğun kaç gün yeteceği** (stok ÷ günlük hız) ve **önerilen sipariş** (hedef sürenin tahmini satışı − (stok − açık siparişlerin ihtiyacı), yukarı yuvarlanır, negatif olmaz) görünür. En az günü kalan satır en üstte. Pencerede hiç satmayan renk/bedenler gösterilmez; eşlenemeyen satışlar uyarı olarak sayılır; satış verisi seçilen pencereden kısaysa hız veri süresine göre hesaplanır. **Excel** ve **CSV** dışa aktarma vardır.
-- **Eksikler:** eşik altındaki stoklar ve bekleyen siparişlerin gerektirdiği adetler; **tedarikçi Excel'i** (sipariş listesi) indirilebilir.
-- **Hareketler:** her artış/azalış kaydı. **Profil eşleştirme:** hangi profil değeri hangi boş ürüne denk geliyor.
-- Eşik altı stoklar Yapılacaklar'da "Stok" kategorisiyle görünür.
-
-### Performans (`/satislar/performans`)
-
-- Aktif ilanların günlük **görüntülenme ve favori** sayaçları Etsy'den okunur ve her gece yerel tabloya kaydedilir (Etsy'ye yazılmaz).
-- Son 7 / 30 gün, **dönüşüm** (satış / görüntülenme), trend çizgisi, SEO puanıyla birlikte tablo.
-- **Uyarı bayrakları:** "çok görülüyor, satmıyor", "az görülüyor" gibi.
-- İlan sayfasında ilanın kendi performans kartı vardır. Yalnızca uygulamanın kendi ilanları için hesaplanır.
-
-### Hesap hareketleri (`/satislar/hesap`)
-
-Etsy ödeme hesabının gerçek hareketleri. **Etsy'den yalnızca okunur** (`GET .../payment-account/ledger-entries`, `transactions_r` izni); Etsy'ye hiçbir şey yazılmaz ve sayfada da bu açıkça yazar.
-
-- **Senkron:** "Hesap hareketlerini senkron et" düğmesi. İlk senkron son 365 günü 30 günlük pencerelerle, sayfa sayfa okur (Etsy bu uçta `min_created` ve `max_created` ister). Sonrakiler en son kayıttan 1 gün öncesinden bugüne artımlıdır. Süre dolarsa yalnızca tamamlanan pencereler yazılır; düğmeye tekrar basınca kaldığı yerden sürer. Gece işi yalnızca **en az bir kayıt varsa** çalışır (satışlardaki gibi; ilk senkron elle).
-- **Kategoriler:** Satış, İade, Etsy ücreti, Reklam (Etsy Ads / Offsite Ads), Kargo etiketi, Vergi, Para çekme, Diğer. **Etsy `ledger_type`, `reference_type` ve `description` değerlerini belgelemediği için** sabit bir liste varsayılmaz: varsayılan sınıflandırma anahtar kelime tahminidir (ör. "offsite"/ayrı "ad" → Reklam, "fee"/"listing"/"transaction"/"processing" → Etsy ücreti, "shipping_label"/"postage" → Kargo etiketi, "vat"/"tax" → Vergi, "disburse"/"deposit" → Para çekme, "refund" → İade, "payment"/"sale" → Satış). Reklam yalnızca açıkça eşleşince seçilir.
-- **Türler tablosu:** veritabanında görülen her (tür, referans, açıklama) üçlüsü adet ve toplamıyla listelenir (açıklamadaki rakamlar `#` olarak birleştirilir); her satırda bir seçici vardır. Seçim yerelde **Ayarlar** tablosunda `ledger_type_map` (JSON) olarak saklanır ve tüm toplamlar buna göre hesaplanır; "Otomatik" ezmeyi kaldırır.
-- **Toplamlar:** ay seçici (varsayılan bu ay), kategori başına toplamlar ve **net** (para çekme hariç tüm kategorilerin toplamı); **son 12 ay** tablosu (satış, Etsy ücretleri, reklam, iade, kargo etiketi, vergi ve diğer, net); ayın hareket listesi (kategori süzgeci, en fazla 300 satır). Aylar Europe/Istanbul takvimine göredir.
-- **Satışlar sayfasındaki kâr kartı:** hesap hareketleri seçili dönemi kapsıyorsa (en eski kayıt dönem başından en fazla 3 gün sonra, son kayıt dönem sonundan en fazla 3 gün önce) tahmini ücretin yanında **Gerçek Etsy ücretleri** (Etsy ücreti + reklam) görünür. Tahmin korunur; ikisi ayrı etiketlenir. Gerçek tutar hareketin kaydedildiği tarihe göredir, siparişin tarihine göre değildir.
-
-### Yorumlar (`/satislar/yorumlar`)
-
-Etsy mağaza yorumları. **Yalnızca okunur** (`GET .../shops/{id}/reviews`); alıcı kimliği okunmaz ve saklanmaz.
-
-- **Senkron:** ilk düğme basışında tüm yorumlar (sayfa sayfa) okunur; sonra yalnızca yeniler (`min_created`, 7 gün örtüşmeyle) ve her gece otomatik. Etsy yorum kimliği vermediği için yorumun anahtarı işlem kimliği + oluşturma zamanıdır.
-- **Özet:** ortalama puan, 1–5 yıldız dağılımı. Süzgeçler: puan (ya da "3 yıldız ve altı"), dönem (30 / 90 / 365 gün / tümü), yalnızca metni olanlar, yalnızca görülmemişler.
-- **Bağlantı:** her yorum, işlem kimliği üzerinden yerel sipariş kalemine, oradan ilana / SKU'ya / profile / renk ve bedene bağlanır (satışlardaki eşleştirme yardımcıları). İşlem bulunamazsa yalnızca Etsy ilan kimliğiyle ilana bağlanır (renk/beden bilinmez; "yalnızca ilanla eşleşti" yazar).
-- **Kırılımlar:** profile göre (boş ürün markası, ör. Comfort Colors ve Gildan), SKU'ya ve renge göre ortalama puan ve yorum sayısı.
-- **Konu bayrakları (kural tabanlı, yapay zekâ yok):** yorum metnindeki İngilizce anahtar kelimelerden: Beden / kalıp (small, large, size, fit, runs), Kalite / solma (fade, shrink, crack, peel, thin), Kargo (late, shipping, arrived, took), Renk (color, colour).
-- **Yapılacaklar:** son 30 günde ≤3 yıldızlı ve henüz "Gördüm" işaretlenmemiş yorumlar için görev çıkar (yorum sayfasına süzgeçle götürür). "Gördüm" işareti yalnızca yerelde (`seenAt`) tutulur; yeniden senkron onu ezmez.
-
-### Mağaza özeti (Ana sayfa)
-
-- Her gece Etsy'den yalnızca okunan mağaza sayaçları (`GET /shops/{id}`: favoriye ekleyen, yorum sayısı ve ortalaması, toplam satış, aktif ilan) **günde bir satır** olarak kaydedilir (Europe/Istanbul günü; aynı gün tekrar yazılırsa güncellenir). Ana sayfada küçük bir kartta güncel değerler ve **7 / 30 günlük farklar** görünür; geçmiş hedeften kısaysa mevcut en eski kayda göre fark ve gerçek gün sayısı yazılır. Hiç geçmiş yoksa yalnızca değerler görünür. Karttaki "Şimdi kaydet" düğmesi bugünün kaydını hemen yazar.
 
 ## Sistem
 
@@ -248,7 +184,7 @@ Tüm senkronlar tek yerde. Her kontrol önce **ne değişecek** listesini göste
 | Tasarım dosyaları | SKU dosyalarını Drive'la karşılaştırır |
 | Üretilen mockuplar | İlanlara bağlı mockup görsellerini Drive'la karşılaştırır |
 
-- **Gece kontrolleri:** her gece (Vercel Cron, `CRON_SECRET` gerekir) Etsy ve Drive **yalnızca okunarak** kontrol edilir; hiçbir şey uygulanmaz. Bekleyen sorunlar Yapılacaklar'da görünür. Aynı gece işinde süresi dolan Silinenler temizlenir, satışlar artımlı güncellenir, ilan performansı kaydedilir; ayrıca hesap hareketleri (ilk senkron yapılmışsa) ve yorumlar artımlı okunur ve mağaza sayaçları kaydedilir (her iş kendi hata yakalamasında, süre bütçeli; Etsy bağlı değilse atlanır).
+- **Gece kontrolleri:** her gece (Vercel Cron, `CRON_SECRET` gerekir) Etsy ve Drive **yalnızca okunarak** kontrol edilir; hiçbir şey uygulanmaz. Bekleyen sorunlar Yapılacaklar'da görünür. Aynı gece işinde süresi dolan Silinenler ve 90 günden eski günlük kayıtları temizlenir.
 - **Tüm listeleri senkron et** (Etsy ilanları) İlanlar sayfasındaki "…" menüsündedir.
 - Uygulama yalnızca `drive.file` iznini kullanır, yani Drive'a **elle** koyduğun dosyaları kendiliğinden göremez. Bunlar **Drive'dan ekle** (Google Picker) düğmeleriyle uygulamaya alınır.
 
@@ -290,7 +226,7 @@ Silme, Etsy gönderimi, senkron, toplu değişiklik, yükleme, kopyalama, yedek 
 
 ### Yedek
 
-- **İndirme:** `/admin` → **Yedeği indir (JSON)** tüm veriyi indirir; schema'daki **her tablo** (satış, stok, performans, çeviri, senkron kayıtları dahil) otomatik olarak dahildir ve bir test bunu denetler. Dosya şifresizdir, kimseyle paylaşma.
+- **İndirme:** `/admin` → **Yedeği indir (JSON)** tüm veriyi indirir; schema'daki **her tablo** (çeviri ve senkron kayıtları dahil; eski satış/stok tabloları da) otomatik olarak dahildir ve bir test bunu denetler. Dosya şifresizdir, kimseyle paylaşma.
 - **Haftalık otomatik yedek:** her pazartesi 07:00'de (Türkiye saati) Drive'daki "Yedekler" klasörüne şifreli yedek atılır; son 8 tutulur. Şifre `SESSION_SECRET`'tan türetilir; açmak için `scripts/decrypt-backup.mjs`.
 
 ### Admin paneli (`/admin`)
@@ -302,6 +238,5 @@ Sitede bağlantısı yoktur; adres çubuğuna `/admin` yazınca açılır, arama
 - Boş mockup yüklendikten sonra "Otomatik bul" kendiliğinden açılmıyor; düğmeye basman gerekiyor.
 - Çok tasarımlı ilanlarda "Design" açılır listesinin Etsy'de kabul edilip edilmediği henüz doğrulanmadı (reddedilirse metin sorusuna geçilir).
 - Geri yüklenen tasarım SKU'nun sonuna eklenir, eski sırasına dönmez.
-- Satışlar ve baskı merkezinde renk, beden ve tasarım eşleşmesi gerçek siparişlerle henüz doğrulanmadı.
 - Bazı sunucu/senkron plan metinleri (ör. senkron plan ayrıntıları, Etsy'den gelen hata ayrıntıları) henüz yalnızca Türkçedir.
 - Yapay zekâ ile başlık ve etiket üretimi yoktur; sonraki aşamada.

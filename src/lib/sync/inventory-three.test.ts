@@ -6,7 +6,6 @@ import { req } from "@/lib/etsy/requests";
 import { classifyEtsyWritePath } from "@/lib/etsy/ownership-core";
 import type { ListingDTO, PriceMatrixEntry, PriceVaryOn } from "@/lib/listing-types";
 import { buildProfilePricing, profileModel } from "@/lib/profiles/build-listing";
-import { parseVariations } from "@/lib/sales/parse";
 import { buildTemplateContext, resolveTemplate } from "@/lib/templates/listing-template";
 import { variationsInputSchema, inputToModel } from "@/lib/variations/schema";
 import { buildInventory, CUSTOM_PROPERTY_IDS, inventoryProductCap, inventoryVariationCount, normalizeOnProperty } from "./inventory";
@@ -161,20 +160,6 @@ test("profil -> ilan: 3 varyasyonlu profil 3 anahtarlı matris ve varyasyon sat�
   assert.equal(profileModel(profile), model);
   // variation:2 -> eski ada ("variation:2") çevrilir
   assert.equal(buildProfilePricing({ ...profile, variationModel: { ...model, priceMode: "variation:2" } }, "any").priceVaryOn, "variation:2");
-});
-
-test("okuyucular: satış varyasyon ayrıştırıcısı 3 varyasyonu işler (3. bilinen ad kişiselleştirmeye karışmaz)", () => {
-  const vars = [
-    { formatted_name: "Size", formatted_value: "M" },
-    { formatted_name: "Color", formatted_value: "Black" },
-    { formatted_name: "Style", formatted_value: "Fancy" },
-  ];
-  const withHint = parseVariations(vars, { sizeName: "Size", colorName: "Color", otherNames: ["Style"] });
-  assert.equal(withHint.size, "M");
-  assert.equal(withHint.color, "Black");
-  assert.equal(withHint.personalization, null);
-  // ipucu yoksa eski davranış: bilinmeyen ad kişiselleştirme notu olur
-  assert.equal(parseVariations(vars).personalization, "Style: Fancy");
 });
 
 test("şablon: {variations} tüm varyasyonları, {sizes}/{colors} aynen çalışır", () => {

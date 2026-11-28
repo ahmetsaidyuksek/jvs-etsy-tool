@@ -3,20 +3,14 @@
 
 import { buildWizardHref } from "@/lib/wizard/state";
 
-export const INBOX_CATEGORIES = ["orders", "stock", "listings", "seasons", "seo", "reviews", "mockups", "connections", "health"] as const;
+export const INBOX_CATEGORIES = ["listings", "seasons", "mockups", "connections", "health"] as const;
 export type InboxCategoryId = (typeof INBOX_CATEGORIES)[number];
 
 export type InboxTaskKey =
-  | "ordersUnprinted"
-  | "shipOverdue"
-  | "shipSoon"
   | "seasonPrep"
-  | "stockLow"
   | "listingsReadiness"
   | "listingsNeverSent"
   | "listingsDirty"
-  | "seoLow"
-  | "reviewsLow"
   | "listingsError"
   | "skusNoListings"
   | "skusNoMockups"
@@ -44,23 +38,9 @@ export type InboxTask = {
 export type InboxCategory = { id: InboxCategoryId; tasks: InboxTask[]; total: number };
 
 export type InboxData = {
-  orders: {
-    unprintedItems: number;
-    unprintedOrders: number;
-    /** Kargo tarihi gecmis acik siparis sayisi (gonderilmemis, iptal edilmemis) */
-    shipOverdue: number;
-    /** Kargo tarihi bugun ya da yarin olan acik siparis sayisi */
-    shipSoon: number;
-  };
-  /** Dusuk stoktaki (miktar <= esik) bos urun satirlari */
-  stock: { lowItems: number };
   listings: { readinessErrors: number; neverSent: number; dirty: number; pushErrors: number };
   /** Hazirlik penceresindeki sezonlar ve baglanan bolumlerindeki uygulama ilani sayisi (yalnizca bagli bolumu olanlar) */
   seasons: { prep: { key: string; daysLeft: number; listingCount: number }[] };
-  /** SEO puani 50'nin altindaki uygulama ilanlari sayisi */
-  seo: { lowScore: number };
-  /** Son 30 gunde <=3 yildizli ve henuz "gordum" isaretlenmemis yorum sayisi */
-  reviews: { lowUnseen: number };
   mockups: {
     /** Tasarimi olan (hazir) ama hic ilani olmayan SKU'lar */
     skusWithoutListings: { id: string; sectionId: string }[];
@@ -101,16 +81,6 @@ export function buildInbox(d: InboxData): InboxCategory[] {
   const add = (category: InboxCategoryId, taskKey: InboxTaskKey, count: number, href: string, vars: Record<string, string | number> = {}, idSuffix = "") =>
     tasks.push({ id: `${taskKey}${idSuffix}`, taskKey, category, count, href, vars: { count, ...vars } });
 
-  // Siparisler: kargo tarihi gecmis / yakin olanlar en ustte
-  if (d.orders.shipOverdue > 0) add("orders", "shipOverdue", d.orders.shipOverdue, "/satislar/baski");
-  if (d.orders.shipSoon > 0) add("orders", "shipSoon", d.orders.shipSoon, "/satislar/baski");
-  if (d.orders.unprintedItems > 0) {
-    add("orders", "ordersUnprinted", d.orders.unprintedItems, "/satislar?view=siparis&print=unprinted", { orders: d.orders.unprintedOrders });
-  }
-
-  // Stok
-  if (d.stock.lowItems > 0) add("stock", "stockLow", d.stock.lowItems, "/satislar/stok");
-
   // Ilanlar (yalnizca uygulama ilanlari)
   if (d.listings.pushErrors > 0) add("listings", "listingsError", d.listings.pushErrors, "/listings?origin=app&sync=error");
   if (d.listings.readinessErrors > 0) add("listings", "listingsReadiness", d.listings.readinessErrors, "/listings?origin=app&ready=errors");
@@ -122,12 +92,6 @@ export function buildInbox(d: InboxData): InboxCategory[] {
     if (s.listingCount >= SEASON_MIN_LISTINGS) continue;
     add("seasons", "seasonPrep", s.listingCount, "/bolumler/takvim", { seasonKey: s.key, days: s.daysLeft, min: SEASON_MIN_LISTINGS }, `:${s.key}`);
   }
-
-  // SEO (yalnizca uygulama ilanlari)
-  if (d.seo.lowScore > 0) add("seo", "seoLow", d.seo.lowScore, "/satislar/performans?seo=low");
-
-  // Yorumlar: dusuk puanli ve gorulmemis
-  if (d.reviews.lowUnseen > 0) add("reviews", "reviewsLow", d.reviews.lowUnseen, "/satislar/yorumlar?rating=low&unseen=1&period=30");
 
   // Mockup
   const noListings = d.mockups.skusWithoutListings;

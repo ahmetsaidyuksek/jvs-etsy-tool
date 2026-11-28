@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
-import { CatalogError, addStyleColorsToLibrary, addStyleToStock, createProfileFromStyle, type ProfileFromStyleResult, type StockAddResult } from "@/lib/brand-catalog/service";
+import { CatalogError, addStyleColorsToLibrary, createProfileFromStyle, type ProfileFromStyleResult } from "@/lib/brand-catalog/service";
 import { UploadError } from "@/lib/mockup-library/service";
 import { getT } from "@/lib/i18n/server";
 import type { TranslationKey } from "@/lib/i18n/types";
@@ -42,28 +42,13 @@ export async function addColorsToLibraryAction(styleKey: string, colors: string[
   }
 }
 
-export async function addToStockAction(styleKey: string, colors: string[]): Promise<CatalogResult<StockAddResult>> {
-  await requireSession();
-  const c = await check(styleKey, colors);
-  if (!c.ok) return c;
-  try {
-    const r = await addStyleToStock(styleKey, colors);
-    await logActivity({ action: "edit.catalog_stock", entityType: "settings", label: `Marka kataloğundan stoğa eklendi: ${r.productName}`, details: { created: r.productCreated, added: r.added, skipped: r.skipped } });
-    revalidatePath("/satislar/stok");
-    revalidatePath("/katalog/markalar");
-    return { ok: true, data: r };
-  } catch (err) {
-    return fail(err);
-  }
-}
-
 export async function createProfileFromStyleAction(styleKey: string, colors: string[]): Promise<CatalogResult<ProfileFromStyleResult>> {
   await requireSession();
   const c = await check(styleKey, colors);
   if (!c.ok) return c;
   try {
     const r = await createProfileFromStyle(styleKey, colors);
-    await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: r.id, label: `Profil marka kataloğundan oluşturuldu: ${r.name}`, details: { style: styleKey, colors: colors.length, stockRule: r.linkedStock } });
+    await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: r.id, label: `Profil marka kataloğundan oluşturuldu: ${r.name}`, details: { style: styleKey, colors: colors.length } });
     revalidatePath("/profiles");
     return { ok: true, data: r };
   } catch (err) {

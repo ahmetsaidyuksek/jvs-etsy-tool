@@ -1,8 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive/connection";
-import { countsAsSale } from "@/lib/sales/parse";
-import { countShipUrgent } from "@/lib/sales/ship-by";
 import { loadSeasonsInPrep } from "@/lib/seasons/queries";
 import { colorsWithoutMockup } from "@/lib/mockup-library/links";
 import { effectiveColorValue } from "@/lib/mockup-library/types";
@@ -10,26 +8,9 @@ import { computeReadiness } from "@/lib/readiness/load";
 import { listListingsFull } from "@/lib/repositories/listings";
 import { listProfiles } from "@/lib/repositories/profiles";
 import { getSyncIssues } from "@/lib/sync-ops/run-store";
-import { countLowStock } from "@/lib/stock/queries";
-import { countLowSeoListings } from "@/lib/seo/load";
-import { countLowUnseenReviews } from "@/lib/reviews/queries";
 import { ageInDays, type InboxData } from "./model";
 
 const READINESS_TAKE = 1000;
-
-async function loadOrders(now: Date): Promise<InboxData["orders"]> {
-  const [rows, receipts] = await Promise.all([
-    prisma.etsyTransaction.findMany({
-      where: { printed: false, receipt: { isShipped: false, isPaid: true } },
-      select: { receiptId: true, receipt: { select: { status: true, isPaid: true } } },
-    }),
-    // Kargo tarihi: gonderilmemis, odenmis, iptal edilmemis siparisler
-    prisma.etsyReceipt.findMany({ where: { isShipped: false, isPaid: true, shipBy: { not: null } }, select: { shipBy: true, status: true, isPaid: true } }),
-  ]);
-  const sales = rows.filter((r) => countsAsSale(r.receipt));
-  const ship = countShipUrgent(receipts.filter((r) => countsAsSale(r)), now);
-  return { unprintedItems: sales.length, unprintedOrders: new Set(sales.map((r) => r.receiptId)).size, shipOverdue: ship.overdue, shipSoon: ship.soon };
-}
 
 async function loadListings(): Promise<InboxData["listings"]> {
   const [neverSent, dirty, pushErrors, apps] = await Promise.all([
@@ -84,16 +65,12 @@ async function loadHealth(): Promise<InboxData["health"]> {
 
 /** Gelen kutusu icin tum veriyi toplu okur (yalnizca okur). */
 export async function loadInboxData(now = new Date()): Promise<InboxData> {
-  const [orders, listings, mockups, connections, health, lowItems, lowScore, seasonsPrep, lowUnseen] = await Promise.all([
-    loadOrders(now),
+  const [listings, mockups, connections, health, seasonsPrep] = await Promise.all([
     loadListings(),
     loadMockups(),
     loadConnections(now),
     loadHealth(),
-    countLowStock(),
-    countLowSeoListings(),
     loadSeasonsInPrep(now),
-    countLowUnseenReviews(now),
   ]);
-  return { orders, stock: { lowItems }, listings, seasons: { prep: seasonsPrep }, seo: { lowScore }, reviews: { lowUnseen }, mockups, connections, health };
+  return { listings, seasons: { prep: seasonsPrep }, mockups, connections, health };
 }

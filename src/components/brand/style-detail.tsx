@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Images, Boxes, Shirt, TriangleAlert } from "lucide-react";
-import { addColorsToLibraryAction, addToStockAction, createProfileFromStyleAction } from "@/app/(dashboard)/katalog/markalar/actions";
+import { ArrowLeft, Check, Images, Shirt, TriangleAlert } from "lucide-react";
+import { addColorsToLibraryAction, createProfileFromStyleAction } from "@/app/(dashboard)/katalog/markalar/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,13 +51,6 @@ export function StyleDetail({ style, library }: { style: CatalogStyle; library: 
       if (!r.ok) return void toast.error(r.error);
       toast.success(t("brand.actions.addMockupsDone", { added: r.data.added, skipped: r.data.skipped }));
       router.refresh();
-    });
-  }
-  function addStock() {
-    start(async () => {
-      const r = await addToStockAction(style.key, names);
-      if (!r.ok) return void toast.error(r.error);
-      toast.success(`${r.data.productCreated ? `${t("brand.actions.addStockCreated")} ` : ""}${t("brand.actions.addStockDone", { product: r.data.productName, added: r.data.added, skipped: r.data.skipped })}`);
     });
   }
   function createProfile() {
@@ -174,20 +167,13 @@ export function StyleDetail({ style, library }: { style: CatalogStyle; library: 
           <CardTitle>{t("brand.actions.title")}</CardTitle>
           {noneSelected && <CardDescription>{t("brand.actions.needColors")}</CardDescription>}
         </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-3">
+        <CardContent className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Button type="button" disabled={noneSelected || pending} onClick={addMockups} data-testid="brand-add-mockups">
               <Images className="size-4" />
               {pending ? t("brand.actions.working") : t("brand.actions.addMockups")}
             </Button>
             <p className="text-xs text-muted-foreground">{t("brand.actions.addMockupsHint")}</p>
-          </div>
-          <div className="space-y-2">
-            <Button type="button" variant="outline" disabled={noneSelected || pending} onClick={addStock} data-testid="brand-add-stock">
-              <Boxes className="size-4" />
-              {t("brand.actions.addStock")}
-            </Button>
-            <p className="text-xs text-muted-foreground">{t("brand.actions.addStockHint")}</p>
           </div>
           <div className="space-y-2">
             <Button type="button" variant="outline" disabled={noneSelected || pending} onClick={createProfile} data-testid="brand-create-profile">

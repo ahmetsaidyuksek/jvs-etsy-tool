@@ -4,7 +4,7 @@ import type { BrandParts } from "./types";
 export const brandPartsEn: BrandParts = {
   brand: {
     title: "Brand catalog",
-    subtitle: "The blank models you use: fabric, size measurements and colors. Prepare blank mockup colors, stock and new profiles from here.",
+    subtitle: "The blank models you use: fabric, size measurements and colors. Prepare blank mockup colors and new profiles from here.",
     localNote: "The catalog lives inside the app; nothing is sent to Etsy.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
     colorCount: "{count} colors",
@@ -48,12 +48,8 @@ export const brandPartsEn: BrandParts = {
       addMockups: "Add to blank mockup colors",
       addMockupsHint: "Adds the missing colors to the Blank mockups library with the catalog shade. Existing ones are skipped; your color sort is applied.",
       addMockupsDone: "{added} colors added, {skipped} already existed.",
-      addStock: "Add to stock as a blank product",
-      addStockHint: "Creates the blank product (if missing) and adds zero-quantity stock rows for the selected colors × sizes. Existing rows are skipped.",
-      addStockDone: "{product}: {added} stock rows added, {skipped} already existed.",
-      addStockCreated: "Blank product created.",
       createProfile: "Create a profile from this model",
-      createProfileHint: "Opens a new inactive local profile: Size = the model's sizes, Color = the selected colors. If the library has the same color, its shade wins. A stock rule is linked when the blank product exists.",
+      createProfileHint: "Opens a new inactive local profile: Size = the model's sizes, Color = the selected colors. If the library has the same color, its shade wins.",
       createProfileDone: "Profile created: {name}",
       working: "Working…",
       failed: "The action could not be completed.",

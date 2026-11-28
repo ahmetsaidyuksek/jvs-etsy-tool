@@ -1,10 +1,10 @@
 # Nasıl kullanılır
 
-Bu rehber, tasarım dosyasından Etsy'deki taslak ilana ve oradan satış takibine kadar olan yolu adım adım anlatır. Her özelliğin ne yaptığı için bkz. [features.md](features.md); kurulum ve ortam değişkenleri için [README.md](README.md).
+Bu rehber, tasarım dosyasından Etsy'deki taslak ilana kadar olan yolu adım adım anlatır. Her özelliğin ne yaptığı için bkz. [features.md](features.md); kurulum ve ortam değişkenleri için [README.md](README.md).
 
 Canlı site: `https://jvs-etsy-tool.vercel.app`. Giriş tek şifrelidir (`APP_PASSWORD`). Üst çubuktaki **TR / EN / DE** düğmesiyle dili, tema düğmesiyle açık/koyu modu değiştirebilirsin.
 
-Sol kenar çubuğu: **Ana sayfa**, **Yeni ürün**, **İlanlar**; **Katalog** (Bölümler, Profiller, Boş mockuplar, Mockup üret); **Satışlar** (Satışlar, Baskı merkezi, Stok, Performans); **Sistem** (Sağlık ve senkron, Silinenler, Günlük, Ayarlar). **Ctrl+K** ile her şeyi arayabilirsin.
+Sol kenar çubuğu: **Ana sayfa**, **Yeni ürün**, **İlanlar**; **Katalog** (Bölümler, Profiller, Boş mockuplar, Mockup üret); **Sistem** (Sağlık ve senkron, Silinenler, Günlük, Ayarlar). **Ctrl+K** ile her şeyi arayabilirsin.
 
 ---
 
@@ -17,7 +17,7 @@ Sol kenar çubuğu: **Ana sayfa**, **Yeni ürün**, **İlanlar**; **Katalog** (B
    - Drive'da **Etsy Tasarımları** klasörü oluşur.
    - Başka bir klasör kullanmak istersen **Ana klasörü seç**. Bu, Picker anahtarlarının Vercel'de tanımlı olmasını gerektirir (aşağıya bak).
 5. *(İsteğe bağlı)* **Ayarlar → Senkron ve İçe Aktarma → İlanları İçe Aktar** ile mağazadaki mevcut ilanları getir. Bunlar **salt okunur** gelir; uygulama onlara Etsy'de dokunmaz.
-6. Vercel'de `CRON_SECRET` (en az 16 karakter) tanımlı olsun: gece kontrolleri, çöp temizliği, satış ve performans kaydı bu sayede çalışır. Eksikse Ana sayfa'da uyarı görürsün.
+6. Vercel'de `CRON_SECRET` (en az 16 karakter) tanımlı olsun: gece kontrolleri ve çöp temizliği bu sayede çalışır. Eksikse Ana sayfa'da uyarı görürsün.
 
 ### Google Picker anahtarları (Vercel)
 
@@ -32,7 +32,7 @@ Anahtarın nasıl oluşturulacağı README'de ("Google Picker") ve Ayarlar → G
 
 ## 1. Ana sayfa: Yapılacaklar
 
-Her gün **Ana sayfa**'dan başla. Liste, dikkat etmen gerekenleri öncelik sırasıyla gösterir (basılmayı bekleyen siparişler, düşük stok, hatalı ya da gönderilmemiş ilanlar, eksik mockup'lar, bağlantı ve senkron sorunları, düşük SEO). Her satır sorunun çözüldüğü sayfaya götürür. Üstte **Son 30 gün** özeti (sipariş, ciro, tahmini net kâr) durur.
+Her gün **Ana sayfa**'dan başla. Liste, dikkat etmen gerekenleri öncelik sırasıyla gösterir (hatalı ya da gönderilmemiş ilanlar, sezon hazırlığı, eksik mockup'lar, bağlantı ve senkron sorunları). Her satır sorunun çözüldüğü sayfaya götürür.
 
 ## 2. Bölüm oluştur
 
@@ -132,19 +132,7 @@ Son olarak Etsy panelinde taslakları kontrol et ve **yayına al**. Uygulama ila
 
 ---
 
-## 6. Satışlar, baskı ve stok
-
-1. **Satışlar:** ilk kez **Satışları senkron et**'e bas (son 365 gün); sonra her gece kendiliğinden güncellenir. **Ciro ve kâr**, **En çok satanlar**, **Sipariş listesi** ve **Satmayanlar** görünümleri arasında geç.
-2. **Baskı merkezi:** basılmayı bekleyen kalemleri tarih/bölüm/boş ürün süzgeçleriyle gör. Kalemleri seçip **baskı dosyaları ZIP**'ini indir, **yazdırılabilir baskı listesi**ni aç. Kalemi bastıkça **Basıldı** işaretle: işaret yalnızca uygulamada tutulur, Etsy'ye gitmez; eşleşen boş ürün stoğundan da düşer (işareti kaldırırsan geri eklenir).
-3. **Stok:**
-   - **Boş ürün ekle** (ör. Comfort Colors 1717) ve renk × beden adetlerini ve uyarı eşiğini gir.
-   - **Profil eşleştirme** sekmesinde profilin renk/beden değerlerini boş ürüne bağla; "Basıldı"da hangi stoktan düşeceğini bu kurallar belirler. Eşleşmeyen kalemler Baskı merkezi'nde uyarı gösterir.
-   - **Eksikler** sekmesi eşik altındakileri ve bekleyen siparişlerin gerektirdiğini gösterir; **tedarikçi Excel'i** indirip siparişe çevirirsin.
-4. **Performans:** her gece kaydedilen görüntülenme ve favori sayaçlarına göre son 7/30 gün, dönüşüm ve uyarı bayrakları ("çok görülüyor, satmıyor", "az görülüyor"). Düşük SEO puanlı ya da dönüşümü zayıf ilanları buradan bulup ilan sayfasında düzelt.
-
----
-
-## 7. Sistem: senkron, silinenler, günlük
+## 6. Sistem: senkron, silinenler, günlük
 
 ### Senkron: ne zaman, hangisi?
 
@@ -181,9 +169,8 @@ Sildiğin her şey **Silinenler**'de 30 gün durur ve oradan geri yüklenir. Bö
 - **"Long Sleeve mockup'ı bu profilde Long Sleeve bedeni olmadığı için atlandı":** türü profilin bedenleriyle uyuşmayan mockup atlanmıştır (kural Ayarlar → Boş mockup seçenekleri'nde yazılıdır).
 - **Etsy'de renk görselleri:** renk varyasyonlu ilan gönderilince her rengin ilk mockup görseli o rengin varyasyon görseli olur; deneme planında görürsün. Başarısız olursa gönderim yine tamamlanır, günlükte uyarı çıkar.
 - **"Bu profilde yüklenmiş boş mockup yok":** önce **Boş mockuplar** sayfasından boş mockup yükleyip profile bağla.
-- **Stok düşmüyor / "Eşleşmedi":** profilde o renk/beden için stok eşleştirme kuralı yok; **Stok → Profil eşleştirme**'den ekle.
 - **İlan profil değişikliğini almıyor:** ilan elle düzenlendiği için profilden kopmuştur; **Profil kilitleri** sekmesinde **Profile geri bağla**'ya bas.
 - **İçe aktarılan ilan düzenlenemiyor:** bu kasıtlı. Mağazadan gelen ilanlar salt okunurdur.
 - **Çeviri Etsy'ye gitmiyor:** Etsy yalnızca Almanca çeviriyi destekler (Türkçe desteklenmez) ve çeviri yalnızca uygulamanın kendi ilanları için gönderilir.
-- **Gece kontrolü / satış / performans çalışmıyor:** Vercel'de `CRON_SECRET` tanımlı mı bak (Ana sayfa'da ve Sağlık ve senkron'da uyarı çıkar).
+- **Gece kontrolü çalışmıyor:** Vercel'de `CRON_SECRET` tanımlı mı bak (Ana sayfa'da ve Sağlık ve senkron'da uyarı çıkar).
 - **"Google Picker ayarlı değil" uyarısı / Ana klasörü seç gri:** Vercel'e `GOOGLE_PICKER_API_KEY` ve `GOOGLE_CLOUD_PROJECT_NUMBER` eklenmemiş ya da eklendikten sonra yeniden deploy edilmemiş.

@@ -1,11 +1,9 @@
 import type { Dictionary } from "../types";
 import { wizardPartsEn } from "./wizard-parts/en";
 import { catalogPartsEn } from "./catalog-parts/en";
-import { printPartsEn } from "./print-parts/en";
 import { seoPartsEn } from "./seo-parts/en";
 import { restPartsEn } from "./rest-parts/en";
 import { opsPartsEn } from "./ops-parts/en";
-import { moneyPartsEn } from "./money-parts/en";
 import { brandPartsEn } from "./brand-parts/en";
 import { bgcleanPartsEn } from "./bgclean-parts/en";
 
@@ -19,7 +17,6 @@ export const en: Dictionary = {
     menuDescription: "Navigation menu",
     groups: {
       catalog: "Catalog",
-      sales: "Sales",
       system: "System",
     },
     items: {
@@ -33,12 +30,6 @@ export const en: Dictionary = {
       blankMockups: "Blank mockups",
       mockup: "Generate mockups",
       bgclean: "Clean background",
-      sales: "Sales",
-      printCenter: "Print center",
-      stock: "Blank stock",
-      ledger: "Account activity",
-      reviews: "Reviews",
-      performance: "Performance",
       health: "Health & sync",
       trash: "Trash",
       log: "Activity log",
@@ -98,29 +89,14 @@ export const en: Dictionary = {
       connected: "Connected",
       disconnected: "Not connected",
     },
-    kpi: {
-      title: "Last 30 days",
-      none: "No synced sales yet.",
-      orders: "Orders",
-      items: "Items",
-      revenue: "Revenue",
-      profit: "Est. net profit",
-      open: "Sales",
-    },
     categories: {
-      orders: "Orders",
-      stock: "Stock",
       listings: "Listings",
       mockups: "Mockups",
       connections: "Connections",
       health: "Health",
-      seo: "SEO",
       seasons: "Seasons",
-      reviews: "Reviews",
     },
     tasks: {
-      ordersUnprinted: { title: "{count} items are waiting to be printed ({orders} orders)", action: "Open orders" },
-      stockLow: { title: "{count} blank stock rows are low or negative", action: "Open stock" },
       listingsError: { title: "{count} listings failed to send to Etsy", action: "View failed" },
       listingsReadiness: { title: "{count} listings have problems that block publishing", action: "Fix listings" },
       listingsNeverSent: { title: "{count} listings have not been sent to Etsy yet", action: "View unsent" },
@@ -135,11 +111,7 @@ export const en: Dictionary = {
       cronSecretMissing: { title: "CRON_SECRET is not set; the nightly check and trash cleanup will not run", action: "Details" },
       syncIssues: { title: "{count} sync issues ({kinds} kinds)", action: "Sync center" },
       syncErrors: { title: "{count} sync kinds could not be checked", action: "Sync center" },
-      seoLow: { title: "{count} app listings have an SEO score below 50", action: "Open performance" },
-      shipOverdue: { title: "{count} orders are past their ship-by date", action: "Open print center" },
-      shipSoon: { title: "{count} orders must ship today or tomorrow", action: "Open print center" },
       seasonPrep: { title: "Time to prepare for {name} ({days} days left): linked sections have {count} app listings, target {min}", action: "Open calendar" },
-      reviewsLow: { title: "{count} low-rated reviews (3 stars or fewer) waiting to be seen", action: "Open reviews" },
     },
   },
   syncCenter: {
@@ -822,12 +794,10 @@ export const en: Dictionary = {
     wrongPassword: "Incorrect password.",
   },
   ...wizardPartsEn,
-  ...printPartsEn,
   ...seoPartsEn,
   ...catalogPartsEn,
   ...restPartsEn,
   ...opsPartsEn,
-  ...moneyPartsEn,
   ...brandPartsEn,
   ...bgcleanPartsEn,
 };

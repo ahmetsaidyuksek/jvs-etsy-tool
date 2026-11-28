@@ -23,10 +23,8 @@ import { getListingDefaults } from "@/lib/settings";
 import { getT } from "@/lib/i18n/server";
 import { INTL_TAGS, type Locale } from "@/lib/i18n/config";
 import type { TFunction } from "@/lib/i18n/default-t";
-import { ListingStats } from "@/components/performance/listing-stats";
 import { SeoPanel } from "@/components/seo/seo-panel";
 import { ListingTranslationsPanel, type LanguageState } from "@/components/translations/listing-translations-panel";
-import { loadListingPerformance } from "@/lib/performance/queries";
 import { computeSeo } from "@/lib/seo/load";
 import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations/languages";
 import { generateFromProfile, getListingTranslations } from "@/lib/translations/service";
@@ -131,8 +129,7 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
   ]);
   const readinessResult = readiness.get(listing.id);
   const imported = listing.origin === "imported";
-  const [perf, seoMap, stored, generated] = await Promise.all([
-    loadListingPerformance(listing),
+  const [seoMap, stored, generated] = await Promise.all([
     computeSeo([listing]),
     imported ? [] : getListingTranslations(listing.id),
     imported ? [] : generateFromProfile(listing),
@@ -189,7 +186,6 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
   return (
     <div className="space-y-6">
       <SyncInfo listing={listing} t={t} locale={locale} />
-      <ListingStats perf={perf} />
       <ListingForm
         extraTabs={extraTabs}
         readOnly={listing.origin === "imported"}

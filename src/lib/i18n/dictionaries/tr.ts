@@ -1,11 +1,9 @@
 // Kaynak sozluk (Turkce). Yeni metin once buraya eklenir; en.ts ve de.ts ayni sekle uymak zorundadir.
 import { wizardPartsTr } from "./wizard-parts/tr";
 import { catalogPartsTr } from "./catalog-parts/tr";
-import { printPartsTr } from "./print-parts/tr";
 import { seoPartsTr } from "./seo-parts/tr";
 import { restPartsTr } from "./rest-parts/tr";
 import { opsPartsTr } from "./ops-parts/tr";
-import { moneyPartsTr } from "./money-parts/tr";
 import { brandPartsTr } from "./brand-parts/tr";
 import { bgcleanPartsTr } from "./bgclean-parts/tr";
 
@@ -19,7 +17,6 @@ export const tr = {
     menuDescription: "Gezinme menüsü",
     groups: {
       catalog: "Katalog",
-      sales: "Satışlar",
       system: "Sistem",
     },
     items: {
@@ -33,12 +30,6 @@ export const tr = {
       blankMockups: "Boş mockuplar",
       mockup: "Mockup üret",
       bgclean: "Arka plan temizle",
-      sales: "Satışlar",
-      printCenter: "Baskı merkezi",
-      stock: "Stok",
-      ledger: "Hesap hareketleri",
-      reviews: "Yorumlar",
-      performance: "Performans",
       health: "Sağlık ve senkron",
       trash: "Silinenler",
       log: "Günlük",
@@ -98,29 +89,14 @@ export const tr = {
       connected: "Bağlı",
       disconnected: "Bağlı değil",
     },
-    kpi: {
-      title: "Son 30 gün",
-      none: "Henüz senkronlanmış satış yok.",
-      orders: "Sipariş",
-      items: "Ürün",
-      revenue: "Ciro",
-      profit: "Tahmini net kâr",
-      open: "Satışlar",
-    },
     categories: {
-      orders: "Siparişler",
-      stock: "Stok",
       listings: "İlanlar",
       mockups: "Mockup",
       connections: "Bağlantılar",
       health: "Sağlık",
-      seo: "SEO",
       seasons: "Sezonlar",
-      reviews: "Yorumlar",
     },
     tasks: {
-      ordersUnprinted: { title: "{count} ürün basılmayı bekliyor ({orders} sipariş)", action: "Siparişleri aç" },
-      stockLow: { title: "{count} boş ürün stoğu düşük ya da eksiye indi", action: "Stoğa bak" },
       listingsError: { title: "{count} ilan Etsy'ye gönderilirken hata aldı", action: "Hatalıları gör" },
       listingsReadiness: { title: "{count} ilanda yayına engel sorun var", action: "İlanları düzelt" },
       listingsNeverSent: { title: "{count} ilan henüz Etsy'ye gönderilmedi", action: "Gönderilmemişleri gör" },
@@ -135,11 +111,7 @@ export const tr = {
       cronSecretMissing: { title: "CRON_SECRET tanımlı değil; gece kontrolü ve çöp temizliği çalışmaz", action: "Ayrıntı" },
       syncIssues: { title: "{count} senkron sorunu ({kinds} tür)", action: "Senkron merkezi" },
       syncErrors: { title: "{count} senkron türü kontrol edilemedi", action: "Senkron merkezi" },
-      seoLow: { title: "{count} uygulama ilanının SEO puanı 50'nin altında", action: "Performansı aç" },
-      shipOverdue: { title: "{count} siparişin kargo tarihi geçti", action: "Baskı merkezini aç" },
-      shipSoon: { title: "{count} siparişin kargo tarihi bugün ya da yarın", action: "Baskı merkezini aç" },
       seasonPrep: { title: "{name} için hazırlık zamanı ({days} gün kaldı): bağlı bölümlerde {count} uygulama ilanı var, hedef {min}", action: "Takvimi aç" },
-      reviewsLow: { title: "{count} düşük puanlı (3 yıldız ve altı) yorum görülmeyi bekliyor", action: "Yorumları aç" },
     },
   },
   syncCenter: {
@@ -822,12 +794,10 @@ export const tr = {
     wrongPassword: "Şifre hatalı.",
   },
   ...wizardPartsTr,
-  ...printPartsTr,
   ...seoPartsTr,
   ...catalogPartsTr,
   ...restPartsTr,
   ...opsPartsTr,
-  ...moneyPartsTr,
   ...brandPartsTr,
   ...bgcleanPartsTr,
 } as const;

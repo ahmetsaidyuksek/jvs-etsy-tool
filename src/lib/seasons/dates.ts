@@ -51,3 +51,10 @@ export function easterSunday(year: number): string {
   const day = ((h + l - 7 * m + 114) % 31) + 1;
   return ymd(year, month, day);
 }
+
+const istanbulFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** Europe/Istanbul takvim gunu, "YYYY-MM-DD". */
+export function istanbulDay(d: Date): string {
+  return istanbulFmt.format(d);
+}

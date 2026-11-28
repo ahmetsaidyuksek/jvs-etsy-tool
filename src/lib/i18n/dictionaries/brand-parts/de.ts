@@ -4,7 +4,7 @@ import type { BrandParts } from "./types";
 export const brandPartsDe: BrandParts = {
   brand: {
     title: "Markenkatalog",
-    subtitle: "Die Rohlinge, die du nutzt: Stoff, Größenmaße und Farben. Von hier aus bereitest du Rohling-Mockup-Farben, Lagerbestand und neue Profile vor.",
+    subtitle: "Die Rohlinge, die du nutzt: Stoff, Größenmaße und Farben. Von hier aus bereitest du Rohling-Mockup-Farben und neue Profile vor.",
     localNote: "Der Katalog liegt in der App; es wird nichts an Etsy gesendet.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
     colorCount: "{count} Farben",
@@ -48,12 +48,8 @@ export const brandPartsDe: BrandParts = {
       addMockups: "Zu Rohling-Mockup-Farben hinzufügen",
       addMockupsHint: "Fügt fehlende Farben mit dem Katalogton zur Bibliothek Leere Mockups hinzu. Vorhandene werden übersprungen; deine Farbsortierung wird angewendet.",
       addMockupsDone: "{added} Farben hinzugefügt, {skipped} waren schon vorhanden.",
-      addStock: "Als Rohling ins Lager aufnehmen",
-      addStockHint: "Legt den Rohling an (falls nicht vorhanden) und fügt Lagerzeilen mit Menge 0 für die gewählten Farben × Größen hinzu. Vorhandene werden übersprungen.",
-      addStockDone: "{product}: {added} Lagerzeilen hinzugefügt, {skipped} waren schon vorhanden.",
-      addStockCreated: "Rohling angelegt.",
       createProfile: "Profil aus diesem Modell erstellen",
-      createProfileHint: "Legt ein neues, inaktives lokales Profil an: Size = Größen des Modells, Color = gewählte Farben. Gibt es dieselbe Farbe in der Bibliothek, gilt deren Ton. Eine Lagerregel wird verknüpft, wenn der Rohling existiert.",
+      createProfileHint: "Legt ein neues, inaktives lokales Profil an: Size = Größen des Modells, Color = gewählte Farben. Gibt es dieselbe Farbe in der Bibliothek, gilt deren Ton.",
       createProfileDone: "Profil erstellt: {name}",
       working: "Wird ausgeführt…",
       failed: "Die Aktion konnte nicht abgeschlossen werden.",

@@ -1,11 +1,9 @@
 import type { Dictionary } from "../types";
 import { wizardPartsDe } from "./wizard-parts/de";
 import { catalogPartsDe } from "./catalog-parts/de";
-import { printPartsDe } from "./print-parts/de";
 import { seoPartsDe } from "./seo-parts/de";
 import { restPartsDe } from "./rest-parts/de";
 import { opsPartsDe } from "./ops-parts/de";
-import { moneyPartsDe } from "./money-parts/de";
 import { brandPartsDe } from "./brand-parts/de";
 import { bgcleanPartsDe } from "./bgclean-parts/de";
 
@@ -19,7 +17,6 @@ export const de: Dictionary = {
     menuDescription: "Navigationsmenü",
     groups: {
       catalog: "Katalog",
-      sales: "Verkäufe",
       system: "System",
     },
     items: {
@@ -33,12 +30,6 @@ export const de: Dictionary = {
       blankMockups: "Leere Mockups",
       mockup: "Mockups erstellen",
       bgclean: "Hintergrund bereinigen",
-      sales: "Verkäufe",
-      printCenter: "Druckzentrale",
-      stock: "Rohlingsbestand",
-      ledger: "Kontobewegungen",
-      reviews: "Bewertungen",
-      performance: "Leistung",
       health: "Status & Sync",
       trash: "Papierkorb",
       log: "Protokoll",
@@ -98,29 +89,14 @@ export const de: Dictionary = {
       connected: "Verbunden",
       disconnected: "Nicht verbunden",
     },
-    kpi: {
-      title: "Letzte 30 Tage",
-      none: "Noch keine synchronisierten Verkäufe.",
-      orders: "Bestellungen",
-      items: "Artikel",
-      revenue: "Umsatz",
-      profit: "Gesch. Nettogewinn",
-      open: "Verkäufe",
-    },
     categories: {
-      orders: "Bestellungen",
-      stock: "Bestand",
       listings: "Inserate",
       mockups: "Mockups",
       connections: "Verbindungen",
       health: "Status",
-      seo: "SEO",
       seasons: "Saisons",
-      reviews: "Bewertungen",
     },
     tasks: {
-      ordersUnprinted: { title: "{count} Artikel warten auf den Druck ({orders} Bestellungen)", action: "Bestellungen öffnen" },
-      stockLow: { title: "{count} Rohlingsbestände sind niedrig oder negativ", action: "Bestand öffnen" },
       listingsError: { title: "Bei {count} Inseraten ist das Senden an Etsy fehlgeschlagen", action: "Fehlerhafte ansehen" },
       listingsReadiness: { title: "{count} Inserate haben Probleme, die das Veröffentlichen blockieren", action: "Inserate korrigieren" },
       listingsNeverSent: { title: "{count} Inserate wurden noch nicht an Etsy gesendet", action: "Ungesendete ansehen" },
@@ -135,11 +111,7 @@ export const de: Dictionary = {
       cronSecretMissing: { title: "CRON_SECRET ist nicht gesetzt; nächtliche Prüfung und Papierkorb-Bereinigung laufen nicht", action: "Details" },
       syncIssues: { title: "{count} Sync-Probleme ({kinds} Arten)", action: "Sync-Zentrale" },
       syncErrors: { title: "{count} Sync-Arten konnten nicht geprüft werden", action: "Sync-Zentrale" },
-      seoLow: { title: "{count} App-Inserate haben eine SEO-Punktzahl unter 50", action: "Leistung öffnen" },
-      shipOverdue: { title: "{count} Bestellungen haben ihr Versanddatum überschritten", action: "Druckzentrale öffnen" },
-      shipSoon: { title: "{count} Bestellungen müssen heute oder morgen versendet werden", action: "Druckzentrale öffnen" },
       seasonPrep: { title: "Zeit für die Vorbereitung auf {name} (noch {days} Tage): verknüpfte Abschnitte haben {count} App-Inserate, Ziel {min}", action: "Kalender öffnen" },
-      reviewsLow: { title: "{count} schlechte Bewertungen (3 Sterne oder weniger) warten darauf, gesehen zu werden", action: "Bewertungen öffnen" },
     },
   },
   syncCenter: {
@@ -822,12 +794,10 @@ export const de: Dictionary = {
     wrongPassword: "Falsches Passwort.",
   },
   ...wizardPartsDe,
-  ...printPartsDe,
   ...seoPartsDe,
   ...catalogPartsDe,
   ...restPartsDe,
   ...opsPartsDe,
-  ...moneyPartsDe,
   ...brandPartsDe,
   ...bgcleanPartsDe,
 };

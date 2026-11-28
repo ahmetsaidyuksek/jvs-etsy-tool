@@ -4,12 +4,8 @@ import { describe, test } from "node:test";
 import { SEASON_MIN_LISTINGS, ageInDays, buildInbox, inboxTaskTotal, mockupLinkForSkus, type InboxData } from "./model";
 
 const clean = (): InboxData => ({
-  orders: { unprintedItems: 0, unprintedOrders: 0, shipOverdue: 0, shipSoon: 0 },
   seasons: { prep: [] },
-  stock: { lowItems: 0 },
   listings: { readinessErrors: 0, neverSent: 0, dirty: 0, pushErrors: 0 },
-  seo: { lowScore: 0 },
-  reviews: { lowUnseen: 0 },
   mockups: { skusWithoutListings: [], skusWithoutMockups: 0, profilesMissingColors: [] },
   connections: { etsyConnected: true, etsyTokenAgeDays: 1, driveConnected: true, driveRootFolder: true, cronSecretOk: true },
   health: { syncPending: 0, syncKindsWithIssues: 0, syncErrorKinds: 0 },
@@ -22,40 +18,16 @@ describe("buildInbox", () => {
     assert.equal(inboxTaskTotal(cats), 0);
   });
 
-  test("siparisler: basilmamis kalem + siparis sayisi, derin baglanti", () => {
-    const d = clean();
-    d.orders = { unprintedItems: 5, unprintedOrders: 3, shipOverdue: 0, shipSoon: 0 };
-    const [cat] = buildInbox(d);
-    assert.equal(cat.id, "orders");
-    assert.equal(cat.tasks[0].count, 5);
-    assert.equal(cat.tasks[0].vars.orders, 3);
-    assert.equal(cat.tasks[0].href, "/satislar?view=siparis&print=unprinted");
-  });
-
   test("kategori sirasi sabit, bos kategoriler atlanir, ilan gorevleri oncelik sirasinda", () => {
     const d = clean();
     d.health = { syncPending: 4, syncKindsWithIssues: 2, syncErrorKinds: 0 };
     d.listings = { readinessErrors: 2, neverSent: 7, dirty: 1, pushErrors: 3 };
-    d.orders.unprintedItems = 1;
     const cats = buildInbox(d);
-    assert.deepEqual(cats.map((c) => c.id), ["orders", "listings", "health"]);
-    assert.deepEqual(cats[1].tasks.map((t) => t.taskKey), ["listingsError", "listingsReadiness", "listingsNeverSent", "listingsDirty"]);
-    assert.equal(cats[1].tasks[1].href, "/listings?origin=app&ready=errors");
-    assert.equal(cats[2].tasks[0].vars.kinds, 2);
-    assert.equal(inboxTaskTotal(cats), 6);
-  });
-
-  test("kargo tarihi: gecikmis ve yakin siparisler siparis kategorisinde en ustte, baski merkezine baglanir", () => {
-    const d = clean();
-    d.orders = { unprintedItems: 4, unprintedOrders: 2, shipOverdue: 2, shipSoon: 1 };
-    const [cat] = buildInbox(d);
-    assert.equal(cat.id, "orders");
-    assert.deepEqual(cat.tasks.map((t) => t.taskKey), ["shipOverdue", "shipSoon", "ordersUnprinted"]);
-    assert.equal(cat.tasks[0].count, 2);
-    assert.equal(cat.tasks[0].href, "/satislar/baski");
-    assert.equal(cat.tasks[1].href, "/satislar/baski");
-    const none = clean();
-    assert.deepEqual(buildInbox(none), []);
+    assert.deepEqual(cats.map((c) => c.id), ["listings", "health"]);
+    assert.deepEqual(cats[0].tasks.map((t) => t.taskKey), ["listingsError", "listingsReadiness", "listingsNeverSent", "listingsDirty"]);
+    assert.equal(cats[0].tasks[1].href, "/listings?origin=app&ready=errors");
+    assert.equal(cats[1].tasks[0].vars.kinds, 2);
+    assert.equal(inboxTaskTotal(cats), 5);
   });
 
   test("sezon: hazirlik penceresinde ve ilan sayisi esigin altindaysa gorev; esik ve ustu sessiz", () => {
@@ -74,16 +46,6 @@ describe("buildInbox", () => {
     assert.equal(tasks[0].vars.days, 40);
     assert.equal(tasks[0].vars.min, SEASON_MIN_LISTINGS);
     assert.equal(tasks[0].href, "/bolumler/takvim");
-  });
-
-  test("SEO: puani dusuk uygulama ilanlari SEO kategorisinde ve performans sayfasina baglanir", () => {
-    const d = clean();
-    d.seo = { lowScore: 4 };
-    const cats = buildInbox(d);
-    assert.equal(cats[0].id, "seo");
-    assert.equal(cats[0].tasks[0].taskKey, "seoLow");
-    assert.equal(cats[0].tasks[0].count, 4);
-    assert.equal(cats[0].tasks[0].href, "/satislar/performans?seo=low");
   });
 
   test("mockup: profil basina gorev, renk listesi kisaltilir; SKU baglantisi tek bolumde on secim", () => {
@@ -143,28 +105,5 @@ describe("ageInDays", () => {
     assert.equal(ageInDays(new Date("2026-11-20T12:00:00Z"), now), 3);
     assert.equal(ageInDays(null, now), null);
     assert.equal(ageInDays(new Date("2026-11-24T12:00:00Z"), now), 0);
-  });
-
-  test("dusuk stok Stok kategorisinde ve stok sayfasina baglanir", () => {
-    const d = clean();
-    d.stock.lowItems = 4;
-    const cats = buildInbox(d);
-    assert.deepEqual(cats.map((c) => c.id), ["stock"]);
-    assert.equal(cats[0].tasks[0].taskKey, "stockLow");
-    assert.equal(cats[0].tasks[0].href, "/satislar/stok");
-    assert.equal(cats[0].tasks[0].count, 4);
-  });
-});
-
-describe("buildInbox: dusuk puanli yorumlar", () => {
-  test("gorulmemis dusuk yorum gorevi yorum sayfasina suzgecli baglanir; yoksa gorev yok", () => {
-    const d = clean();
-    assert.deepEqual(buildInbox(d), []);
-    d.reviews = { lowUnseen: 2 };
-    const [cat] = buildInbox(d);
-    assert.equal(cat.id, "reviews");
-    assert.equal(cat.tasks[0].taskKey, "reviewsLow");
-    assert.equal(cat.tasks[0].count, 2);
-    assert.equal(cat.tasks[0].href, "/satislar/yorumlar?rating=low&unseen=1&period=30");
   });
 });

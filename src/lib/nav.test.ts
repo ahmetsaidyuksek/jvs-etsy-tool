@@ -12,13 +12,11 @@ test("Sezon takvimi: Katalog'ta Bolumler'den hemen sonra; takvim acikken Bolumle
   assert.equal(isNavActive("/bolumler/abc", "/bolumler"), true);
 });
 
-test("en belirgin oge aktif: /satislar/baski acikken Satislar degil Baski merkezi", () => {
-  assert.equal(isNavActive("/satislar/baski", "/satislar/baski"), true);
-  assert.equal(isNavActive("/satislar/baski", "/satislar"), false);
-  assert.equal(isNavActive("/satislar/baski/liste", "/satislar/baski"), true);
-  assert.equal(isNavActive("/satislar", "/satislar"), true);
-  assert.equal(isNavActive("/satislar/stok", "/satislar/baski"), false);
+test("Satislar menu grubu kaldirildi; ana sayfa yalniz kendinde aktif", () => {
+  assert.equal(NAV_GROUPS.some((g) => (g.id as string) === "sales"), false);
+  assert.equal(NAV_GROUPS.flatMap((g) => g.items).some((i) => i.href.startsWith("/satislar")), false);
   assert.equal(isNavActive("/", "/"), true);
+  assert.equal(isNavActive("/listings", "/"), false);
 });
 
 test("Marka kataloğu: Katalog'ta Profiller'den hemen sonra", () => {

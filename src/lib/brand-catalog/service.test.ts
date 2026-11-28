@@ -62,33 +62,13 @@ describe("bos mockup renkleri", () => {
   });
 });
 
-describe("stoga bos urun", () => {
-  test("urun yoksa olusturulur; renk x beden satirlari 0 adetle eklenir; tekrar eklemez", async () => {
-    const r = await svc.addStyleToStock("cc-1717", names(2));
-    assert.equal(r.productName, "Comfort Colors 1717");
-    assert.equal(r.productCreated, true);
-    assert.equal(r.added, 2 * style.sizes.length);
-    const p = await prisma.blankProduct.findUnique({ where: { name: "Comfort Colors 1717" }, include: { stocks: true } });
-    assert.equal(p!.garmentType, "T-Shirt");
-    assert.equal(p!.supplierCode, "1717");
-    assert.ok(p!.stocks.every((s) => s.quantity === 0));
-
-    const again = await svc.addStyleToStock("cc-1717", names(3));
-    assert.equal(again.productCreated, false);
-    assert.equal(again.added, style.sizes.length);
-    assert.equal(again.skipped, 2 * style.sizes.length);
-    assert.equal(await prisma.blankStock.count(), 3 * style.sizes.length);
-  });
-});
-
 describe("modelden profil", () => {
-  test("pasif yerel profil; Size/Color varyasyonlari; kutuphane tonu kazanir; model bagli; sablon kodlari", async () => {
+  test("pasif yerel profil; Size/Color varyasyonlari; kutuphane tonu kazanir; sablon kodlari", async () => {
     const light = style.colors.find((c) => c.shade === "light")!;
     await lib.createColor(light.name, "dark");
     const pick = [light.name, ...style.colors.filter((c) => c.name !== light.name).slice(0, 2).map((c) => c.name)];
     const r = await svc.createProfileFromStyle("cc-1717", pick);
     assert.equal(r.name, "Comfort Colors 1717 Tee");
-    assert.equal(r.linkedStock, false);
     const row = await prisma.listingProfile.findUnique({ where: { id: r.id } });
     assert.equal(row!.isActive, false);
     assert.equal(row!.catalogStyle, "cc-1717");
@@ -100,15 +80,11 @@ describe("modelden profil", () => {
     assert.equal(dto.variationModel.variations[1].values.find((v) => v.value === light.name)!.shade, "dark");
   });
 
-  test("ayni ad varsa numaralanir; bos urun varsa stok kurali baglanir", async () => {
-    await svc.addStyleToStock("cc-1717", names(1));
+  test("ayni ad varsa numaralanir", async () => {
     const a = await svc.createProfileFromStyle("cc-1717", names(2));
     const b = await svc.createProfileFromStyle("cc-1717", names(2));
-    assert.equal(a.linkedStock, true);
     assert.equal(b.name, "Comfort Colors 1717 Tee (2)");
-    const rules = await prisma.profileStockRule.findMany({ where: { profileId: a.id } });
-    assert.equal(rules.length, 1);
-    assert.equal(rules[0].sizePrefix, "");
+    assert.ok(a.id);
   });
 
   test("cok fazla renk ve renksiz istek hata verir; profil olusmaz", async () => {
@@ -118,7 +94,7 @@ describe("modelden profil", () => {
     assert.equal(await prisma.listingProfile.count(), 0);
   });
 
-  test("Gildan 20 karakteri asan Heather adlari kisaltilir (profil, kutuphane ve stok ayni adi kullanir)", async () => {
+  test("Gildan 20 karakteri asan Heather adlari kisaltilir (profil ve kutuphane ayni adi kullanir)", async () => {
     const g = findStyle("gildan-64000")!;
     const long = g.colors.filter((c) => c.name.length > 20).map((c) => c.name);
     assert.ok(long.length > 0);

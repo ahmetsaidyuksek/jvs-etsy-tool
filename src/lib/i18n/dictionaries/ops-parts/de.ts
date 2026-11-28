@@ -2,42 +2,6 @@
 import type { OpsParts } from "./types";
 
 export const opsPartsDe: OpsParts = {
-  shipBy: {
-    label: "Versand bis",
-    none: "Kein Datum",
-    overdue: "{days} Tage überfällig",
-    today: "heute",
-    tomorrow: "morgen",
-    inDays: "{days} Tage",
-  },
-  forecast: {
-    sheet: "Bestandsprognose",
-    title: "Bestandsprognose",
-    description: "Tägliche Verkaufsrate je Rohling, Farbe und Größe aus den letzten Verkäufen, wie viele Tage der Bestand reicht und die empfohlene Bestellung für den Zielzeitraum. Verkäufe werden über die Profil-Zuordnungsregeln dem Rohling zugeordnet.",
-    window: "Verkaufszeitraum",
-    weeks: "Zielreichweite",
-    days: "{count} Tage",
-    weeksValue: "{count} Wochen",
-    exportXlsx: "Excel",
-    exportCsv: "CSV",
-    cols: {
-      product: "Produkt",
-      color: "Farbe",
-      size: "Größe",
-      sold: "Verkauft",
-      perWeek: "Pro Woche",
-      inStock: "Bestand",
-      open: "Offene Bestellungen",
-      cover: "Reicht (Tage)",
-      suggested: "Empfohlene Bestellung",
-    },
-    empty: "Keine zugeordneten Verkäufe in diesem Zeitraum.",
-    unmatched: "{count} verkaufte Positionen konnten keinem Rohling zugeordnet werden und fehlen in der Prognose. Prüfe den Tab Profil-Zuordnung.",
-    notShown: "Farben und Größen, die im Zeitraum nicht verkauft wurden, werden nicht angezeigt.",
-    shortHistory: "Die Verkaufsdaten umfassen nur {days} Tage; die Rate wird über diesen Zeitraum berechnet.",
-    formula: "Empfohlene Bestellung = erwarteter Absatz im Zielzeitraum − (Bestand − Bedarf offener Bestellungen), aufgerundet; nie negativ.",
-    noStock: "Kein Bestandseintrag",
-  },
   seasons: {
     title: "Saisonkalender",
     subtitle: "US-Etsy-Saisons und wann du dich vorbereiten solltest. Käufersuchen steigen Wochen vor dem Feiertag; halte deine Inserate bis dahin bereit.",
@@ -76,8 +40,6 @@ export const opsPartsDe: OpsParts = {
     noSections: "Keine verknüpften Abschnitte. Verknüpfe unten einen Abschnitt mit dieser Saison.",
     skus: "{count} SKUs",
     listingsLine: "{draft} Entwürfe, {active} aktive App-Inserate",
-    lastYear: "Im gleichen Zeitraum des Vorjahres wurden in diesen Abschnitten {qty} Artikel verkauft",
-    lastYearNone: "Keine Verkäufe im gleichen Zeitraum des Vorjahres",
     lowListings: "Ziel: mindestens {min} App-Inserate; aktuell {count}.",
     mapping: {
       title: "Zuordnung Abschnitt zu Saison",

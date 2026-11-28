@@ -75,9 +75,7 @@ async function CalendarContent() {
                       <p className="text-muted-foreground">
                         {t("seasons.skus", { count: c.totals.skus })} · {t("seasons.listingsLine", { draft: c.totals.draft, active: c.totals.active })}
                       </p>
-                      {low && <p className="text-amber-700 dark:text-amber-400">{t("seasons.lowListings", { min: SEASON_MIN_LISTINGS, count: listingCount })}</p>}
-                      <p className="text-muted-foreground">{c.lastYearQty > 0 ? t("seasons.lastYear", { qty: c.lastYearQty }) : t("seasons.lastYearNone")}</p>
-                    </>
+                      {low && <p className="text-amber-700 dark:text-amber-400">{t("seasons.lowListings", { min: SEASON_MIN_LISTINGS, count: listingCount })}</p>}                    </>
                   )}
                 </CardContent>
               </Card>

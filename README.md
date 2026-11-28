@@ -432,7 +432,7 @@ Senkron türleri:
 - Tasarım dosyaları
 - Üretilen mockuplar
 
-**Sistem → Sağlık ve senkron** (`/sistem/saglik`) tüm türleri tek sayfada toplar (**Hepsini kontrol et**); her çalışma `SyncRun` tablosuna yazılır. Gece Vercel Cron'u (`/api/cron/purge-trash`, `CRON_SECRET` gerekir) aynı kontrolleri **yalnızca okuyarak** çalıştırır (`src/lib/sync-ops/nightly.ts`); hiçbir şey uygulanmaz, bekleyen sorunlar Ana sayfa'daki Yapılacaklar'da görünür. Aynı gece işi satışları artımlı günceller ve ilan performansı sayaçlarını (`ListingStatSnapshot`) kaydeder. Ayarlar'daki eski senkron kartı kaldırıldı; yerine bu sayfaya bir bağlantı kartı vardır.
+**Sistem → Sağlık ve senkron** (`/sistem/saglik`) tüm türleri tek sayfada toplar (**Hepsini kontrol et**); her çalışma `SyncRun` tablosuna yazılır. Gece Vercel Cron'u (`/api/cron/purge-trash`, `CRON_SECRET` gerekir) aynı kontrolleri **yalnızca okuyarak** çalıştırır (`src/lib/sync-ops/nightly.ts`); hiçbir şey uygulanmaz, bekleyen sorunlar Ana sayfa'daki Yapılacaklar'da görünür. Ayarlar'daki eski senkron kartı kaldırıldı; yerine bu sayfaya bir bağlantı kartı vardır.
 
 **İlanlar → "…" menüsü → Tüm listeleri senkron et** (`src/lib/sync/sync-all.ts`) Etsy'den ilanları okur ve Etsy'ye hiçbir şey yazmaz:
 
@@ -453,6 +453,3 @@ Etsy API'sinde Ads uç noktası yoktur. İlan sayfasındaki **Ads** anahtarı ya
 
 Her varyasyon için (N = 1, 2, 3): `variation_N_name`, `variation_N_values` (virgülle), `variation_N_is_color` (TRUE/FALSE), `variation_N_shades` (değerlerle sıralı `light`/`dark`), `variation_N_value_prices`, `variation_N_value_costs` (değerlerle sıralı, boş girdiye izin verilir: `24.99, , 27.99`). Ortak: `price_vary_on` (`none`, `variation:1`..`variation:3` — dosyada **1 tabanlı**, `all`, `auto`), `combo_prices`, `combo_costs` (`değer1|değer2|değer3=tutar; ...`) ve `disabled_combos` (`değer1|değer2|değer3; ...`); anahtarlar varyasyon sırasıyla "|" ile birleştirilir. Dışa aktarma yalnızca bu yeni sütunları yazar. Eski dosyalardaki `group_prices` / `group_costs` ve `variation_N_group_prices` / `_group_costs` sütunları hâlâ okunur: fiyatlar (kip `size`/`both` ya da `variation:N`/`all` ise) kendi fiyatı boş olan değerlere yazılır, grup bilgisi saklanmaz. Eski dosyalar (`size_name`, `sizes`, `size_prices`, `light_colors`, `dark_colors`, `cell_prices` ..., `price_vary_on` = `size`/`color`/`both`) aynen içe aktarılır (1. varyasyon beden, 2. renk); hem eski hem yeni sütun doluysa hata verilir; eski biçimli dosya 3 varyasyonlu mevcut bir profili güncelleyemez (uyarılır).
 
-### Satış kalemlerinde varyasyonlar
-
-`EtsyTransaction.variations` (JSON `[{name,value}]`, en fazla 3) tüm bilinen varyasyon cevaplarını saklar; `color`/`size` sütunları aynen kalır. En çok satanlar, herhangi bir varyasyon adına göre (`dim=var:<ad>`) kırılabilir. Eski kalemlerde bu alan boştur (yeniden senkronla dolar).

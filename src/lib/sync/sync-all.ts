@@ -3,7 +3,6 @@ import { prisma } from "@/lib/db";
 import { getEtsy } from "@/lib/etsy";
 import type { EtsyApi } from "@/lib/etsy";
 import type { EtsyListingState, EtsyShopListing } from "@/lib/etsy/types";
-import { recordSnapshots, toStatEntries } from "@/lib/performance/snapshots";
 import { LOCAL_STATES, upsertFromEtsy } from "./listings";
 
 // Etsy'den TUM ilanlari okuyup yerel aynayi gunceller. Etsy'ye HICBIR yazma yapmaz: yalniz getShopListings kullanilir.
@@ -87,12 +86,6 @@ export async function runSyncAll(api: ReadOnlyEtsyApi): Promise<SyncSummary> {
           if (existed) updated++;
           else created++;
         }
-      }
-      // Gunluk performans anlik goruntusu (yalniz yerel kayit; Etsy'ye yazilmaz). Hata senkronu bozmaz.
-      try {
-        await recordSnapshots(toStatEntries(page.results as EtsyShopListing[]));
-      } catch {
-        /* istatistik kaydi senkronun parcasi degildir */
       }
       if (page.results.length < PAGE_LIMIT || offset + PAGE_LIMIT >= page.count) break;
     }

@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Landmark, MessageSquareText, CalendarDays, Boxes, FolderTree, Tags, Printer, Images, History, LayoutDashboard, TrendingUp, Package, Plus, Settings, Shirt, Trash2, Wand2, Eraser, type LucideIcon } from "lucide-react";
+import { Activity, CalendarDays, FolderTree, Tags, Images, History, LayoutDashboard, Package, Plus, Settings, Shirt, Trash2, Wand2, Eraser, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -12,7 +12,7 @@ export type NavItem = {
 };
 
 export type NavGroup = {
-  id: "main" | "catalog" | "sales" | "system";
+  id: "main" | "catalog" | "system";
   /** Baslik yoksa grup basliksiz cizilir. */
   titleKey?: TranslationKey;
   /** Kenar cubugunun altina sabitlenir. */
@@ -43,18 +43,6 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: "sales",
-    titleKey: "nav.groups.sales",
-    items: [
-      { label: "Satışlar", labelKey: "nav.items.sales", href: "/satislar", icon: TrendingUp },
-      { label: "Baskı merkezi", labelKey: "nav.items.printCenter", href: "/satislar/baski", icon: Printer },
-      { label: "Stok", labelKey: "nav.items.stock", href: "/satislar/stok", icon: Boxes },
-      { label: "Performans", labelKey: "nav.items.performance", href: "/satislar/performans", icon: BarChart3 },
-      { label: "Hesap hareketleri", labelKey: "nav.items.ledger", href: "/satislar/hesap", icon: Landmark },
-      { label: "Yorumlar", labelKey: "nav.items.reviews", href: "/satislar/yorumlar", icon: MessageSquareText },
-    ],
-  },
-  {
     id: "system",
     titleKey: "nav.groups.system",
     pinnedBottom: true,
@@ -72,7 +60,7 @@ export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 const matches = (pathname: string, href: string): boolean => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
-/** En belirgin (en uzun) eslesen oge aktiftir: /satislar/baski acikken ust ogesi "Satislar" vurgulanmaz. */
+/** En belirgin (en uzun) eslesen oge aktiftir: /bolumler/takvim acikken ust ogesi "Bolumler" vurgulanmaz. */
 export function isNavActive(pathname: string, href: string): boolean {
   if (!matches(pathname, href)) return false;
   return !NAV_ITEMS.some((i) => i.href.length > href.length && matches(pathname, i.href));
