@@ -8,11 +8,11 @@ import { DriveError, createResumableUpload, ensureFolderPath, getConnectionInfo 
 import { listSkuCards } from "@/lib/repositories/skus";
 import { ensureSkuFolder } from "@/lib/sections/service";
 import { verifiedOrigin } from "@/lib/uploads/origin";
-import { CLEAN_FOLDER, CLEAN_MIME } from "@/lib/bgclean/filenames";
+import { TRIM_FOLDER, TRIM_MIME } from "@/lib/imgtrim/filenames";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
-export type BgSkuOption = {
+export type TrimSkuOption = {
   id: string;
   code: string;
   files: { id: string; label: string; fileName: string }[];
@@ -21,7 +21,7 @@ export type BgSkuOption = {
 const id64 = z.string().trim().min(1).max(64);
 
 /** Bolumdeki SKU'lar ve yuklenmis tasarim dosyalari (yalnizca okuma). */
-export async function listBgSkusAction(sectionId: string): Promise<Result<BgSkuOption[]>> {
+export async function listTrimSkusAction(sectionId: string): Promise<Result<TrimSkuOption[]>> {
   await requireSession();
   const parsed = id64.safeParse(sectionId);
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
@@ -56,13 +56,13 @@ const prepareSchema = z.object({
     .max(1),
 });
 
-export type BgUploadSlot = { name: string; uploadUrl: string };
+export type TrimUploadSlot = { name: string; uploadUrl: string };
 
 /**
- * SKU klasoru altindaki "Temiz" alt klasorunde yukleme oturumu acar (tarayici baytlari dogrudan Drive'a PUT eder).
- * Ozgun tasarim dosyasina dokunulmaz; yalnizca yeni `<ad>_temiz.png` eklenir.
+ * SKU klasoru altindaki "Kirpilmis" alt klasorunde yukleme oturumu acar (tarayici baytlari dogrudan Drive'a PUT eder).
+ * Ozgun tasarim dosyasina dokunulmaz; yalnizca yeni `<ad>_kirp.png` eklenir.
  */
-export async function prepareCleanUploadAction(input: z.input<typeof prepareSchema>): Promise<Result<BgUploadSlot[]>> {
+export async function prepareTrimUploadAction(input: z.input<typeof prepareSchema>): Promise<Result<TrimUploadSlot[]>> {
   await requireSession();
   const parsed = prepareSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
@@ -73,18 +73,18 @@ export async function prepareCleanUploadAction(input: z.input<typeof prepareSche
     const sku = await prisma.sku.findUnique({ where: { id: parsed.data.skuId }, select: { id: true, code: true } });
     if (!sku) return { ok: false, error: "SKU bulunamadı." };
     const skuFolder = await ensureSkuFolder(sku.id);
-    const folder = await ensureFolderPath(skuFolder.driveFolderId, CLEAN_FOLDER);
-    const slots: BgUploadSlot[] = [];
+    const folder = await ensureFolderPath(skuFolder.driveFolderId, TRIM_FOLDER);
+    const slots: TrimUploadSlot[] = [];
     for (const f of parsed.data.files) {
-      if (!/_temiz( \(\d+\))?\.png$/.test(f.name)) return { ok: false, error: "Geçersiz dosya adı." };
-      const { uploadUrl } = await createResumableUpload({ name: f.name, parentId: folder.id, mimeType: CLEAN_MIME, size: f.size, origin: o.origin, allowedMimeTypes: [CLEAN_MIME] });
+      if (!/_kirp( \(\d+\))?\.png$/.test(f.name)) return { ok: false, error: "Geçersiz dosya adı." };
+      const { uploadUrl } = await createResumableUpload({ name: f.name, parentId: folder.id, mimeType: TRIM_MIME, size: f.size, origin: o.origin, allowedMimeTypes: [TRIM_MIME] });
       slots.push({ name: f.name, uploadUrl });
     }
     await logActivity({
-      action: "upload.bgclean",
+      action: "upload.trim",
       entityType: "sku",
       entityId: sku.id,
-      label: `${sku.code}: temizlenmiş tasarım Drive'a yüklendi (${parsed.data.files[0].name})`,
+      label: `${sku.code}: kırpılmış tasarım Drive'a yüklendi (${parsed.data.files[0].name})`,
       details: { files: parsed.data.files.map((f) => f.name).join(", ") },
     });
     return { ok: true, data: slots };

@@ -1,8 +1,8 @@
-// Cikti dosya adlari: "CHR-0001 - 1.jpg" -> "CHR-0001 - 1_temiz.png"; Drive'da SKU klasoru altinda "Temiz".
+// Cikti dosya adlari: "CHR-0001 - 1.jpg" -> "CHR-0001 - 1_kirp.png"; Drive'da SKU klasoru altinda "Kirpilmis".
 
-export const CLEAN_FOLDER = "Temiz";
-export const CLEAN_MIME = "image/png";
-export const CLEAN_SUFFIX = "_temiz";
+export const TRIM_FOLDER = "Kirpilmis";
+export const TRIM_MIME = "image/png";
+export const TRIM_SUFFIX = "_kirp";
 export const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const MAX_INPUT_BYTES = 40 * 1024 * 1024;
 export const MAX_SIDE = 8000;
@@ -15,11 +15,11 @@ export function baseNameOf(sourceName: string): string {
   return cleaned.slice(0, 120) || "tasarim";
 }
 
-export function cleanFileName(sourceName: string): string {
-  return `${baseNameOf(sourceName)}${CLEAN_SUFFIX}.png`;
+export function trimFileName(sourceName: string): string {
+  return `${baseNameOf(sourceName)}${TRIM_SUFFIX}.png`;
 }
 
-/** ZIP icinde ayni ad iki kez olmasin: "a_temiz.png", "a_temiz (2).png". */
+/** ZIP icinde ayni ad iki kez olmasin: "a_kirp.png", "a_kirp (2).png". */
 export function uniqueNames(names: string[]): string[] {
   const seen = new Map<string, number>();
   return names.map((n) => {

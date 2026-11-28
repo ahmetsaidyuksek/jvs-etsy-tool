@@ -5,7 +5,7 @@ import { seoPartsDe } from "./seo-parts/de";
 import { restPartsDe } from "./rest-parts/de";
 import { opsPartsDe } from "./ops-parts/de";
 import { brandPartsDe } from "./brand-parts/de";
-import { bgcleanPartsDe } from "./bgclean-parts/de";
+import { trimPartsDe } from "./trim-parts/de";
 
 export const de: Dictionary = {
   app: {
@@ -29,7 +29,7 @@ export const de: Dictionary = {
       brands: "Markenkatalog",
       blankMockups: "Leere Mockups",
       mockup: "Mockups erstellen",
-      bgclean: "Hintergrund bereinigen",
+      imgtrim: "Ränder zuschneiden",
       health: "Status & Sync",
       trash: "Papierkorb",
       log: "Protokoll",
@@ -799,5 +799,5 @@ export const de: Dictionary = {
   ...restPartsDe,
   ...opsPartsDe,
   ...brandPartsDe,
-  ...bgcleanPartsDe,
+  ...trimPartsDe,
 };

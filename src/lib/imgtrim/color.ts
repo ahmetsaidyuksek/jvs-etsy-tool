@@ -1,5 +1,6 @@
-// Renk matematigi: sRGB -> CIE Lab (D65), deltaE76 ve kenar rengi cozme.
-import type { Rgb } from "./types";
+// Renk matematigi: sRGB -> CIE Lab (D65) ve deltaE76.
+
+type Rgb = { r: number; g: number; b: number };
 
 const LIN = new Float32Array(256);
 for (let i = 0; i < 256; i++) {
@@ -29,12 +30,3 @@ export function deltaE(a: Rgb, b: Rgb): number {
   return Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]);
 }
 
-/**
- * Piksel p = a*F + (1-a)*K karisimindan on plan rengi F'yi geri kazanir (K anahtar/arka plan rengi).
- * a <= 0 veya a >= 1 ise p aynen doner; sonuc 0-255'e kirpilir.
- */
-export function unpremultiply(p: Rgb, key: Rgb, alpha: number): Rgb {
-  if (alpha <= 0 || alpha >= 1) return p;
-  const c = (pv: number, kv: number) => Math.max(0, Math.min(255, Math.round((pv - (1 - alpha) * kv) / alpha)));
-  return { r: c(p.r, key.r), g: c(p.g, key.g), b: c(p.b, key.b) };
-}

@@ -17,8 +17,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/bulk", destination: "/listings?view=table", permanent: false },
       { source: "/tasarim-yukle", destination: "/yeni-urun", permanent: false },
-      // "Vektore cevir" sayfasi "Arka plan temizle" ile degistirildi.
-      { source: "/katalog/vektor", destination: "/katalog/arka-plan", permanent: false },
+      // "Vektore cevir" -> "Arka plan temizle" -> "Bosluk kirp" (yalnizca kirpma kaldi).
+      { source: "/katalog/vektor", destination: "/katalog/kirp", permanent: false },
+      { source: "/katalog/arka-plan", destination: "/katalog/kirp", permanent: false },
       // Satislar paneli (satislar, baski merkezi, stok, performans, hesap hareketleri, yorumlar) kaldirildi.
       { source: "/satislar", destination: "/", permanent: false },
       { source: "/satislar/:path*", destination: "/", permanent: false },

@@ -25,8 +25,8 @@ test("Marka kataloğu: Katalog'ta Profiller'den hemen sonra", () => {
   assert.equal(isNavActive("/katalog/markalar", "/katalog/markalar"), true);
 });
 
-test("Arka plan temizle: Katalog'ta Mockup üret'ten hemen sonra", () => {
+test("Boşluk kırp: Katalog'ta Mockup üret'ten hemen sonra", () => {
   const hrefs = NAV_GROUPS.find((g) => g.id === "catalog")!.items.map((i) => i.href);
-  assert.equal(hrefs[hrefs.indexOf("/mockup") + 1], "/katalog/arka-plan");
-  assert.equal(isNavActive("/katalog/arka-plan", "/katalog/arka-plan"), true);
+  assert.equal(hrefs[hrefs.indexOf("/mockup") + 1], "/katalog/kirp");
+  assert.equal(isNavActive("/katalog/kirp", "/katalog/kirp"), true);
 });

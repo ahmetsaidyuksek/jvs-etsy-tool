@@ -12,7 +12,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Dil değiştirici (TR / EN / DE):** üst çubukta. Arayüz Türkçe, İngilizce ve Almanca çalışır; tercih çerezde saklanır. Almanca terimler: *Inserat* (ilan), *Abschnitt* (bölüm), *Papierkorb* (silinenler). Gizli `/admin` paneli ve veritabanına yazılmış eski günlük kayıtları Türkçe kalır.
 - **Kenar çubuğu:**
   - Ana: **Ana sayfa** (Yapılacaklar), **Yeni ürün**, **İlanlar**.
-  - **Katalog:** Bölümler, Sezon takvimi, Profiller, Marka kataloğu, Boş mockuplar, Mockup üret.
+  - **Katalog:** Bölümler, Sezon takvimi, Profiller, Marka kataloğu, Boş mockuplar, Mockup üret, Boşluk kırp.
   - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar.
 - **Ctrl+K:** SKU, ilan, bölüm, profil ve sayfa arar.
 
@@ -153,20 +153,18 @@ Yalnızca **Comfort Colors** (1717, 6014, 1566) ve **Gildan** (5000, 64000, 1800
   - **Etsy varyasyon görselleri:** renk varyasyonlu ilan Etsy'ye gönderilirken her rengin ilk mockup görseli o rengin varyasyon görseli yapılır; hata verirse gönderim başarısız sayılmaz, uyarı yazılır.
 - **Mockup yerleşimleri:** Ön Yüz, Arka Yüz, Sağ/Sol Kol İçi, Sağ/Sol Kol Dışı, Yaka. Her yerleşim kendi tasarım dosyasını basar (`_back`/`_arka`, `_sagkolic`, `_solkolic`, `_sagkol`/`_kol`, `_solkol`, `_yaka`). **Full Size / Mini Size** (Mini'de tasarım kutunun %15–80'i), 6 hizalama düğmesi, **kutuları diğer mockup'lara uygula**.
 
-## Katalog: Arka plan temizle (`/katalog/arka-plan`)
+## Katalog: Boşluk kırp (`/katalog/kirp`)
 
-Eski "Vektöre çevir" sayfasının yerini aldı (`/katalog/vektor` buraya yönlenir). Vektörleştirme, Vectorizer.ai rotası/ortam değişkenleri ve `imagetracerjs`, `jspdf`, `svg2pdf.js` bağımlılıkları kaldırıldı. Sayfa **yalnızca** arka plan kaldırma, leke/hale temizleme ve boşluk kırpma yapar; **tamamen tarayıcıda ve ücretsiz** çalışır (Web Worker, tam çözünürlüklü RGBA, yinelemesiz tarama; ~6000 px görsel birkaç saniyede).
+Tasarımın etrafındaki boş alanı **sıfır boşlukla** keser. Pikseller, renkler ve çözünürlük değişmez; arka plan silinmez, leke temizliği yapılmaz. Eski `/katalog/vektor` ve `/katalog/arka-plan` adresleri buraya yönlenir. Her şey tarayıcıda çalışır; görsel hiçbir yere gönderilmez.
 
-- **Girdi:** PNG/JPG/WEBP, çoklu dosya (kuyruk), SKU tasarımından seçme. Dosya başına en fazla 40 MB, uzun kenar en fazla 8000 px.
-- **Mod:** Otomatik (algılama sonucu gösterilir: zaten şeffaf / düz zemin + renk / karmaşık), Düz zemin, Karmaşık zemin (yapay zekâ), Sadece temizle + kırp. Algılama: kenarın ≥%50'si şeffafsa şeffaf; kenarın ≥%95'i tek renge (Lab ΔE ≤ 10) yakınsa düz zemin; tüm görselde ≥%2 şeffaf piksel varsa şeffaf; aksi karmaşık (`src/lib/bgclean/detect.ts`).
-- **Renk anahtarı (düz zemin):** zemin rengi otomatik ya da **damlalıkla** önizlemeden seçilir; **tolerans** algısal Lab (ΔE76) uzaklığıdır (varsayılan 14). Varsayılan: yalnızca görsel kenarına bağlı zemin silinir (4 komşulu, yığın tabanlı flood fill); harf içleri (O, A, B) korunur. **"İçteki aynı renkleri de sil"** işaretlenirse kapalı alanlardaki anahtar renk de silinir — bu her seferinde kullanıcı seçimidir. **Kenar rengi temizliği**: silinen bölgeye komşu 2 halka pikselde alfa anahtara uzaklıktan kestirilir ve renk `p = a·F + (1−a)·K` denkleminden un-premultiply edilir (beyaz/renkli hale kalmaz).
-- **Yapay zekâ (karmaşık zemin):** `BritishWerewolf/IS-Net` (IS-Net general-use / DIS, **Apache-2.0**; model kartında `license: apache-2.0`), `@huggingface/transformers` ile tarayıcıda; ~179 MB fp32 (WebGPU varsa onunla, yoksa WASM). BiRefNet Lite (MIT) denendi ama Intel iGPU'da WebGPU "17 storage buffers" sınırına, WASM'da bellek yetersizliğine (bad_alloc) takıldığı için kullanılmadı. İlk kullanımda indirilir (arayüzde boyut ve ilerleme), sonra tarayıcı önbelleğinden gelir. 1024×1024'te çalışır; maske tam çözünürlüğe bilineer büyütülüp alfa olarak uygulanır, sonra aynı temizlik adımları çalışır. Etiket: "Yapay zekâ modeli tarayıcında çalışır, ücretsiz". Lisansı kısıtlı modeller (BRIA RMBG, @imgly) kullanılmaz.
-- **Temizlik (hepsi açılıp kapanır):** soluk alfa gürültüsünü sil (varsayılan alfa < 12); **leke sil** (alfası > 0 olan 8 komşulu parçalardan N pikselden küçükler; varsayılan N = görsel alanının %0,002'si, 4000×4000'de 320, elle de ayarlanır; silinen parça sayısı gösterilir, önizlemede **kırmızı kaplama**); **küçük delikleri doldur** (varsayılan KAPALI: harf içleri kalır); **hale temizliği** (alfayı 0/1/2 px erit); **kenarları sertleştir (DTF)** (alfa %50'de ikili, varsayılan KAPALI).
-- **Kırp:** alfası gürültü eşiğinin üstündeki piksellerin sınır kutusuna, **kenar boşluğu sıfır**, yeniden boyutlandırma yok. Çıktı özgün çözünürlüktedir.
-- **Önizleme:** önce/sonra, senkron kaydırma, %100–400 yakınlaştırma (sonuç, özgün koordinatlarda kesikli çerçeveyle gösterilir), zemin: damalı / beyaz / siyah / seçilebilir tişört rengi. İstatistik: özgün → kırpılmış boyut, kırpılan boşluk %, silinen leke, doldurulan delik, algılanan zemin rengi.
-- **Çıktı:** `<ad>_temiz.png`, şeffaf, **300 ppi** (`pHYs` 11811 px/m, `src/lib/bgclean/png-phys.ts`, CRC'li, testli). Tek tek indir ya da kuyruğun tamamını **ZIP** (fflate) indir. Kuyruk: aynı ayarlarla hepsini işle, dosya başına durum.
-- **SKU klasörüne kaydet:** kaynak SKU tasarımıysa PNG, SKU klasörü içindeki **`Temiz`** alt klasörüne yüklenir (tarayıcıdan doğrudan Drive'a). Özgün dosya değiştirilmez/silinmez. Günlüğe `upload.bgclean` yazılır.
-- Kod: `src/lib/bgclean/` (`detect`, `keying`, `cleanup`, `trim`, `mask`, `pipeline` saf ve testli; `clean.worker.ts`, `segment.worker.ts`, `browser.ts`), arayüz `src/components/bgclean/bgclean-tool.tsx`. i18n: `bgclean-parts` (TR/EN/DE).
+- **Boşluk türü:** Otomatik (kenar piksellerinin yarısı ya da fazlası şeffafsa "şeffaf", değilse "düz renk"; algılanan kenar rengi gösterilir), Şeffaf boşluk, Düz renk boşluk.
+- **Şeffaf:** alfası **saydamlık eşiğinin** (varsayılan 8) üstündeki piksellerin sınır kutusuna kesilir; eşiğin altındaki neredeyse görünmez gürültü kırpmayı genişletmez.
+- **Düz renk (ör. beyaz JPG):** kenarın baskın rengine **renk toleransından** (Lab deltaE, varsayılan 10) uzak piksellerin sınır kutusuna kesilir; zemin olduğu gibi kalır.
+- Kenarlardan içeri taradığı için büyük görsellerde de hızlıdır. İçerik bulunamazsa görsel kırpılmadan bırakılır.
+- **Kuyruk:** birden çok görsel, aynı ayarlarla **Hepsini kırp**, **Hepsini ZIP indir**. Önizlemede kırpma çerçevesi (mavi) ve sonuç; kesilen kenarlar piksel olarak yazılır.
+- **Çıktı:** `<ad>_kirp.png`, özgün çözünürlük, **300 ppi** (`pHYs`).
+- **SKU klasörüne kaydet:** kaynak SKU tasarımıysa PNG, SKU klasörü içindeki **`Kirpilmis`** alt klasörüne yüklenir (tarayıcıdan doğrudan Drive'a). Özgün dosya değiştirilmez/silinmez. Günlüğe `upload.trim` yazılır.
+- Kod: `src/lib/imgtrim/` (`trim` saf ve testli, `png-phys`, `filenames`, `browser`), arayüz `src/components/imgtrim/trim-tool.tsx`. i18n: `trim-parts` (TR/EN/DE).
 
 ## Sistem
 

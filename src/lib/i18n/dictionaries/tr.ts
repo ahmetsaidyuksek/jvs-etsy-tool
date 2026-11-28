@@ -5,7 +5,7 @@ import { seoPartsTr } from "./seo-parts/tr";
 import { restPartsTr } from "./rest-parts/tr";
 import { opsPartsTr } from "./ops-parts/tr";
 import { brandPartsTr } from "./brand-parts/tr";
-import { bgcleanPartsTr } from "./bgclean-parts/tr";
+import { trimPartsTr } from "./trim-parts/tr";
 
 export const tr = {
   app: {
@@ -29,7 +29,7 @@ export const tr = {
       brands: "Marka kataloğu",
       blankMockups: "Boş mockuplar",
       mockup: "Mockup üret",
-      bgclean: "Arka plan temizle",
+      imgtrim: "Boşluk kırp",
       health: "Sağlık ve senkron",
       trash: "Silinenler",
       log: "Günlük",
@@ -799,5 +799,5 @@ export const tr = {
   ...restPartsTr,
   ...opsPartsTr,
   ...brandPartsTr,
-  ...bgcleanPartsTr,
+  ...trimPartsTr,
 } as const;

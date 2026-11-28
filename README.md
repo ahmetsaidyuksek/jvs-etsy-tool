@@ -397,13 +397,12 @@ Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 - Önce tüm kombinasyonlar çizilip tek ekranda gösterilir. Her ilana girecek görseller seçilir; beğenilmeyenler **Tekrar çiz** ile yenilenir.
 - **Hepsini sırayla Drive'a yükle**: görseller `<SKU klasörü> / <profil adı>` altına sırayla yüklenir ve taslak ilanlara bağlanır. Yarıda kalırsa kaldığı yerden devam eder. **Seçilmeyenleri de Drive'a kaydet** ve **Önceki mockup'ları çöpe taşı** seçenekleri vardır.
 
-## Arka plan temizle (`/katalog/arka-plan`)
+## Boşluk kırp (`/katalog/kirp`)
 
-Tasarımın arka planını siler, leke/halesini temizler, boş alanı kırpar; çıktı şeffaf PNG (özgün çözünürlük, 300 ppi). **Tamamen tarayıcıda çalışır ve ücretsizdir**: ortam değişkeni, API anahtarı veya sunucu işi yoktur (eski `/katalog/vektor` bu sayfaya yönlenir; Vectorizer.ai kaldırıldı).
+Tasarımın etrafındaki boş alanı (şeffaf ya da düz renk kenar) sıfır boşlukla keser; pikseller ve çözünürlük değişmez, arka plan silinmez. Çıktı PNG, 300 ppi. **Tamamen tarayıcıda çalışır**: ortam değişkeni, API anahtarı, model indirmesi veya sunucu işi yoktur (eski `/katalog/vektor` ve `/katalog/arka-plan` buraya yönlenir).
 
-- **Düz zemin / şeffaf girdi:** saf piksel kodu (`src/lib/bgclean/`), Web Worker'da.
-- **Karmaşık zemin:** IS-Net "general use" (DIS, **Apache-2.0**, `BritishWerewolf/IS-Net`) `@huggingface/transformers` ile tarayıcıda çalışır. Model ilk kullanımda HuggingFace'ten indirilir (~179 MB fp32) ve tarayıcı önbelleğinde kalır; ONNX çalışma zamanı dosyası jsDelivr CDN'inden gelir. İnternet yoksa ilk indirme yapılamaz; düz zemin/şeffaf modları etkilenmez.
-- **SKU klasörüne kaydet:** sonuç `<ad>_temiz.png` olarak SKU klasöründeki `Temiz` alt klasörüne yüklenir; özgün dosya değişmez.
+- Saf kırpma kodu: `src/lib/imgtrim/trim.ts` (testli).
+- **SKU klasörüne kaydet:** sonuç `<ad>_kirp.png` olarak SKU klasöründeki `Kirpilmis` alt klasörüne yüklenir; özgün dosya değişmez.
 
 ## Senkron
 
