@@ -38,11 +38,6 @@ test("yedek, yeni dal tablolarini acikca icerir", async () => {
   const backup = await collectBackup();
   for (const name of [
     "SyncRun",
-    "BlankProduct",
-    "BlankStock",
-    "StockMovement",
-    "ProfileStockRule",
-    "ListingStatSnapshot",
     "ProfileTranslation",
     "ListingTranslation",
   ]) {

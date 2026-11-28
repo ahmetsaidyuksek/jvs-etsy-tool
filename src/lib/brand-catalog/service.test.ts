@@ -25,7 +25,7 @@ after(async () => {
   scratch.cleanup();
 });
 beforeEach(async () => {
-  for (const t of ["ProfileStockRule", "BlankStock", "BlankProduct", "LibraryMockup", "MockupColor", "ListingProfile", "Setting"]) await scratch.client.execute(`DELETE FROM "${t}"`);
+  for (const t of ["LibraryMockup", "MockupColor", "ListingProfile", "Setting"]) await scratch.client.execute(`DELETE FROM "${t}"`);
 });
 
 const style = findStyle("cc-1717")!;

@@ -18,40 +18,40 @@ datasource db {
 }
 
 model Listing {
-  id                   String             @id @default(cuid())
-  etsyListingId        String?            @unique
+  id                   String               @id @default(cuid())
+  etsyListingId        String?              @unique
   /// "app" | "imported". Magazadan iceri aktarilan ("imported") ilan Etsy'ye karsi KALICI olarak salt okunurdur.
-  origin               String             @default("app")
+  origin               String               @default("app")
   /// Uygulamanin ilani Etsy'de olusturdugu an (etsyListingId ile birlikte yalnizca push kodu yazar)
   etsyCreatedAt        DateTime?
   title                String
   description          String
   /// Fiyat, sent cinsinden (ör. 1999 = $19.99)
   price                Int
-  currencyCode         String             @default("USD")
-  quantity             Int                @default(1)
+  currencyCode         String               @default("USD")
+  quantity             Int                  @default(1)
   sku                  String?
   /// JSON string dizi, en fazla 13 öğe, her biri ≤ 20 karakter
-  tags                 String             @default("[]")
+  tags                 String               @default("[]")
   /// JSON string dizi
-  materials            String             @default("[]")
+  materials            String               @default("[]")
   taxonomyId           Int?
   /// i_did | someone_else | collective
-  whoMade              String             @default("someone_else")
+  whoMade              String               @default("someone_else")
   /// made_to_order | ... (Etsy when_made)
-  whenMade             String             @default("made_to_order")
-  isSupply             Boolean            @default(false)
-  isDigital            Boolean            @default(false)
+  whenMade             String               @default("made_to_order")
+  isSupply             Boolean              @default(false)
+  isDigital            Boolean              @default(false)
   /// JSON string dizi
-  productionPartnerIds String             @default("[]")
+  productionPartnerIds String               @default("[]")
   shippingProfileId    String?
   returnPolicyId       String?
   /// Etsy readiness state (processing profile); bos ise Ayarlar'daki varsayilan kullanilir
   readinessStateId     String?
   /// JSON dizi: Etsy stili kisisellestirme sorulari (bkz. src/lib/personalization.ts); "[]" = kisisellestirme yok
-  personalization      String             @default("[]")
+  personalization      String               @default("[]")
   /// JSON string dizi, en fazla 2 oge
-  styles               String             @default("[]")
+  styles               String               @default("[]")
   itemWeight           Float?
   itemLength           Float?
   itemWidth            Float?
@@ -65,29 +65,29 @@ model Listing {
   /// Profilin videosunun Drive dosyasi (Etsy ilan basina 1 video)
   videoDriveFileId     String?
   /// null = Etsy varsayilani
-  isTaxable           Boolean?
+  isTaxable            Boolean?
   /// JSON: kategori ozellikleri [{ propertyId, name, valueIds, values, scaleId }]
-  attributes           String             @default("[]")
+  attributes           String               @default("[]")
   /// JSON: beden x renk fiyatlari [{ keys: [deger1, deger2?], priceCents }]; varyasyon gruplarinin sirasiyla
-  priceMatrix          String             @default("[]")
+  priceMatrix          String               @default("[]")
   /// Fiyat neye gore degisir: none | size | color | both. null = mevcut fiyatlardan cikar (eski satirlar)
   priceVaryOn          String?
   /// JSON dizi: elle duzenlendigi icin profil degisikliklerinden korunan gruplar ("pricing" | "media")
-  lockedGroups         String             @default("[]")
+  lockedGroups         String               @default("[]")
   profileId            String?
-  profile              ListingProfile?    @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  profile              ListingProfile?      @relation(fields: [profileId], references: [id], onDelete: SetNull)
   sectionId            String?
-  section              Section?           @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  section              Section?             @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   skuId                String?
-  skuRef               Sku?               @relation(fields: [skuId], references: [id], onDelete: SetNull)
+  skuRef               Sku?                 @relation(fields: [skuId], references: [id], onDelete: SetNull)
   /// draft | active | inactive | sold_out | expired
-  state                String             @default("draft")
+  state                String               @default("draft")
   /// local | synced | dirty | error
-  syncStatus           String             @default("local")
+  syncStatus           String               @default("local")
   syncError            String?
   lastSyncedAt         DateTime?
   /// Etsy Ads takibi (yalnizca yerel; Etsy API'sinde Ads ucu yok)
-  adsEnabled           Boolean            @default(false)
+  adsEnabled           Boolean              @default(false)
   /// Senkronda Etsy hicbir durumda bu ilani dondurmediyse isaretlenir (silinmez); geri gelirse temizlenir
   etsyMissingAt        DateTime?
   /// JSON: son Etsy gonderiminin adim gunlugu { runId, startedAt, fingerprint, steps: [{ id, status, at, error? }], warnings }
@@ -99,10 +99,9 @@ model Listing {
   etsyVideoDriveFileId String?
   images               ListingImage[]
   variations           ListingVariation[]
-  statSnapshots        ListingStatSnapshot[]
   translations         ListingTranslation[]
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 
   @@unique([skuId, profileId])
   @@index([state])
@@ -151,7 +150,6 @@ model ListingVariation {
   @@index([listingId])
 }
 
-
 model EtsyConnection {
   /// Tek satır: "default"
   id           String   @id @default("default")
@@ -188,52 +186,52 @@ model Setting {
 
 /// Bir urun tipinin (ornegin Comfort Colors tisort) Etsy ilani icin gereken her seyi tutar.
 model ListingProfile {
-  id                   String    @id @default(cuid())
-  name                 String    @unique
-  isActive             Boolean   @default(true)
+  id                   String               @id @default(cuid())
+  name                 String               @unique
+  isActive             Boolean              @default(true)
   /// {design} yer tutucusu tasarim adiyla degistirilir
   description          String
   /// Baz fiyat, sent
   price                Int
-  quantity             Int       @default(999)
-  sizeName             String    @default("Size")
+  quantity             Int                  @default(999)
+  sizeName             String               @default("Size")
   /// JSON: [{ value, priceCents?: number|null, costCents?: number|null }]
-  sizeOptions          String    @default("[]")
-  colorName            String    @default("Color")
+  sizeOptions          String               @default("[]")
+  colorName            String               @default("Color")
   /// JSON: [{ value, shade: "light" | "dark", priceCents?, costCents? }]
-  colorOptions         String    @default("[]")
+  colorOptions         String               @default("[]")
   taxonomyId           Int?
   shippingProfileId    String?
   returnPolicyId       String?
   readinessStateId     String?
-  productionPartnerIds String    @default("[]")
-  materials            String    @default("[]")
-  whoMade              String    @default("i_did")
-  whenMade             String    @default("made_to_order")
-  isDigital            Boolean   @default(false)
+  productionPartnerIds String               @default("[]")
+  materials            String               @default("[]")
+  whoMade              String               @default("i_did")
+  whenMade             String               @default("made_to_order")
+  isDigital            Boolean              @default(false)
   /// Etiket kutuphanesi: JSON dizi, en fazla 13 etiket (bolum etiketlerinden sonra yeni taslak ilanlara eklenir)
-  tags                 String    @default("[]")
+  tags                 String               @default("[]")
   /// JSON dizi, en fazla 2 oge
-  styles               String    @default("[]")
-  isSupply             Boolean   @default(false)
+  styles               String               @default("[]")
+  isSupply             Boolean              @default(false)
   itemWeight           Float?
   itemLength           Float?
   itemWidth            Float?
   itemHeight           Float?
   itemWeightUnit       String?
   itemDimensionsUnit   String?
-  shouldAutoRenew      Boolean   @default(true)
-  isTaxable            Boolean   @default(true)
+  shouldAutoRenew      Boolean              @default(true)
+  isTaxable            Boolean              @default(true)
   /// JSON: kategori ozellikleri [{ propertyId, name, valueIds, values, scaleId }]
-  attributes           String    @default("[]")
+  attributes           String               @default("[]")
   /// JSON: kisisellestirme ayari { enabled, required, instructions, charLimit, questions[] }
-  personalization      String    @default("{}")
+  personalization      String               @default("{}")
   /// JSON: beden x renk hucre ayarlari [{ size, color, priceCents?, costCents?, enabled? }] (enabled:false = kombinasyon sunulmaz)
-  cellOverrides        String    @default("[]")
+  cellOverrides        String               @default("[]")
   /// Fiyat neye gore degisir: none | size | color | both. null = mevcut fiyatlardan cikar (eski satirlar; hucre > beden > baz)
   priceVaryOn          String?
   /// JSON: beden grubu fiyatlari [{ group, priceCents: number|null, costCents: number|null }]; grup = "Short Sleeve / S" -> "Short Sleeve"
-  sizeGroupPrices      String    @default("[]")
+  sizeGroupPrices      String               @default("[]")
   /// GENEL varyasyon modeli (1-3 varyasyon; gercek kaynak) JSON: { version, priceMode, variations: [{ name, isColor, values: [{ value, shade?, priceCents?, costCents? }], groupPrices }], combos: [{ keys, priceCents, costCents, enabled? }] }.
   /// NULL = henuz donusturulmemis: eski sutunlardan (sizeOptions, colorOptions, cellOverrides, priceVaryOn, sizeGroupPrices) turetilir.
   /// Eski sutunlar geri donus icin durur ve her kayitta modelle birlikte aynalanir. Bkz. src/lib/variations.
@@ -246,18 +244,17 @@ model ListingProfile {
   /// Drive'daki "Etsy Tasarımları/_Profiller/<Profil adı>" klasoru
   driveFolderId        String?
   /// Sabit fotograflarin mockup'lara gore yeri: after | before
-  fixedPhotosPosition  String    @default("after")
+  fixedPhotosPosition  String               @default("after")
   /// Marka katalogu modeli (src/lib/brand-catalog; ornegin "cc-1717"); null = yok. {size_chart} {fabric} {brand} {care} sablon kodlari icin.
   catalogStyle         String?
   listings             Listing[]
   media                ProfileMedia[]
   blankMockups         BlankMockup[]
   mockupLinks          ProfileMockupLink[]
-  stockRules           ProfileStockRule[]
   generatedMockups     GeneratedMockup[]
   translations         ProfileTranslation[]
-  createdAt            DateTime  @default(now())
-  updatedAt            DateTime  @updatedAt
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
 }
 
 /// Profilden uretilen her ilana eklenen sabit fotograf (olcu tablosu, bakim bilgisi...) veya tek video.
@@ -376,50 +373,50 @@ model ProfileMockupLink {
 
 /// Etsy magaza bolumu (shop section), ornegin Halloween (HAL). Drive'da "Etsy Tasarımları/<ad>" klasorune karsilik gelir.
 model Section {
-  id             String    @id @default(cuid())
+  id            String    @id @default(cuid())
   /// Etsy bolum basligi sinirina (24 karakter) uygun ad
-  name           String    @unique
+  name          String    @unique
   /// 2-6 karakter [A-Z0-9]; SKU kodlarinin on eki
-  code           String    @unique
-  etsySectionId  String?   @unique
+  code          String    @unique
+  etsySectionId String?   @unique
   /// "app" | "imported" (Etsy magazasindan gelen bolum Etsy'de degistirilemez/silinemez)
-  origin         String    @default("app")
-  etsyCreatedAt  DateTime?
-  driveFolderId  String?
+  origin        String    @default("app")
+  etsyCreatedAt DateTime?
+  driveFolderId String?
   /// Siradaki SKU numarasi; hicbir zaman geri alinmaz
-  nextSkuNumber  Int       @default(1)
-  sortOrder      Int       @default(0)
-  isActive       Boolean   @default(true)
+  nextSkuNumber Int       @default(1)
+  sortOrder     Int       @default(0)
+  isActive      Boolean   @default(true)
   /// Etiket kutuphanesi: JSON dizi, en fazla 13 etiket (yeni taslak ilanlara bolum etiketleri once eklenir)
-  tags           String    @default("[]")
-  skus           Sku[]
-  listings       Listing[]
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  tags          String    @default("[]")
+  skus          Sku[]
+  listings      Listing[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 }
 
 /// Bir SKU (ornegin HAL-0001); 1..N numarali tasarimlar (Etsy "design variations") icerir.
 model Sku {
-  id            String      @id @default(cuid())
-  sectionId     String
-  section       Section     @relation(fields: [sectionId], references: [id], onDelete: Restrict)
-  number        Int
-  code          String      @unique
+  id               String            @id @default(cuid())
+  sectionId        String
+  section          Section           @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  number           Int
+  code             String            @unique
   /// Her zaman SKU koduyla ayni (gorunen ad = kod); sutun eski kodla uyum icin duruyor
-  displayName   String
+  displayName      String
   /// TUREV ozet: butun tasarimlar ayni tonda ise o ton, karisiksa "any". Tasarimlar degisince yeniden hesaplanir.
   /// light = acik renk murekkep (KOYU tisorte basilir) | dark = koyu murekkep (ACIK tisorte) | any
-  inkTone       String      @default("any")
-  driveFolderId String?
+  inkTone          String            @default("any")
+  driveFolderId    String?
   /// draft | ready (ready = her tasarimin on dosyasi yuklendi)
-  status        String      @default("draft")
-  notes         String?
-  designs       SkuDesign[]
-  files         SkuFile[]
+  status           String            @default("draft")
+  notes            String?
+  designs          SkuDesign[]
+  files            SkuFile[]
   generatedMockups GeneratedMockup[]
-  listings      Listing[]
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
+  listings         Listing[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   @@unique([sectionId, number])
 }
@@ -539,73 +536,6 @@ model ActivityLog {
   @@index([createdAt])
 }
 
-/// Etsy siparisi (receipt) yerel kopyasi ("Satislar"). YALNIZCA Etsy'den okunur; aliciya ait ad/e-posta/adres SAKLANMAZ (yalnizca ulke).
-model EtsyReceipt {
-  id             String            @id @default(cuid())
-  /// Etsy receipt_id (32 bit'i asabilir; metin)
-  receiptId      String            @unique
-  /// Etsy siparis olusturma zamani
-  createdAt      DateTime
-  status         String            @default("")
-  isPaid         Boolean           @default(true)
-  isShipped      Boolean           @default(false)
-  /// ISO ulke kodu (alici PII'si degil)
-  country        String?
-  currency       String            @default("USD")
-  /// Sent
-  grandtotalCents Int              @default(0)
-  subtotalCents  Int               @default(0)
-  shippingCents  Int               @default(0)
-  taxCents       Int               @default(0)
-  discountCents  Int               @default(0)
-  /// Kalemlerin en erken expected_ship_date'i (Etsy); bilinmiyorsa null
-  shipBy         DateTime?
-  /// Minimal JSON: { updated, shipped, gift }
-  raw            String            @default("{}")
-  syncedAt       DateTime          @default(now())
-  transactions   EtsyTransaction[]
-
-  @@index([createdAt])
-  @@index([isShipped])
-  @@index([shipBy])
-}
-
-/// Siparisin kalemi. printed = YALNIZCA yerel "Basildi" isareti (Etsy'ye hicbir zaman gonderilmez; senkron ezmez).
-model EtsyTransaction {
-  id              String      @id @default(cuid())
-  transactionId   String      @unique
-  receiptId       String
-  receipt         EtsyReceipt @relation(fields: [receiptId], references: [receiptId], onDelete: Cascade)
-  /// Receipt'in olusturulma zamani (sorgu kolayligi icin kopya)
-  createdAt       DateTime
-  /// Etsy listing_id
-  etsyListingId   String
-  /// Eslesen yerel ilan (FK degil; senkronda ve okurken yeniden eslenir)
-  listingId       String?
-  sku             String      @default("")
-  /// Ayristirilan SKU kodu (ornegin HAL-0001)
-  skuCode         String?
-  profileId       String?
-  designNumber    Int?
-  color           String?
-  size            String?
-  /// JSON [{ name, value }]: kalemin tum varyasyon cevaplari (en fazla 3; kisisellestirme haric)
-  variations      String?
-  quantity        Int         @default(1)
-  /// Birim fiyat, sent
-  priceCents      Int         @default(0)
-  title           String      @default("")
-  /// Kisisellestirme metni (varyasyon cevaplari)
-  personalization String?
-  printed         Boolean     @default(false)
-  printedAt       DateTime?
-
-  @@index([receiptId])
-  @@index([createdAt])
-  @@index([etsyListingId])
-  @@index([printed])
-}
-
 /// Senkron merkezi ("Saglik ve senkron"): bir senkron turunun kontrol (plan) ya da uygulama kaydi. Gece cron'u yalnizca "check" yazar.
 model SyncRun {
   id         String    @id @default(cuid())
@@ -623,82 +553,6 @@ model SyncRun {
 
   @@index([kind, startedAt])
   @@index([startedAt])
-}
-
-/// Bos urun (tedarikci urunu): ornegin "Comfort Colors 1717 Short Sleeve". garmentType serbest metin (mockup kutuphanesindeki tur adlariyla uyumlu).
-model BlankProduct {
-  id           String             @id @default(cuid())
-  name         String             @unique
-  garmentType  String?
-  supplierCode String?
-  note         String             @default("")
-  stocks       BlankStock[]
-  rules        ProfileStockRule[]
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
-}
-
-/// Bos urun stogu: urun x renk x beden. quantity negatif olabilir; threshold: quantity <= threshold ise dusuk stok uyarisi.
-model BlankStock {
-  id        String          @id @default(cuid())
-  productId String
-  product   BlankProduct    @relation(fields: [productId], references: [id], onDelete: Cascade)
-  color     String
-  size      String
-  quantity  Int             @default(0)
-  threshold Int             @default(0)
-  movements StockMovement[]
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-
-  @@unique([productId, color, size])
-}
-
-/// Stok hareketi (yalnizca ekleme). reason: print | manual | purchase | correction.
-/// print hareketlerinde transactionId = EtsyTransaction.transactionId (FK degil; siparis silinse de kayit kalir).
-model StockMovement {
-  id            String     @id @default(cuid())
-  stockId       String
-  stock         BlankStock @relation(fields: [stockId], references: [id], onDelete: Cascade)
-  delta         Int
-  reason        String
-  transactionId String?
-  note          String     @default("")
-  createdAt     DateTime   @default(now())
-
-  @@index([stockId, createdAt])
-  @@index([transactionId])
-}
-
-/// Profil varyasyonu -> bos urun eslesmesi. sizePrefix: beden degerinin on eki ("Long Sleeve" <- "Long Sleeve / M"); bos = her beden.
-/// Stok bedeni = on ek ve ayirici ("/", "-", ":" , bosluk) atilmis kalan ("M"); on ek bossa beden degeri aynen. Renk = profilin renk varyasyonu degeri.
-/// Ayni profilde en uzun on ek once denenir; bos on ek son caredir.
-model ProfileStockRule {
-  id         String         @id @default(cuid())
-  profileId  String
-  profile    ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  sizePrefix String         @default("")
-  productId  String
-  product    BlankProduct   @relation(fields: [productId], references: [id], onDelete: Cascade)
-  createdAt  DateTime       @default(now())
-
-  @@unique([profileId, sizePrefix])
-  @@index([productId])
-}
-
-/// Gunluk anlik goruntu: Etsy goruntulenme/favori sayaclari (kumulatif). Yalnizca yerel; Etsy'ye yazilmaz.
-model ListingStatSnapshot {
-  id        String   @id @default(cuid())
-  listingId String
-  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  /// YYYY-MM-DD (UTC)
-  date      String
-  views     Int      @default(0)
-  favorites Int      @default(0)
-  createdAt DateTime @default(now())
-
-  @@unique([listingId, date])
-  @@index([date])
 }
 
 /// Profil basina dil sablonlari (aciklama zorunlu; baslik sablonu ve etiketler istege bagli). Etsy dili: de, tr, ...
@@ -733,60 +587,4 @@ model ListingTranslation {
   updatedAt    DateTime  @updatedAt
 
   @@unique([listingId, language])
-}
-
-/// Etsy odeme hesabi hareketi (GET payment-account/ledger-entries; SALT-OKUNUR). amountCents isaretli (+ gelir, - gider).
-/// ledgerType/referenceType/description degerleri Etsy'de belgelenmemistir; siniflandirma src/lib/ledger/classify.ts'te (kullanici ezmesi Setting `ledger_type_map`).
-model EtsyLedgerEntry {
-  id            String   @id @default(cuid())
-  /// Etsy entry_id (metin)
-  entryId       String   @unique
-  createdAt     DateTime
-  amountCents   Int
-  currency      String   @default("USD")
-  description   String   @default("")
-  ledgerType    String   @default("")
-  referenceType String   @default("")
-  referenceId   String?
-  balanceCents  Int?
-  /// Minimal JSON: { ledgerId, sequence, parent }
-  raw           String   @default("{}")
-  syncedAt      DateTime @default(now())
-
-  @@index([createdAt])
-  @@index([ledgerType, referenceType])
-}
-
-/// Etsy magaza yorumu (GET shops/{id}/reviews; SALT-OKUNUR). Alici kimligi saklanmaz. seenAt = yalnizca yerel "gordum" isareti.
-model EtsyReview {
-  id            String    @id @default(cuid())
-  /// transaction_id + ":" + created_timestamp (yoksa "l<listingId>:<ts>")
-  reviewKey     String    @unique
-  listingId     String
-  transactionId String?
-  rating        Int
-  text          String    @default("")
-  language      String?
-  imageUrl      String?
-  createdAt     DateTime
-  updatedAt     DateTime
-  seenAt        DateTime?
-  syncedAt      DateTime  @default(now())
-
-  @@index([createdAt])
-  @@index([transactionId])
-  @@index([listingId])
-  @@index([rating])
-}
-
-/// Magaza sayaclarinin gunluk goruntusu (gece cron'u); day = Europe/Istanbul takvim gunu (YYYY-MM-DD).
-model ShopStatSnapshot {
-  id             String   @id @default(cuid())
-  day            String   @unique
-  numFavorers    Int?
-  reviewCount    Int?
-  reviewAverage  Float?
-  soldCount      Int?
-  activeListings Int?
-  createdAt      DateTime @default(now())
 }
