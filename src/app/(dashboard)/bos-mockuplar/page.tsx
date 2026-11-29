@@ -4,14 +4,14 @@ import { LibraryClient } from "@/components/mockup-library/library-client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getConnectionInfo } from "@/lib/drive";
 import { getT } from "@/lib/i18n/server";
-import { getLibraryState, listColorProfiles } from "@/lib/mockup-library/service";
+import { getLibraryState } from "@/lib/mockup-library/service";
 import { getMockupOptions } from "@/lib/settings";
 
 async function LibraryContent() {
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
-  const [state, options, drive, colorProfiles] = await Promise.all([getLibraryState(), getMockupOptions(), getConnectionInfo(), listColorProfiles()]);
-  return <LibraryClient initial={state} options={options} driveConnected={drive !== null} colorProfiles={colorProfiles} />;
+  const [state, options, drive] = await Promise.all([getLibraryState(), getMockupOptions(), getConnectionInfo()]);
+  return <LibraryClient initial={state} options={options} driveConnected={drive !== null} />;
 }
 
 async function LibraryHeader() {

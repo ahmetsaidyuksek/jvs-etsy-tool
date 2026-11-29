@@ -162,30 +162,22 @@ export const flowPartsTr = {
   },
   ctlg: {
     title: "Katalog",
-    subtitle: "Sattığın ürünleri kendin eklersin: önce ana türler (Giyim, DTF gang sheet, Takı…), içine girince markalar, markaların altında modeller ve her modelin renkleri. Profiller ve mockup şablonu renkleri buradan hazırlanır.",
-    backToBrands: "{name} markaları",
+    subtitle: "Sattığın ürünleri kendin eklersin: ana türler (Giyim, DTF gang sheet, Takı…), içinde markalar, markaların içinde modeller. Renkler tek ortak listededir; modeller renklerini oradan seçer.",
     noColors: "Renk yok",
-    colorsNote: "Renkleri sen eklersin: adı yazınca renk kodu ve ton otomatik seçilir, istersen elle değiştirirsin. Renk noktaları yalnızca ekranda göstermek içindir.",
     filters: {
-      brand: "Marka",
-      all: "Tümü",
-      kind: "Tür",
-      audience: "Kime",
       search: "Model ara"
     },
     cats: {
       newLabel: "Yeni ana tür",
       newPlaceholder: "ör. Giyim, DTF gang sheet, Takı",
       add: "Ana tür ekle",
-      quick: "Hızlı ekle:",
       empty: "Katalog boş. Yukarıdan ilk ana türünü ekle (ör. Giyim), sonra içine girip markaları ve modelleri ekle.",
       counts: "{brands} marka · {models} model",
       added: "Ana tür eklendi: {name}",
       rename: "{name} adını değiştir",
       delete: "{name} ana türünü sil",
-      confirmDelete: "\"{name}\" ana türü silinsin mi? İçindeki {brands} marka, {models} model ve renkleri de silinir. Bu modele bağlı profillerin model seçimi temizlenir. Geri alınamaz.",
-      deleted: "Ana tür silindi: {name}",
-      heading: "Ana türler"
+      confirmDelete: "\"{name}\" ana türü silinsin mi? İçindeki {brands} marka ve {models} model de silinir (ortak renk listesi değişmez). Bu modellere bağlı profillerin model seçimi temizlenir. Geri alınamaz.",
+      deleted: "Ana tür silindi: {name}"
     },
     brands: {
       newLabel: "Yeni marka",
@@ -195,10 +187,9 @@ export const flowPartsTr = {
       empty: "Bu ana türde henüz marka yok. Yukarıdan ekle.",
       rename: "{name} adını değiştir",
       delete: "{name} markasını sil",
-      confirmDelete: "\"{name}\" markası silinsin mi? İçindeki {models} model ve renkleri de silinir. Geri alınamaz.",
+      confirmDelete: "\"{name}\" markası silinsin mi? İçindeki {models} model de silinir (ortak renk listesi değişmez). Geri alınamaz.",
       deleted: "Marka silindi: {name}",
-      renameShort: "Markayı yeniden adlandır",
-      deleteShort: "Markayı sil"
+      counts: "{models} model"
     },
     model: {
       add: "Model ekle",
@@ -226,9 +217,8 @@ export const flowPartsTr = {
       nameRequired: "Model adı gerekli.",
       edit: "Düzenle",
       delete: "Modeli sil",
-      confirmDelete: "\"{name}\" modeli ve {colors} rengi silinsin mi? Geri alınamaz.",
-      deleted: "Model silindi",
-      pickBrand: "Önce üstten bir marka seç."
+      confirmDelete: "\"{name}\" modeli silinsin mi? Modelin {colors} renk seçimi de kalkar (renkler ortak listede kalır). Geri alınamaz.",
+      deleted: "Model silindi"
     },
     err: {
       name: "Ad 1-{max} karakter olmalı.",
@@ -237,21 +227,35 @@ export const flowPartsTr = {
     },
     colors: {
       added: "{added} renk eklendi, {skipped} renk zaten vardı.",
-      newLabel: "Renk adı",
-      newPlaceholder: "ör. Pepper ya da Black, White, Navy",
-      addMany: "{count} renk ekle",
-      newHint: "Birden çok rengi virgülle ya da alt alta yapıştırarak tek seferde ekleyebilirsin; o zaman renk kodu ve ton her ad için otomatik seçilir.",
       copyLabel: "Başka modelin renklerini kopyala",
       copyRun: "Renkleri kopyala",
-      deleted: "{count} renk silindi.",
-      deleteSelected: "Seçilenleri sil",
-      empty: "Bu modelde henüz renk yok. Yukarıdan ekle.",
-      toggleShade: "Tonu değiştir (açık/koyu)"
+      tooMany: "Bir modelde en fazla {max} renk olabilir."
     },
-    pickType: "Soldan bir ana tür seç ya da yeni ekle",
     rename: "Yeniden adlandır",
     delete: "Sil",
-    allBrands: "Tüm markalar"
+    colorsCard: {
+      title: "Renkler",
+      count: "{count} renk · tüm sistemin ortak listesi",
+      empty: "Henüz renk yok, buradan ekle",
+      open: "Renkler listesini aç",
+      subtitle: "Tek ortak renk listesi. Renk yalnızca burada oluşturulur, düzenlenir ve silinir; katalog modelleri, mockup şablonları ve profiller bu listeden seçer.",
+      mockupNote: "Renkler ortak listeden gelir; yeni renk eklemek ya da düzenlemek için:",
+      mockupNoColors: "Mockup yüklemek için önce ortak listeye renk ekle:"
+    },
+    pick: {
+      count: "{on} / {total} seçili",
+      hint: "Rengin üstüne tıkla: modele eklenir ya da çıkar, anında kaydedilir. Yeni renk burada oluşturulmaz; ortak listeye eklemek için:",
+      showAll: "Tümü",
+      showOn: "Modelde olanlar",
+      showOff: "Olmayanlar",
+      addVisible: "Görünenleri ekle ({count})",
+      removeVisible: "Görünenleri çıkar ({count})",
+      noShared: "Ortak renk listesi boş. Önce Renkler'e renk ekle, sonra buradan seç.",
+      profileHint: "Modelin bedenleri (Size) ve seçili {count} rengi (Color) ile pasif bir profil oluşturur. Etsy'ye hiçbir şey gönderilmez.",
+      mockupTitle: "Mockup durumu",
+      mockupAll: "Modelin tüm renklerinin boş mockup'ı var.",
+      mockupMissing: "{total} rengin {count} tanesinin henüz boş mockup'ı yok:"
+    }
   },
   studio: {
     noKey: "Gemini API anahtarı tanımlı değil. Vercel'de GEMINI_API_KEY ortam değişkenini ekleyip yeniden dağıtınca bu ekran çalışır (Ayarlar → Yapay zekâ).",

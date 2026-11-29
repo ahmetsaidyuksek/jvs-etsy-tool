@@ -12,8 +12,9 @@ export { driveIdSchema, selectionSchema };
 /** Drive'da uygulama kok klasorunun altindaki kutuphane klasoru. */
 export const LIBRARY_FOLDER_NAME = "Boş Mockuplar";
 export const MAX_LIBRARY_MOCKUPS = 500;
-export const MAX_MOCKUP_COLORS = 100;
-export const MAX_COLOR_NAME_LENGTH = 40;
+export const MAX_MOCKUP_COLORS = 300;
+/** Etsy varyasyon degeri siniri (20): ortak renk adi mockup, profil ve Etsy'de aynen kullanilir. */
+export const MAX_COLOR_NAME_LENGTH = 20;
 export const MAX_GARMENT_TYPE_LENGTH = 40;
 export const SHADES = ["light", "dark"] as const;
 export type Shade = (typeof SHADES)[number];

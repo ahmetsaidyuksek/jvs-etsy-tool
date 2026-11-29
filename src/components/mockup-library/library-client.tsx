@@ -6,14 +6,12 @@ import { toast } from "sonner";
 import { ImagePlus, Loader2, Pencil, RefreshCw, Trash2, Upload } from "lucide-react";
 import {
   completeLibraryUploadAction,
-  createColorAction,
   failLibraryUploadAction,
   prepareLibraryUploadAction,
   refreshLibraryAction,
   retryLibraryUploadAction,
 } from "@/app/(dashboard)/bos-mockuplar/actions";
 import { DeleteDialog, type DeleteTarget } from "@/components/trash/delete-dialog";
-import { SectionTabs } from "@/components/section-tabs";
 import { SyncButton } from "@/components/sync/sync-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,10 +22,9 @@ import { useT } from "@/lib/i18n/client";
 import { checkFile, guessMime, mediaThumbUrl, readImageSize } from "@/lib/profile-media/client";
 import type { MockupOptionLists } from "@/lib/profile-media/options";
 import { putFile } from "@/lib/uploads/browser";
-import { EMPTY_FILTERS, filterMockups, type LibraryFilters, type LibraryMockupDTO, type LibraryState, type Shade } from "@/lib/mockup-library/types";
+import { EMPTY_FILTERS, filterMockups, type LibraryFilters, type LibraryMockupDTO, type LibraryState } from "@/lib/mockup-library/types";
 import { cn } from "@/lib/utils";
-import { ColorsPanel, ShadeDot } from "./colors-panel";
-import type { ColorProfileOption } from "@/lib/mockup-library/types";
+import { ShadeDot } from "./colors-panel";
 import { DriveImportLibrary } from "./drive-import-library";
 import { MockupEditDialog } from "./mockup-edit-dialog";
 import { EMPTY_FIELDS, MockupFields, type MockupFieldsValue } from "./mockup-fields";
@@ -139,7 +136,7 @@ function MockupCard({ m, selected, onSelect, onEdit, onDelete }: { m: LibraryMoc
  * "Boş Mockuplar" sayfası: global kütüphane. Renk listesi, yükleme satırı (Renk · Tişört türü · Cinsiyet · Tasarım yeri · Görünüm · Açıklama),
  * mockup ızgarası + süzgeçler, düzenleme (baskı kutuları dahil) ve Drive'dan ekleme. Dosyalar tarayıcıdan doğrudan Drive'a yüklenir.
  */
-export function LibraryClient({ initial, options, driveConnected, colorProfiles = [] }: { initial: LibraryState; options: MockupOptionLists; driveConnected: boolean; colorProfiles?: ColorProfileOption[] }) {
+export function LibraryClient({ initial, options, driveConnected }: { initial: LibraryState; options: MockupOptionLists; driveConnected: boolean }) {
   const t = useT();
   const [state, setState] = useState<LibraryState>(initial);
   const [fields, setFields] = useState<MockupFieldsValue>(EMPTY_FIELDS);
@@ -160,18 +157,6 @@ export function LibraryClient({ initial, options, driveConnected, colorProfiles 
 
   function patchUpload(key: string, p: Partial<Upload>) {
     setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...p } : x)));
-  }
-
-  /** Yeni renk (yukleme satiri / duzenleme / Drive ice aktarma ortak): basariysa yeni rengin kimligi. */
-  async function addColor(name: string, shade: Shade, hex?: string | null): Promise<string | null> {
-    const res = await createColorAction(name, shade, hex);
-    if (!res.ok) {
-      toast.error(res.error);
-      return null;
-    }
-    setState(res.data);
-    toast.success(t("mlib.client.colorAdded", { name }));
-    return res.data.colors.find((c) => c.name.toLocaleLowerCase("tr") === name.toLocaleLowerCase("tr"))?.id ?? null;
   }
 
   async function uploadOne(file: File, f: MockupFieldsValue, key: string): Promise<string | null> {
@@ -287,14 +272,15 @@ export function LibraryClient({ initial, options, driveConnected, colorProfiles 
 
       {colors.length === 0 ? (
         <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground" data-testid="no-colors">
-          {t("mlib.client.noColorsHintBefore")}
-          <span className="font-medium">{t("mlib.client.noColorsHintTab")}</span>
-          {t("mlib.client.noColorsHintAfter")}
+          {t("ctlg.colorsCard.mockupNoColors")}{" "}
+          <Link href="/katalog/renkler" className="font-medium text-primary hover:underline">
+            {t("ctlg.colorsCard.title")}
+          </Link>
         </p>
       ) : null}
 
       <div className="space-y-3 rounded-lg border bg-muted/30 p-3" data-testid="upload-row">
-        <MockupFields idPrefix="up" value={{ ...fields, colorId: effectiveColor }} onChange={setFields} colors={colors} options={options} onNewColor={addColor} disabled={busy} />
+        <MockupFields idPrefix="up" value={{ ...fields, colorId: effectiveColor }} onChange={setFields} colors={colors} options={options} disabled={busy} />
         <div className="flex flex-wrap items-center gap-2">
           <input
             ref={input}
@@ -312,7 +298,7 @@ export function LibraryClient({ initial, options, driveConnected, colorProfiles 
           <Button type="button" size="sm" disabled={busy || !driveConnected || !effectiveColor} onClick={() => input.current?.click()}>
             <Upload /> {t("mlib.client.upload")}
           </Button>
-          <DriveImportLibrary colors={colors} options={options} defaults={{ ...fields, colorId: effectiveColor }} disabled={busy || !driveConnected} onState={setState} onNewColor={addColor} />
+          <DriveImportLibrary colors={colors} options={options} defaults={{ ...fields, colorId: effectiveColor }} disabled={busy || !driveConnected} onState={setState} />
         </div>
       </div>
 
@@ -405,7 +391,6 @@ export function LibraryClient({ initial, options, driveConnected, colorProfiles 
     </div>
   );
 
-  const noMockupColors = colors.filter((c) => c.mockupCount === 0);
 
   return (
     <div className="space-y-5">
@@ -429,19 +414,13 @@ export function LibraryClient({ initial, options, driveConnected, colorProfiles 
           <span data-testid="garment-rule-hint">{t("mlib.client.garmentRule")}</span>
         </p>
       </div>
-      <SectionTabs
-        ariaLabel={t("mlib.client.tabsAria")}
-        tabs={[
-          { id: "mockuplar", label: t("mlib.client.tabMockups"), badge: mockups.length, content: mockupsTab },
-          {
-            id: "renkler",
-            label: t("mlib.client.tabColors"),
-            badge: colors.length,
-            badgeTone: noMockupColors.length > 0 ? "warn" : "default",
-            content: <ColorsPanel colors={colors} sort={state.colorSort ?? "manual"} profiles={colorProfiles} onState={setState} onNewColor={addColor} />,
-          },
-        ]}
-      />
+      <p className="text-xs text-muted-foreground" data-testid="shared-colors-note">
+        {t("ctlg.colorsCard.mockupNote")}{" "}
+        <Link href="/katalog/renkler" className="text-primary hover:underline">
+          {t("ctlg.colorsCard.title")} ({colors.length})
+        </Link>
+      </p>
+      {mockupsTab}
       {editingMockup && (
         <MockupEditDialog
           key={editingMockup.id}
@@ -449,7 +428,7 @@ export function LibraryClient({ initial, options, driveConnected, colorProfiles 
           others={mockups.filter((m) => m.id !== editingMockup.id)}
           colors={colors}
           options={options}
-          onNewColor={addColor}
+         
           onApplied={setState}
           onClose={() => setEditing(null)}
           onSaved={(s) => {

@@ -27,6 +27,7 @@ export const tr = {
       personal: "Kişiselleştirme",
     },
     groups: {
+      account: "Hesap",
       list: "Liste",
       listing: "Listeleme",
       studio: "Niş ve tasarım",

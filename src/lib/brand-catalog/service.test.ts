@@ -29,7 +29,7 @@ after(async () => {
   scratch.cleanup();
 });
 beforeEach(async () => {
-  for (const t of ["LibraryMockup", "MockupColor", "ListingProfile", "Setting", "CatalogColor", "CatalogModel", "CatalogBrand", "CatalogCategory"]) await scratch.client.execute(`DELETE FROM "${t}"`);
+  for (const t of ["LibraryMockup", "MockupColor", "ListingProfile", "Setting", "CatalogModelColor", "CatalogModel", "CatalogBrand", "CatalogCategory"]) await scratch.client.execute(`DELETE FROM "${t}"`);
   const cat = await tree.createCategory("Giyim");
   const cc = await tree.createBrand(cat, "Comfort Colors");
   const g = await tree.createBrand(cat, "Gildan");
@@ -39,88 +39,67 @@ beforeEach(async () => {
   K.g64 = await tree.createModel(g, { code: "64000", name: "Softstyle Tee", kind: "T-Shirt", sizes: ["S", "M", "L"] });
 });
 
-/** Modelin renkleri artik veritabanindadir: testler once kullanicinin ekleyecegi gibi renk ekler. */
+/** Renkler ortak listede (Katalog -> Renkler); testler once listeye renk ekler, modeller bu listeden secer. */
 const SEED = [
   { name: "Black", shade: "dark" as const },
   { name: "White", shade: "light" as const },
-  { name: "Pepper" },
-  { name: "Butter" },
-  { name: "Bay" },
-  { name: "Chalky Mint" },
+  { name: "Pepper", shade: "dark" as const },
+  { name: "Butter", shade: "light" as const },
+  { name: "Bay", shade: "light" as const },
+  { name: "Chalky Mint", shade: "light" as const },
 ];
-const NAMES = SEED.map((c) => c.name);
-const names = (n: number) => NAMES.slice(0, n);
-async function seed(key = K.cc) {
-  await svc.addStyleColors(key, SEED);
+async function seedList(): Promise<Record<string, string>> {
+  for (const c of SEED) await lib.createColor(c.name, c.shade);
+  const rows = await prisma.mockupColor.findMany();
+  return Object.fromEntries(rows.map((r) => [r.name, r.id]));
 }
 
-describe("model renkleri (veritabani)", () => {
-  test("ad yazilinca renk kodu ve ton otomatik; tekrarlar atlanir; elle degistirme ve otomatige donme", async () => {
-    const r = await svc.addStyleColors(K.cc, [{ name: "Pepper" }, { name: " pepper " }, { name: "Neon Something Blue" }, { name: "Qwerty" }]);
-    assert.deepEqual(r, { added: 3, skipped: 1 });
+describe("ortak renk listesi ve model renkleri", () => {
+  test("model yalnizca listedeki renkleri alir; tekrarlar ve bilinmeyen kimlikler atlanir", async () => {
+    const ids = await seedList();
+    const r = await svc.addStyleColors(K.cc, [ids.Black, ids.Pepper, ids.Black, "yok-boyle-renk"]);
+    assert.deepEqual(r, { added: 2, skipped: 2 });
     const rows = await svc.listStyleColors(K.cc);
-    const pepper = rows.find((c) => c.name === "Pepper")!;
-    assert.equal(pepper.hex, "#4A4149");
-    assert.equal(pepper.shade, "dark");
-    assert.ok(rows.find((c) => c.name === "Neon Something Blue")!.hex);
-    assert.equal(rows.find((c) => c.name === "Qwerty")!.hex, null);
-    await svc.updateStyleColor(pepper.id, { hex: "#ff0000" });
-    assert.equal((await svc.listStyleColors(K.cc)).find((c) => c.id === pepper.id)!.hex, "#FF0000");
-    await svc.updateStyleColor(pepper.id, { hex: null });
-    assert.equal((await svc.listStyleColors(K.cc)).find((c) => c.id === pepper.id)!.hex, "#4A4149");
-    assert.equal(await svc.deleteStyleColors(K.cc, [pepper.id]), 1);
-    assert.deepEqual((await svc.colorCountsByStyle())[K.cc], 2);
+    assert.deepEqual(rows.map((c) => c.name).sort(), ["Black", "Pepper"]);
+    assert.equal(rows.find((c) => c.name === "Black")!.shade, "dark");
+    assert.equal(await prisma.mockupColor.count(), SEED.length, "modele eklemek listeye yeni renk olusturmaz");
   });
 
-  test("baska modelden kopyalama; bilinmeyen model hata", async () => {
-    await seed(K.cc);
-    const r = await svc.copyStyleColors(K.cc, K.cc2);
-    assert.deepEqual(r, { added: SEED.length, skipped: 0 });
-    assert.equal((await svc.copyStyleColors(K.cc, K.cc2)).skipped, SEED.length);
-    await assert.rejects(svc.addStyleColors("yok", [{ name: "Black" }]), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.unknownStyle");
-  });
-});
-
-describe("bos mockup renkleri", () => {
-  test("eksikler katalog tonuyla eklenir, var olan adlar (buyuk/kucuk harf duyarsiz) atlanir ve tonu degismez", async () => {
-    await seed();
-    const existing = { name: "White" };
-    await lib.createColor(existing.name.toUpperCase(), "dark"); // kullanicinin tonu: dark
-    const pick = [existing.name, "Black", "Pepper"];
-    const r = await svc.addStyleColorsToLibrary(K.cc, pick);
-    assert.equal(r.added.length, 2);
-    assert.equal(r.skipped.length, 1);
-    const rows = await prisma.mockupColor.findMany();
-    assert.equal(rows.length, 3);
-    assert.equal(rows.find((c) => c.name.toLowerCase() === existing.name.toLowerCase())!.shade, "dark");
-    // tekrar: hepsi atlanir
-    const again = await svc.addStyleColorsToLibrary(K.cc, pick);
-    assert.equal(again.added.length, 0);
-    assert.equal(again.skipped.length, 3);
+  test("ayni renk birden cok modelde; listede yeniden adlandirma her modele yansir", async () => {
+    const ids = await seedList();
+    await svc.addStyleColors(K.cc, [ids.White]);
+    await svc.addStyleColors(K.g, [ids.White]);
+    await lib.updateColor(ids.White, { name: "Bright White" });
+    assert.deepEqual((await svc.listStyleColors(K.cc)).map((c) => c.name), ["Bright White"]);
+    assert.deepEqual((await svc.listStyleColors(K.g)).map((c) => c.name), ["Bright White"]);
+    assert.deepEqual(await svc.colorCountsByStyle(), { [K.cc]: 1, [K.g]: 1 });
   });
 
-  test("renk secilmediyse / bilinmeyen model hata (anahtarli)", async () => {
-    await assert.rejects(svc.addStyleColorsToLibrary(K.cc, []), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.pickColors");
-    await assert.rejects(svc.addStyleColorsToLibrary("yok", ["Black"]), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.unknownStyle");
+  test("modelden cikarma listeyi silmez; listeden silme modelden de dusurur; kopyalama", async () => {
+    const ids = await seedList();
+    await svc.addStyleColors(K.cc, [ids.Black, ids.White, ids.Bay]);
+    assert.equal(await svc.removeStyleColors(K.cc, [ids.Bay]), 1);
+    assert.equal(await prisma.mockupColor.count(), SEED.length);
+    const copied = await svc.copyStyleColors(K.cc, K.cc2);
+    assert.equal(copied.added, 2);
+    await lib.deleteColor(ids.Black);
+    assert.deepEqual((await svc.listStyleColors(K.cc2)).map((c) => c.name), ["White"]);
+    await assert.rejects(svc.addStyleColors("yok", [ids.White]), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.unknownStyle");
   });
 
-  test("renk sirasi kipi (A-Z) uygulanir", async () => {
-    await seed();
-    await lib.setColorSort("alpha");
-    await svc.addStyleColorsToLibrary(K.cc, names(5));
-    const rows = await prisma.mockupColor.findMany({ orderBy: { rank: "asc" } });
-    const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name, "tr"));
-    assert.deepEqual(rows.map((r) => r.name), sorted.map((r) => r.name));
+  test("renk adi en fazla 20 karakter (Etsy ile ayni ad)", async () => {
+    await assert.rejects(lib.createColor("Heather Military Green", "dark"));
+    await lib.createColor("Hthr Military Green", "dark");
+    assert.equal(await prisma.mockupColor.count(), 1);
   });
 });
 
 describe("modelden profil", () => {
-  test("pasif yerel profil; Size/Color varyasyonlari; kutuphane tonu kazanir; sablon kodlari", async () => {
-    await seed();
-    const light = { name: "White" };
-    await lib.createColor(light.name, "dark");
-    const pick = [light.name, "Black", "Butter"];
-    const r = await svc.createProfileFromStyle(K.cc, pick);
+  test("pasif yerel profil; Size/Color varyasyonlari modelin renkleri ve listedeki tonlarla; sablon kodlari", async () => {
+    const ids = await seedList();
+    await svc.addStyleColors(K.cc, [ids.White, ids.Black, ids.Butter]);
+    await lib.updateColor(ids.White, { shade: "dark" });
+    const r = await svc.createProfileFromStyle(K.cc);
     assert.equal(r.name, "Comfort Colors 1717 Tee");
     const row = await prisma.listingProfile.findUnique({ where: { id: r.id } });
     assert.equal(row!.isActive, false);
@@ -128,38 +107,26 @@ describe("modelden profil", () => {
     for (const code of ["{size_chart}", "{fabric}", "{brand}", "{care}"]) assert.ok(row!.description.includes(code));
     const repo = await import("@/lib/repositories/profiles");
     const dto = (await repo.getProfile(r.id))!;
-    assert.equal(dto.catalogStyle, K.cc);
     assert.deepEqual(dto.variationModel.variations.map((v) => [v.name, v.isColor, v.values.length]), [["Size", false, CC_SIZES.length], ["Color", true, 3]]);
-    assert.equal(dto.variationModel.variations[1].values.find((v) => v.value === light.name)!.shade, "dark");
+    assert.equal(dto.variationModel.variations[1].values.find((v) => v.value === "White")!.shade, "dark");
   });
 
   test("ayni ad varsa numaralanir", async () => {
-    await seed();
-    const a = await svc.createProfileFromStyle(K.cc, names(2));
-    const b = await svc.createProfileFromStyle(K.cc, names(2));
+    const ids = await seedList();
+    await svc.addStyleColors(K.cc, [ids.Black, ids.White]);
+    const a = await svc.createProfileFromStyle(K.cc);
+    const b = await svc.createProfileFromStyle(K.cc);
     assert.equal(b.name, "Comfort Colors 1717 Tee (2)");
     assert.ok(a.id);
   });
 
-  test("cok fazla renk ve renksiz istek hata verir; profil olusmaz", async () => {
-    await svc.addStyleColors(K.g, Array.from({ length: 60 }, (_, i) => ({ name: `Renk ${i + 1}` })));
-    const all = (await svc.listStyleColors(K.g)).map((c) => c.name);
-    await assert.rejects(svc.createProfileFromStyle(K.g, all), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.tooMany");
-    await assert.rejects(svc.createProfileFromStyle(K.g, []), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.pickColors");
+  test("renksiz model ya da cok fazla renk hata verir; profil olusmaz", async () => {
+    await assert.rejects(svc.createProfileFromStyle(K.cc), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.pickColors");
+    for (let i = 1; i <= 60; i++) await lib.createColor(`Renk ${i}`, "light");
+    const all = (await prisma.mockupColor.findMany()).map((c) => c.id);
+    await svc.addStyleColors(K.g, all);
+    await assert.rejects(svc.createProfileFromStyle(K.g), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.tooMany");
     assert.equal(await prisma.listingProfile.count(), 0);
-  });
-
-  test("Gildan 20 karakteri asan Heather adlari kisaltilir (profil ve kutuphane ayni adi kullanir)", async () => {
-    const long = ["Heather Military Green", "Heather Athletic Maroon"];
-    await svc.addStyleColors(K.g64, long.map((name) => ({ name })));
-    const r = await svc.createProfileFromStyle(K.g64, long);
-    const repo = await import("@/lib/repositories/profiles");
-    const dto = (await repo.getProfile(r.id))!;
-    const values = dto.variationModel.variations[1].values.map((v) => v.value);
-    assert.ok(values.every((v) => [...v].length <= 20), values.join(","));
-    await svc.addStyleColorsToLibrary(K.g64, long);
-    const libNames = (await prisma.mockupColor.findMany()).map((c) => c.name).sort();
-    assert.deepEqual(libNames, [...values].sort());
   });
 });
 
@@ -181,14 +148,16 @@ describe("ana tur -> marka -> model", () => {
     assert.equal(reg.length, 4);
   });
 
-  test("silme: renkler ve profillerdeki model baglantisi da temizlenir", async () => {
-    await seed(K.cc);
+  test("silme: model renk baglantilari ve profillerdeki model baglantisi da temizlenir", async () => {
+    const ids = await seedList();
+    await svc.addStyleColors(K.cc, [ids.Black]);
     await prisma.listingProfile.create({ data: { name: "P", description: "", price: 100, catalogStyle: K.cc } });
     const cat = (await tree.listCategories())[0];
     await tree.deleteCategory(cat.id);
     assert.equal(await prisma.catalogModel.count(), 0);
     assert.equal(await prisma.catalogBrand.count(), 0);
-    assert.equal(await prisma.catalogColor.count(), 0);
+    assert.equal(await prisma.catalogModelColor.count(), 0);
+    assert.equal(await prisma.mockupColor.count(), SEED.length, "ortak renkler kalir");
     assert.equal((await prisma.listingProfile.findFirst())!.catalogStyle, null);
   });
 });

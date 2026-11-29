@@ -163,30 +163,22 @@ export const flowPartsEn: FlowParts = {
   },
   ctlg: {
     title: "Catalog",
-    subtitle: "You add the products you sell: first the main types (Clothing, DTF gang sheet, Jewelry…), inside them the brands, under the brands the models and each model's colors. Profiles and mockup template colors are prepared from here.",
-    backToBrands: "{name} brands",
+    subtitle: "You add what you sell: main types (Apparel, DTF gang sheet, Jewelry…), brands inside them, models inside brands. Colors live in one shared list; models pick their colors from it.",
     noColors: "No colors",
-    colorsNote: "You add the colors: typing a name picks the color code and shade automatically, and you can change them manually. Swatches are for display only.",
     filters: {
-      brand: "Brand",
-      all: "All",
-      kind: "Type",
-      audience: "For",
       search: "Search models"
     },
     cats: {
       newLabel: "New main type",
       newPlaceholder: "e.g. Clothing, DTF gang sheet, Jewelry",
       add: "Add main type",
-      quick: "Quick add:",
       empty: "The catalog is empty. Add your first main type above (e.g. Clothing), then open it to add brands and models.",
       counts: "{brands} brands · {models} models",
       added: "Main type added: {name}",
       rename: "Rename {name}",
       delete: "Delete main type {name}",
-      confirmDelete: "Delete the main type \"{name}\"? Its {brands} brands, {models} models and their colors are deleted too. Profiles linked to these models lose the model. This cannot be undone.",
-      deleted: "Main type deleted: {name}",
-      heading: "Main types"
+      confirmDelete: "Delete main type \"{name}\"? Its {brands} brands and {models} models are deleted too (the shared color list does not change). Profiles linked to these models lose their model link. This cannot be undone.",
+      deleted: "Main type deleted: {name}"
     },
     brands: {
       newLabel: "New brand",
@@ -196,10 +188,9 @@ export const flowPartsEn: FlowParts = {
       empty: "No brands in this main type yet. Add one above.",
       rename: "Rename {name}",
       delete: "Delete brand {name}",
-      confirmDelete: "Delete the brand \"{name}\"? Its {models} models and their colors are deleted too. This cannot be undone.",
+      confirmDelete: "Delete brand \"{name}\"? Its {models} models are deleted too (the shared color list does not change). This cannot be undone.",
       deleted: "Brand deleted: {name}",
-      renameShort: "Rename brand",
-      deleteShort: "Delete brand"
+      counts: "{models} models"
     },
     model: {
       add: "Add model",
@@ -227,9 +218,8 @@ export const flowPartsEn: FlowParts = {
       nameRequired: "Model name is required.",
       edit: "Edit",
       delete: "Delete model",
-      confirmDelete: "Delete the model \"{name}\" and its {colors} colors? This cannot be undone.",
-      deleted: "Model deleted",
-      pickBrand: "Pick a brand above first."
+      confirmDelete: "Delete model \"{name}\"? Its {colors} color picks are removed too (the colors stay in the shared list). This cannot be undone.",
+      deleted: "Model deleted"
     },
     err: {
       name: "Name must be 1-{max} characters.",
@@ -238,21 +228,35 @@ export const flowPartsEn: FlowParts = {
     },
     colors: {
       added: "{added} colors added, {skipped} already existed.",
-      newLabel: "Color name",
-      newPlaceholder: "e.g. Pepper or Black, White, Navy",
-      addMany: "Add {count} colors",
-      newHint: "Paste several colors separated by commas or lines to add them at once; the color code and shade are then picked automatically for each name.",
       copyLabel: "Copy colors from another model",
       copyRun: "Copy colors",
-      deleted: "{count} colors deleted.",
-      deleteSelected: "Delete selected",
-      empty: "This model has no colors yet. Add some above.",
-      toggleShade: "Toggle shade (light/dark)"
+      tooMany: "A model can have at most {max} colors."
     },
-    pickType: "Pick a main type on the left or add a new one",
     rename: "Rename",
     delete: "Delete",
-    allBrands: "All brands"
+    colorsCard: {
+      title: "Colors",
+      count: "{count} colors · shared by the whole app",
+      empty: "No colors yet, add them here",
+      open: "Open the color list",
+      subtitle: "One shared color list. Colors are created, edited and deleted only here; catalog models, mockup templates and profiles pick from this list.",
+      mockupNote: "Colors come from the shared list; to add or edit a color:",
+      mockupNoColors: "To upload mockups, first add colors to the shared list:"
+    },
+    pick: {
+      count: "{on} / {total} selected",
+      hint: "Click a color to add it to or remove it from the model; it saves right away. New colors are not created here; to add one to the shared list:",
+      showAll: "All",
+      showOn: "In model",
+      showOff: "Not in model",
+      addVisible: "Add shown ({count})",
+      removeVisible: "Remove shown ({count})",
+      noShared: "The shared color list is empty. Add colors under Colors first, then pick them here.",
+      profileHint: "Creates an inactive profile with the model's sizes (Size) and its {count} selected colors (Color). Nothing is sent to Etsy.",
+      mockupTitle: "Mockup status",
+      mockupAll: "Every color of this model has a blank mockup.",
+      mockupMissing: "{count} of {total} colors have no blank mockup yet:"
+    }
   },
   studio: {
     noKey: "No Gemini API key. Add the GEMINI_API_KEY environment variable in Vercel and redeploy (Settings → AI).",

@@ -163,30 +163,22 @@ export const flowPartsDe: FlowParts = {
   },
   ctlg: {
     title: "Katalog",
-    subtitle: "Du fügst die Produkte hinzu, die du verkaufst: zuerst die Hauptarten (Bekleidung, DTF Gang Sheet, Schmuck…), darin die Marken, unter den Marken die Modelle und die Farben jedes Modells. Profile und Mockup-Vorlagen-Farben entstehen hier.",
-    backToBrands: "Marken in {name}",
+    subtitle: "Du legst an, was du verkaufst: Hauptarten (Bekleidung, DTF-Gang-Sheet, Schmuck…), darin Marken, darin Modelle. Farben stehen in einer gemeinsamen Liste; Modelle wählen ihre Farben daraus.",
     noColors: "Keine Farben",
-    colorsNote: "Du fügst die Farben hinzu: Beim Tippen des Namens werden Farbcode und Ton automatisch gewählt, du kannst sie manuell ändern. Farbpunkte dienen nur der Anzeige.",
     filters: {
-      brand: "Marke",
-      all: "Alle",
-      kind: "Art",
-      audience: "Für",
       search: "Modell suchen"
     },
     cats: {
       newLabel: "Neue Hauptart",
       newPlaceholder: "z. B. Bekleidung, DTF Gang Sheet, Schmuck",
       add: "Hauptart hinzufügen",
-      quick: "Schnell hinzufügen:",
       empty: "Der Katalog ist leer. Füge oben deine erste Hauptart hinzu (z. B. Bekleidung) und öffne sie, um Marken und Modelle hinzuzufügen.",
       counts: "{brands} Marken · {models} Modelle",
       added: "Hauptart hinzugefügt: {name}",
       rename: "{name} umbenennen",
       delete: "Hauptart {name} löschen",
-      confirmDelete: "Hauptart \"{name}\" löschen? Ihre {brands} Marken, {models} Modelle und deren Farben werden ebenfalls gelöscht. Profile mit diesen Modellen verlieren die Modellauswahl. Nicht rückgängig zu machen.",
-      deleted: "Hauptart gelöscht: {name}",
-      heading: "Hauptarten"
+      confirmDelete: "Hauptart „{name}“ löschen? Ihre {brands} Marken und {models} Modelle werden ebenfalls gelöscht (die gemeinsame Farbliste bleibt). Profile mit diesen Modellen verlieren die Modellzuordnung. Nicht rückgängig zu machen.",
+      deleted: "Hauptart gelöscht: {name}"
     },
     brands: {
       newLabel: "Neue Marke",
@@ -196,10 +188,9 @@ export const flowPartsDe: FlowParts = {
       empty: "In dieser Hauptart gibt es noch keine Marken. Oben hinzufügen.",
       rename: "{name} umbenennen",
       delete: "Marke {name} löschen",
-      confirmDelete: "Marke \"{name}\" löschen? Ihre {models} Modelle und deren Farben werden ebenfalls gelöscht. Nicht rückgängig zu machen.",
+      confirmDelete: "Marke „{name}“ löschen? Ihre {models} Modelle werden ebenfalls gelöscht (die gemeinsame Farbliste bleibt). Nicht rückgängig zu machen.",
       deleted: "Marke gelöscht: {name}",
-      renameShort: "Marke umbenennen",
-      deleteShort: "Marke löschen"
+      counts: "{models} Modelle"
     },
     model: {
       add: "Modell hinzufügen",
@@ -227,9 +218,8 @@ export const flowPartsDe: FlowParts = {
       nameRequired: "Modellname ist erforderlich.",
       edit: "Bearbeiten",
       delete: "Modell löschen",
-      confirmDelete: "Modell \"{name}\" und seine {colors} Farben löschen? Nicht rückgängig zu machen.",
-      deleted: "Modell gelöscht",
-      pickBrand: "Wähle zuerst oben eine Marke."
+      confirmDelete: "Modell „{name}“ löschen? Die Auswahl von {colors} Farben entfällt ebenfalls (die Farben bleiben in der gemeinsamen Liste). Nicht rückgängig zu machen.",
+      deleted: "Modell gelöscht"
     },
     err: {
       name: "Der Name muss 1-{max} Zeichen lang sein.",
@@ -238,21 +228,35 @@ export const flowPartsDe: FlowParts = {
     },
     colors: {
       added: "{added} Farben hinzugefügt, {skipped} waren schon vorhanden.",
-      newLabel: "Farbname",
-      newPlaceholder: "z. B. Pepper oder Black, White, Navy",
-      addMany: "{count} Farben hinzufügen",
-      newHint: "Füge mehrere Farben durch Kommas oder Zeilen getrennt auf einmal ein; Farbcode und Ton werden dann für jeden Namen automatisch gewählt.",
       copyLabel: "Farben eines anderen Modells kopieren",
       copyRun: "Farben kopieren",
-      deleted: "{count} Farben gelöscht.",
-      deleteSelected: "Auswahl löschen",
-      empty: "Dieses Modell hat noch keine Farben. Oben hinzufügen.",
-      toggleShade: "Ton wechseln (hell/dunkel)"
+      tooMany: "Ein Modell kann höchstens {max} Farben haben."
     },
-    pickType: "Wähle links eine Hauptart oder füge eine neue hinzu",
     rename: "Umbenennen",
     delete: "Löschen",
-    allBrands: "Alle Marken"
+    colorsCard: {
+      title: "Farben",
+      count: "{count} Farben · gemeinsam für die ganze App",
+      empty: "Noch keine Farben, hier hinzufügen",
+      open: "Farbliste öffnen",
+      subtitle: "Eine gemeinsame Farbliste. Farben werden nur hier angelegt, bearbeitet und gelöscht; Katalogmodelle, Mockup-Vorlagen und Profile wählen aus dieser Liste.",
+      mockupNote: "Farben kommen aus der gemeinsamen Liste; zum Hinzufügen oder Bearbeiten:",
+      mockupNoColors: "Um Mockups hochzuladen, zuerst Farben zur gemeinsamen Liste hinzufügen:"
+    },
+    pick: {
+      count: "{on} / {total} ausgewählt",
+      hint: "Auf eine Farbe klicken, um sie dem Modell hinzuzufügen oder zu entfernen; wird sofort gespeichert. Neue Farben werden hier nicht angelegt; zur gemeinsamen Liste:",
+      showAll: "Alle",
+      showOn: "Im Modell",
+      showOff: "Nicht im Modell",
+      addVisible: "Angezeigte hinzufügen ({count})",
+      removeVisible: "Angezeigte entfernen ({count})",
+      noShared: "Die gemeinsame Farbliste ist leer. Zuerst unter Farben Farben anlegen, dann hier auswählen.",
+      profileHint: "Erstellt ein inaktives Profil mit den Größen des Modells (Size) und seinen {count} ausgewählten Farben (Color). Nichts wird an Etsy gesendet.",
+      mockupTitle: "Mockup-Status",
+      mockupAll: "Alle Farben dieses Modells haben ein leeres Mockup.",
+      mockupMissing: "{count} von {total} Farben haben noch kein leeres Mockup:"
+    }
   },
   studio: {
     noKey: "Kein Gemini-API-Schlüssel. Lege in Vercel die Umgebungsvariable GEMINI_API_KEY an und deploye neu (Einstellungen → KI).",

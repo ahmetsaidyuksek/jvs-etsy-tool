@@ -15,7 +15,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
   - **Liste:** Liste üret, İlanlar.
   - **Listeleme:** *Tasarımlar* (Bölümler, Tasarım yükleme, Boşluk kırp), *Ürün ayarları* (Profiller, Katalog, Mockup şablonları).
   - **Niş ve tasarım:** *Niş* (Niş takvimi, Niş bulucu), *Tasarım stüdyosu* (Prompt üretici, Tasarım üret, Tasarım temizle), *Kişiselleştirme* (Set ve kişiselleştirme, Kişiselleştirme şablonları).
-  - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar ve en altta **Çıkış yap**.
+  - **Hesap** (sol altta): tıklayınca yukarı açılan menü: Sağlık ve senkron, Silinenler, Günlük, Ayarlar ve **Çıkış yap**. Daraltılmış menüde ikon olarak durur.
 - **Üst çubuk:** arama (Ctrl+K), **bildirim zili**, dil, tema. Çıkış düğmesi üst çubuktan kaldırıldı (sol menüde).
 - **Bildirim zili:** iki bölüm.
   - **Kurulum:** eksik kurulum adımları (Etsy ve Drive bağlantısı, Drive ana klasörü, klasör seçici, `CRON_SECRET`, varsayılan kargo / iade / hazırlık süresi / kategori, ilk bölüm, aktif profil, mockup şablonu, katalog renkleri). Tıklayınca ilgili ayar açılır; isteğe bağlı adımlar rozete sayılmaz.
@@ -162,13 +162,18 @@ Bir arama ifadesinin Etsy'deki durumunu ölçer. **Etsy'nin herkese açık arama
 
 ## Katalog (`/katalog`)
 
-Katalog tamamen **senin eklediğin** verilerden oluşur (2026-11-29'da önceki hazır modeller ve tüm renkler silindi). Eski `/katalog/markalar` adresi buraya yönlenir. **Her şey yereldir; Etsy'ye hiçbir çağrı yapılmaz.**
+Katalog tamamen **senin eklediğin** verilerden oluşur. Eski `/katalog/markalar` adresi buraya yönlenir. **Her şey yereldir; Etsy'ye hiçbir çağrı yapılmaz.**
 
-- **1. Ana türler** (`/katalog`): kartlar (marka ve model sayısı, marka adları). **Ana tür ekle** alanı ve hızlı ekleme düğmeleri (Giyim, DTF gang sheet, Takı, Bahçe tabelası, Süs, Bardak ve kupa, Çanta, Tablo ve poster, Şapka, Paspas). Kartta yeniden adlandır / sil (içindeki markalar, modeller ve renkleri de silinir; onay sorulur).
-- **2. Markalar** (`?cat=<id>`): ana türün içindeki markalar ve altlarında modeller. **Marka ekle**, marka başına **Model ekle**; marka yeniden adlandır / sil. Süzgeçler: marka, tür, kime (modellere yazdığın değerlerden oluşur) ve arama.
-- **Model ekle / düzenle** penceresi: model kodu, model adı (zorunlu), tür ve kime (öneri listeli serbest metin: Kısa kollu tişört, Hoodie, Baby tee… / Unisex, Kadın, Çocuk…), bedenler (virgülle), isteğe bağlı ölçü tablosu (satır başına `beden genişlik boy kol`, inç), kumaş, kalıp, özellikler, bakım, notlar.
-- **3. Model sayfası** (`?style=<id>`): bilgiler, **Düzenle**, **Modeli sil**; renkler (addan otomatik renk kodu ve ton, elle değiştirme, toplu yapıştırma, aynı ana türdeki başka modelden kopyalama, silme); seçili renklerle Mockup şablonu renklerine ekle ve Bu modelden profil oluştur; renk uyumu; ölçü tablosu girildiyse beden ölçüleri.
-- **Veri:** `CatalogCategory` → `CatalogBrand` → `CatalogModel` (+ `CatalogColor.styleKey` = model kimliği). Migration `20261214000000_user_catalog`.
+Gezinme **kartlarla** yapılır (soldaki tür listesi ve marka sekmeleri kaldırıldı); üstteki yol satırı (*Katalog › Giyim › Comfort Colors › 1717*) ile girip çıkarsın.
+
+- **Ana ekran** (`/katalog`): **Renkler** kartı (renk sayısı ve renk noktaları), ana tür kartları (marka ve model sayısı, marka adları) ve **+ Ana tür ekle** kartı.
+- **Renkler** (`/katalog/renkler`): **tüm sistemin tek ortak renk listesi.** Renk yalnızca burada oluşturulur, yeniden adlandırılır, renk kodu ve açık/koyu tonu değiştirilir, sıralanır ve silinir; profilden toplu renk alma da burada. Ad benzersizdir ve en fazla 20 karakterdir (Etsy varyasyon adıyla aynı). Yeniden adlandırma her yerde geçerli olur (mockup dosya adları yenilenir, profil eşleşmesi korunur). Mockup'ı olan renk silinemez; silinen renk modellerden de çıkar. Liste en fazla 300 renk.
+- **Ana tür** (`?cat=<id>`): marka kartları (model sayısı ve model kodları), **+ Marka ekle** kartı; ana türü yeniden adlandır / sil.
+- **Marka** (`?brand=<id>`): model kartları (kod, ad, tür · kime · beden aralığı, renk noktaları; rengi olmayan model uyarılı), arama, **Model ekle** kartı; markayı yeniden adlandır / sil.
+- **Model ekle / düzenle** penceresi: model kodu, model adı (zorunlu), tür ve kime (öneri listeli serbest metin), bedenler (virgülle), isteğe bağlı ölçü tablosu (satır başına `beden genişlik boy kol`, inç), kumaş, kalıp, özellikler, bakım, notlar.
+- **Model sayfası** (`?style=<id>`): bilgiler, **Düzenle**, **Modeli sil**; **renkler ortak listeden seçilir**: tüm renkler kutucuk olarak görünür, tıklayınca modele eklenir ya da çıkar (anında kaydedilir); *Tümü / Modelde olanlar / Olmayanlar* ve *açık / koyu* süzgeci, arama, *Görünenleri ekle / çıkar*; aynı ana türdeki başka modelin renklerini kopyalama. Modelde yeni renk oluşturulamaz. **Bu modelden profil oluştur** modelin bedenleri ve renkleriyle pasif profil açar. **Mockup durumu** boş mockup'ı olmayan renkleri listeler. Ölçü tablosu girildiyse beden ölçüleri.
+- **Mockup şablonları:** renk sekmesi ve "yeni renk" kaldırıldı; mockup yüklerken renk ortak listeden seçilir (sayfada Renkler bağlantısı).
+- **Veri:** `CatalogCategory` → `CatalogBrand` → `CatalogModel`; renkler `MockupColor` (ortak liste) ve model bağlantısı `CatalogModelColor` (modelId, colorId). Migration `20261214000000_user_catalog`, `20261218000000_shared_colors` (eski model başına `CatalogColor` tablosu kaldırıldı).
 - **Profil ↔ katalog:** profil düzenleyicisinde **Boş ürün modeli** katalogdaki modellerden seçilir (`ana tür · marka kod – ad`); `{size_chart}` (ölçü tablosu girildiyse) `{fabric}` `{brand}` `{care}` kodları çözülür. Sunucu şablon çözümünden önce modelleri yükler (`loadCatalogRegistry`). Silinen bir model, ona bağlı profillerden otomatik kaldırılır; kayıtta bilinmeyen model kimliği temizlenir.
 
 ## Mockup şablonları (`/bos-mockuplar`) ve mockup üretimi (yalnızca Liste üret'te)

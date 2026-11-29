@@ -11,7 +11,7 @@ import { MockupBoxEditor } from "@/components/profiles/mockup-box-editor";
 import type { PrintArea } from "@/lib/mockups/geometry";
 import { mediaThumbUrl } from "@/lib/profile-media/client";
 import { suggestPlacements, type MockupOptionLists } from "@/lib/profile-media/options";
-import type { LibraryMockupDTO, LibraryState, MockupColorDTO, Shade } from "@/lib/mockup-library/types";
+import type { LibraryMockupDTO, LibraryState, MockupColorDTO } from "@/lib/mockup-library/types";
 import { cn } from "@/lib/utils";
 import { MockupFields, type MockupFieldsValue } from "./mockup-fields";
 
@@ -115,7 +115,6 @@ export function MockupEditDialog({
   onClose,
   onSaved,
   onApplied,
-  onNewColor,
 }: {
   mockup: LibraryMockupDTO;
   /** Kütüphanedeki diğer mockup'lar (kutu kopyalama hedefleri) */
@@ -126,7 +125,6 @@ export function MockupEditDialog({
   onSaved: (s: LibraryState) => void;
   /** Kutular başka mockup'lara uygulandı (editör açık kalır) */
   onApplied: (s: LibraryState) => void;
-  onNewColor: (name: string, shade: Shade) => Promise<string | null>;
 }) {
   const t = useT();
   const [applyOpen, setApplyOpen] = useState(false);
@@ -179,7 +177,7 @@ export function MockupEditDialog({
           colors={colors}
           options={options}
           keep={{ garmentType: mockup.garmentType, genders: mockup.genders, placements: mockup.placements, views: mockup.views }}
-          onNewColor={onNewColor}
+         
           placementExtra={
             <button
               type="button"

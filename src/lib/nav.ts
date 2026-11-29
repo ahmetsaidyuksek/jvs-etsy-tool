@@ -22,7 +22,7 @@ export type NavGroup = {
   id: "main" | "list" | "listing" | "studio" | "system";
   /** Baslik yoksa grup basliksiz ve kapanmaz cizilir. */
   titleKey?: TranslationKey;
-  /** Kenar cubugunun altina sabitlenir. */
+  /** Kenar cubugunun altina sabitlenir; sol altta yukari acilan "Hesap" menusu olarak cizilir. */
   pinnedBottom?: boolean;
   /** Alt basliklar; varsa `items` bunlarin duz birlesimidir. */
   sections?: NavSection[];
@@ -102,7 +102,7 @@ const GROUPS: GroupDef[] = [
   },
   {
     id: "system",
-    titleKey: "nav.groups.system",
+    titleKey: "nav.groups.account",
     pinnedBottom: true,
     items: [
       { label: "Sağlık ve senkron", labelKey: "nav.items.health", href: "/sistem/saglik", icon: Activity },

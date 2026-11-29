@@ -27,6 +27,7 @@ export const en: Dictionary = {
       personal: "Personalization",
     },
     groups: {
+      account: "Account",
       list: "Listings",
       listing: "Listing tools",
       studio: "Niche & design",

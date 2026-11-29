@@ -120,7 +120,7 @@ export async function loadSetup(): Promise<SetupItem[]> {
     prisma.section.count(),
     prisma.listingProfile.count({ where: { isActive: true } }),
     prisma.libraryMockup.count({ where: { status: "uploaded" } }),
-    prisma.catalogColor.groupBy({ by: ["styleKey"] }).then((r) => r.length),
+    prisma.catalogModelColor.groupBy({ by: ["modelId"] }).then((r) => r.length),
   ]);
   const secret = process.env.CRON_SECRET;
   return buildSetup({

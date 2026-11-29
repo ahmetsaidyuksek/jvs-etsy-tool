@@ -125,8 +125,27 @@ export async function listCategories(): Promise<CategoryCard[]> {
   }));
 }
 
-export type ModelCard = CatalogStyle & { colorCount: number };
+/** Kartta gosterilen renk noktalari (ana listeden; ilk birkaci). */
+export type Swatch = { name: string; hex: string | null };
+export type ModelCard = CatalogStyle & { colorCount: number; swatches: Swatch[] };
 export type BrandWithModels = { id: string; name: string; models: ModelCard[] };
+
+const SWATCHES = 10;
+
+/** Modellerin renk sayisi ve ilk renk noktalari (ana liste sirasiyla). */
+async function modelColorInfo(ids: readonly string[]): Promise<Map<string, { count: number; swatches: Swatch[] }>> {
+  const out = new Map<string, { count: number; swatches: Swatch[] }>();
+  if (ids.length === 0) return out;
+  const links = await prisma.catalogModelColor.findMany({ where: { modelId: { in: [...ids] } }, select: { modelId: true, color: { select: { name: true, hex: true, rank: true } } } });
+  links.sort((a, b) => a.color.rank - b.color.rank);
+  for (const l of links) {
+    const cur = out.get(l.modelId) ?? { count: 0, swatches: [] };
+    cur.count++;
+    if (cur.swatches.length < SWATCHES) cur.swatches.push({ name: l.color.name, hex: l.color.hex });
+    out.set(l.modelId, cur);
+  }
+  return out;
+}
 
 export async function getCategoryTree(categoryId: string): Promise<{ id: string; name: string; brands: BrandWithModels[] } | null> {
   const cat = await prisma.catalogCategory.findUnique({
@@ -139,13 +158,20 @@ export async function getCategoryTree(categoryId: string): Promise<{ id: string;
     },
   });
   if (!cat) return null;
-  const rows = await prisma.catalogColor.groupBy({ by: ["styleKey"], _count: { _all: true } });
-  const counts = new Map(rows.map((r) => [r.styleKey, r._count._all]));
-  return {
-    id: cat.id,
-    name: cat.name,
-    brands: cat.brands.map((b) => ({ id: b.id, name: b.name, models: b.models.map((m) => ({ ...toStyle(m), colorCount: counts.get(m.id) ?? 0 })) })),
-  };
+  const info = await modelColorInfo(cat.brands.flatMap((b) => b.models.map((m) => m.id)));
+  const card = (m: ModelRow): ModelCard => ({ ...toStyle(m), colorCount: info.get(m.id)?.count ?? 0, swatches: info.get(m.id)?.swatches ?? [] });
+  return { id: cat.id, name: cat.name, brands: cat.brands.map((b) => ({ id: b.id, name: b.name, models: b.models.map(card) })) };
+}
+
+/** Marka sayfasi: marka, ana turu ve model kartlari. */
+export async function getBrandView(brandId: string): Promise<{ id: string; name: string; category: { id: string; name: string }; models: ModelCard[] } | null> {
+  const b = await prisma.catalogBrand.findUnique({
+    where: { id: brandId },
+    include: { category: { select: { id: true, name: true } }, models: { select: MODEL_SELECT, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
+  });
+  if (!b) return null;
+  const info = await modelColorInfo(b.models.map((m) => m.id));
+  return { id: b.id, name: b.name, category: b.category, models: b.models.map((m) => ({ ...toStyle(m), colorCount: info.get(m.id)?.count ?? 0, swatches: info.get(m.id)?.swatches ?? [] })) };
 }
 
 function nameOrThrow(raw: string): string {
@@ -172,7 +198,7 @@ export async function renameCategory(id: string, rawName: string): Promise<void>
 /** Silinen modellerin renkleri ve profillerdeki model baglantilari temizlenir. */
 async function cleanupModels(ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return;
-  await prisma.catalogColor.deleteMany({ where: { styleKey: { in: [...ids] } } });
+  await prisma.catalogModelColor.deleteMany({ where: { modelId: { in: [...ids] } } });
   await prisma.listingProfile.updateMany({ where: { catalogStyle: { in: [...ids] } }, data: { catalogStyle: null } });
 }
 

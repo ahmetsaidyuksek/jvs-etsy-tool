@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
-import { COLOR_SORTS, SHADES, colorNameError, type ColorProfileOption, type ColorSort, type LibraryState, type MockupColorDTO, type Shade } from "@/lib/mockup-library/types";
+import { COLOR_SORTS, MAX_COLOR_NAME_LENGTH, SHADES, colorNameError, type ColorProfileOption, type ColorSort, type LibraryState, type MockupColorDTO, type Shade } from "@/lib/mockup-library/types";
 import { cn } from "@/lib/utils";
 
 export function ShadeDot({ shade }: { shade: Shade }) {
@@ -207,7 +207,7 @@ export function ColorsPanel({
           <label htmlFor="color-new-name" className="text-sm font-medium">
             {t("mlib.colors.newColor")}
           </label>
-          <Input id="color-new-name" className="w-52" value={name} maxLength={40} placeholder={t("mlib.colors.newPlaceholder")} onChange={(e) => onNameChange(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && !err && (e.preventDefault(), void add())} />
+          <Input id="color-new-name" className="w-52" value={name} maxLength={MAX_COLOR_NAME_LENGTH} placeholder={t("mlib.colors.newPlaceholder")} onChange={(e) => onNameChange(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && !err && (e.preventDefault(), void add())} />
         </div>
         <div className="space-y-1.5">
           <label htmlFor="color-new-hex" className="text-sm font-medium">

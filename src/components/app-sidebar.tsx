@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { ChevronRight, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronRight, ChevronUp, LogOut, PanelLeftClose, PanelLeftOpen, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/app/login/actions";
-import { NAV_GROUPS, activeNavKeys, isNavActive, navKey, type NavItem } from "@/lib/nav";
+import { NAV_GROUPS, activeNavKeys, isNavActive, navKey, type NavGroup, type NavItem } from "@/lib/nav";
 import { useT } from "@/lib/i18n/client";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 // --- Acik/kapali gruplar: bu tarayicida hatirlanir (masaustu ve mobil menu ayni durumu paylasir) ---------------
 const CLOSED_KEY = "nav-closed";
@@ -124,6 +125,62 @@ function Header({ label, open, onToggle, small, desktop }: { label: string; open
   );
 }
 
+/** Sol alttaki "Hesap" dugmesi: Saglik ve senkron, Silinenler, Gunluk, Ayarlar ve Cikis yap YUKARI acilan menude. */
+function AccountMenu({ group, pathname, onNavigate, desktop }: { group: NavGroup; pathname: string; onNavigate?: () => void; desktop: boolean }) {
+  const t = useT();
+  const router = useRouter();
+  const active = group.items.some((i) => isNavActive(pathname, i.href));
+  const label = group.titleKey ? t(group.titleKey) : "";
+  return (
+    <div className="mt-auto border-t border-sidebar-border pt-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <button
+              type="button"
+              title={desktop ? label : undefined}
+              className={cn(
+                "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors data-popup-open:bg-sidebar-accent",
+                active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+                desktop && "sb-collapsed:justify-center sb-collapsed:px-0",
+              )}
+              data-testid="sidebar-account"
+            />
+          }
+        >
+          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground">
+            <UserRound className="size-3.5" />
+          </span>
+          <span className={cn("flex-1 truncate text-left", desktop && "sb-collapsed:sr-only")}>{label}</span>
+          <ChevronUp className={cn("size-4 shrink-0 text-muted-foreground", desktop && "sb-collapsed:hidden")} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" sideOffset={6} className="w-60">
+          {group.items.map((item) => {
+            const Icon = item.icon;
+            const on = isNavActive(pathname, item.href);
+            return (
+              <DropdownMenuItem
+                key={item.href}
+                className={cn("py-1.5", on && "bg-accent font-medium")}
+                onClick={() => {
+                  router.push(item.href);
+                  onNavigate?.();
+                }}
+              >
+                <Icon /> {t(item.labelKey)}
+              </DropdownMenuItem>
+            );
+          })}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" className="py-1.5" onClick={() => void logoutAction()} data-testid="sidebar-logout">
+            <LogOut /> {t("header.logout")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 /** Navigation links with collapsible groups and sub-sections. Shared by desktop sidebar and mobile sheet. */
 export function SidebarNav({ onNavigate, desktop = false }: SidebarNavProps) {
   const pathname = usePathname();
@@ -149,6 +206,7 @@ export function SidebarNav({ onNavigate, desktop = false }: SidebarNavProps) {
   return (
     <nav className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3", desktop && "sb-collapsed:gap-1 sb-collapsed:px-2")}>
       {NAV_GROUPS.map((group) => {
+        if (group.pinnedBottom) return <AccountMenu key={group.id} group={group} pathname={pathname} onNavigate={onNavigate} desktop={desktop} />;
         const gOpen = !closed.has(navKey(group.id));
         return (
           <div key={group.id} className={cn("flex flex-col gap-0.5", group.pinnedBottom && "mt-auto")}>
@@ -174,22 +232,6 @@ export function SidebarNav({ onNavigate, desktop = false }: SidebarNavProps) {
                     );
                   })
                 : group.items.map((item) => <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} desktop={desktop} />)}
-              {group.id === "system" && (
-                <form action={logoutAction}>
-                  <button
-                    type="submit"
-                    title={desktop ? t("header.logout") : undefined}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
-                      desktop && "sb-collapsed:justify-center sb-collapsed:px-0",
-                    )}
-                    data-testid="sidebar-logout"
-                  >
-                    <LogOut className="size-4 shrink-0" />
-                    <span className={cn(desktop && "sb-collapsed:sr-only")}>{t("header.logout")}</span>
-                  </button>
-                </form>
-              )}
             </div>
           </div>
         );

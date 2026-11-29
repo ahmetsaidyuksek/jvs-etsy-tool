@@ -39,6 +39,7 @@ function refresh() {
   revalidatePath("/bos-mockuplar");
   revalidatePath("/profiles", "layout");
   revalidatePath("/mockup");
+  revalidatePath("/katalog", "layout");
 }
 
 // --- Renkler ---------------------------------------------------------------------------------

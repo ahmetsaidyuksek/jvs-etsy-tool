@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { classifyPicked } from "@/lib/profile-media/import-plan";
 import type { MockupOptionLists } from "@/lib/profile-media/options";
 import { IMAGE_MIME_TYPES } from "@/lib/profile-media/types";
-import type { LibraryState, MockupColorDTO, Shade } from "@/lib/mockup-library/types";
+import type { LibraryState, MockupColorDTO } from "@/lib/mockup-library/types";
 import { EMPTY_FIELDS, MockupFields, type MockupFieldsValue } from "./mockup-fields";
 
 type Row = { item: PickedItem; fields: MockupFieldsValue };
@@ -24,7 +24,6 @@ export function DriveImportLibrary({
   defaults,
   disabled,
   onState,
-  onNewColor,
 }: {
   colors: MockupColorDTO[];
   options: MockupOptionLists;
@@ -32,7 +31,6 @@ export function DriveImportLibrary({
   defaults: MockupFieldsValue;
   disabled: boolean;
   onState: (s: LibraryState) => void;
-  onNewColor: (name: string, shade: Shade) => Promise<string | null>;
 }) {
   const t = useT();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -103,7 +101,7 @@ export function DriveImportLibrary({
                 <p className="truncate text-sm font-medium" title={r.item.name}>
                   {r.item.name}
                 </p>
-                <MockupFields idPrefix={`imp-${i}`} value={r.fields} onChange={(f) => patch(i, f)} colors={colors} options={options} onNewColor={onNewColor} />
+                <MockupFields idPrefix={`imp-${i}`} value={r.fields} onChange={(f) => patch(i, f)} colors={colors} options={options} />
               </li>
             ))}
           </ul>

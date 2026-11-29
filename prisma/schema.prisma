@@ -324,6 +324,7 @@ model MockupColor {
   rank      Int             @default(0)
   createdAt DateTime        @default(now())
   mockups   LibraryMockup[]
+  models    CatalogModelColor[]
 }
 
 /// Kutuphane bos mockup'i: profilden bagimsiz; baski kutulari mockup'a aittir (tum profiller paylasir).
@@ -622,21 +623,16 @@ model NicheIdea {
   @@index([status])
 }
 
-/// Katalog modelinin rengi (kullanici ekler; renk kodu addan tahmin edilir, elle degistirilebilir). Model listesi kodda (src/lib/brand-catalog/models.ts).
-model CatalogColor {
-  id        String   @id @default(cuid())
-  /// Katalog model anahtari, ornegin "cc-1717"
-  styleKey  String
-  name      String
-  /// #RRGGBB
-  hex       String?
-  /// light | dark
-  shade     String   @default("light")
-  rank      Int      @default(0)
-  createdAt DateTime @default(now())
+/// Modelin sundugu renkler: ana renk listesine (MockupColor) baglanti. Renkler yalnizca Katalog -> Renkler'de olusturulur.
+model CatalogModelColor {
+  modelId String
+  model   CatalogModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  colorId String
+  color   MockupColor  @relation(fields: [colorId], references: [id], onDelete: Cascade)
+  rank    Int          @default(0)
 
-  @@unique([styleKey, name])
-  @@index([styleKey])
+  @@id([modelId, colorId])
+  @@index([colorId])
 }
 
 /// Ust cubuktaki bildirimler (yeni siparis, senkron sonucu, gonderim hatasi...). Metin ceviri anahtariyla gosterilir: notify.kinds.<kind>.
@@ -701,6 +697,7 @@ model CatalogModel {
   sortOrder Int          @default(0)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+  colors    CatalogModelColor[]
 
   @@index([brandId])
 }
