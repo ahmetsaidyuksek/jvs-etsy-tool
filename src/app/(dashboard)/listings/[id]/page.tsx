@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { parseProfileModels } from "@/lib/brand-catalog/multi-profile";
 import { getCatalogStyle } from "@/lib/brand-catalog/tree";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -123,7 +124,7 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
   const [defaults, options, profile, skuRow, sectionRow, readiness] = await Promise.all([
     getListingDefaults(),
     loadEtsyOptions(),
-    listing.profileId ? prisma.listingProfile.findUnique({ where: { id: listing.profileId }, select: { name: true, catalogStyle: true } }) : null,
+    listing.profileId ? prisma.listingProfile.findUnique({ where: { id: listing.profileId }, select: { name: true, catalogStyle: true, catalogModels: true } }) : null,
     listing.skuId ? prisma.sku.findUnique({ where: { id: listing.skuId }, select: { code: true, _count: { select: { designs: true } } } }) : null,
     listing.sectionId ? prisma.section.findUnique({ where: { id: listing.sectionId }, select: { name: true } }) : null,
     computeReadiness([listing], t),
@@ -196,7 +197,7 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
         initial={formValuesFromListing(listing)}
         options={options}
         hints={buildDefaultHints(defaults, options)}
-        templateInfo={{ skuCode: skuRow?.code ?? listing.sku, sectionName: sectionRow?.name ?? null, designCount: skuRow?._count.designs ?? null, catalogStyle: catalogModel }}
+        templateInfo={{ skuCode: skuRow?.code ?? listing.sku, sectionName: sectionRow?.name ?? null, designCount: skuRow?._count.designs ?? null, catalogStyle: catalogModel, catalogModels: parseProfileModels(profile?.catalogModels) }}
       />
     </div>
   );

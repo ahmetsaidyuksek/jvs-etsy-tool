@@ -247,6 +247,8 @@ model ListingProfile {
   fixedPhotosPosition  String               @default("after")
   /// Marka katalogu modeli (src/lib/brand-catalog; ornegin "cc-1717"); null = yok. {size_chart} {fabric} {brand} {care} sablon kodlari icin.
   catalogStyle         String?
+  /// Cok modelli profil: JSON [{ id, label }] (ilk = ana model = catalogStyle). Bos = tek model (catalogStyle).
+  catalogModels        String              @default("[]")
   listings             Listing[]
   media                ProfileMedia[]
   blankMockups         BlankMockup[]

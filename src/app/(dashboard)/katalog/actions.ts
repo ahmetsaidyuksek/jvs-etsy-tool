@@ -4,7 +4,21 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
-import { CatalogError, addStyleColors, copyStyleColors, createProfileFromStyle, removeStyleColors, type ProfileFromStyleResult } from "@/lib/brand-catalog/service";
+import {
+  CatalogError,
+  addStyleColors,
+  applyProfileSync,
+  copyStyleColors,
+  createProfileFromModels,
+  createProfileFromStyle,
+  previewProfileFromModels,
+  previewProfileSync,
+  removeStyleColors,
+  type ProfileFromStyleResult,
+  type ProfileModelEntry,
+  type SyncPreview,
+} from "@/lib/brand-catalog/service";
+import type { BuildReport } from "@/lib/brand-catalog/multi-profile";
 import { createBrand, createCategory, createModel, deleteBrand, deleteCategory, deleteModel, renameBrand, renameCategory, setCategoryTaxonomy, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
 import { getT } from "@/lib/i18n/server";
 import type { TranslationKey } from "@/lib/i18n/types";
@@ -196,4 +210,56 @@ export async function setModelTaxonomyAction(id: string, taxonomyId: number | nu
   const p = z.object({ id: id64, taxonomyId: z.number().int().positive().nullable() }).safeParse({ id, taxonomyId });
   if (!p.success) return invalid();
   return run(() => setModelTaxonomy(p.data.id, p.data.taxonomyId), "Modelin Etsy kategorisi güncellendi");
+}
+
+// --- Cok modelli profil ----------------------------------------------------------------------------
+
+const entriesSchema = z.array(z.object({ id: id64, label: z.string().max(40) })).min(1).max(10);
+
+export async function previewProfileFromModelsAction(entries: ProfileModelEntry[]): Promise<CatalogResult<BuildReport>> {
+  await requireSession();
+  const p = entriesSchema.safeParse(entries);
+  if (!p.success) return invalid();
+  try {
+    return { ok: true, data: await previewProfileFromModels(p.data) };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function createProfileFromModelsAction(entries: ProfileModelEntry[], name: string): Promise<CatalogResult<ProfileFromStyleResult>> {
+  await requireSession();
+  const p = z.object({ entries: entriesSchema, name: z.string().max(80) }).safeParse({ entries, name });
+  if (!p.success) return invalid();
+  try {
+    const r = await createProfileFromModels(p.data.entries, p.data.name);
+    await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: r.id, label: `Profil katalog modellerinden oluşturuldu: ${r.name}`, details: { models: p.data.entries.length } });
+    revalidatePath("/profiles");
+    return { ok: true, data: r };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function previewProfileSyncAction(profileId: string): Promise<CatalogResult<SyncPreview>> {
+  await requireSession();
+  if (!id64.safeParse(profileId).success) return invalid();
+  try {
+    return { ok: true, data: await previewProfileSync(profileId) };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function applyProfileSyncAction(profileId: string): Promise<CatalogResult<SyncPreview>> {
+  await requireSession();
+  if (!id64.safeParse(profileId).success) return invalid();
+  try {
+    const r = await applyProfileSync(profileId);
+    await logActivity({ action: "edit.profile", entityType: "profile", entityId: profileId, label: "Profil varyasyonları katalog modellerinden güncellendi", details: { changes: r.changes.join("; ").slice(0, 500) } });
+    revalidatePath("/profiles", "layout");
+    return { ok: true, data: r };
+  } catch (err) {
+    return fail(err);
+  }
 }

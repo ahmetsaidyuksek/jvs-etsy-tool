@@ -12,7 +12,9 @@ import type { ProfileDTO } from "@/lib/profiles/types";
 import { listLinkedListings } from "@/lib/profiles/propagate-service";
 import { getProfile } from "@/lib/repositories/profiles";
 import { getFeeConfig, getListingDefaults } from "@/lib/settings";
-import { listCatalogStyles } from "@/lib/brand-catalog/tree";
+import { getCatalogStyle, listCatalogStyles } from "@/lib/brand-catalog/tree";
+import { profileModelEntries } from "@/lib/brand-catalog/service";
+import { ProfileModelsSync, type ProfileModelInfo } from "@/components/catalog/profile-models-sync";
 import { ProfileTranslationsEditor, type ProfileLanguage } from "@/components/translations/profile-translations-editor";
 import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations/languages";
 import { getProfileTemplates } from "@/lib/translations/service";
@@ -36,7 +38,13 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
     const tpl = templates.find((x) => x.language === language);
     return { language, supported: isEtsySupportedLanguage(language), template: tpl ? { title: tpl.title, description: tpl.description, tags: tpl.tags } : null };
   });
+  const entries = await profileModelEntries(profile.id);
+  const modelInfos: ProfileModelInfo[] = (await Promise.all(entries.map(async (e) => ({ e, s: await getCatalogStyle(e.id) }))))
+    .filter((x) => x.s)
+    .map(({ e, s }) => ({ id: e.id, label: entries.length > 1 ? e.label : "", title: [s!.brand, s!.style, s!.name].filter(Boolean).join(" ") }));
   return (
+    <>
+    {modelInfos.length > 0 && <ProfileModelsSync profileId={profile.id} models={modelInfos} />}
     <ProfileForm
       catalogModels={await listCatalogStyles()}
       key={profile.updatedAt.getTime()}
@@ -58,6 +66,7 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
         />
       }
     />
+    </>
   );
 }
 

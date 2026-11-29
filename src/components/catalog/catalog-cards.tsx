@@ -179,9 +179,14 @@ export function CatalogHome({ categories }: { categories: CategoryCardView[] }) 
   const { pending, act, router } = useAct();
   return (
     <div className="space-y-5" data-testid="catalog-home">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">{t("ctlg.title")}</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">{t("ctlg.subtitle")}</p>
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold tracking-tight">{t("ctlg.title")}</h1>
+          <p className="max-w-3xl text-sm text-muted-foreground">{t("ctlg.subtitle")}</p>
+        </div>
+        <Link href="/katalog/profil-olustur" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90" data-testid="catalog-compose">
+          {t("ctlg.multi.title")}
+        </Link>
       </div>
       <ul className={GRID}>
         {categories.map((c) => (

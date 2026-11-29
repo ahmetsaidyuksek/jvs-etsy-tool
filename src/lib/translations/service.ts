@@ -1,5 +1,6 @@
 import "server-only";
 import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
+import { parseProfileModels } from "@/lib/brand-catalog/multi-profile";
 import { prisma } from "@/lib/db";
 import { parseJsonArray, type ListingDTO } from "@/lib/listing-types";
 import { getListing } from "@/lib/repositories/listings";
@@ -20,10 +21,10 @@ export async function loadTemplateExtra(l: Pick<ListingDTO, "skuId" | "sectionId
   const [sku, section, profile] = await Promise.all([
     l.skuId ? prisma.sku.findUnique({ where: { id: l.skuId }, select: { code: true, _count: { select: { designs: true } } } }) : null,
     l.sectionId ? prisma.section.findUnique({ where: { id: l.sectionId }, select: { name: true } }) : null,
-    l.profileId ? prisma.listingProfile.findUnique({ where: { id: l.profileId }, select: { catalogStyle: true } }) : null,
+    l.profileId ? prisma.listingProfile.findUnique({ where: { id: l.profileId }, select: { catalogStyle: true, catalogModels: true } }) : null,
     loadCatalogRegistry(),
   ]);
-  return { skuCode: sku?.code ?? l.sku, sectionName: section?.name ?? null, designCount: sku?._count.designs ?? null, catalogStyle: profile?.catalogStyle ?? null };
+  return { skuCode: sku?.code ?? l.sku, sectionName: section?.name ?? null, designCount: sku?._count.designs ?? null, catalogStyle: profile?.catalogStyle ?? null, catalogModels: parseProfileModels(profile?.catalogModels) };
 }
 
 export async function getProfileTemplates(profileId: string): Promise<ProfileTemplateRow[]> {

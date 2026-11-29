@@ -355,6 +355,62 @@ export const flowPartsEn: FlowParts = {
       added: "Added: {name}",
       confirmDelete: "Delete \"{name}\"? The Drive file is moved to trash.",
       noDrive: "Google Drive is not connected; to upload images go to Settings → Google Drive."
+    },
+    multi: {
+      title: "Create profile",
+      subtitle: "A profile from one or more models. One model: Size × Color; several: Style × Size × Color. Sizes and colors are merged; sizes/colors a model lacks and combinations closed in its table are turned off automatically. The main model (crown) provides the category and description codes.",
+      noModels: "The catalog has no models. Add a main type, brand and model first.",
+      colorN: "{count} colors",
+      main: "Main",
+      mainHint: "Main model: the listing's Etsy category and the {brand} {fabric} {care} codes come from it.",
+      makeMain: "Make main",
+      styleLabel: "Style name",
+      check: "Check",
+      pickHint: "Pick models on the left.",
+      single: "One model: Size × Color.",
+      multi: "{count} models: Style × Size × Color.",
+      sizes: "Sizes ({count})",
+      colors: "{count} colors",
+      products: "{enabled} on / {total} combinations (Etsy limit {cap})",
+      closed: "{count} combinations off",
+      missingSizes: "Missing sizes: {list}",
+      missingColors: "Missing colors: {list}",
+      photos: "Model images added to listings: {count}",
+      ok: "The profile can be created.",
+      name: "Profile name (optional)",
+      namePh: "Empty = from model names",
+      create: "Create profile",
+      createHint: "The profile is created inactive and local; set prices in the profile editor. Nothing is sent to Etsy.",
+      withOthers: "Create a profile together with other models →",
+      err: {
+        dupLabels: "Style names must differ.",
+        emptyLabel: "Give every model a Style name.",
+        noSizes: "The selected models have no sizes.",
+        noColors: "The selected models have no colors.",
+        tooManySizes: "A variation can have at most 70 sizes.",
+        tooManyColors: "A variation can have at most 70 colors.",
+        tooManyProducts: "The number of combinations exceeds Etsy's limit; use fewer models or colors.",
+        noneEnabled: "No combination is on.",
+        noModels: "No catalog model is linked to this profile."
+      },
+      warn: {
+        modelNoColors: "A model has no colors selected; all its combinations will be off.",
+        noCosts: "A model has no size costs; the profit calculation will be incomplete."
+      }
+    },
+    sync: {
+      title: "Catalog models",
+      hint: "This profile was built from catalog models. When sizes, colors, combinations or costs change on a model, use \"Update from models\"; prices are kept.",
+      run: "Update from models",
+      previewHint: "Changes to apply (this profile only; listings are sent to Etsy separately):",
+      none: "No changes; the profile matches the models.",
+      added: "{name} to add: {list}",
+      removed: "{name} to remove: {list}",
+      closed: "{count} combinations will be turned off",
+      opened: "{count} combinations will be turned on",
+      costs: "Costs will be updated",
+      apply: "Apply",
+      done: "Profile updated from the models."
     }
   },
   studio: {

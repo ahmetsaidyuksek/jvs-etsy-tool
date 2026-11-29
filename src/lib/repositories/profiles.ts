@@ -29,7 +29,7 @@ import {
   type LegacyVariations,
 } from "@/lib/variations/legacy";
 import { serializeVariationModel } from "@/lib/variations/model";
-import { inputToModel } from "@/lib/variations/schema";
+import { inputToModel, variationsInputSchema } from "@/lib/variations/schema";
 import type { VariationModel } from "@/lib/variations/types";
 
 /** Kullaniciya gosterilebilecek Turkce hata. */
@@ -279,4 +279,21 @@ export async function existingProfileNames(names: string[]): Promise<Set<string>
   if (names.length === 0) return new Set();
   const rows = await prisma.listingProfile.findMany({ where: { name: { in: names } }, select: { name: true } });
   return new Set(rows.map((r) => r.name));
+}
+
+/**
+ * Yalnizca varyasyonlari yazar (Katalog: "Modellerden guncelle"). Girdi DOLAR (variationsInputSchema); dogrulanir.
+ * Diger profil alanlarina dokunmaz. Doner: guncellenmis profil ya da null.
+ */
+export async function setProfileVariations(id: string, variations: ProfileInput["variations"]): Promise<ProfileDTO | null> {
+  const before = await prisma.listingProfile.findUnique({ where: { id } });
+  if (!before || !variations) return null;
+  const parsed = variationsInputSchema.safeParse(variations);
+  if (!parsed.success) throw new ProfileError(parsed.error.issues[0]?.message ?? "Geçersiz varyasyonlar.");
+  const model = inputToModel(parsed.data);
+  const row = await prisma.listingProfile.update({
+    where: { id },
+    data: { variationsJson: serializeVariationModel(model), ...modelToLegacyColumns(model, { sizeName: before.sizeName, colorName: before.colorName }) },
+  });
+  return toDTO(row);
 }

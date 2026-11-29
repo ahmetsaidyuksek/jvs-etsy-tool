@@ -1,5 +1,6 @@
 import "server-only";
 import { listingModelPhotos } from "@/lib/brand-catalog/media";
+import { profileModelIds } from "@/lib/brand-catalog/multi-profile";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
 import {
@@ -120,7 +121,7 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
     garmentNotes,
     fixedPhotos: [
       ...uploaded.filter((m) => m.kind === "photo").map((m) => ({ id: m.id, fileName: m.fileName })),
-      ...(await listingModelPhotos(profile.catalogStyle ? [profile.catalogStyle] : [])),
+      ...(await listingModelPhotos(profileModelIds(profile))),
     ],
     video: video ? { id: video.id, fileName: video.fileName } : null,
     previousCount,

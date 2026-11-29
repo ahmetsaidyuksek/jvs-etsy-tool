@@ -1,7 +1,7 @@
 // Ilan sablon kodlari ({title}, {sku}, {colors} ...). Saf ve istemci-guvenli (I/O yok).
 // Sablon metni profilde/ilanda OLDUGU GIBI saklanir; kodlar Etsy'ye gonderilirken (canli) cozulur.
 import { priceMatrixKey, type PriceMatrixEntry } from "@/lib/listing-types";
-import { catalogTemplateValues, type CatalogTemplateValues } from "@/lib/brand-catalog/catalog";
+import { catalogTemplateValues, catalogTemplateValuesMulti, type CatalogTemplateValues } from "@/lib/brand-catalog/catalog";
 import type { CatalogStyle } from "@/lib/brand-catalog/types";
 import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import { identifyAxes, type InventoryOpts } from "@/lib/sync/inventory";
@@ -148,6 +148,8 @@ export type TemplateExtra = {
   designCount?: number | null;
   /** Profilin katalog modeli: model kimligi (sunucuda loadCatalogRegistry() ile cozulur) ya da cozulmus model; yoksa katalog kodlari bos */
   catalogStyle?: string | CatalogStyle | null;
+  /** Cok modelli profil: [{ id, label }] (2+ ise kodlar model basina gruplanir) */
+  catalogModels?: readonly { id: string; label: string }[] | null;
 };
 
 /**
@@ -195,7 +197,7 @@ export function buildTemplateContext(l: TemplateListingData, extra: TemplateExtr
     variations: props.map((p, i) => ({ name: p.name, values: valuesOf(i) })),
     priceCents: l.price,
     minPriceCents,
-    catalog: catalogTemplateValues(extra.catalogStyle, valuesOf(axes.size)),
+    catalog: (extra.catalogModels && extra.catalogModels.length > 1 ? catalogTemplateValuesMulti(extra.catalogModels, valuesOf(axes.size)) : null) ?? catalogTemplateValues(extra.catalogStyle, valuesOf(axes.size)),
   };
 }
 

@@ -354,6 +354,62 @@ export const flowPartsTr = {
       added: "Eklendi: {name}",
       confirmDelete: "\"{name}\" silinsin mi? Drive'daki dosya çöpe taşınır.",
       noDrive: "Google Drive bağlı değil; görsel yüklemek için Ayarlar → Google Drive."
+    },
+    multi: {
+      title: "Profil oluştur",
+      subtitle: "Bir ya da birden çok modelden profil. Tek model: Size × Color; birden çok: Style × Size × Color. Bedenler ve renkler birleşir; bir modelde olmayan beden/renk ve modelin tablosunda kapalı olanlar otomatik kapatılır. Ana model (taç) kategoriyi ve açıklama kodlarını verir.",
+      noModels: "Katalogda model yok. Önce ana tür, marka ve model ekle.",
+      colorN: "{count} renk",
+      main: "Ana",
+      mainHint: "Ana model: ilanın Etsy kategorisi ve {brand} {fabric} {care} kodları bundan gelir.",
+      makeMain: "Ana yap",
+      styleLabel: "Style adı",
+      check: "Kontrol",
+      pickHint: "Soldan model seç.",
+      single: "Tek model: Size × Color.",
+      multi: "{count} model: Style × Size × Color.",
+      sizes: "Bedenler ({count})",
+      colors: "{count} renk",
+      products: "{enabled} açık / {total} kombinasyon (Etsy sınırı {cap})",
+      closed: "{count} kombinasyon kapalı",
+      missingSizes: "Olmayan bedenler: {list}",
+      missingColors: "Olmayan renkler: {list}",
+      photos: "İlana eklenecek model görseli: {count}",
+      ok: "Profil oluşturulabilir.",
+      name: "Profil adı (isteğe bağlı)",
+      namePh: "Boşsa model adlarından",
+      create: "Profili oluştur",
+      createHint: "Profil pasif ve yerel oluşur; fiyatları profil düzenleyicide verirsin. Etsy'ye hiçbir şey gönderilmez.",
+      withOthers: "Başka modellerle birlikte profil oluştur →",
+      err: {
+        dupLabels: "Style adları farklı olmalı.",
+        emptyLabel: "Her modele bir Style adı ver.",
+        noSizes: "Seçilen modellerde beden yok.",
+        noColors: "Seçilen modellerde renk yok.",
+        tooManySizes: "Bir varyasyonda en fazla 70 beden olabilir.",
+        tooManyColors: "Bir varyasyonda en fazla 70 renk olabilir.",
+        tooManyProducts: "Kombinasyon sayısı Etsy sınırını aşıyor; model ya da renk azalt.",
+        noneEnabled: "Hiç açık kombinasyon yok.",
+        noModels: "Bu profile bağlı katalog modeli yok."
+      },
+      warn: {
+        modelNoColors: "Bir modelde hiç renk seçili değil; o modelin tüm kombinasyonları kapalı olur.",
+        noCosts: "Bir modelde beden maliyeti yok; kâr hesabı eksik kalır."
+      }
+    },
+    sync: {
+      title: "Katalog modelleri",
+      hint: "Bu profil katalog modellerinden kuruldu. Modelde beden, renk, kombinasyon ya da maliyet değişince \"Modellerden güncelle\" ile profile aktar; fiyatlar korunur.",
+      run: "Modellerden güncelle",
+      previewHint: "Uygulanacak değişiklikler (yalnızca bu profil; ilanlar Etsy'ye ayrıca gönderilir):",
+      none: "Değişiklik yok; profil modellerle aynı.",
+      added: "{name} eklenecek: {list}",
+      removed: "{name} çıkacak: {list}",
+      closed: "{count} kombinasyon kapanacak",
+      opened: "{count} kombinasyon açılacak",
+      costs: "Maliyetler güncellenecek",
+      apply: "Uygula",
+      done: "Profil modellerden güncellendi."
     }
   },
   studio: {

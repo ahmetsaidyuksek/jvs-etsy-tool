@@ -32,8 +32,9 @@ export function catalogProfileName(style: CatalogStyle): string {
 }
 
 /** Yeni profilin aciklama sablonu (yeni sablon kodlariyla). */
-export function catalogDescriptionTemplate(): string {
-  return ["{title}", "", "Brand and fabric: {brand}", "{fabric}", "", "{size_chart}", "", "Available colors: {colors}", "", "Care: {care}"].join("\n");
+export function catalogDescriptionTemplate(multi = false): string {
+  if (multi) return ["{title}", "", "Available styles:", "{models}", "", "{size_chart}", "", "Available colors: {colors}", "{availability}", "", "Care: {care}"].join("\n");
+  return ["{title}", "", "Brand and fabric: {brand}", "{fabric}", "", "{size_chart}", "", "Available colors: {colors}", "{availability}", "", "Care: {care}"].join("\n");
 }
 
 export type CatalogProfileInputOpts = { colors: readonly CatalogColor[]; shades?: ShadeOverrides; name?: string; price?: number };

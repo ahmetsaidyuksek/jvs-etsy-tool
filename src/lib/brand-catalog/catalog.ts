@@ -162,3 +162,28 @@ export function compareColors<C extends { name: string }>(styleColors: readonly 
   const notOffered = libraryNames.filter((n) => !offered.has(normalizeColorName(n)));
   return { missing, notOffered, matched: styleColors.length - missing.length };
 }
+
+/**
+ * Cok modelli profil: kodlar model basina gruplanir. {size_chart} her model icin baslikli tablo, {models} "Style: ..."
+ * satirlari, {availability} model etiketiyle. {fabric} {brand} {care} ana modelden (ilk). Bilinmeyen modeller atlanir.
+ */
+export function catalogTemplateValuesMulti(entries: readonly { id: string; label: string }[], offeredSizes?: readonly string[] | null): CatalogTemplateValues | null {
+  const list = entries.map((e) => ({ label: e.label, s: findStyle(e.id) })).filter((x): x is { label: string; s: CatalogStyle } => !!x.s);
+  // Modeller cozulemiyorsa (ornegin istemcide kayit yuklu degil) null: cagiran tek model degerlerine duser.
+  if (list.length < 2) return null;
+  const main = catalogTemplateValues(list[0].s, offeredSizes);
+  const name = (x: { label: string; s: CatalogStyle }) => x.label || x.s.kind || brandLabel(x.s);
+  const charts = list
+    .filter((x) => Object.keys(x.s.sizeChart).length > 0)
+    .map((x) => `${name(x).toUpperCase()} (${brandLabel(x.s)})\n${sizeChartText(x.s, { sizes: offeredSizes?.filter((z) => x.s.sizes.includes(z)) })}`);
+  const avail = list.flatMap((x) => {
+    const t = availabilityText(x.s, offeredSizes);
+    return t ? t.split("\n").map((line) => `${name(x)} — ${line}`) : [];
+  });
+  return {
+    ...main,
+    sizeChart: charts.join("\n\n"),
+    models: list.map((x) => `${name(x)}: ${modelsText(x.s)}`).join("\n"),
+    availability: avail.join("\n"),
+  };
+}

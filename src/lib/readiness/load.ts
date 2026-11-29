@@ -1,6 +1,7 @@
 // "Yayina hazirlik" kontrolu icin gereken baglami TEK SEFERDE (toplu) yukler ve listeler icin sonuc haritasi uretir.
 import "server-only";
 import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
+import { parseProfileModels } from "@/lib/brand-catalog/multi-profile";
 import { prisma } from "@/lib/db";
 import type { ListingDTO } from "@/lib/listing-types";
 import { listListingsFull } from "@/lib/repositories/listings";
@@ -47,11 +48,13 @@ export async function computeReadiness(listings: readonly ListingDTO[], t?: TFun
   const colorNames = new Map<string, string>();
   await loadCatalogRegistry();
   const catalogStyles = new Map<string, string | null>();
+  const catalogModels = new Map<string, { id: string; label: string }[]>();
   for (const ids of chunks(profileIds)) {
-    const rows = await prisma.listingProfile.findMany({ where: { id: { in: ids } }, select: { id: true, colorName: true, catalogStyle: true } });
+    const rows = await prisma.listingProfile.findMany({ where: { id: { in: ids } }, select: { id: true, colorName: true, catalogStyle: true, catalogModels: true } });
     for (const r of rows) {
       colorNames.set(r.id, r.colorName);
       catalogStyles.set(r.id, r.catalogStyle);
+      catalogModels.set(r.id, parseProfileModels(r.catalogModels));
     }
   }
 
@@ -89,7 +92,7 @@ export async function computeReadiness(listings: readonly ListingDTO[], t?: TFun
       l.id,
       checkListingReadiness(l, {
         defaults,
-        template: { skuCode: sku?.code ?? l.sku, sectionName: l.sectionId ? (sections.get(l.sectionId) ?? null) : null, designCount: sku?.designs ?? null, catalogStyle: l.profileId ? (catalogStyles.get(l.profileId) ?? null) : null },
+        template: { skuCode: sku?.code ?? l.sku, sectionName: l.sectionId ? (sections.get(l.sectionId) ?? null) : null, designCount: sku?.designs ?? null, catalogStyle: l.profileId ? (catalogStyles.get(l.profileId) ?? null) : null, catalogModels: l.profileId ? (catalogModels.get(l.profileId) ?? null) : null },
         mockupColors,
         colorName: l.profileId ? colorNames.get(l.profileId) : undefined,
         t,

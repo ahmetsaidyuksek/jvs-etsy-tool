@@ -54,7 +54,7 @@ before(async () => {
   assert.ok(listMigrations().includes(MIGRATION));
   await applyMigrations(scratch.client, [MIGRATION]);
   // Sonradan ListingProfile'a eklenen sutunlar (repository bunlari okur): marka katalogu modeli
-  await applyMigrations(scratch.client, ["20261208000000_brand_catalog"]);
+  await applyMigrations(scratch.client, ["20261208000000_brand_catalog", "20261221000000_profile_models"]);
   process.env.DATABASE_URL = scratch.url;
   ({ prisma } = await import("@/lib/db"));
   repo = await import("./profiles");

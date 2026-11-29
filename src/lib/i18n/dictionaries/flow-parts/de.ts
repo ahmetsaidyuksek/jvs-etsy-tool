@@ -355,6 +355,62 @@ export const flowPartsDe: FlowParts = {
       added: "Hinzugefügt: {name}",
       confirmDelete: "„{name}“ löschen? Die Drive-Datei kommt in den Papierkorb.",
       noDrive: "Google Drive ist nicht verbunden; zum Hochladen Einstellungen → Google Drive."
+    },
+    multi: {
+      title: "Profil erstellen",
+      subtitle: "Ein Profil aus einem oder mehreren Modellen. Ein Modell: Size × Color; mehrere: Style × Size × Color. Größen und Farben werden zusammengeführt; fehlende Größen/Farben und in der Modelltabelle deaktivierte Kombinationen werden automatisch abgeschaltet. Das Hauptmodell (Krone) liefert Kategorie und Beschreibungscodes.",
+      noModels: "Der Katalog hat keine Modelle. Zuerst Hauptart, Marke und Modell anlegen.",
+      colorN: "{count} Farben",
+      main: "Haupt",
+      mainHint: "Hauptmodell: Etsy-Kategorie des Inserats und die Codes {brand} {fabric} {care} stammen davon.",
+      makeMain: "Zum Hauptmodell",
+      styleLabel: "Style-Name",
+      check: "Prüfung",
+      pickHint: "Links Modelle wählen.",
+      single: "Ein Modell: Size × Color.",
+      multi: "{count} Modelle: Style × Size × Color.",
+      sizes: "Größen ({count})",
+      colors: "{count} Farben",
+      products: "{enabled} aktiv / {total} Kombinationen (Etsy-Grenze {cap})",
+      closed: "{count} Kombinationen aus",
+      missingSizes: "Fehlende Größen: {list}",
+      missingColors: "Fehlende Farben: {list}",
+      photos: "Modellbilder fürs Inserat: {count}",
+      ok: "Das Profil kann erstellt werden.",
+      name: "Profilname (optional)",
+      namePh: "Leer = aus Modellnamen",
+      create: "Profil erstellen",
+      createHint: "Das Profil wird inaktiv und lokal erstellt; Preise im Profileditor setzen. Nichts wird an Etsy gesendet.",
+      withOthers: "Profil zusammen mit anderen Modellen erstellen →",
+      err: {
+        dupLabels: "Style-Namen müssen verschieden sein.",
+        emptyLabel: "Jedem Modell einen Style-Namen geben.",
+        noSizes: "Die gewählten Modelle haben keine Größen.",
+        noColors: "Die gewählten Modelle haben keine Farben.",
+        tooManySizes: "Eine Variation kann höchstens 70 Größen haben.",
+        tooManyColors: "Eine Variation kann höchstens 70 Farben haben.",
+        tooManyProducts: "Die Zahl der Kombinationen überschreitet Etsys Grenze; weniger Modelle oder Farben.",
+        noneEnabled: "Keine Kombination ist aktiv.",
+        noModels: "Diesem Profil ist kein Katalogmodell zugeordnet."
+      },
+      warn: {
+        modelNoColors: "Ein Modell hat keine Farben; alle seine Kombinationen sind aus.",
+        noCosts: "Ein Modell hat keine Größenkosten; die Gewinnrechnung bleibt unvollständig."
+      }
+    },
+    sync: {
+      title: "Katalogmodelle",
+      hint: "Dieses Profil wurde aus Katalogmodellen erstellt. Ändern sich Größen, Farben, Kombinationen oder Kosten am Modell, mit „Aus Modellen aktualisieren“ übernehmen; Preise bleiben.",
+      run: "Aus Modellen aktualisieren",
+      previewHint: "Anzuwendende Änderungen (nur dieses Profil; Inserate werden separat an Etsy gesendet):",
+      none: "Keine Änderungen; das Profil entspricht den Modellen.",
+      added: "{name} hinzufügen: {list}",
+      removed: "{name} entfernen: {list}",
+      closed: "{count} Kombinationen werden deaktiviert",
+      opened: "{count} Kombinationen werden aktiviert",
+      costs: "Kosten werden aktualisiert",
+      apply: "Anwenden",
+      done: "Profil aus den Modellen aktualisiert."
     }
   },
   studio: {

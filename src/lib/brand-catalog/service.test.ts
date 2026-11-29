@@ -165,6 +165,74 @@ describe("model ayrintilari", () => {
   });
 });
 
+describe("cok modelli profil", () => {
+  test("Style x Size x Color; olmayan beden/renk ve tablo kapali; maliyet = beden + genel; ana model kategorisi; modeller kaydedilir", async () => {
+    const ids = await seedList();
+    // Ti-sort (cc): S,M,L,XL,2XL,3XL,4XL; Black, White, Pepper; 3XL|Pepper kapali; maliyet S=4
+    await svc.addStyleColors(K.cc, [ids.Black, ids.White, ids.Pepper]);
+    await tree.updateModel(K.cc, { name: "Heavyweight Adult Tee", code: "1717", kind: "T-Shirt", sizes: CC_SIZES, costs: { S: 4 }, unavailable: [`3XL|${ids.Pepper}`], taxonomyId: 482 });
+    // Sweat (g64): S,M,L; Black, Butter
+    await svc.addStyleColors(K.g64, [ids.Black, ids.Butter]);
+    await prisma.setting.create({ data: { key: "cost_defaults", value: JSON.stringify({ print: 3, packaging: 0.5, shipping: 0, other: 0 }) } });
+
+    const rep = await svc.previewProfileFromModels([{ id: K.cc, label: "T-Shirt" }, { id: K.g64, label: "Softstyle" }]);
+    assert.deepEqual(rep.errors, []);
+    assert.deepEqual(rep.sizes, CC_SIZES);
+    assert.deepEqual(rep.colors, ["Black", "Butter", "Pepper", "White"]);
+    assert.equal(rep.products, 2 * CC_SIZES.length * 4);
+    // T-Shirt: Butter yok (7) + 3XL Pepper (1) = 8 kapali; Softstyle: 4 beden yok (4x4=16) + 3 bedende Pepper, White yok (6) = 22
+    assert.deepEqual(rep.gaps.map((g) => g.closed), [8, 22]);
+    assert.equal(rep.enabled, rep.products - 30);
+
+    const r = await svc.createProfileFromModels([{ id: K.cc, label: "T-Shirt" }, { id: K.g64, label: "Softstyle" }]);
+    const repo = await import("@/lib/repositories/profiles");
+    const dto = (await repo.getProfile(r.id))!;
+    assert.deepEqual(dto.variationModel.variations.map((v) => v.name), ["Style", "Size", "Color"]);
+    assert.equal(dto.taxonomyId, 482);
+    assert.equal(dto.catalogStyle, K.cc);
+    const off = dto.variationModel.combos.filter((c) => c.enabled === false).map((c) => c.keys.join("|"));
+    assert.ok(off.includes("T-Shirt|3XL|Pepper"));
+    assert.ok(off.includes("Softstyle|4XL|Black"));
+    assert.ok(!off.includes("T-Shirt|S|Black"));
+    const tS = dto.variationModel.combos.find((c) => c.keys.join("|") === "T-Shirt|S|Black")!;
+    assert.equal(tS.costCents, 750); // 4 + 3 + 0.5
+    const row = await prisma.listingProfile.findUnique({ where: { id: r.id } });
+    assert.deepEqual(JSON.parse(row!.catalogModels), [{ id: K.cc, label: "T-Shirt" }, { id: K.g64, label: "Softstyle" }]);
+    assert.ok(row!.description.includes("{models}"));
+
+    // Modellerden guncelle: fiyat korunur, yeni kapali kombinasyon gelir
+    const vm = dto.variationModel;
+    await repo.setProfileVariations(r.id, {
+      variations: vm.variations.map((v) => ({ name: v.name, isColor: v.isColor, values: v.values.map((x) => ({ value: x.value, shade: x.shade, ...(v.name === "Style" && x.value === "T-Shirt" ? { price: 29.5 } : {}) })) })),
+      priceMode: "variation:0",
+      combos: vm.combos.map((c) => ({ keys: c.keys, cost: c.costCents == null ? null : c.costCents / 100, ...(c.enabled === false ? { enabled: false } : {}) })),
+    });
+    await tree.setModelUnavailable(K.cc, [`3XL|${ids.Pepper}`, `M|${ids.White}`]);
+    const pv = await svc.previewProfileSync(r.id);
+    assert.ok(pv.changes.includes("closed:1"), pv.changes.join(";"));
+    await svc.applyProfileSync(r.id);
+    const after = (await repo.getProfile(r.id))!.variationModel;
+    assert.equal(after.priceMode, "variation:0");
+    assert.equal(after.variations[0].values.find((x) => x.value === "T-Shirt")!.priceCents, 2950);
+    assert.ok(after.combos.some((c) => c.keys.join("|") === "T-Shirt|M|White" && c.enabled === false));
+    assert.deepEqual((await svc.previewProfileSync(r.id)).changes, []);
+  });
+
+  test("tek model: Size x Color, beden maliyeti degere, tablo kapalilari; ayni Style adi hata", async () => {
+    const ids = await seedList();
+    await svc.addStyleColors(K.cc, [ids.Black, ids.White]);
+    await tree.updateModel(K.cc, { name: "Tee", code: "1717", sizes: ["S", "M"], costs: { M: 5 }, unavailable: [`S|${ids.White}`] });
+    const r = await svc.createProfileFromStyle(K.cc);
+    const repo = await import("@/lib/repositories/profiles");
+    const vm = (await repo.getProfile(r.id))!.variationModel;
+    assert.deepEqual(vm.variations.map((v) => v.name), ["Size", "Color"]);
+    assert.equal(vm.variations[0].values.find((x) => x.value === "M")!.costCents, 500);
+    assert.ok(vm.combos.some((c) => c.keys.join("|") === "S|White" && c.enabled === false));
+    const bad = await svc.previewProfileFromModels([{ id: K.cc, label: "Tee" }, { id: K.cc2, label: "tee" }]);
+    assert.ok(bad.errors.includes("dupLabels"));
+  });
+});
+
 describe("ana tur -> marka -> model", () => {
   test("listeleme, ad cakismasi, model ayrintisi", async () => {
     const cats = await tree.listCategories();

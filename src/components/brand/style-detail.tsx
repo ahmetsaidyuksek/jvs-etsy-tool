@@ -297,6 +297,9 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
             <Shirt className="size-4" />
             {t("brand.actions.createProfile")}
           </Button>
+          <Link href={`/katalog/profil-olustur?model=${encodeURIComponent(style.key)}`} className="ml-2 text-sm text-primary hover:underline">
+            {t("ctlg.multi.withOthers")}
+          </Link>
         </CardContent>
       </Card>
 

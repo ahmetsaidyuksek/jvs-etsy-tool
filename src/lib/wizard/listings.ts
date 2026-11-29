@@ -1,6 +1,7 @@
 // "Yeni urun" sihirbazinin 3. ve 4. adimlari icin sunucu verisi: yeni taslak ilanlar, metin onizlemesi ve yayina hazirlik.
 import "server-only";
 import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
+import { parseProfileModels } from "@/lib/brand-catalog/multi-profile";
 import { prisma } from "@/lib/db";
 import { computeReadiness } from "@/lib/readiness/load";
 import { listListingsFull } from "@/lib/repositories/listings";
@@ -77,7 +78,7 @@ export async function loadWizardListings(ids: readonly string[]): Promise<Wizard
   const [skus, sections, profiles, readiness] = await Promise.all([
     skuIds.length ? prisma.sku.findMany({ where: { id: { in: skuIds } }, select: { id: true, code: true, _count: { select: { designs: true } } } }) : [],
     sectionIds.length ? prisma.section.findMany({ where: { id: { in: sectionIds } }, select: { id: true, name: true } }) : [],
-    profileIds.length ? prisma.listingProfile.findMany({ where: { id: { in: profileIds } }, select: { id: true, name: true, catalogStyle: true } }) : [],
+    profileIds.length ? prisma.listingProfile.findMany({ where: { id: { in: profileIds } }, select: { id: true, name: true, catalogStyle: true, catalogModels: true } }) : [],
     computeReadiness(listings),
   ]);
   const skuMap = new Map(skus.map((s) => [s.id, s]));
@@ -85,6 +86,7 @@ export async function loadWizardListings(ids: readonly string[]): Promise<Wizard
   const profileMap = new Map(profiles.map((p) => [p.id, p.name]));
   await loadCatalogRegistry();
   const catalogMap = new Map(profiles.map((p) => [p.id, p.catalogStyle]));
+  const modelsMap = new Map(profiles.map((p) => [p.id, parseProfileModels(p.catalogModels)]));
 
   return listings.map((l) => {
     const sku = l.skuId ? skuMap.get(l.skuId) : undefined;
@@ -93,6 +95,7 @@ export async function loadWizardListings(ids: readonly string[]): Promise<Wizard
       sectionName: l.sectionId ? (sectionMap.get(l.sectionId) ?? null) : null,
       designCount: sku?._count.designs ?? null,
       catalogStyle: l.profileId ? (catalogMap.get(l.profileId) ?? null) : null,
+      catalogModels: l.profileId ? (modelsMap.get(l.profileId) ?? null) : null,
     };
     const texts = resolveListingTexts(l, extra);
     const r = readiness.get(l.id);

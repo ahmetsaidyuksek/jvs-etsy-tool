@@ -1,6 +1,7 @@
 // SEO puanini ilanlar icin TOPLU hesaplar (baglam sorgulari ilan basina degil, toplu). Yalnizca okur.
 import "server-only";
 import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
+import { parseProfileModels } from "@/lib/brand-catalog/multi-profile";
 import { prisma } from "@/lib/db";
 import type { ListingDTO } from "@/lib/listing-types";
 import { listListingsFull } from "@/lib/repositories/listings";
@@ -42,9 +43,13 @@ export async function computeSeo(listings: readonly ListingDTO[]): Promise<Map<s
   }
   await loadCatalogRegistry();
   const catalogStyles = new Map<string, string | null>();
+  const catalogModels = new Map<string, { id: string; label: string }[]>();
   for (const ids of chunks(uniq(apps.map((l) => l.profileId)))) {
-    const rows = await prisma.listingProfile.findMany({ where: { id: { in: ids } }, select: { id: true, catalogStyle: true } });
-    for (const r of rows) catalogStyles.set(r.id, r.catalogStyle);
+    const rows = await prisma.listingProfile.findMany({ where: { id: { in: ids } }, select: { id: true, catalogStyle: true, catalogModels: true } });
+    for (const r of rows) {
+      catalogStyles.set(r.id, r.catalogStyle);
+      catalogModels.set(r.id, parseProfileModels(r.catalogModels));
+    }
   }
   const profileLangs = new Map<string, Set<string>>();
   for (const ids of chunks(uniq(apps.map((l) => l.profileId)))) {
@@ -58,7 +63,7 @@ export async function computeSeo(listings: readonly ListingDTO[]): Promise<Map<s
     let description = l.description;
     if (!imported) {
       const sku = l.skuId ? skus.get(l.skuId) : undefined;
-      const r = resolveListingTexts(l, { skuCode: sku?.code ?? l.sku, sectionName: l.sectionId ? (sections.get(l.sectionId) ?? null) : null, designCount: sku?.designs ?? null, catalogStyle: l.profileId ? (catalogStyles.get(l.profileId) ?? null) : null });
+      const r = resolveListingTexts(l, { skuCode: sku?.code ?? l.sku, sectionName: l.sectionId ? (sections.get(l.sectionId) ?? null) : null, designCount: sku?.designs ?? null, catalogStyle: l.profileId ? (catalogStyles.get(l.profileId) ?? null) : null, catalogModels: l.profileId ? (catalogModels.get(l.profileId) ?? null) : null });
       title = r.title;
       description = r.description;
     }
