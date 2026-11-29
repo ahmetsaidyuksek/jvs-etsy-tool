@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, Radar, FolderTree, Tags, Images, History, LayoutDashboard, Package, Plus, Settings, Shirt, Trash2, Wand2, Crop, type LucideIcon } from "lucide-react";
+import { Activity, CalendarDays, Crop, Eraser, FolderTree, History, Images, Layers, LayoutDashboard, Lightbulb, Package, Plus, Radar, Receipt, Settings, Shirt, Sparkles, Tags, Trash2, Upload, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -12,7 +12,7 @@ export type NavItem = {
 };
 
 export type NavGroup = {
-  id: "main" | "catalog" | "system";
+  id: "main" | "list" | "listing" | "studio" | "system";
   /** Baslik yoksa grup basliksiz cizilir. */
   titleKey?: TranslationKey;
   /** Kenar cubugunun altina sabitlenir. */
@@ -23,24 +23,39 @@ export type NavGroup = {
 export const NAV_GROUPS: NavGroup[] = [
   {
     id: "main",
+    items: [{ label: "Ana sayfa", labelKey: "nav.items.home", href: "/", icon: LayoutDashboard }],
+  },
+  {
+    id: "list",
+    titleKey: "nav.groups.list",
     items: [
-      { label: "Ana sayfa", labelKey: "nav.items.home", href: "/", icon: LayoutDashboard },
       { label: "Liste üret", labelKey: "nav.items.newProduct", href: "/yeni-urun", icon: Plus, primary: true },
       { label: "İlanlar", labelKey: "nav.items.listings", href: "/listings", icon: Package },
     ],
   },
   {
-    id: "catalog",
-    titleKey: "nav.groups.catalog",
+    id: "listing",
+    titleKey: "nav.groups.listing",
     items: [
       { label: "Bölümler", labelKey: "nav.items.sections", href: "/bolumler", icon: FolderTree },
-      { label: "Niş takvimi", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
-      { label: "Niş bulucu", labelKey: "nav.items.niche", href: "/nisler", icon: Radar },
+      { label: "Tasarım yükleme", labelKey: "nav.items.upload", href: "/tasarim-yukle", icon: Upload },
       { label: "Profiller", labelKey: "nav.items.profiles", href: "/profiles", icon: Shirt },
       { label: "Katalog", labelKey: "nav.items.brands", href: "/katalog", icon: Tags },
       { label: "Mockup şablonları", labelKey: "nav.items.blankMockups", href: "/bos-mockuplar", icon: Images },
-      { label: "Mockup üret", labelKey: "nav.items.mockup", href: "/mockup", icon: Wand2 },
       { label: "Boşluk kırp", labelKey: "nav.items.imgtrim", href: "/katalog/kirp", icon: Crop },
+    ],
+  },
+  {
+    id: "studio",
+    titleKey: "nav.groups.studio",
+    items: [
+      { label: "Niş takvimi", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
+      { label: "Niş bulucu", labelKey: "nav.items.niche", href: "/nisler", icon: Radar },
+      { label: "Prompt üretici", labelKey: "nav.items.prompts", href: "/studyo/prompt", icon: Lightbulb },
+      { label: "Tasarım üret", labelKey: "nav.items.generate", href: "/studyo/uret", icon: Sparkles },
+      { label: "Tasarım temizle", labelKey: "nav.items.clean", href: "/studyo/temizle", icon: Eraser },
+      { label: "Set ve kişiselleştirme", labelKey: "nav.items.specs", href: "/studyo/setler", icon: Layers },
+      { label: "API fiyatları", labelKey: "nav.items.pricing", href: "/studyo/fiyatlar", icon: Receipt },
     ],
   },
   {

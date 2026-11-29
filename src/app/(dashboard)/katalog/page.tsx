@@ -1,8 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { CategoryGrid } from "@/components/catalog/category-grid";
-import { CategoryView } from "@/components/catalog/category-view";
+import { CatalogBrowser } from "@/components/catalog/catalog-browser";
 import { StyleDetail } from "@/components/brand/style-detail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession } from "@/lib/auth";
@@ -26,22 +25,19 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
     const siblings = all.filter((s) => s.categoryId === style.categoryId && s.key !== style.key).map((s) => ({ key: s.key, label: `${s.brand}${s.style ? ` ${s.style}` : ""} · ${s.name}` }));
     return <StyleDetail key={style.key} style={style} library={library} colors={colors} siblings={siblings} />;
   }
-  const catId = first(sp.cat);
-  if (catId) {
-    const tree = await getCategoryTree(catId);
-    if (!tree) notFound();
-    return <CategoryView category={tree} />;
-  }
   const { t } = await getT();
   const categories = await listCategories();
+  const catId = first(sp.cat);
+  if (catId && !categories.some((c) => c.id === catId)) notFound();
+  const selectedId = catId ?? categories[0]?.id ?? null;
+  const selected = selectedId ? await getCategoryTree(selectedId) : null;
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">{t("ctlg.title")}</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">{t("ctlg.subtitle")}</p>
-        <p className="text-xs text-muted-foreground">{t("brand.localNote")}</p>
       </div>
-      <CategoryGrid categories={categories} />
+      <CatalogBrowser key={selectedId ?? "-"} categories={categories.map((c) => ({ id: c.id, name: c.name, brands: c.brands, models: c.models }))} selected={selected} />
     </div>
   );
 }

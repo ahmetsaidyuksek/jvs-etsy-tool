@@ -16,10 +16,10 @@ const nextConfig: NextConfig = {
     // "Tasarim Yukle" sayfasi "Yeni urun" sihirbazinin 1. adimi oldu.
     return [
       { source: "/bulk", destination: "/listings?view=table", permanent: false },
-      { source: "/tasarim-yukle", destination: "/yeni-urun", permanent: false },
       // "Vektore cevir" -> "Arka plan temizle" -> "Bosluk kirp" (yalnizca kirpma kaldi).
       { source: "/katalog/vektor", destination: "/katalog/kirp", permanent: false },
       { source: "/katalog/markalar", destination: "/katalog", permanent: false },
+      { source: "/mockup", destination: "/yeni-urun?step=mockup", permanent: false },
       { source: "/katalog/arka-plan", destination: "/katalog/kirp", permanent: false },
       // Satislar paneli (satislar, baski merkezi, stok, performans, hesap hareketleri, yorumlar) kaldirildi.
       { source: "/satislar", destination: "/", permanent: false },

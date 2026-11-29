@@ -106,7 +106,7 @@ export function buildInbox(d: InboxData): InboxCategory[] {
   // Mockup
   const noListings = d.mockups.skusWithoutListings;
   if (noListings.length > 0) add("mockups", "skusNoListings", noListings.length, mockupLinkForSkus(noListings));
-  if (d.mockups.skusWithoutMockups > 0) add("mockups", "skusNoMockups", d.mockups.skusWithoutMockups, "/mockup");
+  if (d.mockups.skusWithoutMockups > 0) add("mockups", "skusNoMockups", d.mockups.skusWithoutMockups, buildWizardHref({ step: "mockup" }));
   for (const p of d.mockups.profilesMissingColors) {
     if (p.colors.length === 0) continue;
     const shown = p.colors.slice(0, PROFILE_COLOR_LIST_MAX).join(", ");

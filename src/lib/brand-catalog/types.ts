@@ -34,8 +34,6 @@ export type CatalogStyle = {
 /** Veritabanindaki model rengi (kullanici ekler). */
 export type CatalogColor = { id?: string; name: string; hex: string | null; shade: CatalogShade };
 
-/** Ana tur eklerken hizli oneriler (kullanici istediğini yazabilir). */
-export const CATEGORY_SUGGESTIONS = ["Giyim", "DTF gang sheet", "Takı", "Bahçe tabelası", "Süs (ornament)", "Bardak ve kupa", "Çanta", "Tablo ve poster", "Şapka", "Paspas"] as const;
 /** Model turu onerileri (datalist) */
 export const KIND_SUGGESTIONS = ["Kısa kollu tişört", "Uzun kollu tişört", "Sweatshirt", "Hoodie", "Baby tee", "V yaka", "Atlet", "Color Blast", "Sweat şort", "Eşofman altı", "Bebek zıbın", "Kupa", "Termos bardak", "Bez çanta", "Kanvas tablo", "Poster", "Şapka", "Paspas", "Süs", "Tabela", "Gang sheet"] as const;
 /** Kime onerileri (datalist) */
