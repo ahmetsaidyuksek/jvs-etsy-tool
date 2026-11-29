@@ -638,3 +638,19 @@ model CatalogColor {
   @@unique([styleKey, name])
   @@index([styleKey])
 }
+
+/// Ust cubuktaki bildirimler (yeni siparis, senkron sonucu, gonderim hatasi...). Metin ceviri anahtariyla gosterilir: notify.kinds.<kind>.
+model Notification {
+  id        String    @id @default(cuid())
+  kind      String
+  /// JSON: ceviri yer tutuculari
+  vars      String    @default("{}")
+  href      String?
+  /// Ayni olay iki kez yazilmasin (ornegin "sale:<receipt_id>")
+  dedupeKey String?   @unique
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([createdAt])
+  @@index([readAt])
+}

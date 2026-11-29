@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { purgeOldActivity } from "@/lib/activity/service";
 import { purgeExpired } from "@/lib/trash/service";
 import { runNightlySyncCheck } from "@/lib/sync-ops/nightly";
+import { checkNewOrders, notify, purgeOldNotifications } from "@/lib/notifications/service";
 
 export const maxDuration = 60;
 
@@ -35,7 +36,13 @@ export async function GET(request: Request) {
     // Gece senkron kontrolu: planlar yalnizca HESAPLANIR ve kaydedilir (Etsy/Drive'a yazilmaz, hicbir sey uygulanmaz).
     // Temizligi bozmaz (kendi icinde hata yutar); maxDuration'a sigmak icin sure butcesi sinirlidir.
     const syncCheck = await runNightlySyncCheck({ budgetMs: Math.max(5_000, Math.min(25_000, 52_000 - (Date.now() - startedAt))) });
-    return NextResponse.json({ ok: true, purged, activityPurged, syncCheck }, { headers: { "Cache-Control": "no-store" } });
+    // Bildirimler: senkron sorunlari, yeni siparisler (yalnizca okuma) ve eski bildirim temizligi. Hatalar yutulur.
+    if (!("error" in syncCheck) && syncCheck.issues + syncCheck.errors > 0) {
+      await notify({ kind: "syncIssues", vars: { issues: syncCheck.issues, errors: syncCheck.errors }, href: "/sistem/saglik", dedupeKey: `syncIssues:${new Date().toISOString().slice(0, 10)}` });
+    }
+    const orders = await checkNewOrders({ force: true });
+    const notificationsPurged = await purgeOldNotifications().catch(() => 0);
+    return NextResponse.json({ ok: true, purged, activityPurged, syncCheck, orders, notificationsPurged }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Temizlik başarısız oldu." }, { status: 500 });
   }

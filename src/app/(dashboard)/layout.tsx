@@ -2,7 +2,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { MobileSidebar } from "@/components/mobile-sidebar";
 import { CommandPalette } from "@/components/command-palette";
 import { LanguageSwitcher } from "@/components/language-switcher";
-import { LogoutButton } from "@/components/logout-button";
+import { NotificationBell } from "@/components/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AppTitle } from "@/components/app-title";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -27,7 +27,7 @@ export default function DashboardLayout({
             </div>
             <div className="flex items-center gap-1">
               <CommandPalette />
-              <LogoutButton />
+              <NotificationBell />
               <LanguageSwitcher />
               <ThemeToggle />
             </div>

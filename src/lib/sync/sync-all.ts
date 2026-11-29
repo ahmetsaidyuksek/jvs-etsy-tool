@@ -4,6 +4,16 @@ import { getEtsy } from "@/lib/etsy";
 import type { EtsyApi } from "@/lib/etsy";
 import type { EtsyListingState, EtsyShopListing } from "@/lib/etsy/types";
 import { LOCAL_STATES, upsertFromEtsy } from "./listings";
+import { notify } from "@/lib/notifications/service";
+
+const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
+
+/** Senkron sonucunu ust cubuk bildirimlerine yazar (yeni, Etsy'de degisen, Etsy'de bulunamayan ilanlar). */
+async function notifySyncSummary(s: { created: number; updated: number; missing: number }): Promise<void> {
+  if (s.created > 0) await notify({ kind: "listingsNew", vars: { count: s.created }, href: "/listings?origin=imported" });
+  if (s.updated > 0) await notify({ kind: "listingsChanged", vars: { count: s.updated }, href: "/listings" });
+  if (s.missing > 0) await notify({ kind: "listingsMissing", vars: { count: s.missing }, href: "/sistem/saglik", dedupeKey: `missing:${dayKey()}:${s.missing}` });
+}
 
 // Etsy'den TUM ilanlari okuyup yerel aynayi gunceller. Etsy'ye HICBIR yazma yapmaz: yalniz getShopListings kullanilir.
 
@@ -117,7 +127,9 @@ export async function syncAllListingsFromEtsy(): Promise<SyncSummary> {
   if (g.__etsySyncAllRunning) throw new SyncAlreadyRunningError();
   g.__etsySyncAllRunning = true;
   try {
-    return await runSyncAll(await getEtsy());
+    const summary = await runSyncAll(await getEtsy());
+    await notifySyncSummary(summary);
+    return summary;
   } finally {
     g.__etsySyncAllRunning = false;
   }

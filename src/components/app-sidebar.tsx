@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { LogOut } from "lucide-react";
+import { logoutAction } from "@/app/login/actions";
 import { NAV_GROUPS, isNavActive, type NavItem } from "@/lib/nav";
 import { useT } from "@/lib/i18n/client";
 
@@ -51,6 +53,18 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
           {group.items.map((item) => (
             <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
           ))}
+          {group.id === "system" && (
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+                data-testid="sidebar-logout"
+              >
+                <LogOut className="size-4 shrink-0" />
+                {t("header.logout")}
+              </button>
+            </form>
+          )}
         </div>
       ))}
     </nav>

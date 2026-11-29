@@ -128,4 +128,108 @@ export const flowPartsDe: FlowParts = {
       "toggleShade": "Ton wechseln (hell/dunkel)"
     }
   },
+  notify: {
+    "title": "Benachrichtigungen",
+    "description": "Einrichtungsschritte und letzte Ereignisse",
+    "aria": "Benachrichtigungen",
+    "ariaCount": "Benachrichtigungen ({count} neu oder fehlend)",
+    "tabs": {
+      "notifications": "Benachrichtigungen",
+      "setup": "Einrichtung"
+    },
+    "loading": "Wird geladen…",
+    "empty": "Noch keine Benachrichtigungen. Neue Bestellungen, Sync-Ergebnisse und Fehler erscheinen hier.",
+    "readAll": "Alle als gelesen markieren",
+    "clear": "Leeren",
+    "optional": "(optional)",
+    "setupProgress": "{done}/{total} Schritte erledigt",
+    "kinds": {
+      "sale": {
+        "title": "Neue Bestellung {total}",
+        "body": "{items} Artikel · {title}"
+      },
+      "listingsNew": {
+        "title": "{count} neue Angebote von Etsy",
+        "body": "Neue Angebote im Shop gefunden und importiert (nur lesen)."
+      },
+      "listingsChanged": {
+        "title": "{count} Angebote auf Etsy geändert",
+        "body": "Die Änderungen wurden in die App übernommen."
+      },
+      "listingsMissing": {
+        "title": "{count} Angebote auf Etsy nicht gefunden",
+        "body": "Evtl. gelöscht oder abgelaufen; unter Zustand und Sync prüfen."
+      },
+      "pushFailed": {
+        "title": "Senden an Etsy fehlgeschlagen: {name}",
+        "body": "{error}"
+      },
+      "syncIssues": {
+        "title": "Sync-Prüfung: {issues} Probleme, {errors} Fehler",
+        "body": "Nächtliche Prüfung; unter Zustand und Sync abgleichen."
+      },
+      "backupFailed": {
+        "title": "Drive-Sicherung fehlgeschlagen",
+        "body": "{message}"
+      },
+      "draftsSent": {
+        "title": "{count} Entwürfe an Etsy gesendet",
+        "body": "Aus dem Ablauf Angebote erstellen; vor dem Veröffentlichen auf Etsy prüfen."
+      }
+    },
+    "setup": {
+      "etsyConnected": {
+        "title": "Etsy-Shop verbinden",
+        "hint": "Einstellungen → Etsy-Verbindung. Nötig zum Lesen von Angeboten und Senden von Entwürfen."
+      },
+      "driveConnected": {
+        "title": "Google Drive verbinden",
+        "hint": "Designs, Mockups und Sicherungen liegen in Drive."
+      },
+      "driveRoot": {
+        "title": "Drive-Hauptordner wählen",
+        "hint": "Stammordner für Designs (Bereiche)."
+      },
+      "pickerConfigured": {
+        "title": "Drive-Ordnerauswahl einrichten",
+        "hint": "Picker-API-Schlüssel, um Ordner aus Drive zu wählen."
+      },
+      "cronSecret": {
+        "title": "CRON_SECRET für nächtliche Aufgaben setzen",
+        "hint": "Nächtliche Sync-Prüfung, Bestellhinweise und Bereinigung laufen damit."
+      },
+      "shipping": {
+        "title": "Standard-Versandprofil",
+        "hint": "Einstellungen → Standard-Angebotseinstellungen."
+      },
+      "returnPolicy": {
+        "title": "Standard-Rückgaberichtlinie",
+        "hint": "Einstellungen → Standard-Angebotseinstellungen."
+      },
+      "readiness": {
+        "title": "Standard-Bearbeitungszeit",
+        "hint": "Einstellungen → Standard-Angebotseinstellungen (Processing-Profil)."
+      },
+      "taxonomy": {
+        "title": "Standard-Etsy-Kategorie",
+        "hint": "Einstellungen → Standard-Angebotseinstellungen."
+      },
+      "section": {
+        "title": "Ersten Bereich anlegen",
+        "hint": "Designs werden in Bereiche (Drive-Ordner) hochgeladen."
+      },
+      "profile": {
+        "title": "Mindestens ein aktives Profil",
+        "hint": "Profil = Produkt, Größen, Farben, Preis; Angebote entstehen aus Profilen."
+      },
+      "mockupTemplate": {
+        "title": "Mockup-Vorlage hochladen",
+        "hint": "Ein leeres Produktfoto pro Farbe; die Mockup-Erstellung nutzt sie."
+      },
+      "catalogColors": {
+        "title": "Modellfarben im Katalog hinzufügen",
+        "hint": "Füge den genutzten Modellen ihre Farben hinzu; Profil- und Vorlagenfarben entstehen daraus."
+      }
+    }
+  },
 };

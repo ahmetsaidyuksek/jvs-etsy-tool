@@ -323,3 +323,12 @@ export type UpdateInventoryInput = {
   sku_on_property?: number[];
   readiness_state_on_property?: number[];
 };
+
+/** Siparis (receipt) ozeti: yalnizca bildirim icin okunan alanlar. Alici adi/adresi/e-postasi kullanilmaz. */
+export type EtsyReceiptLite = {
+  receipt_id: number;
+  created_timestamp?: number;
+  create_timestamp?: number;
+  grandtotal?: { amount: number; divisor: number; currency_code: string } | null;
+  transactions?: { title?: string | null; quantity?: number | null }[];
+};

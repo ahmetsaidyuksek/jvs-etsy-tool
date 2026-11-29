@@ -127,4 +127,108 @@ export const flowPartsTr = {
       "toggleShade": "Tonu değiştir (açık/koyu)"
     }
   },
+  notify: {
+    "title": "Bildirimler",
+    "description": "Kurulum adımları ve son olaylar",
+    "aria": "Bildirimler",
+    "ariaCount": "Bildirimler ({count} yeni ya da eksik)",
+    "tabs": {
+      "notifications": "Bildirimler",
+      "setup": "Kurulum"
+    },
+    "loading": "Yükleniyor…",
+    "empty": "Henüz bildirim yok. Yeni sipariş, senkron sonucu ya da hata olunca burada görünür.",
+    "readAll": "Tümünü okundu yap",
+    "clear": "Temizle",
+    "optional": "(isteğe bağlı)",
+    "setupProgress": "{done}/{total} adım tamam",
+    "kinds": {
+      "sale": {
+        "title": "Yeni sipariş {total}",
+        "body": "{items} ürün · {title}"
+      },
+      "listingsNew": {
+        "title": "Etsy'den {count} yeni ilan geldi",
+        "body": "Mağazada yeni ilan bulundu ve uygulamaya alındı (salt okunur)."
+      },
+      "listingsChanged": {
+        "title": "Etsy'de {count} ilan değişti",
+        "body": "Değişiklikler senkronla uygulamaya alındı."
+      },
+      "listingsMissing": {
+        "title": "{count} ilan Etsy'de bulunamadı",
+        "body": "Silinmiş ya da süresi dolmuş olabilir; Sağlık ve senkron sayfasına bak."
+      },
+      "pushFailed": {
+        "title": "Etsy'ye gönderilemedi: {name}",
+        "body": "{error}"
+      },
+      "syncIssues": {
+        "title": "Senkron kontrolünde {issues} sorun, {errors} hata",
+        "body": "Gece kontrolü; Sağlık ve senkron sayfasından eşleyebilirsin."
+      },
+      "backupFailed": {
+        "title": "Drive yedeği alınamadı",
+        "body": "{message}"
+      },
+      "draftsSent": {
+        "title": "{count} taslak Etsy'ye gönderildi",
+        "body": "Liste üret akışından; yayınlamak için Etsy'de kontrol et."
+      }
+    },
+    "setup": {
+      "etsyConnected": {
+        "title": "Etsy mağazasını bağla",
+        "hint": "Ayarlar → Etsy Bağlantısı. İlanları okumak ve taslak göndermek için gerekir."
+      },
+      "driveConnected": {
+        "title": "Google Drive'ı bağla",
+        "hint": "Tasarımlar, mockuplar ve yedekler Drive'da tutulur."
+      },
+      "driveRoot": {
+        "title": "Drive ana klasörünü seç",
+        "hint": "Tasarımların (bölümlerin) kök klasörü."
+      },
+      "pickerConfigured": {
+        "title": "Drive klasör seçiciyi kur",
+        "hint": "Klasörü Drive'dan seçebilmek için Picker API anahtarı."
+      },
+      "cronSecret": {
+        "title": "Gece işleri için CRON_SECRET tanımla",
+        "hint": "Gece senkron kontrolü, sipariş bildirimi ve temizlik bununla çalışır."
+      },
+      "shipping": {
+        "title": "Varsayılan kargo profili",
+        "hint": "Ayarlar → Varsayılan Listeleme Ayarları."
+      },
+      "returnPolicy": {
+        "title": "Varsayılan iade politikası",
+        "hint": "Ayarlar → Varsayılan Listeleme Ayarları."
+      },
+      "readiness": {
+        "title": "Varsayılan hazırlık süresi",
+        "hint": "Ayarlar → Varsayılan Listeleme Ayarları (processing profile)."
+      },
+      "taxonomy": {
+        "title": "Varsayılan Etsy kategorisi",
+        "hint": "Ayarlar → Varsayılan Listeleme Ayarları."
+      },
+      "section": {
+        "title": "İlk bölümü oluştur",
+        "hint": "Tasarımlar bölümlere (Drive klasörlerine) yüklenir."
+      },
+      "profile": {
+        "title": "En az bir aktif profil",
+        "hint": "Profil = ürün, bedenler, renkler, fiyat; ilanlar profilden üretilir."
+      },
+      "mockupTemplate": {
+        "title": "Mockup şablonu yükle",
+        "hint": "Her renk için boş ürün fotoğrafı; mockup üretimi bunları kullanır."
+      },
+      "catalogColors": {
+        "title": "Katalogda model renklerini ekle",
+        "hint": "Kullandığın modellere renklerini ekle; profil ve şablon renkleri buradan hazırlanır."
+      }
+    }
+  },
 } as const;

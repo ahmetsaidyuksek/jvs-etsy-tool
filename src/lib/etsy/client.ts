@@ -11,6 +11,7 @@ import type {
   EtsyActiveListingsPage,
   EtsyProductionPartner,
   EtsyReadinessStateDefinition,
+  EtsyReceiptLite,
   EtsyReturnPolicy,
   EtsySellerTaxonomyNode,
   EtsyShippingProfile,
@@ -130,6 +131,8 @@ export interface EtsyApi {
   updateListingProperty(listingId: number, propertyId: number, input: UpdateListingPropertyInput): Promise<void>;
   /** GET /listings/active: Etsy genel aramasi (salt okunur; magazaya dokunmaz). Nis bulucu icin. */
   searchActiveListings(q: ActiveSearchQuery): Promise<EtsyActiveListingsPage>;
+  /** GET /shops/{shop}/receipts (YALNIZCA OKUMA; bildirim icin yeni siparis sayisi). Alici bilgisi saklanmaz. */
+  getRecentReceipts(minCreated: number, limit?: number): Promise<EtsyReceiptLite[]>;
 }
 
 const MAX_TRIES = 5;
@@ -457,6 +460,13 @@ export class RealEtsyApi implements EtsyApi {
 
   async updateListingProperty(listingId: number, propertyId: number, input: UpdateListingPropertyInput) {
     await this.send<void>(req.updateListingProperty(this.requireShopId(), listingId, propertyId, input));
+  }
+
+  async getRecentReceipts(minCreated: number, limit = 50) {
+    const r = await this.request<{ results?: EtsyReceiptLite[] }>(`/shops/${this.requireShopId()}/receipts`, {
+      query: { min_created: Math.max(0, Math.floor(minCreated)), limit: Math.min(Math.max(limit, 1), 100), sort_on: "created", sort_order: "asc" },
+    });
+    return r.results ?? [];
   }
 
   searchActiveListings(q: ActiveSearchQuery) {

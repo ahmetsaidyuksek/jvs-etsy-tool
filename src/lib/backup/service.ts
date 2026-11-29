@@ -1,4 +1,5 @@
 import "server-only";
+import { notify } from "@/lib/notifications/service";
 import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -81,6 +82,7 @@ export async function runDriveBackup(trigger: "cron" | "manual"): Promise<DriveB
         details: { trigger, reason: r.reason },
         level: r.reason === "error" ? "error" : "warn",
       });
+      if (r.reason === "error") await notify({ kind: "backupFailed", vars: { message: r.message.slice(0, 160) }, href: "/sistem/saglik", dedupeKey: `backupFailed:${new Date().toISOString().slice(0, 10)}` });
     }
     return r;
   };

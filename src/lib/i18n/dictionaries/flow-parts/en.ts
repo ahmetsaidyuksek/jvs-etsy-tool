@@ -128,4 +128,108 @@ export const flowPartsEn: FlowParts = {
       "toggleShade": "Toggle shade (light/dark)"
     }
   },
+  notify: {
+    "title": "Notifications",
+    "description": "Setup steps and recent events",
+    "aria": "Notifications",
+    "ariaCount": "Notifications ({count} new or missing)",
+    "tabs": {
+      "notifications": "Notifications",
+      "setup": "Setup"
+    },
+    "loading": "Loading…",
+    "empty": "No notifications yet. New orders, sync results and errors show up here.",
+    "readAll": "Mark all as read",
+    "clear": "Clear",
+    "optional": "(optional)",
+    "setupProgress": "{done}/{total} steps done",
+    "kinds": {
+      "sale": {
+        "title": "New order {total}",
+        "body": "{items} items · {title}"
+      },
+      "listingsNew": {
+        "title": "{count} new listings from Etsy",
+        "body": "New listings were found in the shop and imported (read-only)."
+      },
+      "listingsChanged": {
+        "title": "{count} listings changed on Etsy",
+        "body": "The changes were synced into the app."
+      },
+      "listingsMissing": {
+        "title": "{count} listings not found on Etsy",
+        "body": "They may have been deleted or expired; check Health and sync."
+      },
+      "pushFailed": {
+        "title": "Could not send to Etsy: {name}",
+        "body": "{error}"
+      },
+      "syncIssues": {
+        "title": "Sync check: {issues} issues, {errors} errors",
+        "body": "Nightly check; you can fix them from Health and sync."
+      },
+      "backupFailed": {
+        "title": "Drive backup failed",
+        "body": "{message}"
+      },
+      "draftsSent": {
+        "title": "{count} drafts sent to Etsy",
+        "body": "From the Create listings flow; review them on Etsy before publishing."
+      }
+    },
+    "setup": {
+      "etsyConnected": {
+        "title": "Connect your Etsy shop",
+        "hint": "Settings → Etsy connection. Needed to read listings and send drafts."
+      },
+      "driveConnected": {
+        "title": "Connect Google Drive",
+        "hint": "Designs, mockups and backups are kept in Drive."
+      },
+      "driveRoot": {
+        "title": "Choose the Drive main folder",
+        "hint": "Root folder for designs (sections)."
+      },
+      "pickerConfigured": {
+        "title": "Set up the Drive folder picker",
+        "hint": "Picker API key to choose folders from Drive."
+      },
+      "cronSecret": {
+        "title": "Set CRON_SECRET for nightly jobs",
+        "hint": "Nightly sync check, order notifications and cleanup run with it."
+      },
+      "shipping": {
+        "title": "Default shipping profile",
+        "hint": "Settings → Default listing settings."
+      },
+      "returnPolicy": {
+        "title": "Default return policy",
+        "hint": "Settings → Default listing settings."
+      },
+      "readiness": {
+        "title": "Default processing time",
+        "hint": "Settings → Default listing settings (processing profile)."
+      },
+      "taxonomy": {
+        "title": "Default Etsy category",
+        "hint": "Settings → Default listing settings."
+      },
+      "section": {
+        "title": "Create your first section",
+        "hint": "Designs are uploaded into sections (Drive folders)."
+      },
+      "profile": {
+        "title": "At least one active profile",
+        "hint": "Profile = product, sizes, colors, price; listings are generated from profiles."
+      },
+      "mockupTemplate": {
+        "title": "Upload a mockup template",
+        "hint": "A blank product photo per color; mockup generation uses them."
+      },
+      "catalogColors": {
+        "title": "Add model colors in the Catalog",
+        "hint": "Add colors to the models you use; profile and template colors are prepared from there."
+      }
+    }
+  },
 };
