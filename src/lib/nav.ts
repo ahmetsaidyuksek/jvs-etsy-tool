@@ -37,7 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Niş takvimi", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
       { label: "Niş bulucu", labelKey: "nav.items.niche", href: "/nisler", icon: Radar },
       { label: "Profiller", labelKey: "nav.items.profiles", href: "/profiles", icon: Shirt },
-      { label: "Marka kataloğu", labelKey: "nav.items.brands", href: "/katalog/markalar", icon: Tags },
+      { label: "Katalog", labelKey: "nav.items.brands", href: "/katalog", icon: Tags },
       { label: "Mockup şablonları", labelKey: "nav.items.blankMockups", href: "/bos-mockuplar", icon: Images },
       { label: "Mockup üret", labelKey: "nav.items.mockup", href: "/mockup", icon: Wand2 },
       { label: "Boşluk kırp", labelKey: "nav.items.imgtrim", href: "/katalog/kirp", icon: Crop },

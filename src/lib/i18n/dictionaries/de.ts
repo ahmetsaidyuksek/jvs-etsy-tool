@@ -18,7 +18,7 @@ export const de: Dictionary = {
     openMenu: "Menü öffnen",
     menuDescription: "Navigationsmenü",
     groups: {
-      catalog: "Katalog",
+      catalog: "Werkzeuge",
       system: "System",
     },
     items: {
@@ -28,7 +28,7 @@ export const de: Dictionary = {
       seasons: "Nischenkalender",
       sections: "Abschnitte",
       profiles: "Profile",
-      brands: "Markenkatalog",
+      brands: "Katalog",
       blankMockups: "Mockup-Vorlagen",
       mockup: "Mockups erstellen",
       imgtrim: "Ränder zuschneiden",

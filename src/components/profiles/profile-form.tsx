@@ -682,7 +682,7 @@ export function ProfileForm({
                     id="catalogStyle"
                     value={values.catalogStyle || NONE}
                     onChange={(v) => set("catalogStyle", v === NONE ? "" : v)}
-                    items={[{ value: NONE, label: t("brand.editor.none") }, ...CATALOG_STYLES.map((s) => ({ value: s.key, label: `${brandLabel(s)} – ${s.name}` }))]}
+                    items={[{ value: NONE, label: t("brand.editor.none") }, ...CATALOG_STYLES.map((s) => ({ value: s.key, label: `${s.brand === "Genel" ? "" : brandLabel(s) + " – "}${s.name}` }))]}
                   />
                   <p className="text-xs text-muted-foreground">{t("brand.editor.hint")}</p>
                 </div>

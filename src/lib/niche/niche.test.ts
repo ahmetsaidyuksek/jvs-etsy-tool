@@ -1,7 +1,7 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/niche/niche.test.ts
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { CATALOG_STYLES } from "@/lib/brand-catalog/data";
+import { guessColor } from "@/lib/colors/guess";
 import type { EtsyActiveListing } from "@/lib/etsy/types";
 import { SEASON_KEYS, occurrence, timeline } from "@/lib/seasons/calendar";
 import { hanukkahStart } from "@/lib/seasons/dates";
@@ -137,12 +137,11 @@ describe("nis takvimi verisi", () => {
     assert.equal(nicheKeyword("{year} goals sweatshirt", null), "goals sweatshirt");
     assert.equal(nicheKeyword("mama shirt", 2027), "mama shirt");
   });
-  test("renk adlari marka katalogunda (CC 1717 ve Gildan 5000) birebir var", () => {
-    const cc = new Set(CATALOG_STYLES.find((s) => s.key === "cc-1717")!.colors.map((c) => c.name));
-    const gd = new Set(CATALOG_STYLES.find((s) => s.key === "gildan-5000")!.colors.map((c) => c.name));
+  test("takvim renk adlari bilinen renkler listesinde birebir var", () => {
+    const known = (n: string) => guessColor(n)?.source === "known";
     for (const s of SEASON_NICHES) {
-      for (const c of s.colors.cc) assert.ok(cc.has(c), `${s.key}: CC rengi yok: ${c}`);
-      for (const c of s.colors.gildan) assert.ok(gd.has(c), `${s.key}: Gildan rengi yok: ${c}`);
+      for (const c of s.colors.cc) assert.ok(known(c), `${s.key}: CC rengi yok: ${c}`);
+      for (const c of s.colors.gildan) assert.ok(known(c), `${s.key}: Gildan rengi yok: ${c}`);
     }
   });
   test("yeni sezon tarihleri", () => {

@@ -8,31 +8,68 @@ import {
   brandLabel,
   careText,
   catalogTemplateValues,
+  brandsIn,
   chartSizes,
-  colorHexByName,
   compareColors,
+  countByCategory,
   etsyColorName,
   fabricText,
-  findColorByName,
+  filterStyles,
   findStyle,
+  kindsIn,
+  matchesAudience,
   formatCm,
   formatInches,
   normalizeColorName,
   sizeChartText,
 } from "./catalog";
+import { CATALOG_CATEGORIES, type CatalogColor } from "./types";
 import { CATALOG_DEFAULT_PRICE, buildCatalogProfileInput, buildCatalogVariations, catalogDescriptionTemplate, catalogProfileName, maxColorsFor } from "./profile-builder";
 
 const chartRows = (text: string) => text.split("\n").filter((l) => /^[A-Z0-9]+: Width/.test(l));
 
+/** Testler icin ornek renkler (gercek renkler veritabanindadir, kullanici ekler). */
+const sampleColors = (n: number): CatalogColor[] =>
+  Array.from({ length: n }, (_, i) => ({ name: `Color ${i + 1}`, hex: "#112233", shade: i % 2 === 0 ? "dark" : "light" }));
+
 describe("veri", () => {
-  test("7 model, Comfort Colors ve Gildan", () => {
-    assert.equal(CATALOG_STYLES.length, 7);
-    assert.deepEqual([...new Set(CATALOG_STYLES.map((s) => s.brand))], ["Comfort Colors", "Gildan"]);
+  test("anahtarlar benzersiz, her modelin bedeni var, ayrintili modellerin olcu tablosu tam", () => {
+    const keys = CATALOG_STYLES.map((s) => s.key);
+    assert.equal(new Set(keys).size, keys.length);
     for (const s of CATALOG_STYLES) {
-      assert.ok(s.colors.length > 0 && s.sizes.length > 0);
-      for (const size of s.sizes) assert.ok(s.sizeChart[size], `${s.key} ${size}`);
-      for (const c of s.colors) assert.match(c.hex, /^#[0-9A-Fa-f]{6}$/);
+      assert.ok(s.sizes.length > 0, s.key);
+      assert.ok(CATALOG_CATEGORIES.includes(s.category), s.key);
+      if (s.sizesVerified) for (const size of s.sizes) assert.ok(s.sizeChart[size], `${s.key} ${size}`);
+      if (s.category === "clothing") assert.ok(s.audience, s.key);
     }
+    // eski profillerin bagli oldugu anahtarlar korunur
+    for (const k of ["cc-1717", "cc-6014", "cc-1566", "gildan-5000", "gildan-64000", "gildan-18000", "gildan-18500"]) assert.ok(findStyle(k), k);
+  });
+
+  test("giyim: Comfort Colors, Gildan, Bella+Canvas; Color Blast, hoodie, baby tee, v-neck, youth, sweat short var", () => {
+    assert.deepEqual(brandsIn("clothing"), ["Comfort Colors", "Gildan", "Bella+Canvas"]);
+    assert.ok(filterStyles({ category: "clothing", colorBlast: true }).length >= 4);
+    for (const kind of ["hoodie", "crewneck", "babyTee", "vneck", "longSleeve", "sweatShorts", "sweatpants", "onesie"] as const) {
+      assert.ok(filterStyles({ category: "clothing", kind }).length > 0, kind);
+    }
+    assert.ok(kindsIn("clothing").includes("tee"));
+    const counts = countByCategory();
+    assert.equal(counts.jewelry, 0);
+    for (const c of ["gangSheet", "yardSign", "ornament", "drinkware", "bag", "wallArt", "hat", "doormat"] as const) assert.ok(counts[c] > 0, c);
+  });
+
+  test("kitle suzgeci", () => {
+    const youth = findStyle("gildan-5000b")!;
+    const women = findStyle("bc-1010")!;
+    const baby = findStyle("bc-100b")!;
+    const tee = findStyle("cc-1717")!;
+    assert.ok(matchesAudience(youth, "kids") && matchesAudience(youth, "boy") && matchesAudience(youth, "girl"));
+    assert.ok(!matchesAudience(youth, "adult"));
+    assert.ok(matchesAudience(women, "women") && matchesAudience(women, "adult") && !matchesAudience(women, "men"));
+    assert.ok(matchesAudience(tee, "unisex") && matchesAudience(tee, "men") && matchesAudience(tee, "adult"));
+    assert.ok(matchesAudience(baby, "baby") && !matchesAudience(baby, "kids"));
+    assert.ok(!matchesAudience(findStyle("drinkware-gen-mug11")!, "adult"));
+    assert.deepEqual(filterStyles({ category: "clothing", q: "1745y" }).map((s) => s.key), ["cc-1745y"]);
   });
 });
 
@@ -45,28 +82,16 @@ describe("model ve renk arama", () => {
     assert.equal(findStyle(""), null);
   });
 
-  test("renk adi buyuk/kucuk harf ve bosluk duyarsiz, modeller arasi", () => {
+  test("renk adi anahtari buyuk/kucuk harf ve bosluk duyarsiz", () => {
     assert.equal(normalizeColorName("  Washed   DENIM "), "washed denim");
-    const a = findColorByName("washed denim");
-    assert.ok(a);
-    assert.equal(colorHexByName("  WASHED   Denim "), a.hex);
-    assert.equal(colorHexByName("Black")?.startsWith("#"), true);
-    assert.equal(colorHexByName("Bu renk yok"), null);
-    assert.equal(colorHexByName(""), null);
-  });
-
-  test("styleKey verilirse once o modelin rengi", () => {
-    const own = findStyle("gildan-5000")!.colors[0];
-    assert.equal(findColorByName(own.name, "gildan-5000")?.hex, own.hex);
+    assert.equal(normalizeColorName("Hthr Navy"), normalizeColorName("Heather Navy"));
   });
 
   test("Etsy 20 karakter siniri: Heather kisaltilir ve kisa ad da ayni rengi bulur", () => {
     assert.equal(etsyColorName("Heather Military Green"), "Hthr Military Green");
     assert.equal(etsyColorName("Heather Navy"), "Heather Navy");
     assert.equal(etsyColorName("  Black "), "Black");
-    for (const s of CATALOG_STYLES) for (const c of s.colors) assert.ok([...etsyColorName(c.name)].length <= 20, c.name);
-    assert.equal(colorHexByName("Hthr Military Green"), colorHexByName("Heather Military Green"));
-    assert.ok(colorHexByName("Hthr Military Green"));
+    assert.ok([...etsyColorName("Heather Athletic Maroon")].length <= 20);
   });
 });
 
@@ -130,13 +155,13 @@ describe("metinler", () => {
 
 describe("renk uyumu", () => {
   test("eksik ve sunulmayan renkler", () => {
-    const style = findStyle("cc-1717")!;
-    const some = [style.colors[0].name.toUpperCase(), style.colors[1].name, "Neon Pembe"];
-    const r = compareColors(style, some);
+    const colors = sampleColors(5);
+    const some = [colors[0].name.toUpperCase(), colors[1].name, "Neon Pembe"];
+    const r = compareColors(colors, some);
     assert.equal(r.matched, 2);
-    assert.equal(r.missing.length, style.colors.length - 2);
+    assert.equal(r.missing.length, colors.length - 2);
     assert.deepEqual(r.notOffered, ["Neon Pembe"]);
-    assert.equal(compareColors(style, []).missing.length, style.colors.length);
+    assert.equal(compareColors(colors, []).missing.length, colors.length);
   });
 });
 
@@ -179,7 +204,7 @@ describe("katalogdan profil", () => {
   const style = findStyle("cc-1717")!;
 
   test("Size = model bedenleri, Color = secilen renkler (renk olarak isaretli, tonlariyla)", () => {
-    const colors = style.colors.slice(0, 3);
+    const colors = sampleColors(3);
     const v = buildCatalogVariations(style, colors);
     assert.equal(v.variations.length, 2);
     assert.equal(v.variations[0].name, "Size");
@@ -190,13 +215,13 @@ describe("katalogdan profil", () => {
   });
 
   test("kullanicinin tonu katalog tonunun onune gecer", () => {
-    const c = style.colors.find((x) => x.shade === "light")!;
+    const c = sampleColors(2).find((x) => x.shade === "light")!;
     const v = buildCatalogVariations(style, [c], new Map([[c.name, "dark" as const]]));
     assert.equal(v.variations[1].values[0].shade, "dark");
   });
 
   test("tam profil girdisi gecerli, pasif, sablonda yeni kodlar, model bagli", () => {
-    const res = buildCatalogProfileInput(style, { colors: style.colors.slice(0, 5) });
+    const res = buildCatalogProfileInput(style, { colors: sampleColors(5) });
     assert.ok(res.ok);
     if (!res.ok) return;
     const parsed = profileInputSchema.safeParse(res.input);
@@ -214,9 +239,9 @@ describe("katalogdan profil", () => {
     assert.ok(!none.ok && none.error === "noColors");
     const g = findStyle("gildan-5000")!; // 8 beden -> en fazla 50 renk
     assert.equal(maxColorsFor(g), 50);
-    const many = buildCatalogProfileInput(g, { colors: g.colors });
-    assert.ok(!many.ok && many.error === "tooMany" && many.max === 50 && many.count === g.colors.length);
-    const ok = buildCatalogProfileInput(g, { colors: g.colors.slice(0, 50) });
+    const many = buildCatalogProfileInput(g, { colors: sampleColors(60) });
+    assert.ok(!many.ok && many.error === "tooMany" && many.max === 50 && many.count === 60);
+    const ok = buildCatalogProfileInput(g, { colors: sampleColors(50) });
     assert.ok(ok.ok);
     if (ok.ok) assert.ok(profileInputSchema.safeParse(ok.input).success);
   });

@@ -3,7 +3,7 @@ import type { BrandParts } from "./types";
 
 export const brandPartsEn: BrandParts = {
   brand: {
-    title: "Brand catalog",
+    title: "Catalog",
     subtitle: "The blank models you use: fabric, size measurements and colors. Prepare mockup template colors and new profiles from here.",
     localNote: "The catalog lives inside the app; nothing is sent to Etsy.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
@@ -73,6 +73,9 @@ export const brandPartsEn: BrandParts = {
       hint: "If set, the {size_chart}, {fabric}, {brand} and {care} codes in the description are filled from this model.",
     },
     err: {
+      colorNotFound: "Color not found.",
+      colorName: "Color name must be 1-{max} characters.",
+      colorExists: "A color named \"{name}\" already exists.",
       unknownStyle: "Unknown blank product model.",
       pickColors: "Select at least one color.",
       tooMany: "At most {max} colors can be selected for this model (sizes × colors up to 400); you selected {count}.",

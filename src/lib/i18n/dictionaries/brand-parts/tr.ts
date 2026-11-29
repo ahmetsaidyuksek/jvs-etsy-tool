@@ -1,7 +1,7 @@
 // Marka kataloğu (Comfort Colors ve Gildan) — Türkçe kaynak. tr.ts içine yayılır; en/de aynı şekle uymak zorundadır.
 export const brandPartsTr = {
   brand: {
-    title: "Marka kataloğu",
+    title: "Katalog",
     subtitle: "Kullandığın boş ürün modelleri: kumaş, beden ölçüleri ve renkler. Buradan mockup şablonu renklerini ve yeni profilleri hazırlarsın.",
     localNote: "Katalog uygulamanın içindedir; Etsy'ye hiçbir şey gönderilmez.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
@@ -71,6 +71,9 @@ export const brandPartsTr = {
       hint: "Seçersen açıklamada {size_chart}, {fabric}, {brand} ve {care} kodları bu modelden dolar.",
     },
     err: {
+      colorNotFound: "Renk bulunamadı.",
+      colorName: "Renk adı 1-{max} karakter olmalı.",
+      colorExists: "\"{name}\" adlı renk zaten var.",
       unknownStyle: "Bilinmeyen boş ürün modeli.",
       pickColors: "En az bir renk seç.",
       tooMany: "Bu modelde en fazla {max} renk seçilebilir (beden × renk en fazla 400); şu an {count}.",

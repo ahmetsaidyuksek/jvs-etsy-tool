@@ -85,7 +85,8 @@ export function colorNameError(raw: string, t: TFunction = DEFAULT_T): string | 
 }
 
 /** Benzersizlik anahtari: buyuk/kucuk harf (tr) ve fazla bosluk duyarsiz. */
-export const colorKey = (name: string): string => name.trim().replace(/\s+/g, " ").toLocaleLowerCase("tr");
+/** "WHITE" ve "White" ayni renk: Turkce kucuk harfte I -> ı oldugu icin ı da i sayilir. */
+export const colorKey = (name: string): string => name.trim().replace(/\s+/g, " ").toLocaleLowerCase("tr").replace(/ı/g, "i");
 
 const id64 = z.string().min(1).max(64);
 const dimension = z.number().int().min(1).max(100000).optional();

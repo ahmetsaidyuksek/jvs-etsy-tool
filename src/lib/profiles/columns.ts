@@ -104,7 +104,7 @@ export const PROFILE_COLUMNS = [
   { key: "disabled_combos", required: false, width: 44, description: "Sunulmayan (kapalı) kombinasyonlar: değer1|değer2|değer3; noktalı virgülle ayrılır (varyasyon sırasıyla; eski dosyalarda beden|renk). Etsy'de is_enabled:false olarak gönderilir.", example: "Youth / XS|Black; Youth / XS|Navy" },
   { key: "base_cost", required: false, width: 12, numeric: true, description: "Baz üretim maliyeti (dolar). Kâr hesabında, kendi maliyeti olmayan bedenler için kullanılır.", example: "11.50" },
   { key: "buyer_shipping", required: false, width: 14, numeric: true, description: "Alıcının ödediği kargo ücreti (dolar). Yalnızca Etsy ücret/kâr hesabında kullanılır.", example: "0" },
-  { key: "catalog_style", required: false, width: 16, description: "Boş ürün modeli (marka kataloğu): cc-1717, cc-6014, cc-1566, gildan-5000, gildan-64000, gildan-18000, gildan-18500. Boşsa model yok. Sütun hiç yoksa mevcut değer korunur. Açıklamadaki {size_chart} {fabric} {brand} {care} kodları bu modelden dolar.", example: "cc-1717" },
+  { key: "catalog_style", required: false, width: 16, description: "Boş ürün modeli (Katalog model anahtarı, Katalog sayfasındaki adreste ?style=…): ör. cc-1717, cc-1745, gildan-5000, bc-3001, bc-1010. Boşsa model yok. Sütun hiç yoksa mevcut değer korunur. Açıklamadaki {size_chart} {fabric} {brand} {care} kodları bu modelden dolar.", example: "cc-1717" },
   { key: "notes", required: false, width: 30, description: "Kendi notlarınız (Etsy'ye gönderilmez).", example: "Sadece yaz sezonu" },
 ] as const satisfies readonly ProfileColumn[];
 

@@ -18,7 +18,7 @@ export const tr = {
     openMenu: "Menüyü aç",
     menuDescription: "Gezinme menüsü",
     groups: {
-      catalog: "Katalog",
+      catalog: "Araçlar",
       system: "Sistem",
     },
     items: {
@@ -28,7 +28,7 @@ export const tr = {
       seasons: "Niş takvimi",
       sections: "Bölümler",
       profiles: "Profiller",
-      brands: "Marka kataloğu",
+      brands: "Katalog",
       blankMockups: "Mockup şablonları",
       mockup: "Mockup üret",
       imgtrim: "Boşluk kırp",

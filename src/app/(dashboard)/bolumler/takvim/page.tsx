@@ -8,7 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession } from "@/lib/auth";
-import { CATALOG_STYLES } from "@/lib/brand-catalog/data";
+import { guessColorHex } from "@/lib/colors/guess";
 import { INTL_TAGS } from "@/lib/i18n/config";
 import { getT } from "@/lib/i18n/server";
 import type { TranslationKey } from "@/lib/i18n/types";
@@ -33,16 +33,13 @@ const PHASE_STYLE: Record<NichePhase, string> = {
 };
 const PHASE_DOT: Record<NichePhase, string> = { upcoming: "bg-sky-500", design: "bg-amber-500", live: "bg-emerald-500", lastCall: "bg-rose-500", ended: "bg-zinc-400" };
 
-const hexOf = (styleKey: string) => new Map(CATALOG_STYLES.find((s) => s.key === styleKey)?.colors.map((c) => [c.name, c.hex]) ?? []);
-const CC_HEX = hexOf("cc-1717");
-const GILDAN_HEX = hexOf("gildan-5000");
 
-function Swatches({ names, hex }: { names: readonly string[]; hex: Map<string, string> }) {
+function Swatches({ names }: { names: readonly string[] }) {
   return (
     <span className="flex flex-wrap gap-1.5">
       {names.map((n) => (
         <span key={n} className="inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px]">
-          <span className="inline-block size-3 rounded-full border" style={{ backgroundColor: hex.get(n) ?? "transparent" }} aria-hidden />
+          <span className="inline-block size-3 rounded-full border" style={{ backgroundColor: guessColorHex(n) ?? "transparent" }} aria-hidden />
           {n}
         </span>
       ))}
@@ -270,11 +267,11 @@ async function CalendarContent({ searchParams }: { searchParams: Promise<SearchP
                         </p>
                         <div className="space-y-1">
                           <p className="text-muted-foreground">{t("niche.calendar.colorsCc")}</p>
-                          <Swatches names={info.colors.cc} hex={CC_HEX} />
+                          <Swatches names={info.colors.cc} />
                         </div>
                         <div className="space-y-1">
                           <p className="text-muted-foreground">{t("niche.calendar.colorsGildan")}</p>
-                          <Swatches names={info.colors.gildan} hex={GILDAN_HEX} />
+                          <Swatches names={info.colors.gildan} />
                         </div>
                       </div>
                       <div className="space-y-1">

@@ -3,7 +3,7 @@ import type { BrandParts } from "./types";
 
 export const brandPartsDe: BrandParts = {
   brand: {
-    title: "Markenkatalog",
+    title: "Katalog",
     subtitle: "Die Rohlinge, die du nutzt: Stoff, Größenmaße und Farben. Von hier aus bereitest du Rohling-Mockup-Farben und neue Profile vor.",
     localNote: "Der Katalog liegt in der App; es wird nichts an Etsy gesendet.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
@@ -73,6 +73,9 @@ export const brandPartsDe: BrandParts = {
       hint: "Wenn gesetzt, werden {size_chart}, {fabric}, {brand} und {care} in der Beschreibung aus diesem Modell gefüllt.",
     },
     err: {
+      colorNotFound: "Farbe nicht gefunden.",
+      colorName: "Der Farbname muss 1-{max} Zeichen lang sein.",
+      colorExists: "Eine Farbe namens \"{name}\" gibt es schon.",
       unknownStyle: "Unbekanntes Rohling-Modell.",
       pickColors: "Wähle mindestens eine Farbe.",
       tooMany: "Für dieses Modell sind höchstens {max} Farben wählbar (Größen × Farben höchstens 400); gewählt: {count}.",

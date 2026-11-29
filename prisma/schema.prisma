@@ -621,3 +621,20 @@ model NicheIdea {
   @@index([seasonKey])
   @@index([status])
 }
+
+/// Katalog modelinin rengi (kullanici ekler; renk kodu addan tahmin edilir, elle degistirilebilir). Model listesi kodda (src/lib/brand-catalog/models.ts).
+model CatalogColor {
+  id        String   @id @default(cuid())
+  /// Katalog model anahtari, ornegin "cc-1717"
+  styleKey  String
+  name      String
+  /// #RRGGBB
+  hex       String?
+  /// light | dark
+  shade     String   @default("light")
+  rank      Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@unique([styleKey, name])
+  @@index([styleKey])
+}

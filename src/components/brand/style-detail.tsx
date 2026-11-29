@@ -4,15 +4,25 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Images, Shirt, TriangleAlert } from "lucide-react";
-import { addColorsToLibraryAction, createProfileFromStyleAction } from "@/app/(dashboard)/katalog/markalar/actions";
+import { ArrowLeft, Check, Copy, Images, Plus, Shirt, Trash2, Wand2 } from "lucide-react";
+import {
+  addColorsToLibraryAction,
+  addStyleColorsAction,
+  copyStyleColorsAction,
+  createProfileFromStyleAction,
+  deleteStyleColorsAction,
+  updateStyleColorAction,
+} from "@/app/(dashboard)/katalog/actions";
+import { SingleSelect } from "@/components/profiles/multi-select";
+import { guessColor, guessColorHex, shadeForHex } from "@/lib/colors/guess";
+import type { StyleColorDTO } from "@/lib/brand-catalog/service";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { compareColors, formatCm, formatInches, normalizeColorName } from "@/lib/brand-catalog/catalog";
-import type { CatalogStyle } from "@/lib/brand-catalog/types";
+import type { CatalogShade, CatalogStyle } from "@/lib/brand-catalog/types";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { ColorSwatch } from "./color-swatch";
@@ -20,7 +30,168 @@ import { ColorSwatch } from "./color-swatch";
 type ShadeFilter = "all" | "dark" | "light";
 type Unit = "in" | "cm";
 
-export function StyleDetail({ style, library }: { style: CatalogStyle; library: { name: string; shade: "light" | "dark" }[] }) {
+/** Yeni renk(ler): ad yazinca renk kodu ve ton otomatik; elle degistirilebilir. Virgul/satirla birden cok ad yapistirilabilir. */
+function AddColors({ styleKey, siblings }: { styleKey: string; siblings: { key: string; label: string }[] }) {
+  const t = useT();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [name, setName] = useState("");
+  const [hex, setHex] = useState<string | null>(null);
+  const [hexTouched, setHexTouched] = useState(false);
+  const [shade, setShade] = useState<CatalogShade>("light");
+  const [shadeTouched, setShadeTouched] = useState(false);
+  const [from, setFrom] = useState(siblings[0]?.key ?? "");
+  const names = name.split(/[,\n;]+/).map((n) => n.trim()).filter(Boolean);
+  const multi = names.length > 1;
+  const guess = !multi && names[0] ? guessColor(names[0]) : null;
+
+  function onName(v: string) {
+    setName(v);
+    const parts = v.split(/[,\n;]+/).map((n) => n.trim()).filter(Boolean);
+    const g = parts.length === 1 ? guessColor(parts[0]) : null;
+    if (!hexTouched) setHex(g?.hex ?? null);
+    if (!shadeTouched && g) setShade(shadeForHex(g.hex));
+  }
+  function reset() {
+    setName("");
+    setHex(null);
+    setHexTouched(false);
+    setShadeTouched(false);
+  }
+  function add() {
+    if (names.length === 0) return;
+    const items = multi ? names.map((n) => ({ name: n })) : [{ name: names[0], hex, shade: shadeTouched || hexTouched || guess ? shade : null }];
+    start(async () => {
+      const r = await addStyleColorsAction(styleKey, items);
+      if (!r.ok) return void toast.error(r.error);
+      toast.success(t("ctlg.colors.added", { added: r.data.added, skipped: r.data.skipped }));
+      reset();
+      router.refresh();
+    });
+  }
+  function copy() {
+    if (!from) return;
+    start(async () => {
+      const r = await copyStyleColorsAction(from, styleKey);
+      if (!r.ok) return void toast.error(r.error);
+      toast.success(t("ctlg.colors.added", { added: r.data.added, skipped: r.data.skipped }));
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/30 p-3" data-testid="catalog-add-color">
+        <div className="space-y-1.5">
+          <label htmlFor="cc-name" className="text-sm font-medium">
+            {t("ctlg.colors.newLabel")}
+          </label>
+          <Input id="cc-name" className="w-72" value={name} maxLength={2000} placeholder={t("ctlg.colors.newPlaceholder")} onChange={(e) => onName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())} />
+        </div>
+        {!multi && (
+          <>
+            <div className="space-y-1.5">
+              <label htmlFor="cc-hex" className="text-sm font-medium">
+                {t("mlib.colors.hexLabel")}
+              </label>
+              <div className="flex h-8 items-center gap-2">
+                <input
+                  id="cc-hex"
+                  type="color"
+                  data-testid="catalog-color-hex"
+                  value={(hex ?? "#cccccc").toLowerCase()}
+                  className="size-8 cursor-pointer rounded border bg-transparent p-0"
+                  onChange={(e) => {
+                    setHex(e.target.value.toUpperCase());
+                    setHexTouched(true);
+                    if (!shadeTouched) setShade(shadeForHex(e.target.value));
+                  }}
+                />
+                <span className="w-40 text-xs text-muted-foreground">
+                  {hexTouched
+                    ? t("mlib.colors.hexManual", { hex: hex ?? "" })
+                    : guess
+                      ? t(guess.source === "known" ? "mlib.colors.hexKnown" : "mlib.colors.hexWord", { hex: guess.hex })
+                      : names[0]
+                        ? t("mlib.colors.hexNone")
+                        : t("mlib.colors.hexHint")}
+                </span>
+                {hexTouched && (
+                  <Button type="button" size="icon-xs" variant="ghost" aria-label={t("mlib.colors.hexAuto")} title={t("mlib.colors.hexAuto")} onClick={() => (setHexTouched(false), setHex(guess?.hex ?? null))}>
+                    <Wand2 />
+                  </Button>
+                )}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="cc-shade" className="text-sm font-medium">
+                {t("mlib.colors.shadeLabel")}
+              </label>
+              <SingleSelect
+                id="cc-shade"
+                className="w-28"
+                value={shade}
+                onChange={(v) => (setShade(v === "dark" ? "dark" : "light"), setShadeTouched(true))}
+                options={[
+                  { value: "light", label: t("brand.colors.light") },
+                  { value: "dark", label: t("brand.colors.dark") },
+                ]}
+              />
+            </div>
+          </>
+        )}
+        <Button type="button" onClick={add} disabled={pending || names.length === 0} data-testid="catalog-add-color-run">
+          <Plus /> {multi ? t("ctlg.colors.addMany", { count: names.length }) : t("mlib.colors.add")}
+        </Button>
+        <p className="w-full text-xs text-muted-foreground">{t("ctlg.colors.newHint")}</p>
+      </div>
+      {siblings.length > 0 && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1.5">
+            <label htmlFor="cc-copy" className="text-sm font-medium">
+              {t("ctlg.colors.copyLabel")}
+            </label>
+            <SingleSelect id="cc-copy" className="w-96 max-w-full" value={from} onChange={setFrom} options={siblings.map((s) => ({ value: s.key, label: s.label }))} />
+          </div>
+          <Button type="button" variant="outline" onClick={copy} disabled={pending || !from}>
+            <Copy /> {t("ctlg.colors.copyRun")}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Kayitli rengin renk kodu: secip birakinca kaydeder. */
+function RowHex({ c, busy, onSave }: { c: StyleColorDTO; busy: boolean; onSave: (hex: string | null) => void }) {
+  const [local, setLocal] = useState<string | null>(null);
+  return (
+    <input
+      type="color"
+      aria-label={c.name}
+      disabled={busy}
+      value={(local ?? c.hex ?? "#cccccc").toLowerCase()}
+      className="size-6 shrink-0 cursor-pointer rounded-full border bg-transparent p-0"
+      onChange={(e) => setLocal(e.target.value)}
+      onBlur={() => {
+        if (local && local.toUpperCase() !== (c.hex ?? "").toUpperCase()) onSave(local.toUpperCase());
+        setLocal(null);
+      }}
+    />
+  );
+}
+
+export function StyleDetail({
+  style,
+  library,
+  colors,
+  siblings,
+}: {
+  style: CatalogStyle;
+  library: { name: string; shade: "light" | "dark" }[];
+  colors: StyleColorDTO[];
+  siblings: { key: string; label: string }[];
+}) {
   const t = useT();
   const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -31,10 +202,11 @@ export function StyleDetail({ style, library }: { style: CatalogStyle; library: 
 
   const visible = useMemo(() => {
     const q = normalizeColorName(query);
-    return style.colors.filter((c) => (filter === "all" || c.shade === filter) && (!q || normalizeColorName(c.name).includes(q)));
-  }, [style, filter, query]);
-  const names = useMemo(() => style.colors.filter((c) => selected.has(c.name)).map((c) => c.name), [style, selected]);
-  const fit = useMemo(() => compareColors(style, library.map((l) => l.name)), [style, library]);
+    return colors.filter((c) => (filter === "all" || c.shade === filter) && (!q || normalizeColorName(c.name).includes(q)));
+  }, [colors, filter, query]);
+  const names = useMemo(() => colors.filter((c) => selected.has(c.name)).map((c) => c.name), [colors, selected]);
+  const fit = useMemo(() => compareColors(colors, library.map((l) => l.name)), [colors, library]);
+  const hasChart = Object.keys(style.sizeChart).length > 0;
 
   const toggle = (name: string) =>
     setSelected((prev) => {
@@ -43,7 +215,26 @@ export function StyleDetail({ style, library }: { style: CatalogStyle; library: 
       else next.add(name);
       return next;
     });
-  const pick = (shade: ShadeFilter | "none") => setSelected(shade === "none" ? new Set() : new Set(style.colors.filter((c) => shade === "all" || c.shade === shade).map((c) => c.name)));
+  const pick = (shade: ShadeFilter | "none") => setSelected(shade === "none" ? new Set() : new Set(colors.filter((c) => shade === "all" || c.shade === shade).map((c) => c.name)));
+
+  function saveColor(id: string, patch: { hex?: string | null; shade?: CatalogShade }) {
+    start(async () => {
+      const r = await updateStyleColorAction(id, patch);
+      if (!r.ok) return void toast.error(r.error);
+      router.refresh();
+    });
+  }
+  function deleteSelected() {
+    const ids = colors.filter((c) => selected.has(c.name)).map((c) => c.id);
+    if (ids.length === 0) return;
+    start(async () => {
+      const r = await deleteStyleColorsAction(style.key, ids);
+      if (!r.ok) return void toast.error(r.error);
+      toast.success(t("ctlg.colors.deleted", { count: r.data.deleted }));
+      setSelected(new Set());
+      router.refresh();
+    });
+  }
 
   function addMockups() {
     start(async () => {
@@ -72,31 +263,54 @@ export function StyleDetail({ style, library }: { style: CatalogStyle; library: 
   return (
     <div className="space-y-6" data-testid="brand-style-detail">
       <div className="space-y-2">
-        <Link href="/katalog/markalar" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "-ml-2")}>
+        <Link href={`/katalog${style.category === "clothing" ? "" : `?cat=${style.category}`}`} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "-ml-2")}>
           <ArrowLeft className="size-4" />
           {t("brand.back")}
         </Link>
         <h1 className="text-xl font-semibold tracking-tight">
           {style.brand} {style.style} <span className="font-normal text-muted-foreground">· {style.name}</span>
         </h1>
+        <div className="flex flex-wrap gap-1.5">
+          <Badge variant="outline">{t(`ctlg.cat.${style.category}`)}</Badge>
+          <Badge variant="outline">{t(`ctlg.kind.${style.kind}`)}</Badge>
+          {style.audience && <Badge variant="outline">{t(`ctlg.audience.${style.audience}`)}</Badge>}
+          {style.colorBlast && <Badge variant="outline">Color Blast</Badge>}
+        </div>
         <dl className="grid max-w-4xl gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
-          <dt className="text-muted-foreground">{t("brand.fabric")}</dt>
-          <dd>{style.fabric}</dd>
-          <dt className="text-muted-foreground">{t("brand.fit")}</dt>
-          <dd>{style.fit}</dd>
-          <dt className="text-muted-foreground">{t("brand.features")}</dt>
-          <dd>{style.features}</dd>
+          {style.fabric && (
+            <>
+              <dt className="text-muted-foreground">{t("brand.fabric")}</dt>
+              <dd>{style.fabric}</dd>
+            </>
+          )}
+          {style.fit && (
+            <>
+              <dt className="text-muted-foreground">{t("brand.fit")}</dt>
+              <dd>{style.fit}</dd>
+            </>
+          )}
+          {style.features && (
+            <>
+              <dt className="text-muted-foreground">{t("brand.features")}</dt>
+              <dd>{style.features}</dd>
+            </>
+          )}
           <dt className="text-muted-foreground">{t("brand.sizesLabel")}</dt>
-          <dd>{style.sizes.join(", ")}</dd>
+          <dd>
+            {style.sizes.join(", ")}
+            {!style.sizesVerified && <span className="ml-2 text-xs text-muted-foreground">{t("ctlg.sizesTypical")}</span>}
+          </dd>
         </dl>
-        <p className="max-w-3xl text-xs text-muted-foreground">{t("brand.hexNote")}</p>
+        <p className="max-w-3xl text-xs text-muted-foreground">{t("ctlg.colorsNote")}</p>
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>
-            {t("brand.colors.title")} <span className="text-sm font-normal text-muted-foreground">({style.colors.length})</span>
+            {t("brand.colors.title")} <span className="text-sm font-normal text-muted-foreground">({colors.length})</span>
           </CardTitle>
+          <AddColors styleKey={style.key} siblings={siblings} />
+          {colors.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <div className="inline-flex rounded-lg border p-0.5" role="group">
               {shadeFilters.map((f) => (
@@ -125,34 +339,41 @@ export function StyleDetail({ style, library }: { style: CatalogStyle; library: 
             <Button type="button" size="sm" variant="ghost" disabled={noneSelected} onClick={() => pick("none")}>
               {t("brand.colors.selectNone")}
             </Button>
+            <Button type="button" size="sm" variant="ghost" className="text-destructive" disabled={noneSelected || pending} onClick={deleteSelected} data-testid="catalog-delete-colors">
+              <Trash2 /> {t("ctlg.colors.deleteSelected")}
+            </Button>
             <span className="ml-auto text-sm text-muted-foreground" data-testid="brand-selected">
               {t("brand.colors.selected", { count: names.length })}
             </span>
           </div>
+          )}
         </CardHeader>
         <CardContent>
           {visible.length === 0 ? (
-            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("brand.colors.none")}</p>
+            <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{colors.length === 0 ? t("ctlg.colors.empty") : t("brand.colors.none")}</p>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2" data-testid="brand-colors">
               {visible.map((c) => {
                 const on = selected.has(c.name);
                 return (
-                  <li key={c.name}>
+                  <li key={c.id} className={cn("flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-sm transition-colors", on && "border-primary bg-primary/10")} data-testid="catalog-color">
+                    <RowHex c={c} busy={pending} onSave={(hex) => saveColor(c.id, { hex })} />
+                    <button type="button" aria-pressed={on} onClick={() => toggle(c.name)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                      <span className="min-w-0 flex-1 break-words leading-tight">{c.name}</span>
+                      {on && <Check className="size-4 shrink-0 text-primary" />}
+                    </button>
+                    {c.hex && guessColorHex(c.name) && guessColorHex(c.name) !== c.hex && (
+                      <button type="button" className="text-muted-foreground hover:text-foreground" aria-label={t("mlib.colors.hexAuto")} title={t("mlib.colors.hexAuto")} onClick={() => saveColor(c.id, { hex: null })}>
+                        <Wand2 className="size-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
-                      aria-pressed={on}
-                      onClick={() => toggle(c.name)}
-                      title={t("brand.colors.hexApprox", { hex: c.hex })}
-                      className={cn("flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted", on && "border-primary bg-primary/10")}
+                      className="shrink-0 rounded-md border px-1.5 py-0.5 text-xs hover:bg-muted"
+                      title={t("ctlg.colors.toggleShade")}
+                      onClick={() => saveColor(c.id, { shade: c.shade === "dark" ? "light" : "dark" })}
                     >
-                      <span className="inline-block size-6 shrink-0 rounded-full border border-black/20 dark:border-white/30" style={{ backgroundColor: c.hex }} aria-hidden />
-                      <span className="min-w-0 flex-1 break-words leading-tight">{c.name}</span>
-                      {c.borderline && <TriangleAlert className="size-3.5 shrink-0 text-amber-600" aria-label={t("brand.colors.borderline")} />}
-                      <Badge variant="outline" className="shrink-0">
-                        {c.shade === "dark" ? t("brand.colors.dark") : t("brand.colors.light")}
-                      </Badge>
-                      {on && <Check className="size-4 shrink-0 text-primary" />}
+                      {c.shade === "dark" ? t("brand.colors.dark") : t("brand.colors.light")}
                     </button>
                   </li>
                 );
@@ -185,6 +406,7 @@ export function StyleDetail({ style, library }: { style: CatalogStyle; library: 
         </CardContent>
       </Card>
 
+      {hasChart && (
       <Card>
         <CardHeader>
           <CardTitle>{t("brand.chart.title")}</CardTitle>
@@ -225,12 +447,13 @@ export function StyleDetail({ style, library }: { style: CatalogStyle; library: 
           <p className="text-xs text-muted-foreground">{t("brand.chart.note")}</p>
         </CardContent>
       </Card>
+      )}
 
       <Card data-testid="brand-fit">
         <CardHeader>
           <CardTitle>{t("brand.fitCheck.title")}</CardTitle>
           <CardDescription>
-            {t("brand.fitCheck.hint")} {t("brand.fitCheck.matched", { matched: fit.matched, total: style.colors.length })}
+            {t("brand.fitCheck.hint")} {t("brand.fitCheck.matched", { matched: fit.matched, total: colors.length })}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-6 md:grid-cols-2">
@@ -244,7 +467,7 @@ export function StyleDetail({ style, library }: { style: CatalogStyle; library: 
                 <ul className="flex flex-wrap gap-1.5">
                   {fit.missing.map((c) => (
                     <li key={c.name} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs">
-                      <span className="inline-block size-3 rounded-full border border-black/20 dark:border-white/30" style={{ backgroundColor: c.hex }} aria-hidden />
+                      <ColorSwatch name={c.name} hex={c.hex} className="size-3" />
                       {c.name}
                     </li>
                   ))}

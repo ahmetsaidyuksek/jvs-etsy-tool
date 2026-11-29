@@ -19,10 +19,11 @@ test("Satislar menu grubu kaldirildi; ana sayfa yalniz kendinde aktif", () => {
   assert.equal(isNavActive("/listings", "/"), false);
 });
 
-test("Marka kataloğu: Katalog'ta Profiller'den hemen sonra", () => {
+test("Katalog: Profiller'den hemen sonra; Boşluk kırp acikken Katalog vurgulanmaz", () => {
   const hrefs = NAV_GROUPS.find((g) => g.id === "catalog")!.items.map((i) => i.href);
-  assert.equal(hrefs[hrefs.indexOf("/profiles") + 1], "/katalog/markalar");
-  assert.equal(isNavActive("/katalog/markalar", "/katalog/markalar"), true);
+  assert.equal(hrefs[hrefs.indexOf("/profiles") + 1], "/katalog");
+  assert.equal(isNavActive("/katalog", "/katalog"), true);
+  assert.equal(isNavActive("/katalog/kirp", "/katalog"), false);
 });
 
 test("Boşluk kırp: Katalog'ta Mockup üret'ten hemen sonra", () => {

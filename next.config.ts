@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
       { source: "/tasarim-yukle", destination: "/yeni-urun", permanent: false },
       // "Vektore cevir" -> "Arka plan temizle" -> "Bosluk kirp" (yalnizca kirpma kaldi).
       { source: "/katalog/vektor", destination: "/katalog/kirp", permanent: false },
+      { source: "/katalog/markalar", destination: "/katalog", permanent: false },
       { source: "/katalog/arka-plan", destination: "/katalog/kirp", permanent: false },
       // Satislar paneli (satislar, baski merkezi, stok, performans, hesap hareketleri, yorumlar) kaldirildi.
       { source: "/satislar", destination: "/", permanent: false },
