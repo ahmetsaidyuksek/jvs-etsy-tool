@@ -9,14 +9,26 @@ import { profileModelIds } from "@/lib/brand-catalog/multi-profile";
 import { getCostDefaults, getFeeConfig, getSetting, setSetting } from "@/lib/settings";
 import { parseVariationModel } from "@/lib/variations/model";
 import { matchListing, type AdsParsedRow } from "./ads-parse";
-import { axisOf, buildReport, prorate, type AdsRow, type SaleLine, type SalesReport, type Totals } from "./profit";
+import { axisOf, buildReport, prorate, splitVariations, type AdsRow, type SaleLine, type SalesReport, type Totals } from "./profit";
 
 const SYNC_KEY = "sales_synced_at";
 const DAY = 86_400_000;
 const FIRST_SYNC_DAYS = 365;
 
 const cents = (m: EtsyMoney | null | undefined): number => (m && m.divisor ? Math.round((m.amount / m.divisor) * 100) : 0);
-const cancelled = (status: string) => /cancel|refund/i.test(status);
+// Iptal ve TAM iade rapora girmez; kismi iade girer (iade tutari ciroyu azaltir).
+const cancelled = (status: string) => /cancel|fully refunded/i.test(status);
+
+/** Etsy basliklari HTML kodlu gelir (&#39; &amp; ...). */
+export const decodeEntities = (s: string): string =>
+  s
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
 
 /**
  * Etsy'den siparisleri okur (GET) ve saklar. Ilk seferde son 365 gun, sonra son esitlemeden 3 gun oncesinden.
@@ -55,6 +67,7 @@ async function saveReceipt(r: EtsyReceiptFull): Promise<void> {
     shippingCents: cents(r.total_shipping_cost),
     taxCents: cents(r.total_tax_cost),
     discountCents: cents(r.discount_amt),
+    refundCents: (r.refunds ?? []).reduce((a, x) => a + cents(x.amount), 0),
     totalCents: cents(r.grandtotal),
     currency: r.grandtotal?.currency_code ?? "USD",
     syncedAt: new Date(),
@@ -65,12 +78,12 @@ async function saveReceipt(r: EtsyReceiptFull): Promise<void> {
     const item = {
       orderId: id,
       etsyListingId: t.listing_id ? String(t.listing_id) : null,
-      title: (t.title ?? "").slice(0, 200),
+      title: decodeEntities(t.title ?? "").slice(0, 200),
       quantity: Math.max(1, t.quantity ?? 1),
       priceCents: cents(t.price),
       shippingCents: cents(t.shipping_cost),
       sku: t.sku ?? null,
-      variations: JSON.stringify((t.variations ?? []).map((v) => ({ name: (v.formatted_name ?? "").slice(0, 60), value: (v.formatted_value ?? "").slice(0, 60) })).filter((v) => v.name || v.value)),
+      variations: JSON.stringify((t.variations ?? []).map((v) => ({ name: decodeEntities(v.formatted_name ?? "").slice(0, 60), value: decodeEntities(v.formatted_value ?? "").slice(0, 60) })).filter((v) => v.name || v.value)),
     };
     await prisma.saleItem.upsert({ where: { id: tid }, create: { id: tid, ...item }, update: item });
   }
@@ -108,7 +121,7 @@ async function costResolver() {
     const pid = etsyListingId ? byListing.get(etsyListingId) : null;
     const p = pid ? byProfile.get(pid) : null;
     if (!p) return null;
-    const values = new Set(vars.map((v) => lower(v.value)));
+    const values = new Set(vars.flatMap((v) => [lower(v.value), ...(v.value.includes("/") ? [lower(v.value.slice(v.value.lastIndexOf("/") + 1))] : [])]));
     const model = parseVariationModel(p.variationsJson);
     if (model) {
       const combo = model.combos.find((c) => c.costCents != null && c.keys.every((k) => values.has(lower(k))));
@@ -122,8 +135,9 @@ async function costResolver() {
     // Katalog modeli: beden maliyeti + genel (cok modelde Style degeri modele eslenir)
     const ids = profileModelIds(p);
     if (ids.length === 0) return null;
-    const size = vars.find((v) => axisOf(v.name) === "size")?.value;
-    const styleVal = vars.find((v) => axisOf(v.name) === "style")?.value;
+    const split = splitVariations(vars);
+    const size = split.find((v) => axisOf(v.name) === "size")?.value;
+    const styleVal = split.find((v) => axisOf(v.name) === "style")?.value;
     let modelId = ids[0];
     if (styleVal && ids.length > 1) {
       const entries = JSON.parse(p.catalogModels || "[]") as { id: string; label: string }[];
@@ -190,6 +204,7 @@ async function linesIn(from: Date, to: Date, resolve: Awaited<ReturnType<typeof 
   const out: SaleLine[] = [];
   for (const o of orders) {
     if (cancelled(o.status) || !o.isPaid) continue;
+    const itemsGrossCents = o.items.reduce((a, it) => a + it.priceCents * it.quantity, 0);
     for (const it of o.items) {
       let vars: Variation[] = [];
       try {
@@ -206,7 +221,7 @@ async function linesIn(from: Date, to: Date, resolve: Awaited<ReturnType<typeof 
         priceCents: it.priceCents,
         shippingCents: it.shippingCents,
         variations: vars,
-        order: { subtotalCents: o.subtotalCents, shippingCents: o.shippingCents, taxCents: o.taxCents, discountCents: o.discountCents, itemCount: o.items.length },
+        order: { itemsGrossCents, shippingCents: o.shippingCents, taxCents: o.taxCents, discountCents: o.discountCents, refundCents: o.refundCents, itemCount: o.items.length },
         unitCostCents: await resolve(it.etsyListingId, vars),
       });
     }

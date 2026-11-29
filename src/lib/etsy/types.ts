@@ -341,6 +341,7 @@ export type EtsyReceiptFull = {
   total_tax_cost?: EtsyMoney | null;
   discount_amt?: EtsyMoney | null;
   grandtotal?: EtsyMoney | null;
+  refunds?: { amount?: EtsyMoney | null }[] | null;
   transactions?: {
     transaction_id: number;
     listing_id?: number | null;

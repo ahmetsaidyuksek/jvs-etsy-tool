@@ -5,7 +5,7 @@ import { DEFAULT_FEE_CONFIG } from "@/lib/profiles/fees";
 import { matchListing, parseAdsPaste, parseNumber } from "./ads-parse";
 import { axisOf, buildReport, lineProfit, marginPct, prorate, type SaleLine } from "./profit";
 
-const order = { subtotalCents: 5000, shippingCents: 0, taxCents: 400, discountCents: 500, itemCount: 2 };
+const order = { itemsGrossCents: 5000, shippingCents: 0, taxCents: 400, discountCents: 500, refundCents: 0, itemCount: 2 };
 const L = (p: Partial<SaleLine>): SaleLine => ({
   orderId: "o1",
   createdAt: new Date("2026-11-10T12:00:00Z"),
@@ -76,4 +76,19 @@ test("Ads tablosu yapistirma: TSV baslik, para bicimleri, toplam satiri, kimlik 
   assert.equal(matchListing("Retro Mama Shirt, Mothers Day Gift…", c), "1");
   assert.equal(matchListing("dog mom tee", c), "2");
   assert.equal(matchListing("Bilinmeyen", c), null);
+});
+
+test("gercek siparis bicimi: Etsy subtotal indirimden sonra; kargo siparisten; kismi iade; Model/Beden degeri ayrilir", async () => {
+  const { splitVariations } = await import("./profit");
+  const base = { itemsGrossCents: 4500, shippingCents: 599, taxCents: 235, discountCents: 2250, refundCents: 0, itemCount: 1 };
+  const x = lineProfit(L({ priceCents: 4500, shippingCents: 0, order: base, unitCostCents: null }), DEFAULT_FEE_CONFIG);
+  assert.equal(x.revenueCents, 4500 - 2250 + 599);
+  const y = lineProfit(L({ priceCents: 4500, shippingCents: 0, order: { ...base, refundCents: 1000 }, unitCostCents: null }), DEFAULT_FEE_CONFIG);
+  assert.equal(y.revenueCents, 4500 - 2250 + 599 - 1000);
+  assert.deepEqual(splitVariations([{ name: "SIZE", value: "UnisexSweatshirt/2XL" }, { name: "COLOR", value: "Black" }]), [
+    { name: "Style", value: "UnisexSweatshirt" },
+    { name: "SIZE", value: "2XL" },
+    { name: "COLOR", value: "Black" },
+  ]);
+  assert.deepEqual(splitVariations([{ name: "Style", value: "Tee" }, { name: "Size", value: "S/M" }]).length, 2);
 });

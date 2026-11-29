@@ -15,7 +15,8 @@ export type SaleLine = {
   priceCents: number;
   shippingCents: number;
   variations: SaleVariation[];
-  order: { subtotalCents: number; shippingCents: number; taxCents: number; discountCents: number; itemCount: number };
+  /** itemsGrossCents: siparisteki tum kalemlerin fiyat x adet toplami (Etsy subtotal indirimden SONRAdir, pay icin kullanilmaz) */
+  order: { itemsGrossCents: number; shippingCents: number; taxCents: number; discountCents: number; refundCents: number; itemCount: number };
   /** Birim maliyet (urun + genel); bilinmiyorsa null */
   unitCostCents: number | null;
 };
@@ -26,11 +27,13 @@ const r = (n: number) => Math.round(n);
 
 export function lineProfit(l: SaleLine, fee: Required<EtsyFeeConfig>): LineResult {
   const gross = l.priceCents * l.quantity;
-  const share = l.order.subtotalCents > 0 ? gross / l.order.subtotalCents : 1 / Math.max(1, l.order.itemCount);
+  const share = l.order.itemsGrossCents > 0 ? gross / l.order.itemsGrossCents : 1 / Math.max(1, l.order.itemCount);
   const discount = r(l.order.discountCents * share);
   // Etsy kalem kargosu bossa siparis kargosu payla dagitilir
   const shipping = l.shippingCents > 0 ? l.shippingCents : r(l.order.shippingCents * share);
-  const revenue = gross - discount + shipping;
+  // Iade (kismi dahil) ciroyu azaltir; Etsy islem ucretinin iadesi basitlik icin yok sayilir.
+  const refund = r(l.order.refundCents * share);
+  const revenue = gross - discount + shipping - refund;
   const tax = r(l.order.taxCents * share);
   const fees = r(fee.listingFeeCents * l.quantity + fee.transactionRate * revenue + fee.paymentRate * (revenue + tax) + fee.paymentFixedCents * share);
   const cost = l.unitCostCents == null ? 0 : l.unitCostCents * l.quantity;
@@ -66,6 +69,22 @@ export function axisOf(name: string): "style" | "size" | "color" | null {
 
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
+/**
+ * "Size: UnisexSweatshirt/2XL" gibi birlesik degerler (tek varyasyonda model + beden) kirilim icin ayrilir:
+ * Style = "UnisexSweatshirt", Size = "2XL". Ayri bir Style varyasyonu varsa dokunulmaz.
+ */
+export function splitVariations(vars: readonly SaleVariation[]): SaleVariation[] {
+  const hasStyle = vars.some((v) => axisOf(v.name) === "style");
+  const out: SaleVariation[] = [];
+  for (const v of vars) {
+    const i = v.value.lastIndexOf("/");
+    if (!hasStyle && axisOf(v.name) === "size" && i > 0 && i < v.value.length - 1) {
+      out.push({ name: "Style", value: v.value.slice(0, i).trim() }, { name: v.name, value: v.value.slice(i + 1).trim() });
+    } else out.push(v);
+  }
+  return out;
+}
+
 /** Donem raporu: toplamlar (Ads dahil), ilan tablosu, eksen kiriliMlari, gunluk seri. */
 export function buildReport(lines: readonly SaleLine[], ads: readonly AdsRow[], fee: Required<EtsyFeeConfig>, range: { from: Date; to: Date }) {
   const totals = emptyTotals();
@@ -88,7 +107,7 @@ export function buildReport(lines: readonly SaleLine[], ads: readonly AdsRow[], 
     orders.add(l.orderId);
     const lr = rowFor(l.etsyListingId, l.title);
     add(lr, x);
-    for (const v of l.variations) {
+    for (const v of splitVariations(l.variations)) {
       const a = axisOf(v.name);
       if (!a) continue;
       const m = axes[a];

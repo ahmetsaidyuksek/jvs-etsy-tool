@@ -861,6 +861,8 @@ model SaleOrder {
   shippingCents Int        @default(0)
   taxCents      Int        @default(0)
   discountCents Int        @default(0)
+  /// Iade edilen toplam (kismi iade dahil)
+  refundCents   Int        @default(0)
   totalCents    Int        @default(0)
   currency      String     @default("USD")
   syncedAt      DateTime   @default(now())
