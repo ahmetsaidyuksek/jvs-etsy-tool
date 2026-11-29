@@ -1,7 +1,7 @@
 // "Yeni ürün" sihirbazı, yükleme ve mockup arayüzü metinleri (Türkçe kaynak). tr.ts içine yayılır; en.ts / de.ts aynı şekle uymak zorundadır.
 export const wizardPartsTr = {
   wizard: {
-    title: "Yeni ürün",
+    title: "Liste üret",
     subtitle: {
       upload: "Baskı dosyalarını yükleyin; SKU'lara gruplanıp doğrudan Google Drive'a gider.",
       mockup: "Tasarımlar ve profiller seçilir; mockup görselleri üretilip Drive'a yüklenir ve taslak ilanlar oluşur.",

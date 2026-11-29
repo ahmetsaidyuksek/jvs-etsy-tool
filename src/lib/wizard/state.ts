@@ -1,9 +1,13 @@
-// "Yeni urun" sihirbazinin URL durumu: /yeni-urun?step=mockup&section=<id>&skus=a,b&listings=x,y
+// "Liste uret" sihirbazinin URL durumu: /yeni-urun?step=mockup&section=<id>&skus=a,b&listings=x,y
+// 1. adim "pick": Drive'daki tasarimlarin bolumleri listelenir; "upload" (sifirdan tasarim at) 1. adimin alternatifidir.
 // Saf fonksiyonlar (istemci/sunucu ortak). Durum URL'de tutulur; yenileme ve devam etme boylece calisir.
 
 export const WIZARD_PATH = "/yeni-urun";
-export const WIZARD_STEPS = ["upload", "mockup", "text", "review"] as const;
-export type WizardStep = (typeof WIZARD_STEPS)[number];
+/** Adim cubugundaki adimlar */
+export const WIZARD_STEPS = ["pick", "mockup", "text", "review"] as const;
+/** "upload" = 1. adimin "sifirdan tasarim at" hali (adim cubugunda 1. adim olarak gorunur) */
+export type WizardStep = (typeof WIZARD_STEPS)[number] | "upload";
+const ALL_STEPS: readonly string[] = [...WIZARD_STEPS, "upload"];
 
 export const MAX_WIZARD_SKUS = 100;
 export const MAX_WIZARD_LISTINGS = 200;
@@ -18,6 +22,8 @@ export type WizardState = {
   skus: string[];
   /** Mockup adiminda olusturulan taslak ilan kimlikleri */
   listings: string[];
+  /** Inceleme adimina gelince taslaklar Etsy'ye otomatik gonderilsin */
+  auto?: boolean;
 };
 
 type Param = string | string[] | undefined;
@@ -40,7 +46,7 @@ export function parseIdList(value: Param, max: number): string[] {
 
 export function parseWizardStep(value: Param): WizardStep {
   const v = first(value);
-  return (WIZARD_STEPS as readonly string[]).includes(v ?? "") ? (v as WizardStep) : "upload";
+  return ALL_STEPS.includes(v ?? "") ? (v as WizardStep) : "pick";
 }
 
 export function parseWizardState(sp: Record<string, Param>): WizardState {
@@ -50,16 +56,18 @@ export function parseWizardState(sp: Record<string, Param>): WizardState {
     section: section && ID_RE.test(section) ? section : undefined,
     skus: parseIdList(sp.skus, MAX_WIZARD_SKUS),
     listings: parseIdList(sp.listings, MAX_WIZARD_LISTINGS),
+    auto: first(sp.auto) === "1",
   };
 }
 
-/** /yeni-urun?... baglantisi. Varsayilan adim (upload) ve bos alanlar yazilmaz. */
+/** /yeni-urun?... baglantisi. Varsayilan adim (pick) ve bos alanlar yazilmaz. */
 export function buildWizardHref(s: Partial<WizardState> & { step?: WizardStep }): string {
   const q = new URLSearchParams();
-  if (s.step && s.step !== "upload") q.set("step", s.step);
+  if (s.step && s.step !== "pick") q.set("step", s.step);
   if (s.section) q.set("section", s.section);
   if (s.skus && s.skus.length > 0) q.set("skus", s.skus.slice(0, MAX_WIZARD_SKUS).join(","));
   if (s.listings && s.listings.length > 0) q.set("listings", s.listings.slice(0, MAX_WIZARD_LISTINGS).join(","));
+  if (s.auto) q.set("auto", "1");
   const qs = q.toString();
   return qs ? `${WIZARD_PATH}?${qs}` : WIZARD_PATH;
 }
@@ -70,6 +78,7 @@ export function buildWizardHref(s: Partial<WizardState> & { step?: WizardStep })
  */
 export function isStepReachable(s: WizardState, step: WizardStep): boolean {
   switch (step) {
+    case "pick":
     case "upload":
       return true;
     case "mockup":
@@ -82,9 +91,10 @@ export function isStepReachable(s: WizardState, step: WizardStep): boolean {
 
 /** Baska adima gecerken durum korunur. */
 export function stepHref(s: WizardState, step: WizardStep): string {
-  return buildWizardHref({ ...s, step });
+  return buildWizardHref({ ...s, step, auto: false });
 }
 
+/** Adim cubugundaki sira ("upload" 1. adim sayilir). */
 export function stepIndex(step: WizardStep): number {
-  return WIZARD_STEPS.indexOf(step);
+  return step === "upload" ? 0 : WIZARD_STEPS.indexOf(step);
 }

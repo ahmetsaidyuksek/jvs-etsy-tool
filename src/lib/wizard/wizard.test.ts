@@ -20,7 +20,7 @@ const ctx: TemplateContext = {
 describe("sihirbaz durumu <-> URL", () => {
   test("bos sorgu yukleme adimi", () => {
     const s = parseWizardState({});
-    assert.equal(s.step, "upload");
+    assert.equal(s.step, "pick");
     assert.deepEqual(s.skus, []);
     assert.deepEqual(s.listings, []);
     assert.equal(s.section, undefined);
@@ -28,7 +28,7 @@ describe("sihirbaz durumu <-> URL", () => {
 
   test("gecersiz adim ve kimlikler atilir", () => {
     const s = parseWizardState({ step: "hack", section: "a b", skus: "ok1,../x,ok1,ok2", listings: ["l1", "l2,l3"] });
-    assert.equal(s.step, "upload");
+    assert.equal(s.step, "pick");
     assert.equal(s.section, undefined);
     assert.deepEqual(s.skus, ["ok1", "ok2"]);
     assert.deepEqual(s.listings, ["l1", "l2", "l3"]);
@@ -44,18 +44,21 @@ describe("sihirbaz durumu <-> URL", () => {
     const href = buildWizardHref(state);
     assert.equal(href, "/yeni-urun?step=text&section=sec1&skus=a%2Cb&listings=x%2Cy%2Cz");
     const sp = Object.fromEntries(new URL(href, "http://x").searchParams);
-    assert.deepEqual(parseWizardState(sp), state);
+    assert.deepEqual(parseWizardState(sp), { ...state, auto: false });
   });
 
   test("varsayilan adim ve bos alanlar yazilmaz", () => {
     assert.equal(buildWizardHref({}), "/yeni-urun");
-    assert.equal(buildWizardHref({ step: "upload" }), "/yeni-urun");
+    assert.equal(buildWizardHref({ step: "pick" }), "/yeni-urun");
+    assert.equal(buildWizardHref({ step: "upload" }), "/yeni-urun?step=upload");
+    assert.equal(buildWizardHref({ step: "review", listings: ["a"], auto: true }), "/yeni-urun?step=review&listings=a&auto=1");
     assert.equal(buildWizardHref({ step: "mockup", section: "s" }), "/yeni-urun?step=mockup&section=s");
   });
 
   test("adim erisilebilirligi", () => {
     const empty = parseWizardState({});
     assert.equal(isStepReachable(empty, "upload"), true);
+    assert.equal(isStepReachable(empty, "pick"), true);
     assert.equal(isStepReachable(empty, "mockup"), false);
     assert.equal(isStepReachable(empty, "text"), false);
     const withSkus = parseWizardState({ section: "s", skus: "a" });

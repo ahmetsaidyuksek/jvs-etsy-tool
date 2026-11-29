@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +35,7 @@ export function PushDialog({
   saving,
   onSaveFirst,
   onResult,
+  autoStart = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -44,6 +45,8 @@ export function PushDialog({
   saving: boolean;
   onSaveFirst: () => void;
   onResult: (id: string, outcome: Outcome) => void;
+  /** Acilinca onay beklemeden gonderime basla (yalnizca taslak hedeflerle kullanilir: "Liste uret" akisi) */
+  autoStart?: boolean;
 }) {
   const t = useT();
   const [phase, setPhase] = useState<"confirm" | "running" | "done">("confirm");
@@ -93,6 +96,21 @@ export function PushDialog({
     setCancelled(cancelRef.current);
     setPhase("done");
   }
+
+  // Otomatik baslat: pencere acilip onay asamasindayken bir kez
+  const autoFired = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      autoFired.current = false;
+      return;
+    }
+    if (!autoStart || autoFired.current || phase !== "confirm" || unsavedCount > 0 || targets.length === 0) return;
+    autoFired.current = true;
+    const ids = targets.map((x) => x.id);
+    const id = setTimeout(() => void run(ids), 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, autoStart, phase, unsavedCount, targets]);
 
   function handleOpenChange(o: boolean) {
     if (phase === "running") return; // calisirken kapatilamaz; once iptal edilmeli

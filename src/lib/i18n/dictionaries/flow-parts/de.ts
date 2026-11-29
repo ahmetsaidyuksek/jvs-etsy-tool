@@ -232,4 +232,31 @@ export const flowPartsDe: FlowParts = {
       }
     }
   },
+  gen: {
+    "stepPick": "Designs wählen",
+    "subtitle": "Bereiche der Designs, die du in Drive hochgeladen hast. Wähle einen Bereich: Designs ohne Angebot sind vorausgewählt; dann werden Mockups erstellt, Titel und Tags automatisch gefunden und Entwürfe an Etsy gesendet.",
+    "search": "Bereiche suchen",
+    "onlyUnlisted": "Nur ohne Angebot ({count})",
+    "summary": "{sections} Bereiche mit Designs · {unlisted} Designs ohne Angebot",
+    "uploadNew": "Neue Designs hochladen",
+    "driveMissing": "Google Drive ist nicht verbunden; für Vorschauen und Mockups in den Einstellungen verbinden.",
+    "noSections": "Noch keine Bereiche. Lade zuerst deine Designs hoch.",
+    "noMatch": "Keine Bereiche passen zur Suche.",
+    "ready": "{count} Designs",
+    "unlisted": "{count} ohne Angebot",
+    "allListed": "Alle gelistet",
+    "emptySection": "In diesem Bereich sind keine Designs hochgeladen; ein Klick öffnet den Upload.",
+    "openUnlisted": "Öffnet mit den Designs ohne Angebot ausgewählt.",
+    "openAll": "Alle Designs sind gelistet; du kannst sie trotzdem mit neuen Profilen listen.",
+    "autoTitle": "Automatischer Titel und Tags",
+    "autoHint": "Aus dem Bereichsnamen wird eine Suchphrase gebildet; die meistgenutzten Tags und Titelphrasen dieser Nische auf Etsy (Nischenfinder, nur lesen) und deine Tag-Bibliothek werden kombiniert. Keine KI; du kannst das Ergebnis bearbeiten, ohne Speichern ändert sich nichts.",
+    "autoRunAll": "Für alle finden ({count})",
+    "autoRunSelected": "Für Auswahl finden ({count})",
+    "autoTagsOnly": "Nur Tags ergänzen",
+    "autoApplied": "Titel und Tags für {count} Angebote vorgeschlagen; prüfen und speichern.",
+    "autoDone": "{count} Angebote ausgefüllt ({etsy} mit Etsy-Konkurrenzdaten).",
+    "autoLibraryOnly": "Etsy-Suche nicht möglich; nur Bereichsname und Tag-Bibliothek verwendet.",
+    "autoFailed": "Automatische Titel/Tags konnten nicht gefunden werden.",
+    "saveSend": "Speichern und Entwürfe an Etsy senden"
+  },
 };

@@ -23,7 +23,7 @@ export const tr = {
     },
     items: {
       home: "Ana sayfa",
-      newProduct: "Yeni ürün",
+      newProduct: "Liste üret",
       listings: "İlanlar",
       seasons: "Niş takvimi",
       sections: "Bölümler",
@@ -83,7 +83,7 @@ export const tr = {
     subtitle: "Bugün dikkat etmen gerekenler, öncelik sırasıyla. Her satır sorunun çözüldüğü yere götürür.",
     allClear: "Her şey yolunda",
     allClearHint: "Bekleyen iş yok. Yeni bir ürün yüklemeye hazırsın.",
-    newProduct: "Yeni ürün yükle",
+    newProduct: "Liste üret",
     openTasks: "{count} yapılacak",
     toggleGroup: "Grubu aç/kapat",
     status: {
@@ -185,7 +185,7 @@ export const tr = {
   listings: {
     title: "İlanlar",
     subtitle: "İlanlarını listele, filtrele, düzenle ve Etsy'ye taslak olarak gönder.",
-    newProduct: "Yeni ürün",
+    newProduct: "Liste üret",
     moreActions: "Diğer işlemler",
     view: { label: "Görünüm", list: "Liste", table: "Tablo" },
     menu: {

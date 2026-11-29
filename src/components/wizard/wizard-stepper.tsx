@@ -8,6 +8,7 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { WIZARD_STEPS, isStepReachable, stepHref, stepIndex, type WizardState, type WizardStep } from "@/lib/wizard/state";
 
 const STEP_KEY: Record<WizardStep, TranslationKey> = {
+  pick: "gen.stepPick",
   upload: "wizard.steps.upload",
   mockup: "wizard.steps.mockup",
   text: "wizard.steps.text",
@@ -24,6 +25,7 @@ export function WizardStepper({ state }: { state: WizardState }) {
         {WIZARD_STEPS.map((step, i) => {
           const done = i < current;
           const active = i === current;
+          const label = step === "pick" && state.step === "upload" ? STEP_KEY.upload : STEP_KEY[step];
           const reachable = isStepReachable(state, step);
           const body = (
             <>
@@ -37,7 +39,7 @@ export function WizardStepper({ state }: { state: WizardState }) {
               >
                 {done ? <Check className="size-4" /> : i + 1}
               </span>
-              <span className={cn("min-w-0 truncate text-sm font-medium", !active && "text-muted-foreground")}>{t(STEP_KEY[step])}</span>
+              <span className={cn("min-w-0 truncate text-sm font-medium", !active && "text-muted-foreground")}>{t(label)}</span>
             </>
           );
           const cls = cn(

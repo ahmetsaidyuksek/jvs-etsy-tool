@@ -6,6 +6,8 @@ import { WizardReview } from "@/components/wizard/wizard-review";
 import { WizardStepper } from "@/components/wizard/wizard-stepper";
 import { WizardText } from "@/components/wizard/wizard-text";
 import { WizardUpload } from "@/components/wizard/wizard-upload";
+import { WizardPick } from "@/components/wizard/wizard-pick";
+import { loadPickSections } from "@/lib/wizard/pick";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive";
 import { getConnectionStatus } from "@/lib/etsy";
@@ -16,6 +18,11 @@ import { loadWizardListings, resolveWizardListingIds } from "@/lib/wizard/listin
 import { parseWizardState, type WizardState } from "@/lib/wizard/state";
 
 type SearchParams = Record<string, string | string[] | undefined>;
+
+async function PickStep() {
+  const [sections, drive] = await Promise.all([loadPickSections(), getConnectionInfo()]);
+  return <WizardPick sections={sections} driveConnected={drive !== null} />;
+}
 
 async function UploadStep() {
   const [sections, drive] = await Promise.all([listSections(), getConnectionInfo()]);
@@ -73,10 +80,11 @@ async function WizardBody({ searchParams }: { searchParams: Promise<SearchParams
     <>
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{t("wizard.title")}</h1>
-        <p className="text-muted-foreground">{t(`wizard.subtitle.${state.step}`)}</p>
+        <p className="text-muted-foreground">{state.step === "pick" ? t("gen.subtitle") : t(`wizard.subtitle.${state.step}`)}</p>
       </div>
       <WizardStepper state={state} />
       <Suspense key={state.step} fallback={<Skeleton className="h-72 w-full" />}>
+        {state.step === "pick" && <PickStep />}
         {state.step === "upload" && <UploadStep />}
         {state.step === "mockup" && <MockupStep state={state} />}
         {state.step === "text" && <TextStep state={state} />}

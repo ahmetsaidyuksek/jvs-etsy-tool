@@ -231,4 +231,31 @@ export const flowPartsTr = {
       }
     }
   },
+  gen: {
+    "stepPick": "Tasarım seç",
+    "subtitle": "Drive'a yüklediğin tasarımların bölümleri. Bir bölüm seç: henüz ilanı olmayan tasarımlar hazır seçili gelir; sonra mockuplar üretilir, başlık ve etiketler otomatik bulunur, taslaklar Etsy'ye gönderilir.",
+    "search": "Bölüm ara",
+    "onlyUnlisted": "Yalnızca ilanı olmayanlar ({count})",
+    "summary": "{sections} bölümde tasarım var · {unlisted} tasarımın ilanı yok",
+    "uploadNew": "Sıfırdan tasarım at",
+    "driveMissing": "Google Drive bağlı değil; tasarım önizlemeleri ve mockup üretimi için Ayarlar'dan bağla.",
+    "noSections": "Henüz bölüm yok. İlk tasarımlarını yükleyerek başla.",
+    "noMatch": "Aramaya uyan bölüm yok.",
+    "ready": "{count} tasarım",
+    "unlisted": "{count} ilansız",
+    "allListed": "Hepsi listelendi",
+    "emptySection": "Bu bölümde yüklü tasarım yok; tıklayınca yükleme ekranı açılır.",
+    "openUnlisted": "İlanı olmayan tasarımlar seçili açılır.",
+    "openAll": "Tüm tasarımlar listelendi; yine de yeni profillerle listeleyebilirsin.",
+    "autoTitle": "Otomatik başlık ve etiket",
+    "autoHint": "Bölüm adından arama ifadesi çıkarılır; Etsy'de o nişte en çok kullanılan etiketler ve başlık ifadeleri (Niş bulucu, yalnızca okuma) ve etiket kütüphanen birleştirilir. Yapay zekâ kullanılmaz; sonucu düzenleyebilirsin, kaydetmeden hiçbir şey değişmez.",
+    "autoRunAll": "Tümü için bul ({count})",
+    "autoRunSelected": "Seçilenler için bul ({count})",
+    "autoTagsOnly": "Yalnızca etiketleri tamamla",
+    "autoApplied": "{count} ilana başlık ve etiket önerildi; kontrol edip kaydet.",
+    "autoDone": "{count} ilan dolduruldu ({etsy} tanesi Etsy rakip verisiyle).",
+    "autoLibraryOnly": "Etsy araması yapılamadı; yalnızca bölüm adı ve etiket kütüphanesi kullanıldı.",
+    "autoFailed": "Otomatik başlık/etiket bulunamadı.",
+    "saveSend": "Kaydet ve Etsy'ye taslak gönder"
+  },
 } as const;

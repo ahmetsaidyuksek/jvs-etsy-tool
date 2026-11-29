@@ -23,7 +23,7 @@ export const en: Dictionary = {
     },
     items: {
       home: "Home",
-      newProduct: "New product",
+      newProduct: "Create listings",
       listings: "Listings",
       seasons: "Niche calendar",
       sections: "Sections",
@@ -83,7 +83,7 @@ export const en: Dictionary = {
     subtitle: "What needs your attention today, in priority order. Each row takes you to where it gets fixed.",
     allClear: "All clear",
     allClearHint: "Nothing is waiting for you. Ready to upload a new product.",
-    newProduct: "Upload a new product",
+    newProduct: "Create listings",
     openTasks: "{count} to do",
     toggleGroup: "Expand/collapse group",
     status: {
@@ -185,7 +185,7 @@ export const en: Dictionary = {
   listings: {
     title: "Listings",
     subtitle: "Browse, filter and edit your listings, and send them to Etsy as drafts.",
-    newProduct: "New product",
+    newProduct: "Create listings",
     moreActions: "More actions",
     view: { label: "View", list: "List", table: "Table" },
     menu: {

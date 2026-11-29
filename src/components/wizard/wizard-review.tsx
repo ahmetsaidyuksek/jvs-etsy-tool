@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, ListChecks, Plus, Search, Send, XCircle } from "lucide-react";
 import { PushDialog, type PushTarget } from "@/components/bulk/push-dialog";
+import { notifyDraftsSentAction } from "@/app/(dashboard)/yeni-urun/actions";
 import { PlanDialog } from "@/components/listings/plan-dialog";
 import { ReadinessBadge } from "@/components/readiness/readiness-badge";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +31,9 @@ export function WizardReview({ rows, state, connected }: { rows: WizardListingRo
   const [planOpen, setPlanOpen] = useState(false);
   // Bu oturumda basariyla gonderilenler (sunucu verisi yenilenene kadar rozet icin)
   const [sentNow, setSentNow] = useState<Set<string>>(new Set());
-  const base = useMemo<WizardState>(() => ({ ...state, listings: rows.map((r) => r.id) }), [state, rows]);
+  const base = useMemo<WizardState>(() => ({ ...state, listings: rows.map((r) => r.id), auto: false }), [state, rows]);
+  const [auto, setAuto] = useState(false);
+  const sentInRun = useRef(0);
 
   const blocked = rows.filter((r) => r.readiness.applicable && r.readiness.errors > 0);
   const sendable = rows.filter((r) => !(r.readiness.applicable && r.readiness.errors > 0));
@@ -47,7 +50,24 @@ export function WizardReview({ rows, state, connected }: { rows: WizardListingRo
         ? t("wizard.review.notConnected")
         : undefined;
 
+  // "Kaydet ve Etsy'ye taslak gonder" ile gelindiyse: hazir, henuz gonderilmemis TASLAKLAR onaysiz gonderilir (yayinlanmaz).
+  const autoDone = useRef(false);
+  useEffect(() => {
+    if (!state.auto || autoDone.current || pushBlocked) return;
+    autoDone.current = true;
+    const drafts = rows.filter((r) => r.state === "draft" && r.syncStatus !== "synced" && !(r.readiness.applicable && r.readiness.errors > 0));
+    if (drafts.length === 0) return;
+    const id = setTimeout(() => {
+      sentInRun.current = 0;
+      setAuto(true);
+      setPushTargets(drafts.map((r) => ({ id: r.id, sku: r.sku, title: r.title, state: r.state })));
+    }, 0);
+    return () => clearTimeout(id);
+  }, [state.auto, rows, pushBlocked]);
+
   function openPush() {
+    setAuto(false);
+    sentInRun.current = 0;
     // Kritik sorunu olan ilanlar gonderilmez (sunucu da ayni kontrolu yapar)
     setPushTargets(
       sendable.map((r) => ({ id: r.id, sku: r.sku, title: r.title, state: r.state })),
@@ -204,7 +224,11 @@ export function WizardReview({ rows, state, connected }: { rows: WizardListingRo
         open={pushTargets !== null}
         onOpenChange={(o) => {
           if (!o) {
+            if (sentInRun.current > 0) void notifyDraftsSentAction(sentInRun.current);
+            sentInRun.current = 0;
             setPushTargets(null);
+            setAuto(false);
+            router.replace(stepHref(base, "review"));
             router.refresh();
           }
         }}
@@ -213,8 +237,12 @@ export function WizardReview({ rows, state, connected }: { rows: WizardListingRo
         saving={false}
         onSaveFirst={() => undefined}
         onResult={(id, outcome) => {
-          if (outcome.ok) setSentNow((prev) => new Set(prev).add(id));
+          if (outcome.ok) {
+            sentInRun.current++;
+            setSentNow((prev) => new Set(prev).add(id));
+          }
         }}
+        autoStart={auto}
       />
     </div>
   );

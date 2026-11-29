@@ -23,7 +23,7 @@ export const de: Dictionary = {
     },
     items: {
       home: "Startseite",
-      newProduct: "Neues Produkt",
+      newProduct: "Angebote erstellen",
       listings: "Inserate",
       seasons: "Nischenkalender",
       sections: "Abschnitte",
@@ -83,7 +83,7 @@ export const de: Dictionary = {
     subtitle: "Was heute Aufmerksamkeit braucht, nach Priorität. Jede Zeile führt dorthin, wo es behoben wird.",
     allClear: "Alles in Ordnung",
     allClearHint: "Nichts wartet auf dich. Bereit für ein neues Produkt.",
-    newProduct: "Neues Produkt hochladen",
+    newProduct: "Angebote erstellen",
     openTasks: "{count} offen",
     toggleGroup: "Gruppe auf-/zuklappen",
     status: {
@@ -185,7 +185,7 @@ export const de: Dictionary = {
   listings: {
     title: "Inserate",
     subtitle: "Inserate ansehen, filtern, bearbeiten und als Entwurf an Etsy senden.",
-    newProduct: "Neues Produkt",
+    newProduct: "Angebote erstellen",
     moreActions: "Weitere Aktionen",
     view: { label: "Ansicht", list: "Liste", table: "Tabelle" },
     menu: {

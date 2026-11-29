@@ -3,7 +3,7 @@ import type { WizardParts } from "./types";
 
 export const wizardPartsEn: WizardParts = {
   wizard: {
-    title: "New product",
+    title: "Create listings",
     subtitle: {
       upload: "Upload your print files; they are grouped into SKUs and go straight to Google Drive.",
       mockup: "Pick designs and profiles; mockup images are generated, uploaded to Drive and draft listings are created.",

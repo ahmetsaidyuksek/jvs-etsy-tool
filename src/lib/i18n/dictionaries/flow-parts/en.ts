@@ -232,4 +232,31 @@ export const flowPartsEn: FlowParts = {
       }
     }
   },
+  gen: {
+    "stepPick": "Pick designs",
+    "subtitle": "Sections of the designs you uploaded to Drive. Pick a section: designs without listings come preselected; then mockups are generated, titles and tags are found automatically, and drafts are sent to Etsy.",
+    "search": "Search sections",
+    "onlyUnlisted": "Only without listings ({count})",
+    "summary": "{sections} sections have designs · {unlisted} designs have no listing",
+    "uploadNew": "Upload new designs",
+    "driveMissing": "Google Drive is not connected; connect it in Settings for design previews and mockup generation.",
+    "noSections": "No sections yet. Start by uploading your first designs.",
+    "noMatch": "No sections match the search.",
+    "ready": "{count} designs",
+    "unlisted": "{count} unlisted",
+    "allListed": "All listed",
+    "emptySection": "No designs uploaded in this section; clicking opens the upload screen.",
+    "openUnlisted": "Opens with the designs without listings selected.",
+    "openAll": "All designs are listed; you can still list them with new profiles.",
+    "autoTitle": "Automatic title and tags",
+    "autoHint": "A search phrase is taken from the section name; the most used tags and title phrases in that niche on Etsy (Niche finder, read-only) and your tag library are combined. No AI is used; you can edit the result, and nothing changes until you save.",
+    "autoRunAll": "Find for all ({count})",
+    "autoRunSelected": "Find for selected ({count})",
+    "autoTagsOnly": "Only complete the tags",
+    "autoApplied": "Titles and tags suggested for {count} listings; review and save.",
+    "autoDone": "{count} listings filled ({etsy} with Etsy competitor data).",
+    "autoLibraryOnly": "Etsy search was not possible; only the section name and tag library were used.",
+    "autoFailed": "Could not find automatic titles/tags.",
+    "saveSend": "Save and send drafts to Etsy"
+  },
 };

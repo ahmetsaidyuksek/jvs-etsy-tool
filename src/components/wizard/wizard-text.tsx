@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Library, Loader2, Save, Wand2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Library, Loader2, Save, Send, Sparkles, Wand2 } from "lucide-react";
 import { getBulkLibraryTagsAction } from "@/app/(dashboard)/bulk/actions";
-import { saveWizardTextAction, type WizardTextItem } from "@/app/(dashboard)/yeni-urun/actions";
+import { autoTitleTagsAction, saveWizardTextAction, type WizardTextItem } from "@/app/(dashboard)/yeni-urun/actions";
+import { isPlaceholderTitle } from "@/lib/seo/score";
 import { TagInput } from "@/components/listings/tag-input";
 import { TemplateCodeChips } from "@/components/templates/template-help";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +23,7 @@ import { resolveTemplate } from "@/lib/templates/listing-template";
 import { appendLibraryTags } from "@/lib/tags/library";
 import type { WizardListingRow } from "@/lib/wizard/listings";
 import { applyTitlePattern } from "@/lib/wizard/title-pattern";
-import { stepHref, type WizardState } from "@/lib/wizard/state";
+import { buildWizardHref, stepHref, type WizardState } from "@/lib/wizard/state";
 
 type Draft = { title: string; tags: string[] };
 const SAVE_CHUNK = 50;
@@ -44,6 +45,9 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
   const [saving, setSaving] = useState(false);
   const [libraryBusy, setLibraryBusy] = useState(false);
   const [errorsById, setErrorsById] = useState<Record<string, string>>({});
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoNote, setAutoNote] = useState<string | null>(null);
+  const autoRan = useRef(false);
 
   const dirtyIds = useMemo(() => rows.filter((r) => drafts[r.id] && saved[r.id] && !sameDraft(drafts[r.id], saved[r.id])).map((r) => r.id), [rows, drafts, saved]);
 
@@ -60,6 +64,44 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
   }
 
   const targets = selected.size > 0 ? rows.filter((r) => selected.has(r.id)) : rows;
+
+  /** Otomatik baslik + etiket: bolum adi, Etsy'deki rakip etiketleri/ifadeleri ve etiket kutuphanesi (kaydetmez; taslaga uygular). */
+  async function runAuto(list: WizardListingRow[], onlyPlaceholder: boolean) {
+    if (list.length === 0) return;
+    setAutoBusy(true);
+    try {
+      const res = await autoTitleTagsAction(
+        list.map((r) => r.id),
+        { onlyPlaceholder },
+      );
+      if (!res.ok) {
+        toast.error(res.error === "invalid" ? t("wizard.text.saveInvalid") : res.error);
+        return;
+      }
+      setDrafts((prev) => {
+        const next = { ...prev };
+        for (const it of res.items) if (next[it.id]) next[it.id] = { title: it.title, tags: it.tags };
+        return next;
+      });
+      const fromEtsy = res.items.filter((i) => i.source === "etsy").length;
+      setAutoNote(res.etsyError ? t("gen.autoLibraryOnly") : t("gen.autoDone", { count: res.items.length, etsy: fromEtsy }));
+      toast.success(t("gen.autoApplied", { count: res.items.length }));
+    } catch {
+      toast.error(t("gen.autoFailed"));
+    } finally {
+      setAutoBusy(false);
+    }
+  }
+
+  // Ilk acilista basliklar bossa / SKU koduysa otomatik doldur (bir kez; kayit kullanicinin onayiyla)
+  useEffect(() => {
+    if (autoRan.current || rows.length === 0) return;
+    autoRan.current = true;
+    if (!rows.some((r) => isPlaceholderTitle(r.title, r.sku))) return;
+    const id = setTimeout(() => void runAuto(rows, true), 0);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows]);
 
   function applyPattern() {
     if (!pattern.trim()) {
@@ -163,6 +205,11 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
     if (await save()) router.push(stepHref(base, "review"));
   }
 
+  /** Kaydet ve inceleme adiminda taslaklari Etsy'ye otomatik gonder (yalnizca taslak; yayinlanmaz). */
+  async function saveAndSend() {
+    if (await save()) router.push(buildWizardHref({ ...base, step: "review", auto: true }));
+  }
+
   if (rows.length === 0) {
     return (
       <Card>
@@ -181,6 +228,25 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
 
   return (
     <div className="space-y-4">
+      <Card className="border-primary/40" data-testid="wizard-auto-copy">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Sparkles className="size-4 text-primary" /> {t("gen.autoTitle")}
+          </CardTitle>
+          <CardDescription>{t("gen.autoHint")}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2">
+          <Button type="button" disabled={autoBusy} onClick={() => void runAuto(targets, false)} data-testid="wizard-auto-run">
+            {autoBusy ? <Loader2 className="animate-spin" /> : <Sparkles />}
+            {selected.size > 0 ? t("gen.autoRunSelected", { count: selected.size }) : t("gen.autoRunAll", { count: rows.length })}
+          </Button>
+          <Button type="button" variant="outline" disabled={autoBusy} onClick={() => void runAuto(targets, true)}>
+            {t("gen.autoTagsOnly")}
+          </Button>
+          {autoNote && <span className="text-xs text-muted-foreground">{autoNote}</span>}
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>{t("wizard.text.patternTitle")}</CardTitle>
@@ -320,8 +386,11 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
           <Button type="button" variant="outline" disabled={saving || dirtyIds.length === 0} onClick={() => void save()}>
             {saving ? <Loader2 className="animate-spin" /> : <Save />} {t("wizard.text.save")}
           </Button>
-          <Button type="button" disabled={saving} onClick={() => void saveAndContinue()}>
+          <Button type="button" variant="outline" disabled={saving} onClick={() => void saveAndContinue()}>
             {t("wizard.text.saveContinue")} <ArrowRight />
+          </Button>
+          <Button type="button" disabled={saving || autoBusy} onClick={() => void saveAndSend()} data-testid="wizard-save-send">
+            <Send /> {t("gen.saveSend")}
           </Button>
         </div>
       </div>

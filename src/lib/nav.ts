@@ -25,7 +25,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "main",
     items: [
       { label: "Ana sayfa", labelKey: "nav.items.home", href: "/", icon: LayoutDashboard },
-      { label: "Yeni ürün", labelKey: "nav.items.newProduct", href: "/yeni-urun", icon: Plus, primary: true },
+      { label: "Liste üret", labelKey: "nav.items.newProduct", href: "/yeni-urun", icon: Plus, primary: true },
       { label: "İlanlar", labelKey: "nav.items.listings", href: "/listings", icon: Package },
     ],
   },
