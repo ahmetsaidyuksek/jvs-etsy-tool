@@ -1,7 +1,5 @@
 // Tasarim studyosu API fiyatlari (USD). Kaynaklar 2026-11-29'da okundu; fiyatlar degisebilir, karar oncesi resmi sayfaya bakin.
-// Saf veri: maliyet tahmini ve "API fiyatlari" sayfasi bunu kullanir.
-
-export const PRICES_CHECKED_AT = "2026-11-29";
+// Saf veri: Tasarim uret ekranindaki maliyet tahmini ve Ayarlar -> Yapay zeka model listeleri bunu kullanir.
 
 export type ImageSize = "1K" | "2K" | "4K";
 export const IMAGE_SIZES: readonly ImageSize[] = ["1K", "2K", "4K"];
@@ -56,17 +54,3 @@ export function promptBatchCost(textModel: string, count: number): number {
   const calls = Math.max(1, Math.ceil(count / 10));
   return calls * ((600 * m.inPerM + 1500 * m.outPerM) / 1_000_000);
 }
-
-export type ToolPrice = { name: string; what: string; price: string; free: string; source: string; integrated: "yes" | "env" | "no"; note?: string };
-
-/** Arka plan kaldirma / leke temizleme / kirpma araclari. */
-export const CLEANUP_TOOLS: readonly ToolPrice[] = [
-  { name: "Uygulama (yerel)", what: "Renk anahtarıyla arka plan kaldırma, leke/gürültü temizliği, boşluk kırpma, 300 ppi PNG", price: "$0", free: "Sınırsız", source: "", integrated: "yes", note: "Tarayıcıda çalışır; düz zeminde üretilen tasarımlar için yeterli." },
-  { name: "remove.bg API", what: "Arka plan kaldırma (yapay zekâ)", price: "Kredi paketi ≈ $0.21–0.90 / görsel; abonelik ≈ $0.07–0.23 / görsel", free: "Ayda birkaç önizleme", source: "https://www.remove.bg/pricing", integrated: "env", note: "REMOVE_BG_API_KEY ile açılır." },
-  { name: "Photoroom API", what: "Arka plan kaldırma (segment)", price: "≈ $0.02 / görsel (Basic plan; üçüncü taraf kaynak)", free: "Sandbox: 1.000 görsel", source: "https://www.photoroom.com/api/pricing", integrated: "env", note: "PHOTOROOM_API_KEY ile açılır." },
-  { name: "fal.ai — Bria RMBG 2.0", what: "Arka plan kaldırma", price: "$0.018 / görsel", free: "—", source: "https://fal.ai/explore/background-remover-apis", integrated: "no" },
-  { name: "fal.ai — Ideogram remove-background", what: "Arka plan kaldırma", price: "$0.01 / görsel", free: "—", source: "https://fal.ai/explore/background-remover-apis", integrated: "no" },
-  { name: "BiRefNet (Apify üzerinden)", what: "Arka plan kaldırma (açık model)", price: "≈ $0.005–0.007 / görsel", free: "—", source: "https://apify.com/danitn11/birefnet-background-remover", integrated: "no" },
-  { name: "Clipdrop API", what: "Arka plan kaldırma, cleanup (leke/nesne silme), upscale", price: "Özel fiyat (satışla görüşme)", free: "—", source: "https://clipdrop.co/apis", integrated: "no" },
-  { name: "Gemini görsel düzenleme", what: "Leke/kusur düzeltme, yeniden renklendirme (açık/koyu/nötr varyant)", price: "Görsel üretimiyle aynı (ör. Nano Banana 2.1 2K: $0.0504)", free: "Yok", source: "https://aistudio.google.com/docs/pricing", integrated: "yes" },
-];

@@ -39,6 +39,8 @@ export default function RootLayout({
       className={`${inter.variable} ${fraunces.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
+        {/* Daraltilmis kenar cubugu tercihini ilk boyamadan once uygula (titreme olmasin). */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("sidebar-collapsed")==="1")document.documentElement.dataset.sidebar="collapsed"}catch(e){}` }} />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

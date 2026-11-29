@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Receipt, Save } from "lucide-react";
+import { Save } from "lucide-react";
 import { saveStudioSettingsAction } from "@/app/(dashboard)/studyo/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -87,9 +86,6 @@ export function StudioCard({ initial, geminiOn, providers }: { initial: StudioSe
           <Button onClick={save} disabled={pending}>
             <Save /> {t("st.save")}
           </Button>
-          <Link href="/studyo/fiyatlar" className="inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm hover:bg-muted">
-            <Receipt className="size-4" /> {t("nav.items.pricing")}
-          </Link>
         </div>
       </CardContent>
     </Card>

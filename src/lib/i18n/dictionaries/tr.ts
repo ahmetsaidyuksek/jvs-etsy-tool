@@ -17,6 +17,15 @@ export const tr = {
   nav: {
     openMenu: "Menüyü aç",
     menuDescription: "Gezinme menüsü",
+    collapse: "Menüyü daralt",
+    expand: "Menüyü genişlet",
+    sections: {
+      designs: "Tasarımlar",
+      product: "Ürün ayarları",
+      niche: "Niş",
+      studio: "Tasarım stüdyosu",
+      personal: "Kişiselleştirme",
+    },
     groups: {
       list: "Liste",
       listing: "Listeleme",
@@ -31,7 +40,6 @@ export const tr = {
       generate: "Tasarım üret",
       clean: "Tasarım temizle",
       specs: "Set ve kişiselleştirme",
-      pricing: "API fiyatları",
       home: "Ana sayfa",
       newProduct: "Liste üret",
       listings: "İlanlar",

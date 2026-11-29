@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Masaustu kenar cubugu daraltilmis (yalnizca ikonlar); <html data-sidebar="collapsed"> */
+@custom-variant sb-collapsed (html[data-sidebar="collapsed"] &);
 
 @theme inline {
   --color-background: var(--background);
@@ -181,3 +183,11 @@
   padding: 0 8px;
 }
 
+
+/* Kenar cubugu genisligi: daraltilinca yalnizca ikonlar. */
+:root {
+  --sidebar-w: 17rem;
+}
+html[data-sidebar="collapsed"] {
+  --sidebar-w: 4rem;
+}

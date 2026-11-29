@@ -17,6 +17,15 @@ export const de: Dictionary = {
   nav: {
     openMenu: "Menü öffnen",
     menuDescription: "Navigationsmenü",
+    collapse: "Menü einklappen",
+    expand: "Menü ausklappen",
+    sections: {
+      designs: "Designs",
+      product: "Produkteinstellungen",
+      niche: "Nischen",
+      studio: "Design-Studio",
+      personal: "Personalisierung",
+    },
     groups: {
       list: "Angebote",
       listing: "Listing-Werkzeuge",
@@ -31,7 +40,6 @@ export const de: Dictionary = {
       generate: "Designs erzeugen",
       clean: "Designs bereinigen",
       specs: "Sets & Personalisierung",
-      pricing: "API-Preise",
       home: "Startseite",
       newProduct: "Angebote erstellen",
       listings: "Inserate",

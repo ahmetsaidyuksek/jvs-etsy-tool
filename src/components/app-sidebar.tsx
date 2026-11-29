@@ -2,28 +2,85 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { ChevronRight, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { LogOut } from "lucide-react";
 import { logoutAction } from "@/app/login/actions";
-import { NAV_GROUPS, isNavActive, type NavItem } from "@/lib/nav";
+import { NAV_GROUPS, activeNavKeys, isNavActive, navKey, type NavItem } from "@/lib/nav";
 import { useT } from "@/lib/i18n/client";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+// --- Acik/kapali gruplar: bu tarayicida hatirlanir (masaustu ve mobil menu ayni durumu paylasir) ---------------
+const CLOSED_KEY = "nav-closed";
+const COLLAPSED_KEY = "sidebar-collapsed";
+const listeners = new Set<() => void>();
+
+function readClosed(): string {
+  try {
+    return localStorage.getItem(CLOSED_KEY) ?? "[]";
+  } catch {
+    return "[]";
+  }
+}
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  return () => void listeners.delete(cb);
+}
+function writeClosed(next: Iterable<string>) {
+  try {
+    localStorage.setItem(CLOSED_KEY, JSON.stringify([...new Set(next)]));
+  } catch {
+    // depolama kapaliysa yalnizca bu oturumda gecerli olmaz; menu yine calisir
+  }
+  listeners.forEach((l) => l());
+}
+function parseClosed(raw: string): Set<string> {
+  try {
+    const v: unknown = JSON.parse(raw);
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function useClosed(): Set<string> {
+  const raw = useSyncExternalStore(subscribe, readClosed, () => "[]");
+  return useMemo(() => parseClosed(raw), [raw]);
+}
+
+/** Masaustu menuyu daralt/genislet (yalnizca ikonlar). Durum <html data-sidebar> ve localStorage'da. */
+function toggleCollapsed() {
+  const el = document.documentElement;
+  const collapsed = el.dataset.sidebar !== "collapsed";
+  if (collapsed) el.dataset.sidebar = "collapsed";
+  else delete el.dataset.sidebar;
+  try {
+    localStorage.setItem(COLLAPSED_KEY, collapsed ? "1" : "0");
+  } catch {
+    // yok say
+  }
+}
 
 type SidebarNavProps = {
   onNavigate?: () => void;
+  /** Masaustu kenar cubugu: daraltilmis kipte yalnizca ikonlar ve ipuclari. */
+  desktop?: boolean;
 };
 
-function NavLink({ item, pathname, onNavigate }: { item: NavItem; pathname: string; onNavigate?: () => void }) {
+function NavLink({ item, pathname, onNavigate, desktop }: { item: NavItem; pathname: string; onNavigate?: () => void; desktop: boolean }) {
   const t = useT();
   const isActive = isNavActive(pathname, item.href);
   const Icon = item.icon;
+  const label = t(item.labelKey);
 
-  return (
+  const link = (
     <Link
       href={item.href}
       onClick={onNavigate}
       aria-current={isActive ? "page" : undefined}
       className={cn(
         "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+        desktop && "sb-collapsed:justify-center sb-collapsed:px-0",
         item.primary
           ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-xs hover:bg-sidebar-primary/90"
           : isActive
@@ -33,53 +90,134 @@ function NavLink({ item, pathname, onNavigate }: { item: NavItem; pathname: stri
       )}
     >
       <Icon className="size-4 shrink-0" />
-      {t(item.labelKey)}
+      <span className={cn("truncate", desktop && "sb-collapsed:sr-only")}>{label}</span>
     </Link>
+  );
+  if (!desktop) return link;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={link} />
+      {/* Ipucu yalnizca daraltilmis kipte gorunur. */}
+      <TooltipContent side="right" className="hidden sb-collapsed:inline-flex">
+        {label}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
-/** Navigation links with active-route highlighting. Shared by desktop sidebar and mobile sheet. */
-export function SidebarNav({ onNavigate }: SidebarNavProps) {
+function Header({ label, open, onToggle, small, desktop }: { label: string; open: boolean; onToggle: () => void; small?: boolean; desktop: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onToggle}
+      className={cn(
+        "flex w-full items-center gap-1 rounded-md text-left font-medium transition-colors hover:text-sidebar-foreground",
+        small ? "px-2 py-1 text-xs text-sidebar-foreground/55" : "px-3 py-1 text-xs uppercase tracking-wide text-muted-foreground",
+        desktop && "sb-collapsed:hidden",
+      )}
+    >
+      {small && <ChevronRight className={cn("size-3 shrink-0 transition-transform", open && "rotate-90")} />}
+      <span className="flex-1 truncate">{label}</span>
+      {!small && <ChevronRight className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")} />}
+    </button>
+  );
+}
+
+/** Navigation links with collapsible groups and sub-sections. Shared by desktop sidebar and mobile sheet. */
+export function SidebarNav({ onNavigate, desktop = false }: SidebarNavProps) {
   const pathname = usePathname();
   const t = useT();
+  const closed = useClosed();
+
+  // Bir sayfaya gidince o sayfanin grubu ve alt basligi acilir.
+  useEffect(() => {
+    const cur = parseClosed(readClosed());
+    const keys = activeNavKeys(pathname).filter((k) => cur.has(k));
+    if (keys.length) writeClosed([...cur].filter((k) => !keys.includes(k)));
+  }, [pathname]);
+
+  const toggle = (key: string) => {
+    const cur = parseClosed(readClosed());
+    if (cur.has(key)) cur.delete(key);
+    else cur.add(key);
+    writeClosed(cur);
+  };
+  // Kapali bolum: gizli, ama daraltilmis masaustu kipinde tum ikonlar gorunur.
+  const body = (open: boolean) => cn("flex flex-col gap-0.5", !open && (desktop ? "hidden sb-collapsed:flex" : "hidden"));
 
   return (
-    <nav className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
-      {NAV_GROUPS.map((group) => (
-        <div key={group.id} className={cn("flex flex-col gap-1", group.pinnedBottom && "mt-auto")}>
-          {group.titleKey ? (
-            <p className="px-3 pb-0.5 text-xs font-medium text-muted-foreground">{t(group.titleKey)}</p>
-          ) : null}
-          {group.items.map((item) => (
-            <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
-          ))}
-          {group.id === "system" && (
-            <form action={logoutAction}>
-              <button
-                type="submit"
-                className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
-                data-testid="sidebar-logout"
-              >
-                <LogOut className="size-4 shrink-0" />
-                {t("header.logout")}
-              </button>
-            </form>
-          )}
-        </div>
-      ))}
+    <nav className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3", desktop && "sb-collapsed:gap-1 sb-collapsed:px-2")}>
+      {NAV_GROUPS.map((group) => {
+        const gOpen = !closed.has(navKey(group.id));
+        return (
+          <div key={group.id} className={cn("flex flex-col gap-0.5", group.pinnedBottom && "mt-auto")}>
+            {group.titleKey ? (
+              <>
+                <Header label={t(group.titleKey)} open={gOpen} onToggle={() => toggle(navKey(group.id))} desktop={desktop} />
+                {desktop && <div className="mx-2 my-1 hidden h-px bg-sidebar-border sb-collapsed:block" />}
+              </>
+            ) : null}
+            <div className={group.titleKey ? body(gOpen) : "flex flex-col gap-0.5"}>
+              {group.sections
+                ? group.sections.map((s) => {
+                    const sOpen = !closed.has(navKey(group.id, s.id));
+                    return (
+                      <div key={s.id} className="flex flex-col gap-0.5">
+                        <Header small label={t(s.titleKey)} open={sOpen} onToggle={() => toggle(navKey(group.id, s.id))} desktop={desktop} />
+                        <div className={cn(body(sOpen), "ml-3.5 border-l border-sidebar-border pl-1.5", desktop && "sb-collapsed:ml-0 sb-collapsed:border-0 sb-collapsed:pl-0")}>
+                          {s.items.map((item) => (
+                            <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} desktop={desktop} />
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })
+                : group.items.map((item) => <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} desktop={desktop} />)}
+              {group.id === "system" && (
+                <form action={logoutAction}>
+                  <button
+                    type="submit"
+                    title={desktop ? t("header.logout") : undefined}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
+                      desktop && "sb-collapsed:justify-center sb-collapsed:px-0",
+                    )}
+                    data-testid="sidebar-logout"
+                  >
+                    <LogOut className="size-4 shrink-0" />
+                    <span className={cn(desktop && "sb-collapsed:sr-only")}>{t("header.logout")}</span>
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </nav>
   );
 }
 
-/** Fixed left sidebar, visible on md and up. */
+/** Fixed left sidebar, visible on md and up. Daraltilabilir (yalnizca ikonlar). */
 export function AppSidebar() {
   const t = useT();
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
-      <div className="flex h-14 shrink-0 items-center border-b px-4">
-        <span className="font-heading text-lg font-semibold">{t("app.name")}</span>
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-(--sidebar-w) flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4 sb-collapsed:justify-center sb-collapsed:px-0">
+        <span className="truncate font-heading text-lg font-semibold sb-collapsed:hidden">{t("app.name")}</span>
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground"
+          data-testid="sidebar-collapse"
+        >
+          <PanelLeftClose className="size-4 sb-collapsed:hidden" aria-hidden />
+          <PanelLeftOpen className="hidden size-4 sb-collapsed:block" aria-hidden />
+          <span className="sr-only sb-collapsed:hidden">{t("nav.collapse")}</span>
+          <span className="sr-only hidden sb-collapsed:inline">{t("nav.expand")}</span>
+        </button>
       </div>
-      <SidebarNav />
+      <SidebarNav desktop />
     </aside>
   );
 }

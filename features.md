@@ -10,11 +10,11 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 
 - **Atölye teması:** sıcak tonlu, sade bir arayüz; açık ve koyu mod (üstteki tema düğmesi, tercih hatırlanır).
 - **Dil değiştirici (TR / EN / DE):** üst çubukta. Arayüz Türkçe, İngilizce ve Almanca çalışır; tercih çerezde saklanır. Almanca terimler: *Inserat* (ilan), *Abschnitt* (bölüm), *Papierkorb* (silinenler). Gizli `/admin` paneli ve veritabanına yazılmış eski günlük kayıtları Türkçe kalır.
-- **Kenar çubuğu:**
+- **Kenar çubuğu:** açılır-kapanır gruplar ve alt başlıklar; açık/kapalı durum bu tarayıcıda hatırlanır, bir sayfaya gidince o sayfanın grubu ve alt başlığı kendiliğinden açılır. Sol üstteki düğmeyle **daraltılır** (yalnızca ikonlar, üzerine gelince ad görünür; tercih hatırlanır). Mobil menü aynı yapıdadır.
   - **Ana sayfa** (Yapılacaklar).
   - **Liste:** Liste üret, İlanlar.
-  - **Listeleme:** Bölümler, Tasarım yükleme, Profiller, Katalog, Mockup şablonları, Boşluk kırp.
-  - **Niş ve tasarım:** Niş takvimi, Niş bulucu, Prompt üretici, Tasarım üret, Tasarım temizle, Set ve kişiselleştirme, API fiyatları.
+  - **Listeleme:** *Tasarımlar* (Bölümler, Tasarım yükleme, Boşluk kırp), *Ürün ayarları* (Profiller, Katalog, Mockup şablonları).
+  - **Niş ve tasarım:** *Niş* (Niş takvimi, Niş bulucu), *Tasarım stüdyosu* (Prompt üretici, Tasarım üret, Tasarım temizle), *Kişiselleştirme* (Set ve kişiselleştirme, Kişiselleştirme şablonları).
   - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar ve en altta **Çıkış yap**.
 - **Üst çubuk:** arama (Ctrl+K), **bildirim zili**, dil, tema. Çıkış düğmesi üst çubuktan kaldırıldı (sol menüde).
 - **Bildirim zili:** iki bölüm.
@@ -221,7 +221,6 @@ Gemini API ile nişten tasarıma: **Niş bulucu → Prompt üretici → Tasarım
   - Tuval **4500×5400 px, 300 ppi**. Katmanlar: görsel (genişlik, açı, opaklık, zemin kaldırma + tolerans) ve yazı (`{NAME}` gibi alan kodları ya da sabit yazı; font, kalın/italik/BÜYÜK, hizalama, boyut, açı, harf/satır aralığı, **kavis**, varyant başına renk, kontur, gölge, ortalama, öne/arkaya, silme). Sürükle, döndür, boyutlandır; Ctrl+S kaydeder.
   - **Fontlar:** 25 Google Fonts + kendi yüklediğin fontlar (ttf/otf/woff/woff2, ≤ 3 MB; Drive Tasarım Stüdyosu klasörü, `CustomFont`).
   - **Çıktılar** (seçili varyantlar; görselsiz şablonda hepsi): **Örnekler** (her örnek set × varyant PNG/ZIP; bölüme SKU olarak aktar → Liste üret'te mockup), **Sipariş** (alanları gir, önizle, baskı dosyası indir), **Toplu** (her satır bir sipariş; virgül, sekme, `;` ya da `|`; ZIP), **Etsy talimatı** (kopyala; profilin kişiselleştirme sorusuna), **Kopyala** (yerleşimi başka bir prompt'un görselleriyle yeni şablona). Uzun değerler uyarılır.
-- **API fiyatları** (`/studyo/fiyatlar`): Gemini görsel modelleri (1K/2K/4K, batch), metin modelleri (1M token), arka plan/leke servisleri (remove.bg, Photoroom, fal.ai Bria / Ideogram, BiRefNet, Clipdrop, Gemini düzenleme) ve uygulamadaki durumları; 100 tasarım × 2 varyant örnek maliyeti; kaynak bağlantıları (`src/lib/studio/pricing.ts`, 2026-11-29).
 - **Ayarlar → Yapay zekâ:** anahtar durumu ve kurulum adımları, metin/görsel modeli (listeden ya da elle model kimliği), varsayılan boyut ve oran, harici arka plan API'leri.
 - Veri: `DesignSpec`, `DesignPrompt`, `StudioImage` (migration `20261215000000_design_studio`), `DesignTemplate`, `CustomFont` (`20261217000000_design_templates`). Kod: `src/lib/studio/` (`prompt-core`, `cleanup`, `pricing` saf ve testli; `gemini`, `service`, `bg-providers` sunucu), arayüz `src/components/studio/`.
 

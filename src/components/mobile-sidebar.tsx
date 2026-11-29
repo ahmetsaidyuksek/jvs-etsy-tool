@@ -28,7 +28,7 @@ export function MobileSidebar() {
       >
         <Menu className="size-5" />
       </SheetTrigger>
-      <SheetContent side="left" className="w-64 p-0">
+      <SheetContent side="left" className="w-68 p-0">
         <SheetHeader className="border-b px-4 py-3">
           <SheetTitle>{t("app.name")}</SheetTitle>
           <SheetDescription className="sr-only">{t("nav.menuDescription")}</SheetDescription>
