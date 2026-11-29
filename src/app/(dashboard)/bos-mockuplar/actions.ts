@@ -40,6 +40,7 @@ function refresh() {
   revalidatePath("/profiles", "layout");
   revalidatePath("/mockup");
   revalidatePath("/katalog", "layout");
+  revalidatePath("/renkler");
 }
 
 // --- Renkler ---------------------------------------------------------------------------------

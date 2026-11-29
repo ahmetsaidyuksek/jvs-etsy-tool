@@ -6,9 +6,8 @@ import { createColorAction } from "@/app/(dashboard)/bos-mockuplar/actions";
 import { ColorsPanel } from "@/components/mockup-library/colors-panel";
 import type { ColorProfileOption, LibraryState, Shade } from "@/lib/mockup-library/types";
 import { useT } from "@/lib/i18n/client";
-import { Crumbs } from "./catalog-cards";
 
-/** Katalog -> Renkler: ortak renk listesini yonetir (ekle, yeniden adlandir, renk kodu, ton, sirala, sil). */
+/** Renkler (/renkler): ortak renk listesini yonetir (ekle, yeniden adlandir, renk kodu, ton, sirala, sil). */
 export function SharedColors({ initial, profiles }: { initial: LibraryState; profiles: ColorProfileOption[] }) {
   const t = useT();
   const [state, setState] = useState(initial);
@@ -26,10 +25,8 @@ export function SharedColors({ initial, profiles }: { initial: LibraryState; pro
 
   return (
     <div className="space-y-5" data-testid="shared-colors">
-      <Crumbs items={[{ label: t("ctlg.title"), href: "/katalog" }, { label: t("ctlg.colorsCard.title") }]} />
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{t("ctlg.colorsCard.title")}</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">{t("ctlg.colorsCard.subtitle")}</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("nav.items.colors")}</h1>
       </div>
       <ColorsPanel colors={state.colors} sort={state.colorSort ?? "manual"} profiles={profiles} onState={setState} onNewColor={addColor} />
     </div>

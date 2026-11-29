@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Check, Download, Pencil, Plus, Trash2, Wand2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, LayoutGrid, List, Pencil, Plus, Search, Trash2, Wand2, X } from "lucide-react";
 import { guessColor, guessColorHex, shadeForHex } from "@/lib/colors/guess";
 import { deleteColorAction, importProfileColorsAction, moveColorAction, setColorSortAction, updateColorAction, type LibResult } from "@/app/(dashboard)/bos-mockuplar/actions";
 import { Button } from "@/components/ui/button";
@@ -54,7 +54,7 @@ function ColorRow({ c, first, last, busy, manual, run }: { c: MockupColorDTO; fi
           <Input
             className="h-7 w-48"
             value={name}
-            maxLength={40}
+            maxLength={MAX_COLOR_NAME_LENGTH}
             autoFocus
             aria-label={t("mlib.colors.nameAria", { name: c.name })}
             onChange={(e) => setName(e.target.value)}
@@ -107,6 +107,132 @@ function ColorRow({ c, first, last, busy, manual, run }: { c: MockupColorDTO; fi
   );
 }
 
+/** Kart görünümü: büyük renk alanı (tıklayınca renk seçici), ad (kalemle yeniden adlandır), kod, ton, mockup sayısı, sıra ve silme. */
+function ColorCard({ c, first, last, busy, manual, run }: { c: MockupColorDTO; first: boolean; last: boolean; busy: boolean; manual: boolean; run: (p: Promise<LibResult>, ok?: string) => Promise<boolean> }) {
+  const t = useT();
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(c.name);
+  const [local, setLocal] = useState<string | null>(null);
+  const err = editing ? colorNameError(name, t) : null;
+  const hex = local ?? c.hex ?? "#cccccc";
+
+  async function saveName() {
+    if (name.trim() === c.name) return setEditing(false);
+    if (await run(updateColorAction(c.id, { name }), t("mlib.colors.renamedOk"))) setEditing(false);
+  }
+
+  return (
+    <li className="flex flex-col overflow-hidden rounded-xl border bg-card shadow-xs" data-testid="color-card" data-color={c.name}>
+      <label className="relative block h-20 cursor-pointer" style={{ background: hex }} title={t("mlib.colors.hexAria", { name: c.name })}>
+        <input
+          type="color"
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+          aria-label={t("mlib.colors.hexAria", { name: c.name })}
+          disabled={busy}
+          value={hex.toLowerCase()}
+          onChange={(e) => setLocal(e.target.value)}
+          onBlur={() => {
+            if (local && local.toUpperCase() !== (c.hex ?? "").toUpperCase()) void run(updateColorAction(c.id, { hex: local.toUpperCase() }));
+            setLocal(null);
+          }}
+        />
+        <span className="absolute top-1.5 right-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px] text-foreground">{(c.hex ?? "").toUpperCase() || "—"}</span>
+      </label>
+      <div className="flex flex-1 flex-col gap-1.5 p-2">
+        {editing ? (
+          <div className="flex items-center gap-1">
+            <Input
+              className="h-7"
+              value={name}
+              maxLength={MAX_COLOR_NAME_LENGTH}
+              autoFocus
+              aria-label={t("mlib.colors.nameAria", { name: c.name })}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void saveName();
+                if (e.key === "Escape") setEditing(false);
+              }}
+            />
+            <Button type="button" size="icon-xs" variant="outline" aria-label={t("mlib.colors.save")} disabled={busy || !!err} onClick={() => void saveName()}>
+              <Check />
+            </Button>
+            <Button type="button" size="icon-xs" variant="outline" aria-label={t("mlib.colors.cancel")} disabled={busy} onClick={() => (setName(c.name), setEditing(false))}>
+              <X />
+            </Button>
+          </div>
+        ) : (
+          <button type="button" className="group flex items-center gap-1 text-left text-sm font-medium" onClick={() => setEditing(true)} aria-label={t("mlib.colors.rename", { name: c.name })}>
+            <span className="min-w-0 flex-1 truncate">{c.name}</span>
+            <Pencil className="size-3 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100" />
+          </button>
+        )}
+        {err && <span className="text-xs text-destructive">{err}</span>}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run(updateColorAction(c.id, { shade: c.shade === "dark" ? "light" : "dark" }))}
+            className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs hover:bg-muted"
+            title={t("mlib.colors.shadeLabel")}
+          >
+            <ShadeDot shade={c.shade} /> {t(`mlib.shade.${c.shade}`)}
+          </button>
+          <span className="ml-auto text-[11px] text-muted-foreground">{t("mlib.colors.mockupCount", { count: c.mockupCount })}</span>
+        </div>
+        <div className="mt-auto flex items-center gap-1 pt-1">
+          {c.hex && guessColorHex(c.name) !== c.hex && (
+            <Button type="button" size="icon-xs" variant="ghost" aria-label={t("mlib.colors.hexAuto")} title={t("mlib.colors.hexAuto")} disabled={busy} onClick={() => void run(updateColorAction(c.id, { hex: null }))}>
+              <Wand2 />
+            </Button>
+          )}
+          {manual && (
+            <>
+              <Button type="button" size="icon-xs" variant="ghost" aria-label={t("mlib.colors.up", { name: c.name })} disabled={busy || first} onClick={() => void run(moveColorAction(c.id, "up"))}>
+                <ArrowLeft />
+              </Button>
+              <Button type="button" size="icon-xs" variant="ghost" aria-label={t("mlib.colors.down", { name: c.name })} disabled={busy || last} onClick={() => void run(moveColorAction(c.id, "down"))}>
+                <ArrowRight />
+              </Button>
+            </>
+          )}
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            className="ml-auto text-destructive"
+            aria-label={t("mlib.colors.deleteAria", { name: c.name })}
+            disabled={busy || c.mockupCount > 0}
+            title={c.mockupCount > 0 ? t("mlib.colors.deleteBlocked") : t("mlib.colors.deleteTitle")}
+            onClick={() => void run(deleteColorAction(c.id), t("mlib.colors.deleted"))}
+          >
+            <Trash2 />
+          </Button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+type ColorsView = "cards" | "table";
+const VIEW_KEY = "colors-view";
+const readView = (): ColorsView => {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "table" ? "table" : "cards";
+  } catch {
+    return "cards";
+  }
+};
+const viewListeners = new Set<() => void>();
+const subscribeView = (cb: () => void) => (viewListeners.add(cb), () => void viewListeners.delete(cb));
+function writeView(v: ColorsView) {
+  try {
+    localStorage.setItem(VIEW_KEY, v);
+  } catch {
+    // depolama kapali: yalnizca bu sayfada gecerli olmaz
+  }
+  viewListeners.forEach((l) => l());
+}
+
 /** Renk seçici: değişince (bırakınca) kaydeder. */
 function HexInput({ value, ariaLabel, disabled, onCommit }: { value: string | null; ariaLabel: string; disabled?: boolean; onCommit: (hex: string) => void }) {
   const [local, setLocal] = useState<string | null>(null);
@@ -143,6 +269,8 @@ export function ColorsPanel({
   onNewColor: (name: string, shade: Shade, hex?: string | null) => Promise<string | null>;
 }) {
   const t = useT();
+  const view = useSyncExternalStore(subscribeView, readView, () => "cards" as ColorsView);
+  const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
   const [shade, setShade] = useState<Shade>("light");
@@ -161,6 +289,8 @@ export function ColorsPanel({
   const err = name.trim() ? colorNameError(name, t) : null;
   const [profileId, setProfileId] = useState(profiles[0]?.id ?? "");
   const darkCount = colors.filter((c) => c.shade === "dark").length;
+  const query = q.trim().toLocaleLowerCase("tr");
+  const shown = query ? colors.filter((c) => c.name.toLocaleLowerCase("tr").includes(query) || (c.hex ?? "").toLowerCase().includes(query)) : colors;
 
   async function importFromProfile() {
     if (!profileId) return;
@@ -289,14 +419,40 @@ export function ColorsPanel({
             {t("mlib.colors.summary", { total: colors.length, dark: darkCount, light: colors.length - darkCount })}
             {sort === "manual" ? "" : " · " + t("mlib.colors.autoSortHint")}
           </span>
+          <div className="relative ml-auto">
+            <Search className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input className="h-8 w-48 pl-8" value={q} placeholder={t("brand.colors.search")} aria-label={t("brand.colors.search")} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <div className="inline-flex rounded-lg border p-0.5" role="group" aria-label={t("colorsPage.view")}>
+            {(["cards", "table"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => writeView(v)}
+                className={cn("inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium", view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+                data-testid={`colors-view-${v}`}
+              >
+                {v === "cards" ? <LayoutGrid className="size-3.5" /> : <List className="size-3.5" />} {t(`colorsPage.${v}`)}
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {colors.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("mlib.colors.empty")}</p>
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("brand.colors.none")}</p>
+      ) : view === "cards" ? (
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3" data-testid="colors-cards">
+          {shown.map((c) => (
+            <ColorCard key={c.id} c={c} first={c.id === colors[0]?.id} last={c.id === colors[colors.length - 1]?.id} busy={busy} manual={sort === "manual" && !q.trim()} run={run} />
+          ))}
+        </ul>
       ) : (
-        <ul className="space-y-1.5">
-          {colors.map((c, i) => (
-            <ColorRow key={c.id} c={c} first={i === 0} last={i === colors.length - 1} busy={busy} manual={sort === "manual"} run={run} />
+        <ul className="space-y-1.5" data-testid="colors-table">
+          {shown.map((c) => (
+            <ColorRow key={c.id} c={c} first={c.id === colors[0]?.id} last={c.id === colors[colors.length - 1]?.id} busy={busy} manual={sort === "manual" && !q.trim()} run={run} />
           ))}
         </ul>
       )}

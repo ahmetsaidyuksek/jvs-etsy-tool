@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Check, ChevronRight, FolderPlus, Palette, Pencil, Plus, Search, Tag, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, FolderPlus, Pencil, Plus, Search, Tag, Trash2, X } from "lucide-react";
 import {
   createBrandAction,
   createCategoryAction,
@@ -167,11 +167,11 @@ function useAct() {
 
 const GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
 
-// --- 1) Ana ekran: Renkler + ana turler ------------------------------------------------------------
+// --- 1) Ana ekran: ana turler (Renkler ayri sayfa: /renkler) --------------------------------------
 
 export type CategoryCardView = { id: string; name: string; brands: number; models: number; brandNames: string[] };
 
-export function CatalogHome({ categories, colors }: { categories: CategoryCardView[]; colors: { count: number; swatches: Swatch[] } }) {
+export function CatalogHome({ categories }: { categories: CategoryCardView[] }) {
   const t = useT();
   const { pending, act, router } = useAct();
   return (
@@ -181,19 +181,6 @@ export function CatalogHome({ categories, colors }: { categories: CategoryCardVi
         <p className="max-w-3xl text-sm text-muted-foreground">{t("ctlg.subtitle")}</p>
       </div>
       <ul className={GRID}>
-        <li>
-          <Link href="/katalog/renkler" className={cn(CARD, "h-full border-primary/30 bg-primary/5")} data-testid="catalog-colors-card">
-            <span className="flex items-start gap-2">
-              <Palette className="size-5 shrink-0 text-primary" />
-              <span className="min-w-0 flex-1 text-base font-semibold leading-tight">{t("ctlg.colorsCard.title")}</span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-            </span>
-            <span className="text-sm text-muted-foreground">{t("ctlg.colorsCard.count", { count: colors.count })}</span>
-            <span className="mt-auto">
-              {colors.count > 0 ? <SwatchRow swatches={colors.swatches} total={colors.count} /> : <span className="text-xs text-muted-foreground">{t("ctlg.colorsCard.empty")}</span>}
-            </span>
-          </Link>
-        </li>
         {categories.map((c) => (
           <NavCard key={c.id} href={`/katalog?cat=${encodeURIComponent(c.id)}`} title={c.name} testId={`catalog-category-${c.name}`}>
             <span className="text-sm text-muted-foreground">{t("ctlg.cats.counts", { brands: c.brands, models: c.models })}</span>

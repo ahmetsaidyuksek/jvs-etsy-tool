@@ -236,10 +236,8 @@ export const flowPartsDe: FlowParts = {
     delete: "Löschen",
     colorsCard: {
       title: "Farben",
-      count: "{count} Farben · gemeinsam für die ganze App",
-      empty: "Noch keine Farben, hier hinzufügen",
       open: "Farbliste öffnen",
-      subtitle: "Eine gemeinsame Farbliste. Farben werden nur hier angelegt, bearbeitet und gelöscht; Katalogmodelle, Mockup-Vorlagen und Profile wählen aus dieser Liste.",
+      subtitle: "Die einzige Farbliste der App. Farben werden nur hier angelegt, bearbeitet und gelöscht; Katalogmodelle, Mockup-Vorlagen und Profile wählen daraus. Klick auf das Farbfeld ändert den Code, Klick auf den Namen benennt um.",
       mockupNote: "Farben kommen aus der gemeinsamen Liste; zum Hinzufügen oder Bearbeiten:",
       mockupNoColors: "Um Mockups hochzuladen, zuerst Farben zur gemeinsamen Liste hinzufügen:"
     },
@@ -563,5 +561,10 @@ export const flowPartsDe: FlowParts = {
       runHint: "Jede Idee ist ein eigener Gemini-Aufruf. Eine Idee mit Status „Idee“ wird nach dem Erzeugen zu „In Gestaltung“.",
       capped: "Höchstens {max} Ideen auf einmal."
     }
+  },
+  colorsPage: {
+    view: "Ansicht",
+    cards: "Karten",
+    table: "Tabelle"
   }
 };

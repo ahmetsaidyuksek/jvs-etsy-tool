@@ -11,7 +11,7 @@ import { getBrandView, getCatalogStyle, getCategoryTree, listCatalogStyles, list
 type SearchParams = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-/** Kartlarla gezinme: /katalog (Renkler + ana turler) -> ?cat= (markalar) -> ?brand= (modeller) -> ?style= (model ve renkleri). */
+/** Kartlarla gezinme: /katalog (ana turler; Renkler ayri sayfa /renkler) -> ?cat= (markalar) -> ?brand= (modeller) -> ?style= (model ve renkleri). */
 async function CatalogContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
   await requireSession();
@@ -40,8 +40,8 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
     return <CategoryView key={c.id} category={{ id: c.id, name: c.name }} brands={c.brands.map((b) => ({ id: b.id, name: b.name, models: b.models.length, modelNames: b.models.map((m) => m.style || m.name).slice(0, 8) }))} />;
   }
 
-  const [categories, colors] = await Promise.all([listCategories(), listSharedColors()]);
-  return <CatalogHome categories={categories} colors={{ count: colors.length, swatches: colors.slice(0, 12).map((c) => ({ name: c.name, hex: c.hex })) }} />;
+  const categories = await listCategories();
+  return <CatalogHome categories={categories} />;
 }
 
 export default function CatalogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {

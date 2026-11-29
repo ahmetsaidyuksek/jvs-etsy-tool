@@ -273,7 +273,7 @@ export function LibraryClient({ initial, options, driveConnected }: { initial: L
       {colors.length === 0 ? (
         <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground" data-testid="no-colors">
           {t("ctlg.colorsCard.mockupNoColors")}{" "}
-          <Link href="/katalog/renkler" className="font-medium text-primary hover:underline">
+          <Link href="/renkler" className="font-medium text-primary hover:underline">
             {t("ctlg.colorsCard.title")}
           </Link>
         </p>
@@ -416,7 +416,7 @@ export function LibraryClient({ initial, options, driveConnected }: { initial: L
       </div>
       <p className="text-xs text-muted-foreground" data-testid="shared-colors-note">
         {t("ctlg.colorsCard.mockupNote")}{" "}
-        <Link href="/katalog/renkler" className="text-primary hover:underline">
+        <Link href="/renkler" className="text-primary hover:underline">
           {t("ctlg.colorsCard.title")} ({colors.length})
         </Link>
       </p>

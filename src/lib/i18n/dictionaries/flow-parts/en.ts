@@ -236,10 +236,8 @@ export const flowPartsEn: FlowParts = {
     delete: "Delete",
     colorsCard: {
       title: "Colors",
-      count: "{count} colors · shared by the whole app",
-      empty: "No colors yet, add them here",
       open: "Open the color list",
-      subtitle: "One shared color list. Colors are created, edited and deleted only here; catalog models, mockup templates and profiles pick from this list.",
+      subtitle: "The single color list of the whole app. Colors are created, edited and deleted only here; catalog models, mockup templates and profiles pick from it. Click a swatch to change its code, or the name to rename it.",
       mockupNote: "Colors come from the shared list; to add or edit a color:",
       mockupNoColors: "To upload mockups, first add colors to the shared list:"
     },
@@ -563,5 +561,10 @@ export const flowPartsEn: FlowParts = {
       runHint: "Each idea is a separate Gemini call. An idea with status \"Idea\" becomes \"Designing\" once prompts are generated.",
       capped: "At most {max} ideas at a time."
     }
+  },
+  colorsPage: {
+    view: "View",
+    cards: "Cards",
+    table: "Table"
   }
 };

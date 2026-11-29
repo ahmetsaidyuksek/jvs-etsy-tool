@@ -235,10 +235,8 @@ export const flowPartsTr = {
     delete: "Sil",
     colorsCard: {
       title: "Renkler",
-      count: "{count} renk · tüm sistemin ortak listesi",
-      empty: "Henüz renk yok, buradan ekle",
       open: "Renkler listesini aç",
-      subtitle: "Tek ortak renk listesi. Renk yalnızca burada oluşturulur, düzenlenir ve silinir; katalog modelleri, mockup şablonları ve profiller bu listeden seçer.",
+      subtitle: "Tüm sistemin tek renk listesi. Renk yalnızca burada oluşturulur, düzenlenir ve silinir; katalog modelleri, mockup şablonları ve profiller bu listeden seçer. Rengin üstüne tıklayıp kodunu, adına tıklayıp adını değiştirebilirsin.",
       mockupNote: "Renkler ortak listeden gelir; yeni renk eklemek ya da düzenlemek için:",
       mockupNoColors: "Mockup yüklemek için önce ortak listeye renk ekle:"
     },
@@ -562,5 +560,10 @@ export const flowPartsTr = {
       runHint: "Her fikir ayrı bir Gemini çağrısıdır. Prompt üretilen fikrin durumu \"Fikir\" ise \"Tasarlanıyor\" olur.",
       capped: "Bir seferde en fazla {max} fikir."
     }
+  },
+  colorsPage: {
+    view: "Görünüm",
+    cards: "Kart",
+    table: "Tablo"
   }
 } as const;

@@ -186,7 +186,7 @@ export function StyleDetail({ style, colors, all, siblings }: { style: CatalogSt
           </CardTitle>
           <CardDescription>
             {t("ctlg.pick.hint")}{" "}
-            <Link href="/katalog/renkler" className="text-primary hover:underline">
+            <Link href="/renkler" className="text-primary hover:underline">
               {t("ctlg.colorsCard.title")}
             </Link>
           </CardDescription>
@@ -218,7 +218,7 @@ export function StyleDetail({ style, colors, all, siblings }: { style: CatalogSt
             <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
               <Palette className="size-6" />
               {t("ctlg.pick.noShared")}
-              <Link href="/katalog/renkler" className="font-medium text-primary hover:underline">
+              <Link href="/renkler" className="font-medium text-primary hover:underline">
                 {t("ctlg.colorsCard.open")}
               </Link>
             </div>

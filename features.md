@@ -13,7 +13,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Kenar çubuğu:** açılır-kapanır gruplar ve alt başlıklar; açık/kapalı durum bu tarayıcıda hatırlanır, bir sayfaya gidince o sayfanın grubu ve alt başlığı kendiliğinden açılır. Sol üstteki düğmeyle **daraltılır** (yalnızca ikonlar, üzerine gelince ad görünür; tercih hatırlanır). Mobil menü aynı yapıdadır.
   - **Ana sayfa** (Yapılacaklar).
   - **Liste:** Liste üret, İlanlar.
-  - **Listeleme:** *Tasarımlar* (Bölümler, Tasarım yükleme, Boşluk kırp), *Ürün ayarları* (Profiller, Katalog, Mockup şablonları).
+  - **Listeleme:** *Tasarımlar* (Bölümler, Tasarım yükleme, Boşluk kırp), *Ürün ayarları* (Profiller, Renkler, Katalog, Mockup şablonları).
   - **Niş ve tasarım:** *Niş* (Niş takvimi, Niş bulucu), *Tasarım stüdyosu* (Prompt üretici, Tasarım üret, Tasarım temizle), *Kişiselleştirme* (Set ve kişiselleştirme, Kişiselleştirme şablonları).
   - **Hesap** (sol altta sabit; liste üstünde kaydırılır): tıklayınca yukarı açılan menü: Sağlık ve senkron, Silinenler, Günlük, Ayarlar ve **Çıkış yap**. Daraltılmış menüde ikon olarak durur.
 - **Üst çubuk:** arama (Ctrl+K), **bildirim zili**, dil, tema. Çıkış düğmesi üst çubuktan kaldırıldı (sol menüde).
@@ -166,8 +166,8 @@ Katalog tamamen **senin eklediğin** verilerden oluşur. Eski `/katalog/markalar
 
 Gezinme **kartlarla** yapılır (soldaki tür listesi ve marka sekmeleri kaldırıldı); üstteki yol satırı (*Katalog › Giyim › Comfort Colors › 1717*) ile girip çıkarsın.
 
-- **Ana ekran** (`/katalog`): **Renkler** kartı (renk sayısı ve renk noktaları), ana tür kartları (marka ve model sayısı, marka adları) ve **+ Ana tür ekle** kartı.
-- **Renkler** (`/katalog/renkler`): **tüm sistemin tek ortak renk listesi.** Renk yalnızca burada oluşturulur, yeniden adlandırılır, renk kodu ve açık/koyu tonu değiştirilir, sıralanır ve silinir; profilden toplu renk alma da burada. Ad benzersizdir ve en fazla 20 karakterdir (Etsy varyasyon adıyla aynı). Yeniden adlandırma her yerde geçerli olur (mockup dosya adları yenilenir, profil eşleşmesi korunur). Mockup'ı olan renk silinemez; silinen renk modellerden de çıkar. Liste en fazla 300 renk.
+- **Ana ekran** (`/katalog`): ana tür kartları (marka ve model sayısı, marka adları) ve **+ Ana tür ekle** kartı.
+- **Renkler** (ayrı sayfa `/renkler`, menüde Ürün ayarları › Renkler; eski `/katalog/renkler` yönlenir): **tüm sistemin tek ortak renk listesi.** Renkler **kart** olarak görünür (büyük renk alanı: tıklayınca renk seçici; ada tıklayınca yeniden adlandırma; ton, mockup sayısı, sıra, silme); **Kart / Tablo** düğmesiyle tablo görünümüne geçilir (tercih tarayıcıda hatırlanır); arama. Renk yalnızca burada oluşturulur, yeniden adlandırılır, renk kodu ve açık/koyu tonu değiştirilir, sıralanır ve silinir; profilden toplu renk alma da burada. Ad benzersizdir ve en fazla 20 karakterdir (Etsy varyasyon adıyla aynı). Yeniden adlandırma her yerde geçerli olur (mockup dosya adları yenilenir, profil eşleşmesi korunur). Mockup'ı olan renk silinemez; silinen renk modellerden de çıkar. Liste en fazla 300 renk.
 - **Ana tür** (`?cat=<id>`): marka kartları (model sayısı ve model kodları), **+ Marka ekle** kartı; ana türü yeniden adlandır / sil.
 - **Marka** (`?brand=<id>`): model kartları (kod, ad, tür · kime · beden aralığı, renk noktaları; rengi olmayan model uyarılı), arama, **Model ekle** kartı; markayı yeniden adlandır / sil.
 - **Model ekle / düzenle** penceresi: model kodu, model adı (zorunlu), tür ve kime (öneri listeli serbest metin), bedenler (virgülle), isteğe bağlı ölçü tablosu (satır başına `beden genişlik boy kol`, inç), kumaş, kalıp, özellikler, bakım, notlar.
