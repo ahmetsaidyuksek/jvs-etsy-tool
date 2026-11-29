@@ -290,7 +290,10 @@ export function SalesDashboard({ data, range, preset }: { data: SalesPageData; r
           <Button size="sm" disabled={pending} onClick={sync} data-testid="sales-sync">
             {pending ? <Loader2 className="animate-spin" /> : <RefreshCw />} {t("sales2.sync")}
           </Button>
-          <span className="text-xs text-muted-foreground">{data.lastSync ? t("sales2.lastSync", { at: new Date(data.lastSync).toLocaleString() }) : t("sales2.neverSynced")}</span>
+          {/* Tarih tarayicinin saat diliminde yazilir; sunucu farkli dilimde oldugu icin hydration uyarisi bastirilir. */}
+          <span className="text-xs text-muted-foreground" suppressHydrationWarning>
+            {data.lastSync ? t("sales2.lastSync", { at: new Date(data.lastSync).toLocaleString() }) : t("sales2.neverSynced")}
+          </span>
         </div>
       </div>
 
