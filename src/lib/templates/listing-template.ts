@@ -6,7 +6,7 @@ import type { CatalogStyle } from "@/lib/brand-catalog/types";
 import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import { identifyAxes, type InventoryOpts } from "@/lib/sync/inventory";
 
-export type TemplateCode = "title" | "sku" | "design" | "section" | "designs" | "colors" | "sizes" | "variations" | "price" | "min_price" | "size_chart" | "fabric" | "brand" | "care";
+export type TemplateCode = "title" | "sku" | "design" | "section" | "designs" | "colors" | "sizes" | "variations" | "price" | "min_price" | "size_chart" | "fabric" | "brand" | "care" | "models" | "availability";
 
 export const TEMPLATE_CODES: { code: TemplateCode; description: string; example: string }[] = [
   { code: "title", description: "İlanın güncel başlığı (başlıkta kullanılamaz)", example: "Retro Sunset Graphic Tee" },
@@ -23,6 +23,8 @@ export const TEMPLATE_CODES: { code: TemplateCode; description: string; example:
   { code: "fabric", description: "Kumaş satırı (boş ürün modeli)", example: "6.1 oz/yd2, 100% ring spun US cotton" },
   { code: "brand", description: "Marka ve model (boş ürün modeli)", example: "Comfort Colors 1717" },
   { code: "care", description: "Kısa bakım metni (boş ürün modeli)", example: "Machine wash cold inside out, tumble dry low." },
+  { code: "models", description: "Model listesi: marka, kod, ad, kumaş, kalıp (boş ürün modeli)", example: "Comfort Colors 1717 Heavyweight Tee — 6.1 oz, 100% cotton · Relaxed Fit" },
+  { code: "availability", description: "Olmayan beden-renk kombinasyonları (modeldeki tablo; yalnızca sunulan bedenler)", example: "Pepper: not available in 3XL" },
 ];
 
 const KNOWN = new Set<string>(TEMPLATE_CODES.map((c) => c.code));
@@ -97,6 +99,10 @@ function valueOf(code: TemplateCode, ctx: TemplateContext): string {
       return ctx.catalog?.brand ?? "";
     case "care":
       return ctx.catalog?.care ?? "";
+    case "models":
+      return ctx.catalog?.models ?? "";
+    case "availability":
+      return ctx.catalog?.availability ?? "";
   }
 }
 

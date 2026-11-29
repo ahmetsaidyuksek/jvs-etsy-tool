@@ -13,7 +13,8 @@ export const flowPartsTr = {
       profiles: "Profiller",
       mockupLibrary: "Mockup şablonları",
       backups: "Yedekler",
-      studio: "Tasarım stüdyosu"
+      studio: "Tasarım stüdyosu",
+      catalog: "Katalog görselleri"
     },
     designsHint: "Ana klasör: yukarıdaki \"Klasör seç\" ile değişir",
     default: "Varsayılan: {root} / {name}",
@@ -273,7 +274,39 @@ export const flowPartsTr = {
       title: "Ölçü tablosu ve maliyet",
       hint: "Genişlik ve boy girilen bedenler tabloya girer (kol boşsa 0). İnç olarak saklanır.",
       cost: "Maliyet",
-      fillCost: "İlk maliyeti boşlara uygula"
+      fillCost: "İlk maliyeti boşlara uygula",
+      builder: "Chart oluştur",
+      builderHint: "Modelin verilerinden 2000×2000 PNG çizilir (tarayıcıda, ücretsiz). Metinler Etsy alıcıları için İngilizce; hepsini değiştirebilirsin.",
+      kinds: {
+        size: "Beden tablosu",
+        color: "Renk tablosu",
+        care: "Bakım",
+        order: "Sipariş adımları",
+        details: "Ürün detayları"
+      },
+      titleLabel: "Başlık (görselin adı da olur)",
+      titleHint: "Dosya adı da bu başlıktan oluşur.",
+      subtitle: "Alt başlık",
+      theme: "Tema",
+      themes: {
+        light: "Açık",
+        dark: "Koyu",
+        warm: "Sıcak"
+      },
+      accent: "Vurgu",
+      unit: "Birim",
+      units: {
+        both: "İnç ve cm",
+        in: "İnç",
+        cm: "cm"
+      },
+      sleeve: "Kol uzunluğunu göster",
+      order: "Renk sırası",
+      lines: "Maddeler (satır başına bir)",
+      footer: "Alt not",
+      addToModel: "Modele ekle",
+      noSizes: "Modelde ölçü tablosu yok; önce Düzenle'den bedenlerin ölçülerini gir.",
+      noColors: "Modelde renk yok; önce yukarıdan renk seç."
     },
     order: {
       alpha: "A–Z",
@@ -303,6 +336,24 @@ export const flowPartsTr = {
       hint: "İşaretli = bu bedende bu renk var. Hücreye, beden başlığına (tüm sütun) ya da renk adına (tüm satır) tıkla; anında kaydedilir. Kapalı olanlar profilde ve ilanda otomatik kapatılır.",
       toggleSize: "{size} sütununu aç/kapat",
       toggleColor: "{color} satırını aç/kapat"
+    },
+    media: {
+      title: "Sabit görseller",
+      hint: "Size chart, color chart, bakım talimatı gibi modelin sabit görselleri. Taslak gönderiminde mockup'lardan ve profil sabit fotoğraflarından sonra, bu sırayla ilana eklenir (\"İlana ekle\" açık olanlar). Drive: Katalog görselleri klasörü.",
+      nameLabel: "Görselin adı",
+      namePh: "ör. Size Chart",
+      nameHint: "Dosya adı bu addan oluşur (ör. comfort-colors-1717-size-chart.png). Ad boşsa yüklenen dosyanın adı kullanılır.",
+      upload: "Fotoğraf yükle",
+      empty: "Henüz sabit görsel yok. Fotoğraf yükle ya da Chart oluştur.",
+      include: "İlana ekle",
+      left: "Sola taşı",
+      right: "Sağa taşı",
+      chart: "Chart",
+      pending: "Yükleniyor…",
+      failed: "Yüklenemedi",
+      added: "Eklendi: {name}",
+      confirmDelete: "\"{name}\" silinsin mi? Drive'daki dosya çöpe taşınır.",
+      noDrive: "Google Drive bağlı değil; görsel yüklemek için Ayarlar → Google Drive."
     }
   },
   studio: {

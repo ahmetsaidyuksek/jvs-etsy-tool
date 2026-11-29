@@ -117,14 +117,39 @@ export function careText(s: CatalogStyle): string {
   return "";
 }
 
-export type CatalogTemplateValues = { sizeChart: string; fabric: string; brand: string; care: string };
+export type CatalogTemplateValues = { sizeChart: string; fabric: string; brand: string; care: string; models: string; availability: string };
+
+/** {models}: "Comfort Colors 1717 Heavyweight Tee — 6.1 oz, 100% cotton · Relaxed Fit" */
+export function modelsText(s: CatalogStyle): string {
+  const head = [s.brand, s.style, s.name].filter(Boolean).join(" ");
+  const tail = [s.fabric, s.fit].filter(Boolean).join(" · ");
+  return tail ? `${head} — ${tail}` : head;
+}
+
+/** {availability}: olmayan beden-renk kombinasyonlari, renk basina: "Pepper: not available in 3XL, 4XL". Yalnizca sunulan bedenler. */
+export function availabilityText(s: CatalogStyle, offeredSizes?: readonly string[] | null): string {
+  const offered = offeredSizes && offeredSizes.length ? new Set(offeredSizes) : null;
+  const by = new Map<string, string[]>();
+  for (const k of s.unavailable ?? []) {
+    const i = k.lastIndexOf("|");
+    const size = k.slice(0, i);
+    const name = s.colorNames?.[k.slice(i + 1)];
+    if (!name || (offered && !offered.has(size))) continue;
+    by.set(name, [...(by.get(name) ?? []), size]);
+  }
+  const order = new Map(s.sizes.map((x, i) => [x, i]));
+  return [...by.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0], "en"))
+    .map(([name, sizes]) => `${name}: not available in ${sizes.sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0)).join(", ")}`)
+    .join("\n");
+}
 
 /** Sablon kodlari ({size_chart} {fabric} {brand} {care}) icin degerler; model yoksa hepsi bos. Model nesnesi ya da (kayitli) anahtar verilebilir. */
 export function catalogTemplateValues(style: CatalogStyle | string | null | undefined, offeredSizes?: readonly string[] | null): CatalogTemplateValues {
   const s = typeof style === "string" ? findStyle(style) : (style ?? null);
-  if (!s) return { sizeChart: "", fabric: "", brand: "", care: "" };
+  if (!s) return { sizeChart: "", fabric: "", brand: "", care: "", models: "", availability: "" };
   const hasChart = Object.keys(s.sizeChart).length > 0;
-  return { sizeChart: hasChart ? sizeChartText(s, { sizes: offeredSizes }) : "", fabric: fabricLine(s), brand: brandLabel(s), care: careText(s) };
+  return { sizeChart: hasChart ? sizeChartText(s, { sizes: offeredSizes }) : "", fabric: fabricLine(s), brand: brandLabel(s), care: careText(s), models: modelsText(s), availability: availabilityText(s, offeredSizes) };
 }
 
 // --- Renk uyumu --------------------------------------------------------------------------------

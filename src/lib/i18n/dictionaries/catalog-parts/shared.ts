@@ -161,6 +161,8 @@ export const sharedTr = {
       fabric: "Kumaş satırı (profilin boş ürün modeli)",
       brand: "Marka ve model (profilin boş ürün modeli)",
       care: "Kısa bakım metni (profilin boş ürün modeli)",
+      models: "Model listesi: marka, kod, ad, kumaş, kalıp (boş ürün modeli)",
+      availability: "Olmayan beden-renk kombinasyonları (modeldeki tablo)",
     },
   },
 } as const;
@@ -325,6 +327,8 @@ export const sharedEn: Widen<typeof sharedTr> = {
       fabric: "Fabric line (the profile's blank model)",
       brand: "Brand and style (the profile's blank model)",
       care: "Short care text (the profile's blank model)",
+      models: "Model list: brand, code, name, fabric, fit (blank model)",
+      availability: "Unavailable size-color combinations (the model's table)",
     },
   },
 };
@@ -489,6 +493,8 @@ export const sharedDe: Widen<typeof sharedTr> = {
       fabric: "Stoffzeile (Rohling-Modell des Profils)",
       brand: "Marke und Modell (Rohling-Modell des Profils)",
       care: "Kurzer Pflegehinweis (Rohling-Modell des Profils)",
+      models: "Modellliste: Marke, Code, Name, Stoff, Passform (Rohling-Modell)",
+      availability: "Nicht verfügbare Größe-Farbe-Kombinationen (Tabelle des Modells)",
     },
   },
 };

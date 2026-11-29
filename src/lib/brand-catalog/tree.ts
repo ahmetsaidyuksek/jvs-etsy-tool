@@ -50,7 +50,7 @@ type ModelRow = {
   taxonomyId: number | null;
   costs: string;
   unavailable: string;
-  colors: { colorId: string }[];
+  colors: { colorId: string; color: { name: string } }[];
   brand: { id: string; name: string; category: { id: string; name: string; taxonomyId: number | null } };
 };
 
@@ -79,6 +79,7 @@ function toStyle(m: ModelRow): CatalogStyle {
     costs: cleanCosts(m.costs, parseList(m.sizes)),
     unavailable: cleanUnavailable(m.unavailable, parseList(m.sizes), m.colors.map((c) => c.colorId)),
     colorIds: m.colors.map((c) => c.colorId),
+    colorNames: Object.fromEntries(m.colors.map((c) => [c.colorId, c.color.name])),
   };
 }
 
@@ -98,7 +99,7 @@ const MODEL_SELECT = {
   taxonomyId: true,
   costs: true,
   unavailable: true,
-  colors: { select: { colorId: true } },
+  colors: { select: { colorId: true, color: { select: { name: true } } } },
   brand: { select: { id: true, name: true, category: { select: { id: true, name: true, taxonomyId: true } } } },
 } as const;
 

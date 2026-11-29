@@ -6,6 +6,8 @@ import { StyleDetail } from "@/components/brand/style-detail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession } from "@/lib/auth";
 import { listSharedColors, listStyleColors } from "@/lib/brand-catalog/service";
+import { listModelMedia } from "@/lib/brand-catalog/media";
+import { getConnectionInfo } from "@/lib/drive";
 import { getBrandView, getCatalogStyle, getCategoryTree, listCatalogStyles, listCategories } from "@/lib/brand-catalog/tree";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -21,9 +23,9 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
   if (styleKey) {
     const style = await getCatalogStyle(styleKey);
     if (!style) notFound();
-    const [colors, all, styles] = await Promise.all([listStyleColors(style.key), listSharedColors(), listCatalogStyles()]);
+    const [colors, all, styles, media, drive] = await Promise.all([listStyleColors(style.key), listSharedColors(), listCatalogStyles(), listModelMedia(style.key), getConnectionInfo()]);
     const siblings = styles.filter((s) => s.categoryId === style.categoryId && s.key !== style.key).map((s) => ({ key: s.key, label: `${s.brand}${s.style ? ` ${s.style}` : ""} · ${s.name}` }));
-    return <StyleDetail key={style.key} style={style} colors={colors} all={all} siblings={siblings} />;
+    return <StyleDetail key={style.key} style={style} colors={colors} all={all} siblings={siblings} media={media} driveConnected={drive !== null} />;
   }
 
   const brandId = first(sp.brand);

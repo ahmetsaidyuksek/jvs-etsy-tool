@@ -115,8 +115,8 @@ describe("metinler ve sablon degerleri", () => {
   });
 
   test("model yoksa bos; nesne ya da anahtar verilebilir; olcu tablosu yoksa {size_chart} bos", () => {
-    assert.deepEqual(catalogTemplateValues(null), { sizeChart: "", fabric: "", brand: "", care: "" });
-    assert.deepEqual(catalogTemplateValues("bilinmeyen"), { sizeChart: "", fabric: "", brand: "", care: "" });
+    assert.deepEqual(catalogTemplateValues(null), { sizeChart: "", fabric: "", brand: "", care: "", models: "", availability: "" });
+    assert.deepEqual(catalogTemplateValues("bilinmeyen"), { sizeChart: "", fabric: "", brand: "", care: "", models: "", availability: "" });
     const v = catalogTemplateValues("m_cc1717", ["S"]);
     assert.equal(v.brand, "Comfort Colors 1717");
     assert.equal(chartRows(v.sizeChart).length, 1);

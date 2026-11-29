@@ -1,4 +1,5 @@
 import "server-only";
+import { listingModelPhotos } from "@/lib/brand-catalog/media";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
@@ -77,14 +78,16 @@ export async function loadPropagationMedia(profileId: string): Promise<Propagati
     where: { id: profileId },
     select: {
       fixedPhotosPosition: true,
+      catalogStyle: true,
       media: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },
     },
   });
   if (!row) return null;
   const uploaded = row.media.filter((m) => m.status === "uploaded" && m.driveFileId);
+  const modelPhotos = await listingModelPhotos(row.catalogStyle ? [row.catalogStyle] : []);
   return {
     position: row.fixedPhotosPosition === "before" ? "before" : "after",
-    photoDriveIds: uploaded.filter((m) => m.kind === "photo").map((m) => m.driveFileId!),
+    photoDriveIds: [...uploaded.filter((m) => m.kind === "photo").map((m) => m.driveFileId!), ...modelPhotos.map((p) => p.driveFileId)],
     videoDriveFileId: uploaded.find((m) => m.kind === "video")?.driveFileId ?? null,
   };
 }

@@ -41,6 +41,8 @@ export type CatalogStyle = {
   unavailable?: string[];
   /** Modelin renkleri (ana liste kimlikleri) */
   colorIds?: string[];
+  /** Renk kimligi -> ad ({availability} kodu icin) */
+  colorNames?: Record<string, string>;
 };
 
 /** Veritabanindaki model rengi (kullanici ekler). */

@@ -17,7 +17,8 @@ export type RenderPlanDTO = {
   /** Tisort turu <-> beden kuraliyla atlanan mockup'lar icin notlar ("Long Sleeve mockup'ı bu profilde ... atlandı.") */
   garmentNotes: string[];
   /** Yuklenmis sabit fotograflar (sirali) */
-  fixedPhotos: { id: string; fileName: string }[];
+  /** Profil sabit fotograflari + profilin katalog modelinin sabit gorselleri (driveFileId dolu = model gorseli) */
+  fixedPhotos: { id: string; fileName: string; driveFileId?: string }[];
   video: { id: string; fileName: string } | null;
   /** Bu SKU x profil icin daha once uretilmis, cope atilmamis dosya sayisi */
   previousCount: number;

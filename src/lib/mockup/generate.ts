@@ -1,4 +1,5 @@
 import "server-only";
+import { listingModelPhotos } from "@/lib/brand-catalog/media";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
 import {
@@ -117,7 +118,10 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
     designs,
     mockups,
     garmentNotes,
-    fixedPhotos: uploaded.filter((m) => m.kind === "photo").map((m) => ({ id: m.id, fileName: m.fileName })),
+    fixedPhotos: [
+      ...uploaded.filter((m) => m.kind === "photo").map((m) => ({ id: m.id, fileName: m.fileName })),
+      ...(await listingModelPhotos(profile.catalogStyle ? [profile.catalogStyle] : [])),
+    ],
     video: video ? { id: video.id, fileName: video.fileName } : null,
     previousCount,
     listing: listing ? { id: listing.id, imageCount: listing._count.images } : null,
@@ -315,7 +319,7 @@ export async function finalizeRun(raw: { runId: string; trashPrevious: boolean }
   });
   const fixedDrive = new Map(fixedRows.map((f) => [f.id, f.driveFileId]));
   const fixed = plan.fixedPhotos.flatMap((p) => {
-    const id = fixedDrive.get(p.id);
+    const id = p.driveFileId ?? fixedDrive.get(p.id);
     return id ? [id] : [];
   });
   const videoRow = plan.video ? await prisma.profileMedia.findUnique({ where: { id: plan.video.id }, select: { driveFileId: true } }) : null;

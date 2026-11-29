@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { Check, Copy, Palette, Pencil, Shirt, Trash2 } from "lucide-react";
 import { ModelDialog } from "@/components/catalog/model-dialog";
 import { ModelCosts, ModelMatrix } from "@/components/catalog/model-matrix";
+import { ModelMedia } from "@/components/catalog/model-media";
+import type { ModelMediaDTO } from "@/lib/brand-catalog/media-core";
 import { TaxonomyField } from "@/components/catalog/taxonomy-field";
 import { Crumbs } from "@/components/catalog/catalog-cards";
 import { addStyleColorsAction, copyStyleColorsAction, createProfileFromStyleAction, deleteModelAction, removeStyleColorsAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
@@ -32,7 +34,7 @@ type Unit = "in" | "cm";
  * Model sayfasi. Renkler ORTAK listeden secilir (Katalog -> Renkler); burada yeni renk olusturulmaz.
  * Kutucuga tiklamak rengi modele ekler / modelden cikarir (aninda kaydedilir).
  */
-export function StyleDetail({ style, colors, all, siblings }: { style: CatalogStyle; colors: SharedColorDTO[]; all: SharedColorDTO[]; siblings: { key: string; label: string }[] }) {
+export function StyleDetail({ style, colors, all, siblings, media, driveConnected }: { style: CatalogStyle; colors: SharedColorDTO[]; all: SharedColorDTO[]; siblings: { key: string; label: string }[]; media: ModelMediaDTO[]; driveConnected: boolean }) {
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -282,6 +284,7 @@ export function StyleDetail({ style, colors, all, siblings }: { style: CatalogSt
       </Card>
 
       <ModelCosts key={JSON.stringify(style.costs ?? {}) + style.sizes.join()} style={style} />
+      <ModelMedia style={style} colors={colors} initial={media} driveConnected={driveConnected} />
       <ModelMatrix key={(style.unavailable ?? []).join() + style.sizes.join() + colors.length} style={style} colors={colors} />
 
       <Card>

@@ -8,6 +8,8 @@ import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
 
 /** Tasarim studyosunun ham (uretilen) gorselleri */
 export const STUDIO_FOLDER_NAME = "Tasarım Stüdyosu";
+/** Katalog modellerinin sabit gorselleri (size chart, color chart, bakim...) */
+export const CATALOG_MEDIA_FOLDER_NAME = "Katalog görselleri";
 import { DriveError } from "./errors";
 import { ensureFolderPath, ensureRootFolder, findChildFolderByName, getFile, moveFile, FOLDER_MIME } from "./client";
 import { getConnectionInfo } from "./connection";
@@ -21,6 +23,7 @@ export const FEATURE_DEFAULT_NAMES: Record<FeatureFolderKind, string> = {
   mockupLibrary: LIBRARY_FOLDER_NAME,
   backups: BACKUP_FOLDER_NAME,
   studio: STUDIO_FOLDER_NAME,
+  catalog: CATALOG_MEDIA_FOLDER_NAME,
 };
 
 export async function getFeatureFolderSetting(kind: FeatureFolderKind): Promise<FeatureFolderSetting | null> {

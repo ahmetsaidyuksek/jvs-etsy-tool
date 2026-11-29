@@ -706,6 +706,7 @@ model CatalogModel {
   /// JSON dizi: olmayan beden-renk kombinasyonlari ["3XL|<colorId>"]
   unavailable String              @default("[]")
   colors      CatalogModelColor[]
+  media       ModelMedia[]
 
   @@index([brandId])
 }
@@ -818,4 +819,32 @@ model CustomFont {
   mimeType    String
   sizeBytes   Int
   createdAt   DateTime @default(now())
+}
+
+/// Modelin sabit gorselleri (size chart, color chart, bakim, ozel): Drive "Katalog gorselleri" klasorunde.
+/// Taslak gonderiminde profil sabit fotograflarindan sonra eklenir (include=true olanlar, rank sirasiyla).
+model ModelMedia {
+  id           String       @id @default(cuid())
+  modelId      String
+  model        CatalogModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  /// Kullanicinin verdigi ad (dosya adi bundan uretilir)
+  title        String
+  fileName     String
+  /// upload | chart (chart: uygulamada uretildi; turu chartKind)
+  source       String       @default("upload")
+  chartKind    String?
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  rank         Int          @default(0)
+  /// Ilanlara eklensin mi
+  include      Boolean      @default(true)
+  driveFileId  String?      @unique
+  /// pending | uploaded | failed
+  status       String       @default("pending")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([modelId])
 }

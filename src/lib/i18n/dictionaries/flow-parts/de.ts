@@ -14,7 +14,8 @@ export const flowPartsDe: FlowParts = {
       profiles: "Profile",
       mockupLibrary: "Mockup-Vorlagen",
       backups: "Sicherungen",
-      studio: "Designstudio"
+      studio: "Designstudio",
+      catalog: "Katalogbilder"
     },
     designsHint: "Hauptordner: oben mit \"Ordner wählen\" ändern",
     default: "Standard: {root} / {name}",
@@ -274,7 +275,39 @@ export const flowPartsDe: FlowParts = {
       title: "Maßtabelle und Kosten",
       hint: "Größen mit Breite und Länge kommen in die Tabelle (leerer Ärmel = 0). Gespeichert in Zoll.",
       cost: "Kosten",
-      fillCost: "Erste Kosten auf leere übertragen"
+      fillCost: "Erste Kosten auf leere übertragen",
+      builder: "Tabelle erstellen",
+      builderHint: "Aus den Modelldaten wird ein PNG mit 2000×2000 gezeichnet (im Browser, kostenlos). Texte auf Englisch für Etsy-Käufer; alles änderbar.",
+      kinds: {
+        size: "Größentabelle",
+        color: "Farbtabelle",
+        care: "Pflege",
+        order: "Bestellschritte",
+        details: "Produktdetails"
+      },
+      titleLabel: "Titel (auch Bildname)",
+      titleHint: "Auch der Dateiname entsteht aus diesem Titel.",
+      subtitle: "Untertitel",
+      theme: "Design",
+      themes: {
+        light: "Hell",
+        dark: "Dunkel",
+        warm: "Warm"
+      },
+      accent: "Akzent",
+      unit: "Einheit",
+      units: {
+        both: "Zoll und cm",
+        in: "Zoll",
+        cm: "cm"
+      },
+      sleeve: "Ärmellänge zeigen",
+      order: "Farbreihenfolge",
+      lines: "Punkte (einer pro Zeile)",
+      footer: "Fußnote",
+      addToModel: "Zum Modell hinzufügen",
+      noSizes: "Das Modell hat keine Maßtabelle; zuerst unter Bearbeiten die Maße eintragen.",
+      noColors: "Das Modell hat keine Farben; zuerst oben Farben wählen."
     },
     order: {
       alpha: "A–Z",
@@ -304,6 +337,24 @@ export const flowPartsDe: FlowParts = {
       hint: "Markiert = diese Farbe gibt es in dieser Größe. Zelle, Größenkopf (ganze Spalte) oder Farbname (ganze Zeile) anklicken; wird sofort gespeichert. Nicht verfügbare werden in Profilen und Inseraten automatisch deaktiviert.",
       toggleSize: "Spalte {size} umschalten",
       toggleColor: "Zeile {color} umschalten"
+    },
+    media: {
+      title: "Feste Bilder",
+      hint: "Feste Bilder des Modells wie Größentabelle, Farbtabelle und Pflegehinweise. Beim Hochladen von Entwürfen nach den Mockups und den festen Fotos des Profils in dieser Reihenfolge angehängt (nur mit „Zum Inserat“). Drive: Ordner Katalogbilder.",
+      nameLabel: "Bildname",
+      namePh: "z. B. Size Chart",
+      nameHint: "Der Dateiname entsteht aus diesem Namen (z. B. comfort-colors-1717-size-chart.png). Leer = Name der hochgeladenen Datei.",
+      upload: "Foto hochladen",
+      empty: "Noch keine festen Bilder. Foto hochladen oder Tabelle erstellen.",
+      include: "Zum Inserat",
+      left: "Nach links",
+      right: "Nach rechts",
+      chart: "Tabelle",
+      pending: "Wird hochgeladen…",
+      failed: "Hochladen fehlgeschlagen",
+      added: "Hinzugefügt: {name}",
+      confirmDelete: "„{name}“ löschen? Die Drive-Datei kommt in den Papierkorb.",
+      noDrive: "Google Drive ist nicht verbunden; zum Hochladen Einstellungen → Google Drive."
     }
   },
   studio: {

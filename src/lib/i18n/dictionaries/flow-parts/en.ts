@@ -14,7 +14,8 @@ export const flowPartsEn: FlowParts = {
       profiles: "Profiles",
       mockupLibrary: "Mockup templates",
       backups: "Backups",
-      studio: "Design studio"
+      studio: "Design studio",
+      catalog: "Catalog images"
     },
     designsHint: "Main folder: change it with \"Choose folder\" above",
     default: "Default: {root} / {name}",
@@ -274,7 +275,39 @@ export const flowPartsEn: FlowParts = {
       title: "Size chart and cost",
       hint: "Sizes with width and length go into the chart (empty sleeve = 0). Stored in inches.",
       cost: "Cost",
-      fillCost: "Apply first cost to empty ones"
+      fillCost: "Apply first cost to empty ones",
+      builder: "Build chart",
+      builderHint: "A 2000×2000 PNG is drawn from the model's data (in the browser, free). Texts are in English for Etsy buyers; you can change all of them.",
+      kinds: {
+        size: "Size chart",
+        color: "Color chart",
+        care: "Care",
+        order: "How to order",
+        details: "Product details"
+      },
+      titleLabel: "Title (also the image name)",
+      titleHint: "The file name is built from this title too.",
+      subtitle: "Subtitle",
+      theme: "Theme",
+      themes: {
+        light: "Light",
+        dark: "Dark",
+        warm: "Warm"
+      },
+      accent: "Accent",
+      unit: "Unit",
+      units: {
+        both: "Inches and cm",
+        in: "Inches",
+        cm: "cm"
+      },
+      sleeve: "Show sleeve length",
+      order: "Color order",
+      lines: "Items (one per line)",
+      footer: "Footer note",
+      addToModel: "Add to model",
+      noSizes: "The model has no size chart; enter the measurements under Edit first.",
+      noColors: "The model has no colors; pick colors above first."
     },
     order: {
       alpha: "A–Z",
@@ -304,6 +337,24 @@ export const flowPartsEn: FlowParts = {
       hint: "Checked = this color exists in this size. Click a cell, a size header (whole column) or a color name (whole row); saves right away. Unavailable ones are turned off automatically in profiles and listings.",
       toggleSize: "Toggle column {size}",
       toggleColor: "Toggle row {color}"
+    },
+    media: {
+      title: "Fixed images",
+      hint: "The model's fixed images such as size chart, color chart and care instructions. On draft upload they are added after the mockups and the profile's fixed photos, in this order (only those with \"Add to listing\"). Drive: Catalog images folder.",
+      nameLabel: "Image name",
+      namePh: "e.g. Size Chart",
+      nameHint: "The file name is built from this name (e.g. comfort-colors-1717-size-chart.png). If empty, the uploaded file's name is used.",
+      upload: "Upload photo",
+      empty: "No fixed images yet. Upload a photo or build a chart.",
+      include: "Add to listing",
+      left: "Move left",
+      right: "Move right",
+      chart: "Chart",
+      pending: "Uploading…",
+      failed: "Upload failed",
+      added: "Added: {name}",
+      confirmDelete: "Delete \"{name}\"? The Drive file is moved to trash.",
+      noDrive: "Google Drive is not connected; to upload images go to Settings → Google Drive."
     }
   },
   studio: {

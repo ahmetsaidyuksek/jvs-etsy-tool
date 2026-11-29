@@ -336,7 +336,10 @@ export async function getMediaDriveInfo(id: string): Promise<{ driveFileId: stri
   const m = await prisma.profileMedia.findUnique({ where: { id }, select: { driveFileId: true, mimeType: true, kind: true } });
   if (m) return m.driveFileId && m.kind === "photo" ? { driveFileId: m.driveFileId, mimeType: m.mimeType } : null;
   const b = await prisma.libraryMockup.findUnique({ where: { id }, select: { driveFileId: true, mimeType: true } });
-  return b?.driveFileId ? { driveFileId: b.driveFileId, mimeType: b.mimeType } : null;
+  if (b) return b.driveFileId ? { driveFileId: b.driveFileId, mimeType: b.mimeType } : null;
+  // Katalog modelinin sabit gorseli (size chart, color chart...)
+  const mm = await prisma.modelMedia.findUnique({ where: { id }, select: { driveFileId: true, mimeType: true } });
+  return mm?.driveFileId ? { driveFileId: mm.driveFileId, mimeType: mm.mimeType } : null;
 }
 
 /** Profil alt klasoru (Sabit gorseller): yoksa olusturur. Ice aktarma icin. */
