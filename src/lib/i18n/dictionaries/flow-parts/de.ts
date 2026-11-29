@@ -733,5 +733,77 @@ export const flowPartsDe: FlowParts = {
     other: "Sonstiges",
     saved: "Kosten gespeichert.",
     total: "Summe pro Artikel: {total}"
+  },
+  sales2: {
+    title: "Verkäufe",
+    subtitle: "Etsy-Bestellungen (nur lesend; keine Käuferdaten gespeichert), Etsy-Gebühren, Produktkosten, Etsy Ads und Nettogewinn. Nichts wird in den Shop geschrieben.",
+    sync: "Von Etsy aktualisieren",
+    synced: "{orders} Bestellungen gelesen.",
+    lastSync: "Letzte Aktualisierung: {at}",
+    neverSynced: "Noch nicht gelesen",
+    firstSync: "Noch keine Bestellungen. Mit „Von Etsy aktualisieren“ die Bestellungen des letzten Jahres lesen (kann einige Minuten dauern). Danach jede Nacht automatisch.",
+    preset: {
+      "7": "7 Tage",
+      "30": "30 Tage",
+      "90": "90 Tage",
+      month: "Dieser Monat",
+      lastMonth: "Letzter Monat",
+      year: "Dieses Jahr"
+    },
+    from: "Von",
+    to: "Bis",
+    apply: "Anwenden",
+    kpi: {
+      revenue: "Umsatz",
+      fees: "Etsy-Gebühren",
+      cost: "Produktkosten",
+      ads: "Etsy Ads",
+      profit: "Nettogewinn",
+      margin: "Marge",
+      orders: "Bestellungen / Stück"
+    },
+    chart: "Täglicher Umsatz und Gewinn",
+    tabs: {
+      listings: "Inserate",
+      style: "Modell (Style)",
+      size: "Größe",
+      color: "Farbe"
+    },
+    col: {
+      listing: "Inserat",
+      value: "Wert",
+      units: "Stück"
+    },
+    empty: "Keine Verkäufe in diesem Zeitraum.",
+    unknownCost: "{count} ohne Kosten",
+    unknownCostHint: "Für diese Verkäufe wurden keine Kosten gefunden (Inserat ohne Profil oder Profil/Modell ohne Kosten); der Gewinn wirkt höher.",
+    unknownCostTotal: "Bei {count} Stück sind die Kosten unbekannt; der Nettogewinn wirkt evtl. höher. Kosten in Profilen oder Katalogmodellen eintragen.",
+    err: {
+      failed: "Konnte nicht von Etsy lesen"
+    },
+    ads: {
+      cardTitle: "Etsy-Ads-Tabellen",
+      cardHint: "Die Etsy-API liefert keine Ads-Ausgaben pro Inserat. Die Inseratstabelle aus Etsy → Marketing → Etsy Ads für einen Zeitraum kopieren und einfügen; Ausgaben werden Inseraten zugeordnet und anteilig in Berichte übernommen.",
+      paste: "Ads-Tabelle einfügen",
+      none: "Noch keine Ads-Tabelle.",
+      title: "Etsy-Ads-Tabelle",
+      hint: "Im Etsy-Ads-Bereich den Zeitraum wählen, die Inseratstabelle mit Kopfzeile kopieren (oder CSV herunterladen) und hier einfügen. Derselbe Zeitraum ersetzt den alten.",
+      placeholder: "Listing\tViews\tClicks\tOrders\tRevenue\tSpend\n…",
+      preview: "Vorschau",
+      save: "{count} Zeilen speichern",
+      saved: "{rows} Zeilen gespeichert ({matched} Inseraten zugeordnet).",
+      clicks: "Klicks",
+      spend: "Ausgaben",
+      revenue: "Ads-Umsatz",
+      match: "Inserat",
+      unmatched: "nicht zugeordnet",
+      importLine: "{rows} Zeilen · {matched} zugeordnet · {spend}",
+      confirmDelete: "Ads-Tabelle dieses Zeitraums löschen?",
+      err: {
+        empty: "Die Tabelle ist leer oder einzeilig.",
+        noHeader: "Keine Kopfzeile gefunden: Tabelle mit den Spalten „Listing“ und „Spend“ kopieren.",
+        noRows: "Keine Zeilen gefunden."
+      }
+    }
   }
 };

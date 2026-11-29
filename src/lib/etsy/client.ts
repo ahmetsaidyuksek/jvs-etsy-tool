@@ -11,6 +11,7 @@ import type {
   EtsyActiveListingsPage,
   EtsyProductionPartner,
   EtsyReadinessStateDefinition,
+  EtsyReceiptFull,
   EtsyReceiptLite,
   EtsyReturnPolicy,
   EtsySellerTaxonomyNode,
@@ -133,6 +134,8 @@ export interface EtsyApi {
   searchActiveListings(q: ActiveSearchQuery): Promise<EtsyActiveListingsPage>;
   /** GET /shops/{shop}/receipts (YALNIZCA OKUMA; bildirim icin yeni siparis sayisi). Alici bilgisi saklanmaz. */
   getRecentReceipts(minCreated: number, limit?: number): Promise<EtsyReceiptLite[]>;
+  /** GET /shops/{shop}/receipts (YALNIZCA OKUMA; satis sayfasi). Sayfali; alici bilgisi saklanmaz. */
+  getReceiptsPage(minCreated: number, maxCreated: number, offset: number, limit?: number): Promise<{ count: number; results: EtsyReceiptFull[] }>;
 }
 
 const MAX_TRIES = 5;
@@ -467,6 +470,20 @@ export class RealEtsyApi implements EtsyApi {
       query: { min_created: Math.max(0, Math.floor(minCreated)), limit: Math.min(Math.max(limit, 1), 100), sort_on: "created", sort_order: "asc" },
     });
     return r.results ?? [];
+  }
+
+  async getReceiptsPage(minCreated: number, maxCreated: number, offset: number, limit = 100) {
+    const r = await this.request<{ count?: number; results?: EtsyReceiptFull[] }>(`/shops/${this.requireShopId()}/receipts`, {
+      query: {
+        min_created: Math.max(0, Math.floor(minCreated)),
+        max_created: Math.max(0, Math.floor(maxCreated)),
+        limit: Math.min(Math.max(limit, 1), 100),
+        offset: Math.max(0, offset),
+        sort_on: "created",
+        sort_order: "asc",
+      },
+    });
+    return { count: r.count ?? 0, results: r.results ?? [] };
   }
 
   searchActiveListings(q: ActiveSearchQuery) {

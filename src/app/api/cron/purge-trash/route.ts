@@ -4,6 +4,7 @@ import { purgeOldActivity } from "@/lib/activity/service";
 import { purgeExpired } from "@/lib/trash/service";
 import { runNightlySyncCheck } from "@/lib/sync-ops/nightly";
 import { checkNewOrders, notify, purgeOldNotifications } from "@/lib/notifications/service";
+import { syncSales } from "@/lib/sales/service";
 
 export const maxDuration = 60;
 
@@ -41,8 +42,10 @@ export async function GET(request: Request) {
       await notify({ kind: "syncIssues", vars: { issues: syncCheck.issues, errors: syncCheck.errors }, href: "/sistem/saglik", dedupeKey: `syncIssues:${new Date().toISOString().slice(0, 10)}` });
     }
     const orders = await checkNewOrders({ force: true });
+    // Satis sayfasi: siparisler (yalnizca okuma; alici bilgisi saklanmaz). Hata gece isini durdurmaz.
+    const sales = await syncSales().catch((err: unknown) => ({ error: err instanceof Error ? err.message.slice(0, 200) : "error" }));
     const notificationsPurged = await purgeOldNotifications().catch(() => 0);
-    return NextResponse.json({ ok: true, purged, activityPurged, syncCheck, orders, notificationsPurged }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: true, purged, activityPurged, syncCheck, orders, sales, notificationsPurged }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Temizlik başarısız oldu." }, { status: 500 });
   }

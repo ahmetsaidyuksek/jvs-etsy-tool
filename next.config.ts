@@ -21,9 +21,8 @@ const nextConfig: NextConfig = {
       { source: "/katalog/markalar", destination: "/katalog", permanent: false },
       { source: "/mockup", destination: "/yeni-urun?step=mockup", permanent: false },
       { source: "/katalog/arka-plan", destination: "/katalog/kirp", permanent: false },
-      // Satislar paneli (satislar, baski merkezi, stok, performans, hesap hareketleri, yorumlar) kaldirildi.
-      { source: "/satislar", destination: "/", permanent: false },
-      { source: "/satislar/:path*", destination: "/", permanent: false },
+      // Eski Satislar panelinin alt sayfalari kaldirildi; yeni sade Satislar sayfasi /satislar.
+      { source: "/satislar/:path+", destination: "/satislar", permanent: false },
     ];
   },
   turbopack: {

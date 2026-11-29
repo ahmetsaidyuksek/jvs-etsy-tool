@@ -324,6 +324,35 @@ export type UpdateInventoryInput = {
   readiness_state_on_property?: number[];
 };
 
+/** Para: { amount, divisor, currency_code } */
+export type EtsyMoney = { amount: number; divisor: number; currency_code: string };
+
+/**
+ * Satis sayfasi icin siparis (YALNIZCA OKUMA). Alici adi/adresi/e-postasi kullanilmaz ve saklanmaz; burada tiplenmez.
+ */
+export type EtsyReceiptFull = {
+  receipt_id: number;
+  status?: string | null;
+  is_paid?: boolean | null;
+  created_timestamp?: number;
+  create_timestamp?: number;
+  subtotal?: EtsyMoney | null;
+  total_shipping_cost?: EtsyMoney | null;
+  total_tax_cost?: EtsyMoney | null;
+  discount_amt?: EtsyMoney | null;
+  grandtotal?: EtsyMoney | null;
+  transactions?: {
+    transaction_id: number;
+    listing_id?: number | null;
+    title?: string | null;
+    quantity?: number | null;
+    price?: EtsyMoney | null;
+    shipping_cost?: EtsyMoney | null;
+    sku?: string | null;
+    variations?: { formatted_name?: string | null; formatted_value?: string | null }[] | null;
+  }[];
+};
+
 /** Siparis (receipt) ozeti: yalnizca bildirim icin okunan alanlar. Alici adi/adresi/e-postasi kullanilmaz. */
 export type EtsyReceiptLite = {
   receipt_id: number;

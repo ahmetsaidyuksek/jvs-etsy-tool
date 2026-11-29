@@ -733,5 +733,77 @@ export const flowPartsEn: FlowParts = {
     other: "Other",
     saved: "Costs saved.",
     total: "Total per item: {total}"
+  },
+  sales2: {
+    title: "Sales",
+    subtitle: "Etsy orders (read-only; no buyer data is stored), Etsy fees, product cost, Etsy Ads and net profit. Nothing is written to the shop.",
+    sync: "Update from Etsy",
+    synced: "{orders} orders read.",
+    lastSync: "Last update: {at}",
+    neverSynced: "Not read yet",
+    firstSync: "No orders yet. Use \"Update from Etsy\" to read the last year's orders (may take a few minutes). After that it updates every night.",
+    preset: {
+      "7": "7 days",
+      "30": "30 days",
+      "90": "90 days",
+      month: "This month",
+      lastMonth: "Last month",
+      year: "This year"
+    },
+    from: "From",
+    to: "To",
+    apply: "Apply",
+    kpi: {
+      revenue: "Revenue",
+      fees: "Etsy fees",
+      cost: "Product cost",
+      ads: "Etsy Ads",
+      profit: "Net profit",
+      margin: "Margin",
+      orders: "Orders / units"
+    },
+    chart: "Daily revenue and profit",
+    tabs: {
+      listings: "Listings",
+      style: "Model (Style)",
+      size: "Size",
+      color: "Color"
+    },
+    col: {
+      listing: "Listing",
+      value: "Value",
+      units: "Units"
+    },
+    empty: "No sales in this period.",
+    unknownCost: "{count} without cost",
+    unknownCostHint: "No cost was found for these sales (the listing has no profile, or the profile/model has no cost); profit looks higher than it is.",
+    unknownCostTotal: "{count} units have unknown cost; net profit may look higher than it is. Enter costs on profiles or catalog models.",
+    err: {
+      failed: "Could not read from Etsy"
+    },
+    ads: {
+      cardTitle: "Etsy Ads tables",
+      cardHint: "The Etsy API gives no per-listing Ads spend. Copy the listings table from Etsy → Marketing → Etsy Ads for a period and paste it; spend is matched to listings and prorated into period reports.",
+      paste: "Paste Ads table",
+      none: "No Ads table yet.",
+      title: "Etsy Ads table",
+      hint: "In the Etsy Ads dashboard pick the date range, copy the listings table including the header row (or download CSV) and paste it here. Adding the same period again replaces the old one.",
+      placeholder: "Listing\tViews\tClicks\tOrders\tRevenue\tSpend\n…",
+      preview: "Preview",
+      save: "Save {count} rows",
+      saved: "{rows} rows saved ({matched} matched to listings).",
+      clicks: "Clicks",
+      spend: "Spend",
+      revenue: "Ads revenue",
+      match: "Listing",
+      unmatched: "not matched",
+      importLine: "{rows} rows · {matched} matched · {spend}",
+      confirmDelete: "Delete the Ads table for this period?",
+      err: {
+        empty: "The table is empty or has one row.",
+        noHeader: "No header row found: copy the table together with the \"Listing\" and \"Spend\" columns.",
+        noRows: "No rows found."
+      }
+    }
   }
 };

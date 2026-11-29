@@ -238,6 +238,20 @@ Gemini API ile nişten tasarıma: **Niş bulucu → Prompt üretici → Tasarım
 - **Ayarlar → Yapay zekâ:** anahtar durumu ve kurulum adımları, metin/görsel modeli (listeden ya da elle model kimliği), varsayılan boyut ve oran, harici arka plan API'leri.
 - Veri: `DesignSpec`, `DesignPrompt`, `StudioImage` (migration `20261215000000_design_studio`), `DesignTemplate`, `CustomFont` (`20261217000000_design_templates`). Kod: `src/lib/studio/` (`prompt-core`, `cleanup`, `pricing` saf ve testli; `gemini`, `service`, `bg-providers` sunucu), arayüz `src/components/studio/`.
 
+## Satışlar (`/satislar`)
+
+29 Kasım'da kaldırılan Satışlar paneli kullanıcı isteğiyle **sade** olarak yeniden kuruldu (menü: Liste › Satışlar). **Etsy'den yalnızca okunur; mağazaya hiçbir şey yazılmaz; alıcı adı/adresi/e-postası saklanmaz.**
+
+- **Etsy'den güncelle**: siparişler (`GET /shops/{shop}/receipts`) okunup saklanır (`SaleOrder`, `SaleItem`: tarih, durum, ara toplam, kargo, vergi, indirim, kalem başına ilan, adet, fiyat, kargo, varyasyonlar). İlk seferde son 365 gün, sonra son eşitlemeden 3 gün öncesinden. Gece işi (`/api/cron/purge-trash`) de her gece günceller. İptal/iade ve ödenmemiş siparişler rapora girmez.
+- **Dönem**: 7 gün, 30 gün, bu ay, geçen ay, 90 gün, bu yıl ya da tarih aralığı; özet kartları bir önceki eşit dönemle kıyaslanır.
+- **Hesap** (kalem başına): ciro = fiyat × adet − indirim payı + kargo; Etsy ücretleri = listeleme ücreti × adet + işlem oranı × ciro + ödeme oranı × (ciro + vergi payı) + sabit ödeme ücreti payı (Ayarlar → Etsy Ücretleri); maliyet = birim maliyet × adet; net kâr = ciro − ücret − maliyet − Ads.
+- **Birim maliyet**: ilanın profili (eşleşen kombinasyon maliyeti > değer maliyeti > baz maliyet), yoksa profilin katalog modelinin beden maliyeti + genel maliyetler (çok modelde Style değeriyle model bulunur). Bulunamazsa "maliyetsiz" uyarısı.
+- **Özet kartları**: ciro, Etsy ücretleri, ürün maliyeti, Etsy Ads, net kâr, kâr marjı, sipariş/adet (önceki döneme göre yüzde).
+- **Günlük grafik**: ciro çubukları ve net kâr çizgisi.
+- **Tablolar**: İlanlar (adet, ciro, ücret, maliyet, Ads, net kâr, marj, ROAS; sıralanabilir; zarar edenler kırmızı; Etsy bağlantısı) ve Model (Style) / Beden / Renk kırılımları.
+- **Etsy Ads**: Etsy API ilan bazında Ads harcaması vermediği için Etsy Ads panelindeki ilan tablosu (başlık satırıyla, sekme/virgül/noktalı virgül ayrımlı; EN/TR kolon adları) bir dönem için yapıştırılır → önizleme (ilan kimliği ya da başlıkla eşleme) → kaydet (`AdsSpend`). Harcama ve Ads geliri rapor dönemine gün oranıyla dağıtılır; aynı dönem yeniden eklenirse eskisinin yerine geçer; dönem silinebilir. Gerçek Ads paneli kopyasının biçimi henüz doğrulanmadı.
+- Veri: migration `20261222000000_sales` (`SaleOrder`, `SaleItem`, `AdsSpend`). Kod: `src/lib/sales/` (`profit`, `ads-parse` saf ve testli; `service` sunucu).
+
 ## Sistem
 
 ### Sağlık ve senkron (`/sistem/saglik`)

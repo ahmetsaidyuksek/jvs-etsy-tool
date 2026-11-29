@@ -732,5 +732,77 @@ export const flowPartsTr = {
     other: "Diğer",
     saved: "Maliyetler kaydedildi.",
     total: "Kalem başına toplam: {total}"
+  },
+  sales2: {
+    title: "Satışlar",
+    subtitle: "Etsy siparişleri (yalnızca okunur; alıcı bilgisi saklanmaz), Etsy ücretleri, ürün maliyeti, Etsy Ads ve net kâr. Mağazaya hiçbir şey yazılmaz.",
+    sync: "Etsy'den güncelle",
+    synced: "{orders} sipariş okundu.",
+    lastSync: "Son güncelleme: {at}",
+    neverSynced: "Henüz okunmadı",
+    firstSync: "Henüz sipariş yok. \"Etsy'den güncelle\" ile son 1 yılın siparişlerini oku (birkaç dakika sürebilir). Sonra her gece kendiliğinden güncellenir.",
+    preset: {
+      "7": "7 gün",
+      "30": "30 gün",
+      "90": "90 gün",
+      month: "Bu ay",
+      lastMonth: "Geçen ay",
+      year: "Bu yıl"
+    },
+    from: "Başlangıç",
+    to: "Bitiş",
+    apply: "Uygula",
+    kpi: {
+      revenue: "Ciro",
+      fees: "Etsy ücretleri",
+      cost: "Ürün maliyeti",
+      ads: "Etsy Ads",
+      profit: "Net kâr",
+      margin: "Kâr marjı",
+      orders: "Sipariş / adet"
+    },
+    chart: "Günlük ciro ve kâr",
+    tabs: {
+      listings: "İlanlar",
+      style: "Model (Style)",
+      size: "Beden",
+      color: "Renk"
+    },
+    col: {
+      listing: "İlan",
+      value: "Değer",
+      units: "Adet"
+    },
+    empty: "Bu dönemde satış yok.",
+    unknownCost: "{count} adet maliyetsiz",
+    unknownCostHint: "Bu satışların maliyeti bulunamadı (ilan profile bağlı değil ya da profilde/modelde maliyet yok); kâr olduğundan yüksek görünür.",
+    unknownCostTotal: "{count} adedin maliyeti bilinmiyor; net kâr olduğundan yüksek görünebilir. Profillere ya da katalog modellerine maliyet gir.",
+    err: {
+      failed: "Etsy'den okunamadı"
+    },
+    ads: {
+      cardTitle: "Etsy Ads tabloları",
+      cardHint: "Etsy API ilan bazında Ads harcaması vermiyor. Etsy → Marketing → Etsy Ads'teki ilan tablosunu bir dönem için kopyalayıp yapıştır; harcama ilanlara eşlenir ve dönem raporlarına orantılı yansır.",
+      paste: "Ads tablosu yapıştır",
+      none: "Henüz Ads tablosu yok.",
+      title: "Etsy Ads tablosu",
+      hint: "Etsy Ads panelinde tarih aralığını seç, ilan tablosunu başlık satırıyla birlikte kopyala (ya da CSV indir) ve buraya yapıştır. Aynı dönem tekrar eklenirse eskisinin yerine geçer.",
+      placeholder: "Listing\tViews\tClicks\tOrders\tRevenue\tSpend\n…",
+      preview: "Önizle",
+      save: "{count} satırı kaydet",
+      saved: "{rows} satır kaydedildi ({matched} ilanla eşleşti).",
+      clicks: "Tıklama",
+      spend: "Harcama",
+      revenue: "Ads geliri",
+      match: "İlan",
+      unmatched: "eşleşmedi",
+      importLine: "{rows} satır · {matched} eşleşti · {spend}",
+      confirmDelete: "Bu dönemin Ads tablosu silinsin mi?",
+      err: {
+        empty: "Tablo boş ya da tek satır.",
+        noHeader: "Başlık satırı bulunamadı: tabloyu \"Listing\" ve \"Spend\" (ya da İlan / Harcama) kolonlarıyla birlikte kopyala.",
+        noRows: "Satır bulunamadı."
+      }
+    }
   }
 } as const;
