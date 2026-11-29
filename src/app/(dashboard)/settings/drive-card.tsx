@@ -20,6 +20,7 @@ import {
   testDriveAction,
   type RootFolderCandidate,
 } from "./actions";
+import { FeatureFolders, type FeatureFolderRow } from "./feature-folders";
 
 const ERROR_KEYS = {
   config: "st.drive.errConfig",
@@ -42,9 +43,11 @@ type Props = {
   /** GOOGLE_PICKER_API_KEY + GOOGLE_CLOUD_PROJECT_NUMBER sunucuda tanımlı mı */
   pickerConfigured: boolean;
   flash: { connected: boolean; error: string | null };
+  /** Ozellik basina Drive klasorleri (Profiller, Mockup sablonlari, Yedekler) */
+  featureFolders?: FeatureFolderRow[];
 };
 
-export function DriveCard({ configured, connected, email, rootId, rootName, redirectOrigin, pickerConfigured, flash }: Props) {
+export function DriveCard({ configured, connected, email, rootId, rootName, redirectOrigin, pickerConfigured, flash, featureFolders = [] }: Props) {
   const router = useRouter();
   const t = useT();
   const [pending, startTransition] = useTransition();
@@ -182,6 +185,7 @@ export function DriveCard({ configured, connected, email, rootId, rootName, redi
                 <Link2Off /> {t("st.drive.disconnect")}
               </Button>
             </div>
+            {featureFolders.length > 0 && <FeatureFolders rows={featureFolders} rootName={rootName} pickerConfigured={pickerConfigured} />}
             {pickerConfigured && (
               <div className="space-y-2">
                 <Button variant="ghost" size="sm" onClick={diagnose} disabled={pending}>

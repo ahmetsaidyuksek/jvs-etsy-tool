@@ -27,6 +27,8 @@ import {
   type DiagnoseLine,
 } from "@/lib/drive/picker-diagnose";
 import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
+import { clearFeatureFolder, setFeatureFolder, type SetFeatureFolderResult } from "@/lib/drive/feature-folders";
+import { isFeatureFolderKind } from "@/lib/drive/feature-folders-core";
 import { getT } from "@/lib/i18n/server";
 import { MOCKUP_OPTION_KINDS, defaultMockupOptionLists, validateOptionList, type MockupOptionLists } from "@/lib/profile-media/options";
 import { applyDefaultsToDrafts, resetFeeConfig, resetMockupOptions, saveFeeConfig, saveListingDefaults, saveMockupOptions, type ApplyDefaultsResult } from "@/lib/settings";
@@ -379,5 +381,41 @@ export async function resetMockupOptionsAction(): Promise<ActionResult> {
     return { ok: true };
   } catch (err) {
     return await fail(err, "srv.settings.optionsResetFailed");
+  }
+}
+
+// --- Ozellik klasorleri (Profiller, Mockup sablonlari, Yedekler) ---------------------------------
+
+export async function setFeatureFolderAction(kind: string, folderId: string, opts: { move: boolean }): Promise<ActionResult<SetFeatureFolderResult>> {
+  await requireSession();
+  if (!isFeatureFolderKind(kind)) return { ok: false, error: await tr("srv.settings.folderVerifyFailed") };
+  try {
+    if (!(await getConnectionInfo())) return { ok: false, error: await tr("srv.settings.driveNotConnected") };
+    const r = await setFeatureFolder(kind, String(folderId), { move: opts.move === true });
+    await logActivity({
+      action: "settings.drive_root",
+      entityType: "settings",
+      label: `Drive klasörü değiştirildi (${kind}): ${r.name}`,
+      details: { kind, moved: r.moved, failed: r.failed },
+      level: r.failed > 0 ? "warn" : "info",
+    });
+    revalidatePath("/settings");
+    revalidatePath("/bos-mockuplar");
+    return { ok: true, data: r };
+  } catch (err) {
+    return await fail(err, "srv.settings.folderVerifyFailed");
+  }
+}
+
+export async function clearFeatureFolderAction(kind: string): Promise<ActionResult> {
+  await requireSession();
+  if (!isFeatureFolderKind(kind)) return { ok: false, error: await tr("srv.settings.folderVerifyFailed") };
+  try {
+    await clearFeatureFolder(kind);
+    await logActivity({ action: "settings.drive_root", entityType: "settings", label: `Drive klasörü varsayılana döndü (${kind})`, details: { kind } });
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (err) {
+    return await fail(err, "srv.settings.saveFailed");
   }
 }

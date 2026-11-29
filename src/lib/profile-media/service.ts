@@ -1,10 +1,10 @@
 import "server-only";
+import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
 import { prisma } from "@/lib/db";
 import {
   DriveError,
   createResumableUpload,
   ensureFolderPath,
-  ensureRootFolder,
   getConnectionInfo,
   getFile,
   getUploadedFile,
@@ -18,7 +18,6 @@ import {
   IMAGE_MIME_TYPES,
   MAX_FIXED_PHOTOS,
   MEDIA_FOLDER_NAMES,
-  PROFILES_FOLDER_NAME,
   VIDEO_MIME_TYPES,
   nextSeq,
   photoFileName,
@@ -101,9 +100,8 @@ export async function ensureProfileFolder(profileId: string): Promise<string> {
         if (!(err instanceof DriveError && err.status === 404)) throw err;
       }
     }
-    const root = await ensureRootFolder();
-    const profiles = await ensureFolderPath(root.id, PROFILES_FOLDER_NAME);
-    const folder = await ensureFolderPath(profiles.id, profileFolderName(profile.name));
+    const profilesId = await ensureFeatureFolder("profiles");
+    const folder = await ensureFolderPath(profilesId, profileFolderName(profile.name));
     await prisma.listingProfile.update({ where: { id: profile.id }, data: { driveFolderId: folder.id } });
     return folder.id;
   } catch (err) {

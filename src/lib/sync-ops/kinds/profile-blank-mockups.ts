@@ -1,11 +1,12 @@
 import "server-only";
+import { peekFeatureFolder } from "@/lib/drive/feature-folders";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo, renameFile } from "@/lib/drive";
 import { LIBRARY_FOLDER_NAME } from "@/lib/mockup-library/types";
 import { ensureLibraryFolder } from "@/lib/mockup-library/service";
 import { mockupFieldsOf, planMockupNames } from "@/lib/profile-media/types";
 import { defineSyncKind } from "../define";
-import { applyFileOps, moveBackTo, subfolderId } from "./file-ops";
+import { applyFileOps, moveBackTo } from "./file-ops";
 import { assertDriveConnected, lookupFiles } from "./files-lookup";
 import { planTrackedFiles } from "./files-plan";
 
@@ -23,7 +24,7 @@ const nameRow = (m: DbMockup) => ({ id: m.id, colorValue: m.color.name, garmentT
 async function computePlan() {
   await assertDriveConnected();
   const info = await getConnectionInfo();
-  const existing = info?.rootFolderId ? await subfolderId(info.rootFolderId, LIBRARY_FOLDER_NAME) : null;
+  const existing = await peekFeatureFolder("mockupLibrary");
   const expectedParentId = existing ?? (info?.rootFolderId ? PENDING_FOLDER : null);
   const mockups = await prisma.libraryMockup.findMany({ include: { color: { select: { name: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   // Hedef adlar kutuphanenin TUM mockup'lari uzerinden (cakisma eki deterministik) hesaplanir.

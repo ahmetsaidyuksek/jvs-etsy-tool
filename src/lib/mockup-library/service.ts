@@ -1,10 +1,9 @@
 import "server-only";
+import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
 import { prisma } from "@/lib/db";
 import {
   DriveError,
   createResumableUpload,
-  ensureFolderPath,
-  ensureRootFolder,
   getConnectionInfo,
   getUploadedFile,
   renameFile,
@@ -17,7 +16,6 @@ import { UploadError, errorMessage as message } from "@/lib/uploads/core";
 import { resolveLinkedMockups } from "./links";
 import { overrideFor, planAutoMatch, primaryClearIds, reorderWithinGroup, sortLinks, type AutoMatchItem, type ProfileLinkDTO } from "./matching";
 import {
-  LIBRARY_FOLDER_NAME,
   MAX_LIBRARY_MOCKUPS,
   MAX_MOCKUP_COLORS,
   asColorSort,
@@ -93,8 +91,7 @@ export async function getLibraryState(): Promise<LibraryState> {
 /** `Etsy Tasarımları/Boş Mockuplar` klasorunu bulur/olusturur. */
 export async function ensureLibraryFolder(): Promise<string> {
   try {
-    const root = await ensureRootFolder();
-    return (await ensureFolderPath(root.id, LIBRARY_FOLDER_NAME)).id;
+    return await ensureFeatureFolder("mockupLibrary");
   } catch (err) {
     throw new UploadError(message(err, "Boş Mockuplar klasörü hazırlanamadı."));
   }

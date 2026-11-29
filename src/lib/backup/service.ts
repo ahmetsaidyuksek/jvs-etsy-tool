@@ -1,4 +1,5 @@
 import "server-only";
+import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -8,8 +9,6 @@ import { lowerFirst } from "@/lib/admin/models";
 import { logActivity } from "@/lib/activity/log";
 import {
   DriveError,
-  ensureFolderPath,
-  ensureRootFolder,
   getConnectionInfo,
   listChildren,
   trashFile,
@@ -17,7 +16,6 @@ import {
 } from "@/lib/drive";
 import { encryptBackup } from "./crypto";
 import {
-  BACKUP_FOLDER_NAME,
   BACKUP_KEEP,
   backupFileName,
   buildBackup,
@@ -99,8 +97,7 @@ export async function runDriveBackup(trigger: "cron" | "manual"): Promise<DriveB
     const backup = await collectBackup(now);
     const gz = gzipSync(Buffer.from(JSON.stringify(backup), "utf8"));
     const enc = encryptBackup(gz, secret);
-    const root = await ensureRootFolder();
-    const folder = await ensureFolderPath(root.id, BACKUP_FOLDER_NAME);
+    const folder = { id: await ensureFeatureFolder("backups") };
     const fileName = backupFileName(now, "json.gz.enc");
     await uploadSmallFile({ name: fileName, parentId: folder.id, mimeType: "application/octet-stream", data: enc });
 
