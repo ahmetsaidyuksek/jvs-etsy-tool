@@ -340,7 +340,11 @@ export const flowPartsDe: FlowParts = {
       recent: "Zuletzt erzeugt",
       noImages: "Noch keine Bilder.",
       failed: "Erzeugung fehlgeschlagen",
-      confirmDelete: "{count} Bilder löschen? Drive-Dateien kommen in den Papierkorb."
+      confirmDelete: "{count} Bilder löschen? Drive-Dateien kommen in den Papierkorb.",
+      samplesN: "{count} Beispiele",
+      withSamples: "Auch Versionen mit Beispielnamen erzeugen",
+      withSamplesHint: "Personalisierbare Designs werden zuerst als Vorlagen mit Platzhaltern (NAME, YEAR…) erzeugt; dann werden die Platzhalter in der Vorlage jeder Variante durch die Beispielwerte der Set-Definition ersetzt (gleiche Schrift, Farbe und Position). Für Mockups und Angebotsfotos.",
+      jobsSplit: "{templates} Vorlagen + {samples} Versionen mit Beispielnamen"
     },
     clean: {
       subtitle: "Entferne den flachen Hintergrund erzeugter Designs, beseitige Flecken und Rauschen, schneide den Rand zu (wie beim Zuschneiden). Alles im Browser und kostenlos; optional Hintergrund mit remove.bg / Photoroom API entfernen. Dann als SKU in einen Bereich übernehmen.",
@@ -373,7 +377,12 @@ export const flowPartsDe: FlowParts = {
       empty: "Nichts zu bereinigen. Erzeuge zuerst Bilder.",
       api: "Externe Hintergrundentfernung",
       apiNone: "Kein API-Schlüssel (REMOVE_BG_API_KEY oder PHOTOROOM_API_KEY). Die lokale Bereinigung reicht für die meisten flachen Hintergründe; Preise auf der Seite API-Preise.",
-      apiRun: "Mit {provider} entfernen ({count})"
+      apiRun: "Mit {provider} entfernen ({count})",
+      kind: {
+        all: "Alle",
+        templates: "Vorlagen",
+        samples: "Mit Beispielnamen"
+      }
     },
     spec: {
       subtitle: "Definiere mehrteilige (vorne + hinten + Ärmel…) und personalisierbare (Name, Jahr, eigener Text…) Designs. Der Prompt-Generator schreibt Prompts pro Teil und lässt Textbereiche frei; die Käuferanleitung kannst du in die Etsy-Personalisierung kopieren.",
@@ -393,7 +402,7 @@ export const flowPartsDe: FlowParts = {
       addPart: "Teil hinzufügen",
       partNotePh: "Was kommt auf diesen Teil?",
       fields: "Personalisierungsfelder",
-      fieldsHint: "Angaben, die der Käufer eintippt. Der Beispielwert dient als Platzhalter im Design.",
+      fieldsHint: "Angaben, die der Käufer eintippt. Jedes Feld steht im Design als fester Platzhalter (NAME, YEAR, CUSTOM TEXT…); vor dem Druck ersetzt du ihn mit den Angaben des Käufers.",
       addField: "Feld hinzufügen",
       fieldLabel: "Feld (z. B. Name)",
       fieldExample: "Beispiel (z. B. Emma)",
@@ -410,7 +419,16 @@ export const flowPartsDe: FlowParts = {
       confirmDelete: "Definition \"{name}\" löschen? Prompts bleiben.",
       toPrompts: "Damit Prompts erzeugen",
       promptCount: "{count} Prompts",
-      needFields: "Für Personalisierung mindestens ein Feld hinzufügen"
+      needFields: "Für Personalisierung mindestens ein Feld hinzufügen",
+      placeholder: "Platzhalter",
+      placeholderHint: "Fester Text, der so im Design steht (Großbuchstaben), z. B. NAME",
+      presets: "Schnellfeld:",
+      samples: "Beispielwert-Sets",
+      sampleCount: "Wie viele Beispiele",
+      autoSamples: "Automatisch füllen",
+      addSample: "Beispiel hinzufügen",
+      samplesHint: "Jedes Set ersetzt die Platzhalter der Vorlage ({placeholders}) und wird als eigenes Design erzeugt (in heller, dunkler und neutraler Variante). Für realistische Beispiele in Mockups und Angebotsfotos.",
+      samplesCost: "Jedes Beispiel-Set bedeutet eine weitere Bilderzeugung pro Variante ({count} Sets)."
     },
     price: {
       subtitle: "APIs und Preise für Designerzeugung, Prompts und Hintergrund-/Fleckenbereinigung (offizielle Seiten am {date}; können sich ändern).",
@@ -475,7 +493,9 @@ export const flowPartsDe: FlowParts = {
       name: "Name ist erforderlich.",
       nameTaken: "\"{name}\" gibt es schon.",
       drive: "Google Drive ist nicht verbunden.",
-      invalid: "Ungültige Anfrage."
+      invalid: "Ungültige Anfrage.",
+      noSample: "Das Set dieses Prompts hat kein solches Beispiel-Set.",
+      noTemplate: "Erzeuge zuerst die Platzhalter-Vorlage dieser Variante."
     }
   }
 };

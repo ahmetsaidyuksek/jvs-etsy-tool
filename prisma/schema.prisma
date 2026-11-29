@@ -719,6 +719,8 @@ model DesignSpec {
   promptNotes  String         @default("")
   /// Etsy kisisellestirme talimati (alici icin)
   instructions String         @default("")
+  /// JSON dizi: ornek degerler [{ "NAME": "Emma", "YEAR": "2026" }] (ornek isimli surumler)
+  samples      String         @default("[]")
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   prompts      DesignPrompt[]
@@ -769,6 +771,8 @@ model StudioImage {
   status      String        @default("generated")
   error       String?
   costUsd     Float         @default(0)
+  /// Kisisellestirmeli tasarimda ornek surum etiketi ("Emma · 2026"); bos = yer tutuculu sablon
+  sampleLabel String?
   /// Bolume aktarilinca olusan SKU
   exportedSkuId String?
   createdAt   DateTime      @default(now())

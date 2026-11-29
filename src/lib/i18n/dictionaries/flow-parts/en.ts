@@ -340,7 +340,11 @@ export const flowPartsEn: FlowParts = {
       recent: "Recently generated",
       noImages: "No images yet.",
       failed: "Generation failed",
-      confirmDelete: "Delete {count} images? Drive files are moved to trash."
+      confirmDelete: "Delete {count} images? Drive files are moved to trash.",
+      samplesN: "{count} samples",
+      withSamples: "Also generate named sample versions",
+      withSamplesHint: "Personalizable designs are first generated as templates with placeholders (NAME, YEAR…); then the placeholders in each variant's template are replaced with the sample values from the set definition (same font, color and position). For mockups and listing photos.",
+      jobsSplit: "{templates} templates + {samples} named samples"
     },
     clean: {
       subtitle: "Remove the flat background of generated designs, clean specks and noise, trim the margin (same method as Trim). All in the browser and free; optionally remove backgrounds with the remove.bg / Photoroom API. Then export to a section as a SKU.",
@@ -373,7 +377,12 @@ export const flowPartsEn: FlowParts = {
       empty: "Nothing to clean. Generate images in Generate designs first.",
       api: "External background removal",
       apiNone: "No API key (REMOVE_BG_API_KEY or PHOTOROOM_API_KEY). Local cleanup is enough for most flat backgrounds; prices are on the API pricing page.",
-      apiRun: "Remove with {provider} ({count})"
+      apiRun: "Remove with {provider} ({count})",
+      kind: {
+        all: "All",
+        templates: "Templates",
+        samples: "Named samples"
+      }
     },
     spec: {
       subtitle: "Define multi-placement (front + back + sleeve…) and personalizable (name, year, custom text…) designs. The prompt generator writes part-by-part prompts and leaves text areas accordingly; copy the buyer instructions into Etsy personalization.",
@@ -393,7 +402,7 @@ export const flowPartsEn: FlowParts = {
       addPart: "Add part",
       partNotePh: "What goes on this part?",
       fields: "Personalization fields",
-      fieldsHint: "Information the buyer types. The example value is used as a placeholder in the design.",
+      fieldsHint: "Information the buyer types. Each field is written in the design as a fixed placeholder (NAME, YEAR, CUSTOM TEXT…); you replace it with the buyer's info before printing.",
       addField: "Add field",
       fieldLabel: "Field (e.g. Name)",
       fieldExample: "Example (e.g. Emma)",
@@ -410,7 +419,16 @@ export const flowPartsEn: FlowParts = {
       confirmDelete: "Delete the definition \"{name}\"? Prompts are kept.",
       toPrompts: "Generate prompts with this",
       promptCount: "{count} prompts",
-      needFields: "Add at least one field for personalization"
+      needFields: "Add at least one field for personalization",
+      placeholder: "Placeholder",
+      placeholderHint: "Fixed text written in the design as is (uppercase), e.g. NAME",
+      presets: "Quick field:",
+      samples: "Sample value sets",
+      sampleCount: "How many samples",
+      autoSamples: "Auto fill",
+      addSample: "Add sample",
+      samplesHint: "Each set replaces the template placeholders ({placeholders}) and is generated as its own design (in light, dark and neutral variants). For showing realistic examples in mockups and listing photos.",
+      samplesCost: "Each sample set means one more image generation per variant ({count} sets)."
     },
     price: {
       subtitle: "APIs and prices for design generation, prompts and background/speck cleanup (from official pages on {date}; may change).",
@@ -475,7 +493,9 @@ export const flowPartsEn: FlowParts = {
       name: "Name is required.",
       nameTaken: "\"{name}\" already exists.",
       drive: "Google Drive is not connected.",
-      invalid: "Invalid request."
+      invalid: "Invalid request.",
+      noSample: "This prompt's set has no such sample value set.",
+      noTemplate: "Generate this variant's placeholder template first."
     }
   }
 };

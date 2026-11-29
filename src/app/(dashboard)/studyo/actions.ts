@@ -131,6 +131,8 @@ const genSchema = z.object({
   imageModel: z.string().regex(/^[a-z0-9.\-]{3,80}$/i).optional(),
   imageSize: z.enum(IMAGE_SIZES as unknown as [string, ...string[]]).optional(),
   aspectRatio: z.enum(ASPECT_RATIOS).optional(),
+  /** Kisisellestirmeli ornek surum: specin ornek set sirasi (bos = sablon) */
+  sample: z.number().int().min(0).max(9).nullish(),
 });
 
 /** Tek gorsel (bir prompt x bir varyant). Istemci sirayla cagirir. */
@@ -143,7 +145,7 @@ export async function generateImageAction(input: z.input<typeof genSchema>): Pro
       ...(p.data.imageModel ? { imageModel: p.data.imageModel } : {}),
       ...(p.data.imageSize ? { imageSize: p.data.imageSize as StudioSettings["imageSize"] } : {}),
       ...(p.data.aspectRatio ? { aspectRatio: p.data.aspectRatio } : {}),
-    });
+    }, p.data.sample ?? null);
     refresh();
     return { ok: true, data: img };
   } catch (err) {
@@ -191,7 +193,8 @@ const specSchema = z.object({
   name: z.string().min(1).max(100),
   kind: z.enum(["single", "multi", "personal"]),
   parts: z.array(z.object({ placement: z.string().max(40), note: z.string().max(300) })).max(10),
-  fields: z.array(z.object({ label: z.string().max(60), example: z.string().max(80), maxChars: z.number().int().min(1).max(256), required: z.boolean() })).max(12),
+  fields: z.array(z.object({ label: z.string().max(60), example: z.string().max(80), maxChars: z.number().int().min(1).max(256), required: z.boolean(), placeholder: z.string().max(40).optional() })).max(12),
+  samples: z.array(z.record(z.string().max(40), z.string().max(80))).max(10).optional(),
   promptNotes: z.string().max(1200),
   instructions: z.string().max(1200).optional(),
 });

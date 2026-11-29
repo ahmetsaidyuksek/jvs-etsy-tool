@@ -22,7 +22,8 @@ import { StudioThumb } from "./generate-panel";
 
 type Section = { id: string; name: string; code: string };
 
-const fileBase = (img: StudioImageDTO) => `${(img.promptTitle || "tasarim").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 50)} - ${img.variant}`;
+const safe = (v: string) => v.replace(/[\\/:*?"<>|]+/g, " ").trim();
+const fileBase = (img: StudioImageDTO) => `${safe(img.promptTitle || "tasarim").slice(0, 50)} - ${img.variant}${img.sampleLabel ? ` - ${safe(img.sampleLabel)}` : ""}`;
 
 /** Gorseli indirir ve tarayicida temizler (zemin anahtari, leke, kirpma). */
 async function cleanOne(img: StudioImageDTO, s: CleanupSettings): Promise<{ blob: Blob; report: CleanupReport }> {
@@ -42,11 +43,16 @@ export function CleanPanel({ images, sections, providers }: { images: StudioImag
   const [s, setS] = useState<CleanupSettings>(DEFAULT_CLEANUP);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [showExported, setShowExported] = useState(false);
+  const [kind, setKind] = useState<"all" | "templates" | "samples">("all");
   const [preview, setPreview] = useState<{ id: string; url: string; report: CleanupReport } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [sectionId, setSectionId] = useState(sections[0]?.id ?? "");
 
-  const list = useMemo(() => images.filter((i) => i.hasFile && (showExported || i.status !== "exported")), [images, showExported]);
+  const list = useMemo(
+    () => images.filter((i) => i.hasFile && (showExported || i.status !== "exported") && (kind === "all" || (kind === "samples" ? !!i.sampleLabel : !i.sampleLabel))),
+    [images, showExported, kind],
+  );
+  const anySamples = images.some((i) => i.sampleLabel);
   const picked = list.filter((i) => selected.has(i.id));
 
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview.url)), [preview]);
@@ -157,6 +163,12 @@ export function CleanPanel({ images, sections, providers }: { images: StudioImag
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
               {t("brand.colors.selectNone")}
             </Button>
+            {anySamples &&
+              (["all", "templates", "samples"] as const).map((k) => (
+                <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={cn("rounded-md px-2.5 py-1 text-xs font-medium", kind === k ? "bg-muted" : "text-muted-foreground hover:bg-muted/60")}>
+                  {t(`studio.clean.kind.${k}`)}
+                </button>
+              ))}
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={showExported} onCheckedChange={(v) => setShowExported(v === true)} /> {t("studio.clean.showExported")}
             </label>

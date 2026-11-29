@@ -15,9 +15,13 @@ import {
   imagePrompt,
   parsePromptDrafts,
   personalizationInstructions,
+  placeholdersOf,
+  sampleEditPrompt,
+  sampleLabel,
   variantEditPrompt,
   type PromptRequest,
   type SpecLite,
+  type SpecSample,
   type Variant,
 } from "./prompt-core";
 import { removeBackgroundWith, type BgProvider } from "./bg-providers";
@@ -79,8 +83,16 @@ function parseJson<T>(raw: string, fallback: T): T {
 
 const asKind = (v: string): SpecLite["kind"] => (v === "single" || v === "personal" ? v : "multi");
 
-function toSpec(r: { id: string; name: string; kind: string; parts: string; fields: string; promptNotes: string; instructions: string; updatedAt: Date; _count?: { prompts: number } }): SpecDTO {
+function parseSamples(raw: string): SpecSample[] {
+  return parseJson<unknown[]>(raw, [])
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x))
+    .map((o) => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v === "string").map(([k, v]) => [k, (v as string).slice(0, 80)])))
+    .slice(0, 10);
+}
+
+function toSpec(r: { id: string; name: string; kind: string; parts: string; fields: string; promptNotes: string; instructions: string; samples?: string; updatedAt: Date; _count?: { prompts: number } }): SpecDTO {
   return {
+    samples: parseSamples(r.samples ?? "[]"),
     id: r.id,
     name: r.name,
     kind: asKind(r.kind),
@@ -98,7 +110,7 @@ export async function listSpecs(): Promise<SpecDTO[]> {
   return rows.map(toSpec);
 }
 
-export type SpecInput = { name: string; kind: SpecLite["kind"]; parts: SpecLite["parts"]; fields: SpecLite["fields"]; promptNotes: string; instructions?: string };
+export type SpecInput = { name: string; kind: SpecLite["kind"]; parts: SpecLite["parts"]; fields: SpecLite["fields"]; promptNotes: string; instructions?: string; samples?: SpecSample[] };
 
 function specData(i: SpecInput) {
   const name = i.name.trim().replace(/\s+/g, " ").slice(0, 80);
@@ -107,9 +119,21 @@ function specData(i: SpecInput) {
   const fields = i.fields
     .filter((f) => f.label.trim())
     .slice(0, 10)
-    .map((f) => ({ label: f.label.trim().slice(0, 40), example: f.example.trim().slice(0, 60), maxChars: Math.max(1, Math.min(256, Math.round(f.maxChars) || 20)), required: Boolean(f.required) }));
+    .map((f) => ({
+      label: f.label.trim().slice(0, 40),
+      example: f.example.trim().slice(0, 60),
+      maxChars: Math.max(1, Math.min(256, Math.round(f.maxChars) || 20)),
+      required: Boolean(f.required),
+      placeholder: (f.placeholder ?? "").trim().toUpperCase().replace(/[^A-Z0-9 ]+/g, "").slice(0, 24),
+    }));
   const instructions = (i.instructions?.trim() || personalizationInstructions(fields)).slice(0, 1024);
-  return { name, kind: i.kind, parts: JSON.stringify(parts), fields: JSON.stringify(fields), promptNotes: i.promptNotes.trim().slice(0, 1000), instructions };
+  // Ornek setler yalnizca alanlarin yer tutuculariyla; bos setler atilir
+  const phs = placeholdersOf(fields);
+  const samples = (i.samples ?? [])
+    .map((smp) => Object.fromEntries(phs.map((ph) => [ph, (smp[ph] ?? "").trim().slice(0, 80)]).filter(([, v]) => v)))
+    .filter((smp) => Object.keys(smp).length > 0)
+    .slice(0, 10);
+  return { name, kind: i.kind, parts: JSON.stringify(parts), fields: JSON.stringify(fields), promptNotes: i.promptNotes.trim().slice(0, 1000), instructions, samples: JSON.stringify(samples) };
 }
 
 export async function saveSpec(id: string | null, input: SpecInput): Promise<string> {
@@ -146,6 +170,9 @@ export type PromptDTO = {
   specName: string | null;
   ideaId: string | null;
   imageCount: number;
+  /** Kisisellestirmeli set ise yer tutucular ve ornek set sayisi */
+  placeholders: string[];
+  sampleCount: number;
   createdAt: string;
 };
 
@@ -154,9 +181,12 @@ export async function listPrompts(opts: { status?: string | null; take?: number 
     where: opts.status ? { status: opts.status } : { status: { not: "archived" } },
     orderBy: { createdAt: "desc" },
     take: Math.min(opts.take ?? 300, 1000),
-    include: { spec: { select: { name: true } }, _count: { select: { images: true } } },
+    include: { spec: { select: { name: true, kind: true, fields: true, samples: true } }, _count: { select: { images: true } } },
   });
-  return rows.map((r) => ({
+  return rows.map((r) => {
+    const personal = r.spec?.kind === "personal";
+    const fields = personal ? parseJson<SpecLite["fields"]>(r.spec!.fields, []) : [];
+    return {
     id: r.id,
     keyword: r.keyword,
     title: r.title,
@@ -170,8 +200,11 @@ export async function listPrompts(opts: { status?: string | null; take?: number 
     specName: r.spec?.name ?? null,
     ideaId: r.ideaId,
     imageCount: r._count.images,
+    placeholders: personal ? placeholdersOf(fields) : [],
+    sampleCount: personal ? parseSamples(r.spec!.samples).length : 0,
     createdAt: r.createdAt.toISOString(),
-  }));
+    };
+  });
 }
 
 /** Gemini metin modeliyle prompt uretir ve kaydeder. Doner: kaydedilen prompt sayisi. */
@@ -246,6 +279,8 @@ export type StudioImageDTO = {
   costUsd: number;
   hasFile: boolean;
   exportedSkuId: string | null;
+  /** Kisisellestirmeli ornek surum etiketi; null = sablon / normal tasarim */
+  sampleLabel: string | null;
   createdAt: string;
 };
 
@@ -270,6 +305,7 @@ export async function listImages(opts: { status?: string | null; take?: number }
     costUsd: r.costUsd,
     hasFile: Boolean(r.driveFileId),
     exportedSkuId: r.exportedSkuId,
+    sampleLabel: r.sampleLabel,
     createdAt: r.createdAt.toISOString(),
   }));
 }
@@ -291,37 +327,68 @@ async function storeImage(data: Buffer, mimeType: string, baseName: string): Pro
 }
 
 /**
- * Prompt'tan bir varyant uretir. Ayni prompt icin daha once uretilmis bir gorsel varsa, tutarlilik icin o gorsel duzenlenerek
- * (yeniden renklendirilerek) uretilir; yoksa metinden uretilir. Drive'a kaydeder; maliyet tahminini yazar.
+ * Prompt'tan bir varyant uretir. Ayni prompt icin daha once uretilmis bir sablon gorsel varsa, tutarlilik icin o gorsel duzenlenerek
+ * (yeniden renklendirilerek) uretilir; yoksa metinden uretilir. Kisisellestirmeli setlerde tasarim sabit yer tutucularla (NAME, YEAR...)
+ * sablon olarak uretilir. `sampleIndex` verilirse o varyantin sablonundaki yer tutucular ornek degerlerle degistirilir.
  */
-export async function generateStudioImage(promptId: string, variant: Variant, opts: Partial<StudioSettings> = {}): Promise<StudioImageDTO> {
-  const p = await prisma.designPrompt.findUnique({ where: { id: promptId } });
+export async function generateStudioImage(promptId: string, variant: Variant, opts: Partial<StudioSettings> = {}, sampleIndex: number | null = null): Promise<StudioImageDTO> {
+  const p = await prisma.designPrompt.findUnique({ where: { id: promptId }, include: { spec: true } });
   if (!p) throw new StudioError("studio.err.notFound");
   const s = { ...(await getStudioSettings()), ...opts };
-  const parent = await prisma.studioImage.findFirst({ where: { promptId, status: { not: "failed" }, driveFileId: { not: null }, background: { not: "none" } }, orderBy: { createdAt: "asc" } });
-  let input: { data: Buffer; mimeType: string } | null = null;
-  if (parent?.driveFileId && parent.variant !== variant) {
-    try {
-      const f = await downloadFile(parent.driveFileId, 40 * 1024 * 1024);
-      input = { data: f.body, mimeType: parent.mimeType || f.contentType };
-    } catch {
-      input = null;
-    }
+  const personal = p.spec?.kind === "personal";
+  const placeholders = personal ? placeholdersOf(parseJson<SpecLite["fields"]>(p.spec!.fields, [])) : [];
+  let sample: SpecSample | null = null;
+  if (sampleIndex !== null) {
+    sample = personal ? (parseSamples(p.spec!.samples)[sampleIndex] ?? null) : null;
+    if (!sample) throw new StudioError("studio.err.noSample");
   }
-  const promptText = input ? variantEditPrompt(variant) : imagePrompt(p.prompt, variant, p.text);
+
+  const download = async (fileId: string, mime: string) => {
+    const f = await downloadFile(fileId, 40 * 1024 * 1024);
+    return { data: f.body, mimeType: mime || f.contentType };
+  };
+  let input: { data: Buffer; mimeType: string } | null = null;
+  let parentId: string | null = null;
+  let promptText: string;
+  if (sample) {
+    // Ornek surum: ayni varyantin sablonundan
+    const tpl = await prisma.studioImage.findFirst({
+      where: { promptId, variant, sampleLabel: null, status: { not: "failed" }, driveFileId: { not: null }, background: { not: "none" } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!tpl?.driveFileId) throw new StudioError("studio.err.noTemplate");
+    input = await download(tpl.driveFileId, tpl.mimeType);
+    parentId = tpl.id;
+    promptText = sampleEditPrompt(sample, variant);
+  } else {
+    const parent = await prisma.studioImage.findFirst({
+      where: { promptId, sampleLabel: null, status: { not: "failed" }, driveFileId: { not: null }, background: { not: "none" } },
+      orderBy: { createdAt: "asc" },
+    });
+    if (parent?.driveFileId && parent.variant !== variant) {
+      try {
+        input = await download(parent.driveFileId, parent.mimeType);
+        parentId = parent.id;
+      } catch {
+        input = null;
+      }
+    }
+    promptText = input ? variantEditPrompt(variant, placeholders) : imagePrompt(p.prompt, variant, p.text, placeholders);
+  }
+
   const cost = imageCost(s.imageModel, s.imageSize);
+  const label = sample ? sampleLabel(sample) : null;
   try {
     const img = await generateImage({ model: s.imageModel, prompt: promptText, aspectRatio: s.aspectRatio, imageSize: s.imageSize, inputImage: input });
-    const driveFileId = await storeImage(img.data, img.mimeType, `${p.title || p.keyword} - ${variant}`);
+    const driveFileId = await storeImage(img.data, img.mimeType, `${p.title || p.keyword} - ${variant}${label ? ` - ${label}` : personal ? " - sablon" : ""}`);
     const row = await prisma.studioImage.create({
-      data: { promptId, parentId: input ? parent!.id : null, variant, model: s.imageModel, imageSize: s.imageSize, aspectRatio: s.aspectRatio, background: VARIANT_BG[variant].name, driveFileId, mimeType: img.mimeType, sizeBytes: img.data.byteLength, costUsd: cost },
+      data: { promptId, parentId, variant, model: s.imageModel, imageSize: s.imageSize, aspectRatio: s.aspectRatio, background: VARIANT_BG[variant].name, driveFileId, mimeType: img.mimeType, sizeBytes: img.data.byteLength, costUsd: cost, sampleLabel: label },
     });
     if (p.status === "new") await prisma.designPrompt.update({ where: { id: promptId }, data: { status: "generated" } });
     return (await listImagesByIds([row.id]))[0];
   } catch (err) {
     const msg = err instanceof Error ? err.message.slice(0, 300) : "error";
-    // Ucretlendirilmis olabilecek basarisiz denemeyi de kaydet (maliyet 0: gorsel donmediyse ucret yok)
-    await prisma.studioImage.create({ data: { promptId, variant, model: s.imageModel, imageSize: s.imageSize, aspectRatio: s.aspectRatio, background: VARIANT_BG[variant].name, status: "failed", error: msg } });
+    await prisma.studioImage.create({ data: { promptId, variant, model: s.imageModel, imageSize: s.imageSize, aspectRatio: s.aspectRatio, background: VARIANT_BG[variant].name, status: "failed", error: msg, sampleLabel: label } });
     throw err;
   }
 }
@@ -342,6 +409,7 @@ async function listImagesByIds(ids: string[]): Promise<StudioImageDTO[]> {
     costUsd: r.costUsd,
     hasFile: Boolean(r.driveFileId),
     exportedSkuId: r.exportedSkuId,
+    sampleLabel: r.sampleLabel,
     createdAt: r.createdAt.toISOString(),
   }));
 }
@@ -371,7 +439,7 @@ export async function removeBackgroundApi(id: string, provider: BgProvider): Pro
   const out = await removeBackgroundWith(provider, f.body, r.mimeType);
   const driveFileId = await storeImage(out.data, "image/png", `${r.variant} - ${provider} - seffaf`);
   const row = await prisma.studioImage.create({
-    data: { promptId: r.promptId, parentId: r.id, variant: r.variant, model: provider, imageSize: r.imageSize, aspectRatio: r.aspectRatio, background: "none", driveFileId, mimeType: "image/png", sizeBytes: out.data.byteLength, costUsd: out.costUsd },
+    data: { promptId: r.promptId, parentId: r.id, variant: r.variant, model: provider, imageSize: r.imageSize, aspectRatio: r.aspectRatio, background: "none", driveFileId, mimeType: "image/png", sizeBytes: out.data.byteLength, costUsd: out.costUsd, sampleLabel: r.sampleLabel },
   });
   return (await listImagesByIds([row.id]))[0];
 }

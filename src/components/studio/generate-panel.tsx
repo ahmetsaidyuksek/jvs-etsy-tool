@@ -45,6 +45,7 @@ export function StudioThumb({ img, checked, onCheck, size = 280 }: { img: Studio
           <span className={cn("inline-block size-2.5 rounded-full border", VARIANT_DOT[img.variant] ?? "bg-muted")} />
           <span>{t(`studio.variant.${img.variant}` as never)}</span>
           {img.background === "none" && <Badge variant="outline">PNG</Badge>}
+          {img.sampleLabel && <Badge variant="secondary" className="max-w-28 truncate" title={img.sampleLabel}>{img.sampleLabel}</Badge>}
           {img.status === "exported" && <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">{t("studio.clean.exported")}</Badge>}
           <span className="ml-auto text-muted-foreground tabular-nums">{img.imageSize} · ${img.costUsd.toFixed(3)}</span>
         </div>
@@ -82,9 +83,24 @@ export function GeneratePanel({
   const [progress, setProgress] = useState({ done: 0, total: 0, failed: 0 });
   const stopRef = useRef(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [withSamples, setWithSamples] = useState(true);
 
   const usable = prompts.filter((p) => p.status !== "archived");
-  const jobs = useMemo(() => usable.filter((p) => selected.has(p.id)).flatMap((p) => VARIANTS.filter((v) => variants.has(v)).map((v) => ({ p, v }))), [usable, selected, variants]);
+  // Is sirasi: once prompt'un tum varyant sablonlari, sonra (kisisellestirmeli ise) her varyant icin ornek isimli surumler
+  const jobs = useMemo(
+    () =>
+      usable
+        .filter((p) => selected.has(p.id))
+        .flatMap((p) => {
+          const vs = VARIANTS.filter((v) => variants.has(v));
+          const base = vs.map((v) => ({ p, v, sample: null as number | null }));
+          const samples = withSamples && p.sampleCount > 0 ? vs.flatMap((v) => Array.from({ length: p.sampleCount }, (_, i) => ({ p, v, sample: i as number | null }))) : [];
+          return [...base, ...samples];
+        }),
+    [usable, selected, variants, withSamples],
+  );
+  const sampleJobs = jobs.filter((j) => j.sample !== null).length;
+  const hasPersonal = usable.some((p) => selected.has(p.id) && p.sampleCount > 0);
   const effSize: ImageSize = supportsSize(model, size) ? size : "1K";
   const estimate = jobs.length * imageCost(model, effSize);
 
@@ -96,11 +112,11 @@ export function GeneratePanel({
     let failed = 0;
     for (let i = 0; i < jobs.length; i++) {
       if (stopRef.current) break;
-      const { p, v } = jobs[i];
-      const r = await generateImageAction({ promptId: p.id, variant: v, imageModel: model, imageSize: effSize, aspectRatio: aspect as (typeof ASPECT_RATIOS)[number] });
+      const { p, v, sample } = jobs[i];
+      const r = await generateImageAction({ promptId: p.id, variant: v, imageModel: model, imageSize: effSize, aspectRatio: aspect as (typeof ASPECT_RATIOS)[number], sample });
       if (!r.ok) {
         failed++;
-        toast.error(`${p.title || p.keyword} (${t(`studio.variant.${v}` as never)}): ${r.error}`);
+        toast.error(`${p.title || p.keyword} (${t(`studio.variant.${v}` as never)}${sample !== null ? ` #${sample + 1}` : ""}): ${r.error}`);
         if (/GEMINI_API_KEY|anahtar|key/i.test(r.error)) break;
       }
       setProgress({ done: i + 1, total: jobs.length, failed });
@@ -155,6 +171,11 @@ export function GeneratePanel({
                         <span className="min-w-0 flex-1">
                           <span className="font-medium">{p.title || p.keyword}</span>
                           {p.imageCount > 0 && <span className="ml-2 text-xs text-emerald-600">{t("studio.prompt.generated", { count: p.imageCount })}</span>}
+                          {p.placeholders.length > 0 && (
+                            <span className="ml-2 font-mono text-[11px] text-primary">
+                              {p.placeholders.join(" · ")} · {t("studio.gen.samplesN", { count: p.sampleCount })}
+                            </span>
+                          )}
                           <span className="line-clamp-2 block text-xs text-muted-foreground">{p.prompt}</span>
                         </span>
                       </label>
@@ -201,8 +222,18 @@ export function GeneratePanel({
                 </label>
               ))}
             </div>
+            {hasPersonal && (
+              <label className="flex items-start gap-2 text-sm">
+                <Checkbox checked={withSamples} onCheckedChange={(c) => setWithSamples(c === true)} className="mt-0.5" />
+                <span>
+                  <span className="font-medium">{t("studio.gen.withSamples")}</span>
+                  <span className="block text-xs text-muted-foreground">{t("studio.gen.withSamplesHint")}</span>
+                </span>
+              </label>
+            )}
             <div className="rounded-lg bg-muted/50 p-2.5 text-sm">
               <p>{t("studio.gen.jobs", { prompts: selected.size, images: jobs.length })}</p>
+              {sampleJobs > 0 && <p className="text-xs text-muted-foreground">{t("studio.gen.jobsSplit", { templates: jobs.length - sampleJobs, samples: sampleJobs })}</p>}
               <p className="font-semibold">{t("studio.gen.estimate", { usd: estimate.toFixed(3) })}</p>
               {effSize !== size && <p className="text-xs text-amber-600">{t("studio.gen.sizeFallback")}</p>}
               <p className="text-xs text-muted-foreground">{t("studio.gen.spent", { usd: spent.total.toFixed(2), count: spent.images })}</p>

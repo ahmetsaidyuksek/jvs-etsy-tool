@@ -339,7 +339,11 @@ export const flowPartsTr = {
       recent: "Son üretilenler",
       noImages: "Henüz görsel yok.",
       failed: "Üretilemedi",
-      confirmDelete: "{count} görsel silinsin mi? Drive dosyaları çöpe taşınır."
+      confirmDelete: "{count} görsel silinsin mi? Drive dosyaları çöpe taşınır.",
+      samplesN: "{count} örnek",
+      withSamples: "Örnek isimli sürümleri de üret",
+      withSamplesHint: "Kişiselleştirmeli tasarımlar önce yer tutucularla (NAME, YEAR…) şablon olarak üretilir; sonra her varyantın şablonundaki yer tutucular set tanımındaki örnek değerlerle değiştirilir (aynı font, renk ve konum). Mockup ve ilan fotoğrafı için.",
+      jobsSplit: "{templates} şablon + {samples} örnek isimli sürüm"
     },
     clean: {
       subtitle: "Üretilen tasarımların düz zeminini kaldır, lekeleri ve gürültüyü temizle, boşluğu kırp (Boşluk kırp ile aynı yöntem). Hepsi tarayıcıda ve ücretsiz; istersen remove.bg / Photoroom API ile de kaldırabilirsin. Sonra SKU olarak bölüme aktar.",
@@ -372,7 +376,12 @@ export const flowPartsTr = {
       empty: "Temizlenecek görsel yok. Önce Tasarım üret'te görsel üret.",
       api: "Harici arka plan kaldırma",
       apiNone: "API anahtarı yok (REMOVE_BG_API_KEY ya da PHOTOROOM_API_KEY). Yerel temizlik çoğu düz zemin için yeterlidir; fiyatlar API fiyatları sayfasında.",
-      apiRun: "{provider} ile kaldır ({count})"
+      apiRun: "{provider} ile kaldır ({count})",
+      kind: {
+        all: "Tümü",
+        templates: "Şablonlar",
+        samples: "Örnek isimli"
+      }
     },
     spec: {
       subtitle: "Çoklu (ön + arka + kol…) ve kişiselleştirilebilir (ad, yıl, özel yazı…) tasarımları tanımla. Prompt üretici bu tanımlara göre parça parça ve yazı alanı bırakarak prompt yazar; alıcı talimatını Etsy kişiselleştirmesine kopyalayabilirsin.",
@@ -392,7 +401,7 @@ export const flowPartsTr = {
       addPart: "Parça ekle",
       partNotePh: "Bu parçada ne olsun?",
       fields: "Kişiselleştirme alanları",
-      fieldsHint: "Alıcının yazacağı bilgiler. Örnek değer tasarımda yer tutucu olarak kullanılır.",
+      fieldsHint: "Alıcının yazacağı bilgiler. Tasarımda her alan sabit bir yer tutucu olarak yazılır (NAME, YEAR, CUSTOM TEXT…); baskıdan önce sen alıcının bilgisiyle değiştirirsin.",
       addField: "Alan ekle",
       fieldLabel: "Alan (ör. İsim)",
       fieldExample: "Örnek (ör. Emma)",
@@ -409,7 +418,16 @@ export const flowPartsTr = {
       confirmDelete: "\"{name}\" tanımı silinsin mi? Prompt'lar silinmez.",
       toPrompts: "Bu tanımla prompt üret",
       promptCount: "{count} prompt",
-      needFields: "Kişiselleştirme için en az bir alan ekle"
+      needFields: "Kişiselleştirme için en az bir alan ekle",
+      placeholder: "Yer tutucu",
+      placeholderHint: "Tasarımda aynen yazılacak sabit metin (büyük harf), ör. NAME",
+      presets: "Hızlı alan:",
+      samples: "Örnek değer setleri",
+      sampleCount: "Kaç örnek",
+      autoSamples: "Otomatik doldur",
+      addSample: "Örnek ekle",
+      samplesHint: "Her set, şablondaki yer tutucuların ({placeholders}) yerine yazılıp ayrı bir tasarım olarak üretilir (açık, koyu ve nötr varyantlarda). Mockup ve ilan fotoğraflarında gerçekçi örnek göstermek için.",
+      samplesCost: "Her örnek set, varyant başına bir görsel üretimi daha demek ({count} set)."
     },
     price: {
       subtitle: "Tasarım üretimi, prompt ve arka plan/leke temizleme için API'ler ve fiyatları ({date} tarihinde resmi sayfalardan; değişebilir).",
@@ -474,7 +492,9 @@ export const flowPartsTr = {
       name: "Ad gerekli.",
       nameTaken: "\"{name}\" zaten var.",
       drive: "Google Drive bağlı değil.",
-      invalid: "Geçersiz istek."
+      invalid: "Geçersiz istek.",
+      noSample: "Bu prompt'un setinde o örnek değer seti yok.",
+      noTemplate: "Önce bu varyantın yer tutuculu şablonunu üret."
     }
   }
 } as const;
