@@ -1,6 +1,6 @@
 # Özellikler
 
-Bu uygulama, Etsy mağazası için tişört ve benzeri baskılı ürün ilanlarını hazırlar ve Etsy'ye **taslak** olarak gönderir. Akış kısaca şöyledir: **Yeni ürün** sihirbazı (tasarım yükle → mockup üret → metin → incele ve gönder). Sonrasında ilanları yönet.
+Bu uygulama, Etsy mağazası için tişört ve benzeri baskılı ürün ilanlarını hazırlar ve Etsy'ye **taslak** olarak gönderir. Akış kısaca şöyledir: **Liste üret** sihirbazı (Drive'daki tasarımların bölümünü seç ya da sıfırdan tasarım at → mockup üret → otomatik başlık/etiket → Etsy'ye taslak gönder). Sonrasında ilanları yönet.
 
 Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve ortam değişkenleri [README.md](README.md) dosyasında.
 
@@ -11,9 +11,13 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Atölye teması:** sıcak tonlu, sade bir arayüz; açık ve koyu mod (üstteki tema düğmesi, tercih hatırlanır).
 - **Dil değiştirici (TR / EN / DE):** üst çubukta. Arayüz Türkçe, İngilizce ve Almanca çalışır; tercih çerezde saklanır. Almanca terimler: *Inserat* (ilan), *Abschnitt* (bölüm), *Papierkorb* (silinenler). Gizli `/admin` paneli ve veritabanına yazılmış eski günlük kayıtları Türkçe kalır.
 - **Kenar çubuğu:**
-  - Ana: **Ana sayfa** (Yapılacaklar), **Yeni ürün**, **İlanlar**.
-  - **Katalog:** Bölümler, Niş takvimi, Niş bulucu, Profiller, Marka kataloğu, Boş mockuplar, Mockup üret, Boşluk kırp.
-  - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar.
+  - Ana: **Ana sayfa** (Yapılacaklar), **Liste üret**, **İlanlar**.
+  - **Araçlar:** Bölümler, Niş takvimi, Niş bulucu, Profiller, Katalog, Mockup şablonları, Mockup üret, Boşluk kırp.
+  - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar ve en altta **Çıkış yap**.
+- **Üst çubuk:** arama (Ctrl+K), **bildirim zili**, dil, tema. Çıkış düğmesi üst çubuktan kaldırıldı (sol menüde).
+- **Bildirim zili:** iki bölüm.
+  - **Kurulum:** eksik kurulum adımları (Etsy ve Drive bağlantısı, Drive ana klasörü, klasör seçici, `CRON_SECRET`, varsayılan kargo / iade / hazırlık süresi / kategori, ilk bölüm, aktif profil, mockup şablonu, katalog renkleri). Tıklayınca ilgili ayar açılır; isteğe bağlı adımlar rozete sayılmaz.
+  - **Bildirimler:** yeni sipariş (Etsy'den yalnızca okunur; alıcı adı/adresi saklanmaz; açıkken 5 dakikada bir ve gece), Etsy'den gelen yeni / değişen / bulunamayan ilanlar (senkron), Etsy'ye gönderim hatası, gece senkron kontrolü sorunları, Drive yedeği hatası, Liste üret ile gönderilen taslaklar. Rozet = okunmamış bildirim + eksik zorunlu kurulum adımı. "Tümünü okundu yap", "Temizle"; 60 gün saklanır (`Notification` tablosu).
 - **Ctrl+K:** SKU, ilan, bölüm, profil ve sayfa arar.
 
 ---
@@ -37,9 +41,15 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Kategoriler:** Sezonlar (hazırlık zamanı gelmiş ama ilanı az sezon), İlanlar (gönderim hatası, yayına engel sorun, hiç gönderilmemiş / değişmiş), Mockup (ilanı ya da mockup'ı olmayan SKU'lar, boş mockup'ı eksik renkler), Bağlantılar (Etsy/Drive, `CRON_SECRET`), Sağlık (gece kontrolünün bulduğu senkron sorunları).
 - Sorun yoksa "Her şey yolunda" görünür.
 
-## Yeni ürün sihirbazı (`/yeni-urun`)
+## Liste üret (`/yeni-urun`)
 
-Tasarımdan taslak ilana tek sayfalık akış. Üstte adım çubuğu: **1 Yükle → 2 Mockup → 3 Metin → 4 İncele ve gönder.** Durum adreste tutulur (`?step=`, `section`, `skus`, `listings`); sayfa yenilense ya da bağlantı paylaşılsa kaldığın yerden devam edilir. Eski `/tasarim-yukle` adresi bu sihirbaza yönlenir.
+Tasarımdan taslak ilana tek sayfalık akış. Üstte adım çubuğu: **1 Tasarım seç (ya da Sıfırdan tasarım at) → 2 Mockup → 3 Metin → 4 İncele ve gönder.**
+
+- **1 Tasarım seç (ilk ekran):** Drive'a yüklenmiş tasarımların **bölümleri** kart olarak listelenir: hazır tasarım sayısı, **ilanı olmayan** tasarım sayısı, son 4 tasarımın önizlemesi, bölüm araması ve "Yalnızca ilanı olmayanlar" süzgeci. Bölüme tıklayınca Mockup adımı o bölümle açılır ve ilanı olmayan tasarımlar seçili gelir. Tasarımı olmayan bölüm yükleme ekranını açar. **Sıfırdan tasarım at** düğmesi eski yükleme ekranını (`?step=upload`) açar.
+- **3 Metin — otomatik başlık ve etiket:** bölüm adından arama ifadesi çıkarılır (kod/sayı ekleri atılır); Niş bulucu ile Etsy'nin herkese açık araması **yalnızca okunur** (bölüm başına en fazla 3 istek, 6 saat önbellek) ve o nişte en çok kullanılan etiketler (en az %4) ile başlıklardaki sık ifadeler alınır; etiket kütüphanesi (bölüm + profil) ile birleştirilir. Başlık: "Niş İfadesi Ürün, Rakip ifade, ..., Gift" (≤ 140 karakter, tekrar eden sözcük yok). Etiketler: mevcut → kütüphane → niş ifadesi → rakip etiketleri (≤ 13, her biri ≤ 20 karakter). Yapay zekâ yok. Başlıklar boşsa ya da SKU koduysa açılışta kendiliğinden doldurulur; kaydetmeden hiçbir şey değişmez. Etsy araması yapılamazsa yalnızca bölüm adı ve kütüphane kullanılır.
+- **Kaydet ve Etsy'ye taslak gönder:** metinleri kaydeder, inceleme adımını açar ve **hazır, henüz gönderilmemiş TASLAK** ilanları onay penceresi beklemeden gönderir (yayındaki ilanlar ve kritik sorunlu ilanlar gönderilmez; hiçbir şey yayınlanmaz). Bitince bildirim yazılır.
+
+Eski ayrıntılar: Durum adreste tutulur (`?step=`, `section`, `skus`, `listings`); sayfa yenilense ya da bağlantı paylaşılsa kaldığın yerden devam edilir. Eski `/tasarim-yukle` adresi bu sihirbaza yönlenir.
 
 - **1 Yükle:**
   - Dosyalar (PNG/JPG/WEBP, dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) **tarayıcıdan doğrudan Drive'a** yüklenir.
@@ -50,11 +60,11 @@ Tasarımdan taslak ilana tek sayfalık akış. Üstte adım çubuğu: **1 Yükle
   - Başarısız dosyalar **Tekrar dene** ile yeniden yüklenir. Bitince "Devam: Mockup" yüklenen SKU'larla 2. adımı açar.
 - **2 Mockup:** SKU'lar önceden seçili gelir. Profiller akıllı seçilir: o bölümde en son kullanılanlar, yoksa bölümdeki ilanlarda kullanılanlar, yoksa tek aktif profil. **Üret ve Drive'a yükle** tek düğmeyle çizer, varsayılan kurallarla (ana görsel önce) görselleri seçer, Drive'a yükler ve taslak ilanları oluşturur. **Ayrıntılı seçim** açılırsa tüm ızgara görünür ve görselleri elle seçersin. Yarıda kalırsa "Kaldığı yerden devam et" yalnızca bitmemiş çiftleri işler.
 - **3 Metin:** yeni taslak ilanların tablosu: başlık, etiket sayısı, şablondan çözülmüş açıklama önizlemesi. Başlık ve etiketler satır içinde düzenlenir; **toplu başlık kalıbı** (`{sku}`, `{section}`, `{colors}` ... kodları) ve **Kütüphaneden etiket ekle** vardır. Yapay zekâ yoktur; metinler profil şablonu ve etiket kütüphanesinden gelir.
-- **4 İncele ve gönder:** ilan başına yayına hazırlık özeti, **Deneme** ve **Etsy'ye taslak olarak gönder**. Kritik sorunlu ilanlar gönderilmez. Bitince İlanlar'da bu ilanlara (`/listings?ids=...`) ve "Yeni ürün daha"ya bağlantı çıkar.
+- **4 İncele ve gönder:** ilan başına yayına hazırlık özeti, **Deneme** ve **Etsy'ye taslak olarak gönder**. Kritik sorunlu ilanlar gönderilmez. Bitince İlanlar'da bu ilanlara (`/listings?ids=...`) ve "Liste üret"e yeniden bağlantı çıkar.
 
 ## İlanlar (`/listings`)
 
-Tek sayfa, iki görünüm: **Liste** ve **Tablo** (`?view=table`). Eski `/bulk` adresi (Toplu Düzenle sayfası) `/listings?view=table`'a yönlenir. Filtre çubuğu (arama, senkron, durum, kaynak, bölüm, profil, hazırlık, Ads, Etsy'de yok) ve seçim iki görünümde de ortaktır; seçili ilanlar için Etsy'ye gönder, toplu değişiklik, kopyala ve sil her iki görünümde kullanılabilir. Başlıkta tek ana eylem **Yeni ürün**; senkron, içe aktarma, Excel'e aktarma ve şablon "…" menüsündedir. Listede her ilan için **hazırlık** ve **SEO puanı** rozetleri görünür.
+Tek sayfa, iki görünüm: **Liste** ve **Tablo** (`?view=table`). Eski `/bulk` adresi (Toplu Düzenle sayfası) `/listings?view=table`'a yönlenir. Filtre çubuğu (arama, senkron, durum, kaynak, bölüm, profil, hazırlık, Ads, Etsy'de yok) ve seçim iki görünümde de ortaktır; seçili ilanlar için Etsy'ye gönder, toplu değişiklik, kopyala ve sil her iki görünümde kullanılabilir. Başlıkta tek ana eylem **Liste üret**; senkron, içe aktarma, Excel'e aktarma ve şablon "…" menüsündedir. Listede her ilan için **hazırlık** ve **SEO puanı** rozetleri görünür.
 
 - **Tüm listeleri senkron et:** Etsy'den ilanları okur. Yeni içe aktarılanları ekler, içe aktarılanları günceller, uygulama ilanlarının yalnızca durumunu yeniler. Etsy'de artık bulunmayanları işaretler. **Etsy'ye hiçbir şey yazmaz.**
 - **İlan detayı (`/listings/[id]`):** sekmeler: Temel bilgiler, Etiketler ve malzemeler, Kategori ve Etsy ayarları, Varyasyonlar, Görseller; ek olarak **Yayına hazırlık**, **SEO**, **Çeviriler**, **Etsy Ads** ve (varsa) **Profil kilitleri**.
@@ -94,7 +104,7 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 
 - **Temel bilgiler:** başlık eki, İngilizce açıklama şablonu, adet, not, aktif/pasif.
 - **Şablon kodları:** Başlık ve açıklamada kullanılabilir. Etsy'ye gönderim anında canlı olarak doldurulur; şablon ilanda olduğu gibi kalır, önizlemede doldurulmuş hâli görünür.
-  - Kodlar: `{title}` `{sku}` `{design}` `{section}` `{designs}` `{colors}` `{sizes}` `{price}` `{min_price}`; boş ürün modeli seçiliyse ayrıca `{size_chart}` `{fabric}` `{brand}` `{care}` (bkz. Katalog: Marka kataloğu).
+  - Kodlar: `{title}` `{sku}` `{design}` `{section}` `{designs}` `{colors}` `{sizes}` `{price}` `{min_price}`; boş ürün modeli seçiliyse ayrıca `{size_chart}` `{fabric}` `{brand}` `{care}` (bkz. Katalog).
   - Açıklama sınırı 13.000 karakterdir.
 - **Varyasyonlar (en fazla 3):** her varyasyonun adı ve sıralı değer listesi vardır; en fazla biri **renk** olarak işaretlenir. Renk değerleri *açık* ya da *koyu* olarak işaretlenir. Açık mürekkepli tasarımlar yalnızca koyu kıyafetlere, koyu mürekkepliler yalnızca açık kıyafetlere gider.
 - **Fiyat neye göre değişsin** (Etsy'deki gibi): *Değişmez*, *<varyasyon adı>'na göre* (her varyasyon için), *Tüm kombinasyonlar*. Maliyet de aynı kipi izler.
@@ -102,8 +112,8 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 - **Maliyet ve kâr:** Etsy ücretleri düşülmüş net kâr ve marj. Ücret oranları Ayarlar'dan değiştirilir.
 - **Etsy ayarları:** kategori ve kategori özellikleri, kargo profili, iade politikası, hazırlık süresi, üretim ortakları, who/when made, malzemeler. Boş kalanlar için Ayarlar'daki varsayılanlar kullanılır.
 - **Kişiselleştirme:** çok tasarımlı SKU'larda alıcı tasarımı seçer. Etsy açılır listeyi reddederse otomatik olarak İngilizce tek metin sorusuna geçilir: "Design number" / "Enter the design number (1-N)".
-- **Medya ve boş mockup eşleştirme:** sabit fotoğraf/video; global **Boş mockuplar** kütüphanesinden her renge mockup bağlama (otomatik eşleştir, süzgeçli ekle, sıralama, **ana görsel yıldızı**), tişört türü ↔ beden kuralı. Eksik renkler uyarılır. Bağlantılar anında kaydedilir; profil kopyalanırken de taşınır.
-- **Baskı kutusu düzenleyicisi** (Boş mockuplar sayfasında): taşıma, boyutlandırma, **döndürme**, **4 köşe perspektif**, kutu başına **gölge** ve **kırışıklık**, örnek tasarımla canlı önizleme, **Otomatik bul** (göğüs bölgesi önerisi).
+- **Medya ve boş mockup eşleştirme:** sabit fotoğraf/video; global **Mockup şablonları** kütüphanesinden her renge mockup bağlama (otomatik eşleştir, süzgeçli ekle, sıralama, **ana görsel yıldızı**), tişört türü ↔ beden kuralı. Eksik renkler uyarılır. Bağlantılar anında kaydedilir; profil kopyalanırken de taşınır.
+- **Baskı kutusu düzenleyicisi** (Mockup şablonları sayfasında): taşıma, boyutlandırma, **döndürme**, **4 köşe perspektif**, kutu başına **gölge** ve **kırışıklık**, örnek tasarımla canlı önizleme, **Otomatik bul** (göğüs bölgesi önerisi).
 - **Çeviri şablonları:** Almanca başlık/açıklama/etiket şablonu (bkz. Etsy çevirileri).
 - **Değişiklikleri ilanlara yay:** profil kaydedilince bağlı ilanlara neyin değişeceği önizlenir. Bağlı ilanlar profil sayfasında listelenir.
 - **İçe/dışa aktarma** (`.xlsx`/`.csv`): en fazla 3 varyasyon kayıpsız taşınır (`variation_N_*`, `price_vary_on`, `combo_prices`, `combo_costs`, `disabled_combos`; ayrıntı README ve şablonun Rehber sayfasında). Eski beden/renk sütunlu dosyalar aynen içe aktarılır.
@@ -148,26 +158,21 @@ Bir arama ifadesinin Etsy'deki durumunu ölçer. **Etsy'nin herkese açık arama
 - **Son aramalar:** ifade başına son kayıt, kaç kez arandığı ve ilk aramadan bugüne rekabet değişimi.
 - Kod: `src/lib/niche/` (`keyword`, `analyze`, `deadlines`, `calendar-view` saf ve testli; `service.ts` sunucu), arayüz `src/components/niche/`. i18n: `niche-parts` (TR/EN/DE).
 
-## Katalog: Marka kataloğu (`/katalog/markalar`)
+## Katalog (`/katalog`)
 
-Yalnızca **Comfort Colors** (1717, 6014, 1566) ve **Gildan** (5000, 64000, 18000, 18500) kullanıldığı için bu 7 boş ürün modeli uygulamaya **sabit veri** olarak gömülüdür (`src/lib/brand-catalog/data.ts`). Her model: kumaş, gramaj, kalıp, özellikler, bedenler, ölçü tablosu (inç) ve renkler. **Her şey yereldir; Etsy'ye hiçbir çağrı yapılmaz.**
+Sattığın boş ürünler **kategori → marka → model** olarak. Eski `/katalog/markalar` adresi buraya yönlenir. **Her şey yereldir; Etsy'ye hiçbir çağrı yapılmaz.**
 
-- **Liste:** modeller markaya göre gruplanmış kartlar (kumaş, gramaj, kalıp, bedenler, renk sayısı). Karta tıklayınca model sayfası açılır (`?style=cc-1717`).
-- **Model sayfası:**
-  - **Renk ızgarası:** koyu/açık/tümü süzgeci, arama, renk adı + tahmini renk noktası + ton rozeti; koyu/açık ayrımı belirsiz renkler uyarı simgesiyle işaretlenir. **Renk noktaları marka fotoğraflarından tahminidir** (yalnızca ekranda göstermek içindir; veritabanına yazılmaz). Ton (açık/koyu) bir önerisidir; senin mevcut tonların her zaman geçerlidir. Seçim yardımcıları: tümünü / koyuları / açıkları seç, temizle. Varsayılan seçim boştur.
-  - **Beden ölçüleri:** genişlik, boy, kol; **inç / cm** düğmesi.
-  - **Boş mockup renklerine ekle:** seçili renklerden kütüphanede olmayanlar katalog tonuyla eklenir (ad büyük/küçük harf ve boşluktan bağımsız eşleşir; var olanlar atlanır, tonları değişmez). Mevcut renk sıralama kipi uygulanır. Eklenen/atlanan sayısı bildirilir.
-  - **Bu modelden profil oluştur:** yeni, **pasif** ve yerel bir profil açılır (ör. "Comfort Colors 1717 Tee"): 1. varyasyon **Size** = modelin bedenleri, 2. varyasyon **Color** (renk olarak işaretli) = seçili renkler, tonları katalogdan (kütüphanede aynı renk varsa onun tonu). Açıklama şablonu yeni kodları içerir. Sonra profil düzenleyicisi açılır. Beden × renk en fazla 400 olabildiğinden bir modelde seçilebilecek renk sayısı sınırlıdır (ör. 8 bedenli Gildan 5000 için 50). **Etsy'nin 20 karakterlik değer sınırı** nedeniyle "Heather Military Green" gibi uzun adlar profilde ve kütüphanede "Hthr Military Green" biçiminde kısaltılır; katalog bu kısaltmayı aynı renk sayar.
-  - **Renk uyumu:** modelin renklerinden Boş mockuplar kütüphanesinde **olmayanlar** (hangi boş mockupları çekeceğin/yükleyeceğin) ve kütüphanede olup bu modelin **sunmadığı** renkler.
-- **Profil ↔ katalog bağlantısı:** profil düzenleyicisinin **Ürün** adımında **Boş ürün modeli** seçilir (yok + 7 model; profilde `catalogStyle`). Seçiliyken açıklama/başlıkta şu kodlar çözülür (model yoksa boş gelir):
-  - `{size_chart}` — düz metin ölçü tablosu (inç ve cm; profilin sunduğu bedenlerle sınırlı, eşleşen beden yoksa tümü). Etsy açıklaması düz metin olduğu için tablo satır satırdır.
-  - `{fabric}` — kumaş satırı. `{brand}` — örn. "Comfort Colors 1717". `{care}` — kısa bakım metni (Comfort Colors: garment-dyed notu; Gildan: standart pamuk).
-  - Kodlar tıklanabilir kod çiplerinde TR/EN/DE açıklamalarıyla listelenir. Profil dışa/içe aktarmasında `catalog_style` sütunu taşınır (sütun hiç yoksa mevcut değer korunur; boş hücre temizler).
-- **Renk noktaları:** Boş mockuplar renk listesinde ve profildeki renk değerlerinin yanında katalogdan **ada göre** küçük bir renk noktası görünür; katalogda olmayan renkte nokta yoktur.
+- **Kategoriler:** Giyim, DTF gang sheet, Takı (şimdilik boş; beraber eklenecek), Bahçe tabelası, Süs (ornament), Bardak ve kupa, Çanta, Tablo ve poster, Şapka, Paspas.
+- **Giyim:** Comfort Colors (26), Gildan (~77) ve Bella+Canvas (~89) modelleri marka sitelerinden alındı (Kasım 2026): kısa/uzun kollu tişört, cepli, Color Blast, atlet, V yaka, baby tee, crop, raglan, polo, sweatshirt, hoodie, fermuarlı, yarım fermuarlı, eşofman altı, sweat şort, bebek zıbın. Yetişkin unisex / kadın / youth / toddler / bebek modelleri ayrıdır.
+- **Süzgeçler:** marka, tür, Color Blast, kime (Yetişkin, Unisex, Kadın, Erkek, Çocuk, Erkek çocuk, Kız çocuk, Bebek; youth/toddler modelleri çocuk/erkek/kız çocuk süzgeçlerinde görünür), arama.
+- **Veri:** model listesi kodda (`src/lib/brand-catalog/models.ts`; kumaş ve ölçü tablosu olan 7 ayrıntılı model `data.ts`). Ölçüsü doğrulanmamış modellerde bedenler "tipik aralık" olarak işaretlidir. Eski profil model anahtarları (`cc-1717`, `gildan-5000` ...) korunur.
+- **Renkler:** eski sabit renk listeleri silindi; **renkleri kullanıcı modele ekler** (`CatalogColor` tablosu). Ad yazınca renk kodu ve ton otomatik seçilir (167 bilinen Comfort Colors/Gildan rengi + genel renk sözcükleri, Türkçe dahil; bulunamazsa elle seçilir); renk seçiciyle elle değiştirilir, sihirli değnekle otomatiğe dönülür, ton tek tıkla değişir. Virgülle/satırla birden çok renk tek seferde eklenir; başka modelin renkleri kopyalanır; seçilenler silinir.
+- **Seçili renklerle:** Mockup şablonu renklerine ekle, Bu modelden profil oluştur (Size = model bedenleri, Color = seçili renkler), Renk uyumu (kütüphanede eksik / modelde olmayan renkler). Ölçü tablosu yalnızca ayrıntılı modellerde görünür.
+- **Profil ↔ katalog bağlantısı:** profil düzenleyicisinde **Boş ürün modeli** tüm katalog modellerinden seçilir; `{size_chart}` `{fabric}` `{brand}` `{care}` kodları çözülür (ölçü tablosu olmayan modelde `{size_chart}` boş).
 
-## Katalog: Boş mockuplar (`/bos-mockuplar`) ve Mockup üret (`/mockup`)
+## Katalog: Mockup şablonları (`/bos-mockuplar`) ve Mockup üret (`/mockup`)
 
-- **Boş mockuplar:** global kütüphane. Her mockup bir kütüphane rengine bağlıdır (Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama) ve ön/arka/cep/omuz/kol/yaka için birden çok baskı kutusu taşıyabilir. Seçenek listeleri **Ayarlar → Boş mockup seçenekleri** kartından yönetilir. Drive'dan toplu içe aktarma vardır.
+- **Mockup şablonları** (eski adı Boş mockuplar; Drive klasörünün adı değişmedi): global kütüphane. **Renk eklerken** addan renk otomatik bulunur ve yanında gösterilir, ton önerilir; renk seçiciyle elle değiştirilebilir (`MockupColor.hex`). Her mockup bir kütüphane rengine bağlıdır (Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama) ve ön/arka/cep/omuz/kol/yaka için birden çok baskı kutusu taşıyabilir. Seçenek listeleri **Ayarlar → Mockup şablonu seçenekleri** kartından yönetilir. Drive'dan toplu içe aktarma vardır.
 - **Mockup üret:** mevcut SKU'lar için SKU × profil çiftlerinden taslak ilan ve görsel üretir (sihirbazın 2. adımıyla aynı bileşen). Mürekkep tonuyla uyumsuz renkler atlanır, zaten var olan çiftler tekrar oluşturulmaz.
   - **Filtreler:** çizilen görseller Tişört türü, Cinsiyet, Görünüm ve Tasarım yeri çoklu seçimleriyle süzülür; "Tümünü seç / temizle" yalnızca görünenlere uygulanır.
   - **Mockup'lar tarayıcıda çizilir:** tasarım baskı kutusuna döndürme, perspektif, gölge ve kırışıklıkla yerleştirilir. **Önce hepsini çiz**, sonra her ilana girecek görselleri seç; **Hepsini sırayla Drive'a yükle** görselleri `SKU klasörü / <profil adı>` altına yükleyip taslaklara bağlar (yarıda kalırsa devam eder).
@@ -198,7 +203,7 @@ Tüm senkronlar tek yerde. Her kontrol önce **ne değişecek** listesini göste
 | Bölümler ↔ Etsy | Yerel bölümleri Etsy bölümleriyle eşleştirir |
 | Etsy kargo / iade / hazırlık | Seçili Etsy kimliklerinin hâlâ var olduğunu kontrol eder |
 | Drive klasörleri | Bölüm, profil ve SKU klasörlerini doğrular; eksikleri oluşturur, adları düzeltir |
-| Boş mockuplar | Kütüphanenin boş mockup dosyalarını Drive'la karşılaştırır; adları kurala göre düzenler |
+| Mockup şablonları | Kütüphanenin şablon dosyalarını Drive'la karşılaştırır; adları kurala göre düzenler |
 | Sabit fotoğraf / video | Profil medyasını Drive'la karşılaştırır |
 | Tasarım dosyaları | SKU dosyalarını Drive'la karşılaştırır |
 | Üretilen mockuplar | İlanlara bağlı mockup görsellerini Drive'la karşılaştırır |

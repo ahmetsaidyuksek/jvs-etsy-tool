@@ -147,7 +147,7 @@ Arayüzden silinen **her şey** (bölüm, SKU, tasarım, ilan, üretilen mockup,
 
 ## Tablo görünümü, toplu düzenleme ve içe aktarma
 
-İlanları tek tek oluşturmak yerine **İlanlar → Tablo** görünümünü (`/listings?view=table`; eski `/bulk` adresi buraya yönlenir) kullanın. Tablo Excel benzeridir (hücre düzenleme, ok/Tab/Enter ile gezinme, Excel'den çok hücreli kopyala-yapıştır). Yeni ilanlar için ise **Yeni ürün** sihirbazı (`/yeni-urun`) önerilir.
+İlanları tek tek oluşturmak yerine **İlanlar → Tablo** görünümünü (`/listings?view=table`; eski `/bulk` adresi buraya yönlenir) kullanın. Tablo Excel benzeridir (hücre düzenleme, ok/Tab/Enter ile gezinme, Excel'den çok hücreli kopyala-yapıştır). Yeni ilanlar için ise **Liste üret** sihirbazı (`/yeni-urun`) önerilir.
 
 ### Akış
 1. **Şablonu indirin**: `Dosya İçe Aktar` penceresindeki "Şablonu indir (.xlsx)" bağlantısı (`public/templates/etsy-import-sablonu.xlsx`; CSV sürümü de vardır). "Rehber" sayfasında alanların açıklaması bulunur.
@@ -308,9 +308,9 @@ Bu değişkenler yoksa Ayarlar'daki **Ana klasörü seç** düğmesi kapalı olu
 
 Her SKU'nun bir **mürekkep tonu** vardır (açık / koyu / her ikisi); profil renk uyumluluğu bunu kullanır. SKU durumu `draft` (dosya yok) veya `ready` (en az bir dosya yüklendi) olur.
 
-## Tasarım yükleme (Yeni ürün sihirbazının 1. adımı)
+## Tasarım yükleme (Liste üret → Sıfırdan tasarım at)
 
-Yeni ürün sihirbazının **Yükle** adımı (`/yeni-urun`; eski `/tasarim-yukle` adresi buraya yönlenir) çok sayıda baskı dosyasını (PNG, JPG, WEBP; dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) SKU'lara ve tasarımlara ayırıp **tarayıcıdan doğrudan Google Drive'a** yükler. Dosya baytları sunucumuzdan geçmez (Vercel'in ~4,5 MB istek sınırına takılmaz); sunucu yalnızca yükleme oturumunu açar ve bitince dosyayı Drive'dan doğrular. Google Drive bağlı değilse veya hiç Bölüm yoksa sayfa uyarı gösterir ve yükleme kapalıdır.
+Liste üret sihirbazının **Sıfırdan tasarım at** ekranı (`/yeni-urun?step=upload`; eski `/tasarim-yukle` adresi buraya yönlenir) çok sayıda baskı dosyasını (PNG, JPG, WEBP; dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) SKU'lara ve tasarımlara ayırıp **tarayıcıdan doğrudan Google Drive'a** yükler. Dosya baytları sunucumuzdan geçmez (Vercel'in ~4,5 MB istek sınırına takılmaz); sunucu yalnızca yükleme oturumunu açar ve bitince dosyayı Drive'dan doğrular. Google Drive bağlı değilse veya hiç Bölüm yoksa sayfa uyarı gösterir ve yükleme kapalıdır.
 
 ### Veri modeli: SKU > tasarımlar > dosyalar
 
@@ -396,6 +396,12 @@ Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 - Görseller **tarayıcıda canvas ile** çizilir (`src/lib/mockups/`). Tasarım, SKU'nun tonuna uyan renkteki boş mockup'ın baskı kutularına yerleştirilir: döndürme, 4 köşe perspektif (mesh warp + homografi), kumaş gölgesi ve kırışıklık uygulanır.
 - Önce tüm kombinasyonlar çizilip tek ekranda gösterilir. Her ilana girecek görseller seçilir; beğenilmeyenler **Tekrar çiz** ile yenilenir.
 - **Hepsini sırayla Drive'a yükle**: görseller `<SKU klasörü> / <profil adı>` altına sırayla yüklenir ve taslak ilanlara bağlanır. Yarıda kalırsa kaldığı yerden devam eder. **Seçilmeyenleri de Drive'a kaydet** ve **Önceki mockup'ları çöpe taşı** seçenekleri vardır.
+
+## Bildirimler, Katalog ve Drive özellik klasörleri
+
+- **Bildirim zili** (üst çubuk): Kurulum (eksik ayarlar) + Bildirimler (`Notification` tablosu). Yeni sipariş kontrolü `GET /shops/{shop}/receipts` ile **yalnızca okur** (`transactions_r` izni zaten istenir); alıcı bilgisi saklanmaz; açık sayfada en fazla 5 dakikada bir ve gece cron'unda (`/api/cron/purge-trash`). İlk çalışmada geçmiş siparişler bildirilmez.
+- **Katalog** (`/katalog`): model listesi kodda (`src/lib/brand-catalog/models.ts`), renkler `CatalogColor` tablosunda (migration `20261212000000_catalog_colors`). Mockup şablonu renk kodu: `MockupColor.hex` (`20261211000000_mockup_color_hex`). Bildirimler: `20261213000000_notifications`.
+- **Drive özellik klasörleri:** Ayarlar → Google Drive. Profiller, Mockup şablonları ve Yedekler için ayrı klasör (`Setting` anahtarları `drive_folder_profiles`, `drive_folder_mockupLibrary`, `drive_folder_backups`); seçilmezse ana klasörün altındaki varsayılan alt klasör.
 
 ## Niş bulucu (`/nisler`) ve Niş takvimi (`/bolumler/takvim`)
 

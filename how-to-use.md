@@ -4,11 +4,14 @@ Bu rehber, tasarım dosyasından Etsy'deki taslak ilana kadar olan yolu adım ad
 
 Canlı site: `https://jvs-etsy-tool.vercel.app`. Giriş tek şifrelidir (`APP_PASSWORD`). Üst çubuktaki **TR / EN / DE** düğmesiyle dili, tema düğmesiyle açık/koyu modu değiştirebilirsin.
 
-Sol kenar çubuğu: **Ana sayfa**, **Yeni ürün**, **İlanlar**; **Katalog** (Bölümler, Niş takvimi, Niş bulucu, Profiller, Boş mockuplar, Mockup üret); **Sistem** (Sağlık ve senkron, Silinenler, Günlük, Ayarlar). **Ctrl+K** ile her şeyi arayabilirsin.
+Sol kenar çubuğu: **Ana sayfa**, **Liste üret**, **İlanlar**; **Araçlar** (Bölümler, Niş takvimi, Niş bulucu, Profiller, Katalog, Mockup şablonları, Mockup üret, Boşluk kırp); **Sistem** (Sağlık ve senkron, Silinenler, Günlük, Ayarlar, Çıkış yap). Üst çubukta **zil**: Kurulum ve Bildirimler. **Ctrl+K** ile her şeyi arayabilirsin.
 
 ---
 
 ## 0. İlk kurulum (bir kez)
+
+Üst çubuktaki **zil → Kurulum** sekmesi eksik adımları sırayla gösterir; her birine tıklayınca ilgili ayar açılır. Drive'da Profiller, Mockup şablonları ve Yedekler için ayrı klasör seçmek istersen: **Ayarlar → Google Drive → Özellik klasörleri**. Varsayılan listeleme ayarlarını kaydederken "taslaklara ve profillere eşitle" işaretliyse uygulamanın taslakları ve profiller de güncellenir (Etsy'deki taslaklar bir sonraki gönderimde eşitlenir).
+
 
 1. **Ayarlar → Etsy Bağlantısı → Etsy'ye Bağlan.** Etsy'de izinleri onayla. Mağaza adın görünmeli; **Bağlantıyı Test Et** ile doğrula.
 2. **Ayarlar → Varsayılan Listeleme Ayarları.** Kategori, kargo profili, iade politikası ve hazırlık süresini seçip kaydet. Profilde boş bırakılan alanlar bunları kullanır.
@@ -75,14 +78,21 @@ Her gün **Ana sayfa**'dan başla. Liste, dikkat etmen gerekenleri öncelik sır
 3. **Etsy ayarları:** kategori ve özellikleri, kişiselleştirme (çok tasarımlı SKU'lar için "Design" seçimi otomatik eklenir; Etsy reddederse "Design number" metin sorusu kullanılır). Boş bırakılanlar Ayarlar'daki varsayılanı kullanır. Burada ayrıca **Almanca çeviri şablonlarını** (başlık eki, açıklama, etiketler) tanımlayabilirsin.
 4. **Mockup ve medya:**
    - Sabit fotoğraf ve videoları ekle.
-   - Boş mockup'ları **Katalog → Boş mockuplar** sayfasından yükle (Renk, Tişört türü, Cinsiyet, Tasarım yeri, Görünüm, Açıklama); profilde her renge mockup bağla: **Otomatik eşleştir** adı renkle aynı olanları bağlar (önce önizleme), **Ekle** süzgeçli seçiciden elle bağlar, oklarla sırayı değiştirirsin. Bağlantı kartındaki **yıldız (Ana görsel)** o mockup'ı bu profilde (renk başına bir tane) ilanın ilk görseli yapar. Tişört türü dolu bir mockup yalnızca bedenleri o türle başlayan profillerde kullanılır (örn. "Long Sleeve / M"); türü boş mockup her yerde kullanılır. Eksik renkler uyarı rozetiyle görünür.
+   - Boş mockup'ları **Araçlar → Mockup şablonları** sayfasından yükle (Renk, Tişört türü, Cinsiyet, Tasarım yeri, Görünüm, Açıklama); profilde her renge mockup bağla: **Otomatik eşleştir** adı renkle aynı olanları bağlar (önce önizleme), **Ekle** süzgeçli seçiciden elle bağlar, oklarla sırayı değiştirirsin. Bağlantı kartındaki **yıldız (Ana görsel)** o mockup'ı bu profilde (renk başına bir tane) ilanın ilk görseli yapar. Tişört türü dolu bir mockup yalnızca bedenleri o türle başlayan profillerde kullanılır (örn. "Long Sleeve / M"); türü boş mockup her yerde kullanılır. Eksik renkler uyarı rozetiyle görünür.
    - Her boş mockup'ta **baskı kutusunu** ayarla: **Otomatik bul** ile göğüs bölgesi önerisini al, sürükleyerek düzelt; eğikse **döndür**, perspektif varsa **4 köşe** moduna geç; **gölge** ve **kırışıklık** kaydırıcılarını canlı önizlemede ayarla (varsayılan 0,6 ve 0,35); arka veya kol baskısı için ayrı kutular ekle.
    - Drive'a elle koyduğun dosyalar için **Drive'dan ekle** düğmesini kullan.
 5. **Kaydet** (önce kaydetmeden medya eklenemez). Profili daha sonra değiştirip kaydedersen, bağlı ilanlara neyin değişeceği önizlenir; onaylarsan ilanlar güncellenir.
 
-## 4. Yeni ürün sihirbazı
+## 4. Liste üret
 
-**Yeni ürün** düğmesi (kenar çubuğunda ya da İlanlar başlığında) dört adımlık akışı açar. Adım adreste saklanır; sayfayı yenilesen ya da bağlantıyı paylaşsan kaldığın yerden devam edersin.
+1. Kenar çubuğunda **Liste üret**'e tıkla. İlk ekranda Drive'a yüklediğin tasarımların **bölümleri** var; turuncu rozet o bölümde ilanı olmayan tasarım sayısıdır.
+2. Bir bölüme tıkla: Mockup adımı açılır, ilanı olmayan tasarımlar seçili gelir. Yeni tasarım yükleyeceksen **Sıfırdan tasarım at**.
+3. Mockupları üret (aşağıdaki eski adımlar geçerli). Metin adımında başlık ve etiketler **otomatik** dolar (bölüm adı + Etsy'deki rakip etiketleri + etiket kütüphanen). İstersen düzelt.
+4. **Kaydet ve Etsy'ye taslak gönder**: taslaklar Etsy'ye gider (yayınlanmaz). Üstteki zil "N taslak gönderildi" bildirimini gösterir.
+
+Ayrıntılı (eski) adımlar:
+
+**Liste üret** düğmesi (kenar çubuğunda ya da İlanlar başlığında) dört adımlık akışı açar. Adım adreste saklanır; sayfayı yenilesen ya da bağlantıyı paylaşsan kaldığın yerden devam edersin.
 
 ### 1. Yükle
 
@@ -176,7 +186,7 @@ Sildiğin her şey **Silinenler**'de 30 gün durur ve oradan geri yüklenir. Bö
 - **"Uyumlu boş mockup bulunamadı":** profilde, SKU'nun mürekkep tonuna uyan renkte boş mockup yok. Örneğin açık mürekkepli tasarım için koyu tişört mockup'ı gerekir.
 - **"Long Sleeve mockup'ı bu profilde Long Sleeve bedeni olmadığı için atlandı":** türü profilin bedenleriyle uyuşmayan mockup atlanmıştır (kural Ayarlar → Boş mockup seçenekleri'nde yazılıdır).
 - **Etsy'de renk görselleri:** renk varyasyonlu ilan gönderilince her rengin ilk mockup görseli o rengin varyasyon görseli olur; deneme planında görürsün. Başarısız olursa gönderim yine tamamlanır, günlükte uyarı çıkar.
-- **"Bu profilde yüklenmiş boş mockup yok":** önce **Boş mockuplar** sayfasından boş mockup yükleyip profile bağla.
+- **"Bu profilde yüklenmiş boş mockup yok":** önce **Mockup şablonları** sayfasından şablon yükleyip profile bağla.
 - **İlan profil değişikliğini almıyor:** ilan elle düzenlendiği için profilden kopmuştur; **Profil kilitleri** sekmesinde **Profile geri bağla**'ya bas.
 - **İçe aktarılan ilan düzenlenemiyor:** bu kasıtlı. Mağazadan gelen ilanlar salt okunurdur.
 - **Çeviri Etsy'ye gitmiyor:** Etsy yalnızca Almanca çeviriyi destekler (Türkçe desteklenmez) ve çeviri yalnızca uygulamanın kendi ilanları için gönderilir.
