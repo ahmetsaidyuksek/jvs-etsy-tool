@@ -197,7 +197,7 @@ export const flowPartsEn: FlowParts = {
       empty: "No models in this brand.",
       addTitle: "New model for {brand}",
       editTitle: "Edit model",
-      hint: "Only the name is required. Sizes become the Size variation when you create a profile; the size chart goes into listing descriptions with the {size_chart} code.",
+      hint: "Only the name is required. Add sizes as cards (Enter or comma, or presets); the size chart and costs open once sizes exist. Colors are picked from the shared list.",
       code: "Model code",
       name: "Model name",
       namePh: "e.g. Heavyweight Adult Tee",
@@ -254,6 +254,56 @@ export const flowPartsEn: FlowParts = {
       mockupTitle: "Mockup status",
       mockupAll: "Every color of this model has a blank mockup.",
       mockupMissing: "{count} of {total} colors have no blank mockup yet:"
+    },
+    sizes: {
+      addPh: "Add size (Enter)",
+      add: "Add size",
+      left: "Move {size} left",
+      right: "Move {size} right",
+      remove: "Remove {size}",
+      presets: "Presets:",
+      preset: {
+        adult: "Adult XS–5XL",
+        youth: "Youth YXS–YXL",
+        toddler: "Toddler 2T–5T",
+        baby: "Baby NB–24M"
+      },
+      clear: "Remove all"
+    },
+    chart: {
+      title: "Size chart and cost",
+      hint: "Sizes with width and length go into the chart (empty sleeve = 0). Stored in inches.",
+      cost: "Cost",
+      fillCost: "Apply first cost to empty ones"
+    },
+    order: {
+      alpha: "A–Z",
+      darkFirst: "Dark first",
+      lightFirst: "Light first",
+      list: "List order"
+    },
+    tax: {
+      title: "Etsy category",
+      none: "Not selected",
+      fromType: "from main type",
+      change: "Change",
+      useDefault: "Use the main type default",
+      clear: "Clear",
+      loading: "Loading Etsy categories…",
+      typeDefault: "Default Etsy category",
+      typeHint: "Used by models of this main type that don't pick their own (e.g. Apparel → T-shirts)."
+    },
+    costs: {
+      title: "Cost per size",
+      hint: "Purchase price of the blank (USD). Print, packaging and shipping are under Settings → Etsy fees → General product costs.",
+      saved: "Costs saved."
+    },
+    matrix: {
+      title: "Size × color combinations",
+      count: "{on} / {total} available",
+      hint: "Checked = this color exists in this size. Click a cell, a size header (whole column) or a color name (whole row); saves right away. Unavailable ones are turned off automatically in profiles and listings.",
+      toggleSize: "Toggle column {size}",
+      toggleColor: "Toggle row {color}"
     }
   },
   studio: {
@@ -566,5 +616,15 @@ export const flowPartsEn: FlowParts = {
     view: "View",
     cards: "Cards",
     table: "Table"
+  },
+  costs: {
+    title: "General product costs",
+    hint: "Fixed costs added to every item sold (USD). The blank product itself is entered on the model in Catalog, per size. Profit: sale − Etsy fees − blank − these − Ads.",
+    print: "Print (DTF/DTG)",
+    packaging: "Packaging",
+    shipping: "Shipping label",
+    other: "Other",
+    saved: "Costs saved.",
+    total: "Total per item: {total}"
   }
 };

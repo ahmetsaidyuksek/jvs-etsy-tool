@@ -196,7 +196,7 @@ export const flowPartsTr = {
       empty: "Bu markada model yok.",
       addTitle: "{brand} için yeni model",
       editTitle: "Modeli düzenle",
-      hint: "Yalnızca ad zorunlu. Bedenler profil oluştururken Size varyasyonu olur; ölçü tablosu {size_chart} koduyla ilan açıklamasına girer.",
+      hint: "Yalnızca ad zorunlu. Bedenleri kart olarak ekle (Enter ya da virgül, ya da hazır setler); beden girince ölçü tablosu ve maliyet açılır. Renkler ortak listeden seçilir.",
       code: "Model kodu",
       name: "Model adı",
       namePh: "ör. Heavyweight Adult Tee",
@@ -253,6 +253,56 @@ export const flowPartsTr = {
       mockupTitle: "Mockup durumu",
       mockupAll: "Modelin tüm renklerinin boş mockup'ı var.",
       mockupMissing: "{total} rengin {count} tanesinin henüz boş mockup'ı yok:"
+    },
+    sizes: {
+      addPh: "Beden ekle (Enter)",
+      add: "Bedeni ekle",
+      left: "{size} sola",
+      right: "{size} sağa",
+      remove: "{size} kaldır",
+      presets: "Hazır:",
+      preset: {
+        adult: "Yetişkin XS–5XL",
+        youth: "Genç YXS–YXL",
+        toddler: "Çocuk 2T–5T",
+        baby: "Bebek NB–24M"
+      },
+      clear: "Tümünü kaldır"
+    },
+    chart: {
+      title: "Ölçü tablosu ve maliyet",
+      hint: "Genişlik ve boy girilen bedenler tabloya girer (kol boşsa 0). İnç olarak saklanır.",
+      cost: "Maliyet",
+      fillCost: "İlk maliyeti boşlara uygula"
+    },
+    order: {
+      alpha: "A–Z",
+      darkFirst: "Önce koyular",
+      lightFirst: "Önce açıklar",
+      list: "Liste sırası"
+    },
+    tax: {
+      title: "Etsy kategorisi",
+      none: "Seçilmedi",
+      fromType: "ana türden",
+      change: "Değiştir",
+      useDefault: "Ana türün varsayılanını kullan",
+      clear: "Temizle",
+      loading: "Etsy kategorileri yükleniyor…",
+      typeDefault: "Varsayılan Etsy kategorisi",
+      typeHint: "Bu ana türdeki modeller kendi kategorisini seçmezse bu kullanılır (ör. Giyim → T-shirts)."
+    },
+    costs: {
+      title: "Beden başına maliyet",
+      hint: "Boş ürünün alış fiyatı (USD). Baskı, ambalaj ve kargo Ayarlar → Etsy Ücretleri → Genel ürün maliyetleri'nde.",
+      saved: "Maliyetler kaydedildi."
+    },
+    matrix: {
+      title: "Beden × renk kombinasyonları",
+      count: "{on} / {total} var",
+      hint: "İşaretli = bu bedende bu renk var. Hücreye, beden başlığına (tüm sütun) ya da renk adına (tüm satır) tıkla; anında kaydedilir. Kapalı olanlar profilde ve ilanda otomatik kapatılır.",
+      toggleSize: "{size} sütununu aç/kapat",
+      toggleColor: "{color} satırını aç/kapat"
     }
   },
   studio: {
@@ -565,5 +615,15 @@ export const flowPartsTr = {
     view: "Görünüm",
     cards: "Kart",
     table: "Tablo"
+  },
+  costs: {
+    title: "Genel ürün maliyetleri",
+    hint: "Her satılan ürüne eklenen sabit giderler (USD). Boş ürünün kendisi Katalog'da modelde, beden başına girilir. Kâr hesabı: satış − Etsy ücretleri − boş ürün − bunlar − Ads.",
+    print: "Baskı (DTF/DTG)",
+    packaging: "Ambalaj",
+    shipping: "Kargo etiketi",
+    other: "Diğer",
+    saved: "Maliyetler kaydedildi.",
+    total: "Kalem başına toplam: {total}"
   }
 } as const;

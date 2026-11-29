@@ -130,6 +130,41 @@ describe("modelden profil", () => {
   });
 });
 
+describe("model ayrintilari", () => {
+  test("olusturma: renkler listeden, beden basina maliyet, kombinasyonlar, kategori (ana turden varsayilan)", async () => {
+    const ids = await seedList();
+    const cat = (await tree.listCategories())[0];
+    await tree.setCategoryTaxonomy(cat.id, 482);
+    const brand = (await tree.getCategoryTree(cat.id))!.brands[0];
+    const id = await tree.createModel(brand.id, {
+      name: "Crewneck",
+      sizes: ["S", " M ", "s", "3XL"],
+      sizeChart: { S: { width: 20, length: 27, sleeve: 0 }, XX: { width: 1, length: 1, sleeve: 1 } },
+      costs: { S: 4.256, M: 4.2, yok: 9 },
+      colorIds: [ids.Black, ids.Pepper, "yok"],
+      unavailable: ["3XL|" + ids.Pepper, "S|" + ids.White],
+    });
+    const st = (await tree.getCatalogStyle(id))!;
+    assert.deepEqual(st.sizes, ["S", "M", "3XL"]);
+    assert.deepEqual(Object.keys(st.sizeChart), ["S"]);
+    assert.deepEqual(st.costs, { S: 4.26, M: 4.2 });
+    assert.deepEqual([...(st.colorIds ?? [])].sort(), [ids.Black, ids.Pepper].sort());
+    assert.deepEqual(st.unavailable, ["3XL|" + ids.Pepper]);
+    assert.equal(st.taxonomyId, 482);
+    assert.equal(st.ownTaxonomyId, null);
+    await tree.setModelTaxonomy(id, 1156);
+    assert.equal((await tree.getCatalogStyle(id))!.taxonomyId, 1156);
+    // guncelleme: renk cikinca o rengin kombinasyonu duser; renkler verilmezse korunur
+    await tree.updateModel(id, { name: "Crewneck", sizes: ["S", "M", "3XL"], colorIds: [ids.Black] });
+    const st2 = (await tree.getCatalogStyle(id))!;
+    assert.deepEqual(st2.colorIds, [ids.Black]);
+    assert.deepEqual(st2.unavailable, []);
+    await tree.updateModel(id, { name: "Crewneck 2", sizes: ["S"] });
+    assert.deepEqual((await tree.getCatalogStyle(id))!.colorIds, [ids.Black]);
+    assert.deepEqual(await tree.setModelUnavailable(id, ["S|" + ids.Black, "M|" + ids.Black]), ["S|" + ids.Black]);
+  });
+});
+
 describe("ana tur -> marka -> model", () => {
   test("listeleme, ad cakismasi, model ayrintisi", async () => {
     const cats = await tree.listCategories();

@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { registerCatalogModels } from "./catalog";
 import { CatalogError } from "./errors";
+import { cleanCosts, cleanSizes, cleanUnavailable } from "./model-core";
 import type { CatalogStyle } from "./types";
 
 export const MAX_NAME = 80;
@@ -46,7 +47,11 @@ type ModelRow = {
   features: string;
   care: string;
   notes: string;
-  brand: { id: string; name: string; category: { id: string; name: string } };
+  taxonomyId: number | null;
+  costs: string;
+  unavailable: string;
+  colors: { colorId: string }[];
+  brand: { id: string; name: string; category: { id: string; name: string; taxonomyId: number | null } };
 };
 
 function toStyle(m: ModelRow): CatalogStyle {
@@ -68,6 +73,12 @@ function toStyle(m: ModelRow): CatalogStyle {
     notes: m.notes,
     sizes: parseList(m.sizes),
     sizeChart: parseChart(m.sizeChart),
+    taxonomyId: m.taxonomyId ?? m.brand.category.taxonomyId ?? null,
+    ownTaxonomyId: m.taxonomyId,
+    categoryTaxonomyId: m.brand.category.taxonomyId,
+    costs: cleanCosts(m.costs, parseList(m.sizes)),
+    unavailable: cleanUnavailable(m.unavailable, parseList(m.sizes), m.colors.map((c) => c.colorId)),
+    colorIds: m.colors.map((c) => c.colorId),
   };
 }
 
@@ -84,7 +95,11 @@ const MODEL_SELECT = {
   features: true,
   care: true,
   notes: true,
-  brand: { select: { id: true, name: true, category: { select: { id: true, name: true } } } },
+  taxonomyId: true,
+  costs: true,
+  unavailable: true,
+  colors: { select: { colorId: true } },
+  brand: { select: { id: true, name: true, category: { select: { id: true, name: true, taxonomyId: true } } } },
 } as const;
 
 export async function getCatalogStyle(key: string | null | undefined): Promise<CatalogStyle | null> {
@@ -147,7 +162,7 @@ async function modelColorInfo(ids: readonly string[]): Promise<Map<string, { cou
   return out;
 }
 
-export async function getCategoryTree(categoryId: string): Promise<{ id: string; name: string; brands: BrandWithModels[] } | null> {
+export async function getCategoryTree(categoryId: string): Promise<{ id: string; name: string; taxonomyId: number | null; brands: BrandWithModels[] } | null> {
   const cat = await prisma.catalogCategory.findUnique({
     where: { id: categoryId },
     include: {
@@ -160,14 +175,14 @@ export async function getCategoryTree(categoryId: string): Promise<{ id: string;
   if (!cat) return null;
   const info = await modelColorInfo(cat.brands.flatMap((b) => b.models.map((m) => m.id)));
   const card = (m: ModelRow): ModelCard => ({ ...toStyle(m), colorCount: info.get(m.id)?.count ?? 0, swatches: info.get(m.id)?.swatches ?? [] });
-  return { id: cat.id, name: cat.name, brands: cat.brands.map((b) => ({ id: b.id, name: b.name, models: b.models.map(card) })) };
+  return { id: cat.id, name: cat.name, taxonomyId: cat.taxonomyId, brands: cat.brands.map((b) => ({ id: b.id, name: b.name, models: b.models.map(card) })) };
 }
 
 /** Marka sayfasi: marka, ana turu ve model kartlari. */
-export async function getBrandView(brandId: string): Promise<{ id: string; name: string; category: { id: string; name: string }; models: ModelCard[] } | null> {
+export async function getBrandView(brandId: string): Promise<{ id: string; name: string; category: { id: string; name: string; taxonomyId: number | null }; models: ModelCard[] } | null> {
   const b = await prisma.catalogBrand.findUnique({
     where: { id: brandId },
-    include: { category: { select: { id: true, name: true } }, models: { select: MODEL_SELECT, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
+    include: { category: { select: { id: true, name: true, taxonomyId: true } }, models: { select: MODEL_SELECT, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] } },
   });
   if (!b) return null;
   const info = await modelColorInfo(b.models.map((m) => m.id));
@@ -242,13 +257,21 @@ export type ModelInput = {
   features?: string;
   care?: string;
   notes?: string;
+  /** Etsy kategorisi; null = ana turun varsayilani */
+  taxonomyId?: number | null;
+  /** Beden basina maliyet (USD) */
+  costs?: Record<string, number>;
+  /** Modelin renkleri (ana liste kimlikleri). Verilirse modelin renk secimi bununla DEGISTIRILIR. */
+  colorIds?: string[];
+  /** Olmayan beden-renk kombinasyonlari ("S|<colorId>") */
+  unavailable?: string[];
 };
 
 const short = (v: string | undefined, max: number) => (v ?? "").trim().slice(0, max);
 
-function modelData(input: ModelInput) {
-  const sizes = [...new Set((input.sizes ?? []).map((s) => s.trim()).filter(Boolean))].slice(0, SAFE_LIST_MAX);
-  const chart = Object.fromEntries(Object.entries(input.sizeChart ?? {}).filter(([k]) => k.trim()).slice(0, SAFE_LIST_MAX));
+function modelData(input: ModelInput, colorIds: readonly string[]) {
+  const sizes = cleanSizes(input.sizes ?? []);
+  const chart = Object.fromEntries(Object.entries(input.sizeChart ?? {}).filter(([k]) => sizes.includes(k)).slice(0, SAFE_LIST_MAX));
   return {
     code: short(input.code, 40),
     name: nameOrThrow(input.name),
@@ -261,21 +284,77 @@ function modelData(input: ModelInput) {
     features: short(input.features, 2000),
     care: short(input.care, 500),
     notes: short(input.notes, 2000),
+    taxonomyId: input.taxonomyId && input.taxonomyId > 0 ? Math.round(input.taxonomyId) : null,
+    costs: JSON.stringify(cleanCosts(input.costs ?? {}, sizes)),
+    unavailable: JSON.stringify(cleanUnavailable(input.unavailable ?? [], sizes, colorIds)),
   };
+}
+
+/** Ana listede olan kimlikler (sira korunur, tekrar atilir). */
+async function validColorIds(ids: readonly string[] | undefined): Promise<string[] | null> {
+  if (!ids) return null;
+  const uniq = [...new Set(ids)];
+  if (uniq.length === 0) return [];
+  const rows = await prisma.mockupColor.findMany({ where: { id: { in: uniq } }, select: { id: true } });
+  const ok = new Set(rows.map((r) => r.id));
+  return uniq.filter((id) => ok.has(id)).slice(0, 120);
+}
+
+async function setModelColors(modelId: string, ids: readonly string[]): Promise<void> {
+  await prisma.catalogModelColor.deleteMany({ where: { modelId, colorId: { notIn: [...ids] } } });
+  const have = new Set((await prisma.catalogModelColor.findMany({ where: { modelId }, select: { colorId: true } })).map((r) => r.colorId));
+  const add = ids.filter((id) => !have.has(id));
+  if (add.length) await prisma.catalogModelColor.createMany({ data: add.map((colorId) => ({ modelId, colorId })) });
 }
 
 export async function createModel(brandId: string, input: ModelInput): Promise<string> {
   if (!(await prisma.catalogBrand.findUnique({ where: { id: brandId } }))) throw new CatalogError("ctlg.err.notFound");
+  const colorIds = (await validColorIds(input.colorIds)) ?? [];
   const agg = await prisma.catalogModel.aggregate({ where: { brandId }, _max: { sortOrder: true } });
-  return (await prisma.catalogModel.create({ data: { brandId, ...modelData(input), sortOrder: nextOrder(agg._max.sortOrder) } })).id;
+  const id = (await prisma.catalogModel.create({ data: { brandId, ...modelData(input, colorIds), sortOrder: nextOrder(agg._max.sortOrder) } })).id;
+  if (colorIds.length) await setModelColors(id, colorIds);
+  return id;
 }
 
 export async function updateModel(id: string, input: ModelInput): Promise<void> {
   if (!(await prisma.catalogModel.findUnique({ where: { id } }))) throw new CatalogError("ctlg.err.notFound");
-  await prisma.catalogModel.update({ where: { id }, data: modelData(input) });
+  const given = await validColorIds(input.colorIds);
+  const colorIds = given ?? (await prisma.catalogModelColor.findMany({ where: { modelId: id }, select: { colorId: true } })).map((r) => r.colorId);
+  // Kombinasyonlar verilmezse mevcutlar korunur (yeni beden/renk listesine gore temizlenir).
+  const unavailable = input.unavailable ?? JSON.parse((await prisma.catalogModel.findUnique({ where: { id }, select: { unavailable: true } }))?.unavailable ?? "[]");
+  await prisma.catalogModel.update({ where: { id }, data: modelData({ ...input, unavailable }, colorIds) });
+  if (given) await setModelColors(id, given);
+}
+
+/** Model sayfasindaki tablo: olmayan beden-renk kombinasyonlari. */
+export async function setModelUnavailable(id: string, list: readonly string[]): Promise<string[]> {
+  const style = await getCatalogStyle(id);
+  if (!style) throw new CatalogError("ctlg.err.notFound");
+  const clean = cleanUnavailable([...list], style.sizes, style.colorIds ?? []);
+  await prisma.catalogModel.update({ where: { id }, data: { unavailable: JSON.stringify(clean) } });
+  return clean;
+}
+
+/** Model sayfasi: beden basina maliyet. */
+export async function setModelCosts(id: string, costs: Record<string, number>): Promise<void> {
+  const style = await getCatalogStyle(id);
+  if (!style) throw new CatalogError("ctlg.err.notFound");
+  await prisma.catalogModel.update({ where: { id }, data: { costs: JSON.stringify(cleanCosts(costs, style.sizes)) } });
+}
+
+/** Ana turun varsayilan Etsy kategorisi (null = yok). */
+export async function setCategoryTaxonomy(id: string, taxonomyId: number | null): Promise<void> {
+  if (!(await prisma.catalogCategory.findUnique({ where: { id } }))) throw new CatalogError("ctlg.err.notFound");
+  await prisma.catalogCategory.update({ where: { id }, data: { taxonomyId: taxonomyId && taxonomyId > 0 ? Math.round(taxonomyId) : null } });
 }
 
 export async function deleteModel(id: string): Promise<void> {
   await cleanupModels([id]);
   await prisma.catalogModel.deleteMany({ where: { id } });
+}
+
+/** Modelin Etsy kategorisi (null = ana turun varsayilani). */
+export async function setModelTaxonomy(id: string, taxonomyId: number | null): Promise<void> {
+  if (!(await prisma.catalogModel.findUnique({ where: { id } }))) throw new CatalogError("ctlg.err.notFound");
+  await prisma.catalogModel.update({ where: { id }, data: { taxonomyId: taxonomyId && taxonomyId > 0 ? Math.round(taxonomyId) : null } });
 }

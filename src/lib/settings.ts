@@ -177,3 +177,25 @@ export async function saveMockupOptions(lists: MockupOptionLists): Promise<void>
 export async function resetMockupOptions(): Promise<void> {
   await prisma.setting.deleteMany({ where: { key: { in: Object.values(MOCKUP_OPTION_KEYS) } } });
 }
+
+// --- Genel urun maliyetleri (model maliyetine eklenir; kar hesabi) ----------------------------
+// Bos urun maliyeti modelde (beden basina); burada her siparis kalemine eklenen sabit giderler (USD).
+
+export type CostDefaults = { print: number; packaging: number; shipping: number; other: number };
+export const DEFAULT_COSTS: CostDefaults = { print: 0, packaging: 0, shipping: 0, other: 0 };
+const COSTS_KEY = "cost_defaults";
+
+export async function getCostDefaults(): Promise<CostDefaults> {
+  const raw = (await prisma.setting.findUnique({ where: { key: COSTS_KEY } }))?.value;
+  try {
+    const v = JSON.parse(raw ?? "{}") as Partial<Record<keyof CostDefaults, unknown>>;
+    const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 1000 ? Math.round(x * 100) / 100 : 0);
+    return { print: n(v.print), packaging: n(v.packaging), shipping: n(v.shipping), other: n(v.other) };
+  } catch {
+    return { ...DEFAULT_COSTS };
+  }
+}
+
+export async function saveCostDefaults(c: CostDefaults): Promise<void> {
+  await setSetting(COSTS_KEY, JSON.stringify(c));
+}

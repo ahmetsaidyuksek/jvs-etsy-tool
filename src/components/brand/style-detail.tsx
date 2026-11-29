@@ -6,8 +6,10 @@ import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Check, Copy, Palette, Pencil, Shirt, Trash2 } from "lucide-react";
 import { ModelDialog } from "@/components/catalog/model-dialog";
+import { ModelCosts, ModelMatrix } from "@/components/catalog/model-matrix";
+import { TaxonomyField } from "@/components/catalog/taxonomy-field";
 import { Crumbs } from "@/components/catalog/catalog-cards";
-import { addStyleColorsAction, copyStyleColorsAction, createProfileFromStyleAction, deleteModelAction, removeStyleColorsAction } from "@/app/(dashboard)/katalog/actions";
+import { addStyleColorsAction, copyStyleColorsAction, createProfileFromStyleAction, deleteModelAction, removeStyleColorsAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCm, formatInches, normalizeColorName } from "@/lib/brand-catalog/catalog";
 import type { CatalogStyle } from "@/lib/brand-catalog/types";
+import { COLOR_ORDERS, sortColors, type ColorOrder } from "@/lib/brand-catalog/model-core";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { ColorSwatch } from "./color-swatch";
@@ -35,6 +38,7 @@ export function StyleDetail({ style, colors, all, siblings }: { style: CatalogSt
   const [pending, start] = useTransition();
   const [filter, setFilter] = useState<ShadeFilter>("all");
   const [show, setShow] = useState<Show>("all");
+  const [order, setOrder] = useState<ColorOrder>("alpha");
   const [query, setQuery] = useState("");
   const [unit, setUnit] = useState<Unit>("in");
   const [from, setFrom] = useState(siblings[0]?.key ?? "");
@@ -46,11 +50,11 @@ export function StyleDetail({ style, colors, all, siblings }: { style: CatalogSt
   const isOn = (id: string) => optimistic.get(id) ?? onSet.has(id);
   const visible = useMemo(() => {
     const q = normalizeColorName(query);
-    return all.filter((c) => {
+    return sortColors(all, order).filter((c) => {
       const on = optimistic.get(c.id) ?? onSet.has(c.id);
       return (filter === "all" || c.shade === filter) && (show === "all" || (show === "on" ? on : !on)) && (!q || normalizeColorName(c.name).includes(q));
     });
-  }, [all, filter, show, query, optimistic, onSet]);
+  }, [all, order, filter, show, query, optimistic, onSet]);
   const hasChart = Object.keys(style.sizeChart).length > 0;
   const noMockup = colors.filter((c) => c.mockups === 0);
 
@@ -173,7 +177,21 @@ export function StyleDetail({ style, colors, all, siblings }: { style: CatalogSt
             </>
           )}
         </dl>
-        {editOpen && <ModelDialog mode={{ kind: "edit", model: style }} open onOpenChange={setEditOpen} />}
+        {editOpen && <ModelDialog mode={{ kind: "edit", model: style }} open onOpenChange={setEditOpen} colors={all} categoryTaxonomyId={style.categoryTaxonomyId ?? null} />}
+        <div className="max-w-4xl rounded-lg border p-3" data-testid="model-taxonomy">
+          <p className="mb-1.5 text-sm font-medium">{t("ctlg.tax.title")}</p>
+          <TaxonomyField
+            value={style.ownTaxonomyId ?? null}
+            fallback={style.categoryTaxonomyId ?? null}
+            onChange={(id) =>
+              start(async () => {
+                const r = await setModelTaxonomyAction(style.key, id);
+                if (!r.ok) return void toast.error(r.error);
+                router.refresh();
+              })
+            }
+          />
+        </div>
       </div>
 
       <Card>
@@ -202,6 +220,7 @@ export function StyleDetail({ style, colors, all, siblings }: { style: CatalogSt
                 { id: "dark", label: t("brand.colors.filterDark") },
                 { id: "light", label: t("brand.colors.filterLight") },
               ])}
+              <SingleSelect className="w-40" value={order} onChange={(v) => setOrder(v as ColorOrder)} options={COLOR_ORDERS.map((o) => ({ value: o, label: t(`ctlg.order.${o}`) }))} />
               <Input className="h-8 w-48" value={query} placeholder={t("brand.colors.search")} aria-label={t("brand.colors.search")} onChange={(e) => setQuery(e.target.value)} />
               <span className="mx-1 hidden h-5 w-px bg-border sm:block" />
               <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => bulk(true)} data-testid="model-colors-all">
@@ -261,6 +280,9 @@ export function StyleDetail({ style, colors, all, siblings }: { style: CatalogSt
           )}
         </CardContent>
       </Card>
+
+      <ModelCosts key={JSON.stringify(style.costs ?? {}) + style.sizes.join()} style={style} />
+      <ModelMatrix key={(style.unavailable ?? []).join() + style.sizes.join() + colors.length} style={style} colors={colors} />
 
       <Card>
         <CardHeader>

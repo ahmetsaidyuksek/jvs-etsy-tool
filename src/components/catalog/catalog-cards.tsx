@@ -12,10 +12,13 @@ import {
   deleteCategoryAction,
   renameBrandAction,
   renameCategoryAction,
+  setCategoryTaxonomyAction,
 } from "@/app/(dashboard)/katalog/actions";
+import { TaxonomyField } from "./taxonomy-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ModelCard, Swatch } from "@/lib/brand-catalog/tree";
+import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { ModelDialog } from "./model-dialog";
@@ -204,7 +207,7 @@ export function CatalogHome({ categories }: { categories: CategoryCardView[] }) 
 
 export type BrandCardView = { id: string; name: string; models: number; modelNames: string[] };
 
-export function CategoryView({ category, brands }: { category: { id: string; name: string }; brands: BrandCardView[] }) {
+export function CategoryView({ category, brands }: { category: { id: string; name: string; taxonomyId: number | null }; brands: BrandCardView[] }) {
   const t = useT();
   const { pending, act, router } = useAct();
   const models = brands.reduce((a, b) => a + b.models, 0);
@@ -216,6 +219,11 @@ export function CategoryView({ category, brands }: { category: { id: string; nam
     <div className="space-y-5" data-testid="catalog-category">
       <Crumbs items={[{ label: t("ctlg.title"), href: "/katalog" }, { label: category.name }]} />
       <Heading name={category.name} sub={t("ctlg.cats.counts", { brands: brands.length, models })} busy={pending} onRename={(v) => act(renameCategoryAction(category.id, v))} onDelete={remove} />
+      <div className="max-w-3xl rounded-lg border p-3" data-testid="category-taxonomy">
+        <p className="text-sm font-medium">{t("ctlg.tax.typeDefault")}</p>
+        <p className="mb-1.5 text-xs text-muted-foreground">{t("ctlg.tax.typeHint")}</p>
+        <TaxonomyField value={category.taxonomyId} onChange={(id) => void act(setCategoryTaxonomyAction(category.id, id))} />
+      </div>
       <ul className={GRID}>
         {brands.map((b) => (
           <NavCard key={b.id} href={`/katalog?brand=${encodeURIComponent(b.id)}`} title={<span className="flex items-center gap-2"><Tag className="size-4 text-muted-foreground" />{b.name}</span>} testId={`brand-card-${b.name}`}>
@@ -238,7 +246,7 @@ export function CategoryView({ category, brands }: { category: { id: string; nam
 
 // --- 3) Marka: model kartlari ---------------------------------------------------------------------
 
-export function BrandView({ brand, models }: { brand: { id: string; name: string; category: { id: string; name: string } }; models: ModelCard[] }) {
+export function BrandView({ brand, models, colors }: { brand: { id: string; name: string; category: { id: string; name: string; taxonomyId: number | null } }; models: ModelCard[]; colors: SharedColorDTO[] }) {
   const t = useT();
   const { pending, act, router } = useAct();
   const [q, setQ] = useState("");
@@ -287,7 +295,7 @@ export function BrandView({ brand, models }: { brand: { id: string; name: string
         </li>
       </ul>
       {models.length === 0 && <p className="text-sm text-muted-foreground">{t("ctlg.model.empty")}</p>}
-      {adding && <ModelDialog key={brand.id} mode={{ kind: "create", brandId: brand.id, brandName: brand.name }} open onOpenChange={(o) => !o && setAdding(false)} />}
+      {adding && <ModelDialog key={brand.id} mode={{ kind: "create", brandId: brand.id, brandName: brand.name }} open onOpenChange={(o) => !o && setAdding(false)} colors={colors} categoryTaxonomyId={brand.category.taxonomyId} />}
     </div>
   );
 }

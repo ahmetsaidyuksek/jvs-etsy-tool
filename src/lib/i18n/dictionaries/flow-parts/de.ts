@@ -197,7 +197,7 @@ export const flowPartsDe: FlowParts = {
       empty: "Keine Modelle in dieser Marke.",
       addTitle: "Neues Modell für {brand}",
       editTitle: "Modell bearbeiten",
-      hint: "Nur der Name ist Pflicht. Größen werden beim Erstellen eines Profils zur Size-Variation; die Maßtabelle kommt mit dem Code {size_chart} in die Beschreibung.",
+      hint: "Nur der Name ist Pflicht. Größen als Karten hinzufügen (Enter oder Komma, oder Vorlagen); Maßtabelle und Kosten öffnen sich, sobald Größen da sind. Farben kommen aus der gemeinsamen Liste.",
       code: "Modellcode",
       name: "Modellname",
       namePh: "z. B. Heavyweight Adult Tee",
@@ -254,6 +254,56 @@ export const flowPartsDe: FlowParts = {
       mockupTitle: "Mockup-Status",
       mockupAll: "Alle Farben dieses Modells haben ein leeres Mockup.",
       mockupMissing: "{count} von {total} Farben haben noch kein leeres Mockup:"
+    },
+    sizes: {
+      addPh: "Größe hinzufügen (Enter)",
+      add: "Größe hinzufügen",
+      left: "{size} nach links",
+      right: "{size} nach rechts",
+      remove: "{size} entfernen",
+      presets: "Vorlagen:",
+      preset: {
+        adult: "Erwachsene XS–5XL",
+        youth: "Jugend YXS–YXL",
+        toddler: "Kleinkind 2T–5T",
+        baby: "Baby NB–24M"
+      },
+      clear: "Alle entfernen"
+    },
+    chart: {
+      title: "Maßtabelle und Kosten",
+      hint: "Größen mit Breite und Länge kommen in die Tabelle (leerer Ärmel = 0). Gespeichert in Zoll.",
+      cost: "Kosten",
+      fillCost: "Erste Kosten auf leere übertragen"
+    },
+    order: {
+      alpha: "A–Z",
+      darkFirst: "Dunkle zuerst",
+      lightFirst: "Helle zuerst",
+      list: "Listenreihenfolge"
+    },
+    tax: {
+      title: "Etsy-Kategorie",
+      none: "Nicht gewählt",
+      fromType: "von der Hauptart",
+      change: "Ändern",
+      useDefault: "Standard der Hauptart verwenden",
+      clear: "Leeren",
+      loading: "Etsy-Kategorien werden geladen…",
+      typeDefault: "Standard-Etsy-Kategorie",
+      typeHint: "Gilt für Modelle dieser Hauptart ohne eigene Auswahl (z. B. Bekleidung → T-shirts)."
+    },
+    costs: {
+      title: "Kosten pro Größe",
+      hint: "Einkaufspreis des Rohlings (USD). Druck, Verpackung und Versand unter Einstellungen → Etsy-Gebühren → Allgemeine Produktkosten.",
+      saved: "Kosten gespeichert."
+    },
+    matrix: {
+      title: "Größe × Farbe Kombinationen",
+      count: "{on} / {total} verfügbar",
+      hint: "Markiert = diese Farbe gibt es in dieser Größe. Zelle, Größenkopf (ganze Spalte) oder Farbname (ganze Zeile) anklicken; wird sofort gespeichert. Nicht verfügbare werden in Profilen und Inseraten automatisch deaktiviert.",
+      toggleSize: "Spalte {size} umschalten",
+      toggleColor: "Zeile {color} umschalten"
     }
   },
   studio: {
@@ -566,5 +616,15 @@ export const flowPartsDe: FlowParts = {
     view: "Ansicht",
     cards: "Karten",
     table: "Tabelle"
+  },
+  costs: {
+    title: "Allgemeine Produktkosten",
+    hint: "Feste Kosten pro verkauftem Artikel (USD). Der Rohling selbst wird im Katalog am Modell pro Größe eingetragen. Gewinn: Verkauf − Etsy-Gebühren − Rohling − diese − Ads.",
+    print: "Druck (DTF/DTG)",
+    packaging: "Verpackung",
+    shipping: "Versandetikett",
+    other: "Sonstiges",
+    saved: "Kosten gespeichert.",
+    total: "Summe pro Artikel: {total}"
   }
 };

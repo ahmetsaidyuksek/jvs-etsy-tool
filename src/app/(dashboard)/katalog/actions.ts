@@ -5,9 +5,11 @@ import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import { CatalogError, addStyleColors, copyStyleColors, createProfileFromStyle, removeStyleColors, type ProfileFromStyleResult } from "@/lib/brand-catalog/service";
-import { createBrand, createCategory, createModel, deleteBrand, deleteCategory, deleteModel, renameBrand, renameCategory, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
+import { createBrand, createCategory, createModel, deleteBrand, deleteCategory, deleteModel, renameBrand, renameCategory, setCategoryTaxonomy, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
 import { getT } from "@/lib/i18n/server";
 import type { TranslationKey } from "@/lib/i18n/types";
+import { loadTaxonomyOptions } from "@/lib/etsy/load-options";
+import type { TaxonomyOption } from "@/lib/etsy/options";
 
 export type CatalogResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -104,6 +106,10 @@ const modelSchema = z.object({
   features: z.string().max(2500).optional(),
   care: z.string().max(600).optional(),
   notes: z.string().max(2500).optional(),
+  taxonomyId: z.number().int().positive().nullable().optional(),
+  costs: z.record(z.string().max(40), z.number().min(0).max(1000)).optional(),
+  colorIds: z.array(id64).max(300).optional(),
+  unavailable: z.array(z.string().max(120)).max(5000).optional(),
 });
 
 async function run<T>(fn: () => Promise<T>, label: string): Promise<CatalogResult<T>> {
@@ -163,4 +169,31 @@ export async function deleteModelAction(id: string): Promise<CatalogResult<void>
   const p = id64.safeParse(id);
   if (!p.success) return invalid();
   return run(() => deleteModel(p.data), "Katalog modeli silindi");
+}
+
+export async function setCategoryTaxonomyAction(id: string, taxonomyId: number | null): Promise<CatalogResult<void>> {
+  const p = z.object({ id: id64, taxonomyId: z.number().int().positive().nullable() }).safeParse({ id, taxonomyId });
+  if (!p.success) return invalid();
+  return run(() => setCategoryTaxonomy(p.data.id, p.data.taxonomyId), `Ana türün Etsy kategorisi: ${p.data.taxonomyId ?? "yok"}`);
+}
+export async function setModelUnavailableAction(id: string, list: string[]): Promise<CatalogResult<string[]>> {
+  const p = z.object({ id: id64, list: z.array(z.string().max(120)).max(5000) }).safeParse({ id, list });
+  if (!p.success) return invalid();
+  return run(() => setModelUnavailable(p.data.id, p.data.list), `Model beden-renk kombinasyonları güncellendi (${p.data.list.length} kapalı)`);
+}
+export async function setModelCostsAction(id: string, costs: Record<string, number>): Promise<CatalogResult<void>> {
+  const p = z.object({ id: id64, costs: z.record(z.string().max(40), z.number().min(0).max(1000)) }).safeParse({ id, costs });
+  if (!p.success) return invalid();
+  return run(() => setModelCosts(p.data.id, p.data.costs), "Model maliyetleri güncellendi");
+}
+
+/** Etsy kategori listesi (yalnizca okuma; model/ana tur kategori seciminde istenince yuklenir). */
+export async function loadTaxonomyAction(): Promise<TaxonomyOption[]> {
+  await requireSession();
+  return loadTaxonomyOptions();
+}
+export async function setModelTaxonomyAction(id: string, taxonomyId: number | null): Promise<CatalogResult<void>> {
+  const p = z.object({ id: id64, taxonomyId: z.number().int().positive().nullable() }).safeParse({ id, taxonomyId });
+  if (!p.success) return invalid();
+  return run(() => setModelTaxonomy(p.data.id, p.data.taxonomyId), "Modelin Etsy kategorisi güncellendi");
 }

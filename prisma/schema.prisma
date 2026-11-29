@@ -315,14 +315,14 @@ model BlankMockup {
 
 /// GLOBAL bos mockup kutuphanesi: renk listesi (Bos Mockuplar sayfasi). Ad benzersiz (uygulamada buyuk/kucuk harf duyarsiz).
 model MockupColor {
-  id        String          @id @default(cuid())
-  name      String          @unique
+  id        String              @id @default(cuid())
+  name      String              @unique
   /// light | dark (murekkep uyumu icin ton)
-  shade     String          @default("light")
+  shade     String              @default("light")
   /// #RRGGBB: addan otomatik tahmin edilir, elle degistirilebilir (renk noktasi icin)
   hex       String?
-  rank      Int             @default(0)
-  createdAt DateTime        @default(now())
+  rank      Int                 @default(0)
+  createdAt DateTime            @default(now())
   mockups   LibraryMockup[]
   models    CatalogModelColor[]
 }
@@ -653,11 +653,13 @@ model Notification {
 
 /// Katalog ana turu (ornegin Giyim, DTF gang sheet, Taki). Kullanici ekler.
 model CatalogCategory {
-  id        String         @id @default(cuid())
-  name      String         @unique
-  sortOrder Int            @default(0)
-  createdAt DateTime       @default(now())
-  brands    CatalogBrand[]
+  id         String         @id @default(cuid())
+  name       String         @unique
+  /// Varsayilan Etsy kategorisi (seller taxonomy id); modeller kendi kategorisini secebilir
+  taxonomyId Int?
+  sortOrder  Int            @default(0)
+  createdAt  DateTime       @default(now())
+  brands     CatalogBrand[]
 }
 
 /// Ana tur icindeki marka (ornegin Comfort Colors). Kullanici ekler.
@@ -675,29 +677,35 @@ model CatalogBrand {
 
 /// Markanin modeli (ornegin 1717 Heavyweight Adult Tee). Renkleri CatalogColor.styleKey = model kimligi.
 model CatalogModel {
-  id        String       @id @default(cuid())
-  brandId   String
-  brand     CatalogBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  id          String              @id @default(cuid())
+  brandId     String
+  brand       CatalogBrand        @relation(fields: [brandId], references: [id], onDelete: Cascade)
   /// Model numarasi / kodu (bos olabilir)
-  code      String       @default("")
-  name      String
+  code        String              @default("")
+  name        String
   /// Tur: serbest metin (ornegin "Kisa kollu tisort", "Hoodie", "Kupa")
-  kind      String       @default("")
+  kind        String              @default("")
   /// Kime: serbest metin (ornegin "Unisex", "Kadin", "Cocuk")
-  audience  String       @default("")
+  audience    String              @default("")
   /// JSON dizi: bedenler / olculer
-  sizes     String       @default("[]")
+  sizes       String              @default("[]")
   /// JSON: { "S": { width, length, sleeve } } (inc)
-  sizeChart String       @default("{}")
-  fabric    String       @default("")
-  fit       String       @default("")
-  features  String       @default("")
-  care      String       @default("")
-  notes     String       @default("")
-  sortOrder Int          @default(0)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
-  colors    CatalogModelColor[]
+  sizeChart   String              @default("{}")
+  fabric      String              @default("")
+  fit         String              @default("")
+  features    String              @default("")
+  care        String              @default("")
+  notes       String              @default("")
+  sortOrder   Int                 @default(0)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  /// Etsy kategorisi (bossa ana turun varsayilani)
+  taxonomyId  Int?
+  /// JSON: { "S": 4.2, "2XL": 5.1 } bos urun maliyeti (USD, beden basina)
+  costs       String              @default("{}")
+  /// JSON dizi: olmayan beden-renk kombinasyonlari ["3XL|<colorId>"]
+  unavailable String              @default("[]")
+  colors      CatalogModelColor[]
 
   @@index([brandId])
 }
@@ -751,28 +759,28 @@ model DesignPrompt {
 
 /// Gemini ile uretilen tasarim gorseli (Drive'da "Tasarim Studyosu" klasorunde). Varyant: base | dark (koyu murekkep, acik tisort) | light (acik murekkep, koyu tisort) | neutral.
 model StudioImage {
-  id          String        @id @default(cuid())
-  promptId    String?
-  prompt      DesignPrompt? @relation(fields: [promptId], references: [id], onDelete: SetNull)
-  parentId    String?
-  variant     String        @default("dark")
-  model       String
-  imageSize   String        @default("2K")
-  aspectRatio String        @default("1:1")
+  id            String        @id @default(cuid())
+  promptId      String?
+  prompt        DesignPrompt? @relation(fields: [promptId], references: [id], onDelete: SetNull)
+  parentId      String?
+  variant       String        @default("dark")
+  model         String
+  imageSize     String        @default("2K")
+  aspectRatio   String        @default("1:1")
   /// Uretimde istenen duz zemin: white | black | magenta
-  background  String        @default("white")
-  driveFileId String?
-  mimeType    String        @default("image/png")
-  sizeBytes   Int           @default(0)
+  background    String        @default("white")
+  driveFileId   String?
+  mimeType      String        @default("image/png")
+  sizeBytes     Int           @default(0)
   /// generated | exported | failed
-  status      String        @default("generated")
-  error       String?
-  costUsd     Float         @default(0)
+  status        String        @default("generated")
+  error         String?
+  costUsd       Float         @default(0)
   /// Kisisellestirmeli tasarimda ornek surum etiketi ("Emma · 2026"); bos = yer tutuculu sablon
-  sampleLabel String?
+  sampleLabel   String?
   /// Bolume aktarilinca olusan SKU
   exportedSkuId String?
-  createdAt   DateTime      @default(now())
+  createdAt     DateTime      @default(now())
 
   @@index([promptId])
   @@index([status])

@@ -29,6 +29,18 @@ export type CatalogStyle = {
   notes: string;
   sizes: string[];
   sizeChart: Record<string, SizeChartRow>;
+  /** Etkin Etsy kategorisi: modelinki, yoksa ana turun varsayilani */
+  taxonomyId?: number | null;
+  /** Ana turun varsayilan kategorisi */
+  categoryTaxonomyId?: number | null;
+  /** Modelin kendi secimi (bos = ana turden) */
+  ownTaxonomyId?: number | null;
+  /** Beden basina bos urun maliyeti (USD) */
+  costs?: Record<string, number>;
+  /** Olmayan beden-renk kombinasyonlari: "3XL|<colorId>" */
+  unavailable?: string[];
+  /** Modelin renkleri (ana liste kimlikleri) */
+  colorIds?: string[];
 };
 
 /** Veritabanindaki model rengi (kullanici ekler). */

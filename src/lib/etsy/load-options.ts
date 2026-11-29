@@ -97,3 +97,16 @@ export async function loadTaxonomyProperties(taxonomyId: number): Promise<Taxono
     return { ok: false, error: await serverError(err, "st.unknownError", 1000) };
   }
 }
+
+// Katalog: Etsy kategori listesi (yalnizca okuma). Sunucu belleginde 1 saat tutulur; Etsy bagli degilse bos liste.
+let taxonomyCache: { at: number; list: TaxonomyOption[] } | null = null;
+export async function loadTaxonomyOptions(): Promise<TaxonomyOption[]> {
+  if (taxonomyCache && Date.now() - taxonomyCache.at < 3_600_000) return taxonomyCache.list;
+  try {
+    const list = flattenTaxonomy(await (await getEtsy()).getSellerTaxonomyNodes());
+    taxonomyCache = { at: Date.now(), list };
+    return list;
+  } catch {
+    return [];
+  }
+}

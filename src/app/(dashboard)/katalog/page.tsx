@@ -28,16 +28,16 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
 
   const brandId = first(sp.brand);
   if (brandId) {
-    const b = await getBrandView(brandId);
+    const [b, colors] = await Promise.all([getBrandView(brandId), listSharedColors()]);
     if (!b) notFound();
-    return <BrandView key={b.id} brand={{ id: b.id, name: b.name, category: b.category }} models={b.models} />;
+    return <BrandView key={b.id} brand={{ id: b.id, name: b.name, category: b.category }} models={b.models} colors={colors} />;
   }
 
   const catId = first(sp.cat);
   if (catId) {
     const c = await getCategoryTree(catId);
     if (!c) notFound();
-    return <CategoryView key={c.id} category={{ id: c.id, name: c.name }} brands={c.brands.map((b) => ({ id: b.id, name: b.name, models: b.models.length, modelNames: b.models.map((m) => m.style || m.name).slice(0, 8) }))} />;
+    return <CategoryView key={c.id} category={{ id: c.id, name: c.name, taxonomyId: c.taxonomyId }} brands={c.brands.map((b) => ({ id: b.id, name: b.name, models: b.models.length, modelNames: b.models.map((m) => m.style || m.name).slice(0, 8) }))} />;
   }
 
   const categories = await listCategories();

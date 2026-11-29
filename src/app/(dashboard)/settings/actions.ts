@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { saveCostDefaults, type CostDefaults } from "@/lib/settings";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
@@ -418,4 +419,16 @@ export async function clearFeatureFolderAction(kind: string): Promise<ActionResu
   } catch (err) {
     return await fail(err, "srv.settings.saveFailed");
   }
+}
+
+/** Genel urun maliyetleri (baski, ambalaj, kargo, diger; USD, kalem basina). */
+export async function saveCostDefaultsAction(input: CostDefaults): Promise<ActionResult> {
+  await requireSession();
+  const n = z.number().min(0).max(1000);
+  const p = z.object({ print: n, packaging: n, shipping: n, other: n }).safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Geçersiz değer." };
+  await saveCostDefaults(p.data);
+  await logActivity({ action: "settings.costs", entityType: "settings", label: "Genel ürün maliyetleri güncellendi", details: p.data });
+  revalidatePath("/settings");
+  return { ok: true };
 }
