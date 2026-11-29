@@ -780,3 +780,37 @@ model StudioImage {
   @@index([promptId])
   @@index([status])
 }
+
+/// Kisisellestirme sablonu: yapay zekanin cizdigi resim (varyant basina StudioImage) + duzenlenebilir yazi katmanlari. Yazilar her zaman degistirilebilir.
+model DesignTemplate {
+  id        String   @id @default(cuid())
+  name      String
+  promptId  String?
+  specId    String?
+  /// Baski tuvali (px, 300 ppi)
+  width     Int      @default(4500)
+  height    Int      @default(5400)
+  /// JSON: { "dark": StudioImage.id, "light": ..., "neutral": ... }
+  images    String   @default("{}")
+  /// JSON: katmanlar (bkz. src/lib/studio/template-core.ts)
+  layers    String   @default("[]")
+  /// JSON: alanlar [{ placeholder, label, example, maxChars, required }]
+  fields    String   @default("[]")
+  /// JSON: ornek degerler [{ "NAME": "Emma" }]
+  samples   String   @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([promptId])
+}
+
+/// Kullanicinin yukledigi font (.ttf/.otf/.woff/.woff2); dosya Drive'da (Tasarim Studyosu klasoru).
+model CustomFont {
+  id          String   @id @default(cuid())
+  family      String   @unique
+  fileName    String
+  driveFileId String
+  mimeType    String
+  sizeBytes   Int
+  createdAt   DateTime @default(now())
+}

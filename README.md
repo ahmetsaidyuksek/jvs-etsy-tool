@@ -402,7 +402,8 @@ Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 - Ortam değişkenleri: `GEMINI_API_KEY` (zorunlu; aistudio.google.com, faturalandırma açık), isteğe bağlı `REMOVE_BG_API_KEY`, `PHOTOROOM_API_KEY`. Anahtarlar yalnızca sunucuda kullanılır.
 - API: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` (`x-goog-api-key`); görselde `generationConfig.responseModalities ["TEXT","IMAGE"]` ve `imageConfig {aspectRatio, imageSize}`; yanıt `candidates[0].content.parts[].inlineData`.
 - Görseller Drive'da `Tasarım Stüdyosu` klasörüne (sunucudan; 5 MB üstü resumable) kaydedilir; temizlik tarayıcıda yapılır; bölüme aktarma mevcut yükleme akışını kullanır.
-- Migration: `20261215000000_design_studio`.
+- Kişiselleştirme şablonları (`/studyo/sablonlar`): Fabric.js 7.4.0 yalnızca etkileşim; yazı ve görsel `src/lib/studio/editor-render.ts` ile 2D canvas'ta çizilir, dışa aktarma aynı kodla (PNG'ye 300 ppi `pHYs`). Fontlar: Google Fonts `<link>` + `/api/studio/font/{id}` (`FontFace`).
+- Migration: `20261215000000_design_studio`, `20261216000000_personal_samples`, `20261217000000_design_templates`.
 
 ## Bildirimler, Katalog ve Drive özellik klasörleri
 

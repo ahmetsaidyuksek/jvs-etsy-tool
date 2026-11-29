@@ -25,6 +25,7 @@ export const de: Dictionary = {
       system: "System",
     },
     items: {
+      templates: "Personalisierungsvorlagen",
       upload: "Designs hochladen",
       prompts: "Prompt-Generator",
       generate: "Designs erzeugen",

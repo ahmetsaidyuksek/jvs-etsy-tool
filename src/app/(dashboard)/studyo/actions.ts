@@ -131,8 +131,6 @@ const genSchema = z.object({
   imageModel: z.string().regex(/^[a-z0-9.\-]{3,80}$/i).optional(),
   imageSize: z.enum(IMAGE_SIZES as unknown as [string, ...string[]]).optional(),
   aspectRatio: z.enum(ASPECT_RATIOS).optional(),
-  /** Kisisellestirmeli ornek surum: specin ornek set sirasi (bos = sablon) */
-  sample: z.number().int().min(0).max(9).nullish(),
 });
 
 /** Tek gorsel (bir prompt x bir varyant). Istemci sirayla cagirir. */
@@ -145,7 +143,7 @@ export async function generateImageAction(input: z.input<typeof genSchema>): Pro
       ...(p.data.imageModel ? { imageModel: p.data.imageModel } : {}),
       ...(p.data.imageSize ? { imageSize: p.data.imageSize as StudioSettings["imageSize"] } : {}),
       ...(p.data.aspectRatio ? { aspectRatio: p.data.aspectRatio } : {}),
-    }, p.data.sample ?? null);
+    });
     refresh();
     return { ok: true, data: img };
   } catch (err) {
@@ -230,4 +228,112 @@ export async function saveStudioSettingsAction(s: StudioSettings): Promise<Studi
   } catch (err) {
     return fail(err);
   }
+}
+
+// --- Kisisellestirme sablonlari ----------------------------------------------------------------------------
+
+import {
+  createTemplateFromPrompt,
+  deleteFont,
+  deleteTemplate,
+  duplicateTemplate,
+  saveTemplate,
+  suggestLayout,
+  uploadFont,
+} from "@/lib/studio/templates";
+import type { TemplateData } from "@/lib/studio/template-core";
+
+const refreshTemplates = (id?: string) => {
+  revalidatePath("/studyo/sablonlar");
+  if (id) revalidatePath(`/studyo/sablonlar/${id}`);
+};
+
+export async function createTemplateAction(promptId: string): Promise<StudioResult<{ id: string; aiLayout: boolean }>> {
+  await requireSession();
+  if (!id64.safeParse(promptId).success) return invalid();
+  try {
+    const r = await createTemplateFromPrompt(promptId);
+    await logActivity({ action: "studio.template", entityType: "settings", label: "Kişiselleştirme şablonu oluşturuldu", details: r });
+    refreshTemplates();
+    return { ok: true, data: r };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+const tplSchema = z.object({
+  name: z.string().max(100),
+  width: z.number().int().min(300).max(10000),
+  height: z.number().int().min(300).max(10000),
+  images: z.record(z.string(), z.string().max(64)),
+  layers: z.array(z.record(z.string(), z.unknown())).max(30),
+  fields: z.array(z.object({ placeholder: z.string().max(30), label: z.string().max(60), example: z.string().max(80), maxChars: z.number().int().min(1).max(256), required: z.boolean() })).max(10),
+  samples: z.array(z.record(z.string().max(30), z.string().max(80))).max(20),
+});
+
+export async function saveTemplateAction(id: string, data: TemplateData): Promise<StudioResult> {
+  await requireSession();
+  const p = tplSchema.safeParse(data);
+  if (!id64.safeParse(id).success || !p.success) return invalid();
+  try {
+    await saveTemplate(id, data);
+    refreshTemplates(id);
+    return { ok: true, data: null };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function suggestLayoutAction(id: string): Promise<StudioResult<number>> {
+  await requireSession();
+  if (!id64.safeParse(id).success) return invalid();
+  try {
+    const n = await suggestLayout(id);
+    refreshTemplates(id);
+    return { ok: true, data: n };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function duplicateTemplateAction(id: string, targetPromptId: string | null): Promise<StudioResult<string>> {
+  await requireSession();
+  if (!id64.safeParse(id).success || (targetPromptId !== null && !id64.safeParse(targetPromptId).success)) return invalid();
+  try {
+    const nid = await duplicateTemplate(id, targetPromptId);
+    refreshTemplates();
+    return { ok: true, data: nid };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function deleteTemplateAction(id: string): Promise<StudioResult> {
+  await requireSession();
+  if (!id64.safeParse(id).success) return invalid();
+  await deleteTemplate(id);
+  refreshTemplates();
+  return { ok: true, data: null };
+}
+
+/** Font yukleme: dosya base64 olarak gelir (en fazla 3 MB). */
+export async function uploadFontAction(family: string, fileName: string, base64: string): Promise<StudioResult<{ id: string; family: string }>> {
+  await requireSession();
+  const p = z.object({ family: z.string().min(1).max(80), fileName: z.string().min(1).max(200), base64: z.string().min(10).max(4_200_000) }).safeParse({ family, fileName, base64 });
+  if (!p.success) return invalid();
+  try {
+    const r = await uploadFont(p.data.family, p.data.fileName, Buffer.from(p.data.base64, "base64"));
+    refreshTemplates();
+    return { ok: true, data: r };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function deleteFontAction(id: string): Promise<StudioResult> {
+  await requireSession();
+  if (!id64.safeParse(id).success) return invalid();
+  await deleteFont(id);
+  refreshTemplates();
+  return { ok: true, data: null };
 }

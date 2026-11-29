@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, Crop, Eraser, FolderTree, History, Images, Layers, LayoutDashboard, Lightbulb, Package, Plus, Radar, Receipt, Settings, Shirt, Sparkles, Tags, Trash2, Upload, type LucideIcon } from "lucide-react";
+import { Activity, CalendarDays, Crop, Eraser, FolderTree, History, Images, Layers, LayoutDashboard, Lightbulb, PenTool, Package, Plus, Radar, Receipt, Settings, Shirt, Sparkles, Tags, Trash2, Upload, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -55,6 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Tasarım üret", labelKey: "nav.items.generate", href: "/studyo/uret", icon: Sparkles },
       { label: "Tasarım temizle", labelKey: "nav.items.clean", href: "/studyo/temizle", icon: Eraser },
       { label: "Set ve kişiselleştirme", labelKey: "nav.items.specs", href: "/studyo/setler", icon: Layers },
+      { label: "Kişiselleştirme şablonları", labelKey: "nav.items.templates", href: "/studyo/sablonlar", icon: PenTool },
       { label: "API fiyatları", labelKey: "nav.items.pricing", href: "/studyo/fiyatlar", icon: Receipt },
     ],
   },

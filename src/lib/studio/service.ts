@@ -16,8 +16,6 @@ import {
   parsePromptDrafts,
   personalizationInstructions,
   placeholdersOf,
-  sampleEditPrompt,
-  sampleLabel,
   variantEditPrompt,
   type PromptRequest,
   type SpecLite,
@@ -327,68 +325,46 @@ async function storeImage(data: Buffer, mimeType: string, baseName: string): Pro
 }
 
 /**
- * Prompt'tan bir varyant uretir. Ayni prompt icin daha once uretilmis bir sablon gorsel varsa, tutarlilik icin o gorsel duzenlenerek
- * (yeniden renklendirilerek) uretilir; yoksa metinden uretilir. Kisisellestirmeli setlerde tasarim sabit yer tutucularla (NAME, YEAR...)
- * sablon olarak uretilir. `sampleIndex` verilirse o varyantin sablonundaki yer tutucular ornek degerlerle degistirilir.
+ * Prompt'tan bir varyant uretir. Ayni prompt icin daha once uretilmis bir gorsel varsa, tutarlilik icin o gorsel duzenlenerek
+ * (yeniden renklendirilerek) uretilir; yoksa metinden uretilir. Kisisellestirmeli setlerde alici yazisi icin alan BOS birakilir;
+ * yazilar sonradan duzenleyicide (Kisisellestirme sablonlari) katman olarak eklenir.
  */
-export async function generateStudioImage(promptId: string, variant: Variant, opts: Partial<StudioSettings> = {}, sampleIndex: number | null = null): Promise<StudioImageDTO> {
+export async function generateStudioImage(promptId: string, variant: Variant, opts: Partial<StudioSettings> = {}): Promise<StudioImageDTO> {
   const p = await prisma.designPrompt.findUnique({ where: { id: promptId }, include: { spec: true } });
   if (!p) throw new StudioError("studio.err.notFound");
   const s = { ...(await getStudioSettings()), ...opts };
   const personal = p.spec?.kind === "personal";
   const placeholders = personal ? placeholdersOf(parseJson<SpecLite["fields"]>(p.spec!.fields, [])) : [];
-  let sample: SpecSample | null = null;
-  if (sampleIndex !== null) {
-    sample = personal ? (parseSamples(p.spec!.samples)[sampleIndex] ?? null) : null;
-    if (!sample) throw new StudioError("studio.err.noSample");
-  }
 
-  const download = async (fileId: string, mime: string) => {
-    const f = await downloadFile(fileId, 40 * 1024 * 1024);
-    return { data: f.body, mimeType: mime || f.contentType };
-  };
   let input: { data: Buffer; mimeType: string } | null = null;
   let parentId: string | null = null;
-  let promptText: string;
-  if (sample) {
-    // Ornek surum: ayni varyantin sablonundan
-    const tpl = await prisma.studioImage.findFirst({
-      where: { promptId, variant, sampleLabel: null, status: { not: "failed" }, driveFileId: { not: null }, background: { not: "none" } },
-      orderBy: { createdAt: "desc" },
-    });
-    if (!tpl?.driveFileId) throw new StudioError("studio.err.noTemplate");
-    input = await download(tpl.driveFileId, tpl.mimeType);
-    parentId = tpl.id;
-    promptText = sampleEditPrompt(sample, variant);
-  } else {
-    const parent = await prisma.studioImage.findFirst({
-      where: { promptId, sampleLabel: null, status: { not: "failed" }, driveFileId: { not: null }, background: { not: "none" } },
-      orderBy: { createdAt: "asc" },
-    });
-    if (parent?.driveFileId && parent.variant !== variant) {
-      try {
-        input = await download(parent.driveFileId, parent.mimeType);
-        parentId = parent.id;
-      } catch {
-        input = null;
-      }
+  const parent = await prisma.studioImage.findFirst({
+    where: { promptId, sampleLabel: null, status: { not: "failed" }, driveFileId: { not: null }, background: { not: "none" } },
+    orderBy: { createdAt: "asc" },
+  });
+  if (parent?.driveFileId && parent.variant !== variant) {
+    try {
+      const f = await downloadFile(parent.driveFileId, 40 * 1024 * 1024);
+      input = { data: f.body, mimeType: parent.mimeType || f.contentType };
+      parentId = parent.id;
+    } catch {
+      input = null;
     }
-    promptText = input ? variantEditPrompt(variant, placeholders) : imagePrompt(p.prompt, variant, p.text, placeholders);
   }
+  const promptText = input ? variantEditPrompt(variant, placeholders) : imagePrompt(p.prompt, variant, p.text, placeholders);
 
   const cost = imageCost(s.imageModel, s.imageSize);
-  const label = sample ? sampleLabel(sample) : null;
   try {
     const img = await generateImage({ model: s.imageModel, prompt: promptText, aspectRatio: s.aspectRatio, imageSize: s.imageSize, inputImage: input });
-    const driveFileId = await storeImage(img.data, img.mimeType, `${p.title || p.keyword} - ${variant}${label ? ` - ${label}` : personal ? " - sablon" : ""}`);
+    const driveFileId = await storeImage(img.data, img.mimeType, `${p.title || p.keyword} - ${variant}`);
     const row = await prisma.studioImage.create({
-      data: { promptId, parentId, variant, model: s.imageModel, imageSize: s.imageSize, aspectRatio: s.aspectRatio, background: VARIANT_BG[variant].name, driveFileId, mimeType: img.mimeType, sizeBytes: img.data.byteLength, costUsd: cost, sampleLabel: label },
+      data: { promptId, parentId, variant, model: s.imageModel, imageSize: s.imageSize, aspectRatio: s.aspectRatio, background: VARIANT_BG[variant].name, driveFileId, mimeType: img.mimeType, sizeBytes: img.data.byteLength, costUsd: cost },
     });
     if (p.status === "new") await prisma.designPrompt.update({ where: { id: promptId }, data: { status: "generated" } });
     return (await listImagesByIds([row.id]))[0];
   } catch (err) {
     const msg = err instanceof Error ? err.message.slice(0, 300) : "error";
-    await prisma.studioImage.create({ data: { promptId, variant, model: s.imageModel, imageSize: s.imageSize, aspectRatio: s.aspectRatio, background: VARIANT_BG[variant].name, status: "failed", error: msg, sampleLabel: label } });
+    await prisma.studioImage.create({ data: { promptId, variant, model: s.imageModel, imageSize: s.imageSize, aspectRatio: s.aspectRatio, background: VARIANT_BG[variant].name, status: "failed", error: msg } });
     throw err;
   }
 }

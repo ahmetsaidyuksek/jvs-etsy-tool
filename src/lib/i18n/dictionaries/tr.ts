@@ -25,6 +25,7 @@ export const tr = {
       system: "Sistem",
     },
     items: {
+      templates: "Kişiselleştirme şablonları",
       upload: "Tasarım yükleme",
       prompts: "Prompt üretici",
       generate: "Tasarım üret",

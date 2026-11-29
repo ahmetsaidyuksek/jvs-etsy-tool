@@ -82,7 +82,7 @@ test("user prompt includes spec parts and personalization", () => {
   assert.match(u, /Number of distinct design prompts: 20/);
   assert.match(u, /front \(small pocket logo\); back \(large\)/);
   const p = buildPromptUser({ keyword: "name shirt", count: 3, styles: [], audience: "kids", includeText: false, textHint: "", notes: "", spec: { name: "Name", kind: "personal", parts: [], fields: [{ label: "Name", example: "Emma", maxChars: 12, required: true }], promptNotes: "" } });
-  assert.match(p, /NAME \(Name, buyer types up to 12 characters\)/);
+  assert.match(p, /NAME \(Name, up to 12 characters\)/);
   assert.match(personalizationInstructions([{ label: "Name", example: "Emma", maxChars: 12, required: true }]), /Name: max 12 characters \(e\.g\. Emma\)/);
 });
 
@@ -99,7 +99,7 @@ test("pricing helpers", () => {
   assert.ok(promptBatchCost("gemini-3.5-flash-lite", 10) < 0.01);
 });
 
-import { autoSamples, placeholderOf, placeholdersOf, sampleEditPrompt, sampleLabel } from "./prompt-core";
+import { autoSamples, placeholderOf, placeholdersOf, sampleLabel } from "./prompt-core";
 
 test("placeholders: explicit, derived from label, de-duplicated", () => {
   assert.equal(placeholderOf({ label: "İsim" }), "NAME");
@@ -110,7 +110,7 @@ test("placeholders: explicit, derived from label, de-duplicated", () => {
   assert.deepEqual(placeholdersOf([{ label: "Name" }, { label: "Kid name" }, { label: "Year" }]), ["NAME", "NAME 2", "YEAR"]);
 });
 
-test("personal template prompt asks for literal placeholder tokens", () => {
+test("personal prompts leave the buyer text area empty (text is an editable layer)", () => {
   const u = buildPromptUser({
     keyword: "teacher name shirt",
     count: 2,
@@ -121,14 +121,14 @@ test("personal template prompt asks for literal placeholder tokens", () => {
     notes: "",
     spec: { name: "Teacher", kind: "personal", parts: [], fields: [{ label: "Name", example: "Ms Emma", maxChars: 12, required: true }, { label: "Year", example: "2026", maxChars: 4, required: false }], promptNotes: "" },
   });
-  assert.match(u, /FIXED uppercase placeholder token/);
-  assert.match(u, /NAME \(Name, buyer types up to 12 characters\); YEAR/);
-  assert.match(u, /Never invent real names/);
-  assert.match(imagePrompt("A apple", "light", "NAME", ["NAME", "YEAR"]), /"NAME", "YEAR" literally/);
-  assert.match(variantEditPrompt("dark", ["NAME"]), /Keep the placeholder tokens "NAME"/);
+  assert.match(u, /must NOT contain it: NAME \(Name, up to 12 characters\); YEAR/);
+  assert.match(u, /completely EMPTY area/);
+  assert.match(u, /Never draw names, years, placeholder words/);
+  assert.match(imagePrompt("A apple", "light", "", ["NAME", "YEAR"]), /EMPTY areas for the buyer text \(NAME, YEAR\)/);
+  assert.match(variantEditPrompt("dark", ["NAME"]), /Keep the reserved empty text areas empty/);
 });
 
-test("auto samples and sample edit prompt", () => {
+test("auto samples for editor previews", () => {
   const fields = [
     { label: "Name", example: "Emma", maxChars: 6, required: true },
     { label: "Year", example: "", maxChars: 4, required: true },
@@ -140,7 +140,4 @@ test("auto samples and sample edit prompt", () => {
   assert.ok(s.every((x) => x.NAME.length <= 6));
   assert.equal(new Set(s.map((x) => x.NAME)).size, 3);
   assert.equal(sampleLabel(s[0]), "Emma · 2026");
-  const e = sampleEditPrompt({ NAME: "Liam", YEAR: "2025" }, "neutral");
-  assert.match(e, /"NAME" -> "Liam", "YEAR" -> "2025"/);
-  assert.match(e, /#FF00FF/);
 });

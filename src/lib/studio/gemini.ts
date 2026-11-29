@@ -64,10 +64,12 @@ async function call(model: string, body: unknown): Promise<GenerateResponse> {
 const partsOf = (r: GenerateResponse): Part[] => r.candidates?.[0]?.content?.parts ?? [];
 
 /** Metin uretimi. `json` ise yanit JSON olarak istenir (responseMimeType). */
-export async function generateText(args: { model: string; system: string; user: string; json?: boolean; temperature?: number }): Promise<string> {
+export async function generateText(args: { model: string; system: string; user: string; json?: boolean; temperature?: number; images?: { data: Buffer; mimeType: string }[] }): Promise<string> {
+  const parts: unknown[] = [{ text: args.user }];
+  for (const img of args.images ?? []) parts.push({ inlineData: { mimeType: img.mimeType, data: img.data.toString("base64") } });
   const r = await call(args.model, {
     systemInstruction: { parts: [{ text: args.system }] },
-    contents: [{ role: "user", parts: [{ text: args.user }] }],
+    contents: [{ role: "user", parts }],
     generationConfig: { temperature: args.temperature ?? 0.9, ...(args.json ? { responseMimeType: "application/json" } : {}) },
   });
   const text = partsOf(r)

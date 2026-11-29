@@ -158,10 +158,10 @@ export function buildPromptUser(r: PromptRequest): string {
       const phs = placeholdersOf(s.fields);
       lines.push(
         [
-          `These designs are PERSONALIZABLE TEMPLATES ("${s.name}"). Each customizable element must be rendered as a FIXED uppercase placeholder token, spelled exactly: ${s.fields.map((f, i) => `${phs[i]} (${f.label}, buyer types up to ${f.maxChars} characters)`).join("; ")}.`,
-          "Never invent real names, years or wording for these elements; write the placeholder tokens literally.",
-          "Give each placeholder its own clean, uncluttered area with a single consistent, highly legible font, sized so the longest allowed value still fits; never overlap placeholders with artwork.",
-          `Any other text in the design must be fixed text that stays the same for every buyer. Put the full design text, including the placeholder tokens, in the "text" field (e.g. "${phs.join(" ")}").`,
+          `These designs are PERSONALIZABLE ("${s.name}"). The buyer's custom text will be added LATER as an editable text layer, so the artwork must NOT contain it: ${s.fields.map((f, i) => `${phs[i]} (${f.label}, up to ${f.maxChars} characters)`).join("; ")}.`,
+          "In each prompt, describe exactly where a clean, completely EMPTY area is left for that text (for example: an empty horizontal band below the illustration, or an empty center of a circular badge), large enough for the longest value.",
+          "Never draw names, years, placeholder words, blank banners with fake text, or any lettering in those areas.",
+          `Short fixed text that stays the same for every buyer is allowed; put ONLY that fixed text in the "text" field (or empty string). Mention the reserved empty areas at the end of the prompt.`,
         ].join(" "),
       );
     }
@@ -218,7 +218,7 @@ export function imagePrompt(base: string, variant: Variant, text: string, placeh
     base.trim(),
     text ? `Text in the design, spelled exactly: "${text}".` : "",
     placeholders.length
-      ? `This is a personalizable template: render the placeholder tokens ${placeholders.map((p) => `"${p}"`).join(", ")} literally in uppercase, each in its own clear area with one legible font; they will be replaced with buyer text later.`
+      ? `This is a personalizable design: leave clean, completely EMPTY areas for the buyer text (${placeholders.join(", ")}); it will be added later as an editable layer. Do not draw any names, years, placeholder words or fake lettering there.`
       : "",
     "Print-ready t-shirt graphic: flat 2D artwork only, centered, isolated, generous empty margin around it, crisp clean edges, no gradients fading into the background, no drop shadow on the background, no t-shirt, no mockup, no frame, no watermark.",
     ink,
@@ -237,18 +237,8 @@ export function variantEditPrompt(variant: Variant, placeholders: readonly strin
       : variant === "light"
         ? "for DARK colored shirts: recolor the artwork with light inks such as white, cream and pastels (no pure black)"
         : "for both light and dark shirts: recolor with mid-tone colors and a thin outline (no magenta)";
-  const keep = placeholders.length ? ` Keep the placeholder tokens ${placeholders.map((p) => `"${p}"`).join(", ")} exactly as written, in the same font, size and position.` : "";
+  const keep = placeholders.length ? " Keep the reserved empty text areas empty; do not add any names or lettering there." : "";
   return `Recreate this exact same t-shirt design (same composition, shapes, text and spelling) ${what}. Keep it flat 2D and print-ready.${keep} Replace the background with one perfectly flat solid ${bg.hex} (${bg.name}) color with no texture or shadow.`;
-}
-
-/** Sablondaki yer tutuculari ornek degerlerle degistiren duzenleme (font, boyut, renk, konum ve zemin ayni kalir). */
-export function sampleEditPrompt(sample: SpecSample, variant: Variant): string {
-  const bg = VARIANT_BG[variant];
-  const pairs = Object.entries(sample)
-    .filter(([, v]) => v.trim())
-    .map(([ph, v]) => `"${ph}" -> "${v}"`)
-    .join(", ");
-  return `Edit this t-shirt design: replace the placeholder text exactly as follows: ${pairs}. Spell the new text exactly, use the same font, weight, size, color, alignment and position as the placeholder it replaces (shrink slightly only if needed to fit). Keep every other element pixel-identical and keep the background a perfectly flat solid ${bg.hex} (${bg.name}).`;
 }
 
 /** Etsy kisisellestirme talimati (alici icin) alanlardan. */
