@@ -20,6 +20,10 @@ import { FeeCard } from "./fee-card";
 import { MockupOptionsCard } from "./mockup-options-card";
 import { ImportCard } from "./import-card";
 import { SyncLinkCard } from "./sync-link-card";
+import { StudioCard } from "./studio-card";
+import { isGeminiConfigured } from "@/lib/studio/gemini";
+import { configuredBgProviders } from "@/lib/studio/bg-providers";
+import { getStudioSettings } from "@/lib/studio/service";
 
 /** GOOGLE_REDIRECT_URI origin (Picker API anahtari kisiti ipucu). */
 function googleRedirectOrigin(): string | null {
@@ -50,6 +54,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
     getMockupOptions(),
   ]);
   const featureSettings = await getAllFeatureFolderSettings();
+  const studioSettings = await getStudioSettings();
   const featureFolders = FEATURE_FOLDER_KINDS.map((kind) => ({ kind, custom: featureSettings[kind], defaultName: FEATURE_DEFAULT_NAMES[kind] }));
   const usable = status.connected;
 
@@ -147,6 +152,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       ),
     },
     { id: "mockup", label: t("st.tabs.mockup"), content: <MockupOptionsCard initial={mockupOptions} /> },
+    { id: "yapay-zeka", label: t("studio.settings.tab"), badge: isGeminiConfigured() ? null : "!", badgeTone: "warn", content: <StudioCard initial={studioSettings} geminiOn={isGeminiConfigured()} providers={configuredBgProviders()} /> },
     {
       id: "senkron",
       label: t("st.tabs.sync"),

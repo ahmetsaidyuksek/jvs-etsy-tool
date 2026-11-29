@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Copy, ExternalLink, Info, Loader2, RefreshCw, Star } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, ExternalLink, Info, Loader2, RefreshCw, Sparkles, Star } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -129,6 +129,9 @@ export function NicheResultView({
               {refreshing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
               {t("niche.form.refresh")}
             </Button>
+            <Link href={`/studyo/prompt?q=${encodeURIComponent(result.keyword)}`} className="inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm hover:bg-muted" data-testid="niche-to-prompts">
+              <Sparkles className="size-4" /> {t("studio.bulk.fromNiche")}
+            </Link>
           </div>
         </CardHeader>
         <CardContent className="grid gap-6 md:grid-cols-[11rem_1fr_1fr]">

@@ -446,3 +446,17 @@ export async function uploadSmallFile(args: {
     throw errorFor(res.status);
   }
 }
+
+/**
+ * Sunucudaki bayti Drive'a yukler: kucukse (<= 5 MB) multipart, buyukse sunucudan resumable oturum + tek PUT.
+ * Gorsel uretimi gibi sunucuda olusan dosyalar icin (tarayici akisinda kullanilmaz).
+ */
+export async function uploadServerFile(args: { name: string; parentId: string; mimeType: string; data: Uint8Array }): Promise<{ id: string }> {
+  if (args.data.byteLength <= 5 * 1024 * 1024) return { id: (await uploadSmallFile(args)).id };
+  const { uploadUrl } = await createResumableUpload({ name: args.name, parentId: args.parentId, mimeType: args.mimeType, size: args.data.byteLength, origin: "http://localhost" });
+  const res = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": args.mimeType }, body: Buffer.from(args.data) });
+  if (!res.ok) throw new DriveError(`Drive yüklemeyi reddetti (${res.status}).`, res.status);
+  const body = (await res.json().catch(() => ({}))) as { id?: string };
+  if (!body.id) throw new DriveError("Drive yanıtı beklenmedik biçimde.", 502);
+  return { id: body.id };
+}

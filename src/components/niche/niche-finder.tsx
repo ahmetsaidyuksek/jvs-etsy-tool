@@ -1,6 +1,8 @@
 "use client";
 
-import { Loader2, Search, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Loader2, Search, Sparkles, Trash2 } from "lucide-react";
+import { generatePromptsForIdeasAction } from "@/app/(dashboard)/studyo/actions";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -234,6 +236,20 @@ function IdeaTable({ ideas, onSearch, onOpen, onChanged }: { ideas: IdeaRow[]; o
   const [seasonFilter, setSeasonFilter] = useState<SeasonKey | "" | "none">("");
   const [pending, setPending] = useState<string | null>(null);
   const seasonName = (k: SeasonKey) => t(`seasons.names.${k}` as TranslationKey);
+  // Toplu prompt uretimi (Tasarim studyosu)
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [perIdea, setPerIdea] = useState(3);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulkPrompts = async () => {
+    setBulkBusy(true);
+    const r = await generatePromptsForIdeasAction({ ideaIds: [...picked], perIdea, base: { styles: [], audience: "", includeText: true, textHint: "", notes: "" } });
+    setBulkBusy(false);
+    if (!r.ok) return void toast.error(r.error);
+    const created = r.data.reduce((a, x) => a + x.created, 0);
+    for (const x of r.data) if (x.error) toast.error(`${x.keyword}: ${x.error}`);
+    if (created > 0) toast.success(t("studio.bulk.done", { count: created, ideas: r.data.filter((x) => x.created > 0).length }));
+    setPicked(new Set());
+  };
 
   const patch = async (id: string, p: Parameters<typeof updateNicheIdeaAction>[1]) => {
     setPending(id);
@@ -287,10 +303,27 @@ function IdeaTable({ ideas, onSearch, onOpen, onChanged }: { ideas: IdeaRow[]; o
               ))}
             </select>
           </div>
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-2" data-testid="ideas-bulk-prompts">
+            <span className="text-sm font-medium">{t("studio.bulk.title")}</span>
+            <span className="text-xs text-muted-foreground">{t("studio.prompt.selected", { count: picked.size })}</span>
+            <label className="flex items-center gap-1 text-xs">
+              {t("studio.bulk.perIdea")}
+              <input type="number" min={1} max={10} value={perIdea} onChange={(e) => setPerIdea(Math.max(1, Math.min(10, Number(e.target.value) || 1)))} className="h-7 w-14 rounded-md border bg-background px-1.5" />
+            </label>
+            <Button size="sm" disabled={picked.size === 0 || bulkBusy} onClick={() => void bulkPrompts()}>
+              {bulkBusy ? <Loader2 className="animate-spin" /> : <Sparkles />} {t("studio.bulk.run", { count: picked.size * perIdea })}
+            </Button>
+            <Link href="/studyo/prompt" className="ml-auto text-xs text-primary underline-offset-4 hover:underline">
+              {t("nav.items.prompts")} →
+            </Link>
+          </div>
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-8">
+                    <input type="checkbox" aria-label={t("brand.colors.selectAll")} checked={rows.length > 0 && rows.every((r) => picked.has(r.id))} onChange={(e) => setPicked(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())} />
+                  </TableHead>
                   <TableHead>{t("niche.ideas.keyword")}</TableHead>
                   <TableHead>{t("niche.ideas.season")}</TableHead>
                   <TableHead>{t("niche.ideas.status")}</TableHead>
@@ -305,6 +338,9 @@ function IdeaTable({ ideas, onSearch, onOpen, onChanged }: { ideas: IdeaRow[]; o
               <TableBody>
                 {rows.map((i) => (
                   <TableRow key={i.id} className={cn(pending === i.id && "opacity-60")}>
+                    <TableCell>
+                      <input type="checkbox" aria-label={i.keyword} checked={picked.has(i.id)} onChange={(e) => setPicked((prev) => { const n = new Set(prev); if (e.target.checked) n.add(i.id); else n.delete(i.id); return n; })} />
+                    </TableCell>
                     <TableCell className="font-medium">
                       <span className={cn("mr-1.5 inline-block size-2 rounded-full", IDEA_STATUS_DOT[i.status])} aria-hidden />
                       {i.keyword}

@@ -704,3 +704,75 @@ model CatalogModel {
 
   @@index([brandId])
 }
+
+/// Coklu / kisisellestirilebilir tasarim tanimi: parcalar (on, arka, kol...) ve alicinin dolduracagi alanlar. Prompt uretimi ve ilan kisisellestirmesi icin.
+model DesignSpec {
+  id           String         @id @default(cuid())
+  name         String         @unique
+  /// single | multi | personal
+  kind         String         @default("multi")
+  /// JSON dizi: [{ placement, note }]
+  parts        String         @default("[]")
+  /// JSON dizi: [{ label, example, maxChars, required }]
+  fields       String         @default("[]")
+  /// Prompt'a eklenecek tasarim notlari (stil, yerlesim, yazi alani)
+  promptNotes  String         @default("")
+  /// Etsy kisisellestirme talimati (alici icin)
+  instructions String         @default("")
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  prompts      DesignPrompt[]
+}
+
+/// Tasarim prompt'u (yapay zeka ile ya da elle). Gorseller StudioImage.
+model DesignPrompt {
+  id        String        @id @default(cuid())
+  keyword   String        @default("")
+  title     String        @default("")
+  prompt    String
+  style     String        @default("")
+  /// Tasarimdaki yazi (bos = yazisiz)
+  text      String        @default("")
+  /// front | back | sleeve | pocket ...
+  placement String        @default("front")
+  ideaId    String?
+  specId    String?
+  spec      DesignSpec?   @relation(fields: [specId], references: [id], onDelete: SetNull)
+  /// ai | manual
+  source    String        @default("ai")
+  /// new | generated | archived
+  status    String        @default("new")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  images    StudioImage[]
+
+  @@index([status])
+  @@index([ideaId])
+}
+
+/// Gemini ile uretilen tasarim gorseli (Drive'da "Tasarim Studyosu" klasorunde). Varyant: base | dark (koyu murekkep, acik tisort) | light (acik murekkep, koyu tisort) | neutral.
+model StudioImage {
+  id          String        @id @default(cuid())
+  promptId    String?
+  prompt      DesignPrompt? @relation(fields: [promptId], references: [id], onDelete: SetNull)
+  parentId    String?
+  variant     String        @default("dark")
+  model       String
+  imageSize   String        @default("2K")
+  aspectRatio String        @default("1:1")
+  /// Uretimde istenen duz zemin: white | black | magenta
+  background  String        @default("white")
+  driveFileId String?
+  mimeType    String        @default("image/png")
+  sizeBytes   Int           @default(0)
+  /// generated | exported | failed
+  status      String        @default("generated")
+  error       String?
+  costUsd     Float         @default(0)
+  /// Bolume aktarilinca olusan SKU
+  exportedSkuId String?
+  createdAt   DateTime      @default(now())
+
+  @@index([promptId])
+  @@index([status])
+}

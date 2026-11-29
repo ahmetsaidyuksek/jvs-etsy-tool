@@ -397,6 +397,13 @@ Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 - Önce tüm kombinasyonlar çizilip tek ekranda gösterilir. Her ilana girecek görseller seçilir; beğenilmeyenler **Tekrar çiz** ile yenilenir.
 - **Hepsini sırayla Drive'a yükle**: görseller `<SKU klasörü> / <profil adı>` altına sırayla yüklenir ve taslak ilanlara bağlanır. Yarıda kalırsa kaldığı yerden devam eder. **Seçilmeyenleri de Drive'a kaydet** ve **Önceki mockup'ları çöpe taşı** seçenekleri vardır.
 
+## Tasarım stüdyosu (Gemini)
+
+- Ortam değişkenleri: `GEMINI_API_KEY` (zorunlu; aistudio.google.com, faturalandırma açık), isteğe bağlı `REMOVE_BG_API_KEY`, `PHOTOROOM_API_KEY`. Anahtarlar yalnızca sunucuda kullanılır.
+- API: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` (`x-goog-api-key`); görselde `generationConfig.responseModalities ["TEXT","IMAGE"]` ve `imageConfig {aspectRatio, imageSize}`; yanıt `candidates[0].content.parts[].inlineData`.
+- Görseller Drive'da `Tasarım Stüdyosu` klasörüne (sunucudan; 5 MB üstü resumable) kaydedilir; temizlik tarayıcıda yapılır; bölüme aktarma mevcut yükleme akışını kullanır.
+- Migration: `20261215000000_design_studio`.
+
 ## Bildirimler, Katalog ve Drive özellik klasörleri
 
 - **Bildirim zili** (üst çubuk): Kurulum (eksik ayarlar) + Bildirimler (`Notification` tablosu). Yeni sipariş kontrolü `GET /shops/{shop}/receipts` ile **yalnızca okur** (`transactions_r` izni zaten istenir); alıcı bilgisi saklanmaz; açık sayfada en fazla 5 dakikada bir ve gece cron'unda (`/api/cron/purge-trash`). İlk çalışmada geçmiş siparişler bildirilmez.

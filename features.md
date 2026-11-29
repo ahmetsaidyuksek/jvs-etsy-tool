@@ -11,8 +11,10 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Atölye teması:** sıcak tonlu, sade bir arayüz; açık ve koyu mod (üstteki tema düğmesi, tercih hatırlanır).
 - **Dil değiştirici (TR / EN / DE):** üst çubukta. Arayüz Türkçe, İngilizce ve Almanca çalışır; tercih çerezde saklanır. Almanca terimler: *Inserat* (ilan), *Abschnitt* (bölüm), *Papierkorb* (silinenler). Gizli `/admin` paneli ve veritabanına yazılmış eski günlük kayıtları Türkçe kalır.
 - **Kenar çubuğu:**
-  - Ana: **Ana sayfa** (Yapılacaklar), **Liste üret**, **İlanlar**.
-  - **Araçlar:** Bölümler, Niş takvimi, Niş bulucu, Profiller, Katalog, Mockup şablonları, Mockup üret, Boşluk kırp.
+  - **Ana sayfa** (Yapılacaklar).
+  - **Liste:** Liste üret, İlanlar.
+  - **Listeleme:** Bölümler, Tasarım yükleme, Profiller, Katalog, Mockup şablonları, Boşluk kırp.
+  - **Niş ve tasarım:** Niş takvimi, Niş bulucu, Prompt üretici, Tasarım üret, Tasarım temizle, Set ve kişiselleştirme, API fiyatları.
   - **Sistem:** Sağlık ve senkron, Silinenler, Günlük, Ayarlar ve en altta **Çıkış yap**.
 - **Üst çubuk:** arama (Ctrl+K), **bildirim zili**, dil, tema. Çıkış düğmesi üst çubuktan kaldırıldı (sol menüde).
 - **Bildirim zili:** iki bölüm.
@@ -169,10 +171,10 @@ Katalog tamamen **senin eklediğin** verilerden oluşur (2026-11-29'da önceki h
 - **Veri:** `CatalogCategory` → `CatalogBrand` → `CatalogModel` (+ `CatalogColor.styleKey` = model kimliği). Migration `20261214000000_user_catalog`.
 - **Profil ↔ katalog:** profil düzenleyicisinde **Boş ürün modeli** katalogdaki modellerden seçilir (`ana tür · marka kod – ad`); `{size_chart}` (ölçü tablosu girildiyse) `{fabric}` `{brand}` `{care}` kodları çözülür. Sunucu şablon çözümünden önce modelleri yükler (`loadCatalogRegistry`). Silinen bir model, ona bağlı profillerden otomatik kaldırılır; kayıtta bilinmeyen model kimliği temizlenir.
 
-## Katalog: Mockup şablonları (`/bos-mockuplar`) ve Mockup üret (`/mockup`)
+## Mockup şablonları (`/bos-mockuplar`) ve mockup üretimi (yalnızca Liste üret'te)
 
 - **Mockup şablonları** (eski adı Boş mockuplar; Drive klasörünün adı değişmedi): global kütüphane. 2026-11-29'da tüm renkleri silindi (mockup'ı olan renk olsaydı kalırdı); renkleri yeniden sen eklersin. **Renk eklerken** addan renk otomatik bulunur ve yanında gösterilir, ton önerilir; renk seçiciyle elle değiştirilebilir (`MockupColor.hex`). Her mockup bir kütüphane rengine bağlıdır (Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama) ve ön/arka/cep/omuz/kol/yaka için birden çok baskı kutusu taşıyabilir. Seçenek listeleri **Ayarlar → Mockup şablonu seçenekleri** kartından yönetilir. Drive'dan toplu içe aktarma vardır.
-- **Mockup üret:** mevcut SKU'lar için SKU × profil çiftlerinden taslak ilan ve görsel üretir (sihirbazın 2. adımıyla aynı bileşen). Mürekkep tonuyla uyumsuz renkler atlanır, zaten var olan çiftler tekrar oluşturulmaz.
+- **Mockup üretimi** artık yalnızca Liste üret'in 2. adımında (eski `/mockup` adresi oraya yönlenir). Mevcut SKU'lar için SKU × profil çiftlerinden taslak ilan ve görsel üretir (sihirbazın 2. adımıyla aynı bileşen). Mürekkep tonuyla uyumsuz renkler atlanır, zaten var olan çiftler tekrar oluşturulmaz.
   - **Filtreler:** çizilen görseller Tişört türü, Cinsiyet, Görünüm ve Tasarım yeri çoklu seçimleriyle süzülür; "Tümünü seç / temizle" yalnızca görünenlere uygulanır.
   - **Mockup'lar tarayıcıda çizilir:** tasarım baskı kutusuna döndürme, perspektif, gölge ve kırışıklıkla yerleştirilir. **Önce hepsini çiz**, sonra her ilana girecek görselleri seç; **Hepsini sırayla Drive'a yükle** görselleri `SKU klasörü / <profil adı>` altına yükleyip taslaklara bağlar (yarıda kalırsa devam eder).
   - **Etsy varyasyon görselleri:** renk varyasyonlu ilan Etsy'ye gönderilirken her rengin ilk mockup görseli o rengin varyasyon görseli yapılır; hata verirse gönderim başarısız sayılmaz, uyarı yazılır.
@@ -190,6 +192,31 @@ Tasarımın etrafındaki boş alanı **sıfır boşlukla** keser. Pikseller, ren
 - **Çıktı:** `<ad>_kirp.png`, özgün çözünürlük, **300 ppi** (`pHYs`).
 - **SKU klasörüne kaydet:** kaynak SKU tasarımıysa PNG, SKU klasörü içindeki **`Kirpilmis`** alt klasörüne yüklenir (tarayıcıdan doğrudan Drive'a). Özgün dosya değiştirilmez/silinmez. Günlüğe `upload.trim` yazılır.
 - Kod: `src/lib/imgtrim/` (`trim` saf ve testli, `png-phys`, `filenames`, `browser`), arayüz `src/components/imgtrim/trim-tool.tsx`. i18n: `trim-parts` (TR/EN/DE).
+
+## Tasarım yükleme (`/tasarim-yukle`)
+
+Eski Mockup üret sayfasının yerini aldı. Baskı dosyaları SKU'lara gruplanıp doğrudan Drive'a yüklenir (Liste üret'in "Sıfırdan tasarım at" ekranıyla aynı). Bitince "Devam" Liste üret'in mockup adımını açar.
+
+## Niş ve tasarım stüdyosu (`/studyo/...`)
+
+Gemini API ile nişten tasarıma: **Niş bulucu → Prompt üretici → Tasarım üret → Tasarım temizle → bölüme SKU → Liste üret**. Anahtar: Vercel ortam değişkeni `GEMINI_API_KEY` (Ayarlar → Yapay zekâ; anahtar uygulamaya yazılmaz). Etsy'ye hiçbir şey gönderilmez.
+
+- **Prompt üretici** (`/studyo/prompt`): niş/ifade, adet (1-20), stiller, kime, yazı olsun/olmasın + yazı fikirleri, notlar ve isteğe bağlı **set/kişiselleştirme tanımı**. Gemini metin modeli (varsayılan `gemini-3.5-flash-lite`) Etsy'de satan, baskıya hazır, marka/telif içermeyen prompt'lar yazar (JSON). Prompt'lar düzenlenir, elle eklenir, arşivlenir, silinir; seçilenler Tasarım üret'e gider. Niş bulucu sonucunda "Bu niş için prompt üret" bağlantısı var.
+- **Toplu prompt** (Niş bulucu → Takip listesi): nişleri seç, niş başına adet ver, **Toplu prompt üret**.
+- **Tasarım üret** (`/studyo/uret`): prompt seç, görsel modeli (varsayılan **Nano Banana 2.1** `gemini-nano-banana-2.1`), boyut (1K/2K/4K), oran, varyantlar:
+  - **Koyu mürekkep** (açık tişört; beyaz zeminde), **Açık mürekkep** (koyu tişört; siyah zeminde), **Nötr** (her ikisi; macenta zeminde).
+  - İlk varyant prompt'tan, sonrakiler **aynı tasarımın yeniden renklendirilmesiyle** (görsel düzenleme) üretilir; tasarım tutarlı kalır.
+  - Tahmini maliyet ve son 30 gün harcaması gösterilir. Görseller tek tek üretilir (`maxDuration` 300 sn) ve Drive'da **Tasarım Stüdyosu** klasörüne kaydedilir (`StudioImage`); klasör Ayarlar → Google Drive → Özellik klasörleri'nden değiştirilebilir.
+- **Tasarım temizle** (`/studyo/temizle`): tarayıcıda, ücretsiz:
+  - **Zemin kaldırma:** varyantın zemin rengi (beyaz/siyah/macenta) renk anahtarıyla şeffaflaştırılır; yumuşak kenarda zemin rengi pikselden ayrılır (hale kalmaz); "Yalnızca dış zemin" tasarım içindeki aynı rengi korur.
+  - **Leke silme:** belirtilen pikselden küçük opak adacıklar silinir.
+  - **Boşluk kırpma:** Boşluk kırp ile aynı yöntem; 300 ppi PNG.
+  - **Önizle** (açık ve koyu zeminde), **ZIP indir**, **bölüme aktar**: her prompt bir SKU, her varyant o SKU'nun bir tasarımı (mürekkep tonu varyanttan); dosyalar tarayıcıdan doğrudan Drive'daki SKU klasörüne yüklenir. Sonra Liste üret'te mockup ve ilan.
+  - **Harici arka plan API'si** (isteğe bağlı): `REMOVE_BG_API_KEY` ya da `PHOTOROOM_API_KEY` tanımlıysa seçilen görseller o servisle şeffaflaştırılır (yeni görsel kaydı).
+- **Set ve kişiselleştirme** (`/studyo/setler`): çoklu (ön + arka + kol + cep + ense parçaları ve notları) ve kişiselleştirilebilir (alan adı, örnek değer, en fazla karakter, zorunlu) tasarım tanımları (`DesignSpec`). Prompt üretici parçalar için ayrı prompt yazar, kişiselleştirmede yazı alanı bırakıp örnek değeri yer tutucu yapar. **Alıcı talimatı** alanlardan otomatik oluşur (≤ 1024 karakter), kopyalanıp profilin kişiselleştirme sorusuna yapıştırılır.
+- **API fiyatları** (`/studyo/fiyatlar`): Gemini görsel modelleri (1K/2K/4K, batch), metin modelleri (1M token), arka plan/leke servisleri (remove.bg, Photoroom, fal.ai Bria / Ideogram, BiRefNet, Clipdrop, Gemini düzenleme) ve uygulamadaki durumları; 100 tasarım × 2 varyant örnek maliyeti; kaynak bağlantıları (`src/lib/studio/pricing.ts`, 2026-11-29).
+- **Ayarlar → Yapay zekâ:** anahtar durumu ve kurulum adımları, metin/görsel modeli (listeden ya da elle model kimliği), varsayılan boyut ve oran, harici arka plan API'leri.
+- Veri: `DesignSpec`, `DesignPrompt`, `StudioImage` (migration `20261215000000_design_studio`). Kod: `src/lib/studio/` (`prompt-core`, `cleanup`, `pricing` saf ve testli; `gemini`, `service`, `bg-providers` sunucu), arayüz `src/components/studio/`.
 
 ## Sistem
 

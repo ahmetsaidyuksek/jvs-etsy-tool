@@ -5,6 +5,9 @@ import { prisma } from "@/lib/db";
 import { BACKUP_FOLDER_NAME } from "@/lib/backup/format";
 import { LIBRARY_FOLDER_NAME } from "@/lib/mockup-library/types";
 import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
+
+/** Tasarim studyosunun ham (uretilen) gorselleri */
+export const STUDIO_FOLDER_NAME = "Tasarım Stüdyosu";
 import { DriveError } from "./errors";
 import { ensureFolderPath, ensureRootFolder, findChildFolderByName, getFile, moveFile, FOLDER_MIME } from "./client";
 import { getConnectionInfo } from "./connection";
@@ -17,6 +20,7 @@ export const FEATURE_DEFAULT_NAMES: Record<FeatureFolderKind, string> = {
   profiles: PROFILES_FOLDER_NAME,
   mockupLibrary: LIBRARY_FOLDER_NAME,
   backups: BACKUP_FOLDER_NAME,
+  studio: STUDIO_FOLDER_NAME,
 };
 
 export async function getFeatureFolderSetting(kind: FeatureFolderKind): Promise<FeatureFolderSetting | null> {
@@ -99,7 +103,9 @@ export async function setFeatureFolder(kind: FeatureFolderKind, folderId: string
         ? (await prisma.listingProfile.findMany({ where: { driveFolderId: { not: null } }, select: { driveFolderId: true } })).map((p) => p.driveFolderId!)
         : kind === "mockupLibrary"
           ? (await prisma.libraryMockup.findMany({ where: { driveFileId: { not: null } }, select: { driveFileId: true } })).map((m) => m.driveFileId!)
-          : [];
+          : kind === "studio"
+            ? (await prisma.studioImage.findMany({ where: { driveFileId: { not: null } }, select: { driveFileId: true } })).map((m) => m.driveFileId!)
+            : [];
     for (const id of ids) {
       try {
         if ((await moveInto(id, f.id)) === "moved") moved++;
