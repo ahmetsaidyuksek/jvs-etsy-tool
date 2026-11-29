@@ -21,7 +21,7 @@ export const SHADE_LABELS: Record<Shade, string> = { light: "açık", dark: "koy
 
 export const asShade = (v: unknown): Shade => (v === "dark" ? "dark" : "light");
 
-export type MockupColorDTO = { id: string; name: string; shade: Shade; rank: number; mockupCount: number };
+export type MockupColorDTO = { id: string; name: string; shade: Shade; hex: string | null; rank: number; mockupCount: number };
 
 export type LibraryMockupDTO = {
   id: string;

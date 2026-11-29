@@ -319,6 +319,8 @@ model MockupColor {
   name      String          @unique
   /// light | dark (murekkep uyumu icin ton)
   shade     String          @default("light")
+  /// #RRGGBB: addan otomatik tahmin edilir, elle degistirilebilir (renk noktasi icin)
+  hex       String?
   rank      Int             @default(0)
   createdAt DateTime        @default(now())
   mockups   LibraryMockup[]

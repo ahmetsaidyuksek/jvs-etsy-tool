@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Check, Download, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Download, Pencil, Plus, Trash2, Wand2, X } from "lucide-react";
+import { guessColor, guessColorHex, shadeForHex } from "@/lib/colors/guess";
 import { deleteColorAction, importProfileColorsAction, moveColorAction, setColorSortAction, updateColorAction, type LibResult } from "@/app/(dashboard)/bos-mockuplar/actions";
 import { Button } from "@/components/ui/button";
-import { ColorSwatch } from "@/components/brand/color-swatch";
 import { Input } from "@/components/ui/input";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
@@ -38,7 +38,17 @@ function ColorRow({ c, first, last, busy, manual, run }: { c: MockupColorDTO; fi
   return (
     <li className="flex flex-wrap items-center gap-2 rounded-md border px-2 py-1.5" data-testid="color-row" data-color={c.name}>
       <ShadeDot shade={c.shade} />
-      <ColorSwatch name={c.name} />
+      <HexInput
+        value={c.hex}
+        ariaLabel={t("mlib.colors.hexAria", { name: c.name })}
+        disabled={busy}
+        onCommit={(hex) => void run(updateColorAction(c.id, { hex }))}
+      />
+      {c.hex && guessColorHex(c.name) !== c.hex && (
+        <Button type="button" size="icon-xs" variant="ghost" aria-label={t("mlib.colors.hexAuto")} title={t("mlib.colors.hexAuto")} disabled={busy} onClick={() => void run(updateColorAction(c.id, { hex: null }))}>
+          <Wand2 />
+        </Button>
+      )}
       {editing ? (
         <>
           <Input
@@ -97,6 +107,27 @@ function ColorRow({ c, first, last, busy, manual, run }: { c: MockupColorDTO; fi
   );
 }
 
+/** Renk seçici: değişince (bırakınca) kaydeder. */
+function HexInput({ value, ariaLabel, disabled, onCommit }: { value: string | null; ariaLabel: string; disabled?: boolean; onCommit: (hex: string) => void }) {
+  const [local, setLocal] = useState<string | null>(null);
+  const shown = local ?? value ?? "#cccccc";
+  return (
+    <input
+      type="color"
+      aria-label={ariaLabel}
+      title={value ?? ""}
+      disabled={disabled}
+      value={shown.toLowerCase()}
+      className="size-6 shrink-0 cursor-pointer rounded border bg-transparent p-0"
+      onChange={(e) => setLocal(e.target.value)}
+      onBlur={() => {
+        if (local && local.toUpperCase() !== (value ?? "").toUpperCase()) onCommit(local.toUpperCase());
+        setLocal(null);
+      }}
+    />
+  );
+}
+
 /** Kütüphane renk listesi: ad + ton (açık/koyu), sıralama, yeniden adlandırma (mockup'lar ve dosya adları güncellenir), yalnızca kullanılmayan renk silinir. */
 export function ColorsPanel({
   colors,
@@ -109,12 +140,24 @@ export function ColorsPanel({
   sort?: ColorSort;
   profiles?: ColorProfileOption[];
   onState: (s: LibraryState) => void;
-  onNewColor: (name: string, shade: Shade) => Promise<string | null>;
+  onNewColor: (name: string, shade: Shade, hex?: string | null) => Promise<string | null>;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
   const [shade, setShade] = useState<Shade>("light");
+  // Addan otomatik renk ve ton; kullanici elle degistirirse otomatik guncelleme durur
+  const [hex, setHex] = useState<string | null>(null);
+  const [hexTouched, setHexTouched] = useState(false);
+  const [shadeTouched, setShadeTouched] = useState(false);
+  const guess = name.trim() ? guessColor(name) : null;
+
+  function onNameChange(v: string) {
+    setName(v);
+    const g = v.trim() ? guessColor(v) : null;
+    if (!hexTouched) setHex(g?.hex ?? null);
+    if (!shadeTouched && g) setShade(shadeForHex(g.hex));
+  }
   const err = name.trim() ? colorNameError(name, t) : null;
   const [profileId, setProfileId] = useState(profiles[0]?.id ?? "");
   const darkCount = colors.filter((c) => c.shade === "dark").length;
@@ -144,9 +187,14 @@ export function ColorsPanel({
 
   async function add() {
     setBusy(true);
-    const id = await onNewColor(name.trim(), shade);
+    const id = await onNewColor(name.trim(), shade, hex);
     setBusy(false);
-    if (id) setName("");
+    if (id) {
+      setName("");
+      setHex(null);
+      setHexTouched(false);
+      setShadeTouched(false);
+    }
   }
 
   return (
@@ -159,13 +207,46 @@ export function ColorsPanel({
           <label htmlFor="color-new-name" className="text-sm font-medium">
             {t("mlib.colors.newColor")}
           </label>
-          <Input id="color-new-name" className="w-52" value={name} maxLength={40} placeholder={t("mlib.colors.newPlaceholder")} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && !err && (e.preventDefault(), void add())} />
+          <Input id="color-new-name" className="w-52" value={name} maxLength={40} placeholder={t("mlib.colors.newPlaceholder")} onChange={(e) => onNameChange(e.target.value)} onKeyDown={(e) => e.key === "Enter" && name.trim() && !err && (e.preventDefault(), void add())} />
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="color-new-hex" className="text-sm font-medium">
+            {t("mlib.colors.hexLabel")}
+          </label>
+          <div className="flex h-8 items-center gap-2">
+            <input
+              id="color-new-hex"
+              type="color"
+              data-testid="color-new-hex"
+              value={(hex ?? "#cccccc").toLowerCase()}
+              className="size-8 cursor-pointer rounded border bg-transparent p-0"
+              onChange={(e) => {
+                setHex(e.target.value.toUpperCase());
+                setHexTouched(true);
+                if (!shadeTouched) setShade(shadeForHex(e.target.value));
+              }}
+            />
+            <span className="w-40 text-xs text-muted-foreground" data-testid="color-new-hex-note">
+              {hexTouched
+                ? t("mlib.colors.hexManual", { hex: hex ?? "" })
+                : guess
+                  ? t(guess.source === "known" ? "mlib.colors.hexKnown" : "mlib.colors.hexWord", { hex: guess.hex })
+                  : name.trim()
+                    ? t("mlib.colors.hexNone")
+                    : t("mlib.colors.hexHint")}
+            </span>
+            {hexTouched && (
+              <Button type="button" size="icon-xs" variant="ghost" aria-label={t("mlib.colors.hexAuto")} title={t("mlib.colors.hexAuto")} onClick={() => (setHexTouched(false), setHex(guess?.hex ?? null))}>
+                <Wand2 />
+              </Button>
+            )}
+          </div>
         </div>
         <div className="space-y-1.5">
           <label htmlFor="color-new-shade" className="text-sm font-medium">
             {t("mlib.colors.shadeLabel")}
           </label>
-          <SingleSelect id="color-new-shade" className="w-28" value={shade} onChange={(v) => setShade(v === "dark" ? "dark" : "light")} options={SHADES.map((s) => ({ value: s, label: t(`mlib.shade.${s}`) }))} />
+          <SingleSelect id="color-new-shade" className="w-28" value={shade} onChange={(v) => (setShade(v === "dark" ? "dark" : "light"), setShadeTouched(true))} options={SHADES.map((s) => ({ value: s, label: t(`mlib.shade.${s}`) }))} />
         </div>
         <Button type="button" onClick={() => void add()} disabled={busy || !name.trim() || !!err} data-testid="color-add">
           <Plus /> {t("mlib.colors.add")}

@@ -1,9 +1,9 @@
-// Katalog alanı çeviri parçası: boş mockup kütüphanesi, baskı kutusu editörü, canlı önizleme (tr kaynak; en/de aynı şekle uymak zorunda).
+// Katalog alanı çeviri parçası: mockup şablonu kütüphanesi, baskı kutusu editörü, canlı önizleme (tr kaynak; en/de aynı şekle uymak zorunda).
 import type { Widen } from "./types";
 
 export const mockuplibTr = {
   mlib: {
-    title: "Boş Mockuplar",
+    title: "Mockup Şablonları",
     subtitle:
       "Tüm profillerin ortak boş tişört fotoğrafı kütüphanesi: renkler, tişört türü / cinsiyet / tasarım yeri / görünüm bilgileri ve baskı kutuları burada tutulur; profiller buradan mockup seçer.",
     shade: {
@@ -13,6 +13,14 @@ export const mockuplibTr = {
       darkAria: "Koyu renk",
     },
     colors: {
+      hexLabel: "Renk",
+      hexHint: "Adı yazınca renk otomatik seçilir",
+      hexKnown: "Bilinen marka rengi: {hex}",
+      hexWord: "Addan tahmin: {hex}",
+      hexNone: "Renk bulunamadı; elle seç",
+      hexManual: "Elle seçildi: {hex}",
+      hexAuto: "Otomatik renge dön (addan)",
+      hexAria: "{name} rengini değiştir",
       renamedOk: "Renk yeniden adlandırıldı; mockup dosya adları yenilendi.",
       nameAria: "{name} adı",
       save: "Kaydet",
@@ -26,7 +34,7 @@ export const mockuplibTr = {
       deleteTitle: "Rengi sil",
       deleted: "Renk silindi.",
       intro:
-        "Boş mockup renkleri profillerden bağımsızdır. Ad benzersizdir (büyük/küçük harf fark etmez). Bir rengi yeniden adlandırınca onu kullanan mockup'ların dosya adları yenilenir; profillerdeki renk eşleşmesi korunur. Yalnızca kullanılmayan renk silinebilir.",
+        "Mockup şablonu renkleri profillerden bağımsızdır. Ad benzersizdir (büyük/küçük harf fark etmez). Bir rengi yeniden adlandırınca onu kullanan mockup'ların dosya adları yenilenir; profillerdeki renk eşleşmesi korunur. Yalnızca kullanılmayan renk silinebilir.",
       newColor: "Yeni renk",
       newPlaceholder: "Ör. Black",
       shadeLabel: "Ton",
@@ -64,9 +72,9 @@ export const mockuplibTr = {
     import: {
       added: "{count} dosya Drive'dan eklendi.",
       pickerLabel: "Drive'dan ekle",
-      pickerTitle: "Boş mockup görsellerini seçin",
+      pickerTitle: "Mockup şablonu görsellerini seçin",
       onlyImages: "Yalnızca görsel dosyaları eklenebilir; diğerleri atlandı.",
-      dialogTitle: "Boş mockup olarak ekle",
+      dialogTitle: "Mockup şablonu olarak ekle",
       dialogDescription: "Her dosya için renk seçin; tişört türü, cinsiyet, tasarım yeri, görünüm ve açıklama isteğe bağlıdır. Baskı kutularını sonra düzenleyebilirsiniz.",
       moveIntoFolder: "Dosyaları Drive'daki \"Boş Mockuplar\" klasörüne taşı",
       cancel: "İptal",
@@ -91,8 +99,8 @@ export const mockuplibTr = {
       linkedProfiles: " Bağlı profiller: {names}.",
       notLinked: " Henüz hiçbir profile bağlı değil.",
       suggestFromBoxes: "Kutulardan öner",
-      noOthers: "Kütüphanede başka boş mockup yok",
-      copyTitle: "Bu kutuları kütüphanedeki diğer boş mockup'lara kopyala",
+      noOthers: "Kütüphanede başka mockup şablonu yok",
+      copyTitle: "Bu kutuları kütüphanedeki diğer mockup şablonlarına kopyala",
       saving: "Kaydediliyor...",
       save: "Kaydet",
     },
@@ -138,7 +146,7 @@ export const mockuplibTr = {
       clearFilters: "Süzgeçleri temizle",
       countOf: "{shown} / {total} mockup",
       selectedN: "{count} seçili",
-      deleteSelectedTitle: "{count} boş mockup silinsin mi?",
+      deleteSelectedTitle: "{count} mockup şablonu silinsin mi?",
       deleteSelected: "Seçilenleri sil",
       clearSelection: "Seçimi temizle",
       emptyLibrary: "Kütüphane boş. Yukarıdan mockup yükleyin ya da Drive'dan ekleyin.",
@@ -154,8 +162,8 @@ export const mockuplibTr = {
       infoImagesLink: "Görseller",
       infoEnd: " sekmesine bakın. ",
       garmentRule:
-        "Tişört türü kuralı: türü dolu mockup, bir profilde yalnızca profilin beden değerlerinden biri o türle başlıyorsa (örn. \"Long Sleeve / M\") kullanılır; türü boş mockup her yerde kullanılır. Ana görsel (yıldız) profilin Görseller sekmesinde işaretlenir.",
-      tabsAria: "Boş mockup bölümleri",
+        "Tişört türü kuralı: türü dolu mockup, bir profilde yalnızca profilin beden değerlerinden biri o türle başlıyorsa (örn. \"Long Sleeve / M\") kullanılır; türü mockup şablonu her yerde kullanılır. Ana görsel (yıldız) profilin Görseller sekmesinde işaretlenir.",
+      tabsAria: "Mockup şablonu bölümleri",
       tabMockups: "Mockuplar",
       tabColors: "Renkler",
     },
@@ -185,7 +193,7 @@ export const mockuplibTr = {
     placementsGroupAria: "Baskı yerleşimleri",
     help: "Boş alanda sürükleyerek kutu çizin; kutuyu sürükleyip taşıyın, köşelerinden boyutlandırın. Seçiliyken ok tuşları ince ayar, Delete siler.",
     surfaceAria: "Baskı alanı kutusu editörü",
-    blankAlt: "Boş mockup",
+    blankAlt: "Mockup şablonu",
     imageFailed: "Görsel yüklenemedi (Drive bağlantısını kontrol edin).",
     cornerAria: "Köşe: {name}",
     rotateAria: "Döndür (Shift: 15 derece adım)",
@@ -235,7 +243,7 @@ export const mockuplibTr = {
 
 export const mockuplibEn: Widen<typeof mockuplibTr> = {
   mlib: {
-    title: "Blank Mockups",
+    title: "Mockup Templates",
     subtitle:
       "The shared library of blank T-shirt photos for all profiles: colors, shirt type / gender / design placement / view details and print boxes live here; profiles pick their mockups from it.",
     shade: {
@@ -245,6 +253,14 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
       darkAria: "Dark color",
     },
     colors: {
+      hexLabel: "Color",
+      hexHint: "Typing the name picks the color automatically",
+      hexKnown: "Known brand color: {hex}",
+      hexWord: "Guessed from the name: {hex}",
+      hexNone: "No color found; pick one manually",
+      hexManual: "Picked manually: {hex}",
+      hexAuto: "Back to automatic color (from the name)",
+      hexAria: "Change the color of {name}",
       renamedOk: "Color renamed; mockup file names were updated.",
       nameAria: "Name of {name}",
       save: "Save",
@@ -258,7 +274,7 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
       deleteTitle: "Delete color",
       deleted: "Color deleted.",
       intro:
-        "Blank mockup colors are independent of profiles. Names are unique (case-insensitive). Renaming a color updates the file names of the mockups that use it; color matching in profiles is preserved. Only unused colors can be deleted.",
+        "Mockup template colors are independent of profiles. Names are unique (case-insensitive). Renaming a color updates the file names of the mockups that use it; color matching in profiles is preserved. Only unused colors can be deleted.",
       newColor: "New color",
       newPlaceholder: "E.g. Black",
       shadeLabel: "Shade",
@@ -296,9 +312,9 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
     import: {
       added: "{count} files added from Drive.",
       pickerLabel: "Add from Drive",
-      pickerTitle: "Select blank mockup images",
+      pickerTitle: "Select mockup template images",
       onlyImages: "Only image files can be added; the others were skipped.",
-      dialogTitle: "Add as blank mockups",
+      dialogTitle: "Add as mockup templates",
       dialogDescription: "Choose a color for each file; shirt type, gender, design placement, view and description are optional. You can edit the print boxes afterwards.",
       moveIntoFolder: "Move the files into the \"Boş Mockuplar\" folder in Drive",
       cancel: "Cancel",
@@ -323,8 +339,8 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
       linkedProfiles: " Linked profiles: {names}.",
       notLinked: " Not linked to any profile yet.",
       suggestFromBoxes: "Suggest from boxes",
-      noOthers: "There are no other blank mockups in the library",
-      copyTitle: "Copy these boxes to the other blank mockups in the library",
+      noOthers: "There are no other mockup templates in the library",
+      copyTitle: "Copy these boxes to the other mockup templates in the library",
       saving: "Saving...",
       save: "Save",
     },
@@ -370,7 +386,7 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
       clearFilters: "Clear filters",
       countOf: "{shown} / {total} mockups",
       selectedN: "{count} selected",
-      deleteSelectedTitle: "Delete {count} blank mockups?",
+      deleteSelectedTitle: "Delete {count} mockup templates?",
       deleteSelected: "Delete selected",
       clearSelection: "Clear selection",
       emptyLibrary: "The library is empty. Upload mockups above or add them from Drive.",
@@ -387,7 +403,7 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
       infoEnd: " tab. ",
       garmentRule:
         "Shirt type rule: a mockup with a type is used in a profile only if one of the profile's size values starts with that type (e.g. \"Long Sleeve / M\"); a mockup without a type is used everywhere. The main image (star) is marked on the profile's Images tab.",
-      tabsAria: "Blank mockup sections",
+      tabsAria: "Mockup template sections",
       tabMockups: "Mockups",
       tabColors: "Colors",
     },
@@ -417,7 +433,7 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
     placementsGroupAria: "Print placements",
     help: "Drag on an empty area to draw a box; drag a box to move it and resize it from its corners. When selected, arrow keys fine-tune and Delete removes it.",
     surfaceAria: "Print area box editor",
-    blankAlt: "Blank mockup",
+    blankAlt: "Mockup template",
     imageFailed: "The image could not be loaded (check the Drive connection).",
     cornerAria: "Corner: {name}",
     rotateAria: "Rotate (Shift: 15 degree steps)",
@@ -467,7 +483,7 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
 
 export const mockuplibDe: Widen<typeof mockuplibTr> = {
   mlib: {
-    title: "Leere Mockups",
+    title: "Mockup-Vorlagen",
     subtitle:
       "Die gemeinsame Bibliothek leerer T-Shirt-Fotos für alle Profile: Farben, Angaben zu Shirt-Typ / Geschlecht / Designposition / Ansicht und Druckboxen werden hier verwaltet; Profile wählen ihre Mockups von hier.",
     shade: {
@@ -477,6 +493,14 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
       darkAria: "Dunkle Farbe",
     },
     colors: {
+      hexLabel: "Farbe",
+      hexHint: "Beim Tippen des Namens wird die Farbe automatisch gewählt",
+      hexKnown: "Bekannte Markenfarbe: {hex}",
+      hexWord: "Aus dem Namen geschätzt: {hex}",
+      hexNone: "Keine Farbe gefunden; manuell wählen",
+      hexManual: "Manuell gewählt: {hex}",
+      hexAuto: "Zurück zur automatischen Farbe (aus dem Namen)",
+      hexAria: "Farbe von {name} ändern",
       renamedOk: "Farbe umbenannt; die Mockup-Dateinamen wurden aktualisiert.",
       nameAria: "Name von {name}",
       save: "Speichern",
@@ -490,7 +514,7 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
       deleteTitle: "Farbe löschen",
       deleted: "Farbe gelöscht.",
       intro:
-        "Die Farben der leeren Mockups sind unabhängig von Profilen. Der Name ist eindeutig (Groß-/Kleinschreibung egal). Beim Umbenennen einer Farbe werden die Dateinamen der Mockups, die sie verwenden, aktualisiert; die Farbzuordnung in Profilen bleibt erhalten. Nur nicht verwendete Farben können gelöscht werden.",
+        "Die Farben der Mockup-Vorlagen sind unabhängig von Profilen. Der Name ist eindeutig (Groß-/Kleinschreibung egal). Beim Umbenennen einer Farbe werden die Dateinamen der Mockups, die sie verwenden, aktualisiert; die Farbzuordnung in Profilen bleibt erhalten. Nur nicht verwendete Farben können gelöscht werden.",
       newColor: "Neue Farbe",
       newPlaceholder: "Z. B. Black",
       shadeLabel: "Ton",
@@ -530,7 +554,7 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
       pickerLabel: "Aus Drive hinzufügen",
       pickerTitle: "Bilder leerer Mockups auswählen",
       onlyImages: "Es können nur Bilddateien hinzugefügt werden; die übrigen wurden übersprungen.",
-      dialogTitle: "Als leere Mockups hinzufügen",
+      dialogTitle: "Als Mockup-Vorlagen hinzufügen",
       dialogDescription: "Wählen Sie für jede Datei eine Farbe; Shirt-Typ, Geschlecht, Designposition, Ansicht und Beschreibung sind optional. Die Druckboxen können Sie danach bearbeiten.",
       moveIntoFolder: "Dateien in den Drive-Ordner „Boş Mockuplar“ verschieben",
       cancel: "Abbrechen",
@@ -555,8 +579,8 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
       linkedProfiles: " Verknüpfte Profile: {names}.",
       notLinked: " Noch mit keinem Profil verknüpft.",
       suggestFromBoxes: "Aus Boxen vorschlagen",
-      noOthers: "Die Bibliothek enthält keine weiteren leeren Mockups",
-      copyTitle: "Diese Boxen auf die anderen leeren Mockups der Bibliothek kopieren",
+      noOthers: "Die Bibliothek enthält keine weiteren Mockup-Vorlagen",
+      copyTitle: "Diese Boxen auf die anderen Mockup-Vorlagen der Bibliothek kopieren",
       saving: "Wird gespeichert...",
       save: "Speichern",
     },
@@ -602,7 +626,7 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
       clearFilters: "Filter zurücksetzen",
       countOf: "{shown} / {total} Mockups",
       selectedN: "{count} ausgewählt",
-      deleteSelectedTitle: "{count} leere Mockups löschen?",
+      deleteSelectedTitle: "{count} Mockup-Vorlagen löschen?",
       deleteSelected: "Auswahl löschen",
       clearSelection: "Auswahl aufheben",
       emptyLibrary: "Die Bibliothek ist leer. Laden Sie oben Mockups hoch oder fügen Sie sie aus Drive hinzu.",
@@ -619,7 +643,7 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
       infoEnd: " des Profils. ",
       garmentRule:
         "Regel für den Shirt-Typ: Ein Mockup mit Typ wird in einem Profil nur verwendet, wenn einer der Größenwerte des Profils mit diesem Typ beginnt (z. B. „Long Sleeve / M“); ein Mockup ohne Typ wird überall verwendet. Das Hauptbild (Stern) wird auf der Registerkarte Bilder des Profils markiert.",
-      tabsAria: "Bereiche der leeren Mockups",
+      tabsAria: "Bereiche der Mockup-Vorlagen",
       tabMockups: "Mockups",
       tabColors: "Farben",
     },
@@ -649,7 +673,7 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
     placementsGroupAria: "Druckpositionen",
     help: "Ziehen Sie auf einer leeren Fläche, um eine Box zu zeichnen; ziehen Sie eine Box zum Verschieben und an den Ecken zum Ändern der Größe. Bei Auswahl: Pfeiltasten für Feinabstimmung, Entf löscht.",
     surfaceAria: "Editor für Druckbereich-Boxen",
-    blankAlt: "Leeres Mockup",
+    blankAlt: "Mockup-Vorlage",
     imageFailed: "Das Bild konnte nicht geladen werden (prüfen Sie die Drive-Verbindung).",
     cornerAria: "Ecke: {name}",
     rotateAria: "Drehen (Umschalt: 15-Grad-Schritte)",

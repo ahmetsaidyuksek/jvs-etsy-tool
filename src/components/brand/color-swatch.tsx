@@ -1,21 +1,21 @@
 "use client";
 
-import { colorHexByName } from "@/lib/brand-catalog/catalog";
+import { resolveColorHex } from "@/lib/colors/guess";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-/** Katalogdaki tahmini renk noktasi; renk katalogda yoksa hicbir sey cizmez (hex veritabaninda saklanmaz). */
-export function ColorSwatch({ name, styleKey, className }: { name: string; styleKey?: string | null; className?: string }) {
+/** Renk noktasi: kayitli renk kodu (hex) varsa o, yoksa addan tahmin; ikisi de yoksa hicbir sey cizmez. */
+export function ColorSwatch({ name, hex, className }: { name: string; hex?: string | null; className?: string }) {
   const t = useT();
-  const hex = colorHexByName(name, styleKey);
-  if (!hex) return null;
+  const value = resolveColorHex(name, hex);
+  if (!value) return null;
   return (
     <span
       aria-hidden
-      title={`${t("brand.swatchTitle")} ${hex}`}
+      title={`${t("brand.swatchTitle")} ${value}`}
       data-testid="color-swatch"
       className={cn("inline-block size-3.5 shrink-0 rounded-full border border-black/20 dark:border-white/30", className)}
-      style={{ backgroundColor: hex }}
+      style={{ backgroundColor: value }}
     />
   );
 }

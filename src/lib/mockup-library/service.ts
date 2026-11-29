@@ -1,4 +1,5 @@
 import "server-only";
+import { HEX_RE, guessColorHex } from "@/lib/colors/guess";
 import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
 import { prisma } from "@/lib/db";
 import {
@@ -82,7 +83,7 @@ export async function getLibraryState(): Promise<LibraryState> {
   ]);
   const colorRank = new Map(colors.map((c) => [c.id, c.rank]));
   const mockups = rows.map(mockupDTO).sort((a, b) => (colorRank.get(a.colorId) ?? 0) - (colorRank.get(b.colorId) ?? 0));
-  const colorDTOs: MockupColorDTO[] = colors.map((c) => ({ id: c.id, name: c.name, shade: asShade(c.shade), rank: c.rank, mockupCount: c._count.mockups }));
+  const colorDTOs: MockupColorDTO[] = colors.map((c) => ({ id: c.id, name: c.name, shade: asShade(c.shade), hex: c.hex ?? guessColorHex(c.name), rank: c.rank, mockupCount: c._count.mockups }));
   return { colors: colorDTOs, mockups, connected: connection !== null, colorSort };
 }
 
@@ -105,14 +106,16 @@ async function colorNameTaken(name: string, exceptId?: string): Promise<boolean>
   return all.some((c) => c.id !== exceptId && colorKey(c.name) === key);
 }
 
-export async function createColor(rawName: string, shade: Shade): Promise<LibraryState> {
+const cleanHex = (v: string | null | undefined): string | null => (v && HEX_RE.test(v.trim()) ? v.trim().toUpperCase() : null);
+
+export async function createColor(rawName: string, shade: Shade, hex?: string | null): Promise<LibraryState> {
   const name = rawName.trim().replace(/\s+/g, " ");
   const err = colorNameError(name);
   if (err) throw new UploadError(err);
   if (await colorNameTaken(name)) throw new UploadError(`"${name}" adlı bir renk zaten var.`);
   if ((await prisma.mockupColor.count()) >= MAX_MOCKUP_COLORS) throw new UploadError(`En fazla ${MAX_MOCKUP_COLORS} renk olabilir.`);
   const last = await prisma.mockupColor.aggregate({ _max: { rank: true } });
-  await prisma.mockupColor.create({ data: { name, shade, rank: (last._max.rank ?? 0) + 1 } });
+  await prisma.mockupColor.create({ data: { name, shade, hex: cleanHex(hex) ?? guessColorHex(name), rank: (last._max.rank ?? 0) + 1 } });
   await applyColorSort();
   return getLibraryState();
 }
@@ -121,11 +124,17 @@ export async function createColor(rawName: string, shade: Shade): Promise<Librar
  * Rengi gunceller. Ad degisirse: (1) rengi kullanan mockup'larin dosya adlari yeni ada gore yenilenir (Drive'da en iyi caba),
  * (2) adla eslesen profil baglantilari (colorValue bos) eski adi KALICI olarak tasir; boylece profillerin renk eslesmesi bozulmaz.
  */
-export async function updateColor(id: string, patch: { name?: string; shade?: Shade }): Promise<LibraryState> {
+export async function updateColor(id: string, patch: { name?: string; shade?: Shade; hex?: string | null }): Promise<LibraryState> {
   const color = await prisma.mockupColor.findUnique({ where: { id } });
   if (!color) throw new UploadError("Renk bulunamadı.");
-  const data: { name?: string; shade?: Shade } = {};
+  const data: { name?: string; shade?: Shade; hex?: string | null } = {};
   if (patch.shade && patch.shade !== asShade(color.shade)) data.shade = patch.shade;
+  // hex: gecerli kod = elle secilen; null = otomatige don (addan tahmin)
+  if (patch.hex !== undefined) {
+    const next = patch.hex === null ? null : cleanHex(patch.hex);
+    if (patch.hex !== null && !next) throw new UploadError("Geçersiz renk kodu.");
+    if (next !== color.hex) data.hex = next;
+  }
   const newName = patch.name === undefined ? undefined : patch.name.trim().replace(/\s+/g, " ");
   if (newName !== undefined && newName !== color.name) {
     const err = colorNameError(newName);
@@ -230,7 +239,7 @@ export async function addCatalogColors(items: readonly { name: string; shade: Sh
       skipped.push(it.name);
       continue;
     }
-    await prisma.mockupColor.create({ data: { name, shade: it.shade, rank: ++rank } });
+    await prisma.mockupColor.create({ data: { name, shade: it.shade, hex: guessColorHex(name), rank: ++rank } });
     taken.add(colorKey(name));
     added.push(name);
   }
@@ -268,7 +277,7 @@ export async function importProfileColors(profileId: string): Promise<{ state: L
       skipped++;
       continue;
     }
-    await prisma.mockupColor.create({ data: { name, shade: shadeOf(v), rank: ++rank } });
+    await prisma.mockupColor.create({ data: { name, shade: shadeOf(v), hex: guessColorHex(name), rank: ++rank } });
     taken.add(colorKey(name));
     added++;
   }

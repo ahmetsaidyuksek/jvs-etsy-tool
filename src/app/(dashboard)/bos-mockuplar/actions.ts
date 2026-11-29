@@ -43,13 +43,15 @@ function refresh() {
 
 // --- Renkler ---------------------------------------------------------------------------------
 
-export async function createColorAction(name: string, shade: "light" | "dark"): Promise<LibResult> {
+const hexSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Geçersiz renk kodu.");
+
+export async function createColorAction(name: string, shade: "light" | "dark", hex?: string | null): Promise<LibResult> {
   await requireSession();
-  const p = z.object({ name: z.string().max(100), shade: z.enum(SHADES) }).safeParse({ name, shade });
+  const p = z.object({ name: z.string().max(100), shade: z.enum(SHADES), hex: hexSchema.nullish() }).safeParse({ name, shade, hex });
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
-    const data = await createColor(p.data.name, p.data.shade);
-    await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Boş mockup rengi eklendi: ${p.data.name.trim()}` });
+    const data = await createColor(p.data.name, p.data.shade, p.data.hex);
+    await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Mockup şablonu rengi eklendi: ${p.data.name.trim()}` });
     refresh();
     return { ok: true, data };
   } catch (err) {
@@ -57,9 +59,9 @@ export async function createColorAction(name: string, shade: "light" | "dark"): 
   }
 }
 
-export async function updateColorAction(id: string, patch: { name?: string; shade?: "light" | "dark" }): Promise<LibResult> {
+export async function updateColorAction(id: string, patch: { name?: string; shade?: "light" | "dark"; hex?: string | null }): Promise<LibResult> {
   await requireSession();
-  const p = z.object({ id: id64, patch: z.object({ name: z.string().max(100).optional(), shade: z.enum(SHADES).optional() }) }).safeParse({ id, patch });
+  const p = z.object({ id: id64, patch: z.object({ name: z.string().max(100).optional(), shade: z.enum(SHADES).optional(), hex: hexSchema.nullable().optional() }) }).safeParse({ id, patch });
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
     const data = await updateColor(p.data.id, p.data.patch);

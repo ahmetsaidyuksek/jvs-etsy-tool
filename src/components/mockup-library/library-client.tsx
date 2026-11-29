@@ -163,8 +163,8 @@ export function LibraryClient({ initial, options, driveConnected, colorProfiles 
   }
 
   /** Yeni renk (yukleme satiri / duzenleme / Drive ice aktarma ortak): basariysa yeni rengin kimligi. */
-  async function addColor(name: string, shade: Shade): Promise<string | null> {
-    const res = await createColorAction(name, shade);
+  async function addColor(name: string, shade: Shade, hex?: string | null): Promise<string | null> {
+    const res = await createColorAction(name, shade, hex);
     if (!res.ok) {
       toast.error(res.error);
       return null;

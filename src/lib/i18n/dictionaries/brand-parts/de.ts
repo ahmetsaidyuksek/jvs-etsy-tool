@@ -46,7 +46,7 @@ export const brandPartsDe: BrandParts = {
       title: "Aktionen für die gewählten Farben",
       needColors: "Wähle zuerst Farben (nutze die Auswahlhilfen oben).",
       addMockups: "Zu Rohling-Mockup-Farben hinzufügen",
-      addMockupsHint: "Fügt fehlende Farben mit dem Katalogton zur Bibliothek Leere Mockups hinzu. Vorhandene werden übersprungen; deine Farbsortierung wird angewendet.",
+      addMockupsHint: "Fügt fehlende Farben mit dem Katalogton zur Bibliothek Mockup-Vorlagen hinzu. Vorhandene werden übersprungen; deine Farbsortierung wird angewendet.",
       addMockupsDone: "{added} Farben hinzugefügt, {skipped} waren schon vorhanden.",
       createProfile: "Profil aus diesem Modell erstellen",
       createProfileHint: "Legt ein neues, inaktives lokales Profil an: Size = Größen des Modells, Color = gewählte Farben. Gibt es dieselbe Farbe in der Bibliothek, gilt deren Ton.",
@@ -57,7 +57,7 @@ export const brandPartsDe: BrandParts = {
     },
     fitCheck: {
       title: "Farbabgleich",
-      hint: "Vergleicht die Farben dieses Modells mit deiner Bibliothek Leere Mockups.",
+      hint: "Vergleicht die Farben dieses Modells mit deiner Bibliothek Mockup-Vorlagen.",
       allMatched: "Alle Farben des Modells sind in der Bibliothek.",
       matched: "{matched}/{total} Farben in der Bibliothek",
       missingTitle: "In der Bibliothek fehlen ({count})",

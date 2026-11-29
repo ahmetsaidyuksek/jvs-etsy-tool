@@ -2,7 +2,7 @@
 export const brandPartsTr = {
   brand: {
     title: "Marka kataloğu",
-    subtitle: "Kullandığın boş ürün modelleri: kumaş, beden ölçüleri ve renkler. Buradan boş mockup renklerini ve yeni profilleri hazırlarsın.",
+    subtitle: "Kullandığın boş ürün modelleri: kumaş, beden ölçüleri ve renkler. Buradan mockup şablonu renklerini ve yeni profilleri hazırlarsın.",
     localNote: "Katalog uygulamanın içindedir; Etsy'ye hiçbir şey gönderilmez.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
     colorCount: "{count} renk",
@@ -43,8 +43,8 @@ export const brandPartsTr = {
     actions: {
       title: "Seçili renklerle işlemler",
       needColors: "Önce renk seç (aşağıdaki seçim yardımcılarını kullanabilirsin).",
-      addMockups: "Boş mockup renklerine ekle",
-      addMockupsHint: "Eksik renkleri Boş mockuplar kütüphanesine katalog tonuyla ekler. Var olanlar atlanır; sıralama kipin uygulanır.",
+      addMockups: "Mockup şablonu renklerine ekle",
+      addMockupsHint: "Eksik renkleri Mockup şablonları kütüphanesine katalog tonuyla ekler. Var olanlar atlanır; sıralama kipin uygulanır.",
       addMockupsDone: "{added} renk eklendi, {skipped} renk zaten vardı.",
       createProfile: "Bu modelden profil oluştur",
       createProfileHint: "Yeni, pasif bir yerel profil açar: Size = modelin bedenleri, Color = seçili renkler. Kütüphanede aynı renk varsa onun tonu geçerli olur.",
@@ -55,11 +55,11 @@ export const brandPartsTr = {
     },
     fitCheck: {
       title: "Renk uyumu",
-      hint: "Bu modelin renkleri ile Boş mockuplar kütüphanen karşılaştırılır.",
+      hint: "Bu modelin renkleri ile Mockup şablonları kütüphanen karşılaştırılır.",
       allMatched: "Modelin tüm renkleri kütüphanede var.",
       matched: "{matched}/{total} renk kütüphanede",
       missingTitle: "Kütüphanede eksik ({count})",
-      missingHint: "Bu renkler için boş mockup çekmen/yüklemen gerekir.",
+      missingHint: "Bu renkler için mockup şablonu çekmen/yüklemen gerekir.",
       notOfferedTitle: "Bu modelde olmayan kütüphane renkleri ({count})",
       notOfferedHint: "Kütüphanende var ama bu model sunmuyor (başka model için olabilir).",
       none: "Yok",

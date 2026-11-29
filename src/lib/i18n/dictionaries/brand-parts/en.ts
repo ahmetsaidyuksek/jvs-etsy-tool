@@ -4,7 +4,7 @@ import type { BrandParts } from "./types";
 export const brandPartsEn: BrandParts = {
   brand: {
     title: "Brand catalog",
-    subtitle: "The blank models you use: fabric, size measurements and colors. Prepare blank mockup colors and new profiles from here.",
+    subtitle: "The blank models you use: fabric, size measurements and colors. Prepare mockup template colors and new profiles from here.",
     localNote: "The catalog lives inside the app; nothing is sent to Etsy.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
     colorCount: "{count} colors",
@@ -45,8 +45,8 @@ export const brandPartsEn: BrandParts = {
     actions: {
       title: "Actions for the selected colors",
       needColors: "Select colors first (use the selection helpers above).",
-      addMockups: "Add to blank mockup colors",
-      addMockupsHint: "Adds the missing colors to the Blank mockups library with the catalog shade. Existing ones are skipped; your color sort is applied.",
+      addMockups: "Add to mockup template colors",
+      addMockupsHint: "Adds the missing colors to the Mockup templates library with the catalog shade. Existing ones are skipped; your color sort is applied.",
       addMockupsDone: "{added} colors added, {skipped} already existed.",
       createProfile: "Create a profile from this model",
       createProfileHint: "Opens a new inactive local profile: Size = the model's sizes, Color = the selected colors. If the library has the same color, its shade wins.",
@@ -57,11 +57,11 @@ export const brandPartsEn: BrandParts = {
     },
     fitCheck: {
       title: "Color match",
-      hint: "Compares this model's colors with your Blank mockups library.",
+      hint: "Compares this model's colors with your Mockup templates library.",
       allMatched: "All of the model's colors are in the library.",
       matched: "{matched}/{total} colors in the library",
       missingTitle: "Missing in the library ({count})",
-      missingHint: "You need to shoot/upload blank mockups for these colors.",
+      missingHint: "You need to shoot/upload mockup templates for these colors.",
       notOfferedTitle: "Library colors this model does not offer ({count})",
       notOfferedHint: "They are in your library but this model does not offer them (maybe for another model).",
       none: "None",
