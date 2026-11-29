@@ -1,4 +1,5 @@
 import "server-only";
+import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
 import type { EtsyApi } from "@/lib/etsy/client";
@@ -252,6 +253,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   const skuRow = listing.skuId
     ? await prisma.sku.findUnique({ where: { id: listing.skuId }, select: { code: true, _count: { select: { designs: true } } } })
     : null;
+  await loadCatalogRegistry();
   const profileRow = listing.profileId ? await prisma.listingProfile.findUnique({ where: { id: listing.profileId }, select: { catalogStyle: true } }) : null;
   const template = { skuCode: skuRow?.code ?? listing.sku, sectionName: sectionRow?.name ?? null, designCount: skuRow?._count.designs ?? null, catalogStyle: profileRow?.catalogStyle ?? null };
 

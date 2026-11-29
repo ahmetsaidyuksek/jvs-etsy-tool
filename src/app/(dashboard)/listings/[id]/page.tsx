@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getCatalogStyle } from "@/lib/brand-catalog/tree";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ExternalLink, Lock } from "lucide-react";
@@ -128,6 +129,7 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
     computeReadiness([listing], t),
   ]);
   const readinessResult = readiness.get(listing.id);
+  const catalogModel = await getCatalogStyle(profile?.catalogStyle);
   const imported = listing.origin === "imported";
   const [seoMap, stored, generated] = await Promise.all([
     computeSeo([listing]),
@@ -194,7 +196,7 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
         initial={formValuesFromListing(listing)}
         options={options}
         hints={buildDefaultHints(defaults, options)}
-        templateInfo={{ skuCode: skuRow?.code ?? listing.sku, sectionName: sectionRow?.name ?? null, designCount: skuRow?._count.designs ?? null, catalogStyle: profile?.catalogStyle ?? null }}
+        templateInfo={{ skuCode: skuRow?.code ?? listing.sku, sectionName: sectionRow?.name ?? null, designCount: skuRow?._count.designs ?? null, catalogStyle: catalogModel }}
       />
     </div>
   );

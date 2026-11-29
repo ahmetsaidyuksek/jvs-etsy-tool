@@ -1,5 +1,6 @@
 // "Yeni urun" sihirbazinin 3. ve 4. adimlari icin sunucu verisi: yeni taslak ilanlar, metin onizlemesi ve yayina hazirlik.
 import "server-only";
+import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
 import { prisma } from "@/lib/db";
 import { computeReadiness } from "@/lib/readiness/load";
 import { listListingsFull } from "@/lib/repositories/listings";
@@ -82,6 +83,7 @@ export async function loadWizardListings(ids: readonly string[]): Promise<Wizard
   const skuMap = new Map(skus.map((s) => [s.id, s]));
   const sectionMap = new Map(sections.map((s) => [s.id, s.name]));
   const profileMap = new Map(profiles.map((p) => [p.id, p.name]));
+  await loadCatalogRegistry();
   const catalogMap = new Map(profiles.map((p) => [p.id, p.catalogStyle]));
 
   return listings.map((l) => {

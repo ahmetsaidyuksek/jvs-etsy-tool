@@ -1,6 +1,7 @@
 // Otomatik baslik/etiket (sunucu): bolum adi -> Nis bulucu (Etsy herkese acik aramasi, YALNIZCA okuma, 6 saat onbellek)
 // -> rakip etiketleri ve baslik ifadeleri + etiket kutuphanesi. Yalnizca uygulamanin taslak ilanlari; Etsy'ye yazilmaz.
 import "server-only";
+import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
 import { prisma } from "@/lib/db";
 import { findStyle } from "@/lib/brand-catalog/catalog";
 import { searchNiche } from "@/lib/niche/service";
@@ -25,6 +26,7 @@ export async function suggestTitleTags(ids: readonly string[], opts: { onlyPlace
       profile: { select: { name: true, catalogStyle: true } },
     },
   });
+  await loadCatalogRegistry();
   const library = await libraryTagsForListings(rows.map((r) => r.id));
 
   // Bolum basina tek arama (onbellekli): en fazla 3 GET / bolum

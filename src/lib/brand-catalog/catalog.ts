@@ -1,77 +1,31 @@
-// Katalog yardimcilari: model arama, kategori/marka/kitle suzgeci, olcu tablosu metni, kumas/bakim metinleri. Saf (I/O yok).
-// Renkler veritabanindadir (bkz. service.ts); burada yalnizca adlarla calisilir.
-import { CATALOG_STYLES } from "./models";
-import { AUDIENCE_FILTERS, CATALOG_AUDIENCES, CATALOG_CATEGORIES, CATALOG_KINDS, type AudienceFilter, type CatalogCategory, type CatalogKind, type CatalogStyle } from "./types";
+// Katalog yardimcilari: model kaydi (registry), olcu tablosu metni, kumas/bakim metinleri. Saf (I/O yok).
+// Modeller veritabanindadir (bkz. service.ts). Sunucu `loadCatalogRegistry()` ile, istemci `registerCatalogModels()` ile kaydi doldurur;
+// boylece sablon cozumu (findStyle) esitzamanli kalir.
+import type { CatalogStyle } from "./types";
 
-export { CATALOG_STYLES, AUDIENCE_FILTERS, CATALOG_AUDIENCES, CATALOG_CATEGORIES, CATALOG_KINDS };
-export type { AudienceFilter, CatalogCategory, CatalogColor, CatalogKind, CatalogStyle } from "./types";
+export type { CatalogColor, CatalogStyle } from "./types";
 
-export const isCatalogCategory = (v: unknown): v is CatalogCategory => typeof v === "string" && (CATALOG_CATEGORIES as readonly string[]).includes(v);
-export const isCatalogKind = (v: unknown): v is CatalogKind => typeof v === "string" && (CATALOG_KINDS as readonly string[]).includes(v);
-export const isAudienceFilter = (v: unknown): v is AudienceFilter => typeof v === "string" && (AUDIENCE_FILTERS as readonly string[]).includes(v);
+let registry = new Map<string, CatalogStyle>();
 
-/** Kitle suzgeci: Yetiskin = unisex+kadin+erkek; Cocuk/Erkek cocuk/Kiz cocuk = genc (youth) + kucuk cocuk (toddler); Bebek = bebek. */
-export function matchesAudience(s: CatalogStyle, f: AudienceFilter): boolean {
-  const a = s.audience;
-  if (!a) return false;
-  switch (f) {
-    case "adult":
-      return a === "unisex" || a === "women" || a === "men";
-    case "unisex":
-      return a === "unisex";
-    case "women":
-      return a === "women";
-    case "men":
-      return a === "men" || a === "unisex";
-    case "kids":
-    case "boy":
-    case "girl":
-      return a === "youth" || a === "toddler";
-    case "baby":
-      return a === "baby";
-  }
+/** Kaydi tumuyle degistirir (sunucu: her yuklemede; istemci: sayfanin verdigi modellerle). */
+export function registerCatalogModels(models: readonly CatalogStyle[]): void {
+  registry = new Map(models.map((m) => [m.key, m]));
 }
 
-export type CatalogFilter = { category: CatalogCategory; brand?: string | null; kind?: CatalogKind | null; audience?: AudienceFilter | null; colorBlast?: boolean; q?: string | null };
+/** Kayitli modeller (kayit sirasiyla) */
+export const registeredModels = (): CatalogStyle[] => [...registry.values()];
 
-/** Suzulmus modeller (katalog sirasi korunur). */
-export function filterStyles(f: CatalogFilter, styles: readonly CatalogStyle[] = CATALOG_STYLES): CatalogStyle[] {
-  const q = (f.q ?? "").trim().toLowerCase();
-  return styles.filter(
-    (s) =>
-      s.category === f.category &&
-      (!f.brand || s.brand === f.brand) &&
-      (!f.kind || s.kind === f.kind) &&
-      (!f.audience || matchesAudience(s, f.audience)) &&
-      (!f.colorBlast || s.colorBlast === true) &&
-      (!q || `${s.brand} ${s.style} ${s.name}`.toLowerCase().includes(q)),
-  );
-}
-
-/** Kategorideki markalar (ilk gorulme sirasiyla). */
-export const brandsIn = (category: CatalogCategory, styles: readonly CatalogStyle[] = CATALOG_STYLES): string[] => [...new Set(styles.filter((s) => s.category === category).map((s) => s.brand))];
-
-/** Kategorideki model turleri (CATALOG_KINDS sirasiyla). */
-export function kindsIn(category: CatalogCategory, styles: readonly CatalogStyle[] = CATALOG_STYLES): CatalogKind[] {
-  const set = new Set(styles.filter((s) => s.category === category).map((s) => s.kind));
-  return CATALOG_KINDS.filter((k) => set.has(k));
-}
-
-export const countByCategory = (styles: readonly CatalogStyle[] = CATALOG_STYLES): Record<CatalogCategory, number> =>
-  Object.fromEntries(CATALOG_CATEGORIES.map((c) => [c, styles.filter((s) => s.category === c).length])) as Record<CatalogCategory, number>;
-
-export const CATALOG_STYLE_KEYS: readonly string[] = CATALOG_STYLES.map((s) => s.key);
-
-/** Anahtara gore model; bilinmeyen/bos anahtar icin null. */
+/** Anahtara (model kimligi) gore model; bilinmeyen/bos anahtar icin null. */
 export function findStyle(key: string | null | undefined): CatalogStyle | null {
   if (!key) return null;
-  return CATALOG_STYLES.find((s) => s.key === key) ?? null;
+  return registry.get(key) ?? null;
 }
 
-export const isCatalogStyleKey = (key: unknown): key is string => typeof key === "string" && findStyle(key) !== null;
+/** Model kimligi bicimi (profil dogrulamasi icin; varligi sunucuda denetlenir). */
+export const isCatalogStyleKey = (key: unknown): key is string => typeof key === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(key);
 
-/** "Comfort Colors 1717" */
-export const brandLabel = (s: CatalogStyle): string => `${s.brand} ${s.style}`;
+/** "Comfort Colors 1717" (kod yoksa "Marka Model adi") */
+export const brandLabel = (s: CatalogStyle): string => (s.style ? `${s.brand} ${s.style}` : `${s.brand} ${s.name}`).trim();
 
 /** Renk adi anahtari: kucuk harf, bosluklar sadelestirilmis (buyuk/kucuk harf ve bosluk duyarsiz eslesme). */
 export const normalizeColorName = (name: string): string => name.trim().replace(/\s+/g, " ").toLowerCase().replace(/\bhthr\b/g, "heather");
@@ -119,7 +73,7 @@ function measure(inches: number, unit: SizeChartUnit): string {
 export function sizeChartText(style: CatalogStyle, opts: { unit?: SizeChartUnit; sizes?: readonly string[] | null } = {}): string {
   const unit = opts.unit ?? "both";
   const title = unit === "in" ? "SIZE CHART (inches)" : unit === "cm" ? "SIZE CHART (cm)" : "SIZE CHART (inches / cm)";
-  const lines = [`${title} - ${brandLabel(style)}, ${style.fit}`];
+  const lines = [`${title} - ${brandLabel(style)}${style.fit ? `, ${style.fit}` : ""}`];
   for (const size of chartSizes(style, opts.sizes)) {
     const r = style.sizeChart[size];
     lines.push(`${size}: Width ${measure(r.width, unit)} | Length ${measure(r.length, unit)} | Sleeve ${measure(r.sleeve, unit)}`);
@@ -128,28 +82,46 @@ export function sizeChartText(style: CatalogStyle, opts: { unit?: SizeChartUnit;
   return lines.join("\n");
 }
 
+/** "S 18.25 26.625 16.25" satirlarindan olcu tablosu (genislik, boy, kol; inc). Gecersiz satirlar atlanir. */
+export function parseSizeChartText(text: string): Record<string, { width: number; length: number; sleeve: number }> {
+  const out: Record<string, { width: number; length: number; sleeve: number }> = {};
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.trim().match(/^([^\s:;|,]+)[\s:;|,]+([\d.]+)[\s;|,/]+([\d.]+)[\s;|,/]+([\d.]+)$/);
+    if (!m) continue;
+    const [w, l, s] = [Number(m[2]), Number(m[3]), Number(m[4])];
+    if ([w, l, s].every((n) => Number.isFinite(n) && n > 0 && n < 200)) out[m[1]] = { width: w, length: l, sleeve: s };
+  }
+  return out;
+}
+
+/** Olcu tablosu -> duzenleme metni */
+export const sizeChartToText = (chart: Record<string, { width: number; length: number; sleeve: number }>, order: readonly string[] = []): string => {
+  const keys = [...order.filter((k) => chart[k]), ...Object.keys(chart).filter((k) => !order.includes(k))];
+  return keys.map((k) => `${k} ${chart[k].width} ${chart[k].length} ${chart[k].sleeve}`).join("\n");
+};
+
 // --- Kumas / ozellik / bakim -----------------------------------------------------------
 
-/** Kumas satiri: "6.1 oz/yd2, 100% ring spun US cotton, ..." */
+/** Kumas satiri */
 export const fabricLine = (s: CatalogStyle): string => s.fabric;
 
 /** Kumas + kalip + ozellikler, ilan aciklamasi icin duz metin. */
 export function fabricText(s: CatalogStyle): string {
-  return [`Fabric: ${s.fabric}`, `Fit: ${s.fit}`, s.features].filter(Boolean).join("\n");
+  return [s.fabric ? `Fabric: ${s.fabric}` : "", s.fit ? `Fit: ${s.fit}` : "", s.features].filter(Boolean).join("\n");
 }
 
-/** Kisa bakim metni: Comfort Colors = garment-dyed; diger giyim = standart pamuk; giyim disi urunlerde bos. */
+/** Bakim metni: modelde yazili olan; bossa Comfort Colors icin garment-dyed notu, digerlerinde bos. */
 export function careText(s: CatalogStyle): string {
-  if (s.category !== "clothing") return "";
-  if (s.brand === "Comfort Colors") return "Machine wash cold inside out, tumble dry low. Garment-dyed: slight color variation is normal.";
-  return "Machine wash cold inside out, tumble dry low.";
+  if (s.care.trim()) return s.care.trim();
+  if (/comfort colors/i.test(s.brand)) return "Machine wash cold inside out, tumble dry low. Garment-dyed: slight color variation is normal.";
+  return "";
 }
 
 export type CatalogTemplateValues = { sizeChart: string; fabric: string; brand: string; care: string };
 
-/** Sablon kodlari ({size_chart} {fabric} {brand} {care}) icin degerler; model yoksa hepsi bos. */
-export function catalogTemplateValues(styleKey: string | null | undefined, offeredSizes?: readonly string[] | null): CatalogTemplateValues {
-  const s = findStyle(styleKey);
+/** Sablon kodlari ({size_chart} {fabric} {brand} {care}) icin degerler; model yoksa hepsi bos. Model nesnesi ya da (kayitli) anahtar verilebilir. */
+export function catalogTemplateValues(style: CatalogStyle | string | null | undefined, offeredSizes?: readonly string[] | null): CatalogTemplateValues {
+  const s = typeof style === "string" ? findStyle(style) : (style ?? null);
   if (!s) return { sizeChart: "", fabric: "", brand: "", care: "" };
   const hasChart = Object.keys(s.sizeChart).length > 0;
   return { sizeChart: hasChart ? sizeChartText(s, { sizes: offeredSizes }) : "", fabric: fabricLine(s), brand: brandLabel(s), care: careText(s) };

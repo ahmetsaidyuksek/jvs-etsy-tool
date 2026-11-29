@@ -1,5 +1,6 @@
 // SEO puanini ilanlar icin TOPLU hesaplar (baglam sorgulari ilan basina degil, toplu). Yalnizca okur.
 import "server-only";
+import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
 import { prisma } from "@/lib/db";
 import type { ListingDTO } from "@/lib/listing-types";
 import { listListingsFull } from "@/lib/repositories/listings";
@@ -39,6 +40,7 @@ export async function computeSeo(listings: readonly ListingDTO[]): Promise<Map<s
     const rows = await prisma.listingTranslation.findMany({ where: { listingId: { in: ids } }, select: { listingId: true, language: true } });
     for (const r of rows) ownLangs.set(r.listingId, (ownLangs.get(r.listingId) ?? new Set()).add(r.language));
   }
+  await loadCatalogRegistry();
   const catalogStyles = new Map<string, string | null>();
   for (const ids of chunks(uniq(apps.map((l) => l.profileId)))) {
     const rows = await prisma.listingProfile.findMany({ where: { id: { in: ids } }, select: { id: true, catalogStyle: true } });

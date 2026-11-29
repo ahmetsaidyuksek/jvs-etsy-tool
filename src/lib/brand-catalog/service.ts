@@ -5,26 +5,19 @@ import { createProfile, ProfileError } from "@/lib/repositories/profiles";
 import { addCatalogColors } from "@/lib/mockup-library/service";
 import { colorKey } from "@/lib/mockup-library/types";
 import { HEX_RE, guessColorHex, shadeForHex } from "@/lib/colors/guess";
-import { etsyColorName, findStyle, normalizeColorName } from "./catalog";
+import { etsyColorName, normalizeColorName } from "./catalog";
+import { CatalogError } from "./errors";
+import { getCatalogStyle } from "./tree";
 import { buildCatalogProfileInput, catalogProfileName } from "./profile-builder";
 import type { CatalogColor, CatalogShade, CatalogStyle } from "./types";
 
-/** `key` bir i18n anahtaridir (brand.err.*); eylem katmani ceviri yapar. */
-export class CatalogError extends Error {
-  constructor(
-    readonly key: string,
-    readonly params: Record<string, string | number> = {},
-  ) {
-    super(key);
-    this.name = "CatalogError";
-  }
-}
+export { CatalogError };
 
 export const MAX_STYLE_COLORS = 120;
 export const MAX_COLOR_NAME = 40;
 
-function styleOrThrow(key: string): CatalogStyle {
-  const s = findStyle(key);
+async function styleOrThrow(key: string): Promise<CatalogStyle> {
+  const s = await getCatalogStyle(key);
   if (!s) throw new CatalogError("brand.err.unknownStyle");
   return s;
 }
@@ -51,7 +44,7 @@ export async function colorCountsByStyle(): Promise<Record<string, number>> {
  * ton verilmezse renk kodunun parlakligindan onerilir. Var olan adlar atlanir.
  */
 export async function addStyleColors(styleKey: string, items: readonly { name: string; hex?: string | null; shade?: CatalogShade | null }[]): Promise<{ added: number; skipped: number }> {
-  styleOrThrow(styleKey);
+  await styleOrThrow(styleKey);
   const existing = await prisma.catalogColor.findMany({ where: { styleKey }, select: { name: true, rank: true } });
   const taken = new Set(existing.map((c) => normalizeColorName(c.name)));
   let rank = Math.max(0, ...existing.map((c) => c.rank));
@@ -96,7 +89,7 @@ export async function deleteStyleColors(styleKey: string, ids: readonly string[]
 
 /** Baska bir modelin renklerini kopyalar (var olan adlar atlanir). */
 export async function copyStyleColors(fromKey: string, toKey: string): Promise<{ added: number; skipped: number }> {
-  styleOrThrow(fromKey);
+  await styleOrThrow(fromKey);
   const src = await listStyleColors(fromKey);
   return addStyleColors(toKey, src.map((c) => ({ name: c.name, hex: c.hex, shade: c.shade })));
 }
@@ -114,7 +107,7 @@ export async function listLibraryColors(): Promise<{ name: string; shade: "light
 
 /** Secilen renkleri mockup sablonu kutuphanesine model tonuyla ekler; var olan adlar atlanir. */
 export async function addStyleColorsToLibrary(styleKey: string, names: readonly string[]): Promise<{ added: string[]; skipped: string[] }> {
-  styleOrThrow(styleKey);
+  await styleOrThrow(styleKey);
   const colors = await pickStyleColors(styleKey, names);
   if (colors.length === 0) throw new CatalogError("brand.err.pickColors");
   return addCatalogColors(colors.map((c) => ({ name: c.name, shade: c.shade })));
@@ -127,7 +120,7 @@ export type ProfileFromStyleResult = { id: string; name: string };
  * aciklama sablonu yeni kodlarla. Etsy'ye hicbir sey gonderilmez.
  */
 export async function createProfileFromStyle(styleKey: string, names: readonly string[]): Promise<ProfileFromStyleResult> {
-  const style = styleOrThrow(styleKey);
+  const style = await styleOrThrow(styleKey);
   const colors = await pickStyleColors(styleKey, names);
   const lib = await listLibraryColors();
   const shades = new Map<string, "light" | "dark">();

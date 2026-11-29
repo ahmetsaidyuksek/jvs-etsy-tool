@@ -362,6 +362,6 @@ test("catalog_style: disa aktar / ice aktar gidis-donus; sutun yoksa mevcut koru
   const absent = parseProfileRow({ ...emptyProfileRow(), ...row, absent: ["catalog_style"] });
   assert.ok(absent.ok);
   if (absent.ok) assert.equal(absent.input.catalogStyle, undefined);
-  // bilinmeyen model reddedilir
-  assert.ok(!parseProfileRow({ ...emptyProfileRow(), ...row, catalog_style: "nope-1" }).ok);
+  // gecersiz bicimli model kimligi reddedilir (varligi kaydederken denetlenir)
+  assert.ok(!parseProfileRow({ ...emptyProfileRow(), ...row, catalog_style: "../x" }).ok);
 });

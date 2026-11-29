@@ -400,7 +400,7 @@ Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 ## Bildirimler, Katalog ve Drive özellik klasörleri
 
 - **Bildirim zili** (üst çubuk): Kurulum (eksik ayarlar) + Bildirimler (`Notification` tablosu). Yeni sipariş kontrolü `GET /shops/{shop}/receipts` ile **yalnızca okur** (`transactions_r` izni zaten istenir); alıcı bilgisi saklanmaz; açık sayfada en fazla 5 dakikada bir ve gece cron'unda (`/api/cron/purge-trash`). İlk çalışmada geçmiş siparişler bildirilmez.
-- **Katalog** (`/katalog`): model listesi kodda (`src/lib/brand-catalog/models.ts`), renkler `CatalogColor` tablosunda (migration `20261212000000_catalog_colors`). Mockup şablonu renk kodu: `MockupColor.hex` (`20261211000000_mockup_color_hex`). Bildirimler: `20261213000000_notifications`.
+- **Katalog** (`/katalog`): tamamen kullanıcı verisi — `CatalogCategory` (ana tür) → `CatalogBrand` → `CatalogModel`, renkler `CatalogColor` (`styleKey` = model kimliği); migration `20261214000000_user_catalog` (eski katalog renkleri ve mockup şablonu renkleri silindi, profillerin eski model bağlantıları temizlendi). Mockup şablonu renk kodu: `MockupColor.hex`. Bildirimler: `20261213000000_notifications`.
 - **Drive özellik klasörleri:** Ayarlar → Google Drive. Profiller, Mockup şablonları ve Yedekler için ayrı klasör (`Setting` anahtarları `drive_folder_profiles`, `drive_folder_mockupLibrary`, `drive_folder_backups`); seçilmezse ana klasörün altındaki varsayılan alt klasör.
 
 ## Niş bulucu (`/nisler`) ve Niş takvimi (`/bolumler/takvim`)

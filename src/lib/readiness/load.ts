@@ -1,5 +1,6 @@
 // "Yayina hazirlik" kontrolu icin gereken baglami TEK SEFERDE (toplu) yukler ve listeler icin sonuc haritasi uretir.
 import "server-only";
+import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
 import { prisma } from "@/lib/db";
 import type { ListingDTO } from "@/lib/listing-types";
 import { listListingsFull } from "@/lib/repositories/listings";
@@ -44,6 +45,7 @@ export async function computeReadiness(listings: readonly ListingDTO[], t?: TFun
     for (const r of rows) sections.set(r.id, r.name);
   }
   const colorNames = new Map<string, string>();
+  await loadCatalogRegistry();
   const catalogStyles = new Map<string, string | null>();
   for (const ids of chunks(profileIds)) {
     const rows = await prisma.listingProfile.findMany({ where: { id: { in: ids } }, select: { id: true, colorName: true, catalogStyle: true } });

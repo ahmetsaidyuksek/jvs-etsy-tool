@@ -299,7 +299,7 @@ export const profileInputSchema = z
       .optional(),
     notes: z.string().trim().max(2000, "Not en fazla 2000 karakter").nullable().optional(),
     /** Marka katalogu modeli; verilmezse (undefined) mevcut deger korunur, null = temizle */
-    catalogStyle: z.string().trim().refine(isCatalogStyleKey, "Bilinmeyen boş ürün modeli").nullable().optional(),
+    catalogStyle: z.string().trim().refine(isCatalogStyleKey, "Geçersiz katalog modeli").nullable().optional(),
   })
   .refine((p) => p.itemWeight == null || p.itemWeightUnit != null, {
     message: "Ağırlık için birim seçin",

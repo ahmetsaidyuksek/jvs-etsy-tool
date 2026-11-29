@@ -2,6 +2,7 @@
 // Sablon metni profilde/ilanda OLDUGU GIBI saklanir; kodlar Etsy'ye gonderilirken (canli) cozulur.
 import { priceMatrixKey, type PriceMatrixEntry } from "@/lib/listing-types";
 import { catalogTemplateValues, type CatalogTemplateValues } from "@/lib/brand-catalog/catalog";
+import type { CatalogStyle } from "@/lib/brand-catalog/types";
 import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import { identifyAxes, type InventoryOpts } from "@/lib/sync/inventory";
 
@@ -139,8 +140,8 @@ export type TemplateExtra = {
   skuCode?: string | null;
   sectionName?: string | null;
   designCount?: number | null;
-  /** Profilin marka katalogu modeli (ornegin "cc-1717"); yoksa katalog kodlari bos cozulur */
-  catalogStyle?: string | null;
+  /** Profilin katalog modeli: model kimligi (sunucuda loadCatalogRegistry() ile cozulur) ya da cozulmus model; yoksa katalog kodlari bos */
+  catalogStyle?: string | CatalogStyle | null;
 };
 
 /**

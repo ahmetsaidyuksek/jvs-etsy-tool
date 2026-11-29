@@ -12,6 +12,7 @@ import type { ProfileDTO } from "@/lib/profiles/types";
 import { listLinkedListings } from "@/lib/profiles/propagate-service";
 import { getProfile } from "@/lib/repositories/profiles";
 import { getFeeConfig, getListingDefaults } from "@/lib/settings";
+import { listCatalogStyles } from "@/lib/brand-catalog/tree";
 import { ProfileTranslationsEditor, type ProfileLanguage } from "@/components/translations/profile-translations-editor";
 import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations/languages";
 import { getProfileTemplates } from "@/lib/translations/service";
@@ -37,6 +38,7 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
   });
   return (
     <ProfileForm
+      catalogModels={await listCatalogStyles()}
       key={profile.updatedAt.getTime()}
       profile={profile}
       options={options}

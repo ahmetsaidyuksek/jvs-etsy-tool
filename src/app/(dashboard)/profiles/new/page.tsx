@@ -6,6 +6,7 @@ import { ProfileTranslationsEditor } from "@/components/translations/profile-tra
 import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations/languages";
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
 import { getFeeConfig, getListingDefaults } from "@/lib/settings";
+import { listCatalogStyles } from "@/lib/brand-catalog/tree";
 
 async function NewProfileContent() {
   // Etsy secenekleri ve ucret ayarlari her istekte okunur.
@@ -14,6 +15,7 @@ async function NewProfileContent() {
   const languages = TRANSLATION_TARGETS.map((language) => ({ language, supported: isEtsySupportedLanguage(language), template: null }));
   return (
     <ProfileForm
+      catalogModels={await listCatalogStyles()}
       profile={null}
       options={options}
       feeConfig={feeConfig}

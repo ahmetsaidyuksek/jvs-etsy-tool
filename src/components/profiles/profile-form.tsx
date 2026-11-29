@@ -84,7 +84,8 @@ import { ProfileCopyDialog } from "./profile-copy-dialog";
 import { TemplateCodeChips, TemplatePreview, useSyncedHeight } from "@/components/templates/template-help";
 import { buildTemplateContext, resolveTemplate, unknownCodeWarning } from "@/lib/templates/listing-template";
 import { validateDescription } from "@/lib/etsy/limits";
-import { CATALOG_STYLES, brandLabel } from "@/lib/brand-catalog/catalog";
+import { brandLabel, registerCatalogModels } from "@/lib/brand-catalog/catalog";
+import type { CatalogStyle } from "@/lib/brand-catalog/types";
 import { EMPTY_MEDIA_STATE, type ProfileMediaState } from "@/lib/profile-media/types";
 
 export type ProfileFormOptions = {
@@ -256,7 +257,10 @@ export function ProfileForm({
   mockupLinks: initialLinks = NO_LINKS,
   linkedListings = null,
   translations = null,
+  catalogModels = [],
 }: {
+  /** Katalog modelleri (Bos urun modeli secimi ve {size_chart} gibi kodlarin onizlemesi) */
+  catalogModels?: CatalogStyle[];
   /** Profile bagli ilan sayisi (kayitli profil icin) */
   linkedCount?: number;
   /** Bos mockup kutuphanesi (eslestirme sekmesi icin; kayitli profil) */
@@ -276,6 +280,8 @@ export function ProfileForm({
   /** Ayarlar'daki varsayilanlar (hazirlik listesinde bos alanlarin yerine gecer) */
   defaults: ReadinessDefaults;
 }) {
+  // Sablon onizlemesi (findStyle) icin katalog modelleri istemci kaydina yuklenir
+  registerCatalogModels(catalogModels);
   const t = useT();
   const router = useRouter();
   const [values, setValues] = useState<Values>(() => initialValues(profile));
@@ -682,7 +688,7 @@ export function ProfileForm({
                     id="catalogStyle"
                     value={values.catalogStyle || NONE}
                     onChange={(v) => set("catalogStyle", v === NONE ? "" : v)}
-                    items={[{ value: NONE, label: t("brand.editor.none") }, ...CATALOG_STYLES.map((s) => ({ value: s.key, label: `${s.brand === "Genel" ? "" : brandLabel(s) + " – "}${s.name}` }))]}
+                    items={[{ value: NONE, label: t("brand.editor.none") }, ...catalogModels.map((s) => ({ value: s.key, label: `${s.category} · ${brandLabel(s)}${s.style ? ` – ${s.name}` : ""}` }))]}
                   />
                   <p className="text-xs text-muted-foreground">{t("brand.editor.hint")}</p>
                 </div>

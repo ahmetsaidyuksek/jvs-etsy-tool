@@ -654,3 +654,53 @@ model Notification {
   @@index([createdAt])
   @@index([readAt])
 }
+
+/// Katalog ana turu (ornegin Giyim, DTF gang sheet, Taki). Kullanici ekler.
+model CatalogCategory {
+  id        String         @id @default(cuid())
+  name      String         @unique
+  sortOrder Int            @default(0)
+  createdAt DateTime       @default(now())
+  brands    CatalogBrand[]
+}
+
+/// Ana tur icindeki marka (ornegin Comfort Colors). Kullanici ekler.
+model CatalogBrand {
+  id         String          @id @default(cuid())
+  categoryId String
+  category   CatalogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  sortOrder  Int             @default(0)
+  createdAt  DateTime        @default(now())
+  models     CatalogModel[]
+
+  @@unique([categoryId, name])
+}
+
+/// Markanin modeli (ornegin 1717 Heavyweight Adult Tee). Renkleri CatalogColor.styleKey = model kimligi.
+model CatalogModel {
+  id        String       @id @default(cuid())
+  brandId   String
+  brand     CatalogBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  /// Model numarasi / kodu (bos olabilir)
+  code      String       @default("")
+  name      String
+  /// Tur: serbest metin (ornegin "Kisa kollu tisort", "Hoodie", "Kupa")
+  kind      String       @default("")
+  /// Kime: serbest metin (ornegin "Unisex", "Kadin", "Cocuk")
+  audience  String       @default("")
+  /// JSON dizi: bedenler / olculer
+  sizes     String       @default("[]")
+  /// JSON: { "S": { width, length, sleeve } } (inc)
+  sizeChart String       @default("{}")
+  fabric    String       @default("")
+  fit       String       @default("")
+  features  String       @default("")
+  care      String       @default("")
+  notes     String       @default("")
+  sortOrder Int          @default(0)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([brandId])
+}

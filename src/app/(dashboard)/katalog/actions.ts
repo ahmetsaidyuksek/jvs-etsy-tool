@@ -15,6 +15,7 @@ import {
   type ProfileFromStyleResult,
 } from "@/lib/brand-catalog/service";
 import { UploadError } from "@/lib/mockup-library/service";
+import { createBrand, createCategory, createModel, deleteBrand, deleteCategory, deleteModel, renameBrand, renameCategory, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
 import { getT } from "@/lib/i18n/server";
 import type { TranslationKey } from "@/lib/i18n/types";
 
@@ -127,4 +128,81 @@ export async function createProfileFromStyleAction(key: string, colors: string[]
   } catch (err) {
     return fail(err);
   }
+}
+
+// --- Ana tur / marka / model ---------------------------------------------------------------------
+
+const id64 = z.string().min(1).max(64);
+const name = z.string().min(1).max(120);
+const modelSchema = z.object({
+  code: z.string().max(60).optional(),
+  name,
+  kind: z.string().max(80).optional(),
+  audience: z.string().max(80).optional(),
+  sizes: z.array(z.string().max(40)).max(80).optional(),
+  sizeChart: z.record(z.string().max(40), z.object({ width: z.number(), length: z.number(), sleeve: z.number() })).optional(),
+  fabric: z.string().max(600).optional(),
+  fit: z.string().max(200).optional(),
+  features: z.string().max(2500).optional(),
+  care: z.string().max(600).optional(),
+  notes: z.string().max(2500).optional(),
+});
+
+async function run<T>(fn: () => Promise<T>, label: string): Promise<CatalogResult<T>> {
+  await requireSession();
+  try {
+    const data = await fn();
+    await logActivity({ action: "edit.catalog", entityType: "settings", label });
+    revalidatePath("/katalog");
+    revalidatePath("/profiles");
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function createCategoryAction(n: string): Promise<CatalogResult<string>> {
+  const p = name.safeParse(n);
+  if (!p.success) return invalid();
+  return run(() => createCategory(p.data), `Katalog ana türü eklendi: ${p.data}`);
+}
+export async function renameCategoryAction(id: string, n: string): Promise<CatalogResult<void>> {
+  const p = z.object({ id: id64, n: name }).safeParse({ id, n });
+  if (!p.success) return invalid();
+  return run(() => renameCategory(p.data.id, p.data.n), `Katalog ana türü yeniden adlandırıldı: ${p.data.n}`);
+}
+export async function deleteCategoryAction(id: string): Promise<CatalogResult<void>> {
+  const p = id64.safeParse(id);
+  if (!p.success) return invalid();
+  return run(() => deleteCategory(p.data), "Katalog ana türü silindi");
+}
+export async function createBrandAction(categoryId: string, n: string): Promise<CatalogResult<string>> {
+  const p = z.object({ categoryId: id64, n: name }).safeParse({ categoryId, n });
+  if (!p.success) return invalid();
+  return run(() => createBrand(p.data.categoryId, p.data.n), `Katalog markası eklendi: ${p.data.n}`);
+}
+export async function renameBrandAction(id: string, n: string): Promise<CatalogResult<void>> {
+  const p = z.object({ id: id64, n: name }).safeParse({ id, n });
+  if (!p.success) return invalid();
+  return run(() => renameBrand(p.data.id, p.data.n), `Katalog markası yeniden adlandırıldı: ${p.data.n}`);
+}
+export async function deleteBrandAction(id: string): Promise<CatalogResult<void>> {
+  const p = id64.safeParse(id);
+  if (!p.success) return invalid();
+  return run(() => deleteBrand(p.data), "Katalog markası silindi");
+}
+export async function createModelAction(brandId: string, input: ModelInput): Promise<CatalogResult<string>> {
+  const p = z.object({ brandId: id64, input: modelSchema }).safeParse({ brandId, input });
+  if (!p.success) return invalid();
+  return run(() => createModel(p.data.brandId, p.data.input), `Katalog modeli eklendi: ${p.data.input.name}`);
+}
+export async function updateModelAction(id: string, input: ModelInput): Promise<CatalogResult<void>> {
+  const p = z.object({ id: id64, input: modelSchema }).safeParse({ id, input });
+  if (!p.success) return invalid();
+  return run(() => updateModel(p.data.id, p.data.input), `Katalog modeli güncellendi: ${p.data.input.name}`);
+}
+export async function deleteModelAction(id: string): Promise<CatalogResult<void>> {
+  const p = id64.safeParse(id);
+  if (!p.success) return invalid();
+  return run(() => deleteModel(p.data), "Katalog modeli silindi");
 }

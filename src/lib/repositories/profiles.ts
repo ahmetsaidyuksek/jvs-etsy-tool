@@ -206,8 +206,15 @@ export async function previewProfileFromInput(id: string, input: ProfileInput): 
   return toDTO({ ...row, ...(toData(parsed, row) as unknown as Partial<ListingProfile>) } as ListingProfile);
 }
 
+/** Katalog model kimligi veritabaninda yoksa (silinmis/bilinmeyen) baglanti temizlenir. */
+async function withKnownCatalog<T extends ParsedProfileInput>(p: T): Promise<T> {
+  if (!p.catalogStyle) return p;
+  const ok = await prisma.catalogModel.findUnique({ where: { id: p.catalogStyle }, select: { id: true } });
+  return ok ? p : { ...p, catalogStyle: null };
+}
+
 export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
-  const parsed = profileInputSchema.parse(input);
+  const parsed = await withKnownCatalog(profileInputSchema.parse(input));
   try {
     return toDTO(await prisma.listingProfile.create({ data: toData(parsed) }));
   } catch (err) {
@@ -217,7 +224,7 @@ export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
 }
 
 export async function updateProfile(id: string, input: ProfileInput): Promise<ProfileDTO | null> {
-  const parsed = profileInputSchema.parse(input);
+  const parsed = await withKnownCatalog(profileInputSchema.parse(input));
   try {
     const before = await prisma.listingProfile.findUnique({ where: { id } });
     const row = await prisma.listingProfile.update({ where: { id }, data: toData(parsed, before ?? undefined) });
@@ -248,7 +255,7 @@ export async function deleteProfile(id: string): Promise<boolean> {
 export async function upsertProfilesByName(
   inputs: ProfileInput[],
 ): Promise<{ created: number; updated: number }> {
-  const parsed = inputs.map((i) => profileInputSchema.parse(i));
+  const parsed = await Promise.all(inputs.map((i) => withKnownCatalog(profileInputSchema.parse(i))));
   let created = 0;
   let updated = 0;
   await prisma.$transaction(async (tx) => {

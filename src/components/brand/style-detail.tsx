@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Copy, Images, Plus, Shirt, Trash2, Wand2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, Images, Pencil, Plus, Shirt, Trash2, Wand2 } from "lucide-react";
+import { ModelDialog } from "@/components/catalog/model-dialog";
 import {
   addColorsToLibraryAction,
   addStyleColorsAction,
   copyStyleColorsAction,
   createProfileFromStyleAction,
+  deleteModelAction,
   deleteStyleColorsAction,
   updateStyleColorAction,
 } from "@/app/(dashboard)/katalog/actions";
@@ -217,6 +219,17 @@ export function StyleDetail({
     });
   const pick = (shade: ShadeFilter | "none") => setSelected(shade === "none" ? new Set() : new Set(colors.filter((c) => shade === "all" || c.shade === shade).map((c) => c.name)));
 
+  const [editOpen, setEditOpen] = useState(false);
+  function removeModel() {
+    if (!window.confirm(t("ctlg.model.confirmDelete", { name: style.name, colors: colors.length }))) return;
+    start(async () => {
+      const r = await deleteModelAction(style.key);
+      if (!r.ok) return void toast.error(r.error);
+      toast.success(t("ctlg.model.deleted"));
+      router.push(`/katalog?cat=${encodeURIComponent(style.categoryId)}`);
+    });
+  }
+
   function saveColor(id: string, patch: { hex?: string | null; shade?: CatalogShade }) {
     start(async () => {
       const r = await updateStyleColorAction(id, patch);
@@ -263,18 +276,27 @@ export function StyleDetail({
   return (
     <div className="space-y-6" data-testid="brand-style-detail">
       <div className="space-y-2">
-        <Link href={`/katalog${style.category === "clothing" ? "" : `?cat=${style.category}`}`} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "-ml-2")}>
+        <Link href={`/katalog?cat=${encodeURIComponent(style.categoryId)}`} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "-ml-2")}>
           <ArrowLeft className="size-4" />
-          {t("brand.back")}
+          {t("ctlg.backToBrands", { name: style.category })}
         </Link>
-        <h1 className="text-xl font-semibold tracking-tight">
-          {style.brand} {style.style} <span className="font-normal text-muted-foreground">· {style.name}</span>
-        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-xl font-semibold tracking-tight">
+            {style.brand} {style.style} <span className="font-normal text-muted-foreground">· {style.name}</span>
+          </h1>
+          <div className="ml-auto flex gap-2">
+            <Button type="button" size="sm" variant="outline" onClick={() => setEditOpen(true)} data-testid="model-edit">
+              <Pencil /> {t("ctlg.model.edit")}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className="text-destructive" disabled={pending} onClick={removeModel}>
+              <Trash2 /> {t("ctlg.model.delete")}
+            </Button>
+          </div>
+        </div>
         <div className="flex flex-wrap gap-1.5">
-          <Badge variant="outline">{t(`ctlg.cat.${style.category}`)}</Badge>
-          <Badge variant="outline">{t(`ctlg.kind.${style.kind}`)}</Badge>
-          {style.audience && <Badge variant="outline">{t(`ctlg.audience.${style.audience}`)}</Badge>}
-          {style.colorBlast && <Badge variant="outline">Color Blast</Badge>}
+          <Badge variant="outline">{style.category}</Badge>
+          {style.kind && <Badge variant="outline">{style.kind}</Badge>}
+          {style.audience && <Badge variant="outline">{style.audience}</Badge>}
         </div>
         <dl className="grid max-w-4xl gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
           {style.fabric && (
@@ -296,11 +318,21 @@ export function StyleDetail({
             </>
           )}
           <dt className="text-muted-foreground">{t("brand.sizesLabel")}</dt>
-          <dd>
-            {style.sizes.join(", ")}
-            {!style.sizesVerified && <span className="ml-2 text-xs text-muted-foreground">{t("ctlg.sizesTypical")}</span>}
-          </dd>
+          <dd>{style.sizes.length ? style.sizes.join(", ") : "—"}</dd>
+          {style.care && (
+            <>
+              <dt className="text-muted-foreground">{t("ctlg.model.care")}</dt>
+              <dd>{style.care}</dd>
+            </>
+          )}
+          {style.notes && (
+            <>
+              <dt className="text-muted-foreground">{t("ctlg.model.notes")}</dt>
+              <dd className="whitespace-pre-line">{style.notes}</dd>
+            </>
+          )}
         </dl>
+        {editOpen && <ModelDialog mode={{ kind: "edit", model: style }} open onOpenChange={setEditOpen} />}
         <p className="max-w-3xl text-xs text-muted-foreground">{t("ctlg.colorsNote")}</p>
       </div>
 
