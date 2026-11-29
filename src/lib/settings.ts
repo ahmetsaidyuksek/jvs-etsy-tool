@@ -87,6 +87,37 @@ export async function saveListingDefaults(d: ListingDefaults): Promise<void> {
   }
 }
 
+/** Varsayilanlari esitleme kapsami: yalnizca UYGULAMANIN taslaklari ve profiller. Iceri aktarilan / yayindaki ilanlara dokunulmaz. */
+export type ApplyDefaultsResult = { listings: number; profiles: number; markedDirty: number };
+
+/** Varsayilandan listeleme verisi: bos (null) kimlikler degistirilmez; kim/ne zaman ve uretim ortaklari her zaman yazilir. */
+export function defaultsPatch(d: ListingDefaults): Record<string, string | number> {
+  const patch: Record<string, string | number> = {
+    whoMade: d.whoMade,
+    whenMade: d.whenMade,
+    productionPartnerIds: JSON.stringify(d.productionPartnerIds),
+  };
+  if (d.shippingProfileId) patch.shippingProfileId = d.shippingProfileId;
+  if (d.returnPolicyId) patch.returnPolicyId = d.returnPolicyId;
+  if (d.readinessStateId) patch.readinessStateId = d.readinessStateId;
+  if (d.taxonomyId) patch.taxonomyId = d.taxonomyId;
+  return patch;
+}
+
+/**
+ * Ayarlardaki varsayilanlari uygulamanin TASLAK ilanlarina (origin "app", state "draft") ve tum profillere yazar.
+ * Etsy'ye zaten gonderilmis taslaklar "dirty" olur: bir sonraki gonderimde Etsy taslagindaki eski degerler bunlarla degistirilir.
+ * Iceri aktarilan (magaza) ilanlar ve yayindaki ilanlar degismez; Etsy'ye burada hicbir istek gitmez.
+ */
+export async function applyDefaultsToDrafts(d: ListingDefaults): Promise<ApplyDefaultsResult> {
+  const patch = defaultsPatch(d);
+  const where = { origin: "app", state: "draft" };
+  const markedDirty = (await prisma.listing.updateMany({ where: { ...where, syncStatus: "synced" }, data: { ...patch, syncStatus: "dirty" } })).count;
+  const rest = (await prisma.listing.updateMany({ where: { ...where, syncStatus: { not: "synced" } }, data: patch })).count;
+  const profiles = (await prisma.listingProfile.updateMany({ data: patch })).count;
+  return { listings: markedDirty + rest, profiles, markedDirty };
+}
+
 // --- Etsy ucret ayarlari -----------------------------------------------------
 
 export const FEE_SETTING_KEYS = {

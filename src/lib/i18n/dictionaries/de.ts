@@ -7,6 +7,7 @@ import { opsPartsDe } from "./ops-parts/de";
 import { brandPartsDe } from "./brand-parts/de";
 import { trimPartsDe } from "./trim-parts/de";
 import { nichePartsDe } from "./niche-parts/de";
+import { flowPartsDe } from "./flow-parts/de";
 
 export const de: Dictionary = {
   app: {
@@ -804,4 +805,5 @@ export const de: Dictionary = {
   ...brandPartsDe,
   ...trimPartsDe,
   ...nichePartsDe,
+  ...flowPartsDe,
 };

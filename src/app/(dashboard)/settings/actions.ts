@@ -29,7 +29,7 @@ import {
 import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
 import { getT } from "@/lib/i18n/server";
 import { MOCKUP_OPTION_KINDS, defaultMockupOptionLists, validateOptionList, type MockupOptionLists } from "@/lib/profile-media/options";
-import { resetFeeConfig, resetMockupOptions, saveFeeConfig, saveListingDefaults, saveMockupOptions } from "@/lib/settings";
+import { applyDefaultsToDrafts, resetFeeConfig, resetMockupOptions, saveFeeConfig, saveListingDefaults, saveMockupOptions, type ApplyDefaultsResult } from "@/lib/settings";
 import { syncAllListingsFromEtsy } from "@/lib/sync/sync-all";
 import { serverError, tr } from "@/lib/i18n/server-errors";
 import type { TranslationKey } from "@/lib/i18n/types";
@@ -84,7 +84,7 @@ const defaultsSchema = z.object({
 });
 export type DefaultsInput = z.input<typeof defaultsSchema>;
 
-export async function saveDefaultsAction(input: DefaultsInput): Promise<ActionResult> {
+export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDrafts?: boolean } = {}): Promise<ActionResult<ApplyDefaultsResult | null>> {
   await requireSession();
   const parsed = defaultsSchema.safeParse(input);
   if (!parsed.success) {
@@ -92,10 +92,21 @@ export async function saveDefaultsAction(input: DefaultsInput): Promise<ActionRe
   }
   try {
     await saveListingDefaults(parsed.data);
-    await logActivity({ action: "settings.defaults", entityType: "settings", label: "Varsayılan ilan ayarları kaydedildi" });
+    let applied: ApplyDefaultsResult | null = null;
+    if (opts.applyToDrafts) applied = await applyDefaultsToDrafts(parsed.data);
+    await logActivity({
+      action: "settings.defaults",
+      entityType: "settings",
+      label: applied ? `Varsayılan ilan ayarları kaydedildi ve eşitlendi (${applied.listings} taslak, ${applied.profiles} profil)` : "Varsayılan ilan ayarları kaydedildi",
+      details: applied ?? undefined,
+    });
     revalidatePath("/settings");
     revalidatePath("/bos-mockuplar");
-    return { ok: true };
+    if (applied) {
+      revalidatePath("/listings");
+      revalidatePath("/profiles");
+    }
+    return { ok: true, data: applied };
   } catch (err) {
     return await fail(err, "srv.settings.saveFailed");
   }

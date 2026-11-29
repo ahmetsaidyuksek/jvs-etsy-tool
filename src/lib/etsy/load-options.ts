@@ -1,4 +1,5 @@
 import "server-only";
+import { processingLabel } from "@/lib/etsy/processing";
 import { getEtsy } from "@/lib/etsy";
 import {
   flattenTaxonomy,
@@ -50,12 +51,7 @@ export async function loadEtsyOptions(): Promise<EtsyOptions> {
       productionPartners: partners.map((p) => ({ value: String(p.production_partner_id), label: p.partner_name })),
       readinessStates: readiness.map((r) => ({
         value: String(r.readiness_state_id),
-        label: t("st.processing", {
-          kind: r.readiness_state === "ready_to_ship" ? t("st.readyToShip") : t("st.madeToOrder"),
-          min: r.min_processing_time,
-          max: r.max_processing_time,
-          unit: r.processing_time_unit === "weeks" ? t("st.weeks") : t("st.days"),
-        }),
+        label: processingLabel(r, t),
       })),
       taxonomy: flattenTaxonomy(taxonomy),
       error: null,

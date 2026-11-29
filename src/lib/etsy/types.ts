@@ -136,9 +136,14 @@ export type EtsyReturnPolicy = {
 export type EtsyReadinessStateDefinition = {
   readiness_state_id: number;
   readiness_state: "ready_to_ship" | "made_to_order" | string;
-  min_processing_time: number;
-  max_processing_time: number;
-  processing_time_unit: "days" | "weeks" | string;
+  /** Etsy v3 (ShopProcessingProfile) */
+  min_processing_days?: number | null;
+  max_processing_days?: number | null;
+  processing_days_display_label?: string | null;
+  /** Eski bicim (geri uyumluluk) */
+  min_processing_time?: number | null;
+  max_processing_time?: number | null;
+  processing_time_unit?: "days" | "weeks" | string | null;
 };
 
 export type EtsyProductionPartner = {

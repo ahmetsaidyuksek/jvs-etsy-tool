@@ -7,6 +7,7 @@ import { opsPartsTr } from "./ops-parts/tr";
 import { brandPartsTr } from "./brand-parts/tr";
 import { trimPartsTr } from "./trim-parts/tr";
 import { nichePartsTr } from "./niche-parts/tr";
+import { flowPartsTr } from "./flow-parts/tr";
 
 export const tr = {
   app: {
@@ -804,4 +805,5 @@ export const tr = {
   ...brandPartsTr,
   ...trimPartsTr,
   ...nichePartsTr,
+  ...flowPartsTr,
 } as const;
