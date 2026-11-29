@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { MAX_IDEAS_PER_RUN } from "@/lib/niche/ideas";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
@@ -73,15 +74,18 @@ export async function generatePromptsAction(input: z.input<typeof reqSchema>): P
   }
 }
 
-const bulkSchema = z.object({ ideaIds: ids, perIdea: z.number().int().min(1).max(10), base: reqSchema.omit({ keyword: true, count: true, specId: true }) });
+// Bir seferde en fazla MAX_IDEAS_PER_RUN fikir (sayfa suresi 120 sn; her fikir ayri bir Gemini metin cagrisi).
+const bulkSchema = z.object({ ideaIds: z.array(id64).min(1).max(MAX_IDEAS_PER_RUN), perIdea: z.number().int().min(1).max(10), base: reqSchema.omit({ keyword: true, count: true }) });
 
 export async function generatePromptsForIdeasAction(input: z.input<typeof bulkSchema>): Promise<StudioResult<{ keyword: string; created: number; error?: string }[]>> {
   await requireSession();
   const p = bulkSchema.safeParse(input);
   if (!p.success) return invalid();
   try {
-    const r = await generatePromptsForIdeas(p.data.ideaIds, p.data.perIdea, p.data.base);
-    await logActivity({ action: "studio.prompts", entityType: "settings", label: `Takip listesinden toplu prompt üretildi (${r.reduce((a, x) => a + x.created, 0)})`, details: { ideas: r.length } });
+    const r = await generatePromptsForIdeas(p.data.ideaIds, p.data.perIdea, { ...p.data.base, specId: p.data.base.specId ?? null });
+    revalidatePath("/nisler");
+    revalidatePath("/bolumler/takvim");
+    await logActivity({ action: "studio.prompts", entityType: "settings", label: `Fikirlerden prompt üretildi (${r.reduce((a, x) => a + x.created, 0)})`, details: { ideas: r.length } });
     refresh();
     return { ok: true, data: r };
   } catch (err) {

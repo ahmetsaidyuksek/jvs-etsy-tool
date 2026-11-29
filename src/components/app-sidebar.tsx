@@ -132,7 +132,7 @@ function AccountMenu({ group, pathname, onNavigate, desktop }: { group: NavGroup
   const active = group.items.some((i) => isNavActive(pathname, i.href));
   const label = group.titleKey ? t(group.titleKey) : "";
   return (
-    <div className="mt-auto border-t border-sidebar-border pt-2">
+    <div className={cn("shrink-0 border-t border-sidebar-border bg-sidebar p-3", desktop && "sb-collapsed:px-2")}>
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -203,13 +203,15 @@ export function SidebarNav({ onNavigate, desktop = false }: SidebarNavProps) {
   // Kapali bolum: gizli, ama daraltilmis masaustu kipinde tum ikonlar gorunur.
   const body = (open: boolean) => cn("flex flex-col gap-0.5", !open && (desktop ? "hidden sb-collapsed:flex" : "hidden"));
 
+  // Hesap menusu kaydirilan listenin DISINDA, kenar cubugunun en altinda sabit durur.
+  const pinned = NAV_GROUPS.filter((g) => g.pinnedBottom);
   return (
+    <div className="flex min-h-0 flex-1 flex-col">
     <nav className={cn("flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3", desktop && "sb-collapsed:gap-1 sb-collapsed:px-2")}>
-      {NAV_GROUPS.map((group) => {
-        if (group.pinnedBottom) return <AccountMenu key={group.id} group={group} pathname={pathname} onNavigate={onNavigate} desktop={desktop} />;
+      {NAV_GROUPS.filter((g) => !g.pinnedBottom).map((group) => {
         const gOpen = !closed.has(navKey(group.id));
         return (
-          <div key={group.id} className={cn("flex flex-col gap-0.5", group.pinnedBottom && "mt-auto")}>
+          <div key={group.id} className="flex flex-col gap-0.5">
             {group.titleKey ? (
               <>
                 <Header label={t(group.titleKey)} open={gOpen} onToggle={() => toggle(navKey(group.id))} desktop={desktop} />
@@ -237,6 +239,10 @@ export function SidebarNav({ onNavigate, desktop = false }: SidebarNavProps) {
         );
       })}
     </nav>
+    {pinned.map((g) => (
+      <AccountMenu key={g.id} group={g} pathname={pathname} onNavigate={onNavigate} desktop={desktop} />
+    ))}
+    </div>
   );
 }
 

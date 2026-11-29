@@ -15,7 +15,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
   - **Liste:** Liste üret, İlanlar.
   - **Listeleme:** *Tasarımlar* (Bölümler, Tasarım yükleme, Boşluk kırp), *Ürün ayarları* (Profiller, Katalog, Mockup şablonları).
   - **Niş ve tasarım:** *Niş* (Niş takvimi, Niş bulucu), *Tasarım stüdyosu* (Prompt üretici, Tasarım üret, Tasarım temizle), *Kişiselleştirme* (Set ve kişiselleştirme, Kişiselleştirme şablonları).
-  - **Hesap** (sol altta): tıklayınca yukarı açılan menü: Sağlık ve senkron, Silinenler, Günlük, Ayarlar ve **Çıkış yap**. Daraltılmış menüde ikon olarak durur.
+  - **Hesap** (sol altta sabit; liste üstünde kaydırılır): tıklayınca yukarı açılan menü: Sağlık ve senkron, Silinenler, Günlük, Ayarlar ve **Çıkış yap**. Daraltılmış menüde ikon olarak durur.
 - **Üst çubuk:** arama (Ctrl+K), **bildirim zili**, dil, tema. Çıkış düğmesi üst çubuktan kaldırıldı (sol menüde).
 - **Bildirim zili:** iki bölüm.
   - **Kurulum:** eksik kurulum adımları (Etsy ve Drive bağlantısı, Drive ana klasörü, klasör seçici, `CRON_SECRET`, varsayılan kargo / iade / hazırlık süresi / kategori, ilk bölüm, aktif profil, mockup şablonu, katalog renkleri). Tıklayınca ilgili ayar açılır; isteğe bağlı adımlar rozete sayılmaz.
@@ -139,7 +139,7 @@ ABD Etsy bayramları, farkındalık/miras ayları, meslek haftaları ve yaşam s
 - **Aşama:** Yaklaşıyor → **Tasarla ve listele** → **Satış zirvesi** → Son çağrı → Bitti; ilerleme çubuğu hazırlık başlangıcından son siparişe.
 - **Şimdi listele:** tasarım ve satış aşamasındaki dönemler, en acil üstte (yayın tarihine/son siparişe kalan gün), ilk 6 niş bağlantısıyla.
 - **12 aylık görünüm:** ay ay etkinlikler, aşama renkleriyle; tıklayınca ayrıntı kartına gider.
-- **Ayrıntı kartı:** ipucu (TR/EN/DE), ürün odağı (tişört / sweatshirt / ikisi), **Comfort Colors 1717 ve Gildan 5000 renk önerileri** (marka kataloğundaki adlarla, renk noktalarıyla; test adların katalogda olduğunu denetler), gruplanmış **niş arama ifadeleri** (Aile, Öğretmen, Hemşire, Komik, Retro, Kişiye özel, Eşleşen/grup, Evcil hayvan…). İfadeler Etsy ABD alıcısının yazdığı İngilizce terimlerdir; yıl geçenler (`class of {year}`) etkinlik yılıyla dolar. Tıklayınca **Niş bulucu** o ifadeyi analiz eder; takip listesindekilerde durum noktası görünür. Takip sayıları (fikir / tasarımda / listelendi), bağlı bölümler, SKU ve ilan sayıları da kartta.
+- **Ayrıntı kartı:** ipucu (TR/EN/DE), ürün odağı (tişört / sweatshirt / ikisi), **Comfort Colors 1717 ve Gildan 5000 renk önerileri** (marka kataloğundaki adlarla, renk noktalarıyla; test adların katalogda olduğunu denetler), gruplanmış **niş arama ifadeleri** (Aile, Öğretmen, Hemşire, Komik, Retro, Kişiye özel, Eşleşen/grup, Evcil hayvan…). İfadeler Etsy ABD alıcısının yazdığı İngilizce terimlerdir; yıl geçenler (`class of {year}`) etkinlik yılıyla dolar. Tıklayınca **Niş bulucu** o ifadeyi analiz eder; her ifadenin yanındaki **+** onu sezonuyla **Fikirlere ekler** (Şimdi listele kutusunda da); Fikirlerdekilerde + yerine durum noktası görünür. Fikir sayıları (fikir / tasarımda / listelendi), bağlı bölümler, SKU ve ilan sayıları da kartta.
 - **Her zaman satan nişler:** meslek, aile, hobi, evcil hayvan, inanç, komik, parti, estetik, farkındalık ve kişiye özel tarihsiz nişler.
 - **Bölüm ↔ sezon eşleşmesi:** Ayarlar tablosunda (`section_seasons`, JSON); bölüm adından/kodundan otomatik öneri (yeni dönemler için de: Nurse → Hemşireler Haftası, Autism → Otizm, Football → Game Day, Fall → Sonbahar…).
 - **Yapılacaklar:** hazırlık penceresindeki ve bağlı bölümlerinde 10'dan az uygulama ilanı olan sezon; ayrıca tasarım/satış aşamasındaki bir sezona bağlı ama hâlâ "Fikir" durumundaki takip edilen nişler.
@@ -156,7 +156,7 @@ Bir arama ifadesinin Etsy'deki durumunu ölçer. **Etsy'nin herkese açık arama
 - **Ön sıradaki ilanlar:** ilk 24 ilan (başlık Etsy'de açılır, fiyat, favori, yaş).
 - **Senin ilanların:** başlığı/etiketi ifadenin tüm anlamlı sözcüklerini içeren kendi ilanların (uygulama + içe aktarılan).
 - **Önceki aramaya göre:** aynı ifade en az 20 saat önce arandıysa ilan sayısı ve puan farkı.
-- **Takip listesi** (`NicheIdea`): sezon (ifadeden otomatik öneri), durum (Fikir / Tasarlanıyor / Listelendi / Vazgeçildi), öncelik, notlar; listede son puan, rekabet, kendi ilan sayısı; durum/sezon süzgeci; satırda düzenleme, arama, takipten çıkarma. Değişiklikler Günlük'e yazılır.
+- **Fikirler** (eski adı Takip listesi; `NicheIdea`): Niş bulucuda **Fikirlere ekle**, takvimde **+**, Prompt üreticide **Fikir ekle** ile tek listeye düşer. Zaten olan bir fikir yeniden eklenince durumu/notu değişmez, boş sezonu doldurulur. Sezon (ifadeden otomatik öneri), durum (Fikir / Tasarlanıyor / Listelendi / Vazgeçildi), öncelik, notlar; listede son puan, rekabet, kendi ilan sayısı; durum/sezon süzgeci; satırda düzenleme, arama, Fikirlerden çıkarma. Değişiklikler Günlük'e yazılır.
 - **Son aramalar:** ifade başına son kayıt, kaç kez arandığı ve ilk aramadan bugüne rekabet değişimi.
 - Kod: `src/lib/niche/` (`keyword`, `analyze`, `deadlines`, `calendar-view` saf ve testli; `service.ts` sunucu), arayüz `src/components/niche/`. i18n: `niche-parts` (TR/EN/DE).
 
@@ -207,7 +207,7 @@ Eski Mockup üret sayfasının yerini aldı. Baskı dosyaları SKU'lara gruplan�
 Gemini API ile nişten tasarıma: **Niş bulucu → Prompt üretici → Tasarım üret → Tasarım temizle → bölüme SKU → Liste üret**. Anahtar: Vercel ortam değişkeni `GEMINI_API_KEY` (Ayarlar → Yapay zekâ; anahtar uygulamaya yazılmaz). Etsy'ye hiçbir şey gönderilmez.
 
 - **Prompt üretici** (`/studyo/prompt`): niş/ifade, adet (1-20), stiller, kime, yazı olsun/olmasın + yazı fikirleri, notlar ve isteğe bağlı **set/kişiselleştirme tanımı**. Gemini metin modeli (varsayılan `gemini-3.5-flash-lite`) Etsy'de satan, baskıya hazır, marka/telif içermeyen prompt'lar yazar (JSON). Prompt'lar düzenlenir, elle eklenir, arşivlenir, silinir; seçilenler Tasarım üret'e gider. Niş bulucu sonucunda "Bu niş için prompt üret" bağlantısı var.
-- **Toplu prompt** (Niş bulucu → Takip listesi): nişleri seç, niş başına adet ver, **Toplu prompt üret**.
+- **Fikirler paneli** (Prompt üretici'nin üstünde): Fikirler listesi (arama; *Açık olanlar* / tümü / durum ve sezon süzgeci), yeni fikir ekleme (isteğe bağlı sezonla), çoklu seçim, fikir başına adet ve **Seçilenlerden prompt üret** (formun stil, kitle, yazı, not ve set ayarlarıyla; bir seferde en fazla 12 fikir, her biri ayrı Gemini çağrısı). Fikrin adına tıklamak onu forma yazar; rozetler o fikirden üretilen prompt sayısıdır. Prompt üretilen fikir *Fikir* durumundaysa **Tasarlanıyor** olur. Niş bulucu → Fikirler sekmesinde de aynı toplu üretim var.
 - **Tasarım üret** (`/studyo/uret`): prompt seç, görsel modeli (varsayılan **Nano Banana 2.1** `gemini-nano-banana-2.1`), boyut (1K/2K/4K), oran, varyantlar:
   - **Koyu mürekkep** (açık tişört; beyaz zeminde), **Açık mürekkep** (koyu tişört; siyah zeminde), **Nötr** (her ikisi; macenta zeminde).
   - İlk varyant prompt'tan, sonrakiler **aynı tasarımın yeniden renklendirilmesiyle** (görsel düzenleme) üretilir; tasarım tutarlı kalır.

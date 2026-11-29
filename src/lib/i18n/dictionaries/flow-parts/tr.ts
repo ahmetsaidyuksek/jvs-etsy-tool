@@ -309,13 +309,13 @@ export const flowPartsTr = {
       archive: "Arşivle",
       confirmDelete: "{count} prompt silinsin mi? Üretilmiş görseller silinmez.",
       toGenerate: "Seçilenlerle tasarım üret ({count})",
-      empty: "Henüz prompt yok. Yukarıdan üret ya da Niş bulucu → Takip listesi'nden toplu üret.",
+      empty: "Henüz prompt yok. Yukarıdaki Fikirler'den seçip üret ya da formdan tek niş için üret.",
       generated: "{count} görsel",
       text: "Yazı",
       textPh: "Tasarımdaki yazı (boş = yazısız)"
     },
     bulk: {
-      title: "Toplu prompt üret",
+      title: "Fikirlerden prompt üret",
       perIdea: "Niş başına",
       run: "{count} prompt üret",
       done: "{count} prompt üretildi ({ideas} niş).",
@@ -549,6 +549,18 @@ export const flowPartsTr = {
         fontType: "Yalnızca .ttf, .otf, .woff, .woff2 yüklenebilir.",
         fontSize: "Font dosyası en fazla 3 MB olabilir."
       }
+    },
+    ideas: {
+      hint: "Niş takvimi (+) ve Niş bulucudan (Fikirlere ekle) eklediğin fikirler. Seçip fikir başına adet ver; aşağıdaki formun stil, kitle, yazı, not ve set ayarları hepsine uygulanır. Bir fikrin adına tıklarsan forma yazılır.",
+      newPh: "Yeni fikir, ör. retro teacher shirt",
+      add: "Fikir ekle",
+      open: "Açık olanlar (fikir + tasarımda)",
+      anySeason: "Tüm sezonlar",
+      toForm: "Forma yaz (tek niş için üret)",
+      promptCount: "Bu fikirden {count} prompt üretildi",
+      run: "Seçilenlerden {count} prompt üret ({ideas} fikir)",
+      runHint: "Her fikir ayrı bir Gemini çağrısıdır. Prompt üretilen fikrin durumu \"Fikir\" ise \"Tasarlanıyor\" olur.",
+      capped: "Bir seferde en fazla {max} fikir."
     }
   }
 } as const;

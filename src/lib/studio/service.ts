@@ -218,19 +218,29 @@ export async function generatePrompts(req: PromptRequest & { specId?: string | n
   return drafts.length;
 }
 
-/** Takip listesindeki nisler icin toplu prompt: her nis icin `perIdea` prompt. Doner: nis basina sonuc. */
-export async function generatePromptsForIdeas(ideaIds: string[], perIdea: number, base: Omit<PromptRequest, "keyword" | "count">): Promise<{ keyword: string; created: number; error?: string }[]> {
+/**
+ * Fikirler listesindeki nisler icin toplu prompt: her fikir icin `perIdea` prompt (istege bagli set/kisisellestirme ile).
+ * Prompt uretilen fikrin durumu "Fikir" ise "Tasarlaniyor" olur. Doner: fikir basina sonuc.
+ */
+export async function generatePromptsForIdeas(
+  ideaIds: string[],
+  perIdea: number,
+  base: Omit<PromptRequest, "keyword" | "count"> & { specId?: string | null },
+): Promise<{ keyword: string; created: number; error?: string }[]> {
   const ideas = await prisma.nicheIdea.findMany({ where: { id: { in: ideaIds } }, select: { id: true, keyword: true } });
   const settings = await getStudioSettings();
   const out: { keyword: string; created: number; error?: string }[] = [];
+  const done: string[] = [];
   for (const idea of ideas) {
     try {
       const created = await generatePrompts({ ...base, keyword: idea.keyword, count: perIdea, ideaId: idea.id }, settings);
       out.push({ keyword: idea.keyword, created });
+      if (created > 0) done.push(idea.id);
     } catch (err) {
       out.push({ keyword: idea.keyword, created: 0, error: err instanceof GeminiError || err instanceof StudioError ? err.message : "error" });
     }
   }
+  if (done.length) await prisma.nicheIdea.updateMany({ where: { id: { in: done }, status: "idea" }, data: { status: "designing" } });
   return out;
 }
 

@@ -133,4 +133,23 @@ describe("takip listesi", () => {
     assert.deepEqual(await svc.deleteIdea(a.id), { keyword: "boy mom shirt" });
     assert.equal(await svc.deleteIdea(a.id), null);
   });
+
+  test("Fikirlere ekle: yoksa Fikir olarak ekler; varsa durum/oncelik/notu korur, bos sezonu doldurur; prompt sonrasi Tasarlaniyor", async () => {
+    const a = await svc.addIdea(" Retro Teacher Shirt ", null);
+    assert.equal(a.created, true);
+    assert.equal(a.idea.keyword, "retro teacher shirt");
+    assert.equal(a.idea.status, "idea");
+    await svc.updateIdea(a.idea.id, { status: "listed", notes: "tutuldu" });
+    const b = await svc.addIdea("retro teacher shirt", "backToSchool");
+    assert.equal(b.created, false);
+    assert.equal(b.idea.status, "listed");
+    assert.equal(b.idea.notes, "tutuldu");
+    assert.equal(b.idea.seasonKey, "backToSchool");
+    const c = await svc.addIdea("dog mom shirt", "mothersDay");
+    assert.equal(await svc.markIdeasDesigning([a.idea.id, c.idea.id]), 1, "yalnizca Fikir durumundakiler");
+    const lite = await svc.listIdeasLite();
+    assert.equal(lite.find((i) => i.id === c.idea.id)!.status, "designing");
+    assert.equal(lite.find((i) => i.id === c.idea.id)!.promptCount, 0);
+    await assert.rejects(svc.addIdea("x", null));
+  });
 });

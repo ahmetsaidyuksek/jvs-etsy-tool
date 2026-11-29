@@ -6,6 +6,7 @@ import { requireSession } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { isGeminiConfigured } from "@/lib/studio/gemini";
 import { getStudioSettings, listPrompts, listSpecs } from "@/lib/studio/service";
+import { listIdeasLite } from "@/lib/niche/service";
 
 export const maxDuration = 120;
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -15,7 +16,7 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParams> }
   await connection();
   await requireSession();
   const sp = await searchParams;
-  const [{ t }, prompts, specs, settings] = await Promise.all([getT(), listPrompts(), listSpecs(), getStudioSettings()]);
+  const [{ t }, prompts, specs, settings, ideas] = await Promise.all([getT(), listPrompts(), listSpecs(), getStudioSettings(), listIdeasLite()]);
   const spec = first(sp.spec);
   return (
     <>
@@ -25,6 +26,7 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParams> }
       </div>
       <PromptGenerator
         prompts={prompts}
+        ideas={ideas}
         specs={specs}
         configured={isGeminiConfigured()}
         initialKeyword={(first(sp.q) ?? "").slice(0, 120)}

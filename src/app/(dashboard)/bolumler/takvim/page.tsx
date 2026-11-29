@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ArrowLeft, CalendarDays, Lightbulb, Radar, Shirt } from "lucide-react";
 import { SeasonMapping } from "@/components/sections/season-mapping";
+import { AddIdeaButton } from "@/components/niche/add-idea-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,7 +48,20 @@ function Swatches({ names }: { names: readonly string[] }) {
   );
 }
 
-function NicheChips({ groups, year, statuses, t, compact }: { groups: readonly NicheIdeaGroup[]; year: number | null; statuses: Map<string, IdeaStatus>; t: (k: TranslationKey) => string; compact?: boolean }) {
+/** Nis etiketi: tiklayinca Nis bulucuda analiz; listede yoksa yaninda "+" (Fikirlere ekle), varsa durum noktasi. */
+function NicheChip({ kw, seasonKey, status }: { kw: string; seasonKey: string | null; status: IdeaStatus | undefined }) {
+  return (
+    <span className="inline-flex items-center gap-0.5 rounded-full border py-0.5 pr-1 pl-2 text-xs">
+      {status && <span className={cn("inline-block size-2 rounded-full", IDEA_STATUS_DOT[status])} aria-hidden />}
+      <Link href={`/nisler?q=${encodeURIComponent(kw)}`} className="px-0.5 hover:underline" prefetch={false}>
+        {kw}
+      </Link>
+      {!status && <AddIdeaButton keyword={kw} seasonKey={seasonKey} />}
+    </span>
+  );
+}
+
+function NicheChips({ groups, year, seasonKey, statuses, t, compact }: { groups: readonly NicheIdeaGroup[]; year: number | null; seasonKey: string | null; statuses: Map<string, IdeaStatus>; t: (k: TranslationKey) => string; compact?: boolean }) {
   return (
     <div className={cn("grid gap-2", !compact && "sm:grid-cols-2")}>
       {groups.map((g) => (
@@ -56,13 +70,7 @@ function NicheChips({ groups, year, statuses, t, compact }: { groups: readonly N
           <div className="flex flex-wrap gap-1">
             {g.keywords.map((raw) => {
               const kw = nicheKeyword(raw, year);
-              const st = statuses.get(kw);
-              return (
-                <Link key={kw} href={`/nisler?q=${encodeURIComponent(kw)}`} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs hover:bg-muted" prefetch={false}>
-                  {st && <span className={cn("inline-block size-2 rounded-full", IDEA_STATUS_DOT[st])} aria-hidden />}
-                  {kw}
-                </Link>
-              );
+              return <NicheChip key={kw} kw={kw} seasonKey={seasonKey} status={statuses.get(kw)} />;
             })}
           </div>
         </div>
@@ -151,9 +159,7 @@ async function CalendarContent({ searchParams }: { searchParams: Promise<SearchP
                     </p>
                     <div className="flex flex-wrap gap-1">
                       {top.map((kw) => (
-                        <Link key={kw} href={`/nisler?q=${encodeURIComponent(kw)}`} className="rounded-full border px-2 py-0.5 text-xs hover:bg-muted" prefetch={false}>
-                          {kw}
-                        </Link>
+                        <NicheChip key={kw} kw={kw} seasonKey={e.occ.key} status={statuses.get(kw)} />
                       ))}
                     </div>
                   </CardContent>
@@ -277,7 +283,7 @@ async function CalendarContent({ searchParams }: { searchParams: Promise<SearchP
                       <div className="space-y-1">
                         <p className="text-xs font-medium">{t("niche.calendar.niches")}</p>
                         <p className="text-[11px] text-muted-foreground">{t("niche.calendar.nichesHint")}</p>
-                        <NicheChips groups={info.niches} year={occ.year} statuses={statuses} t={tk} />
+                        <NicheChips groups={info.niches} year={occ.year} seasonKey={occ.key} statuses={statuses} t={tk} />
                       </div>
                     </div>
                   </details>
@@ -318,7 +324,7 @@ async function CalendarContent({ searchParams }: { searchParams: Promise<SearchP
         </div>
         <Card size="sm">
           <CardContent className="pt-4">
-            <NicheChips groups={EVERGREEN_NICHES} year={null} statuses={statuses} t={tk} />
+            <NicheChips groups={EVERGREEN_NICHES} year={null} seasonKey={null} statuses={statuses} t={tk} />
           </CardContent>
         </Card>
       </section>

@@ -134,7 +134,7 @@ export const tr = {
       syncIssues: { title: "{count} senkron sorunu ({kinds} tür)", action: "Senkron merkezi" },
       syncErrors: { title: "{count} senkron türü kontrol edilemedi", action: "Senkron merkezi" },
       seasonPrep: { title: "{name} için hazırlık zamanı ({days} gün kaldı): bağlı bölümlerde {count} uygulama ilanı var, hedef {min}", action: "Takvimi aç" },
-      nicheIdeasPending: { title: "{name}: takip ettiğin {count} niş hâlâ fikir aşamasında; ilanlar {days} gün içinde yayında olmalı", action: "Takip listesini aç" },
+      nicheIdeasPending: { title: "{name}: Fikirlerdeki {count} niş hâlâ fikir aşamasında; ilanlar {days} gün içinde yayında olmalı", action: "Fikirleri aç" },
     },
   },
   syncCenter: {

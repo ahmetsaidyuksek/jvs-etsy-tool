@@ -134,7 +134,7 @@ export const en: Dictionary = {
       syncIssues: { title: "{count} sync issues ({kinds} kinds)", action: "Sync center" },
       syncErrors: { title: "{count} sync kinds could not be checked", action: "Sync center" },
       seasonPrep: { title: "Time to prepare for {name} ({days} days left): linked sections have {count} app listings, target {min}", action: "Open calendar" },
-      nicheIdeasPending: { title: "{name}: {count} tracked niches are still ideas; listings should be live within {days} days", action: "Open watchlist" },
+      nicheIdeasPending: { title: "{name}: {count} niches in Ideas are still ideas; listings should be live within {days} days", action: "Open Ideas" },
     },
   },
   syncCenter: {

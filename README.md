@@ -413,7 +413,7 @@ Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 
 ## Niş bulucu (`/nisler`) ve Niş takvimi (`/bolumler/takvim`)
 
-- Niş bulucu Etsy'nin herkese açık aramasını (`GET /v3/application/listings/active`) **yalnızca API anahtarıyla** okur (`ETSY_API_KEY` + `ETSY_SHARED_SECRET`; mağaza bağlantısı gerekmez). Analiz başına en fazla 3 istek; sonuçlar `NicheSearch` tablosunda 6 saat önbellekte. Takip listesi `NicheIdea` tablosunda (yerel).
+- Niş bulucu Etsy'nin herkese açık aramasını (`GET /v3/application/listings/active`) **yalnızca API anahtarıyla** okur (`ETSY_API_KEY` + `ETSY_SHARED_SECRET`; mağaza bağlantısı gerekmez). Analiz başına en fazla 3 istek; sonuçlar `NicheSearch` tablosunda 6 saat önbellekte. Fikirler (eski Takip listesi) `NicheIdea` tablosunda (yerel); prompt'lar `DesignPrompt.ideaId` ile fikre bağlanır.
 - Niş takvimi verisi koddadır (`src/lib/niche/seasons-data.ts`): 36 dönem, son tarihler, renk önerileri, niş ifadeleri. Migration: `20261210000000_niche_finder`.
 
 ## Boşluk kırp (`/katalog/kirp`)

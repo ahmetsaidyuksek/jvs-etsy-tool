@@ -7,7 +7,7 @@ import { requireSession } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { SEASON_KEYS } from "@/lib/seasons/calendar";
 import { IDEA_STATUSES } from "@/lib/niche/ideas";
-import { NicheError, deleteIdea, getSearch, searchNiche, updateIdea, upsertIdea, type NicheIdeaDTO, type NicheResult } from "@/lib/niche/service";
+import { NicheError, addIdea, deleteIdea, getSearch, searchNiche, updateIdea, upsertIdea, type NicheIdeaDTO, type NicheResult } from "@/lib/niche/service";
 
 export type NicheActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -110,6 +110,23 @@ export async function deleteNicheIdeaAction(id: string): Promise<NicheActionResu
     revalidatePath("/bolumler/takvim");
     revalidatePath("/");
     return { ok: true, data: null };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Fikirlere ekle (takvimdeki +, Prompt uretici): varsa dokunmaz, yoksa "Fikir" durumunda ekler. */
+export async function addIdeaAction(keyword: string, seasonKey: string | null): Promise<NicheActionResult<{ idea: NicheIdeaDTO; created: boolean }>> {
+  await requireSession();
+  const p = z.object({ keyword: z.string().min(2).max(200), seasonKey: seasonSchema }).safeParse({ keyword, seasonKey });
+  if (!p.success) return fail(new NicheError("niche.err.empty"));
+  try {
+    const r = await addIdea(p.data.keyword, p.data.seasonKey);
+    if (r.created) await logActivity({ action: "edit.niche_idea", entityType: "niche", entityId: r.idea.id, label: `Fikirlere eklendi: ${r.idea.keyword}`, details: { season: r.idea.seasonKey ?? "" } });
+    revalidatePath("/nisler");
+    revalidatePath("/bolumler/takvim");
+    revalidatePath("/studyo/prompt");
+    return { ok: true, data: r };
   } catch (err) {
     return fail(err);
   }

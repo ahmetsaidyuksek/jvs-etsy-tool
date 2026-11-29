@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useLocale, useT } from "@/lib/i18n/client";
 import { INTL_TAGS } from "@/lib/i18n/config";
 import type { TranslationKey } from "@/lib/i18n/types";
-import { IDEA_STATUSES, IDEA_STATUS_DOT, type IdeaStatus } from "@/lib/niche/ideas";
+import { IDEA_STATUSES, IDEA_STATUS_DOT, MAX_IDEAS_PER_RUN, type IdeaStatus } from "@/lib/niche/ideas";
 import type { IdeaRow, NicheResult, RecentSearch } from "@/lib/niche/service";
 import { SEASON_KEYS, type SeasonKey } from "@/lib/seasons/calendar";
 import { cn } from "@/lib/utils";
@@ -242,13 +242,15 @@ function IdeaTable({ ideas, onSearch, onOpen, onChanged }: { ideas: IdeaRow[]; o
   const [bulkBusy, setBulkBusy] = useState(false);
   const bulkPrompts = async () => {
     setBulkBusy(true);
-    const r = await generatePromptsForIdeasAction({ ideaIds: [...picked], perIdea, base: { styles: [], audience: "", includeText: true, textHint: "", notes: "" } });
+    if (picked.size > MAX_IDEAS_PER_RUN) toast.info(t("studio.ideas.capped", { max: MAX_IDEAS_PER_RUN }));
+    const r = await generatePromptsForIdeasAction({ ideaIds: [...picked].slice(0, MAX_IDEAS_PER_RUN), perIdea, base: { styles: [], audience: "", includeText: true, textHint: "", notes: "" } });
     setBulkBusy(false);
     if (!r.ok) return void toast.error(r.error);
     const created = r.data.reduce((a, x) => a + x.created, 0);
     for (const x of r.data) if (x.error) toast.error(`${x.keyword}: ${x.error}`);
     if (created > 0) toast.success(t("studio.bulk.done", { count: created, ideas: r.data.filter((x) => x.created > 0).length }));
     setPicked(new Set());
+    onChanged();
   };
 
   const patch = async (id: string, p: Parameters<typeof updateNicheIdeaAction>[1]) => {

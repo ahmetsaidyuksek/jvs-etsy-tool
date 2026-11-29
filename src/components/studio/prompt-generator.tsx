@@ -17,6 +17,8 @@ import { SingleSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
 import { AUDIENCE_OPTIONS, STYLE_OPTIONS } from "@/lib/studio/prompt-core";
 import type { PromptDTO, SpecDTO } from "@/lib/studio/service";
+import type { IdeaLite } from "@/lib/niche/service";
+import { IdeasPanel } from "./ideas-panel";
 import { cn } from "@/lib/utils";
 
 const NONE = "__none__";
@@ -90,6 +92,7 @@ function PromptRow({ p, checked, onCheck }: { p: PromptDTO; checked: boolean; on
 /** Prompt uretici: nis/ifade + stil + kitle + yazi + set -> Gemini metin modeli prompt yazar; liste, duzenleme, secip tasarim uretme. */
 export function PromptGenerator({
   prompts,
+  ideas,
   specs,
   configured,
   initialKeyword,
@@ -97,6 +100,7 @@ export function PromptGenerator({
   textModel,
 }: {
   prompts: PromptDTO[];
+  ideas: IdeaLite[];
   specs: SpecDTO[];
   configured: boolean;
   initialKeyword: string;
@@ -162,6 +166,15 @@ export function PromptGenerator({
   return (
     <div className="space-y-5">
       {!configured && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{t("studio.noKey")}</p>}
+      <IdeasPanel
+        ideas={ideas}
+        configured={configured}
+        base={() => ({ styles, audience, includeText, textHint, notes, specId: specId === NONE ? null : specId })}
+        onPick={(kw) => {
+          setKeyword(kw);
+          document.getElementById("sp-kw")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }}
+      />
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

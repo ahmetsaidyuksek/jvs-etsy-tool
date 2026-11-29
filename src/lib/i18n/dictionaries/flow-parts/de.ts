@@ -310,13 +310,13 @@ export const flowPartsDe: FlowParts = {
       archive: "Archivieren",
       confirmDelete: "{count} Prompts löschen? Erzeugte Bilder bleiben.",
       toGenerate: "Designs aus Auswahl erzeugen ({count})",
-      empty: "Noch keine Prompts. Oben erzeugen oder gesammelt aus Nischenfinder → Merkliste.",
+      empty: "Noch keine Prompts. Oben aus Ideen auswählen oder mit dem Formular für eine Nische erzeugen.",
       generated: "{count} Bilder",
       text: "Text",
       textPh: "Text im Design (leer = ohne Text)"
     },
     bulk: {
-      title: "Prompts gesammelt",
+      title: "Prompts aus Ideen erzeugen",
       perIdea: "Pro Nische",
       run: "{count} Prompts erzeugen",
       done: "{count} Prompts erzeugt ({ideas} Nischen).",
@@ -550,6 +550,18 @@ export const flowPartsDe: FlowParts = {
         fontType: "Nur .ttf, .otf, .woff, .woff2 möglich.",
         fontSize: "Die Schriftdatei darf höchstens 3 MB groß sein."
       }
+    },
+    ideas: {
+      hint: "Ideen aus dem Nischenkalender (+) und dem Nischenfinder (Zu Ideen hinzufügen). Auswählen und Anzahl pro Idee angeben; Stil, Zielgruppe, Text, Notizen und Set aus dem Formular unten gelten für alle. Klick auf den Namen übernimmt die Idee ins Formular.",
+      newPh: "Neue Idee, z. B. retro teacher shirt",
+      add: "Idee hinzufügen",
+      open: "Offen (Idee + in Gestaltung)",
+      anySeason: "Alle Saisons",
+      toForm: "Ins Formular übernehmen (für eine Nische erzeugen)",
+      promptCount: "{count} Prompts aus dieser Idee erzeugt",
+      run: "{count} Prompts aus Auswahl erzeugen ({ideas} Ideen)",
+      runHint: "Jede Idee ist ein eigener Gemini-Aufruf. Eine Idee mit Status „Idee“ wird nach dem Erzeugen zu „In Gestaltung“.",
+      capped: "Höchstens {max} Ideen auf einmal."
     }
   }
 };

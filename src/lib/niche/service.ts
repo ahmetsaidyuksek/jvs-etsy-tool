@@ -215,6 +215,38 @@ export async function upsertIdea(input: IdeaInput): Promise<NicheIdeaDTO> {
   return toIdeaDTO(row);
 }
 
+/**
+ * Fikirlere ekler (takvimdeki +, Prompt uretici). Zaten varsa DOKUNMAZ (durum/oncelik/not korunur);
+ * yalnizca sezonu bossa verilen sezonu yazar. Doner: fikir ve yeni mi.
+ */
+export async function addIdea(rawKeyword: string, seasonKey: SeasonKey | null): Promise<{ idea: NicheIdeaDTO; created: boolean }> {
+  const keyword = normalizeKeyword(rawKeyword);
+  if (keyword.length < 2) throw new NicheError("niche.err.empty");
+  const cur = await prisma.nicheIdea.findUnique({ where: { keyword } });
+  if (cur) {
+    const row = !cur.seasonKey && seasonKey ? await prisma.nicheIdea.update({ where: { id: cur.id }, data: { seasonKey } }) : cur;
+    return { idea: toIdeaDTO(row), created: false };
+  }
+  return { idea: toIdeaDTO(await prisma.nicheIdea.create({ data: { keyword, seasonKey } })), created: true };
+}
+
+/** Prompt uretici icin hafif fikir listesi: her fikirden kac prompt uretildigiyle. */
+export type IdeaLite = NicheIdeaDTO & { promptCount: number };
+export async function listIdeasLite(): Promise<IdeaLite[]> {
+  const [ideas, counts] = await Promise.all([
+    prisma.nicheIdea.findMany({ orderBy: [{ priority: "asc" }, { updatedAt: "desc" }] }),
+    prisma.designPrompt.groupBy({ by: ["ideaId"], where: { ideaId: { not: null } }, _count: { _all: true } }),
+  ]);
+  const by = new Map(counts.map((c) => [c.ideaId, c._count._all]));
+  return ideas.map((i) => ({ ...toIdeaDTO(i), promptCount: by.get(i.id) ?? 0 }));
+}
+
+/** Bir fikirden prompt uretilince: durumu "Fikir" ise "Tasarlaniyor" olur (diger durumlara dokunulmaz). */
+export async function markIdeasDesigning(ids: readonly string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  return (await prisma.nicheIdea.updateMany({ where: { id: { in: [...ids] }, status: "idea" }, data: { status: "designing" } })).count;
+}
+
 export async function updateIdea(id: string, patch: Partial<Omit<IdeaInput, "keyword">>): Promise<NicheIdeaDTO | null> {
   const cur = await prisma.nicheIdea.findUnique({ where: { id } });
   if (!cur) return null;

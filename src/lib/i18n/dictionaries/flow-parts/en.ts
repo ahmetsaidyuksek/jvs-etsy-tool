@@ -310,13 +310,13 @@ export const flowPartsEn: FlowParts = {
       archive: "Archive",
       confirmDelete: "Delete {count} prompts? Generated images are kept.",
       toGenerate: "Generate designs from selected ({count})",
-      empty: "No prompts yet. Generate above or in bulk from Niche finder → Watchlist.",
+      empty: "No prompts yet. Pick from Ideas above or generate for a single niche with the form.",
       generated: "{count} images",
       text: "Text",
       textPh: "Text in the design (empty = no text)"
     },
     bulk: {
-      title: "Bulk prompts",
+      title: "Generate prompts from Ideas",
       perIdea: "Per niche",
       run: "Generate {count} prompts",
       done: "{count} prompts generated ({ideas} niches).",
@@ -550,6 +550,18 @@ export const flowPartsEn: FlowParts = {
         fontType: "Only .ttf, .otf, .woff, .woff2 can be uploaded.",
         fontSize: "Font file can be at most 3 MB."
       }
+    },
+    ideas: {
+      hint: "Ideas you added from the Niche calendar (+) and the Niche finder (Add to Ideas). Pick some and set a count per idea; the style, audience, text, notes and set settings of the form below apply to all. Click an idea's name to put it in the form.",
+      newPh: "New idea, e.g. retro teacher shirt",
+      add: "Add idea",
+      open: "Open (idea + designing)",
+      anySeason: "All seasons",
+      toForm: "Put in the form (generate for one niche)",
+      promptCount: "{count} prompts generated from this idea",
+      run: "Generate {count} prompts from selected ({ideas} ideas)",
+      runHint: "Each idea is a separate Gemini call. An idea with status \"Idea\" becomes \"Designing\" once prompts are generated.",
+      capped: "At most {max} ideas at a time."
     }
   }
 };
