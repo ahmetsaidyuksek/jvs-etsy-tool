@@ -460,7 +460,8 @@ export const flowPartsTr = {
         tooManyColors: "Bir varyasyonda en fazla 70 renk olabilir.",
         tooManyProducts: "Kombinasyon sayısı Etsy sınırını aşıyor; model ya da renk azalt.",
         noneEnabled: "Hiç açık kombinasyon yok.",
-        noModels: "Bu profile bağlı katalog modeli yok."
+        noModels: "Bu profile bağlı katalog modeli yok.",
+        valueTooLong: "Bir beden değeri 20 karakteri aşıyor; model etiketini kısalt (ör. \"Youth Sweat\")."
       },
       warn: {
         modelNoColors: "Bir modelde hiç renk seçili değil; o modelin tüm kombinasyonları kapalı olur.",
@@ -469,7 +470,16 @@ export const flowPartsTr = {
       },
       maxSize: "En büyük beden",
       allSizes: "Hepsi",
-      dropped: "400 sınırına sığmadığı için {count} renk alınmadı (renk başına en fazla {limit}; en çok modelde olanlar seçildi):"
+      dropped: "400 sınırına sığmadığı için {count} renk alınmadı (renk başına en fazla {limit}; en çok modelde olanlar seçildi):",
+      layout: "Varyasyon düzeni",
+      layouts: {
+        combined: "Birleşik (T-shirt / S)",
+        split: "Ayrı (Style × Size)"
+      },
+      layoutHint: {
+        combined: "Tek Size listesi: her model yalnızca kendi bedenleriyle; aynı 400 sınırında daha çok renk.",
+        split: "Style ve Size ayrı seçilir; bedenler birleşir, olmayanlar kapalı (daha az renk sığar)."
+      }
     },
     sync: {
       title: "Katalog modelleri",

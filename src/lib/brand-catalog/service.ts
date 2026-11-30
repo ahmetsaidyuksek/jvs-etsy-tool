@@ -218,9 +218,11 @@ async function buildSync(profileId: string): Promise<{ next: VariationsInput; re
   if (entries.length === 0) throw new CatalogError("ctlg.multi.err.noModels");
   const models = await loadBuildModels(entries);
   const saved = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { catalogMaxSize: true } });
-  const built = buildModelsVariations(models, await generalCost(), { maxSize: saved?.catalogMaxSize || null });
   const dto = await getProfile(profileId);
   if (!dto) throw new CatalogError("ctlg.err.notFound");
+  // Duzen profilden: "Style" varyasyonu varsa ayri (Style x Size), yoksa birlesik ("T-shirt / S")
+  const layout = dto.variationModel.variations.some((v) => /^style$/i.test(v.name.trim())) ? "split" : "combined";
+  const built = buildModelsVariations(models, await generalCost(), { maxSize: saved?.catalogMaxSize || null, layout });
   const vm = dto.variationModel;
   const prevInput: VariationsInput = {
     variations: vm.variations.map((v) => ({

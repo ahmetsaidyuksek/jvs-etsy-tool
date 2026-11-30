@@ -461,7 +461,8 @@ export const flowPartsDe: FlowParts = {
         tooManyColors: "Eine Variation kann höchstens 70 Farben haben.",
         tooManyProducts: "Die Zahl der Kombinationen überschreitet Etsys Grenze; weniger Modelle oder Farben.",
         noneEnabled: "Keine Kombination ist aktiv.",
-        noModels: "Diesem Profil ist kein Katalogmodell zugeordnet."
+        noModels: "Diesem Profil ist kein Katalogmodell zugeordnet.",
+        valueTooLong: "Ein Größenwert ist länger als 20 Zeichen; Modell-Label kürzen (z. B. \"Youth Sweat\")."
       },
       warn: {
         modelNoColors: "Ein Modell hat keine Farben; alle seine Kombinationen sind aus.",
@@ -470,7 +471,16 @@ export const flowPartsDe: FlowParts = {
       },
       maxSize: "Größte Größe",
       allSizes: "Alle",
-      dropped: "{count} Farben passten nicht ins 400er-Limit (max. {limit} Farben; die meistgeteilten wurden gewählt):"
+      dropped: "{count} Farben passten nicht ins 400er-Limit (max. {limit} Farben; die meistgeteilten wurden gewählt):",
+      layout: "Varianten-Aufbau",
+      layouts: {
+        combined: "Kombiniert (T-shirt / S)",
+        split: "Getrennt (Style × Size)"
+      },
+      layoutHint: {
+        combined: "Eine Size-Liste: jedes Modell nur mit seinen Größen; mehr Farben im selben 400er-Limit.",
+        split: "Style und Size getrennt; Größen werden zusammengeführt, fehlende geschlossen (weniger Farben)."
+      }
     },
     sync: {
       title: "Katalogmodelle",

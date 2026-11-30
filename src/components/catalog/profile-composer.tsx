@@ -48,18 +48,20 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
   const [name, setName] = useState("");
   // En buyuk beden (bos = hepsi): normal profiller XL/2XL'e kadar, buyuk bedenler ayri (oversize) profilde
   const [maxSize, setMaxSize] = useState<string>("2X Large");
+  // Cok modelde varsayilan birlesik duzen ("T-shirt / S"): ayni 400 sinirinda iki kat renk
+  const [layout, setLayout] = useState<"combined" | "split">("combined");
   const [report, setReport] = useState<ComposePreview | null>(null);
   const [loading, setLoading] = useState(false);
 
   const entries = useMemo(() => picked.map((id) => ({ id, label: picked.length > 1 ? (labels[id] ?? "").slice(0, STYLE_LABEL_MAX) : "" })), [picked, labels]);
-  const key = JSON.stringify([entries, maxSize]);
+  const key = JSON.stringify([entries, maxSize, layout]);
 
   useEffect(() => {
     if (entries.length === 0) return;
     let alive = true;
     const h = setTimeout(() => {
       setLoading(true);
-      void previewProfileFromModelsAction(entries, maxSize || null).then((r) => {
+      void previewProfileFromModelsAction(entries, maxSize || null, layout).then((r) => {
         if (!alive) return;
         setLoading(false);
         if (r.ok) setReport(r.data);
@@ -86,7 +88,7 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
 
   function create() {
     start(async () => {
-      const r = await createProfileFromModelsAction(entries, name, maxSize || null);
+      const r = await createProfileFromModelsAction(entries, name, maxSize || null, layout);
       if (!r.ok) return void toast.error(r.error);
       toast.success(t("brand.actions.createProfileDone", { name: r.data.name }) + (r.data.linkedMockups ? " " + t("ctlg.sync.linked", { count: r.data.linkedMockups }) : ""));
       router.push(`/profiles/${r.data.id}`);
@@ -174,6 +176,26 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
                     ))}
                   </div>
                 </div>
+                {picked.length > 1 && (
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("ctlg.multi.layout")}</Label>
+                    <div className="flex flex-wrap gap-1" role="radiogroup" data-testid="compose-layout">
+                      {(["combined", "split"] as const).map((l) => (
+                        <button
+                          key={l}
+                          type="button"
+                          role="radio"
+                          aria-checked={layout === l}
+                          onClick={() => setLayout(l)}
+                          className={cn("rounded-md border px-2 py-0.5 text-xs", layout === l ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
+                        >
+                          {t(`ctlg.multi.layouts.${l}`)}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">{t(`ctlg.multi.layoutHint.${layout}`)}</p>
+                  </div>
+                )}
                 <div className="space-y-1">
                   <Label className="text-xs">{t("ctlg.multi.maxSize")}</Label>
                   <div className="flex flex-wrap gap-1" role="radiogroup" data-testid="compose-max-size">

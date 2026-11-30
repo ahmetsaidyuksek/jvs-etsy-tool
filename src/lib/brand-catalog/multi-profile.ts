@@ -4,10 +4,13 @@
 //    tablosunda kapali olanlar kombinasyonda KAPATILIR (enabled:false).
 //  - Maliyet: modelin beden maliyeti + genel maliyetler (Ayarlar). Tek modelde beden degerine, cok modelde kombinasyona yazilir.
 import { VARIATION_OPTIONS_MAX } from "@/lib/etsy/limits";
-import { MAX_PRODUCTS, MAX_PRODUCTS_THREE_VARIATIONS } from "@/lib/etsy/limits";
+import { MAX_PRODUCTS } from "@/lib/etsy/limits";
 import { etsyColorName } from "./catalog";
 import { comboKey, sortColors } from "./model-core";
+import { shortSize, sizeRank, sizesUpTo } from "./sizes";
 import type { CatalogShade, CatalogStyle } from "./types";
+
+export { SIZE_LADDER, isYouthSize, shortSize, sizeRank, sizesUpTo } from "./sizes";
 
 export const STYLE_LABEL_MAX = 20;
 export type ModelColor = { id: string; name: string; shade: CatalogShade };
@@ -37,32 +40,13 @@ export type BuildReport = {
   colorLimit: number;
   /** Uygulanan en buyuk beden (yoksa null) */
   maxSize: string | null;
+  /** Cok modelde: birlesik (Size = "T-shirt / S") ya da ayri (Style x Size) */
+  layout: BuildLayout;
 };
 
 /** Profil kurulum secenekleri: en buyuk beden (cocuk bedenlerine uygulanmaz) ve toplam varyasyon siniri. */
-export type BuildOptions = { maxSize?: string | null; cap?: number };
-
-/** Yetiskin beden merdiveni (uzun adlar); kisa adlar da taninir. */
-export const SIZE_LADDER = ["X Small", "Small", "Medium", "Large", "X Large", "2X Large", "3X Large", "4X Large", "5X Large"] as const;
-const SHORT_SIZES: Record<string, number> = { xs: 0, s: 1, m: 2, l: 3, xl: 4, "2xl": 5, xxl: 5, "3xl": 6, xxxl: 6, "4xl": 7, "5xl": 8 };
-export const isYouthSize = (s: string): boolean => /^youth\b|^y(xs|s|m|l|xl)$/i.test(s.trim());
-/** Yetiskin bedenin sirasi (0 = X Small); taninmazsa null. */
-export function sizeRank(s: string): number | null {
-  const x = s.trim().toLowerCase();
-  const i = SIZE_LADDER.findIndex((l) => l.toLowerCase() === x);
-  if (i >= 0) return i;
-  return x in SHORT_SIZES ? SHORT_SIZES[x] : null;
-}
-/** En buyuk beden sinirinda kalan bedenler (cocuk ve taninmayan bedenler hep kalir). */
-export function sizesUpTo(sizes: readonly string[], maxSize: string | null | undefined): string[] {
-  const cap = maxSize ? sizeRank(maxSize) : null;
-  if (cap === null) return [...sizes];
-  return sizes.filter((s) => {
-    if (isYouthSize(s)) return true;
-    const r = sizeRank(s);
-    return r === null || r <= cap;
-  });
-}
+export type BuildLayout = "combined" | "split";
+export type BuildOptions = { maxSize?: string | null; cap?: number; layout?: BuildLayout };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -71,7 +55,9 @@ export const defaultStyleLabel = (s: CatalogStyle): string => {
   const base = (s.kind || s.style || s.name).trim();
   // Cocuk modelleri yetiskinle ayni profile girince etiketler cakismasin: "Youth T-shirt"
   const youth = /youth|kid|çocuk|cocuk/i.test(s.audience ?? "") && !/^youth/i.test(base);
-  return (youth ? `Youth ${base}` : base).slice(0, STYLE_LABEL_MAX);
+  // Birlesik duzende "Etiket / 2XL" 20 karaktere sigsin diye cocukta kisa turler
+  const compact: Record<string, string> = { "t-shirt": "Tee", "long sleeve": "LS Tee", sweatshirt: "Sweat" };
+  return (youth ? `Youth ${compact[base.toLowerCase()] ?? base}` : base).slice(0, STYLE_LABEL_MAX);
 };
 
 export function buildModelsVariations(models: readonly BuildModel[], extraCost: number, opts: BuildOptions = {}): { input: VariationsInput; report: BuildReport } {
@@ -79,13 +65,27 @@ export function buildModelsVariations(models: readonly BuildModel[], extraCost: 
   const warnings: string[] = [];
   const maxSize = opts.maxSize && sizeRank(opts.maxSize) !== null ? opts.maxSize : null;
   const multi = models.length > 1;
-  // Toplam varyasyon siniri: kullanici istegiyle 2 ve 3 varyasyonda da 400 (Etsy 3 varyasyonda 2500'e izin verir)
-  const cap = opts.cap ?? (multi ? Math.min(MAX_PRODUCTS, MAX_PRODUCTS_THREE_VARIATIONS) : MAX_PRODUCTS);
+  // Cok modelde varsayilan BIRLESIK duzen: tek "Size" varyasyonu "T-shirt / S" (yalnizca modelin kendi bedenleri) x Color.
+  // "split": Style x Size x Color (bedenler birlesimi; olmayanlar kapali).
+  const combined = multi && opts.layout !== "split";
+  // Toplam varyasyon siniri: her duzende 400
+  const cap = opts.cap ?? MAX_PRODUCTS;
   /** Modelin bu profilde kullanilan bedenleri (en buyuk beden siniri) */
   const modelSizes = (m: BuildModel) => sizesUpTo(m.style.sizes, maxSize);
-  // Bedenler: sira korunarak birlesim (ana model once)
+  const labels = models.map((m) => m.label.trim().slice(0, STYLE_LABEL_MAX));
+
+  // Beden yuvalari: birlesikte (model, beden, "Etiket / KISA"); ayri duzende bedenler birlesimi
+  type Slot = { mi: number; size: string; value: string };
+  const slots: Slot[] = [];
   const sizes: string[] = [];
-  for (const m of models) for (const s of modelSizes(m)) if (!sizes.includes(s)) sizes.push(s);
+  if (combined) {
+    models.forEach((m, mi) => {
+      for (const sz of modelSizes(m)) slots.push({ mi, size: sz, value: `${labels[mi]} / ${shortSize(sz, labels[mi])}` });
+    });
+    for (const sl of slots) sizes.push(sl.value);
+  } else {
+    for (const m of models) for (const sz of modelSizes(m)) if (!sizes.includes(sz)) sizes.push(sz);
+  }
 
   /** Model bu beden-rengi sunuyor mu? */
   const offers = (m: BuildModel, size: string, c: ModelColor) => {
@@ -95,23 +95,23 @@ export function buildModelsVariations(models: readonly BuildModel[], extraCost: 
     return !(m.style.unavailable ?? []).includes(comboKey(size, own.id));
   };
 
-  // Renkler: birlesim; ayni ad (buyuk/kucuk harf) tek renk. Toplam (stil x beden x renk) sinira sigacak kadar renk alinir:
+  // Renkler: birlesim; ayni ad (buyuk/kucuk harf) tek renk. Toplam urun sinira sigacak kadar renk alinir:
   // en cok modelde (ve en cok bedende) uretilen renkler once. Secilenler A-Z siralanir.
   const byName = new Map<string, ModelColor>();
   for (const m of models) for (const c of m.colors) if (!byName.has(c.name.toLowerCase())) byName.set(c.name.toLowerCase(), c);
-  const styleCount = multi ? models.length : 1;
-  const colorLimit = Math.min(VARIATION_OPTIONS_MAX, Math.floor(cap / Math.max(1, styleCount * Math.max(1, sizes.length))));
+  const perColor = combined ? slots.length : (multi ? models.length : 1) * sizes.length;
+  const colorLimit = Math.min(VARIATION_OPTIONS_MAX, Math.floor(cap / Math.max(1, perColor)));
   const scored = [...byName.values()].map((c) => {
     let modelsWith = 0;
     let combosWith = 0;
     for (const m of models) {
-      const n = sizes.filter((s) => offers(m, s, c)).length;
+      const n = modelSizes(m).filter((sz) => offers(m, sz, c)).length;
       if (n > 0) modelsWith++;
       combosWith += n;
     }
     return { c, modelsWith, combosWith };
   });
-  scored.sort((a, b) => b.modelsWith - a.modelsWith || b.combosWith - a.combosWith || a.c.name.localeCompare(b.c.name, "en"));
+  scored.sort((x, y) => y.modelsWith - x.modelsWith || y.combosWith - x.combosWith || x.c.name.localeCompare(y.c.name, "en"));
   const offered = scored.filter((x) => x.combosWith > 0);
   const kept = offered.slice(0, colorLimit);
   const droppedColors = [...offered.slice(colorLimit), ...scored.filter((x) => x.combosWith === 0)].map((x) => x.c.name);
@@ -121,9 +121,9 @@ export function buildModelsVariations(models: readonly BuildModel[], extraCost: 
   );
   const colorValue = (c: ModelColor) => etsyColorName(c.name);
 
-  const labels = models.map((m) => m.label.trim().slice(0, STYLE_LABEL_MAX));
   if (multi && new Set(labels.map((l) => l.toLowerCase())).size !== labels.length) errors.push("dupLabels");
   if (multi && labels.some((l) => !l)) errors.push("emptyLabel");
+  if (combined && slots.some((sl) => sl.value.length > STYLE_LABEL_MAX)) errors.push("valueTooLong");
   if (sizes.length === 0) errors.push("noSizes");
   if (colors.length === 0) errors.push(byName.size ? "tooManyProducts" : "noColors");
   if (sizes.length > VARIATION_OPTIONS_MAX) errors.push("tooManySizes");
@@ -138,33 +138,42 @@ export function buildModelsVariations(models: readonly BuildModel[], extraCost: 
   let enabled = 0;
   const gaps: ModelGap[] = models.map((m, i) => ({
     label: labels[i] || m.style.name,
-    missingSizes: sizes.filter((s) => !modelSizes(m).includes(s)),
+    missingSizes: combined ? [] : sizes.filter((sz) => !modelSizes(m).includes(sz)),
     missingColors: colors.filter((c) => !m.colors.some((x) => x.name.toLowerCase() === c.name.toLowerCase())).map((c) => c.name),
     closed: 0,
   }));
 
-  if (multi) {
+  if (combined) {
+    for (const sl of slots)
+      for (const c of colors) {
+        if (offers(models[sl.mi], sl.size, c)) enabled++;
+        else {
+          combos.push({ keys: [sl.value, colorValue(c)], enabled: false });
+          gaps[sl.mi].closed++;
+        }
+      }
+  } else if (multi) {
     models.forEach((m, i) => {
-      for (const s of sizes)
+      for (const sz of sizes)
         for (const c of colors) {
-          const keys = [labels[i], s, colorValue(c)];
-          if (!offers(m, s, c)) {
+          const keys = [labels[i], sz, colorValue(c)];
+          if (!offers(m, sz, c)) {
             combos.push({ keys, enabled: false });
             gaps[i].closed++;
           } else {
             enabled++;
-            const cost = costOf(m, s);
+            const cost = costOf(m, sz);
             if (cost !== null) combos.push({ keys, cost });
           }
         }
     });
   } else if (models.length === 1) {
     const m = models[0];
-    for (const s of sizes)
+    for (const sz of sizes)
       for (const c of colors) {
-        if (offers(m, s, c)) enabled++;
+        if (offers(m, sz, c)) enabled++;
         else {
-          combos.push({ keys: [s, colorValue(c)], enabled: false });
+          combos.push({ keys: [sz, colorValue(c)], enabled: false });
           gaps[0].closed++;
         }
       }
@@ -173,12 +182,14 @@ export function buildModelsVariations(models: readonly BuildModel[], extraCost: 
   const sizeVar = {
     name: "Size",
     isColor: false,
-    values: sizes.map((s) => ({ value: s, ...(!multi && models[0] ? { cost: costOf(models[0], s) } : {}) })),
+    values: combined
+      ? slots.map((sl) => ({ value: sl.value, cost: costOf(models[sl.mi], sl.size) }))
+      : sizes.map((sz) => ({ value: sz, ...(!multi && models[0] ? { cost: costOf(models[0], sz) } : {}) })),
   };
   const colorVar = { name: "Color", isColor: true, values: colors.map((c) => ({ value: colorValue(c), shade: c.shade })) };
-  const variations = multi ? [{ name: "Style", isColor: false, values: labels.map((l) => ({ value: l })) }, sizeVar, colorVar] : [sizeVar, colorVar];
+  const variations = multi && !combined ? [{ name: "Style", isColor: false, values: labels.map((l) => ({ value: l })) }, sizeVar, colorVar] : [sizeVar, colorVar];
 
-  const products = variations.reduce((a, v) => a * Math.max(1, v.values.length), 1);
+  const products = variations.reduce((n, v) => n * Math.max(1, v.values.length), 1);
   if (products > cap && !errors.includes("tooManyProducts")) errors.push("tooManyProducts");
   if (enabled === 0 && sizes.length && colors.length) errors.push("noneEnabled");
   if (models.some((m) => m.colors.length === 0)) warnings.push("modelNoColors");
@@ -186,7 +197,7 @@ export function buildModelsVariations(models: readonly BuildModel[], extraCost: 
 
   return {
     input: { variations, priceMode: "none", combos },
-    report: { sizes, colors: colors.map((c) => c.name), gaps, products, enabled, cap, errors, warnings, droppedColors, colorLimit, maxSize },
+    report: { sizes, colors: colors.map((c) => c.name), gaps, products, enabled, cap, errors, warnings, droppedColors, colorLimit, maxSize, layout: combined ? "combined" : "split" },
   };
 }
 

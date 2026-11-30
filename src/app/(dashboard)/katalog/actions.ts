@@ -206,24 +206,25 @@ export async function setModelTaxonomyAction(id: string, taxonomyId: number | nu
 const entriesSchema = z.array(z.object({ id: id64, label: z.string().max(40) })).min(1).max(10);
 
 const maxSizeSchema = z.string().max(40).nullable().optional();
+const layoutSchema = z.enum(["combined", "split"]).optional();
 
-export async function previewProfileFromModelsAction(entries: ProfileModelEntry[], maxSize?: string | null): Promise<CatalogResult<ComposePreview>> {
+export async function previewProfileFromModelsAction(entries: ProfileModelEntry[], maxSize?: string | null, layout?: "combined" | "split"): Promise<CatalogResult<ComposePreview>> {
   await requireSession();
-  const p = z.object({ entries: entriesSchema, maxSize: maxSizeSchema }).safeParse({ entries, maxSize });
+  const p = z.object({ entries: entriesSchema, maxSize: maxSizeSchema, layout: layoutSchema }).safeParse({ entries, maxSize, layout });
   if (!p.success) return invalid();
   try {
-    return { ok: true, data: await previewProfileFromModels(p.data.entries, { maxSize: p.data.maxSize }) };
+    return { ok: true, data: await previewProfileFromModels(p.data.entries, { maxSize: p.data.maxSize, layout: p.data.layout }) };
   } catch (err) {
     return fail(err);
   }
 }
 
-export async function createProfileFromModelsAction(entries: ProfileModelEntry[], name: string, maxSize?: string | null): Promise<CatalogResult<ProfileFromStyleResult>> {
+export async function createProfileFromModelsAction(entries: ProfileModelEntry[], name: string, maxSize?: string | null, layout?: "combined" | "split"): Promise<CatalogResult<ProfileFromStyleResult>> {
   await requireSession();
-  const p = z.object({ entries: entriesSchema, name: z.string().max(80), maxSize: maxSizeSchema }).safeParse({ entries, name, maxSize });
+  const p = z.object({ entries: entriesSchema, name: z.string().max(80), maxSize: maxSizeSchema, layout: layoutSchema }).safeParse({ entries, name, maxSize, layout });
   if (!p.success) return invalid();
   try {
-    const r = await createProfileFromModels(p.data.entries, p.data.name, { maxSize: p.data.maxSize });
+    const r = await createProfileFromModels(p.data.entries, p.data.name, { maxSize: p.data.maxSize, layout: p.data.layout });
     await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: r.id, label: `Profil katalog modellerinden oluşturuldu: ${r.name}`, details: { models: p.data.entries.length } });
     revalidatePath("/profiles");
     return { ok: true, data: r };

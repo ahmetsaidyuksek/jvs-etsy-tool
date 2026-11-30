@@ -461,7 +461,8 @@ export const flowPartsEn: FlowParts = {
         tooManyColors: "A variation can have at most 70 colors.",
         tooManyProducts: "The number of combinations exceeds Etsy's limit; use fewer models or colors.",
         noneEnabled: "No combination is on.",
-        noModels: "No catalog model is linked to this profile."
+        noModels: "No catalog model is linked to this profile.",
+        valueTooLong: "A size value is over 20 characters; shorten the model label (e.g. \"Youth Sweat\")."
       },
       warn: {
         modelNoColors: "A model has no colors selected; all its combinations will be off.",
@@ -470,7 +471,16 @@ export const flowPartsEn: FlowParts = {
       },
       maxSize: "Largest size",
       allSizes: "All",
-      dropped: "{count} colors didn't fit the 400 limit (max {limit} colors; the most shared ones were picked):"
+      dropped: "{count} colors didn't fit the 400 limit (max {limit} colors; the most shared ones were picked):",
+      layout: "Variation layout",
+      layouts: {
+        combined: "Combined (T-shirt / S)",
+        split: "Separate (Style × Size)"
+      },
+      layoutHint: {
+        combined: "One Size list: each model only with its own sizes; more colors fit the same 400 limit.",
+        split: "Style and Size are picked separately; sizes merge and missing ones are closed (fewer colors fit)."
+      }
     },
     sync: {
       title: "Catalog models",

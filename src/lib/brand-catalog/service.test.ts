@@ -179,7 +179,7 @@ describe("cok modelli profil", () => {
     await svc.addStyleColors(K.g64, [ids.Black, ids.Butter]);
     await prisma.setting.create({ data: { key: "cost_defaults", value: JSON.stringify({ print: 3, packaging: 0.5, shipping: 0, other: 0 }) } });
 
-    const rep = await svc.previewProfileFromModels([{ id: K.cc, label: "T-Shirt" }, { id: K.g64, label: "Softstyle" }]);
+    const rep = await svc.previewProfileFromModels([{ id: K.cc, label: "T-Shirt" }, { id: K.g64, label: "Softstyle" }], { layout: "split" });
     assert.deepEqual(rep.errors, []);
     assert.deepEqual(rep.sizes, CC_SIZES);
     assert.deepEqual(rep.colors, ["Black", "Butter", "Pepper", "White"]);
@@ -188,7 +188,7 @@ describe("cok modelli profil", () => {
     assert.deepEqual(rep.gaps.map((g) => g.closed), [8, 22]);
     assert.equal(rep.enabled, rep.products - 30);
 
-    const r = await svc.createProfileFromModels([{ id: K.cc, label: "T-Shirt" }, { id: K.g64, label: "Softstyle" }]);
+    const r = await svc.createProfileFromModels([{ id: K.cc, label: "T-Shirt" }, { id: K.g64, label: "Softstyle" }], undefined, { layout: "split" });
     const repo = await import("@/lib/repositories/profiles");
     const dto = (await repo.getProfile(r.id))!;
     assert.deepEqual(dto.variationModel.variations.map((v) => v.name), ["Style", "Size", "Color"]);

@@ -1,6 +1,7 @@
 // Katalog yardimcilari: model kaydi (registry), olcu tablosu metni, kumas/bakim metinleri. Saf (I/O yok).
 // Modeller veritabanindadir (bkz. service.ts). Sunucu `loadCatalogRegistry()` ile, istemci `registerCatalogModels()` ile kaydi doldurur;
 // boylece sablon cozumu (findStyle) esitzamanli kalir.
+import { modelOfferedSizes } from "./sizes";
 import type { CatalogStyle } from "./types";
 
 export type { CatalogColor, CatalogStyle } from "./types";
@@ -175,9 +176,9 @@ export function catalogTemplateValuesMulti(entries: readonly { id: string; label
   const name = (x: { label: string; s: CatalogStyle }) => x.label || x.s.kind || brandLabel(x.s);
   const charts = list
     .filter((x) => Object.keys(x.s.sizeChart).length > 0)
-    .map((x) => `${name(x).toUpperCase()} (${brandLabel(x.s)})\n${sizeChartText(x.s, { sizes: offeredSizes?.filter((z) => x.s.sizes.includes(z)) })}`);
+    .map((x) => `${name(x).toUpperCase()} (${brandLabel(x.s)})\n${sizeChartText(x.s, { sizes: modelOfferedSizes(x.s.sizes, x.label, offeredSizes) })}`);
   const avail = list.flatMap((x) => {
-    const t = availabilityText(x.s, offeredSizes);
+    const t = availabilityText(x.s, modelOfferedSizes(x.s.sizes, x.label, offeredSizes));
     return t ? t.split("\n").map((line) => `${name(x)} — ${line}`) : [];
   });
   return {
