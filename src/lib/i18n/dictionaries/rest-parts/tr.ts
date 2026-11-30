@@ -470,7 +470,7 @@ export const restPartsTr = {
       envSecret: "OAuth istemci sırrı",
       envRedirect: "örn.",
       readmeHint: "Adım adım anlatım için README'deki \"Google Drive\" bölümüne bakın.",
-      scopeNote: "İzin yalnızca bu uygulamanın oluşturduğu dosya ve klasörlerle sınırlıdır; Drive'ınızdaki diğer dosyalara erişilmez. Bağlanınca Drive'ınızın kökünde \"Etsy Tasarımları\" klasörü oluşturulur.",
+      scopeNote: "Tüm Drive'ı görmek ve seçtiğin dosyaları içe aktarmak için tam Drive izni istenir; uygulama yalnızca seçtiğin dosyalara ve kendi klasörüne dokunur. Bağlanınca kökte \"Etsy Tasarımları\" klasörü kullanılır.",
       connect: "Google ile Bağlan",
       account: "Hesap",
       root: "Kök klasör",

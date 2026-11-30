@@ -58,8 +58,7 @@ export async function browseDrive(opts: { folderId?: string | null; query?: stri
   else if (shared) q.push("sharedWithMe = true");
   else q.push(`'${esc(folderId)}' in parents`);
   const mimes = (opts.mimeTypes ?? []).filter((m) => /^[\w.+-]+\/[\w.+-]+$/.test(m));
-  if (opts.mode === "folder") q.push(`mimeType='${FOLDER_MIME}'`);
-  else if (mimes.length) q.push(`(mimeType='${FOLDER_MIME}' or ${mimes.map((m) => `mimeType='${m}'`).join(" or ")})`);
+  if (opts.mode === "files" && mimes.length) q.push(`(mimeType='${FOLDER_MIME}' or ${mimes.map((m) => `mimeType='${m}'`).join(" or ")})`);
 
   const items: BrowseItem[] = [];
   let pageToken: string | undefined;

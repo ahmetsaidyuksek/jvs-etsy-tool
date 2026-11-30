@@ -134,11 +134,13 @@ export function DriveBrowser({
       <li key={item.id}>
         <button
           type="button"
-          onClick={() => (item.isFolder && mode === "files" ? enter(item.id) : toggle(item))}
+          disabled={!item.isFolder && mode === "folder"}
+          onClick={() => (item.isFolder && mode === "files" ? enter(item.id) : selectable ? toggle(item) : undefined)}
           onDoubleClick={() => item.isFolder && enter(item.id)}
           className={cn(
             "group flex w-full flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors hover:border-primary/60",
             on && "border-primary ring-2 ring-primary/40",
+            !item.isFolder && mode === "folder" && "cursor-default opacity-50 hover:border-border",
           )}
           title={item.name}
           data-testid="drive-item"

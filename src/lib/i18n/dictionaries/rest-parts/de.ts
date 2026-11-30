@@ -472,7 +472,7 @@ export const restPartsDe: RestParts = {
       envSecret: "OAuth-Client-Secret",
       envRedirect: "z. B.",
       readmeHint: "Eine Schritt-für-Schritt-Anleitung findest du im Abschnitt „Google Drive“ der README.",
-      scopeNote: "Der Zugriff ist auf die von dieser App erstellten Dateien und Ordner beschränkt; auf andere Dateien in deinem Drive wird nicht zugegriffen. Beim Verbinden wird im Stammverzeichnis deines Drive ein Ordner „Etsy Tasarımları“ erstellt.",
+      scopeNote: "Voller Drive-Zugriff wird angefragt, damit du das ganze Drive durchsuchen und ausgewählte Dateien importieren kannst; die App berührt nur ausgewählte Dateien und ihren eigenen Ordner. Beim Verbinden wird der Ordner „Etsy Tasarımları“ im Stammverzeichnis verwendet.",
       connect: "Mit Google verbinden",
       account: "Konto",
       root: "Stammordner",
