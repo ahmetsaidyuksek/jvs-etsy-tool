@@ -42,3 +42,9 @@ test("kapali kombinasyon modelden gelir (sinirli bedenlerde)", () => {
   assert.deepEqual(report.sizes, ["Small", "X Large"]);
   assert.deepEqual(input.combos.filter((c) => c.enabled === false).map((c) => c.keys.join("/")), ["X Large/Red"]);
 });
+
+test("defaultStyleLabel: cocuk modeline Youth oneki", async () => {
+  const { defaultStyleLabel } = await import("./multi-profile");
+  assert.equal(defaultStyleLabel({ ...style("y", []), audience: "Youth" }), "Youth T-shirt");
+  assert.equal(defaultStyleLabel(style("a", [])), "T-shirt");
+});

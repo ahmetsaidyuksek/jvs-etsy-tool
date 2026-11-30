@@ -67,7 +67,12 @@ export function sizesUpTo(sizes: readonly string[], maxSize: string | null | und
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Varsayilan Style etiketi: modelin turu, yoksa kodu/adi (Etsy degeri <= 20 karakter). */
-export const defaultStyleLabel = (s: CatalogStyle): string => (s.kind || s.style || s.name).trim().slice(0, STYLE_LABEL_MAX);
+export const defaultStyleLabel = (s: CatalogStyle): string => {
+  const base = (s.kind || s.style || s.name).trim();
+  // Cocuk modelleri yetiskinle ayni profile girince etiketler cakismasin: "Youth T-shirt"
+  const youth = /youth|kid|çocuk|cocuk/i.test(s.audience ?? "") && !/^youth/i.test(base);
+  return (youth ? `Youth ${base}` : base).slice(0, STYLE_LABEL_MAX);
+};
 
 export function buildModelsVariations(models: readonly BuildModel[], extraCost: number, opts: BuildOptions = {}): { input: VariationsInput; report: BuildReport } {
   const errors: string[] = [];
