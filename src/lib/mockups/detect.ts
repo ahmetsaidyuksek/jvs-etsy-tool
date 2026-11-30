@@ -1,6 +1,5 @@
 // Bos mockup'ta ON baski alanini otomatik tahmin eder. Saf modul: DOM yok, RGBA Uint8ClampedArray + genislik/yukseklik alir.
 // Iki mod: duz zemin (flat lay) -> siluet (Otsu, morfoloji, PCA egim); ortam fotografi (manken) -> gogusten tisort rengi + boyun (ten) ile merkez, yaka ve olcek; kutu duz.
-// (kapama/acma) -> en buyuk bilesen + delik doldurma -> PCA ile egim -> donmus cerceve icinde govde ve kutu.
 import { clampRect, type PrintRole, type Rect } from "./geometry";
 
 /** Algilama icin uzun kenar (piksel). */

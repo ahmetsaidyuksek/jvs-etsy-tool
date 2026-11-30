@@ -135,11 +135,13 @@ function MockupCard({ m, selected, onSelect, onEdit, onDelete }: { m: LibraryMoc
  * "Boş Mockuplar" sayfası: global kütüphane. Renk listesi, yükleme satırı (Renk · Tişört türü · Cinsiyet · Tasarım yeri · Görünüm · Açıklama),
  * mockup ızgarası + süzgeçler, düzenleme (baskı kutuları dahil) ve Drive'dan ekleme. Dosyalar tarayıcıdan doğrudan Drive'a yüklenir.
  */
-export function LibraryClient({ initial, options, driveConnected }: { initial: LibraryState; options: MockupOptionLists; driveConnected: boolean }) {
+export function LibraryClient({ initial, options, driveConnected, initialColor = "" }: { initial: LibraryState; options: MockupOptionLists; driveConnected: boolean; initialColor?: string }) {
   const t = useT();
   const [state, setState] = useState<LibraryState>(initial);
-  const [fields, setFields] = useState<MockupFieldsValue>(EMPTY_FIELDS);
-  const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS);
+  // ?color=<id>: o renk hem yukleme formunda hem suzgecte secili gelir (katalogdaki 'Mockup yukle' baglantisi)
+  const startColor = initial.colors.some((c) => c.id === initialColor) ? initialColor : "";
+  const [fields, setFields] = useState<MockupFieldsValue>({ ...EMPTY_FIELDS, colorId: startColor });
+  const [filters, setFilters] = useState<LibraryFilters>({ ...EMPTY_FILTERS, color: startColor });
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);

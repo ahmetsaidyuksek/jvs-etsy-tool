@@ -38,7 +38,12 @@ export type ModelMockupStatus = {
   missingColors: string[];
   /** Uygun ama baski kutusu cizilmemis mockup'lar */
   noBox: { id: string; colorName: string; fileName: string }[];
+  /** Renk basina durum (tablo): hazir = baski alanli mockup var; noBox = mockup var ama hicbirinde kutu yok; missing = mockup yok */
+  rows: MockupColorRow[];
 };
+
+export type MockupColorState = "ready" | "noBox" | "missing";
+export type MockupColorRow = { colorId: string; colorName: string; state: MockupColorState; mockups: number; withBox: number };
 
 export function modelMockupStatus(model: { kind: string; name: string; label?: string; colors: { id: string; name: string }[] }, mockups: readonly MockupLite[]): ModelMockupStatus {
   const fit = mockups.filter((m) => model.colors.some((c) => c.id === m.colorId) && garmentMatches(m.garmentType, model));
@@ -47,6 +52,11 @@ export function modelMockupStatus(model: { kind: string; name: string; label?: s
     matched: fit.map((m) => m.id),
     missingColors: model.colors.filter((c) => !covered.has(c.id)).map((c) => c.name),
     noBox: fit.filter((m) => !m.hasBox).map((m) => ({ id: m.id, colorName: m.colorName, fileName: m.fileName })),
+    rows: model.colors.map((c) => {
+      const mine = fit.filter((m) => m.colorId === c.id);
+      const withBox = mine.filter((m) => m.hasBox).length;
+      return { colorId: c.id, colorName: c.name, state: mine.length === 0 ? "missing" : withBox > 0 ? "ready" : "noBox", mockups: mine.length, withBox };
+    }),
   };
 }
 

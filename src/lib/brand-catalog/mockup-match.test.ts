@@ -33,3 +33,21 @@ test("model mockup durumu: eslesen, rengi eksik, kutusuz", () => {
   assert.ok(hasPrintBox('[{"x":1}]'));
   assert.ok(!hasPrintBox("[]"));
 });
+
+test("modelMockupStatus.rows: hazir / baski alani yok / mockup yok renk basina", () => {
+  const model = { kind: "T-shirt", name: "Tee", colors: [{ id: "a", name: "Black" }, { id: "b", name: "White" }, { id: "c", name: "Navy" }] };
+  const st = modelMockupStatus(model, [
+    { id: "m1", colorId: "a", colorName: "Black", garmentType: "", fileName: "1", hasBox: true },
+    { id: "m2", colorId: "a", colorName: "Black", garmentType: "", fileName: "2", hasBox: false },
+    { id: "m3", colorId: "b", colorName: "White", garmentType: "T-Shirt", fileName: "3", hasBox: false },
+    { id: "m4", colorId: "c", colorName: "Navy", garmentType: "Hoodie", fileName: "4", hasBox: true },
+  ]);
+  assert.deepEqual(
+    st.rows.map((r) => [r.colorName, r.state, r.withBox, r.mockups]),
+    [
+      ["Black", "ready", 1, 2],
+      ["White", "noBox", 0, 1],
+      ["Navy", "missing", 0, 0],
+    ],
+  );
+});

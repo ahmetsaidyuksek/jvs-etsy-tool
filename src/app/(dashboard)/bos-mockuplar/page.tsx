@@ -7,11 +7,12 @@ import { getT } from "@/lib/i18n/server";
 import { getLibraryState } from "@/lib/mockup-library/service";
 import { getMockupOptions } from "@/lib/settings";
 
-async function LibraryContent() {
+async function LibraryContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
   const [state, options, drive] = await Promise.all([getLibraryState(), getMockupOptions(), getConnectionInfo()]);
-  return <LibraryClient initial={state} options={options} driveConnected={drive !== null} />;
+  const color = (await searchParams).color;
+  return <LibraryClient initial={state} options={options} driveConnected={drive !== null} initialColor={typeof color === "string" ? color : ""} />;
 }
 
 async function LibraryHeader() {
@@ -24,14 +25,14 @@ async function LibraryHeader() {
   );
 }
 
-export default function MockupLibraryPage() {
+export default function MockupLibraryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <Suspense fallback={<Skeleton className="h-16 w-full" />}>
         <LibraryHeader />
       </Suspense>
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-        <LibraryContent />
+        <LibraryContent searchParams={searchParams} />
       </Suspense>
     </div>
   );

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { createProfile, getProfile, ProfileError, setProfileVariations } from "@/lib/repositories/profiles";
 import { getCostDefaults } from "@/lib/settings";
 import { linkMockupsToProfile } from "@/lib/mockup-library/service";
-import { hasPrintBox, modelMockupStatus, type MockupLite, type ModelMockupStatus } from "./mockup-match";
+import { hasPrintBox, modelMockupStatus, type MockupColorRow, type MockupLite, type ModelMockupStatus } from "./mockup-match";
 import { buildModelsVariations, defaultStyleLabel, mergePrices, parseIdList, parseProfileModels, profileModelIds, type BuildModel, type BuildReport, type VariationsInput } from "./multi-profile";
 import { guessColorHex } from "@/lib/colors/guess";
 import { CatalogError } from "./errors";
@@ -99,14 +99,14 @@ async function generalCost(): Promise<number> {
 }
 
 /** Olusturma ekranindaki canli kontrol: bedenler, renkler, model basina eksikler, kapali kombinasyonlar, urun siniri. */
-export type ComposePreview = BuildReport & { mockups: { label: string; matched: number; missingColors: string[]; noBox: number }[] };
+export type ComposePreview = BuildReport & { mockups: { label: string; matched: number; missingColors: string[]; noBox: number; rows: MockupColorRow[] }[] };
 
 export async function previewProfileFromModels(entries: readonly ProfileModelEntry[]): Promise<ComposePreview> {
   if (entries.length === 0) throw new CatalogError("brand.err.pickColors");
   const models = await loadBuildModels(entries);
   const report = buildModelsVariations(models, await generalCost()).report;
   const st = await modelsMockupStatus(models.map((m) => ({ id: m.style.key, label: m.label })));
-  return { ...report, mockups: models.map((m) => ({ label: m.label || m.style.name, matched: st[m.style.key]?.matched.length ?? 0, missingColors: st[m.style.key]?.missingColors ?? [], noBox: st[m.style.key]?.noBox.length ?? 0 })) };
+  return { ...report, mockups: models.map((m) => ({ label: m.label || m.style.name, matched: st[m.style.key]?.matched.length ?? 0, missingColors: st[m.style.key]?.missingColors ?? [], noBox: st[m.style.key]?.noBox.length ?? 0, rows: st[m.style.key]?.rows ?? [] })) };
 }
 
 /** Profil sayfasi: bu profile gelen model gorselleri ve profilde kapatilanlar. */

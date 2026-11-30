@@ -25,7 +25,7 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
     if (!style) notFound();
     const [colors, all, styles, media, drive] = await Promise.all([listStyleColors(style.key), listSharedColors(), listCatalogStyles(), listModelMedia(style.key), getConnectionInfo()]);
     const siblings = styles.filter((s) => s.categoryId === style.categoryId && s.key !== style.key).map((s) => ({ key: s.key, label: `${s.brand}${s.style ? ` ${s.style}` : ""} · ${s.name}` }));
-    return <StyleDetail key={style.key} style={style} colors={colors} all={all} siblings={siblings} media={media} driveConnected={drive !== null} mockupStatus={(await modelsMockupStatus([{ id: style.key }]))[style.key] ?? { matched: [], missingColors: [], noBox: [] }} />;
+    return <StyleDetail key={style.key} style={style} colors={colors} all={all} siblings={siblings} media={media} driveConnected={drive !== null} mockupStatus={(await modelsMockupStatus([{ id: style.key }]))[style.key] ?? { matched: [], missingColors: [], noBox: [], rows: [] }} />;
   }
 
   const brandId = first(sp.brand);

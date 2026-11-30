@@ -487,7 +487,24 @@ export const flowPartsTr = {
       noBoxHint: "Baskı kutusu olmayan mockuplara tasarım yerleştirilemez. Boş mockuplar sayfasında kutuyu çiz.",
       missingTitle: "{count} rengin boş mockupu yok",
       cardBadge: "{count} uyarı",
-      cardHint: "Baskı kutusu olmayan ya da mockupu eksik renkler var."
+      cardHint: "Baskı kutusu olmayan ya da mockupu eksik renkler var.",
+      tableHint: "Her renk için boş mockup durumu (renk + tişört türü). Eksik satırdan Mockup şablonlarına o renk seçili gidilir.",
+      noColors: "Bu modelde renk yok.",
+      state: {
+        all: "Hepsi",
+        ready: "Hazır",
+        noBox: "Baskı alanı yok",
+        missing: "Mockup yok"
+      },
+      col: {
+        color: "Renk",
+        state: "Durum",
+        mockups: "Kutulu / mockup"
+      },
+      action: {
+        upload: "Mockup yükle",
+        box: "Kutu çiz"
+      }
     }
   },
   studio: {

@@ -488,7 +488,24 @@ export const flowPartsEn: FlowParts = {
       noBoxHint: "Designs can't be placed on mockups without a print box. Draw the box on the Blank mockups page.",
       missingTitle: "{count} colors have no blank mockup",
       cardBadge: "{count} warnings",
-      cardHint: "Some mockups have no print box or some colors have no mockup."
+      cardHint: "Some mockups have no print box or some colors have no mockup.",
+      tableHint: "Blank mockup status for each color (color + garment type). From a missing row, Mockup templates opens with that color selected.",
+      noColors: "This model has no colors.",
+      state: {
+        all: "All",
+        ready: "Ready",
+        noBox: "No print area",
+        missing: "No mockup"
+      },
+      col: {
+        color: "Color",
+        state: "Status",
+        mockups: "With box / mockups"
+      },
+      action: {
+        upload: "Upload mockup",
+        box: "Draw box"
+      }
     }
   },
   studio: {

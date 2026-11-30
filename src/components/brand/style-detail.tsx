@@ -10,6 +10,7 @@ import { ModelCosts, ModelMatrix } from "@/components/catalog/model-matrix";
 import { ModelMedia } from "@/components/catalog/model-media";
 import type { ModelMediaDTO } from "@/lib/brand-catalog/media-core";
 import type { ModelMockupStatus } from "@/lib/brand-catalog/mockup-match";
+import { MockupStatusTable } from "@/components/catalog/mockup-status-table";
 import { TaxonomyField } from "@/components/catalog/taxonomy-field";
 import { Crumbs } from "@/components/catalog/catalog-cards";
 import { addStyleColorsAction, copyStyleColorsAction, deleteModelAction, removeStyleColorsAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
@@ -25,7 +26,6 @@ import type { CatalogStyle } from "@/lib/brand-catalog/types";
 import { COLOR_ORDERS, sortColors, type ColorOrder } from "@/lib/brand-catalog/model-core";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
-import { ColorSwatch } from "./color-swatch";
 
 type ShadeFilter = "all" | "dark" | "light";
 type Show = "all" | "on" | "off";
@@ -330,44 +330,11 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
         <Card data-testid="brand-fit">
           <CardHeader>
             <CardTitle>{t("ctlg.mock.title")}</CardTitle>
-            <CardDescription>
-              {t("ctlg.mock.matched", { count: mockupStatus.matched.length })}
-              {mockupStatus.missingColors.length === 0 && mockupStatus.noBox.length === 0 ? " · " + t("ctlg.mock.allGood") : ""}
-            </CardDescription>
+            <CardDescription>{t("ctlg.mock.tableHint")}</CardDescription>
           </CardHeader>
-          {(mockupStatus.missingColors.length > 0 || mockupStatus.noBox.length > 0) && (
-            <CardContent className="space-y-3 text-sm">
-              {mockupStatus.noBox.length > 0 && (
-                <div className="space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2" data-testid="model-nobox">
-                  <p className="font-medium text-amber-700 dark:text-amber-400">{t("ctlg.mock.noBoxTitle", { count: mockupStatus.noBox.length })}</p>
-                  <ul className="flex flex-wrap gap-1.5">
-                    {mockupStatus.noBox.map((m) => (
-                      <li key={m.id} className="rounded-full border bg-background px-2 py-0.5 text-xs" title={m.fileName}>
-                        {m.colorName}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-xs text-muted-foreground">{t("ctlg.mock.noBoxHint")}</p>
-                </div>
-              )}
-              {mockupStatus.missingColors.length > 0 && (
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">{t("ctlg.mock.missingTitle", { count: mockupStatus.missingColors.length })}</p>
-                  <ul className="flex flex-wrap gap-1.5">
-                    {mockupStatus.missingColors.map((n) => (
-                      <li key={n} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs">
-                        <ColorSwatch name={n} hex={colors.find((c) => c.name === n)?.hex ?? null} className="size-3" />
-                        {n}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <Link href="/bos-mockuplar" className="text-sm text-primary hover:underline">
-                {t("nav.items.blankMockups")} →
-              </Link>
-            </CardContent>
-          )}
+          <CardContent>
+            <MockupStatusTable rows={mockupStatus.rows} hex={Object.fromEntries(colors.map((c) => [c.id, c.hex]))} />
+          </CardContent>
         </Card>
       )}
     </div>

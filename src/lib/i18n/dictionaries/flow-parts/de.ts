@@ -488,7 +488,24 @@ export const flowPartsDe: FlowParts = {
       noBoxHint: "Auf Mockups ohne Druckbereich kann kein Design platziert werden. Zeichne den Bereich auf der Seite Leere Mockups.",
       missingTitle: "{count} Farben ohne leeres Mockup",
       cardBadge: "{count} Hinweise",
-      cardHint: "Einige Mockups haben keinen Druckbereich oder einige Farben kein Mockup."
+      cardHint: "Einige Mockups haben keinen Druckbereich oder einige Farben kein Mockup.",
+      tableHint: "Status der leeren Mockups je Farbe (Farbe + Art). Aus einer fehlenden Zeile öffnen sich die Mockup-Vorlagen mit dieser Farbe.",
+      noColors: "Dieses Modell hat keine Farben.",
+      state: {
+        all: "Alle",
+        ready: "Bereit",
+        noBox: "Kein Druckbereich",
+        missing: "Kein Mockup"
+      },
+      col: {
+        color: "Farbe",
+        state: "Status",
+        mockups: "Mit Bereich / Mockups"
+      },
+      action: {
+        upload: "Mockup hochladen",
+        box: "Bereich zeichnen"
+      }
     }
   },
   studio: {

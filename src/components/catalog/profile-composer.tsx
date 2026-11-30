@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { MockupStatusTable } from "@/components/catalog/mockup-status-table";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, Check, CheckCircle2, Crown, Loader2, Shirt } from "lucide-react";
@@ -182,14 +183,13 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
                     ))}
                   </ul>
                 )}
-                <div className="space-y-1 rounded-lg border p-2 text-xs" data-testid="compose-mockups">
+                <div className="space-y-2 rounded-lg border p-2 text-xs" data-testid="compose-mockups">
                   <p className="font-medium">{t("ctlg.mock.title")}</p>
                   {shown.mockups.map((m) => (
-                    <p key={m.label} className={cn(m.matched === 0 || m.noBox || m.missingColors.length ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
-                      <span className="font-medium">{m.label}</span>: {t("ctlg.mock.matched", { count: m.matched })}
-                      {m.noBox > 0 && <> · {t("ctlg.mock.noBox", { count: m.noBox })}</>}
-                      {m.missingColors.length > 0 && <> · {t("ctlg.mock.missing", { list: m.missingColors.slice(0, 8).join(", ") + (m.missingColors.length > 8 ? "…" : "") })}</>}
-                    </p>
+                    <div key={m.label} className="space-y-1">
+                      {shown.mockups.length > 1 && <p className="font-medium">{m.label}</p>}
+                      <MockupStatusTable rows={m.rows} compact />
+                    </div>
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">{t("ctlg.multi.photos", { count: photos })}</p>
