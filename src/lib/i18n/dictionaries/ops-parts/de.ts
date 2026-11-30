@@ -4,7 +4,7 @@ import type { OpsParts } from "./types";
 export const opsPartsDe: OpsParts = {
   seasons: {
     title: "Nischenkalender",
-    subtitle: "US-Etsy-Feiertage, Aktionsmonate und Berufswochen: wann du gestaltest, wann Inserate live sein müssen, der letzte Bestelltag und die Nischen, nach denen Käufer suchen.",
+    subtitle: "US-Etsy-Saisons und Termine.",
     open: "Nischenkalender",
     names: {
       newYear: "Neujahr",
@@ -61,7 +61,7 @@ export const opsPartsDe: OpsParts = {
     lowListings: "Ziel: mindestens {min} App-Inserate; aktuell {count}.",
     mapping: {
       title: "Zuordnung Abschnitt zu Saison",
-      description: "Jeder Abschnitt kann mit einer Saison verknüpft werden. Aus Name und Code wird ein Vorschlag gemacht; ändere ihn nach Belieben.",
+      description: "Bereiche mit Saisons verknüpfen.",
       section: "Abschnitt",
       season: "Saison",
       auto: "automatischer Vorschlag",

@@ -91,7 +91,7 @@ export const wizardPartsTr = {
   },
   mockupPage: {
     title: "Mockup üret",
-    subtitle: "Mevcut tasarımlar (SKU) için bölüm ve profil seçin; mockup görselleri tarayıcıda üretilip Drive'a yüklenir ve taslak ilanlar oluşturulur.",
+    subtitle: "Tasarımlardan mockup ve taslak ilan üret.",
     syncLabel: "Üretilen mockupları Drive'da kontrol et",
   },
   mockupFlow: {

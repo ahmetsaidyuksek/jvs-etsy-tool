@@ -199,12 +199,6 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
               {t("ctlg.pick.count", { on: colors.length, total: all.length })}
             </span>
           </CardTitle>
-          <CardDescription>
-            {t("ctlg.pick.hint")}{" "}
-            <Link href="/renkler" className="text-primary hover:underline">
-              {t("ctlg.colorsCard.title")}
-            </Link>
-          </CardDescription>
           {all.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {seg(show, setShow, [

@@ -4,7 +4,7 @@ import type { OpsParts } from "./types";
 export const opsPartsEn: OpsParts = {
   seasons: {
     title: "Niche calendar",
-    subtitle: "US Etsy holidays, awareness months and occupation weeks: when to design, when listings must be live, the last order day and the niches buyers search for in each period.",
+    subtitle: "US Etsy seasons and dates.",
     open: "Niche calendar",
     names: {
       newYear: "New Year",
@@ -61,7 +61,7 @@ export const opsPartsEn: OpsParts = {
     lowListings: "Target: at least {min} app listings; currently {count}.",
     mapping: {
       title: "Section to season mapping",
-      description: "Each section can be linked to one season. A suggestion is made from its name and code; change it as you like.",
+      description: "Link sections to seasons.",
       section: "Section",
       season: "Season",
       auto: "auto suggestion",

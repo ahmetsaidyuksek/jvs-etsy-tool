@@ -3,7 +3,7 @@ import type { TrimParts } from "./types";
 export const trimPartsDe: TrimParts = {
   imgtrim: {
     title: "Ränder zuschneiden",
-    subtitle: "Schneidet den leeren Rand um das Design ohne Abstand ab. Pixel und Auflösung bleiben gleich; der Hintergrund wird nicht entfernt. Ausgabe: PNG, 300 ppi.",
+    subtitle: "Schneidet Leerraum um ein Design ab (PNG, 300 ppi).",
     localNote: "Alles läuft in deinem Browser: Das Bild wird nirgendwohin gesendet. Das Ergebnis landet nur in Drive, wenn du \"Im SKU-Ordner speichern\" klickst.",
     source: {
       title: "1. Bilder",

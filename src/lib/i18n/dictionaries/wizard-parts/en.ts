@@ -93,7 +93,7 @@ export const wizardPartsEn: WizardParts = {
   },
   mockupPage: {
     title: "Generate mockups",
-    subtitle: "Pick a section and profiles for existing designs (SKUs); mockup images are generated in the browser, uploaded to Drive and draft listings are created.",
+    subtitle: "Create mockups and draft listings from designs.",
     syncLabel: "Check generated mockups on Drive",
   },
   mockupFlow: {

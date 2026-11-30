@@ -3,7 +3,7 @@ import type { TrimParts } from "./types";
 export const trimPartsEn: TrimParts = {
   imgtrim: {
     title: "Trim whitespace",
-    subtitle: "Cuts the empty space around the design with zero padding. Pixels and resolution stay the same; the background is not removed. Output: PNG, 300 ppi.",
+    subtitle: "Trims empty space around a design (PNG, 300 ppi).",
     localNote: "Everything runs in your browser: the image is not sent anywhere. The result only goes to Drive when you click \"Save to SKU folder\".",
     source: {
       title: "1. Images",

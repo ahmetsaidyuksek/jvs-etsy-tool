@@ -100,7 +100,7 @@ export const restPartsDe: RestParts = {
     },
     copy: {
       title: "„{title}“ kopieren?",
-      description: "Die Kopie wird ein neuer lokaler Entwurf; sie wird nicht an Etsy gesendet. Titel, Beschreibung, Tags, Materialien, Variationen, Preise, Personalisierung und Etsy-Einstellungen werden kopiert. Die Inserat-SKU wird für das Ziel neu erzeugt; die Verknüpfungen zu Abschnitt/Design/Profil werden gesetzt.",
+      description: "Die Kopie wird ein neuer lokaler Entwurf; nicht an Etsy gesendet.",
       loading: "Optionen werden geladen…",
       targetDesign: "Ziel-Design (SKU) — dasselbe Design oder ein beliebiges aus einem anderen Abschnitt",
       targetDesignAria: "Ziel-Design",
@@ -400,7 +400,7 @@ export const restPartsDe: RestParts = {
     },
     defaults: {
       title: "Standard-Inseratseinstellungen",
-      description: "Diese Werte werden für fehlende Felder verwendet, wenn Inserate an Etsy gesendet werden.",
+      description: "Für fehlende Felder beim Senden.",
       connectFirst: "Verbinde dich zuerst mit Etsy.",
       loadError: "Optionen konnten nicht von Etsy abgerufen werden: {error}",
       notChosen: "Nicht gewählt",
@@ -424,7 +424,7 @@ export const restPartsDe: RestParts = {
     },
     fees: {
       title: "Etsy-Gebühren",
-      description: "Wird für die Gewinn- und Margenberechnung in den Profilen verwendet. Aktualisiere hier, wenn sich die Etsy-Gebühren ändern.",
+      description: "Für Gewinn und Marge.",
       listingFee: "Einstellgebühr",
       listingFeeHint: "Pro Inserat",
       transaction: "Transaktionsgebühr",
@@ -448,7 +448,7 @@ export const restPartsDe: RestParts = {
     },
     mockup: {
       title: "Optionen für Mockup-Vorlagen",
-      description: "Optionen in den Listen T-Shirt-Typ (Einzelauswahl), Geschlecht, Designposition und Ansicht (Mehrfachauswahl) auf der Seite Mockup-Vorlagen. Dateiname: Farbe - T-Shirt-Typ - Geschlecht - Designposition - Ansicht - Notiz. Ein aus der Liste entfernter Wert wird aus vorhandenen Mockups, die ihn verwenden, nicht gelöscht.",
+      description: "Platzierung- und Ansicht-Optionen im Mockup-Formular.",
       kinds: { garmentTypes: "T-Shirt-Typ", genders: "Geschlecht", placements: "Designposition", views: "Ansicht" },
       garmentRule: "Zuordnungsregel: Ein Mockup-Vorlage mit Typ wird in einem Profil nur verwendet, wenn einer der Größenwerte des Profils mit diesem Typ beginnt (z. B. „Long Sleeve / M“). Bei Profilen, deren Größen mit keinem Typnamen beginnen (S, M, L…), findet keine Typfilterung statt; ein Mockup ohne Typ wird überall verwendet.",
       listAria: "Liste {label}",
@@ -466,7 +466,7 @@ export const restPartsDe: RestParts = {
       notConfigured: "Nicht konfiguriert",
       connected: "Verbunden",
       notConnected: "Nicht verbunden",
-      description: "Hochgeladene Designs werden in deinem eigenen Google-Drive-Konto gespeichert. Die App sieht nur die von ihr selbst erstellten Ordner und Dateien.",
+      description: "Dateien liegen in deinem eigenen Google Drive.",
       setupIntro: "Um dich mit Google zu verbinden, setze die folgenden Umgebungsvariablen und starte die App neu:",
       envClientId: "OAuth-Client-ID",
       envSecret: "OAuth-Client-Secret",
@@ -514,7 +514,7 @@ export const restPartsDe: RestParts = {
   },
   log: {
     title: "Protokoll",
-    subtitle: "Aufzeichnung von Löschungen, Etsy-Übermittlungen, Abgleichen und Massenaktionen. Einträge werden {days} Tage aufbewahrt.",
+    subtitle: "Aktivitätsprotokoll ({days} Tage).",
     all: "Alle",
     searchPlaceholder: "Im Protokoll suchen…",
     searchAria: "Im Protokoll suchen",

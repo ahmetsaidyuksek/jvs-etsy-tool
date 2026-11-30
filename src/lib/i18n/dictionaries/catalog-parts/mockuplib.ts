@@ -5,7 +5,7 @@ export const mockuplibTr = {
   mlib: {
     title: "Mockup Şablonları",
     subtitle:
-      "Tüm profillerin ortak boş tişört fotoğrafı kütüphanesi: renkler, tişört türü / cinsiyet / tasarım yeri / görünüm bilgileri ve baskı kutuları burada tutulur; profiller buradan mockup seçer.",
+      "Boş tişört fotoğrafları ve baskı alanları.",
     shade: {
       light: "açık",
       dark: "koyu",
@@ -34,7 +34,7 @@ export const mockuplibTr = {
       deleteTitle: "Rengi sil",
       deleted: "Renk silindi.",
       intro:
-        "Bu, tüm sistemin kullandığı tek renk listesidir: katalog modelleri, mockup şablonları ve profiller renklerini buradan seçer. Ad benzersizdir (büyük/küçük harf fark etmez) ve en fazla 20 karakterdir (Etsy'deki adla aynı). Yeniden adlandırınca her yerde güncellenir; mockup dosya adları yenilenir, profillerdeki eşleşme korunur. Mockup'ı olan renk silinemez; silinen renk modellerden de çıkar.",
+        "Tüm sistemin tek renk listesi.",
       newColor: "Yeni renk",
       newPlaceholder: "Ör. Black",
       shadeLabel: "Ton",
@@ -97,7 +97,7 @@ export const mockuplibTr = {
       apply: "Uygula ({count})",
       saved: "Mockup kaydedildi.",
       title: "Mockup'ı düzenle",
-      description: "Baskı kutuları mockup'a aittir ve bağlı tüm profiller tarafından paylaşılır. Bir fotoğrafta birden fazla kutu olabilir; koordinatlar görsele göre oransaldır.",
+      description: "Baskı kutuları bu mockup'a bağlı tüm profillerde geçerlidir.",
       linkedProfiles: " Bağlı profiller: {names}.",
       notLinked: " Henüz hiçbir profile bağlı değil.",
       suggestFromBoxes: "Kutulardan öner",
@@ -142,6 +142,7 @@ export const mockuplibTr = {
       filterColor: "Renk süz",
       filterGarment: "Tişört türü süz",
       filterModel: "Model süz",
+      noColorsWarn: "Henüz renk yok. Önce renk ekle:",
       filterGender: "Cinsiyet süz",
       filterPlacement: "Tasarım yeri süz",
       filterView: "Görünüm süz",
@@ -248,7 +249,7 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
   mlib: {
     title: "Mockup Templates",
     subtitle:
-      "The shared library of blank T-shirt photos for all profiles: colors, shirt type / gender / design placement / view details and print boxes live here; profiles pick their mockups from it.",
+      "Blank shirt photos and print areas.",
     shade: {
       light: "light",
       dark: "dark",
@@ -277,7 +278,7 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
       deleteTitle: "Delete color",
       deleted: "Color deleted.",
       intro:
-        "This is the single color list the whole app uses: catalog models, mockup templates and profiles pick their colors from here. Names are unique (case-insensitive) and at most 20 characters (same as on Etsy). Renaming updates it everywhere; mockup file names are refreshed and profile matching is kept. A color with mockups cannot be deleted; a deleted color is also removed from models.",
+        "The single color list for the whole app.",
       newColor: "New color",
       newPlaceholder: "E.g. Black",
       shadeLabel: "Shade",
@@ -340,7 +341,7 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
       apply: "Apply ({count})",
       saved: "Mockup saved.",
       title: "Edit mockup",
-      description: "Print boxes belong to the mockup and are shared by all linked profiles. A photo can have several boxes; coordinates are proportional to the image.",
+      description: "Print boxes apply in every profile linked to this mockup.",
       linkedProfiles: " Linked profiles: {names}.",
       notLinked: " Not linked to any profile yet.",
       suggestFromBoxes: "Suggest from boxes",
@@ -385,6 +386,7 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
       filterColor: "Filter by color",
       filterGarment: "Filter by shirt type",
       filterModel: "Filter by model",
+      noColorsWarn: "No colors yet. Add colors first:",
       filterGender: "Filter by gender",
       filterPlacement: "Filter by placement",
       filterView: "Filter by view",
@@ -491,7 +493,7 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
   mlib: {
     title: "Mockup-Vorlagen",
     subtitle:
-      "Die gemeinsame Bibliothek leerer T-Shirt-Fotos für alle Profile: Farben, Angaben zu Shirt-Typ / Geschlecht / Designposition / Ansicht und Druckboxen werden hier verwaltet; Profile wählen ihre Mockups von hier.",
+      "Leere Shirt-Fotos und Druckbereiche.",
     shade: {
       light: "hell",
       dark: "dunkel",
@@ -520,7 +522,7 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
       deleteTitle: "Farbe löschen",
       deleted: "Farbe gelöscht.",
       intro:
-        "Dies ist die einzige Farbliste der ganzen App: Katalogmodelle, Mockup-Vorlagen und Profile wählen ihre Farben hier aus. Namen sind eindeutig (Groß-/Kleinschreibung egal) und höchstens 20 Zeichen lang (wie bei Etsy). Umbenennen wirkt überall; Mockup-Dateinamen werden erneuert, die Zuordnung in Profilen bleibt. Farben mit Mockups können nicht gelöscht werden; eine gelöschte Farbe wird auch aus Modellen entfernt.",
+        "Die eine Farbliste für die ganze App.",
       newColor: "Neue Farbe",
       newPlaceholder: "Z. B. Black",
       shadeLabel: "Ton",
@@ -583,7 +585,7 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
       apply: "Anwenden ({count})",
       saved: "Mockup gespeichert.",
       title: "Mockup bearbeiten",
-      description: "Druckboxen gehören zum Mockup und werden von allen verknüpften Profilen geteilt. Ein Foto kann mehrere Boxen haben; die Koordinaten sind proportional zum Bild.",
+      description: "Druckbereiche gelten in allen Profilen mit diesem Mockup.",
       linkedProfiles: " Verknüpfte Profile: {names}.",
       notLinked: " Noch mit keinem Profil verknüpft.",
       suggestFromBoxes: "Aus Boxen vorschlagen",
@@ -628,6 +630,7 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
       filterColor: "Nach Farbe filtern",
       filterGarment: "Nach Shirt-Typ filtern",
       filterModel: "Nach Modell filtern",
+      noColorsWarn: "Noch keine Farben. Füge zuerst Farben hinzu:",
       filterGender: "Nach Geschlecht filtern",
       filterPlacement: "Nach Designposition filtern",
       filterView: "Nach Ansicht filtern",

@@ -2,7 +2,7 @@
 export const trimPartsTr = {
   imgtrim: {
     title: "Boşluk kırp",
-    subtitle: "Tasarımın etrafındaki boş alanı sıfır boşlukla keser. Pikseller ve çözünürlük değişmez; arka plan silinmez. Çıktı: PNG, 300 ppi.",
+    subtitle: "Tasarımın etrafındaki boşluğu keser (PNG, 300 ppi).",
     localNote: "Her şey tarayıcında çalışır: görsel hiçbir yere gönderilmez. Sonuç Drive'a ancak sen \"SKU klasörüne kaydet\" dersen gider.",
     source: {
       title: "1. Görseller",

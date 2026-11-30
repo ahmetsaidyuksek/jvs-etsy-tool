@@ -4,7 +4,7 @@ import type { Widen } from "./types";
 export const sectionsTr = {
   sections: {
     title: "Bölümler",
-    subtitle: "Etsy mağaza bölümleri ve içindeki tasarımlar (SKU). Her bölüm Drive'da bir klasöre karşılık gelir.",
+    subtitle: "Etsy bölümleri ve tasarımları.",
     driveNotConnected: "Google Drive bağlı değil; bölümler için Drive klasörü oluşturulmayacak.",
     connectInSettings: "Ayarlar'dan bağlayın",
     newSection: "Yeni Bölüm",
@@ -74,7 +74,7 @@ export const sectionsTr = {
     },
     tags: {
       title: "Etiket kütüphanesi",
-      description: "Bu bölümden oluşturulan yeni taslak ilanlara, profil etiketlerinden önce eklenir (en fazla {max}). Mevcut ilanlar otomatik değişmez; ilan sayfasındaki \"Kütüphaneden etiket ekle\" veya Toplu Düzenle ile ekleyebilirsiniz.",
+      description: "Bu bölümün yeni ilanlarına eklenen etiketler (en fazla {max}).",
       label: "Bölüm etiketleri",
       noun: "etiket",
       undo: "Geri al",
@@ -172,7 +172,7 @@ export const sectionsTr = {
       button: "Başka bölüme taşı",
       buttonTitle: "SKU'yu başka bir bölüme taşı (yeni SKU numarası alır)",
       title: "{code} başka bölüme taşınsın mı?",
-      description: "Hedef bölümde ilk boş SKU numarası ayrılır; eski bölümdeki numara boşalır ve sonraki yeni SKU'ya verilir. Drive klasörü ve dosyalar yeni koda göre adlandırılır.",
+      description: "SKU yeni bölümde ilk boş numarayı alır; dosyalar yeniden adlandırılır.",
       target: "Hedef bölüm",
       choose: "Bölüm seçin…",
       preparing: "Önizleme hazırlanıyor…",
@@ -198,7 +198,7 @@ export const sectionsTr = {
       onlyImages: "Yalnızca PNG/JPEG/WebP eklenebilir; diğerleri atlandı.",
       added: "{count} dosya eklendi.",
       title: "{code}: tasarım olarak ekle",
-      description: "\"{code} - 3.png\" / \"- arka\" / \"- kol\" adları otomatik tanınır; diğerleri için tasarım numarası ve rolü siz seçin. Yeni numaralar mevcut tasarımlardan sonra bitişik verilir; dosyalar kurala göre yeniden adlandırılır.",
+      description: "Adı \"{code} - 3.png\" gibi olan dosyalar otomatik tanınır.",
       notRecognized: "ad tanınmadı",
       numberAria: "Tasarım numarası",
       numberPlaceholder: "No",
@@ -212,7 +212,7 @@ export const sectionsTr = {
 export const sectionsEn: Widen<typeof sectionsTr> = {
   sections: {
     title: "Sections",
-    subtitle: "Etsy shop sections and the designs (SKUs) in them. Each section corresponds to a folder in Drive.",
+    subtitle: "Etsy sections and their designs.",
     driveNotConnected: "Google Drive is not connected; no Drive folders will be created for sections.",
     connectInSettings: "Connect it in Settings",
     newSection: "New section",
@@ -282,7 +282,7 @@ export const sectionsEn: Widen<typeof sectionsTr> = {
     },
     tags: {
       title: "Tag library",
-      description: "Added to new draft listings created from this section, ahead of the profile tags (up to {max}). Existing listings do not change automatically; you can add them with \"Add tags from library\" on the listing page or with Bulk Edit.",
+      description: "Tags added to new listings from this section (max {max}).",
       label: "Section tags",
       noun: "tag",
       undo: "Undo",
@@ -380,7 +380,7 @@ export const sectionsEn: Widen<typeof sectionsTr> = {
       button: "Move to another section",
       buttonTitle: "Move the SKU to another section (it gets a new SKU number)",
       title: "Move {code} to another section?",
-      description: "The first free SKU number in the target section is reserved; the number in the old section becomes free and is given to the next new SKU. The Drive folder and files are named after the new code.",
+      description: "The SKU takes the first free number in the new section; files are renamed.",
       target: "Target section",
       choose: "Choose a section…",
       preparing: "Preparing preview…",
@@ -406,7 +406,7 @@ export const sectionsEn: Widen<typeof sectionsTr> = {
       onlyImages: "Only PNG/JPEG/WebP can be added; the others were skipped.",
       added: "{count} files added.",
       title: "{code}: add as design",
-      description: "Names like \"{code} - 3.png\" / \"- arka\" / \"- kol\" (back / sleeve) are recognized automatically; for the others, choose the design number and role yourself. New numbers are assigned consecutively after the existing designs; files are renamed according to the naming rule.",
+      description: "Files named like \"{code} - 3.png\" are recognized automatically.",
       notRecognized: "name not recognized",
       numberAria: "Design number",
       numberPlaceholder: "No.",
@@ -420,7 +420,7 @@ export const sectionsEn: Widen<typeof sectionsTr> = {
 export const sectionsDe: Widen<typeof sectionsTr> = {
   sections: {
     title: "Bereiche",
-    subtitle: "Etsy-Shop-Bereiche und die darin enthaltenen Designs (SKUs). Jeder Bereich entspricht einem Ordner in Drive.",
+    subtitle: "Etsy-Bereiche und ihre Designs.",
     driveNotConnected: "Google Drive ist nicht verbunden; für Bereiche werden keine Drive-Ordner angelegt.",
     connectInSettings: "In den Einstellungen verbinden",
     newSection: "Neuer Bereich",
@@ -490,7 +490,7 @@ export const sectionsDe: Widen<typeof sectionsTr> = {
     },
     tags: {
       title: "Tag-Bibliothek",
-      description: "Wird neuen Entwurfs-Inseraten aus diesem Bereich vor den Profil-Tags hinzugefügt (höchstens {max}). Bestehende Inserate ändern sich nicht automatisch; du kannst sie über „Tags aus Bibliothek hinzufügen“ auf der Inseratsseite oder per Massenbearbeitung ergänzen.",
+      description: "Tags für neue Angebote aus diesem Bereich (max. {max}).",
       label: "Bereichs-Tags",
       noun: "Tag",
       undo: "Rückgängig",
@@ -588,7 +588,7 @@ export const sectionsDe: Widen<typeof sectionsTr> = {
       button: "In anderen Bereich verschieben",
       buttonTitle: "SKU in einen anderen Bereich verschieben (erhält eine neue SKU-Nummer)",
       title: "{code} in einen anderen Bereich verschieben?",
-      description: "Im Zielbereich wird die erste freie SKU-Nummer reserviert; die Nummer im alten Bereich wird frei und der nächsten neuen SKU zugewiesen. Drive-Ordner und Dateien werden nach dem neuen Kürzel benannt.",
+      description: "Die SKU erhält die erste freie Nummer im neuen Bereich; Dateien werden umbenannt.",
       target: "Zielbereich",
       choose: "Bereich wählen…",
       preparing: "Vorschau wird erstellt…",
@@ -614,7 +614,7 @@ export const sectionsDe: Widen<typeof sectionsTr> = {
       onlyImages: "Nur PNG/JPEG/WebP können hinzugefügt werden; die übrigen wurden übersprungen.",
       added: "{count} Dateien hinzugefügt.",
       title: "{code}: als Design hinzufügen",
-      description: "Namen wie „{code} - 3.png“ / „- arka“ / „- kol“ (Rückseite / Ärmel) werden automatisch erkannt; bei allen anderen wählst du Designnummer und Rolle selbst. Neue Nummern werden lückenlos nach den vorhandenen Designs vergeben; die Dateien werden nach der Namensregel umbenannt.",
+      description: "Dateien wie „{code} - 3.png“ werden automatisch erkannt.",
       notRecognized: "Name nicht erkannt",
       numberAria: "Designnummer",
       numberPlaceholder: "Nr.",

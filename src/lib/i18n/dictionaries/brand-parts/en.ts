@@ -4,7 +4,7 @@ import type { BrandParts } from "./types";
 export const brandPartsEn: BrandParts = {
   brand: {
     title: "Catalog",
-    subtitle: "The blank models you use: fabric, size measurements and colors. Prepare mockup template colors and new profiles from here.",
+    subtitle: "Your blank product models.",
     localNote: "The catalog lives inside the app; nothing is sent to Etsy.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
     colorCount: "{count} colors",

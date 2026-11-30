@@ -2,7 +2,7 @@
 export const opsPartsTr = {
   seasons: {
     title: "Niş takvimi",
-    subtitle: "ABD Etsy sezonları, farkındalık ayları ve meslek haftaları: ne zaman tasarlayacağın, ilanların ne zaman yayında olması gerektiği, son sipariş günü ve her dönem için aranan nişler.",
+    subtitle: "ABD Etsy sezonları ve tarihleri.",
     open: "Niş takvimi",
     names: {
       newYear: "Yılbaşı",
@@ -59,7 +59,7 @@ export const opsPartsTr = {
     lowListings: "Hedef: en az {min} uygulama ilanı; şimdilik {count}.",
     mapping: {
       title: "Bölüm – sezon eşleşmesi",
-      description: "Her bölüm bir sezona bağlanabilir. Adından ve kodundan otomatik öneri gelir; istediğini değiştirebilirsin.",
+      description: "Bölümleri sezonlara bağla.",
       section: "Bölüm",
       season: "Sezon",
       auto: "otomatik öneri",

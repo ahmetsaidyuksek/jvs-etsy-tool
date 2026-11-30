@@ -101,7 +101,7 @@ export const de: Dictionary = {
   },
   inbox: {
     title: "Aufgaben",
-    subtitle: "Was heute Aufmerksamkeit braucht, nach Priorität. Jede Zeile führt dorthin, wo es behoben wird.",
+    subtitle: "Was heute deine Aufmerksamkeit braucht.",
     allClear: "Alles in Ordnung",
     allClearHint: "Nichts wartet auf dich. Bereit für ein neues Produkt.",
     newProduct: "Angebote erstellen",
@@ -503,7 +503,7 @@ export const de: Dictionary = {
     },
     relinkDialog: {
       title: "{count} Inserate wieder mit dem Profil verknüpfen?",
-      description: "Manuell bearbeitete Preis-/Bildgruppen sind gesperrt, daher erreichen Profiländerungen diese Inserate nicht. Nach dem Entsperren folgen diese Gruppen wieder dem Profil.",
+      description: "Nach dem Entsperren folgen diese Gruppen wieder dem Profil.",
       saveFirst: "Es gibt ungespeicherte Änderungen; klicke zuerst auf Speichern.",
       applyNow: "Aktuelle Preise und Bilder des Profils jetzt anwenden",
       confirm: "Verknüpfen",
@@ -558,7 +558,7 @@ export const de: Dictionary = {
     },
     importDialog: {
       title: "Datei importieren",
-      description: "Wähle eine .xlsx- oder .csv-Datei mit den Spalten der Vorlage. Die Zeilen werden ungespeichert in die Tabelle eingefügt, sodass du sie vor dem Speichern prüfen kannst.",
+      description: "Wähle .xlsx oder .csv; Zeilen werden ungespeichert hinzugefügt.",
       drop: "Datei hierher ziehen oder klicken, um sie auszuwählen",
       reading: "Datei wird gelesen…",
       limits: ".xlsx oder .csv · bis zu 5 MB",
@@ -591,7 +591,7 @@ export const de: Dictionary = {
   profiles: {
     list: {
       title: "Profile",
-      subtitle: "Vorlagen für Produkttypen: Beschreibung, Varianten und Preise, Etsy-Einstellungen und Mockup-Verknüpfungen.",
+      subtitle: "Deine Produktvorlagen.",
       new: "Neues Profil",
       downloadTemplate: "Vorlage herunterladen",
       exportExcel: "Nach Excel exportieren",
@@ -648,7 +648,7 @@ export const de: Dictionary = {
       diffAction: "Vorschau und anwenden",
       product: {
         title: "Produkt",
-        description: "Ein Profil ist eine wiederverwendbare Entwurfsvorlage für Anzeigen. Der Profilname ist nur für dich; er erscheint nie in erzeugten Anzeigen (Titel, Beschreibung, Tags).",
+        description: "Der Profilname ist nur für dich; er erscheint nicht in Angeboten.",
         name: "Profilname",
         namePlaceholder: "z. B. Comfort-Colors-T-Shirt",
         notes: "Notizen",
@@ -738,7 +738,7 @@ export const de: Dictionary = {
       },
       media: {
         title: "Mockups und Medien",
-        description: "Verknüpfungen mit Mockup-Vorlagen sowie feste Fotos und Video, die allen Anzeigen hinzugefügt werden.",
+        description: "Mockup-Vorlagen und feste Bilder.",
       },
       readiness: {
         title: "Bereit für Etsy",
@@ -789,7 +789,7 @@ export const de: Dictionary = {
     },
     copy: {
       title: "„{name}“ kopieren?",
-      description: "Das neue Profil wird mit dem Zusatz „(kopya)“ angelegt; Preise, Varianten, Etsy-Einstellungen, Personalisierung, Tags und Notizen werden kopiert. Aktiv/inaktiv bleibt wie im Original. Anzeigen werden nicht kopiert.",
+      description: "Das Profil wird mit „(Kopie)“ kopiert; Angebote werden nicht kopiert.",
       withMedia: "Auch Mockup-Vorlagen und feste Medien kopieren",
       withMediaHint: "Feste Fotos und Video; Drive-Dateien werden in den Ordner des neuen Profils kopiert (je nach Dateizahl kann es etwas dauern). Verknüpfungen mit Mockup-Vorlagen werden immer kopiert.",
       cancel: "Abbrechen",

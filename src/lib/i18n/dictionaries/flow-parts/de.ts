@@ -8,7 +8,7 @@ export const flowPartsDe: FlowParts = {
   },
   droots: {
     title: "Funktionsordner",
-    intro: "Für jede Funktion mit eigenem Drive-Ordner kannst du einen eigenen Stammordner wählen. Ohne Auswahl wird der Standard-Unterordner im Hauptordner verwendet. Es werden keine Dateien gelöscht.",
+    intro: "Du kannst je Funktion einen Drive-Ordner wählen.",
     kinds: {
       designs: "Designs (Bereiche)",
       profiles: "Profile",
@@ -136,7 +136,7 @@ export const flowPartsDe: FlowParts = {
   },
   gen: {
     stepPick: "Designs wählen",
-    subtitle: "Bereiche der Designs, die du in Drive hochgeladen hast. Wähle einen Bereich: Designs ohne Angebot sind vorausgewählt; dann werden Mockups erstellt, Titel und Tags automatisch gefunden und Entwürfe an Etsy gesendet.",
+    subtitle: "Bereich wählen und Angebote aus Designs erstellen.",
     search: "Bereiche suchen",
     onlyUnlisted: "Nur ohne Angebot ({count})",
     summary: "{sections} Bereiche mit Designs · {unlisted} Designs ohne Angebot",
@@ -164,7 +164,7 @@ export const flowPartsDe: FlowParts = {
   },
   ctlg: {
     title: "Katalog",
-    subtitle: "Du legst an, was du verkaufst: Hauptarten (Bekleidung, DTF-Gang-Sheet, Schmuck…), darin Marken, darin Modelle. Farben stehen in einer gemeinsamen Liste; Modelle wählen ihre Farben daraus.",
+    subtitle: "Was du verkaufst: Art, Marke, Modell.",
     noColors: "Keine Farben",
     filters: {
       search: "Modell suchen"
@@ -238,7 +238,7 @@ export const flowPartsDe: FlowParts = {
     colorsCard: {
       title: "Farben",
       open: "Farbliste öffnen",
-      subtitle: "Die einzige Farbliste der App. Farben werden nur hier angelegt, bearbeitet und gelöscht; Katalogmodelle, Mockup-Vorlagen und Profile wählen daraus. Klick auf das Farbfeld ändert den Code, Klick auf den Namen benennt um.",
+      subtitle: "Die eine Farbliste für die ganze App.",
       mockupNote: "Farben kommen aus der gemeinsamen Liste; zum Hinzufügen oder Bearbeiten:",
       mockupNoColors: "Um Mockups hochzuladen, zuerst Farben zur gemeinsamen Liste hinzufügen:"
     },
@@ -420,7 +420,7 @@ export const flowPartsDe: FlowParts = {
     },
     multi: {
       title: "Profil erstellen",
-      subtitle: "Ein Profil aus einem oder mehreren Modellen. Ein Modell: Size × Color; mehrere: Style × Size × Color. Größen und Farben werden zusammengeführt; fehlende Größen/Farben und in der Modelltabelle deaktivierte Kombinationen werden automatisch abgeschaltet. Das Hauptmodell (Krone) liefert Kategorie und Beschreibungscodes.",
+      subtitle: "Ein Profil aus einem oder mehreren Modellen.",
       noModels: "Der Katalog hat keine Modelle. Zuerst Hauptart, Marke und Modell anlegen.",
       colorN: "{count} Farben",
       main: "Haupt",
@@ -530,7 +530,7 @@ export const flowPartsDe: FlowParts = {
       neutral: "Auf hellen und dunklen Shirts lesbar; auf Magenta erzeugt."
     },
     prompt: {
-      subtitle: "Erzeuge mit Gemini aus einer Nische oder Suchphrase druckfertige T-Shirt-Design-Prompts, die auf Etsy verkaufen. Bearbeiten, auswählen und an Designs erzeugen senden.",
+      subtitle: "Design-Prompts aus einer Nische erstellen.",
       formTitle: "Prompts erzeugen",
       formHint: "Textmodell: {model}. Kosten pro Prompt sind winzig (10 Prompts ≈ $0.004).",
       keyword: "Nische / Suchphrase",
@@ -573,7 +573,7 @@ export const flowPartsDe: FlowParts = {
       fromNiche: "Prompts für diese Nische erzeugen"
     },
     gen: {
-      subtitle: "Erzeuge Designs aus ausgewählten Prompts mit Gemini (Nano Banana). Helle, dunkle und neutrale Varianten entstehen durch Umfärben desselben Designs; Bilder werden im Drive-Ordner Designstudio gespeichert.",
+      subtitle: "Designs aus Prompts erstellen.",
       pickPrompts: "Prompts",
       pickHint: "Wähle die zu erzeugenden Prompts. Für neue Prompts:",
       selectNew: "Neue auswählen",
@@ -599,7 +599,7 @@ export const flowPartsDe: FlowParts = {
       openEditor: "Im Editor öffnen"
     },
     clean: {
-      subtitle: "Entferne den flachen Hintergrund erzeugter Designs, beseitige Flecken und Rauschen, schneide den Rand zu (wie beim Zuschneiden). Alles im Browser und kostenlos; optional Hintergrund mit remove.bg / Photoroom API entfernen. Dann als SKU in einen Bereich übernehmen.",
+      subtitle: "Hintergrund entfernen, säubern, zuschneiden.",
       settings: "Bereinigung",
       settingsHint: "Die Hintergrundfarbe ergibt sich aus der Variante (weiß / schwarz / magenta). Teste zuerst Vorschau an einem Bild.",
       tolerance: "Hintergrundtoleranz",
@@ -632,7 +632,7 @@ export const flowPartsDe: FlowParts = {
       apiRun: "Mit {provider} entfernen ({count})"
     },
     spec: {
-      subtitle: "Definiere mehrteilige (vorne + hinten + Ärmel…) und personalisierbare (Name, Jahr, eigener Text…) Designs. Der Prompt-Generator schreibt Prompts pro Teil und lässt Textbereiche frei; die Käuferanleitung kannst du in die Etsy-Personalisierung kopieren.",
+      subtitle: "Mehrteilige und personalisierbare Designs.",
       new: "Neue Definition",
       empty: "Noch keine Definitionen.",
       hint: "Jeder Teil wird ein eigener Prompt; Felder füllt der Käufer aus.",
@@ -714,7 +714,7 @@ export const flowPartsDe: FlowParts = {
       invalid: "Ungültige Anfrage."
     },
     tpl: {
-      subtitle: "Von KI gezeichnetes Motiv + bearbeitbare Textebenen. Namen, Jahre und eigene Texte ändern sich sofort und kostenlos; Angebotsbilder, Bestell-Druckdateien (4500×5400, 300 ppi) und Sammelbestellungen entstehen hier.",
+      subtitle: "Vorlagen mit bearbeitbarem Text.",
       newTitle: "Neue Vorlage",
       newHint: "Wähle einen Prompt mit erzeugten Bildern. Variantenbilder (hell, dunkel, neutral), Felder und Beispiele des Sets werden übernommen; Gemini schaut auf das Bild und schlägt ein Textlayout vor (≈$0).",
       noPrompts: "Noch keine Prompts mit Bildern.",
@@ -843,7 +843,7 @@ export const flowPartsDe: FlowParts = {
   },
   sales2: {
     title: "Verkäufe",
-    subtitle: "Etsy-Bestellungen (nur lesend; keine Käuferdaten gespeichert), Etsy-Gebühren, Produktkosten, Etsy Ads und Nettogewinn. Nichts wird in den Shop geschrieben.",
+    subtitle: "Bestellungen, Gebühren, Kosten und Gewinn.",
     synced: "{orders} Bestellungen gelesen.",
     lastSync: "Letzte Aktualisierung: {at}",
     neverSynced: "Noch nicht gelesen",
@@ -915,7 +915,7 @@ export const flowPartsDe: FlowParts = {
   syncPanel: {
     aria: "Synchronisierungen",
     title: "Synchronisierungen",
-    description: "Letzter Stand aller Synchronisierungen. Auf Etsy wird nichts geschrieben; was etwas ändert, zeigt die Änderungen vorher an.",
+    description: "Status aller Synchronisierungen.",
     openSettings: "In den Einstellungen öffnen",
     run: "Starten",
     check: "Prüfen",

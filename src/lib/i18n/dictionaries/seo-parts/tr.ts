@@ -35,7 +35,7 @@ export const seoPartsTr = {
   },
   trans: {
     title: "Çeviriler",
-    description: "Etsy ilan çevirileri: başlık, açıklama ve etiketler. Profildeki dil şablonundan oluşturulur ya da elle yazılır; ilan Etsy'ye gönderilirken çeviriler de gönderilir. Yapay zekâ ya da otomatik çeviri yoktur.",
+    description: "İlan çevirileri: başlık, açıklama, etiketler.",
     languages: { de: "Almanca", tr: "Türkçe", en: "İngilizce" },
     languageTab: "{language}",
     unsupported: "Etsy bu dili ilan çevirisi olarak desteklemiyor; bu nedenle bu dil devre dışıdır ve Etsy'ye çeviri gönderilemez.",
@@ -66,7 +66,7 @@ export const seoPartsTr = {
     importedNote: "Mağazadan içe aktarılan ilanlar salt okunurdur: çeviri eklenemez ve Etsy'ye hiçbir şey gönderilmez.",
     profile: {
       title: "Dil şablonları (çeviriler)",
-      description: "Bu profildeki ilanlar için dil başına açıklama (ve isteğe bağlı başlık ile etiket) şablonu. Aynı şablon kodları geçerlidir. Ana (İngilizce) metin yukarıdadır.",
+      description: "Dil başına açıklama şablonu.",
       tabEn: "İngilizce (ana)",
       enNote: "İngilizce ana metin yukarıdaki başlık eki ve açıklama alanlarıdır.",
       titleTemplate: "Başlık şablonu (isteğe bağlı)",

@@ -7,7 +7,7 @@ export const flowPartsTr = {
   },
   droots: {
     title: "Özellik klasörleri",
-    intro: "Drive'da ayrı klasörü olan her özellik için kök klasörü ayrı seçebilirsin. Seçmezsen ana klasörün altındaki varsayılan alt klasör kullanılır. Hiçbir dosya silinmez.",
+    intro: "Özellik başına Drive klasörü seçebilirsin.",
     kinds: {
       designs: "Tasarımlar (bölümler)",
       profiles: "Profiller",
@@ -135,7 +135,7 @@ export const flowPartsTr = {
   },
   gen: {
     stepPick: "Tasarım seç",
-    subtitle: "Drive'a yüklediğin tasarımların bölümleri. Bir bölüm seç: henüz ilanı olmayan tasarımlar hazır seçili gelir; sonra mockuplar üretilir, başlık ve etiketler otomatik bulunur, taslaklar Etsy'ye gönderilir.",
+    subtitle: "Bölüm seç, tasarımlardan ilan üret.",
     search: "Bölüm ara",
     onlyUnlisted: "Yalnızca ilanı olmayanlar ({count})",
     summary: "{sections} bölümde tasarım var · {unlisted} tasarımın ilanı yok",
@@ -163,7 +163,7 @@ export const flowPartsTr = {
   },
   ctlg: {
     title: "Katalog",
-    subtitle: "Sattığın ürünleri kendin eklersin: ana türler (Giyim, DTF gang sheet, Takı…), içinde markalar, markaların içinde modeller. Renkler tek ortak listededir; modeller renklerini oradan seçer.",
+    subtitle: "Sattığın ürünler: tür, marka, model.",
     noColors: "Renk yok",
     filters: {
       search: "Model ara"
@@ -237,7 +237,7 @@ export const flowPartsTr = {
     colorsCard: {
       title: "Renkler",
       open: "Renkler listesini aç",
-      subtitle: "Tüm sistemin tek renk listesi. Renk yalnızca burada oluşturulur, düzenlenir ve silinir; katalog modelleri, mockup şablonları ve profiller bu listeden seçer. Rengin üstüne tıklayıp kodunu, adına tıklayıp adını değiştirebilirsin.",
+      subtitle: "Tüm sistemin tek renk listesi.",
       mockupNote: "Renkler ortak listeden gelir; yeni renk eklemek ya da düzenlemek için:",
       mockupNoColors: "Mockup yüklemek için önce ortak listeye renk ekle:"
     },
@@ -419,7 +419,7 @@ export const flowPartsTr = {
     },
     multi: {
       title: "Profil oluştur",
-      subtitle: "Bir ya da birden çok modelden profil. Tek model: Size × Color; birden çok: Style × Size × Color. Bedenler ve renkler birleşir; bir modelde olmayan beden/renk ve modelin tablosunda kapalı olanlar otomatik kapatılır. Ana model (taç) kategoriyi ve açıklama kodlarını verir.",
+      subtitle: "Bir ya da birden çok modelden profil.",
       noModels: "Katalogda model yok. Önce ana tür, marka ve model ekle.",
       colorN: "{count} renk",
       main: "Ana",
@@ -529,7 +529,7 @@ export const flowPartsTr = {
       neutral: "Hem açık hem koyu tişörtte okunur; macenta zeminde üretilir."
     },
     prompt: {
-      subtitle: "Niş ya da arama ifadesinden, Gemini ile Etsy'de satan baskıya hazır tişört tasarımı prompt'ları üret. Prompt'ları düzenle, seç ve Tasarım üret'e gönder.",
+      subtitle: "Nişten tasarım prompt'u üret.",
       formTitle: "Prompt üret",
       formHint: "Metin modeli: {model}. Prompt başına maliyet çok düşüktür (10 prompt ≈ $0.004).",
       keyword: "Niş / arama ifadesi",
@@ -572,7 +572,7 @@ export const flowPartsTr = {
       fromNiche: "Bu niş için prompt üret"
     },
     gen: {
-      subtitle: "Seçtiğin prompt'lardan Gemini (Nano Banana) ile tasarım üret. Her tasarımın açık, koyu ve nötr varyantları aynı tasarımın yeniden renklendirilmesiyle üretilir; görseller Drive'da Tasarım Stüdyosu klasörüne kaydedilir.",
+      subtitle: "Prompt'lardan tasarım üret.",
       pickPrompts: "Prompt'lar",
       pickHint: "Üretilecek prompt'ları seç. Yeni prompt için:",
       selectNew: "Yenileri seç",
@@ -598,7 +598,7 @@ export const flowPartsTr = {
       openEditor: "Düzenleyicide aç"
     },
     clean: {
-      subtitle: "Üretilen tasarımların düz zeminini kaldır, lekeleri ve gürültüyü temizle, boşluğu kırp (Boşluk kırp ile aynı yöntem). Hepsi tarayıcıda ve ücretsiz; istersen remove.bg / Photoroom API ile de kaldırabilirsin. Sonra SKU olarak bölüme aktar.",
+      subtitle: "Zemini kaldır, temizle, kırp.",
       settings: "Temizlik ayarları",
       settingsHint: "Zemin rengi varyanttan bilinir (beyaz / siyah / macenta). Önce bir görselde Önizle ile dene.",
       tolerance: "Zemin toleransı",
@@ -631,7 +631,7 @@ export const flowPartsTr = {
       apiRun: "{provider} ile kaldır ({count})"
     },
     spec: {
-      subtitle: "Çoklu (ön + arka + kol…) ve kişiselleştirilebilir (ad, yıl, özel yazı…) tasarımları tanımla. Prompt üretici bu tanımlara göre parça parça ve yazı alanı bırakarak prompt yazar; alıcı talimatını Etsy kişiselleştirmesine kopyalayabilirsin.",
+      subtitle: "Çok parçalı ve kişiselleştirilebilir tasarımlar.",
       new: "Yeni tanım",
       empty: "Henüz tanım yok.",
       hint: "Parçalar her tasarım için ayrı prompt olur; alanlar alıcının dolduracağı yerlerdir.",
@@ -713,7 +713,7 @@ export const flowPartsTr = {
       invalid: "Geçersiz istek."
     },
     tpl: {
-      subtitle: "Yapay zekânın çizdiği resim + düzenlenebilir yazı katmanları. İsim, yıl ve özel yazılar anında ve ücretsiz değişir; ilan görselleri, sipariş baskı dosyaları (4500×5400, 300 ppi) ve toplu siparişler buradan çıkar.",
+      subtitle: "Düzenlenebilir yazılı şablonlar.",
       newTitle: "Yeni şablon",
       newHint: "Görseli üretilmiş bir prompt seç. Varyant görselleri (açık, koyu, nötr), setin alanları ve örnekleri alınır; Gemini resme bakıp yazı yerleşimi önerir (≈$0).",
       noPrompts: "Henüz görseli olan prompt yok.",
@@ -842,7 +842,7 @@ export const flowPartsTr = {
   },
   sales2: {
     title: "Satışlar",
-    subtitle: "Etsy siparişleri (yalnızca okunur; alıcı bilgisi saklanmaz), Etsy ücretleri, ürün maliyeti, Etsy Ads ve net kâr. Mağazaya hiçbir şey yazılmaz.",
+    subtitle: "Siparişler, ücretler, maliyet ve kâr.",
     synced: "{orders} sipariş okundu.",
     lastSync: "Son güncelleme: {at}",
     neverSynced: "Henüz okunmadı",
@@ -914,7 +914,7 @@ export const flowPartsTr = {
   syncPanel: {
     aria: "Senkronlar",
     title: "Senkronlar",
-    description: "Tüm senkronların son durumu. Etsy'ye hiçbir şey yazılmaz; değişiklik yapanlar önce ne değişeceğini gösterir.",
+    description: "Tüm senkronların durumu.",
     openSettings: "Ayarlar'da aç",
     run: "Çalıştır",
     check: "Kontrol et",

@@ -100,7 +100,7 @@ export const restPartsEn: RestParts = {
     },
     copy: {
       title: "Copy \"{title}\"?",
-      description: "The copy becomes a new local draft; it is not sent to Etsy. Title, description, tags, materials, variations, prices, personalization and Etsy settings are copied. The listing SKU is regenerated for the target; the target section/design/profile links are set.",
+      description: "The copy becomes a new local draft; it isn't sent to Etsy.",
       loading: "Loading options…",
       targetDesign: "Target design (SKU) — the same design or any from another section",
       targetDesignAria: "Target design",
@@ -400,7 +400,7 @@ export const restPartsEn: RestParts = {
     },
     defaults: {
       title: "Default Listing Settings",
-      description: "These values are used for missing fields when listings are sent to Etsy.",
+      description: "Used for missing fields when sending.",
       connectFirst: "Connect to Etsy first.",
       loadError: "Options could not be fetched from Etsy: {error}",
       notChosen: "Not selected",
@@ -424,7 +424,7 @@ export const restPartsEn: RestParts = {
     },
     fees: {
       title: "Etsy Fees",
-      description: "Used for profit and margin calculations in profiles. Update here if Etsy fees change.",
+      description: "For profit and margin.",
       listingFee: "Listing fee",
       listingFeeHint: "Per listing",
       transaction: "Transaction fee",
@@ -448,7 +448,7 @@ export const restPartsEn: RestParts = {
     },
     mockup: {
       title: "Mockup template options",
-      description: "Options shown in the T-shirt type (single choice), Gender, Design placement and View (multiple choice) lists on the Mockup templates page. File name: Color - T-shirt type - Gender - Design placement - View - Note. A value you remove from a list is not removed from existing mockups that use it.",
+      description: "Placement and View options in the mockup form.",
       kinds: { garmentTypes: "T-shirt type", genders: "Gender", placements: "Design placement", views: "View" },
       garmentRule: "Matching rule: a mockup template with a type is used in a profile only if one of the profile's size values starts with that type (e.g. \"Long Sleeve / M\"). For profiles whose sizes start with no type name (S, M, L…) there is no type filtering; a mockup without a type is used everywhere.",
       listAria: "{label} list",
@@ -466,7 +466,7 @@ export const restPartsEn: RestParts = {
       notConfigured: "Not configured",
       connected: "Connected",
       notConnected: "Not connected",
-      description: "The designs you upload are stored in your own Google Drive account. The app only sees the folders and files it created itself.",
+      description: "Files are stored in your own Google Drive.",
       setupIntro: "To connect with Google, set the following environment variables and restart the app:",
       envClientId: "OAuth client ID",
       envSecret: "OAuth client secret",
@@ -514,7 +514,7 @@ export const restPartsEn: RestParts = {
   },
   log: {
     title: "Activity log",
-    subtitle: "A record of deletions, Etsy submissions, syncs and bulk operations. Entries are kept for {days} days.",
+    subtitle: "Activity log ({days} days).",
     all: "All",
     searchPlaceholder: "Search the log…",
     searchAria: "Search the log",

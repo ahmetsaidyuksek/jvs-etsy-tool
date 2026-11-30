@@ -101,7 +101,7 @@ export const en: Dictionary = {
   },
   inbox: {
     title: "To do",
-    subtitle: "What needs your attention today, in priority order. Each row takes you to where it gets fixed.",
+    subtitle: "What needs your attention today.",
     allClear: "All clear",
     allClearHint: "Nothing is waiting for you. Ready to upload a new product.",
     newProduct: "Create listings",
@@ -503,7 +503,7 @@ export const en: Dictionary = {
     },
     relinkDialog: {
       title: "Relink {count} listings to their profile?",
-      description: "Price/image groups edited by hand are locked, so profile changes do not reach these listings. Once unlocked, these groups follow the profile again.",
+      description: "Once unlocked, these groups follow the profile again.",
       saveFirst: "You have unsaved changes; press Save first.",
       applyNow: "Apply the profile's current prices and images now",
       confirm: "Relink",
@@ -558,7 +558,7 @@ export const en: Dictionary = {
     },
     importDialog: {
       title: "Import file",
-      description: "Choose an .xlsx or .csv file with the template columns. Rows are added to the table unsaved, so you can review them before saving.",
+      description: "Choose an .xlsx or .csv; rows are added unsaved.",
       drop: "Drag the file here or click to choose",
       reading: "Reading file…",
       limits: ".xlsx or .csv · up to 5 MB",
@@ -591,7 +591,7 @@ export const en: Dictionary = {
   profiles: {
     list: {
       title: "Profiles",
-      subtitle: "Product-type templates: description, variations and prices, Etsy settings and mockup links.",
+      subtitle: "Your product templates.",
       new: "New profile",
       downloadTemplate: "Download template",
       exportExcel: "Export to Excel",
@@ -648,7 +648,7 @@ export const en: Dictionary = {
       diffAction: "Preview and apply",
       product: {
         title: "Product",
-        description: "A profile is a reusable draft-listing template. The profile name is for you only; it never appears in generated listings (title, description, tags).",
+        description: "The profile name is only for you; it isn't shown in listings.",
         name: "Profile name",
         namePlaceholder: "e.g. Comfort Colors T-shirt",
         notes: "Notes",
@@ -738,7 +738,7 @@ export const en: Dictionary = {
       },
       media: {
         title: "Mockups and media",
-        description: "Mockup template links, plus the fixed photos and video added to every listing.",
+        description: "Mockup templates and fixed images.",
       },
       readiness: {
         title: "Ready for Etsy",
@@ -789,7 +789,7 @@ export const en: Dictionary = {
     },
     copy: {
       title: "Copy \"{name}\"?",
-      description: "The new profile is created with the suffix \"(kopya)\"; prices, variations, Etsy settings, personalization, tags and notes are copied. Active/inactive stays as in the source. Listings are not copied.",
+      description: "The profile is copied with a \"(copy)\" suffix; listings are not copied.",
       withMedia: "Also copy mockup templates and fixed media",
       withMediaHint: "Fixed photos and video; Drive files are copied into the new profile's folder (may take a while depending on the file count). Mockup template links are always copied.",
       cancel: "Cancel",

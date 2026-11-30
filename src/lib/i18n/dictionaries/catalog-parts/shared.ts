@@ -29,10 +29,10 @@ export const sharedTr = {
     },
     page: {
       title: "Silinenler",
-      description: "Uygulamadan sildiğiniz her şey 30 gün burada kalır ve tek tıkla geri yüklenir. Süre dolunca otomatik olarak kalıcı silinir.",
+      description: "Silinenler 30 gün burada kalır.",
     },
     del: {
-      description: "Silinenler'e taşınır; 30 gün içinde tek tıkla geri yüklenebilir. Drive dosyaları Drive çöpüne taşınır (kalıcı silinmez).",
+      description: "30 gün içinde geri alınabilir; Drive dosyaları Drive çöpüne gider.",
       loading: "Önizleme hazırlanıyor…",
       moreItems: "… ve {count} öğe daha",
       etsyLinked: "ilan Etsy'ye bağlı",
@@ -94,7 +94,7 @@ export const sharedTr = {
     rawJson: "Ham JSON",
     networkError: "İstek başarısız oldu (ağ hatası).",
     title: "Deneme: Etsy'ye ne gidecek?",
-    description: "Hiçbir şey gönderilmez. Aşağıda, gönderim yapılsaydı Etsy'ye sırayla gidecek istekler ve doğrulama sonuçları görünür. İlanlar Etsy'de her zaman taslak olarak oluşur.",
+    description: "Hiçbir şey gönderilmez; yalnızca gönderim planı.",
     close: "Kapat",
   },
   syncUi: {
@@ -135,7 +135,7 @@ export const sharedTr = {
     all: {
       defaultLabel: "Hepsini senkron et",
       title: "Hepsini senkron et: ne değişecek?",
-      description: "Drive'da bulunamayan dosyaların kayıtları veritabanından silinir (\"Veritabanından silinecek\" grubu; işaretini kaldırarak koruyabilirsiniz); Drive ve Etsy'de hiçbir şey silinmez. Seçilenler güvenli sırayla uygulanır: bölümler, Drive klasörleri, dosyalar, Etsy referansları.",
+      description: "Etsy ve Drive'da hiçbir şey silinmez; seçtiklerin uygulanır.",
       checkFailed: "Kontrol edilemedi",
       noChanges: "Değişiklik yok",
       selectedCount: "{selected}/{total} seçili",
@@ -195,10 +195,10 @@ export const sharedEn: Widen<typeof sharedTr> = {
     },
     page: {
       title: "Trash",
-      description: "Everything you delete in the app stays here for 30 days and can be restored with one click. After that it is permanently deleted automatically.",
+      description: "Deleted items stay here for 30 days.",
     },
     del: {
-      description: "Moved to Trash; can be restored with one click within 30 days. Drive files are moved to the Drive trash (not permanently deleted).",
+      description: "Can be restored within 30 days; Drive files go to the Drive trash.",
       loading: "Preparing preview…",
       moreItems: "… and {count} more item(s)",
       etsyLinked: "listing(s) linked to Etsy",
@@ -260,7 +260,7 @@ export const sharedEn: Widen<typeof sharedTr> = {
     rawJson: "Raw JSON",
     networkError: "The request failed (network error).",
     title: "Dry run: what will be sent to Etsy?",
-    description: "Nothing is sent. Below you can see the requests that would be sent to Etsy, in order, and the validation results. Listings are always created as drafts on Etsy.",
+    description: "Nothing is sent; this is only the send plan.",
     close: "Close",
   },
   syncUi: {
@@ -301,7 +301,7 @@ export const sharedEn: Widen<typeof sharedTr> = {
     all: {
       defaultLabel: "Sync everything",
       title: "Sync everything: what will change?",
-      description: "Records of files that cannot be found on Drive are deleted from the database (the \"Will be deleted from the database\" group; uncheck to keep them); nothing is deleted on Drive or Etsy. Selected items are applied in a safe order: sections, Drive folders, files, Etsy references.",
+      description: "Nothing is deleted on Etsy or Drive; only what you select is applied.",
       checkFailed: "Could not be checked",
       noChanges: "No changes",
       selectedCount: "{selected}/{total} selected",
@@ -361,10 +361,10 @@ export const sharedDe: Widen<typeof sharedTr> = {
     },
     page: {
       title: "Papierkorb",
-      description: "Alles, was Sie in der App löschen, bleibt 30 Tage hier und lässt sich mit einem Klick wiederherstellen. Danach wird es automatisch endgültig gelöscht.",
+      description: "Gelöschtes bleibt 30 Tage hier.",
     },
     del: {
-      description: "Wird in den Papierkorb verschoben und lässt sich innerhalb von 30 Tagen mit einem Klick wiederherstellen. Drive-Dateien kommen in den Drive-Papierkorb (nicht endgültig gelöscht).",
+      description: "30 Tage wiederherstellbar; Drive-Dateien kommen in den Drive-Papierkorb.",
       loading: "Vorschau wird erstellt…",
       moreItems: "… und {count} weitere(s) Element(e)",
       etsyLinked: "Inserat(e) mit Etsy verknüpft",
@@ -426,7 +426,7 @@ export const sharedDe: Widen<typeof sharedTr> = {
     rawJson: "Rohes JSON",
     networkError: "Die Anfrage ist fehlgeschlagen (Netzwerkfehler).",
     title: "Testlauf: Was geht an Etsy?",
-    description: "Es wird nichts gesendet. Unten sehen Sie die Anfragen, die bei einem Versand der Reihe nach an Etsy gehen würden, und die Prüfergebnisse. Inserate werden auf Etsy immer als Entwurf erstellt.",
+    description: "Es wird nichts gesendet; nur der Sendeplan.",
     close: "Schließen",
   },
   syncUi: {
@@ -467,7 +467,7 @@ export const sharedDe: Widen<typeof sharedTr> = {
     all: {
       defaultLabel: "Alles synchronisieren",
       title: "Alles synchronisieren: Was ändert sich?",
-      description: "Einträge von Dateien, die auf Drive nicht gefunden werden, werden aus der Datenbank gelöscht (Gruppe „Wird aus der Datenbank gelöscht“; Häkchen entfernen, um sie zu behalten); auf Drive und Etsy wird nichts gelöscht. Ausgewählte Elemente werden in sicherer Reihenfolge angewendet: Bereiche, Drive-Ordner, Dateien, Etsy-Referenzen.",
+      description: "Auf Etsy und Drive wird nichts gelöscht; nur Ausgewähltes wird angewendet.",
       checkFailed: "Konnte nicht geprüft werden",
       noChanges: "Keine Änderungen",
       selectedCount: "{selected}/{total} ausgewählt",

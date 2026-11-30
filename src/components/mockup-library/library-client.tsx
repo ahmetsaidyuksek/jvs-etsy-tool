@@ -400,26 +400,14 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start gap-2" data-testid="library-sync">
-        <p className="max-w-3xl text-xs text-muted-foreground">
-          {t("mlib.client.infoBefore")}
-          <span className="font-medium">{t("mlib.client.infoFolder")}</span>
-          {t("mlib.client.infoMid")}
-          <span className="font-mono">{t("mlib.client.infoNameRule")}</span>
-          {t("mlib.client.infoAfter")}
-          <Link href="/profiles" className="text-primary hover:underline">
-            {t("mlib.client.infoImagesLink")}
+      {colors.length === 0 && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-700 dark:text-amber-400" data-testid="no-colors-warning">
+          {t("mlib.client.noColorsWarn")}{" "}
+          <Link href="/renkler" className="font-medium underline">
+            {t("ctlg.colorsCard.title")} →
           </Link>
-          {t("mlib.client.infoEnd")}
-          <span data-testid="garment-rule-hint">{t("mlib.client.garmentRule")}</span>
         </p>
-      </div>
-      <p className="text-xs text-muted-foreground" data-testid="shared-colors-note">
-        {t("ctlg.colorsCard.mockupNote")}{" "}
-        <Link href="/renkler" className="text-primary hover:underline">
-          {t("ctlg.colorsCard.title")} ({colors.length})
-        </Link>
-      </p>
+      )}
       {mockupsTab}
       {editingMockup && (
         <MockupEditDialog

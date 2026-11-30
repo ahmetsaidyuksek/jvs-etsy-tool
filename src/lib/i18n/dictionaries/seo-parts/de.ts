@@ -37,7 +37,7 @@ export const seoPartsDe: SeoParts = {
   },
   trans: {
     title: "Übersetzungen",
-    description: "Etsy-Inserat-Übersetzungen: Titel, Beschreibung und Tags. Sie werden aus der Sprachvorlage des Profils erzeugt oder von Hand geschrieben und beim Senden des Inserats an Etsy mitgesendet. Es gibt keine KI und keine maschinelle Übersetzung.",
+    description: "Angebotsübersetzungen: Titel, Beschreibung, Tags.",
     languages: { de: "Deutsch", tr: "Türkisch", en: "Englisch" },
     languageTab: "{language}",
     unsupported: "Etsy unterstützt diese Sprache nicht für Inserat-Übersetzungen; sie ist daher deaktiviert und es kann keine Übersetzung an Etsy gesendet werden.",
@@ -68,7 +68,7 @@ export const seoPartsDe: SeoParts = {
     importedNote: "Importierte Inserate sind schreibgeschützt: Übersetzungen können nicht hinzugefügt werden und es wird nichts an Etsy gesendet.",
     profile: {
       title: "Sprachvorlagen (Übersetzungen)",
-      description: "Beschreibungsvorlage (und optional Titel und Tags) pro Sprache für Inserate dieses Profils. Es gelten dieselben Vorlagencodes. Der Haupttext (Englisch) steht oben.",
+      description: "Beschreibungsvorlage je Sprache.",
       tabEn: "Englisch (Haupttext)",
       enNote: "Der englische Haupttext sind die Felder Titelzusatz und Beschreibung oben.",
       titleTemplate: "Titelvorlage (optional)",

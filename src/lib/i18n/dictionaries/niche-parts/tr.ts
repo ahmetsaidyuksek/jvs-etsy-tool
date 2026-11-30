@@ -2,7 +2,7 @@
 export const nichePartsTr = {
   niche: {
     title: "Niş bulucu",
-    subtitle: "Bir arama ifadesinin Etsy'deki rekabetini, talebini, fiyat bandını ve etiketlerini ölç; listelemeye değer nişleri bul ve Fikirlere ekle. Etsy'nin herkese açık aramasını yalnızca okur; mağazana hiçbir şey yazmaz.",
+    subtitle: "Bir aramanın Etsy'deki rekabeti ve talebi.",
     openCalendar: "Niş takvimi",
     openFinder: "Niş bulucu",
     tabs: { search: "Ara", ideas: "Fikirler ({count})", recent: "Son aramalar" },

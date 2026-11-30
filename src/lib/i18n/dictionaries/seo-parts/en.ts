@@ -37,7 +37,7 @@ export const seoPartsEn: SeoParts = {
   },
   trans: {
     title: "Translations",
-    description: "Etsy listing translations: title, description and tags. Generated from the profile's language template or written by hand; they are sent with the listing when it is pushed to Etsy. There is no AI or machine translation.",
+    description: "Listing translations: title, description, tags.",
     languages: { de: "German", tr: "Turkish", en: "English" },
     languageTab: "{language}",
     unsupported: "Etsy does not support this language for listing translations, so it is disabled here and no translation can be sent to Etsy.",
@@ -68,7 +68,7 @@ export const seoPartsEn: SeoParts = {
     importedNote: "Imported listings are read-only: translations cannot be added and nothing is sent to Etsy.",
     profile: {
       title: "Language templates (translations)",
-      description: "Per-language description (and optional title and tags) template for listings in this profile. The same template codes apply. The main (English) text is above.",
+      description: "Description template per language.",
       tabEn: "English (main)",
       enNote: "The English main text is the title suffix and description fields above.",
       titleTemplate: "Title template (optional)",

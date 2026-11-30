@@ -101,7 +101,7 @@ export const tr = {
   },
   inbox: {
     title: "Yapılacaklar",
-    subtitle: "Bugün dikkat etmen gerekenler, öncelik sırasıyla. Her satır sorunun çözüldüğü yere götürür.",
+    subtitle: "Bugün ilgilenmen gerekenler.",
     allClear: "Her şey yolunda",
     allClearHint: "Bekleyen iş yok. Yeni bir ürün yüklemeye hazırsın.",
     newProduct: "Liste üret",
@@ -503,7 +503,7 @@ export const tr = {
     },
     relinkDialog: {
       title: "{count} ilan profile geri bağlansın mı?",
-      description: "Elle düzenlenen fiyat/görsel grupları kilitlidir; profildeki değişiklikler bu ilanlara yansımaz. Kilit kaldırılınca bu gruplar yeniden profili izler.",
+      description: "Kilit kalkınca bu gruplar yeniden profili izler.",
       saveFirst: "Kaydedilmemiş değişiklikler var; önce Kaydet'e bas.",
       applyNow: "Profilin güncel fiyat ve görsellerini şimdi uygula",
       confirm: "Geri bağla",
@@ -558,7 +558,7 @@ export const tr = {
     },
     importDialog: {
       title: "Dosya içe aktar",
-      description: "Şablondaki sütunlara sahip bir .xlsx veya .csv dosyası seç. Satırlar tabloya kaydedilmemiş olarak eklenir; kaydetmeden önce inceleyebilirsin.",
+      description: ".xlsx veya .csv seç; satırlar kaydedilmeden eklenir.",
       drop: "Dosyayı buraya sürükle ya da tıklayıp seç",
       reading: "Dosya okunuyor…",
       limits: ".xlsx veya .csv · en fazla 5 MB",
@@ -591,7 +591,7 @@ export const tr = {
   profiles: {
     list: {
       title: "Profiller",
-      subtitle: "Ürün tipi şablonları: açıklama, varyasyonlar ve fiyatlar, Etsy ayarları ve mockup bağlantıları.",
+      subtitle: "Ürün şablonların.",
       new: "Yeni profil",
       downloadTemplate: "Şablonu indir",
       exportExcel: "Excel'e aktar",
@@ -648,7 +648,7 @@ export const tr = {
       diffAction: "Önizle ve uygula",
       product: {
         title: "Ürün",
-        description: "Profil, yeniden kullanılabilir bir taslak ilan şablonudur. Profil adı yalnızca sizin içindir; oluşturulan ilanlarda (başlık, açıklama, etiket) geçmez.",
+        description: "Profil adı yalnızca senin için; ilanlarda görünmez.",
         name: "Profil adı",
         namePlaceholder: "Örn. Comfort Colors Tişört",
         notes: "Notlar",
@@ -738,7 +738,7 @@ export const tr = {
       },
       media: {
         title: "Mockup ve medya",
-        description: "Mockup şablonu bağlantıları ile tüm ilanlara eklenen sabit fotoğraf ve video.",
+        description: "Mockup şablonları ve sabit görseller.",
       },
       readiness: {
         title: "Etsy'ye hazırlık",
@@ -789,7 +789,7 @@ export const tr = {
     },
     copy: {
       title: "\"{name}\" kopyalansın mı?",
-      description: "Yeni profil \"(kopya)\" eki ile oluşur; fiyatlar, varyasyonlar, Etsy ayarları, kişiselleştirme, etiketler ve notlar kopyalanır. Aktif/pasif durumu kaynakla aynı kalır. İlanlar kopyalanmaz.",
+      description: "Profil \"(kopya)\" ekiyle kopyalanır; ilanlar kopyalanmaz.",
       withMedia: "Mockup şablonlarını ve sabit medyayı da kopyala",
       withMediaHint: "Sabit fotoğraflar ve video; Drive dosyaları yeni profilin klasörüne kopyalanır (dosya sayısına göre biraz sürebilir). Mockup şablonu bağlantıları her zaman kopyalanır.",
       cancel: "Vazgeç",

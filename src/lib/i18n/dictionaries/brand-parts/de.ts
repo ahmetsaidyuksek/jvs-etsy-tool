@@ -4,7 +4,7 @@ import type { BrandParts } from "./types";
 export const brandPartsDe: BrandParts = {
   brand: {
     title: "Katalog",
-    subtitle: "Die Rohlinge, die du nutzt: Stoff, Größenmaße und Farben. Von hier aus bereitest du Rohling-Mockup-Farben und neue Profile vor.",
+    subtitle: "Deine Rohlingsmodelle.",
     localNote: "Der Katalog liegt in der App; es wird nichts an Etsy gesendet.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
     colorCount: "{count} Farben",

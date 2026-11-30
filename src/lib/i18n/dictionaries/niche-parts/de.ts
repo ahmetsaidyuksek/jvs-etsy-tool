@@ -3,7 +3,7 @@ import type { NicheParts } from "./types";
 export const nichePartsDe: NicheParts = {
   niche: {
     title: "Nischenfinder",
-    subtitle: "Miss Wettbewerb, Nachfrage, Preisspanne und Tags eines Suchbegriffs auf Etsy; finde Nischen, die sich lohnen, und füge sie zu Ideen hinzu. Liest nur die öffentliche Etsy-Suche und schreibt nichts in deinen Shop.",
+    subtitle: "Konkurrenz und Nachfrage einer Suche auf Etsy.",
     openCalendar: "Nischenkalender",
     openFinder: "Nischenfinder",
     tabs: { search: "Suchen", ideas: "Ideen ({count})", recent: "Letzte Suchen" },

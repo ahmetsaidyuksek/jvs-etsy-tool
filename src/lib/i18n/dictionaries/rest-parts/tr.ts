@@ -98,7 +98,7 @@ export const restPartsTr = {
     },
     copy: {
       title: "\"{title}\" kopyalansın mı?",
-      description: "Kopya yeni bir yerel taslak olur; Etsy'ye gönderilmez. Başlık, açıklama, etiketler, malzemeler, varyasyonlar, fiyatlar, kişiselleştirme ve Etsy ayarları kopyalanır. İlan SKU'su hedefe göre yeniden üretilir; hedef bölüm/tasarım/profil bağları ayarlanır.",
+      description: "Kopya yeni yerel taslak olur; Etsy'ye gönderilmez.",
       loading: "Seçenekler yükleniyor…",
       targetDesign: "Hedef tasarım (SKU) — aynı tasarım ya da başka bir bölümden herhangi biri",
       targetDesignAria: "Hedef tasarım",
@@ -398,7 +398,7 @@ export const restPartsTr = {
     },
     defaults: {
       title: "Varsayılan Listeleme Ayarları",
-      description: "Bu değerler, ilanlar Etsy'ye gönderilirken eksik alanlar için kullanılır.",
+      description: "Gönderimde eksik alanlar için kullanılır.",
       connectFirst: "Önce Etsy'ye bağlanın.",
       loadError: "Etsy'den seçenekler alınamadı: {error}",
       notChosen: "Seçilmedi",
@@ -422,7 +422,7 @@ export const restPartsTr = {
     },
     fees: {
       title: "Etsy Ücretleri",
-      description: "Profillerdeki kâr ve marj hesabında kullanılır. Etsy ücretleri değişirse buradan güncelleyin.",
+      description: "Kâr ve marj hesabı için.",
       listingFee: "Listeleme ücreti",
       listingFeeHint: "İlan başına",
       transaction: "İşlem ücreti",
@@ -446,7 +446,7 @@ export const restPartsTr = {
     },
     mockup: {
       title: "Mockup şablonu seçenekleri",
-      description: "Mockup Şablonları sayfasında Tişört türü (tek seçim), Cinsiyet, Tasarım yeri ve Görünüm (çoklu seçim) listelerinde çıkan seçenekler. Dosya adı: Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama. Listeden çıkardığınız bir değer, onu kullanan mevcut mockup'lardan silinmez.",
+      description: "Mockup formundaki Tasarım yeri ve Görünüm seçenekleri.",
       kinds: { garmentTypes: "Tişört türü", genders: "Cinsiyet", placements: "Tasarım yeri", views: "Görünüm" },
       garmentRule: "Eşleşme kuralı: türü dolu bir mockup şablonu, bir profilde yalnızca profilin beden değerlerinden biri o türle başlıyorsa kullanılır (örn. \"Long Sleeve / M\"). Bedenleri hiçbir tür adıyla başlamayan profillerde (S, M, L…) tür elemesi yapılmaz; türü mockup şablonu her yerde kullanılır.",
       listAria: "{label} listesi",
@@ -464,7 +464,7 @@ export const restPartsTr = {
       notConfigured: "Yapılandırılmadı",
       connected: "Bağlı",
       notConnected: "Bağlı değil",
-      description: "Yüklediğiniz tasarımlar kendi Google Drive hesabınızda saklanır. Uygulama yalnızca kendi oluşturduğu klasör ve dosyaları görür.",
+      description: "Dosyalar kendi Google Drive'ında saklanır.",
       setupIntro: "Google ile bağlanmak için aşağıdaki ortam değişkenlerini ayarlayıp uygulamayı yeniden başlatın:",
       envClientId: "OAuth istemci kimliği",
       envSecret: "OAuth istemci sırrı",
@@ -512,7 +512,7 @@ export const restPartsTr = {
   },
   log: {
     title: "Günlük",
-    subtitle: "Silme, Etsy gönderimi, senkron ve toplu işlemlerin kaydı. Kayıtlar {days} gün saklanır.",
+    subtitle: "İşlem kaydı ({days} gün).",
     all: "Tümü",
     searchPlaceholder: "Günlükte ara…",
     searchAria: "Günlükte ara",

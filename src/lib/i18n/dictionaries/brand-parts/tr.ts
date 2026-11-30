@@ -2,7 +2,7 @@
 export const brandPartsTr = {
   brand: {
     title: "Katalog",
-    subtitle: "Kullandığın boş ürün modelleri: kumaş, beden ölçüleri ve renkler. Buradan mockup şablonu renklerini ve yeni profilleri hazırlarsın.",
+    subtitle: "Boş ürün modellerin.",
     localNote: "Katalog uygulamanın içindedir; Etsy'ye hiçbir şey gönderilmez.",
     ozGsm: "{oz} oz ({gsm} g/m²)",
     colorCount: "{count} renk",

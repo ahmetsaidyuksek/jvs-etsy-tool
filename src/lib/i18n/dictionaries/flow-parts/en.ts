@@ -8,7 +8,7 @@ export const flowPartsEn: FlowParts = {
   },
   droots: {
     title: "Feature folders",
-    intro: "For every feature that has its own Drive folder you can choose a separate root folder. If you don't, the default subfolder under the main folder is used. No files are deleted.",
+    intro: "You can pick a Drive folder per feature.",
     kinds: {
       designs: "Designs (sections)",
       profiles: "Profiles",
@@ -136,7 +136,7 @@ export const flowPartsEn: FlowParts = {
   },
   gen: {
     stepPick: "Pick designs",
-    subtitle: "Sections of the designs you uploaded to Drive. Pick a section: designs without listings come preselected; then mockups are generated, titles and tags are found automatically, and drafts are sent to Etsy.",
+    subtitle: "Pick a section and create listings from designs.",
     search: "Search sections",
     onlyUnlisted: "Only without listings ({count})",
     summary: "{sections} sections have designs · {unlisted} designs have no listing",
@@ -164,7 +164,7 @@ export const flowPartsEn: FlowParts = {
   },
   ctlg: {
     title: "Catalog",
-    subtitle: "You add what you sell: main types (Apparel, DTF gang sheet, Jewelry…), brands inside them, models inside brands. Colors live in one shared list; models pick their colors from it.",
+    subtitle: "What you sell: type, brand, model.",
     noColors: "No colors",
     filters: {
       search: "Search models"
@@ -238,7 +238,7 @@ export const flowPartsEn: FlowParts = {
     colorsCard: {
       title: "Colors",
       open: "Open the color list",
-      subtitle: "The single color list of the whole app. Colors are created, edited and deleted only here; catalog models, mockup templates and profiles pick from it. Click a swatch to change its code, or the name to rename it.",
+      subtitle: "The single color list for the whole app.",
       mockupNote: "Colors come from the shared list; to add or edit a color:",
       mockupNoColors: "To upload mockups, first add colors to the shared list:"
     },
@@ -420,7 +420,7 @@ export const flowPartsEn: FlowParts = {
     },
     multi: {
       title: "Create profile",
-      subtitle: "A profile from one or more models. One model: Size × Color; several: Style × Size × Color. Sizes and colors are merged; sizes/colors a model lacks and combinations closed in its table are turned off automatically. The main model (crown) provides the category and description codes.",
+      subtitle: "A profile from one or more models.",
       noModels: "The catalog has no models. Add a main type, brand and model first.",
       colorN: "{count} colors",
       main: "Main",
@@ -530,7 +530,7 @@ export const flowPartsEn: FlowParts = {
       neutral: "Reads on both light and dark shirts; generated on magenta."
     },
     prompt: {
-      subtitle: "Generate print-ready t-shirt design prompts that sell on Etsy from a niche or search phrase with Gemini. Edit, select and send them to Generate designs.",
+      subtitle: "Create design prompts from a niche.",
       formTitle: "Generate prompts",
       formHint: "Text model: {model}. Cost per prompt is tiny (10 prompts ≈ $0.004).",
       keyword: "Niche / search phrase",
@@ -573,7 +573,7 @@ export const flowPartsEn: FlowParts = {
       fromNiche: "Generate prompts for this niche"
     },
     gen: {
-      subtitle: "Generate designs from selected prompts with Gemini (Nano Banana). Light, dark and neutral variants of each design are made by recoloring the same design; images are saved to the Design studio folder in Drive.",
+      subtitle: "Create designs from prompts.",
       pickPrompts: "Prompts",
       pickHint: "Select the prompts to generate. For new prompts:",
       selectNew: "Select new",
@@ -599,7 +599,7 @@ export const flowPartsEn: FlowParts = {
       openEditor: "Open in editor"
     },
     clean: {
-      subtitle: "Remove the flat background of generated designs, clean specks and noise, trim the margin (same method as Trim). All in the browser and free; optionally remove backgrounds with the remove.bg / Photoroom API. Then export to a section as a SKU.",
+      subtitle: "Remove background, clean up, trim.",
       settings: "Cleanup settings",
       settingsHint: "The background color is known from the variant (white / black / magenta). Try Preview on one image first.",
       tolerance: "Background tolerance",
@@ -632,7 +632,7 @@ export const flowPartsEn: FlowParts = {
       apiRun: "Remove with {provider} ({count})"
     },
     spec: {
-      subtitle: "Define multi-placement (front + back + sleeve…) and personalizable (name, year, custom text…) designs. The prompt generator writes part-by-part prompts and leaves text areas accordingly; copy the buyer instructions into Etsy personalization.",
+      subtitle: "Multi-part and personalizable designs.",
       new: "New definition",
       empty: "No definitions yet.",
       hint: "Each part becomes its own prompt per design; fields are what the buyer fills in.",
@@ -714,7 +714,7 @@ export const flowPartsEn: FlowParts = {
       invalid: "Invalid request."
     },
     tpl: {
-      subtitle: "AI-drawn artwork + editable text layers. Names, years and custom text change instantly and for free; listing images, order print files (4500×5400, 300 ppi) and bulk orders come from here.",
+      subtitle: "Templates with editable text.",
       newTitle: "New template",
       newHint: "Pick a prompt with generated images. Variant images (light, dark, neutral), the set's fields and samples are taken; Gemini looks at the image and suggests a text layout (≈$0).",
       noPrompts: "No prompts with images yet.",
@@ -843,7 +843,7 @@ export const flowPartsEn: FlowParts = {
   },
   sales2: {
     title: "Sales",
-    subtitle: "Etsy orders (read-only; no buyer data is stored), Etsy fees, product cost, Etsy Ads and net profit. Nothing is written to the shop.",
+    subtitle: "Orders, fees, cost and profit.",
     synced: "{orders} orders read.",
     lastSync: "Last update: {at}",
     neverSynced: "Not read yet",
@@ -915,7 +915,7 @@ export const flowPartsEn: FlowParts = {
   syncPanel: {
     aria: "Syncs",
     title: "Syncs",
-    description: "Latest status of every sync. Nothing is written to Etsy; syncs that change something show what will change first.",
+    description: "Status of every sync.",
     openSettings: "Open in Settings",
     run: "Run",
     check: "Check",
