@@ -37,6 +37,8 @@ const CC: CatalogStyle = {
   name: "Heavyweight Adult Tee",
   kind: "T-Shirt",
   audience: "Unisex",
+  printPlaces: [],
+  mockupViews: [],
   garmentType: "T-Shirt",
   fabric: "6.1 oz/yd2, 100% ring spun US cotton",
   fit: "Relaxed Fit",

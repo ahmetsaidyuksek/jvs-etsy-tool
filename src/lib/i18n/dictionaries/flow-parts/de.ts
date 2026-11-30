@@ -220,7 +220,11 @@ export const flowPartsDe: FlowParts = {
       edit: "Bearbeiten",
       delete: "Modell löschen",
       confirmDelete: "Modell „{name}“ löschen? Die Auswahl von {colors} Farben entfällt ebenfalls (die Farben bleiben in der gemeinsamen Liste). Nicht rückgängig zu machen.",
-      deleted: "Modell gelöscht"
+      deleted: "Modell gelöscht",
+      printPlaces: "Druckbereiche",
+      mockupViews: "Mockup-Ansichten",
+      removeChip: "{name} entfernen",
+      chipAdd: "Hinzufügen (Enter)"
     },
     err: {
       name: "Der Name muss 1-{max} Zeichen lang sein.",

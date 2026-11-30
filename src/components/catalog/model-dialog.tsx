@@ -190,6 +190,8 @@ export function ModelDialog({
   const [name, setName] = useState(m?.name ?? "");
   const [kind, setKind] = useState(m?.kind ?? "");
   const [audience, setAudience] = useState(m?.audience ?? "");
+  const [printPlaces, setPrintPlaces] = useState<string[]>(m?.printPlaces ?? ["Ön", "Arka"]);
+  const [mockupViews, setMockupViews] = useState<string[]>(m?.mockupViews ?? ["Model", "Flat lay"]);
   const [taxonomyId, setTaxonomyId] = useState<number | null>(m?.ownTaxonomyId ?? null);
   const [sizes, setSizes] = useState<string[]>(m?.sizes ?? []);
   const [unit, setUnit] = useState<Unit>("in");
@@ -237,7 +239,7 @@ export function ModelDialog({
       const c = num(r.cost);
       if (c !== null) costs[s] = c;
     }
-    const input = { code, name, kind, audience, sizes, sizeChart, fabric, fit, features, care, notes, taxonomyId, costs, colorIds: [...colorIds] };
+    const input = { code, name, kind, audience, printPlaces, mockupViews, sizes, sizeChart, fabric, fit, features, care, notes, taxonomyId, costs, colorIds: [...colorIds] };
     start(async () => {
       const r = mode.kind === "create" ? await createModelAction(mode.brandId, input) : await updateModelAction(mode.model.key, input);
       if (!r.ok) return void toast.error(r.error);
@@ -283,6 +285,17 @@ export function ModelDialog({
           <div className="space-y-1.5">
             <Label htmlFor="m-aud">{t("ctlg.model.audience")}</Label>
             <Input id="m-aud" list="ctlg-audiences" value={audience} maxLength={60} placeholder={t("ctlg.model.audiencePh")} onChange={(e) => setAudience(e.target.value)} />
+          </div>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className={section}>
+            <Label>{t("ctlg.model.printPlaces")}</Label>
+            <ChipList value={printPlaces} onChange={setPrintPlaces} presets={PRINT_PLACE_PRESETS} testId="model-print-places" />
+          </div>
+          <div className={section}>
+            <Label>{t("ctlg.model.mockupViews")}</Label>
+            <ChipList value={mockupViews} onChange={setMockupViews} presets={MOCKUP_VIEW_PRESETS} testId="model-mockup-views" />
           </div>
         </div>
 
@@ -386,5 +399,55 @@ export function ModelDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Hazir baski yerleri ve mockup gorunumleri (modelde secilir; mockup formunda yalnizca bunlar cikar). */
+const PRINT_PLACE_PRESETS = ["Ön", "Arka", "Sağ Kol", "Sol Kol", "Yaka", "Cep", "Sağ Omuz", "Sol Omuz"];
+const MOCKUP_VIEW_PRESETS = ["Model", "Flat lay", "Askıda", "Katlanmış", "Yakın çekim", "Ön", "Arka"];
+
+/** Etiket listesi: hazirlara tiklayarak ekle/cikar, ya da yazip Enter. */
+function ChipList({ value, onChange, presets, testId }: { value: string[]; onChange: (v: string[]) => void; presets: string[]; testId: string }) {
+  const t = useT();
+  const [draft, setDraft] = useState("");
+  const has = (x: string) => value.some((v) => v.toLocaleLowerCase("tr") === x.toLocaleLowerCase("tr"));
+  const add = (x: string) => {
+    const v = x.trim().slice(0, 40);
+    if (v && !has(v) && value.length < 12) onChange([...value, v]);
+  };
+  return (
+    <div className="space-y-2" data-testid={testId}>
+      <div className="flex flex-wrap gap-1.5">
+        {value.map((v) => (
+          <span key={v} className="inline-flex items-center gap-1 rounded-full border bg-primary/10 px-2 py-0.5 text-xs">
+            {v}
+            <button type="button" className="text-muted-foreground hover:text-foreground" aria-label={t("ctlg.model.removeChip", { name: v })} onClick={() => onChange(value.filter((x) => x !== v))}>
+              ×
+            </button>
+          </span>
+        ))}
+        <Input
+          className="h-7 w-32 text-xs"
+          value={draft}
+          maxLength={40}
+          placeholder={t("ctlg.model.chipAdd")}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === ",") {
+              e.preventDefault();
+              add(draft);
+              setDraft("");
+            }
+          }}
+        />
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {presets.filter((p) => !has(p)).map((p) => (
+          <button key={p} type="button" className="rounded-full border border-dashed px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted" onClick={() => add(p)}>
+            + {p}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

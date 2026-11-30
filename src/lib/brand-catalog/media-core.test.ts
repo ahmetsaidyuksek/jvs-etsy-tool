@@ -23,6 +23,8 @@ const S: CatalogStyle = {
   name: "Heavyweight Tee",
   kind: "T-Shirt",
   audience: "Unisex",
+  printPlaces: [],
+  mockupViews: [],
   garmentType: "T-Shirt",
   fabric: "6.1 oz, 100% cotton",
   fit: "Relaxed Fit",

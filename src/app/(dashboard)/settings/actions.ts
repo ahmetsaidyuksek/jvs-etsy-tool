@@ -30,9 +30,7 @@ import {
 import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
 import { clearFeatureFolder, setFeatureFolder, type SetFeatureFolderResult } from "@/lib/drive/feature-folders";
 import { isFeatureFolderKind } from "@/lib/drive/feature-folders-core";
-import { getT } from "@/lib/i18n/server";
-import { MOCKUP_OPTION_KINDS, defaultMockupOptionLists, validateOptionList, type MockupOptionLists } from "@/lib/profile-media/options";
-import { applyDefaultsToDrafts, resetFeeConfig, resetMockupOptions, saveFeeConfig, saveListingDefaults, saveMockupOptions, type ApplyDefaultsResult } from "@/lib/settings";
+import { applyDefaultsToDrafts, resetFeeConfig, saveFeeConfig, saveListingDefaults, type ApplyDefaultsResult } from "@/lib/settings";
 import { serverError, tr } from "@/lib/i18n/server-errors";
 import type { TranslationKey } from "@/lib/i18n/types";
 
@@ -326,43 +324,6 @@ export async function diagnosePickerAction(): Promise<ActionResult<{ lines: Diag
     text: "Bu test Google Picker API'nin etkin olup olmadığını göremez: anahtarın projesinde APIs & Services → Library → Google Picker API → Enable olduğundan emin olun. API restrictions kullanıyorsanız listede Google Picker API işaretli olmalı.",
   });
   return { ok: true, data: { lines } };
-}
-
-export async function saveMockupOptionsAction(input: MockupOptionLists): Promise<ActionResult<MockupOptionLists>> {
-  await requireSession();
-  const lists = defaultMockupOptionLists();
-  for (const k of MOCKUP_OPTION_KINDS) {
-    const v = input?.[k];
-    if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) return { ok: false, error: (await tr("srv.invalidList")) };
-    const { t } = await getT();
-    const r = validateOptionList(v, t(`st.mockup.kinds.${k}`), t);
-    if (!r.ok) return { ok: false, error: r.error };
-    lists[k] = r.list;
-  }
-  try {
-    await saveMockupOptions(lists);
-    await logActivity({ action: "settings.mockup_options", entityType: "settings", label: "Boş mockup seçenekleri kaydedildi" });
-    revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar");
-    revalidatePath("/profiles", "layout");
-    return { ok: true, data: lists };
-  } catch (err) {
-    return await fail(err, "srv.settings.optionsSaveFailed");
-  }
-}
-
-export async function resetMockupOptionsAction(): Promise<ActionResult> {
-  await requireSession();
-  try {
-    await resetMockupOptions();
-    await logActivity({ action: "settings.mockup_options", entityType: "settings", label: "Boş mockup seçenekleri varsayılana döndürüldü" });
-    revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar");
-    revalidatePath("/profiles", "layout");
-    return { ok: true };
-  } catch (err) {
-    return await fail(err, "srv.settings.optionsResetFailed");
-  }
 }
 
 // --- Ozellik klasorleri (Profiller, Mockup sablonlari, Yedekler) ---------------------------------

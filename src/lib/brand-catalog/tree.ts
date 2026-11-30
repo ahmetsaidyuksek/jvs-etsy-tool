@@ -40,6 +40,8 @@ type ModelRow = {
   name: string;
   kind: string;
   audience: string;
+  printPlaces: string;
+  mockupViews: string;
   sizes: string;
   sizeChart: string;
   fabric: string;
@@ -65,6 +67,8 @@ function toStyle(m: ModelRow): CatalogStyle {
     name: m.name,
     kind: m.kind,
     audience: m.audience,
+    printPlaces: parseList(m.printPlaces),
+    mockupViews: parseList(m.mockupViews),
     garmentType: m.kind,
     fabric: m.fabric,
     fit: m.fit,
@@ -89,6 +93,8 @@ const MODEL_SELECT = {
   name: true,
   kind: true,
   audience: true,
+  printPlaces: true,
+  mockupViews: true,
   sizes: true,
   sizeChart: true,
   fabric: true,
@@ -251,6 +257,8 @@ export type ModelInput = {
   name: string;
   kind?: string;
   audience?: string;
+  printPlaces?: string[];
+  mockupViews?: string[];
   sizes?: string[];
   sizeChart?: CatalogStyle["sizeChart"];
   fabric?: string;
@@ -269,6 +277,15 @@ export type ModelInput = {
 };
 
 const short = (v: string | undefined, max: number) => (v ?? "").trim().slice(0, max);
+/** Kisa etiket listesi: kirpilmis, tekrarsiz (buyuk/kucuk harf), en fazla 12 x 40 karakter. */
+const shortList = (v: readonly string[] | undefined): string[] => {
+  const out: string[] = [];
+  for (const raw of v ?? []) {
+    const x = raw.trim().replace(/s+/g, " ").slice(0, 40);
+    if (x && !out.some((o) => o.toLocaleLowerCase("tr") === x.toLocaleLowerCase("tr"))) out.push(x);
+  }
+  return out.slice(0, 12);
+};
 
 function modelData(input: ModelInput, colorIds: readonly string[]) {
   const sizes = cleanSizes(input.sizes ?? []);
@@ -278,6 +295,8 @@ function modelData(input: ModelInput, colorIds: readonly string[]) {
     name: nameOrThrow(input.name),
     kind: short(input.kind, 60),
     audience: short(input.audience, 60),
+    printPlaces: JSON.stringify(shortList(input.printPlaces)),
+    mockupViews: JSON.stringify(shortList(input.mockupViews)),
     sizes: JSON.stringify(sizes),
     sizeChart: JSON.stringify(chart),
     fabric: short(input.fabric, 500),

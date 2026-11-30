@@ -23,7 +23,7 @@ export const SHADE_LABELS: Record<Shade, string> = { light: "açık", dark: "koy
 export const asShade = (v: unknown): Shade => (v === "dark" ? "dark" : "light");
 
 /** Mockup formunda secilebilen katalog modeli (Tur ve Kime alanlariyla). */
-export type CatalogModelOption = { id: string; label: string; kind: string; audience: string };
+export type CatalogModelOption = { id: string; label: string; kind: string; audience: string; printPlaces: string[]; mockupViews: string[] };
 
 export type MockupColorDTO = { id: string; name: string; shade: Shade; hex: string | null; rank: number; mockupCount: number };
 

@@ -8,7 +8,7 @@ import { INTL_TAGS, type Locale } from "@/lib/i18n/config";
 import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { isDriveConfigured } from "@/lib/drive/client";
 import { getConnectionInfo } from "@/lib/drive/connection";
-import { getCostDefaults, getFeeConfig, getListingDefaults, getMockupOptions } from "@/lib/settings";
+import { getCostDefaults, getFeeConfig, getListingDefaults } from "@/lib/settings";
 import { SectionTabs, type SectionTabDef } from "@/components/section-tabs";
 import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
@@ -18,7 +18,6 @@ import { FEATURE_DEFAULT_NAMES, FEATURE_FOLDER_KINDS, getAllFeatureFolderSetting
 
 import { FeeCard } from "./fee-card";
 import { CostCard } from "./cost-card";
-import { MockupOptionsCard } from "./mockup-options-card";
 import { SyncStatusSection } from "@/components/sync/sync-status-list";
 import { getSyncStatus } from "@/lib/sync-ops/status";
 import { StudioCard } from "./studio-card";
@@ -47,14 +46,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
   const gerror = typeof sp.gerror === "string" ? sp.gerror : null;
   const gconnected = sp.gconnected === "1";
 
-  const [status, defaults, feeConfig, drive, mockupOptions, costDefaults] = await Promise.all([
-    getConnectionStatus(),
-    getListingDefaults(),
-    getFeeConfig(),
-    getConnectionInfo(),
-    getMockupOptions(),
-    getCostDefaults(),
-  ]);
+  const [status, defaults, feeConfig, drive, costDefaults] = await Promise.all([getConnectionStatus(), getListingDefaults(), getFeeConfig(), getConnectionInfo(), getCostDefaults()]);
   const featureSettings = await getAllFeatureFolderSettings();
   const studioSettings = await getStudioSettings();
   const featureFolders = FEATURE_FOLDER_KINDS.map((kind) => ({ kind, custom: featureSettings[kind], defaultName: FEATURE_DEFAULT_NAMES[kind] }));
@@ -159,7 +151,6 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
         />
       ),
     },
-    { id: "mockup", label: t("st.tabs.mockup"), content: <MockupOptionsCard initial={mockupOptions} /> },
     { id: "yapay-zeka", label: t("studio.settings.tab"), badge: isGeminiConfigured() ? null : "!", badgeTone: "warn", content: <StudioCard initial={studioSettings} geminiOn={isGeminiConfigured()} providers={configuredBgProviders()} /> },
     {
       id: "senkron",

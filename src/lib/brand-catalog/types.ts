@@ -20,6 +20,10 @@ export type CatalogStyle = {
   kind: string;
   /** Serbest kitle metni ("Unisex", "Kadin"...) */
   audience: string;
+  /** Baski yerleri (On, Arka, Sag kol...) - mockup Tasarim yeri secenekleri */
+  printPlaces: string[];
+  /** Mockup gorunumleri (Model, Flat lay...) - mockup Gorunum secenekleri */
+  mockupViews: string[];
   /** Profil adi ve aciklama icin okunur tur (kind ile ayni) */
   garmentType: string;
   fabric: string;

@@ -54,11 +54,13 @@ export function MockupFields({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const patch = (p: Partial<MockupFieldsValue>) => onChange({ ...value, ...p });
-  const garments = optionsWith(options.garmentTypes, keep?.garmentType ? [keep.garmentType] : []);
   const models = options.models ?? [];
-  // Cinsiyet: katalog modellerinin "Kime" degerleri (model yoksa Ayarlar listesi)
-  const audiences = [...new Set(models.map((m) => m.audience.trim()).filter(Boolean))];
-  const genderOptions = optionsWith(audiences.length ? audiences : options.genders, keep?.genders);
+  // Tum secenekler katalog modellerinden: secili modeller (yoksa tum modeller) -> Kime, Baski yerleri, Gorunumler
+  const scope = value.modelIds.length ? models.filter((m) => value.modelIds.includes(m.id)) : models;
+  const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
+  const genderOptions = optionsWith(uniq(scope.map((m) => m.audience)), keep?.genders);
+  const placementOptions = optionsWith(uniq(scope.flatMap((m) => m.printPlaces)), keep?.placements);
+  const viewOptions = optionsWith(uniq(scope.flatMap((m) => m.mockupViews)), keep?.views);
   /** Model secimi: Tisort turu ilk modelin Tur'u olur (dosya adi ve eski profiller icin); cinsiyet bossa modellerin Kime'si. */
   function pickModels(ids: string[]) {
     const chosen = ids.map((id) => models.find((m) => m.id === id)).filter((m): m is CatalogModelOption => !!m);
@@ -101,39 +103,24 @@ export function MockupFields({
             options={colors.map((c) => ({ value: c.id, label: `${c.name} (${t(`mlib.shade.${c.shade}`)})` }))}
           />
         </div>
-        {models.length > 0 ? (
-          <div className="space-y-1.5">
-            <Label htmlFor={`${idPrefix}-models`}>{t("mlib.fields.models")}</Label>
-            <MultiSelect id={`${idPrefix}-models`} className={CONTROL} value={value.modelIds} onChange={pickModels} options={models.map((m) => m.id)} labels={Object.fromEntries(models.map((m) => [m.id, m.label]))} placeholder={t("mlib.fields.pickModels")} />
-          </div>
-        ) : (
         <div className="space-y-1.5">
-          <Label htmlFor={`${idPrefix}-garment`}>{t("mlib.fields.garment")}</Label>
-          <SingleSelect
-            id={`${idPrefix}-garment`}
-            className={CONTROL}
-            value={value.garmentType}
-            onChange={(v) => patch({ garmentType: v })}
-            placeholder={t("mlib.fields.pick")}
-            clearLabel={t("mlib.fields.notChosen")}
-            options={garments.map((g) => ({ value: g, label: g }))}
-          />
+          <Label htmlFor={`${idPrefix}-models`}>{t("mlib.fields.models")}</Label>
+          <MultiSelect id={`${idPrefix}-models`} className={CONTROL} value={value.modelIds} onChange={pickModels} options={models.map((m) => m.id)} labels={Object.fromEntries(models.map((m) => [m.id, m.label]))} placeholder={models.length ? t("mlib.fields.pickModels") : t("mlib.fields.noModels")} />
         </div>
-        )}
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-gender`}>{t("mlib.fields.gender")}</Label>
-          <MultiSelect id={`${idPrefix}-gender`} className={CONTROL} value={value.genders} onChange={(v) => patch({ genders: v })} options={genderOptions} />
+          <MultiSelect id={`${idPrefix}-gender`} className={CONTROL} value={value.genders} onChange={(v) => patch({ genders: v })} options={genderOptions} placeholder={genderOptions.length ? undefined : t("mlib.fields.fromModels")} />
         </div>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor={`${idPrefix}-placement`}>{t("mlib.fields.placement")}</Label>
             {placementExtra}
           </div>
-          <MultiSelect id={`${idPrefix}-placement`} className={CONTROL} value={value.placements} onChange={(v) => patch({ placements: v })} options={optionsWith(options.placements, keep?.placements)} />
+          <MultiSelect id={`${idPrefix}-placement`} className={CONTROL} value={value.placements} onChange={(v) => patch({ placements: v })} options={placementOptions} placeholder={placementOptions.length ? undefined : t("mlib.fields.fromModels")} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-view`}>{t("mlib.fields.view")}</Label>
-          <MultiSelect id={`${idPrefix}-view`} className={CONTROL} value={value.views} onChange={(v) => patch({ views: v })} options={optionsWith(options.views, keep?.views)} />
+          <MultiSelect id={`${idPrefix}-view`} className={CONTROL} value={value.views} onChange={(v) => patch({ views: v })} options={viewOptions} placeholder={viewOptions.length ? undefined : t("mlib.fields.fromModels")} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-note`}>{t("mlib.fields.note")}</Label>

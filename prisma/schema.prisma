@@ -693,6 +693,10 @@ model CatalogModel {
   kind        String              @default("")
   /// Kime: serbest metin (ornegin "Unisex", "Kadin", "Cocuk")
   audience    String              @default("")
+  /// Baski yerleri (JSON liste: On, Arka, Sag kol...) - mockup formunda Tasarim yeri secenekleri
+  printPlaces String              @default("[]")
+  /// Mockup gorunumleri (JSON liste: Model, Flat lay...) - mockup formunda Gorunum secenekleri
+  mockupViews String              @default("[]")
   /// JSON dizi: bedenler / olculer
   sizes       String              @default("[]")
   /// JSON: { "S": { width, length, sleeve } } (inc)

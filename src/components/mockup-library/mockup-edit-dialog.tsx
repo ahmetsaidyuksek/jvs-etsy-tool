@@ -185,7 +185,7 @@ export function MockupEditDialog({
               type="button"
               className="text-xs text-primary hover:underline disabled:opacity-50"
               disabled={areas.length === 0}
-              onClick={() => setFields((f) => ({ ...f, placements: suggestPlacements(areas.map((a) => a.role), options.placements) }))}
+              onClick={() => setFields((f) => ({ ...f, placements: suggestPlacements(areas.map((a) => a.role), [...new Set((options.models ?? []).filter((md) => !fields.modelIds.length || fields.modelIds.includes(md.id)).flatMap((md) => md.printPlaces))]) }))}
               data-testid="suggest-placements"
             >
               {t("mlib.edit.suggestFromBoxes")}

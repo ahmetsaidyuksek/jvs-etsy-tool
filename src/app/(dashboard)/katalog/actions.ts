@@ -100,6 +100,8 @@ const modelSchema = z.object({
   name,
   kind: z.string().max(80).optional(),
   audience: z.string().max(80).optional(),
+  printPlaces: z.array(z.string().max(60)).max(20).optional(),
+  mockupViews: z.array(z.string().max(60)).max(20).optional(),
   sizes: z.array(z.string().max(40)).max(80).optional(),
   sizeChart: z.record(z.string().max(40), z.object({ width: z.number(), length: z.number(), sleeve: z.number() })).optional(),
   fabric: z.string().max(600).optional(),

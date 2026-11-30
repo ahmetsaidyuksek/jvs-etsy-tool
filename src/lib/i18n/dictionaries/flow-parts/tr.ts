@@ -219,7 +219,11 @@ export const flowPartsTr = {
       edit: "Düzenle",
       delete: "Modeli sil",
       confirmDelete: "\"{name}\" modeli silinsin mi? Modelin {colors} renk seçimi de kalkar (renkler ortak listede kalır). Geri alınamaz.",
-      deleted: "Model silindi"
+      deleted: "Model silindi",
+      printPlaces: "Baskı yerleri",
+      mockupViews: "Mockup görünümleri",
+      removeChip: "{name} kaldır",
+      chipAdd: "Ekle (Enter)"
     },
     err: {
       name: "Ad 1-{max} karakter olmalı.",

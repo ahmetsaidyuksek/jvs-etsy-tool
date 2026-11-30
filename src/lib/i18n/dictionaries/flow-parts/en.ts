@@ -220,7 +220,11 @@ export const flowPartsEn: FlowParts = {
       edit: "Edit",
       delete: "Delete model",
       confirmDelete: "Delete model \"{name}\"? Its {colors} color picks are removed too (the colors stay in the shared list). This cannot be undone.",
-      deleted: "Model deleted"
+      deleted: "Model deleted",
+      printPlaces: "Print places",
+      mockupViews: "Mockup views",
+      removeChip: "Remove {name}",
+      chipAdd: "Add (Enter)"
     },
     err: {
       name: "Name must be 1-{max} characters.",
