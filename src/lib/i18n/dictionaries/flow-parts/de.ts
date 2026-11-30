@@ -232,9 +232,6 @@ export const flowPartsDe: FlowParts = {
       notFound: "Eintrag nicht gefunden."
     },
     colors: {
-      added: "{added} Farben hinzugefügt, {skipped} waren schon vorhanden.",
-      copyLabel: "Farben eines anderen Modells kopieren",
-      copyRun: "Farben kopieren",
       tooMany: "Ein Modell kann höchstens {max} Farben haben."
     },
     rename: "Umbenennen",

@@ -231,9 +231,6 @@ export const flowPartsTr = {
       notFound: "Kayıt bulunamadı."
     },
     colors: {
-      added: "{added} renk eklendi, {skipped} renk zaten vardı.",
-      copyLabel: "Başka modelin renklerini kopyala",
-      copyRun: "Renkleri kopyala",
       tooMany: "Bir modelde en fazla {max} renk olabilir."
     },
     rename: "Yeniden adlandır",

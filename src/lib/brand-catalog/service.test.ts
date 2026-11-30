@@ -75,13 +75,12 @@ describe("ortak renk listesi ve model renkleri", () => {
     assert.deepEqual(await svc.colorCountsByStyle(), { [K.cc]: 1, [K.g]: 1 });
   });
 
-  test("modelden cikarma listeyi silmez; listeden silme modelden de dusurur; kopyalama", async () => {
+  test("modelden cikarma listeyi silmez; listeden silme modelden de dusurur", async () => {
     const ids = await seedList();
     await svc.addStyleColors(K.cc, [ids.Black, ids.White, ids.Bay]);
     assert.equal(await svc.removeStyleColors(K.cc, [ids.Bay]), 1);
     assert.equal(await prisma.mockupColor.count(), SEED.length);
-    const copied = await svc.copyStyleColors(K.cc, K.cc2);
-    assert.equal(copied.added, 2);
+    await svc.addStyleColors(K.cc2, [ids.Black, ids.White]);
     await lib.deleteColor(ids.Black);
     assert.deepEqual((await svc.listStyleColors(K.cc2)).map((c) => c.name), ["White"]);
     await assert.rejects(svc.addStyleColors("yok", [ids.White]), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.unknownStyle");

@@ -8,7 +8,6 @@ import {
   CatalogError,
   addStyleColors,
   applyProfileSync,
-  copyStyleColors,
   createProfileFromModels,
   previewProfileFromModels,
   previewProfileSync,
@@ -72,20 +71,6 @@ export async function removeStyleColorsAction(key: string, ids: string[]): Promi
     if (removed > 0) await logActivity({ action: "edit.catalog_colors", entityType: "settings", label: `Katalog modelinden renk çıkarıldı: ${p.data.key}`, details: { removed } });
     refresh();
     return { ok: true, data: { removed } };
-  } catch (err) {
-    return fail(err);
-  }
-}
-
-export async function copyStyleColorsAction(fromKey: string, toKey: string): Promise<CatalogResult<{ added: number; skipped: number }>> {
-  await requireSession();
-  const p = z.object({ fromKey: styleKey, toKey: styleKey }).safeParse({ fromKey, toKey });
-  if (!p.success || p.data.fromKey === p.data.toKey) return invalid();
-  try {
-    const r = await copyStyleColors(p.data.fromKey, p.data.toKey);
-    await logActivity({ action: "edit.catalog_colors", entityType: "settings", label: `Katalog renkleri kopyalandı: ${p.data.fromKey} → ${p.data.toKey}`, details: r });
-    refresh();
-    return { ok: true, data: r };
   } catch (err) {
     return fail(err);
   }

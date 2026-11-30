@@ -73,13 +73,6 @@ export async function removeStyleColors(styleKey: string, colorIds: readonly str
   return (await prisma.catalogModelColor.deleteMany({ where: { modelId: styleKey, colorId: { in: [...colorIds] } } })).count;
 }
 
-/** Baska bir modelin renklerini bu modele de ekler (var olanlar atlanir). */
-export async function copyStyleColors(fromKey: string, toKey: string): Promise<{ added: number; skipped: number }> {
-  await styleOrThrow(fromKey);
-  const src = await prisma.catalogModelColor.findMany({ where: { modelId: fromKey }, select: { colorId: true } });
-  return addStyleColors(toKey, src.map((s) => s.colorId));
-}
-
 export type ProfileFromStyleResult = { id: string; name: string; linkedMockups?: number };
 export type ProfileModelEntry = { id: string; label: string };
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Copy, Palette, Pencil, Shirt, Trash2 } from "lucide-react";
+import { Palette, Pencil, Shirt, Trash2 } from "lucide-react";
 import { ModelDialog } from "@/components/catalog/model-dialog";
 import { ModelCosts, ModelMatrix } from "@/components/catalog/model-matrix";
 import { ModelMedia } from "@/components/catalog/model-media";
@@ -13,7 +13,7 @@ import type { ModelMockupStatus } from "@/lib/brand-catalog/mockup-match";
 import { MockupStatusTable } from "@/components/catalog/mockup-status-table";
 import { TaxonomyField } from "@/components/catalog/taxonomy-field";
 import { Crumbs } from "@/components/catalog/catalog-cards";
-import { copyStyleColorsAction, deleteModelAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
+import { deleteModelAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +34,7 @@ type Unit = "in" | "cm";
  * Model sayfasi. Renkler ORTAK listeden secilir (Katalog -> Renkler); burada yeni renk olusturulmaz.
  * Kutucuga tiklamak rengi modele ekler / modelden cikarir (aninda kaydedilir).
  */
-export function StyleDetail({ style, colors, all, siblings, media, driveConnected, mockupStatus }: { style: CatalogStyle; colors: SharedColorDTO[]; all: SharedColorDTO[]; siblings: { key: string; label: string }[]; media: ModelMediaDTO[]; driveConnected: boolean; mockupStatus: ModelMockupStatus }) {
+export function StyleDetail({ style, colors, all, media, driveConnected, mockupStatus }: { style: CatalogStyle; colors: SharedColorDTO[]; all: SharedColorDTO[]; media: ModelMediaDTO[]; driveConnected: boolean; mockupStatus: ModelMockupStatus }) {
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -42,7 +42,6 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
   const [order, setOrder] = useState<ColorOrder>("alpha");
   const [query, setQuery] = useState("");
   const [unit, setUnit] = useState<Unit>("in");
-  const [from, setFrom] = useState(siblings[0]?.key ?? "");
   const [editOpen, setEditOpen] = useState(false);
   // Yalnizca modele eklenmis renkler gosterilir (ekleme/cikarma "Duzenle" penceresinden).
   const visible = useMemo(() => {
@@ -52,15 +51,6 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
   const hasChart = Object.keys(style.sizeChart).length > 0;
 
 
-  function copy() {
-    if (!from) return;
-    start(async () => {
-      const r = await copyStyleColorsAction(from, style.key);
-      if (!r.ok) return void toast.error(r.error);
-      toast.success(t("ctlg.colors.added", { added: r.data.added, skipped: r.data.skipped }));
-      router.refresh();
-    });
-  }
   function removeModel() {
     if (!window.confirm(t("ctlg.model.confirmDelete", { name: style.name, colors: colors.length }))) return;
     start(async () => {
@@ -209,19 +199,6 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
                 </li>
               ))}
             </ul>
-          )}
-          {siblings.length > 0 && (
-            <div className="flex flex-wrap items-end gap-2 border-t pt-3">
-              <div className="space-y-1.5">
-                <label htmlFor="cc-copy" className="text-sm font-medium">
-                  {t("ctlg.colors.copyLabel")}
-                </label>
-                <SingleSelect id="cc-copy" className="w-96 max-w-full" value={from} onChange={setFrom} options={siblings.map((s) => ({ value: s.key, label: s.label }))} />
-              </div>
-              <Button type="button" variant="outline" onClick={copy} disabled={pending || !from}>
-                <Copy /> {t("ctlg.colors.copyRun")}
-              </Button>
-            </div>
           )}
         </CardContent>
       </Card>
