@@ -82,6 +82,8 @@ export async function browseDrive(opts: { folderId?: string | null; query?: stri
     }
   } while (pageToken);
 
-  const path = query || shared ? [] : await pathTo(folderId, scope === "app" ? rootId : null);
+  const path: { id: string; name: string }[] = query || shared ? [] : await pathTo(folderId, scope === "app" ? rootId : null);
+  // drive.file ile kok klasorun adi okunamayabilir: baglantidaki adi kullan
+  if (!query && !shared && path.length === 0 && rootId && folderId === rootId) path.push({ id: rootId, name: conn.rootFolderName ?? "Drive" });
   return { folder: path.at(-1) ?? null, path, items, rootId, truncated, full, scope };
 }

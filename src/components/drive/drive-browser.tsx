@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, File, FileImage, FileVideo, Folder, FolderOpen, Home, Loader2, Search, X } from "lucide-react";
 import { browseDriveAction } from "@/app/(dashboard)/drive-actions";
 import { Button } from "@/components/ui/button";
@@ -66,6 +66,8 @@ export function DriveBrowser({
   // Sekme: Drive'im / Benimle paylasilanlar / Uygulama klasoru (baslangic klasoru verilmisse uygulama klasoru)
   const [scope, setScope] = useState<BrowseScope>(startFolderId ? "app" : "my");
 
+  // Ayni klasor/arama/sekme icin tek istek: anahtar degismedikce yeniden yuklenmez (yeniden cizimler istek dongusu yapmaz).
+  const lastKey = useRef("");
   const load = useCallback(
     async (fid: string | null, q: string, sc: BrowseScope) => {
       setLoading(true);
@@ -79,8 +81,13 @@ export function DriveBrowser({
   );
 
   useEffect(() => {
-    if (!open) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- acilista ve klasor/arama degisince listeyi yukler
+    if (!open) {
+      lastKey.current = "";
+      return;
+    }
+    const key = `${folderId ?? ""}|${submitted}|${scope}`;
+    if (key === lastKey.current) return;
+    lastKey.current = key;
     void load(folderId, submitted, scope);
   }, [open, folderId, submitted, scope, load]);
 
