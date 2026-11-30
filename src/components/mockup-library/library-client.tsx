@@ -276,14 +276,6 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
         </p>
       )}
 
-      {colors.length === 0 ? (
-        <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground" data-testid="no-colors">
-          {t("ctlg.colorsCard.mockupNoColors")}{" "}
-          <Link href="/renkler" className="font-medium text-primary hover:underline">
-            {t("ctlg.colorsCard.title")}
-          </Link>
-        </p>
-      ) : null}
 
       <div className="space-y-3 rounded-lg border bg-muted/30 p-3" data-testid="upload-row">
         <MockupFields idPrefix="up" value={{ ...fields, colorId: effectiveColor }} onChange={setFields} colors={colors} options={options} disabled={busy} />

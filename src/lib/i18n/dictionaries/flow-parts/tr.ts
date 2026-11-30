@@ -969,5 +969,20 @@ export const flowPartsTr = {
         desc: "Üretilmiş mockup görselleri Drive'da hâlâ var mı."
       }
     }
+  },
+  drv: {
+    open: "Aç",
+    path: "Klasör yolu",
+    home: "Ana klasör",
+    search: "Drive'da ara",
+    searchResults: "\"{q}\" araması",
+    clear: "Temizle",
+    empty: "Bu klasör boş.",
+    truncated: "İlk 500 öğe gösteriliyor; aramayı daralt.",
+    google: "Burada yok mu? Google'dan seç",
+    selected: "{count} seçili",
+    pick: "Seç",
+    pickFolder: "Klasörü seç",
+    pickThisFolder: "Bu klasörü seç"
   }
 } as const;

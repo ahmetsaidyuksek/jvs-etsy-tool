@@ -106,7 +106,7 @@ export function driveFetch(path: string, query: Query = {}): Promise<Response> {
   return request(apiUrl(path, query));
 }
 
-async function driveJson<T>(path: string, query: Query = {}, opts: Omit<RequestOptions, "query"> = {}): Promise<T> {
+export async function driveJson<T>(path: string, query: Query = {}, opts: Omit<RequestOptions, "query"> = {}): Promise<T> {
   return (await request(apiUrl(path, query), opts)).json() as Promise<T>;
 }
 

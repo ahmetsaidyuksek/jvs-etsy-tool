@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { getPickerSessionAction } from "@/app/(dashboard)/drive-actions";
 import { mapPickerResponse, type PickedItem } from "@/lib/drive/picker";
+import { DriveBrowser } from "./drive-browser";
 
 export type { PickedItem } from "@/lib/drive/picker";
 
@@ -66,8 +67,11 @@ export function DrivePicker({
   const t = useT();
   const locale = useLocale();
   const [busy, setBusy] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
 
-  async function open() {
+  /** Yedek: Google'in kendi secicisi (uygulamanin goremedigi dosyalar icin). */
+  async function openGoogle() {
+    setBrowsing(false);
     setBusy(true);
     try {
       const [, session] = await Promise.all([loadPicker(), getPickerSessionAction()]);
@@ -109,15 +113,24 @@ export function DrivePicker({
   }
 
   return (
-    <Button
-      type="button"
-      variant={variant}
-      className={className}
-      onClick={open}
-      disabled={disabled || busy}
-    >
-      {busy ? <Loader2 className="animate-spin" /> : <FolderOpen />}
-      {label ?? (mode === "folder" ? t("lf.picker.folderLabel") : t("lf.picker.driveLabel"))}
-    </Button>
+    <>
+      <Button type="button" variant={variant} className={className} onClick={() => setBrowsing(true)} disabled={disabled || busy}>
+        {busy ? <Loader2 className="animate-spin" /> : <FolderOpen />}
+        {label ?? (mode === "folder" ? t("lf.picker.folderLabel") : t("lf.picker.driveLabel"))}
+      </Button>
+      {browsing && (
+        <DriveBrowser
+          open
+          onOpenChange={setBrowsing}
+          mode={mode}
+          mimeTypes={mimeTypes}
+          startFolderId={parentFolderId}
+          maxItems={maxItems}
+          title={title ?? (mode === "folder" ? t("lf.picker.pickFolder") : t("lf.picker.pickFile"))}
+          onPicked={(items) => onPicked(mode === "folder" ? items.slice(0, 1) : items)}
+          onGoogle={() => void openGoogle()}
+        />
+      )}
+    </>
   );
 }

@@ -970,5 +970,20 @@ export const flowPartsEn: FlowParts = {
         desc: "Checks that generated mockup images still exist in Drive."
       }
     }
+  },
+  drv: {
+    open: "Open",
+    path: "Folder path",
+    home: "Main folder",
+    search: "Search Drive",
+    searchResults: "Search: \"{q}\"",
+    clear: "Clear",
+    empty: "This folder is empty.",
+    truncated: "Showing the first 500 items; narrow the search.",
+    google: "Not here? Pick from Google",
+    selected: "{count} selected",
+    pick: "Select",
+    pickFolder: "Select folder",
+    pickThisFolder: "Select this folder"
   }
 };

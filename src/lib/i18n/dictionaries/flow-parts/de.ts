@@ -970,5 +970,20 @@ export const flowPartsDe: FlowParts = {
         desc: "Prüft, ob erzeugte Mockup-Bilder noch in Drive vorhanden sind."
       }
     }
+  },
+  drv: {
+    open: "Öffnen",
+    path: "Ordnerpfad",
+    home: "Hauptordner",
+    search: "In Drive suchen",
+    searchResults: "Suche: „{q}“",
+    clear: "Leeren",
+    empty: "Dieser Ordner ist leer.",
+    truncated: "Die ersten 500 Einträge werden angezeigt; Suche eingrenzen.",
+    google: "Nicht hier? Bei Google auswählen",
+    selected: "{count} ausgewählt",
+    pick: "Auswählen",
+    pickFolder: "Ordner auswählen",
+    pickThisFolder: "Diesen Ordner auswählen"
   }
 };
