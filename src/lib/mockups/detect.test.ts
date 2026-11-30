@@ -142,3 +142,31 @@ test("gorunum etiketinden rol", () => {
   assert.equal(roleForViewLabel("Sleeve"), null);
   assert.equal(roleForViewLabel(""), "front");
 });
+
+test("manken fotografi: desenli zemin, ten rengi boyun -> kutu boyun hizasinda, yakanin altinda, duz", () => {
+  const W = 400;
+  const H = 300;
+  const data = new Uint8ClampedArray(W * H * 4);
+  const neckCx = 210;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      // desenli zemin (duz degil): seritler
+      let px: [number, number, number] = [(x * 3) % 200, 120 + ((y * 5) % 90), (x + y) % 160];
+      const dx = x - neckCx;
+      if (y >= 40 && y < 70 && Math.abs(dx) <= 22) px = [222, 170, 138]; // boyun (ten)
+      if (y >= 70 && Math.abs(dx) <= 80 + (y < 120 ? 30 : 0)) px = [40, 60, 130]; // tisort (kollar ustte)
+      const i = (y * W + x) * 4;
+      data[i] = px[0];
+      data[i + 1] = px[1];
+      data[i + 2] = px[2];
+      data[i + 3] = 255;
+    }
+  }
+  const res = detectPrintArea(data, W, H);
+  assert.ok(res.ok, res.reason);
+  assert.equal(res.rotationDeg, 0);
+  const cx = (res.box.x + res.box.w / 2) * W;
+  assert.ok(Math.abs(cx - neckCx) <= 6, `yatay merkez ${cx}`);
+  assert.ok(res.box.y * H > 72, `yakanin altinda ${res.box.y * H}`);
+  assert.ok(res.box.w * W < 160 && res.box.w * W > 50, `genislik ${res.box.w * W}`);
+});

@@ -1,5 +1,5 @@
 // Bos mockup'ta ON baski alanini otomatik tahmin eder. Saf modul: DOM yok, RGBA Uint8ClampedArray + genislik/yukseklik alir.
-// Adimlar: kucult -> kenardan arka plan rengi (medyan; seffaf PNG'de alfa) -> renk uzakligi + Otsu esigi -> morfoloji
+// Iki mod: duz zemin (flat lay) -> siluet (Otsu, morfoloji, PCA egim); ortam fotografi (manken) -> gogusten tisort rengi + boyun (ten) ile merkez, yaka ve olcek; kutu duz.
 // (kapama/acma) -> en buyuk bilesen + delik doldurma -> PCA ile egim -> donmus cerceve icinde govde ve kutu.
 import { clampRect, type PrintRole, type Rect } from "./geometry";
 
@@ -228,9 +228,269 @@ function fillHoles(mask: Uint8Array, w: number, h: number): void {
 
 // --- Ana fonksiyon ---------------------------------------------------------------------------------
 
+/**
+ * Ana giris: once zemin duz mu bakilir. Duz zemin (flat lay, seffaf PNG, studyo fonu) -> siluet modu;
+ * gercek ortam fotografi (manken, oda, sokak) -> renk modu (gogusten tisort rengini buyutur).
+ */
 export function detectPrintArea(rgba: Uint8ClampedArray, width: number, height: number): DetectResult {
   if (!(width > 1) || !(height > 1) || rgba.length < width * height * 4) return fail("Görsel okunamadı.");
-  const { data, w, h } = downscaleRgba(rgba, width, height, DETECT_MAX_SIDE);
+  const img = downscaleRgba(rgba, width, height, DETECT_MAX_SIDE);
+  // Duz zeminde siluet guvenilirdir (egik serme dahil); ortam fotografinda renk modu.
+  if (isPlainBackground(img)) return detectOnPlain(img);
+  return detectOnPhoto(img);
+}
+
+/** Kenar halkasinin %80'i medyan renge yakin (ya da seffaf) ise zemin duzdur. */
+export function isPlainBackground({ data, w, h }: Img): boolean {
+  const ring: number[] = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) ring.push(y * w + x);
+  const transparent = ring.filter((p) => data[p * 4 + 3] < 128).length / ring.length;
+  if (transparent > 0.5) return true;
+  const opaque = ring.filter((p) => data[p * 4 + 3] >= 128);
+  const bg = [0, 1, 2].map((c) => median(opaque.map((p) => data[p * 4 + c])));
+  const near = opaque.filter((p) => Math.hypot(data[p * 4] - bg[0], data[p * 4 + 1] - bg[1], data[p * 4 + 2] - bg[2]) < 30).length;
+  return near / Math.max(1, opaque.length) >= 0.8;
+}
+
+// --- Fotograf (renk) modu ----------------------------------------------------------------------------
+
+/** Standart on baski: govde genisliginin bu orani kadar genis; yakanin bu kadar (govde genisligine gore) altinda. */
+export const PHOTO_BOX_WIDTH = 0.55;
+export const PHOTO_BOX_TOP = 0.12;
+
+const ycc = (r: number, g: number, b: number): number[] => [0.299 * r + 0.587 * g + 0.114 * b, -0.1687 * r - 0.3313 * g + 0.5 * b, 0.5 * r - 0.4187 * g - 0.0813 * b];
+
+/** Isik (kivrim, golge) farkini az, renk tonu farkini cok sayan uzaklik (YCbCr). */
+function toneDist(r: number, g: number, b: number, s: readonly number[]): number {
+  const c = ycc(r, g, b);
+  return Math.hypot((c[0] - s[0]) * 0.45, c[1] - s[1], c[2] - s[2]);
+}
+
+/** Gogus bolgesinde en duzgun (dusuk varyansli) pencereyi tohum secer: tisortun rengi. */
+function pickSeed({ data, w, h }: Img): { color: number[]; x: number; y: number } | null {
+  const win = Math.max(3, Math.round(Math.min(w, h) * 0.05));
+  let best: { color: number[]; x: number; y: number; v: number } | null = null;
+  for (const fy of [0.42, 0.5, 0.58, 0.35]) {
+    for (const fx of [0.5, 0.45, 0.55, 0.4, 0.6]) {
+      const x0 = Math.round(fx * w - win / 2);
+      const y0 = Math.round(fy * h - win / 2);
+      const px: number[][] = [];
+      for (let y = Math.max(0, y0); y < Math.min(h, y0 + win); y++)
+        for (let x = Math.max(0, x0); x < Math.min(w, x0 + win); x++) {
+          const i = (y * w + x) * 4;
+          if (data[i + 3] >= 128) px.push(ycc(data[i], data[i + 1], data[i + 2]));
+        }
+      if (px.length < 4) continue;
+      const m = [0, 1, 2].map((c) => median(px.map((p) => p[c])));
+      const v = px.reduce((a, p) => a + Math.hypot((p[0] - m[0]) * 0.45, p[1] - m[1], p[2] - m[2]), 0) / px.length;
+      // merkeze yakinlik kucuk bir avantaj
+      const score = v + Math.hypot(fx - 0.5, fy - 0.47) * 20;
+      if (!best || score < best.v) best = { color: m, x: Math.round(fx * w), y: Math.round(fy * h), v: score };
+    }
+  }
+  return best && best.v < 40 ? best : null;
+}
+
+/** Govde genisligi / boyun genisligi (on gorunus, yetiskin; ortalama). */
+export const NECK_TO_TORSO = 3.4;
+
+/** YCbCr ten araligi (aydinlik ve koyu tenler icin genis). */
+function isSkin(r: number, g: number, b: number): boolean {
+  const c = ycc(r, g, b);
+  return c[0] > 40 && c[2] > 8 && c[2] < 50 && c[1] > -40 && c[1] < 8 && r > b;
+}
+
+/**
+ * Tohumdan yukari cikarak gogus ortasi bandinda ten satirini arar: ilk ten satiri yaka cizgisidir (boynun alt ucu);
+ * hemen ustundeki satirlarda en genis kesintisiz ten parcasi boyundur (merkez ve genislik).
+ */
+function findNeck({ data, w, h }: Img, sx: number, sy: number): { line: number; cx: number; width: number } | null {
+  const reach = Math.round(0.14 * w);
+  const minRun = Math.max(2, Math.round(0.03 * w));
+  const skinRun = (y: number): { a: number; b: number } | null => {
+    let best: { a: number; b: number } | null = null;
+    let a = -1;
+    for (let x = Math.max(0, sx - reach); x <= Math.min(w - 1, sx + reach) + 1; x++) {
+      const i = (y * w + x) * 4;
+      const on = x <= Math.min(w - 1, sx + reach) && data[i + 3] >= 128 && isSkin(data[i], data[i + 1], data[i + 2]);
+      if (on && a < 0) a = x;
+      if (!on && a >= 0) {
+        const run = { a, b: x - 1 };
+        if (run.b - run.a + 1 >= minRun && (!best || run.b - run.a > best.b - best.a)) best = run;
+        a = -1;
+      }
+    }
+    return best;
+  };
+  let line = -1;
+  for (let y = sy; y >= Math.round(0.02 * h); y--) {
+    if (skinRun(y)) {
+      line = y + 1;
+      break;
+    }
+  }
+  if (line < 0) return null;
+  const runs: { a: number; b: number }[] = [];
+  const depth = Math.max(3, Math.round(0.05 * h));
+  for (let y = line - 1; y >= Math.max(0, line - depth); y--) {
+    const r = skinRun(y);
+    if (r) runs.push(r);
+  }
+  if (runs.length < 2) return null;
+  const width = median(runs.map((r) => r.b - r.a + 1));
+  const cx = median(runs.map((r) => (r.a + r.b) / 2));
+  if (width < 0.03 * w || width > 0.25 * w) return null;
+  return { line, cx, width };
+}
+
+function detectOnPhoto(img: Img): DetectResult {
+  const { data, w, h } = img;
+  const seed = pickSeed(img);
+  if (!seed) return fail("Göğüs bölgesinde düz bir tişört rengi bulunamadı.");
+  const dist = new Float32Array(w * h);
+  for (let p = 0; p < w * h; p++) {
+    const i = p * 4;
+    dist[p] = data[i + 3] < 128 ? 999 : toneDist(data[i], data[i + 1], data[i + 2], seed.color);
+  }
+  // Tohum cevresindeki dagilima gore tolerans (kivrim ve golgeler icin pay)
+  const around: number[] = [];
+  const rad = Math.round(Math.min(w, h) * 0.12);
+  for (let y = Math.max(0, seed.y - rad); y < Math.min(h, seed.y + rad); y++)
+    for (let x = Math.max(0, seed.x - rad); x < Math.min(w, seed.x + rad); x++) around.push(dist[y * w + x]);
+  around.sort((a, b) => a - b);
+  const tol = Math.max(14, Math.min(42, (around[Math.floor(around.length * 0.6)] ?? 10) * 2.2 + 8));
+  // Bolge buyutme (4-bagli); komsu farki cok buyukse (kenar) gecmez
+  let mask: Uint8Array = new Uint8Array(w * h);
+  const stack = new Int32Array(w * h);
+  let sp = 0;
+  const start = seed.y * w + seed.x;
+  if (dist[start] > tol) return fail("Tişört rengi ayrışmadı.");
+  mask[start] = 1;
+  stack[sp++] = start;
+  while (sp > 0) {
+    const p = stack[--sp];
+    const x = p % w;
+    const y = (p - x) / w;
+    const tryQ = (q: number) => {
+      if (mask[q] || dist[q] > tol || Math.abs(dist[q] - dist[p]) > tol * 0.8) return;
+      mask[q] = 1;
+      stack[sp++] = q;
+    };
+    if (x > 0) tryQ(p - 1);
+    if (x < w - 1) tryQ(p + 1);
+    if (y > 0) tryQ(p - w);
+    if (y < h - 1) tryQ(p + w);
+  }
+  const r = Math.max(1, Math.round(Math.max(w, h) / 120));
+  mask = morph(morph(mask, w, h, r, true), w, h, r, false);
+  const comp = largestComponent(mask, w, h);
+  if (!comp) return fail("Tişört bulunamadı.");
+  fillHoles(comp, w, h);
+
+  let area = 0;
+  let minY = h;
+  let maxY = -1;
+  let minX = w;
+  let maxX = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (comp[y * w + x]) {
+        area++;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+      }
+  const areaFrac = area / (w * h);
+  if (areaFrac < 0.02) return fail("Tişört çok küçük ya da ayrışmadı.");
+  const H = maxY - minY + 1;
+
+  // Satirda tohum sutununu iceren kesintisiz parca (govde)
+  const runAt = (y: number, cx: number): [number, number] | null => {
+    if (!comp[y * w + cx]) return null;
+    let a = cx;
+    let b = cx;
+    while (a > 0 && comp[y * w + a - 1]) a--;
+    while (b < w - 1 && comp[y * w + b + 1]) b++;
+    return [a, b];
+  };
+  // Yaka: tohum sutunu cevresinde maskenin ilk satiri (yaka oyuntusunun alti)
+  const cols: number[] = [];
+  const span = Math.max(1, Math.round(w * 0.02));
+  for (let x = seed.x - span; x <= seed.x + span; x++) {
+    if (x < 0 || x >= w) continue;
+    for (let y = minY; y <= maxY; y++)
+      if (comp[y * w + x]) {
+        cols.push(y);
+        break;
+      }
+  }
+  // Boyun (ten rengi) yakanin uzerinde: tisortun gercek merkezi, yaka cizgisi ve olcek icin en guvenilir isaret.
+  const neckInfo = findNeck(img, seed.x, seed.y);
+  const neck = neckInfo ? neckInfo.line : cols.length ? median(cols) : minY;
+  // Govde genisligi: yakadan sonraki bantta parca genisliklerinin %30'luk dilimi (kollar ve eller genisletmez)
+  const widths: { a: number; b: number }[] = [];
+  const col = neckInfo ? Math.round(neckInfo.cx) : seed.x;
+  const bandTop = neck + Math.round(0.12 * H);
+  const bandBot = Math.min(maxY, neck + Math.round(0.55 * H));
+  for (let y = bandTop; y <= bandBot; y++) {
+    const run = runAt(y, col) ?? runAt(y, seed.x);
+    if (run) widths.push({ a: run[0], b: run[1] });
+  }
+  if (widths.length < 3 && !neckInfo) return fail("Gövde ölçülemedi.");
+  const sorted = [...widths].sort((p, q) => p.b - p.a - (q.b - q.a));
+  const pick = sorted[Math.floor(sorted.length * 0.3)];
+  let torsoW = pick ? pick.b - pick.a + 1 : 0;
+  const mids = widths.filter((x) => Math.abs(x.b - x.a + 1 - torsoW) <= torsoW * 0.15).map((x) => (x.a + x.b) / 2);
+  let cx = mids.length ? median(mids) : pick ? (pick.a + pick.b) / 2 : seed.x;
+  if (neckInfo) {
+    // Boyun merkezi esas; renk maskesi zemine tasarsa ya da golgede eksik kalirsa genislik boyundan
+    cx = neckInfo.cx;
+    const fromNeck = NECK_TO_TORSO * neckInfo.width;
+    if (!(torsoW > 0.8 * fromNeck && torsoW < 1.25 * fromNeck)) torsoW = fromNeck;
+  }
+
+  // Standart on baski kutusu (her zaman duz)
+  const bw = PHOTO_BOX_WIDTH * torsoW;
+  const top = neck + PHOTO_BOX_TOP * torsoW;
+  let bh = BOX_HEIGHT_RATIO * bw;
+  const room = Math.min(maxY, h - 1) - top - 0.03 * torsoW;
+  if (bh > room) bh = Math.max(0.8 * bw, room);
+  const box = clampRect({ x: (cx - bw / 2) / w, y: top / h, w: bw / w, h: bh / h });
+
+  let confidence = 1;
+  const reasons: string[] = [];
+  const tw = torsoW / w;
+  if (tw < 0.12 || tw > 0.95) {
+    confidence *= 0.4;
+    reasons.push("gövde genişliği beklenmedik");
+  }
+  if (areaFrac > 0.85) {
+    confidence *= 0.2;
+    reasons.push("tişört zeminden ayrışmadı");
+  }
+  if (neck <= 1) {
+    confidence *= 0.6;
+    reasons.push("yaka bulunamadı");
+  }
+  if (bh < bw) {
+    confidence *= 0.8;
+    reasons.push("tişört görselin altında kesiliyor");
+  }
+  confidence = Math.round(Math.max(0, Math.min(1, confidence)) * 100) / 100;
+  return {
+    ok: true,
+    confidence,
+    rotationDeg: 0,
+    box,
+    garmentBounds: clampRect({ x: minX / w, y: minY / h, w: (maxX - minX + 1) / w, h: H / h }),
+    reason: confidence < LOW_CONFIDENCE ? reasons.join(", ") || "düşük güven" : undefined,
+  };
+}
+
+// --- Duz zemin (siluet) modu -------------------------------------------------------------------------
+
+function detectOnPlain({ data, w, h }: Img): DetectResult {
 
   // 1) Kenar halkasi (2 px) ve arka plan
   const ring: number[] = [];
