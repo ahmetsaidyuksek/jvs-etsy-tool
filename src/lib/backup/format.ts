@@ -2,7 +2,7 @@
 
 export const BACKUP_FORMAT_VERSION = 1;
 export const BACKUP_KEEP = 8;
-export const BACKUP_FOLDER_NAME = "Yedekler";
+export const BACKUP_FOLDER_NAME = "Backups";
 export const BACKUP_FILE_PREFIX = "etsy-yedek-";
 
 export type BackupField = { name: string; type: string };

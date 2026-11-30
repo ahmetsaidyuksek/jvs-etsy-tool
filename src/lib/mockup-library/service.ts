@@ -91,12 +91,12 @@ export async function getLibraryState(): Promise<LibraryState> {
 
 // --- Drive klasoru ---------------------------------------------------------------------------
 
-/** `Etsy Tasarımları/Boş Mockuplar` klasorunu bulur/olusturur. */
+/** `JVS - Listing Tool/Blank Mockups` klasorunu bulur/olusturur. */
 export async function ensureLibraryFolder(): Promise<string> {
   try {
     return await ensureFeatureFolder("mockupLibrary");
   } catch (err) {
-    throw new UploadError(message(err, "Boş Mockuplar klasörü hazırlanamadı."));
+    throw new UploadError(message(err, "Blank Mockups klasörü hazırlanamadı."));
   }
 }
 

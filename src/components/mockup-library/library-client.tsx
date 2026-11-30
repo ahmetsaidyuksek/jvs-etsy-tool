@@ -135,7 +135,7 @@ function MockupCard({ m, selected, onSelect, onEdit, onDelete, modelLabel }: { m
 }
 
 /**
- * "Boş Mockuplar" sayfası: global kütüphane. Renk listesi, yükleme satırı (Renk · Tişört türü · Cinsiyet · Tasarım yeri · Görünüm · Açıklama),
+ * "Blank Mockups" sayfası: global kütüphane. Renk listesi, yükleme satırı (Renk · Tişört türü · Cinsiyet · Tasarım yeri · Görünüm · Açıklama),
  * mockup ızgarası + süzgeçler, düzenleme (baskı kutuları dahil) ve Drive'dan ekleme. Dosyalar tarayıcıdan doğrudan Drive'a yüklenir.
  */
 export function LibraryClient({ initial, options, driveConnected, initialColor = "" }: { initial: LibraryState; options: MockupFormOptions; driveConnected: boolean; initialColor?: string }) {

@@ -87,7 +87,7 @@ export function profileFolderName(name: string): string {
   return sanitizeName(name, 120) || "Profil";
 }
 
-/** `Etsy Tasarımları/_Profiller/<Profil adı>` klasorunu bulur/olusturur ve profile yazar. */
+/** `JVS - Listing Tool/Profiles/<Profil adı>` klasorunu bulur/olusturur ve profile yazar. */
 export async function ensureProfileFolder(profileId: string): Promise<string> {
   const profile = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { id: true, name: true, driveFolderId: true } });
   if (!profile) throw new UploadError("Profil bulunamadı.");

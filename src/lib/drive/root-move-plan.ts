@@ -1,7 +1,7 @@
 // Ana klasor degisiminde tasinacak uygulama klasorlerinin planlanmasi (saf; Drive cagrisi yok).
 
 export type MoveCandidate = {
-  /** Gorunen ad (bolum adi veya "_Profiller") */
+  /** Gorunen ad (bolum adi veya "Profiles") */
   label: string;
   folderId: string;
   /** Drive'dan okunan mevcut ust klasorler; bilinmiyorsa null (okunamadi) */

@@ -472,7 +472,7 @@ export const restPartsDe: RestParts = {
       envSecret: "OAuth-Client-Secret",
       envRedirect: "z. B.",
       readmeHint: "Eine Schritt-für-Schritt-Anleitung findest du im Abschnitt „Google Drive“ der README.",
-      scopeNote: "Voller Drive-Zugriff wird angefragt, damit du das ganze Drive durchsuchen und ausgewählte Dateien importieren kannst; die App berührt nur ausgewählte Dateien und ihren eigenen Ordner. Beim Verbinden wird der Ordner „Etsy Tasarımları“ im Stammverzeichnis verwendet.",
+      scopeNote: "Voller Drive-Zugriff wird angefragt, damit du das ganze Drive durchsuchen und ausgewählte Dateien importieren kannst; die App berührt nur ausgewählte Dateien und ihren eigenen Ordner. Beim Verbinden wird der Ordner „JVS - Listing Tool“ im Stammverzeichnis verwendet.",
       connect: "Mit Google verbinden",
       account: "Konto",
       root: "Stammordner",

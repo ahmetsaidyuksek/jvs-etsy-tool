@@ -9,7 +9,7 @@ import { UploadError, errorMessage as message } from "@/lib/uploads/core";
 import { ensureLibraryFolder } from "./service";
 import { MAX_LIBRARY_MOCKUPS, type LibraryImportFile } from "./types";
 
-/** Picker ile secilen gorselleri kutuphaneye bos mockup olarak ekler (dosya yeniden adlandirilir; istenirse Boş Mockuplar klasorune TASINIR). */
+/** Picker ile secilen gorselleri kutuphaneye bos mockup olarak ekler (dosya yeniden adlandirilir; istenirse Blank Mockups klasorune TASINIR). */
 export async function importLibraryMockups(input: { files: LibraryImportFile[]; moveIntoFolder: boolean }): Promise<ImportResult> {
   if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
   const existing = await prisma.libraryMockup.findMany({ select: { fileName: true, rank: true, colorId: true } });

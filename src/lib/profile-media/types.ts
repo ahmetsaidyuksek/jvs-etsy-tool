@@ -31,8 +31,8 @@ export const FIXED_PHOTO_POSITION_LABELS: Record<FixedPhotosPosition, string> = 
   before: "Mockup'lardan önce",
 };
 
-export const MEDIA_FOLDER_NAMES = { fixed: "Sabit görseller" } as const;
-export const PROFILES_FOLDER_NAME = "_Profiller";
+export const MEDIA_FOLDER_NAMES = { fixed: "Fixed Images" } as const;
+export const PROFILES_FOLDER_NAME = "Profiles";
 
 const MIME_EXT: Record<string, string> = {
   "image/png": "png",

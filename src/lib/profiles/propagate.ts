@@ -375,7 +375,7 @@ export function diffMedia(media: PropagationMedia, listing: PropagationListing):
   const lines: string[] = [];
   if (addedCount > 0) lines.push(`+${addedCount} sabit görsel`);
   if (removed.length > 0) lines.push(`−${removed.length} sabit görsel`);
-  if (orderDiffers) lines.push(media.position === "before" ? "Sabit görseller mockup'lardan öne alınacak" : "Sabit görseller mockup'lardan sonraya alınacak");
+  if (orderDiffers) lines.push(media.position === "before" ? "Fixed Images mockup'lardan öne alınacak" : "Fixed Images mockup'lardan sonraya alınacak");
   if (videoChanged) lines.push(curVideo === null ? "Video eklenecek" : media.videoDriveFileId === null ? "Video kaldırılacak" : "Video değişecek");
 
   const blockedReason =

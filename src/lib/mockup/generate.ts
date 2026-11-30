@@ -140,7 +140,7 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
 
 // --- Drive klasoru ---------------------------------------------------------------------------
 
-/** `Etsy Tasarımları/<Bölüm>/<SKU>/<Profil adı>` klasoru (yoksa olusturulur). */
+/** `JVS - Listing Tool/<Bölüm>/<SKU>/<Profil adı>` klasoru (yoksa olusturulur). */
 async function ensureRunFolder(skuId: string, profileId: string): Promise<{ id: string; path: string }> {
   const [sku, profile] = await Promise.all([
     prisma.sku.findUnique({ where: { id: skuId }, select: { code: true, section: { select: { name: true } } } }),

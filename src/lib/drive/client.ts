@@ -14,7 +14,7 @@ export const MAX_IMAGE_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 export const MAX_VIDEO_DOWNLOAD_BYTES = 100 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const UPLOAD_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
-export const ROOT_FOLDER_NAME = "Etsy Tasarımları";
+export const ROOT_FOLDER_NAME = "JVS - Listing Tool";
 
 /** OAuth istemci bilgileri (ortam değişkenleri) tanımlı mı? */
 export function isDriveConfigured(): boolean {
@@ -324,7 +324,7 @@ export async function ensureFolderPath(parentId: string, name: string): Promise<
 
 /**
  * Kayıtlı kök klasörü döndürür (çöpte değilse). Yoksa/çöpteyse Drive'ın kökünde
- * "Etsy Tasarımları" klasörünü oluşturup kimliğini bağlantı kaydına yazar.
+ * "JVS - Listing Tool" klasörünü oluşturup kimliğini bağlantı kaydına yazar.
  */
 export async function ensureRootFolder(): Promise<{ id: string; name: string; created: boolean }> {
   const info = await getConnectionInfo();

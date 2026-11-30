@@ -88,7 +88,7 @@ async function applyOne(kind: string, dbId: string, action: string): Promise<voi
       if (!p.driveFolderId) throw new Error("Profilin Drive klasörü yok.");
       await renameFile(p.driveFolderId, profileFolderName(p.name));
     } else {
-      await ensureProfileFolder(dbId); // yoksa/copteyse _Profiller altinda yeniden olusturur
+      await ensureProfileFolder(dbId); // yoksa/copteyse Profiles altinda yeniden olusturur
     }
     return;
   }

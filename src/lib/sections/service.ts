@@ -38,7 +38,7 @@ function parseCode(code: string): string {
   return r.data;
 }
 
-/** "Etsy Tasarımları/<Bölüm adı>" klasörünü bulur/oluşturur ve kimliğini bölüme yazar. Hata fırlatabilir. */
+/** "JVS - Listing Tool/<Bölüm adı>" klasörünü bulur/oluşturur ve kimliğini bölüme yazar. Hata fırlatabilir. */
 export async function ensureSectionFolder(sectionId: string): Promise<{ driveFolderId: string }> {
   const section = await prisma.section.findUnique({ where: { id: sectionId } });
   if (!section) throw new SectionError("Bölüm bulunamadı.");

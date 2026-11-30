@@ -472,7 +472,7 @@ export const restPartsEn: RestParts = {
       envSecret: "OAuth client secret",
       envRedirect: "e.g.",
       readmeHint: "See the \"Google Drive\" section of the README for step-by-step instructions.",
-      scopeNote: "Full Drive access is requested so you can browse all of Drive and import the files you pick; the app only touches the files you pick and its own folder. On connect, an \"Etsy Tasarımları\" folder in your Drive root is used.",
+      scopeNote: "Full Drive access is requested so you can browse all of Drive and import the files you pick; the app only touches the files you pick and its own folder. On connect, an \"JVS - Listing Tool\" folder in your Drive root is used.",
       connect: "Connect with Google",
       account: "Account",
       root: "Root folder",

@@ -229,7 +229,7 @@ export async function applyBoxesToLibraryAction(
 
 export type LibraryImportOutcome = { state: LibraryState; result: ImportResult };
 
-/** Drive Picker ile secilen gorselleri kutuphaneye ekler (Boş Mockuplar klasorune tasinir/adlandirilir). */
+/** Drive Picker ile secilen gorselleri kutuphaneye ekler (Blank Mockups klasorune tasinir/adlandirilir). */
 export async function importLibraryMockupsAction(input: { moveIntoFolder: boolean; files: z.input<typeof libraryImportFileSchema>[] }): Promise<LibResult<LibraryImportOutcome>> {
   await requireSession();
   const p = z.object({ moveIntoFolder: z.boolean(), files: z.array(libraryImportFileSchema).min(1).max(100) }).safeParse(input);

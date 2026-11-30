@@ -7,9 +7,9 @@ import { LIBRARY_FOLDER_NAME } from "@/lib/mockup-library/types";
 import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
 
 /** Tasarim studyosunun ham (uretilen) gorselleri */
-export const STUDIO_FOLDER_NAME = "Tasarım Stüdyosu";
+export const STUDIO_FOLDER_NAME = "Design Studio";
 /** Katalog modellerinin sabit gorselleri (size chart, color chart, bakim...) */
-export const CATALOG_MEDIA_FOLDER_NAME = "Katalog görselleri";
+export const CATALOG_MEDIA_FOLDER_NAME = "Catalog Images";
 import { DriveError } from "./errors";
 import { ensureFolderPath, ensureRootFolder, findChildFolderByName, getFile, moveFile, FOLDER_MIME } from "./client";
 import { getConnectionInfo } from "./connection";

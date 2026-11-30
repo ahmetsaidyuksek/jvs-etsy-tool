@@ -241,7 +241,7 @@ model ListingProfile {
   /// Alicinin odedigi kargo, sent (yalnizca ucret hesabinda kullanilir)
   buyerShippingCents   Int?
   notes                String?
-  /// Drive'daki "Etsy Tasarımları/_Profiller/<Profil adı>" klasoru
+  /// Drive'daki "JVS - Listing Tool/Profiles/<Profil adı>" klasoru
   driveFolderId        String?
   /// Sabit fotograflarin mockup'lara gore yeri: after | before
   fixedPhotosPosition  String               @default("after")
@@ -382,7 +382,7 @@ model ProfileMockupLink {
   @@index([libraryMockupId])
 }
 
-/// Etsy magaza bolumu (shop section), ornegin Halloween (HAL). Drive'da "Etsy Tasarımları/<ad>" klasorune karsilik gelir.
+/// Etsy magaza bolumu (shop section), ornegin Halloween (HAL). Drive'da "JVS - Listing Tool/<ad>" klasorune karsilik gelir.
 model Section {
   id            String    @id @default(cuid())
   /// Etsy bolum basligi sinirina (24 karakter) uygun ad

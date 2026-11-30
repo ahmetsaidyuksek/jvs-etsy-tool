@@ -795,7 +795,7 @@ function PairCard({
   const { status, plan, images, order, error, notes, result, upload } = state;
   const editable = idle && (status === "ready" || status === "failed");
   const budget = listingBudget(plan?.fixedPhotos.length ?? 0, order.length);
-  const folderPath = plan ? `Etsy Tasarımları / ${plan.sku.sectionName} / ${sku.code} / ${sanitizeName(profile.name, 120) || t("mockupRun.profileFallback")}` : null;
+  const folderPath = plan ? `JVS - Listing Tool / ${plan.sku.sectionName} / ${sku.code} / ${sanitizeName(profile.name, 120) || t("mockupRun.profileFallback")}` : null;
   const orderedList = plan ? composeListingImages(order, plan.fixedPhotos, plan.profile.fixedPhotosPosition) : [];
   const showBody = status === "ready" || status === "uploading" || status === "failed";
   const filtersActive = hasActiveFilters(filters);

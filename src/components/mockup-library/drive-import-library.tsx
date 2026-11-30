@@ -16,7 +16,7 @@ import { EMPTY_FIELDS, MockupFields, type MockupFieldsValue, type MockupFormOpti
 
 type Row = { item: PickedItem; fields: MockupFieldsValue };
 
-/** Drive Picker ile secilen gorsellerden kutuphane mockup'lari: her dosya icin ayni 6 alan; dosyalar "Boş Mockuplar" klasorune tasinir/adlandirilir. */
+/** Drive Picker ile secilen gorsellerden kutuphane mockup'lari: her dosya icin ayni 6 alan; dosyalar "Blank Mockups" klasorune tasinir/adlandirilir. */
 export function DriveImportLibrary({
   colors,
   options,

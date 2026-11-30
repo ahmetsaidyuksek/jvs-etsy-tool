@@ -218,7 +218,7 @@ export type SetRootResult = { name: string; moved: string[]; skipped: string[]; 
 
 /**
  * Ana klasörü değiştirir. move=true ise uygulamanın eski kökteki üst düzey klasörleri
- * (her Bölüm klasörü ve _Profiller) yeni köke taşınır (addParents/removeParents); hiçbir şey silinmez,
+ * (her Bölüm klasörü ve Profiles) yeni köke taşınır (addParents/removeParents); hiçbir şey silinmez,
  * eski kök klasör olduğu gibi (boş) kalır.
  */
 export async function setDriveRootFolderAction(folderId: string, opts: { move: boolean }): Promise<ActionResult<SetRootResult>> {
