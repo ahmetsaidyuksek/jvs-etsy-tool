@@ -331,3 +331,11 @@ Sitede bağlantısı yoktur; adres çubuğuna `/admin` yazınca açılır, arama
 - Geri yüklenen tasarım SKU'nun sonuna eklenir, eski sırasına dönmez.
 - Bazı sunucu/senkron plan metinleri (ör. senkron plan ayrıntıları, Etsy'den gelen hata ayrıntıları) henüz yalnızca Türkçedir.
 - Yapay zekâ ile başlık ve etiket üretimi yoktur; sonraki aşamada.
+
+### 2026-11-30 güncellemeleri
+- **Mockup şablonları seçenekleri katalog modellerinden:** Ürün (model, çoklu), Cinsiyet (modelin Kime'si), Tasarım yeri (modelin Baskı yerleri), Görünüm (modelin Mockup görünümleri). Ayarlar'daki liste sistemi kaldırıldı. Modele bağlı mockup yalnızca o modele uyar (katalog durum tablosu, profile bağlama, mockup üretimi).
+- **Drive seçici:** uygulama temasında kendi penceresi (Drive'ım, Benimle paylaşılanlar, Uygulama klasörü; klasör yolu, arama, küçük resimler, çoklu seçim). Tüm Drive için Drive bir kez yeniden bağlanmalı (tam Drive izni). Google penceresi "Burada yok mu? Google'dan seç" ile yedek.
+- **Baskı alanı otomatik bulma:** manken fotoğraflarında renk + boyun yöntemi; kutu düz, gövdenin %55'i, yakanın altı.
+- **Boş mockup durumu tablosu:** renk başına Hazır / Baskı alanı yok / Mockup yok (Hepsi sekmesiyle açılır).
+- **Hız:** sözlük her sayfada gönderilmez, tek dil paketi, küçük önizlemeler (300 px, Etsy il_170x135), 7 gün önbellek.
+- **Kısa metinler:** sayfa alt başlıkları tek kısa cümle; bilgilendirme paragrafları kaldırıldı; renk yoksa uyarı.
