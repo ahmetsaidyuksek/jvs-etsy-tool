@@ -257,7 +257,8 @@ export const flowPartsTr = {
       profileHint: "Modelin bedenleri (Size) ve seçili {count} rengi (Color) ile pasif bir profil oluşturur. Etsy'ye hiçbir şey gönderilmez.",
       mockupTitle: "Mockup durumu",
       mockupAll: "Modelin tüm renklerinin boş mockup'ı var.",
-      mockupMissing: "{total} rengin {count} tanesinin henüz boş mockup'ı yok:"
+      mockupMissing: "{total} rengin {count} tanesinin henüz boş mockup'ı yok:",
+      noneOnModel: "Bu modelde henüz renk yok. Düzenle'den ekle."
     },
     sizes: {
       addPh: "Beden ekle (Enter)",

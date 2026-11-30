@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Check, Copy, Palette, Pencil, Shirt, Trash2 } from "lucide-react";
+import { Copy, Palette, Pencil, Shirt, Trash2 } from "lucide-react";
 import { ModelDialog } from "@/components/catalog/model-dialog";
 import { ModelCosts, ModelMatrix } from "@/components/catalog/model-matrix";
 import { ModelMedia } from "@/components/catalog/model-media";
@@ -13,7 +13,7 @@ import type { ModelMockupStatus } from "@/lib/brand-catalog/mockup-match";
 import { MockupStatusTable } from "@/components/catalog/mockup-status-table";
 import { TaxonomyField } from "@/components/catalog/taxonomy-field";
 import { Crumbs } from "@/components/catalog/catalog-cards";
-import { addStyleColorsAction, copyStyleColorsAction, deleteModelAction, removeStyleColorsAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
+import { copyStyleColorsAction, deleteModelAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +28,6 @@ import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 type ShadeFilter = "all" | "dark" | "light";
-type Show = "all" | "on" | "off";
 type Unit = "in" | "cm";
 
 /**
@@ -40,45 +39,18 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
   const router = useRouter();
   const [pending, start] = useTransition();
   const [filter, setFilter] = useState<ShadeFilter>("all");
-  const [show, setShow] = useState<Show>("all");
   const [order, setOrder] = useState<ColorOrder>("alpha");
   const [query, setQuery] = useState("");
   const [unit, setUnit] = useState<Unit>("in");
   const [from, setFrom] = useState(siblings[0]?.key ?? "");
   const [editOpen, setEditOpen] = useState(false);
-  // Iyimser durum: tiklama aninda isaretlenir, sunucu yanitiyla esitlenir.
-  const [optimistic, setOptimistic] = useState<Map<string, boolean>>(new Map());
-
-  const onSet = useMemo(() => new Set(colors.map((c) => c.id)), [colors]);
-  const isOn = (id: string) => optimistic.get(id) ?? onSet.has(id);
+  // Yalnizca modele eklenmis renkler gosterilir (ekleme/cikarma "Duzenle" penceresinden).
   const visible = useMemo(() => {
     const q = normalizeColorName(query);
-    return sortColors(all, order).filter((c) => {
-      const on = optimistic.get(c.id) ?? onSet.has(c.id);
-      return (filter === "all" || c.shade === filter) && (show === "all" || (show === "on" ? on : !on)) && (!q || normalizeColorName(c.name).includes(q));
-    });
-  }, [all, order, filter, show, query, optimistic, onSet]);
+    return sortColors(colors, order).filter((c) => (filter === "all" || c.shade === filter) && (!q || normalizeColorName(c.name).includes(q)));
+  }, [colors, order, filter, query]);
   const hasChart = Object.keys(style.sizeChart).length > 0;
 
-  function apply(ids: string[], on: boolean) {
-    if (ids.length === 0) return;
-    setOptimistic((m) => {
-      const n = new Map(m);
-      for (const id of ids) n.set(id, on);
-      return n;
-    });
-    start(async () => {
-      const r = on ? await addStyleColorsAction(style.key, ids) : await removeStyleColorsAction(style.key, ids);
-      if (!r.ok) toast.error(r.error);
-      router.refresh();
-      setOptimistic((m) => {
-        const n = new Map(m);
-        for (const id of ids) n.delete(id);
-        return n;
-      });
-    });
-  }
-  const bulk = (on: boolean) => apply(visible.filter((c) => isOn(c.id) !== on).map((c) => c.id), on);
 
   function copy() {
     if (!from) return;
@@ -196,16 +168,11 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
           <CardTitle>
             {t("brand.colors.title")}{" "}
             <span className="text-sm font-normal text-muted-foreground" data-testid="model-color-count">
-              {t("ctlg.pick.count", { on: colors.length, total: all.length })}
+              ({colors.length})
             </span>
           </CardTitle>
-          {all.length > 0 && (
+          {colors.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              {seg(show, setShow, [
-                { id: "all", label: t("ctlg.pick.showAll") },
-                { id: "on", label: t("ctlg.pick.showOn") },
-                { id: "off", label: t("ctlg.pick.showOff") },
-              ])}
               {seg(filter, setFilter, [
                 { id: "all", label: t("brand.colors.filterAll") },
                 { id: "dark", label: t("brand.colors.filterDark") },
@@ -213,47 +180,34 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
               ])}
               <SingleSelect className="w-40" value={order} onChange={(v) => setOrder(v as ColorOrder)} options={COLOR_ORDERS.map((o) => ({ value: o, label: t(`ctlg.order.${o}`) }))} />
               <Input className="h-8 w-48" value={query} placeholder={t("brand.colors.search")} aria-label={t("brand.colors.search")} onChange={(e) => setQuery(e.target.value)} />
-              <span className="mx-1 hidden h-5 w-px bg-border sm:block" />
-              <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => bulk(true)} data-testid="model-colors-all">
-                {t("ctlg.pick.addVisible", { count: visible.filter((c) => !isOn(c.id)).length })}
-              </Button>
-              <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => bulk(false)}>
-                {t("ctlg.pick.removeVisible", { count: visible.filter((c) => isOn(c.id)).length })}
-              </Button>
             </div>
           )}
         </CardHeader>
         <CardContent className="space-y-4">
-          {all.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+          {colors.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground" data-testid="model-no-colors">
               <Palette className="size-6" />
-              {t("ctlg.pick.noShared")}
-              <Link href="/renkler" className="font-medium text-primary hover:underline">
-                {t("ctlg.colorsCard.open")}
-              </Link>
+              {all.length === 0 ? t("ctlg.pick.noShared") : t("ctlg.pick.noneOnModel")}
+              {all.length === 0 ? (
+                <Link href="/renkler" className="font-medium text-primary hover:underline">
+                  {t("ctlg.colorsCard.open")}
+                </Link>
+              ) : (
+                <Button type="button" size="sm" variant="outline" onClick={() => setEditOpen(true)}>
+                  <Pencil /> {t("ctlg.model.edit")}
+                </Button>
+              )}
             </div>
           ) : visible.length === 0 ? (
             <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("brand.colors.none")}</p>
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2" data-testid="brand-colors">
-              {visible.map((c) => {
-                const on = isOn(c.id);
-                return (
-                  <li key={c.id}>
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => apply([c.id], !on)}
-                      className={cn("flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-sm transition-colors", on ? "border-primary bg-primary/10" : "text-muted-foreground hover:bg-muted")}
-                      data-testid="catalog-color"
-                    >
-                      <span className="size-6 shrink-0 rounded-full border" style={{ background: c.hex ?? "#ccc" }} />
-                      <span className={cn("min-w-0 flex-1 break-words leading-tight", on && "font-medium text-foreground")}>{c.name}</span>
-                      {on && <Check className="size-4 shrink-0 text-primary" />}
-                    </button>
-                  </li>
-                );
-              })}
+              {visible.map((c) => (
+                <li key={c.id} className="flex items-center gap-2 rounded-lg border px-2 py-1.5 text-sm" data-testid="catalog-color">
+                  <span className="size-6 shrink-0 rounded-full border" style={{ background: c.hex ?? "#ccc" }} />
+                  <span className="min-w-0 flex-1 break-words leading-tight">{c.name}</span>
+                </li>
+              ))}
             </ul>
           )}
           {siblings.length > 0 && (

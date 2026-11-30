@@ -258,7 +258,8 @@ export const flowPartsEn: FlowParts = {
       profileHint: "Creates an inactive profile with the model's sizes (Size) and its {count} selected colors (Color). Nothing is sent to Etsy.",
       mockupTitle: "Mockup status",
       mockupAll: "Every color of this model has a blank mockup.",
-      mockupMissing: "{count} of {total} colors have no blank mockup yet:"
+      mockupMissing: "{count} of {total} colors have no blank mockup yet:",
+      noneOnModel: "This model has no colors yet. Add them via Edit."
     },
     sizes: {
       addPh: "Add size (Enter)",
