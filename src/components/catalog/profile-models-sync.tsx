@@ -5,7 +5,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Crown, Loader2, RefreshCw } from "lucide-react";
-import { applyProfileSyncAction, previewProfileSyncAction } from "@/app/(dashboard)/katalog/actions";
+import { applyProfileSyncAction, previewProfileSyncAction, setProfileModelMediaAction } from "@/app/(dashboard)/katalog/actions";
+import { Checkbox } from "@/components/ui/checkbox";
+import { mediaThumbUrl } from "@/lib/profile-media/client";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,7 +19,9 @@ import type { TranslationKey } from "@/lib/i18n/types";
 export type ProfileModelInfo = { id: string; label: string; title: string };
 
 /** Profil sayfasi: bagli katalog modelleri ve "Modellerden guncelle" (onizleme -> onay). Fiyatlar korunur; Etsy'ye gonderim ayri. */
-export function ProfileModelsSync({ profileId, models }: { profileId: string; models: ProfileModelInfo[] }) {
+export type ProfileModelMedia = { id: string; title: string; fileName: string; model: string; on: boolean };
+
+export function ProfileModelsSync({ profileId, models, media }: { profileId: string; models: ProfileModelInfo[]; media: ProfileModelMedia[] }) {
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -62,6 +67,44 @@ export function ProfileModelsSync({ profileId, models }: { profileId: string; mo
           {pending ? <Loader2 className="animate-spin" /> : <RefreshCw />} {t("ctlg.sync.run")}
         </Button>
       </CardContent>
+      <CardContent className="space-y-2 border-t pt-4" data-testid="profile-model-media">
+        <p className="text-sm font-medium">{t("ctlg.sync.mediaTitle")}</p>
+        {media.length === 0 ? (
+          <p className="text-xs text-muted-foreground">{t("ctlg.sync.mediaEmpty")}</p>
+        ) : (
+          <>
+            <p className="text-xs text-muted-foreground">{t("ctlg.sync.mediaHint")}</p>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
+              {media.map((m) => (
+                <li key={m.id} className={cn("overflow-hidden rounded-lg border bg-card", !m.on && "opacity-50")}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={mediaThumbUrl(m.id, 300)} alt={m.title} className="aspect-square w-full bg-muted object-contain" loading="lazy" />
+                  <div className="space-y-1 p-1.5 text-xs">
+                    <p className="truncate font-medium" title={m.fileName}>
+                      {m.title}
+                    </p>
+                    <p className="truncate text-muted-foreground">{m.model}</p>
+                    <label className="flex items-center gap-1.5">
+                      <Checkbox
+                        checked={m.on}
+                        disabled={pending}
+                        onCheckedChange={(v) =>
+                          start(async () => {
+                            const r = await setProfileModelMediaAction(profileId, m.id, v === true);
+                            if (!r.ok) return void toast.error(r.error);
+                            router.refresh();
+                          })
+                        }
+                      />
+                      {t("ctlg.media.include")}
+                    </label>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </CardContent>
       {preview && (
         <Dialog open onOpenChange={(o) => !o && setPreview(null)}>
           <DialogContent>
@@ -93,7 +136,7 @@ export function ProfileModelsSync({ profileId, models }: { profileId: string; mo
                   start(async () => {
                     const r = await applyProfileSyncAction(profileId);
                     if (!r.ok) return void toast.error(r.error);
-                    toast.success(t("ctlg.sync.done"));
+                    toast.success(t("ctlg.sync.done") + (r.data.linkedMockups ? " " + t("ctlg.sync.linked", { count: r.data.linkedMockups }) : ""));
                     setPreview(null);
                     router.refresh();
                   })

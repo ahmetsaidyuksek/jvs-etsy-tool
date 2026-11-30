@@ -178,3 +178,13 @@ export function profileModelIds(p: { catalogStyle: string | null; catalogModels?
   const list = parseProfileModels(p.catalogModels).map((m) => m.id);
   return list.length ? list : p.catalogStyle ? [p.catalogStyle] : [];
 }
+
+/** JSON kimlik dizisi (bozuksa bos). */
+export function parseIdList(raw: string | null | undefined): string[] {
+  try {
+    const v = JSON.parse(raw ?? "[]") as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 200) : [];
+  } catch {
+    return [];
+  }
+}

@@ -21,7 +21,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SingleSelect } from "@/components/profiles/multi-select";
-import { CARE_ITEMS, canvasToPngBlob, renderChart, type CareItem, type ChartData, type ChartOptions, type ChartTheme, type ChartUnit } from "@/lib/brand-catalog/charts";
+import { CARE_ITEMS, PALETTES, canvasToPngBlob, ratioHeight, renderChart, type CareItem, type ChartData, type ChartOptions, type ChartPalette, type ChartRatio, type ChartUnit, type SwatchShape } from "@/lib/brand-catalog/charts";
+import { GOOGLE_FONTS } from "@/lib/studio/template-core";
+import type { TranslationKey } from "@/lib/i18n/types";
 import { CHART_KINDS, MAX_MEDIA_TITLE, MAX_MODEL_MEDIA, type ChartKind, type ModelMediaDTO } from "@/lib/brand-catalog/media-core";
 import { COLOR_ORDERS, sortColors, type ColorOrder } from "@/lib/brand-catalog/model-core";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
@@ -137,7 +139,183 @@ const CARE_LABELS_EN: Record<CareItem, string> = {
   noDryClean: "Do not dry clean",
 };
 
-/** Chart olusturucu: tur sec, ayarla, onizle, modele ekle (PNG 2000x2000, Drive'a). */
+/** Tum modellerde ayni gorunsun diye tarayicida saklanan chart stili. */
+type ChartStyle = {
+  palette: string;
+  colors: ChartPalette;
+  titleFont: string;
+  bodyFont: string;
+  titleScale: number;
+  bodyScale: number;
+  bold: boolean;
+  radius: number;
+  border: boolean;
+  ratio: ChartRatio;
+  bgOverlay: number;
+  logoPos: "top" | "bottom";
+  shopName: string;
+  slogan: string;
+  watermark: boolean;
+  diagram: boolean;
+  swatch: SwatchShape;
+  columns: number;
+  logoUrl: string;
+  bgUrl: string;
+};
+const STYLE_KEY = "jvs.chartStyle.v1";
+const DEFAULT_STYLE: ChartStyle = {
+  palette: "light",
+  colors: { ...PALETTES.light },
+  titleFont: "Montserrat",
+  bodyFont: "Montserrat",
+  titleScale: 1,
+  bodyScale: 1,
+  bold: false,
+  radius: 24,
+  border: false,
+  ratio: "1:1",
+  bgOverlay: 0.8,
+  logoPos: "top",
+  shopName: "",
+  slogan: "",
+  watermark: false,
+  diagram: true,
+  swatch: "square",
+  columns: 0,
+  logoUrl: "",
+  bgUrl: "",
+};
+function loadStyle(): ChartStyle {
+  try {
+    const raw = window.localStorage.getItem(STYLE_KEY);
+    if (!raw) return DEFAULT_STYLE;
+    const v = JSON.parse(raw) as Partial<ChartStyle>;
+    return { ...DEFAULT_STYLE, ...v, colors: { ...DEFAULT_STYLE.colors, ...(v.colors ?? {}) } };
+  } catch {
+    return DEFAULT_STYLE;
+  }
+}
+function saveStyle(s: ChartStyle) {
+  try {
+    window.localStorage.setItem(STYLE_KEY, JSON.stringify(s));
+  } catch {
+    // Kota doluysa (buyuk logo/arka plan) gorseller olmadan sakla.
+    try {
+      window.localStorage.setItem(STYLE_KEY, JSON.stringify({ ...s, logoUrl: "", bgUrl: "" }));
+    } catch {
+      // yok say
+    }
+  }
+}
+/** Dosyayi kucultulmus data URL'ye cevirir (localStorage'a sigsin). */
+async function fileToDataUrl(file: File, max: number): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(url);
+    const k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * k);
+    c.height = Math.round(img.height * k);
+    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL(file.type === "image/jpeg" ? "image/jpeg" : "image/png", 0.85);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+const loadImage = (src: string) =>
+  new Promise<HTMLImageElement>((res, rej) => {
+    const i = new Image();
+    i.onload = () => res(i);
+    i.onerror = () => rej(new Error("image"));
+    i.src = src;
+  });
+function useImage(src: string): HTMLImageElement | null {
+  const [img, setImg] = useState<{ src: string; img: HTMLImageElement } | null>(null);
+  useEffect(() => {
+    if (!src) return;
+    let live = true;
+    loadImage(src).then((i) => live && setImg({ src, img: i }), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [src]);
+  return src && img?.src === src ? img.img : null;
+}
+
+/** Google fontu tum agirliklariyla (400-800) yukler; chart basliklari kalin cizilebilsin. */
+const fontLinks = new Map<string, Promise<void>>();
+async function loadChartFonts(families: string[]): Promise<void> {
+  await Promise.all(
+    [...new Set(families)].map((fam) => {
+      let p = fontLinks.get(fam);
+      if (!p) {
+        p = new Promise<void>((resolve) => {
+          const link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fam).replace(/%20/g, "+")}:wght@400;500;600;700;800&display=block`;
+          link.onload = () => resolve();
+          // Tek agirlikli fontlarda (or. Bebas Neue) agirlik listesi reddedilir: duz aile istenir.
+          link.onerror = () => {
+            link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fam).replace(/%20/g, "+")}&display=block`;
+            link.onerror = () => resolve();
+            link.onload = () => resolve();
+          };
+          document.head.appendChild(link);
+        });
+        fontLinks.set(fam, p);
+      }
+      return p.then(() => Promise.all([400, 500, 600, 700, 800].map((w) => document.fonts.load(`${w} 64px "${fam}"`).catch(() => [])))).then(() => undefined);
+    }),
+  );
+}
+
+const PALETTE_KEYS = Object.keys(PALETTES);
+const COLOR_FIELDS: (keyof ChartPalette)[] = ["bg", "text", "muted", "headBg", "headText", "row", "line", "accent"];
+type StyleTab = "font" | "color" | "brand" | "layout";
+
+function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-2 text-xs">
+      <span className="truncate">{label}</span>
+      <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="h-7 w-10 shrink-0 cursor-pointer rounded border bg-transparent" />
+    </label>
+  );
+}
+
+function Slider({ label, value, min, max, step, onChange, fmt }: { label: string; value: number; min: number; max: number; step: number; onChange: (v: number) => void; fmt?: (v: number) => string }) {
+  return (
+    <label className="block space-y-1 text-xs">
+      <span className="flex justify-between">
+        <span>{label}</span>
+        <span className="text-muted-foreground tabular-nums">{fmt ? fmt(value) : value}</span>
+      </span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-primary" />
+    </label>
+  );
+}
+
+function ImagePick({ label, value, onPick, onClear }: { label: string; value: string; onPick: (f: File) => void; onClear: () => void }) {
+  const t = useT();
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className="flex-1">{label}</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {value && <img src={value} alt="" className="size-8 rounded border object-contain" />}
+      <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => (e.target.files?.[0] && onPick(e.target.files[0]), (e.target.value = ""))} />
+      <Button size="xs" variant="outline" onClick={() => ref.current?.click()}>
+        {t("ctlg.chart.st.pick")}
+      </Button>
+      {value && (
+        <Button size="icon-xs" variant="ghost" aria-label={t("ctlg.chart.st.clear")} onClick={onClear}>
+          <X />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Chart olusturucu: tur sec, icerik ve stil ayarla (yazi, renk, marka, duzen), onizle, modele ekle (PNG, Drive'a). */
 function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { open: boolean; onOpenChange: (o: boolean) => void; style: CatalogStyle; colors: SharedColorDTO[]; onAdded: (list: ModelMediaDTO[]) => void; canAdd: boolean }) {
   const t = useT();
   const [kind, setKind] = useState<ChartKind>("size");
@@ -150,8 +328,6 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
     order: "",
     details: "",
   });
-  const [theme, setTheme] = useState<ChartTheme>("light");
-  const [accent, setAccent] = useState("#E0703A");
   const [unit, setUnit] = useState<ChartUnit>("both");
   const [showSleeve, setShowSleeve] = useState(Object.values(style.sizeChart).some((r) => r.sleeve > 0));
   const [order, setOrder] = useState<ColorOrder>("alpha");
@@ -159,16 +335,61 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
   const [orderLines, setOrderLines] = useState("Choose your size\nChoose your color\nAdd personalization (if any)\nAdd to cart and check out");
   const [detailLines, setDetailLines] = useState([style.fabric, style.fit, ...style.features.split(/\r?\n|;/)].map((s) => s.trim()).filter(Boolean).join("\n"));
   const [busy, setBusy] = useState(false);
+  const [st, setSt] = useState<ChartStyle>(loadStyle);
+  const [tab, setTab] = useState<StyleTab>("font");
+  const [fontsReady, setFontsReady] = useState(0);
   // Diyalog icerigi portalda sonradan baglanir: kutu state ile izlenir ki baglaninca cizilsin.
   const [preview, setPreview] = useState<HTMLDivElement | null>(null);
+  const logo = useImage(st.logoUrl);
+  const bgImage = useImage(st.bgUrl);
+
+  const set = <K extends keyof ChartStyle>(k: K, v: ChartStyle[K]) => setSt((x) => ({ ...x, [k]: v }));
+  useEffect(() => saveStyle(st), [st]);
+  useEffect(() => {
+    let live = true;
+    void loadChartFonts([st.titleFont, st.bodyFont]).then(() => live && setFontsReady((n) => n + 1));
+    return () => {
+      live = false;
+    };
+  }, [st.titleFont, st.bodyFont]);
 
   const data: ChartData = useMemo(
     () => ({ brand: style.brand, code: style.style, name: style.name, sizes: style.sizes, sizeChart: style.sizeChart, colors: sortColors(colors, order).map((c) => ({ name: c.name, hex: c.hex })) }),
     [style, colors, order],
   );
   const opts: ChartOptions = useMemo(
-    () => ({ title: titles[kind], subtitle, footer: footers[kind], theme, accent, unit, showSleeve, care, careLabels: CARE_LABELS_EN, lines: (kind === "order" ? orderLines : detailLines).split(/\r?\n/) }),
-    [titles, kind, subtitle, footers, theme, accent, unit, showSleeve, care, orderLines, detailLines],
+    () => ({
+      title: titles[kind],
+      subtitle,
+      footer: footers[kind],
+      theme: "light",
+      accent: st.colors.accent,
+      unit,
+      showSleeve,
+      care,
+      careLabels: CARE_LABELS_EN,
+      lines: (kind === "order" ? orderLines : detailLines).split(/\r?\n/),
+      palette: st.colors,
+      titleFont: st.titleFont,
+      bodyFont: st.bodyFont,
+      titleScale: st.titleScale,
+      bodyScale: st.bodyScale,
+      bold: st.bold,
+      radius: st.radius,
+      border: st.border,
+      ratio: st.ratio,
+      bgImage,
+      bgOverlay: st.bgOverlay,
+      logo,
+      logoPos: st.logoPos,
+      shopName: st.shopName,
+      slogan: st.slogan,
+      watermark: st.watermark,
+      diagram: st.diagram,
+      swatch: st.swatch,
+      columns: st.columns,
+    }),
+    [titles, kind, subtitle, footers, unit, showSleeve, care, orderLines, detailLines, st, logo, bgImage],
   );
 
   useEffect(() => {
@@ -176,13 +397,14 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
     const c = renderChart(kind, data, opts);
     c.className = "h-auto w-full rounded-lg border";
     preview.replaceChildren(c);
-  }, [open, preview, kind, data, opts]);
+  }, [open, preview, kind, data, opts, fontsReady]);
 
   async function add() {
     setBusy(true);
     try {
-      const blob = await canvasToPngBlob(renderChart(kind, data, opts));
-      const list = await uploadBlob(style.key, blob, "image/png", titles[kind] || CHART_DEFAULT_TITLE[kind], { width: 2000, height: 2000 }, kind);
+      const canvas = renderChart(kind, data, opts);
+      const blob = await canvasToPngBlob(canvas);
+      const list = await uploadBlob(style.key, blob, "image/png", titles[kind] || CHART_DEFAULT_TITLE[kind], { width: canvas.width, height: canvas.height }, kind);
       if (list) {
         toast.success(t("ctlg.media.added", { name: titles[kind] }));
         onAdded(list);
@@ -193,11 +415,21 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
     }
   }
 
+  async function pick(k: "logoUrl" | "bgUrl", f: File) {
+    try {
+      set(k, await fileToDataUrl(f, k === "logoUrl" ? 600 : 1200));
+    } catch {
+      toast.error(t("ctlg.chart.st.badImage"));
+    }
+  }
+
   const warn = kind === "size" && Object.keys(style.sizeChart).length === 0 ? t("ctlg.chart.noSizes") : kind === "color" && colors.length === 0 ? t("ctlg.chart.noColors") : null;
+  const fontOptions = GOOGLE_FONTS.map((f) => ({ value: f, label: f }));
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-6xl">
         <DialogHeader>
           <DialogTitle>{t("ctlg.chart.builder")}</DialogTitle>
           <DialogDescription>{t("ctlg.chart.builderHint")}</DialogDescription>
@@ -209,66 +441,170 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
             </button>
           ))}
         </div>
-        <div className="grid gap-4 md:grid-cols-[1fr_22rem]">
-          <div ref={setPreview} className="min-w-0" data-testid="chart-preview" />
-          <div className="space-y-3 text-sm">
-            <div className="space-y-1">
-              <Label>{t("ctlg.chart.titleLabel")}</Label>
-              <Input value={titles[kind]} maxLength={MAX_MEDIA_TITLE} onChange={(e) => setTitles((x) => ({ ...x, [kind]: e.target.value }))} />
-              <p className="text-xs text-muted-foreground">{t("ctlg.chart.titleHint")}</p>
-            </div>
-            <div className="space-y-1">
-              <Label>{t("ctlg.chart.subtitle")}</Label>
-              <Input value={subtitle} maxLength={120} onChange={(e) => setSubtitle(e.target.value)} />
-            </div>
-            <div className="flex gap-2">
-              <div className="flex-1 space-y-1">
-                <Label>{t("ctlg.chart.theme")}</Label>
-                <SingleSelect value={theme} onChange={(v) => setTheme(v as ChartTheme)} options={(["light", "dark", "warm"] as const).map((v) => ({ value: v, label: t(`ctlg.chart.themes.${v}`) }))} />
+        <div className="grid gap-4 md:grid-cols-[1fr_24rem]">
+          <div ref={setPreview} className="min-w-0 md:sticky md:top-0 md:self-start" data-testid="chart-preview" />
+          <div className="space-y-4 text-sm">
+            <section className="space-y-3">
+              <div className="space-y-1">
+                <Label>{t("ctlg.chart.titleLabel")}</Label>
+                <Input value={titles[kind]} maxLength={MAX_MEDIA_TITLE} onChange={(e) => setTitles((x) => ({ ...x, [kind]: e.target.value }))} />
+                <p className="text-xs text-muted-foreground">{t("ctlg.chart.titleHint")}</p>
               </div>
               <div className="space-y-1">
-                <Label>{t("ctlg.chart.accent")}</Label>
-                <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="h-8 w-14 cursor-pointer rounded border bg-transparent" />
+                <Label>{t("ctlg.chart.subtitle")}</Label>
+                <Input value={subtitle} maxLength={120} onChange={(e) => setSubtitle(e.target.value)} />
               </div>
-            </div>
-            {kind === "size" && (
-              <>
-                <div className="space-y-1">
-                  <Label>{t("ctlg.chart.unit")}</Label>
-                  <SingleSelect value={unit} onChange={(v) => setUnit(v as ChartUnit)} options={(["both", "in", "cm"] as const).map((v) => ({ value: v, label: t(`ctlg.chart.units.${v}`) }))} />
-                </div>
-                <label className="flex items-center gap-2">
-                  <Checkbox checked={showSleeve} onCheckedChange={(v) => setShowSleeve(v === true)} /> {t("ctlg.chart.sleeve")}
-                </label>
-              </>
-            )}
-            {kind === "color" && (
-              <div className="space-y-1">
-                <Label>{t("ctlg.chart.order")}</Label>
-                <SingleSelect value={order} onChange={(v) => setOrder(v as ColorOrder)} options={COLOR_ORDERS.map((o) => ({ value: o, label: t(`ctlg.order.${o}`) }))} />
-              </div>
-            )}
-            {kind === "care" && (
-              <div className="grid grid-cols-1 gap-1">
-                {CARE_ITEMS.map((c) => (
-                  <label key={c} className="flex items-center gap-2 text-xs">
-                    <Checkbox checked={care.includes(c)} onCheckedChange={(v) => setCare((x) => (v === true ? [...x, c].sort((a, b) => CARE_ITEMS.indexOf(a) - CARE_ITEMS.indexOf(b)) : x.filter((y) => y !== c)))} />
-                    {CARE_LABELS_EN[c]}
+              {kind === "size" && (
+                <>
+                  <div className="space-y-1">
+                    <Label>{t("ctlg.chart.unit")}</Label>
+                    <SingleSelect value={unit} onChange={(v) => setUnit(v as ChartUnit)} options={(["both", "in", "cm"] as const).map((v) => ({ value: v, label: t(`ctlg.chart.units.${v}`) }))} />
+                  </div>
+                  <label className="flex items-center gap-2">
+                    <Checkbox checked={showSleeve} onCheckedChange={(v) => setShowSleeve(v === true)} /> {t("ctlg.chart.sleeve")}
                   </label>
+                  <label className="flex items-center gap-2">
+                    <Checkbox checked={st.diagram} onCheckedChange={(v) => set("diagram", v === true)} data-testid="chart-diagram" /> {t("ctlg.chart.st.diagram")}
+                  </label>
+                </>
+              )}
+              {kind === "color" && (
+                <div className="space-y-1">
+                  <Label>{t("ctlg.chart.order")}</Label>
+                  <SingleSelect value={order} onChange={(v) => setOrder(v as ColorOrder)} options={COLOR_ORDERS.map((o) => ({ value: o, label: t(`ctlg.order.${o}`) }))} />
+                </div>
+              )}
+              {kind === "care" && (
+                <div className="grid grid-cols-1 gap-1">
+                  {CARE_ITEMS.map((c) => (
+                    <label key={c} className="flex items-center gap-2 text-xs">
+                      <Checkbox checked={care.includes(c)} onCheckedChange={(v) => setCare((x) => (v === true ? [...x, c].sort((a, b) => CARE_ITEMS.indexOf(a) - CARE_ITEMS.indexOf(b)) : x.filter((y) => y !== c)))} />
+                      {CARE_LABELS_EN[c]}
+                    </label>
+                  ))}
+                </div>
+              )}
+              {(kind === "order" || kind === "details") && (
+                <div className="space-y-1">
+                  <Label>{t("ctlg.chart.lines")}</Label>
+                  <Textarea rows={6} value={kind === "order" ? orderLines : detailLines} onChange={(e) => (kind === "order" ? setOrderLines(e.target.value) : setDetailLines(e.target.value))} />
+                </div>
+              )}
+              <div className="space-y-1">
+                <Label>{t("ctlg.chart.footer")}</Label>
+                <Input value={footers[kind]} maxLength={160} onChange={(e) => setFooters((x) => ({ ...x, [kind]: e.target.value }))} />
+              </div>
+              {warn && <p className="text-xs text-amber-600 dark:text-amber-400">{warn}</p>}
+            </section>
+
+            <section className="space-y-3 rounded-xl border p-3" data-testid="chart-style">
+              <div className="flex items-center justify-between">
+                <p className="font-medium">{t("ctlg.chart.st.title")}</p>
+                <Button size="xs" variant="ghost" onClick={() => setSt(DEFAULT_STYLE)}>
+                  {t("ctlg.chart.st.reset")}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("ctlg.chart.st.hint")}</p>
+              <div className="grid grid-cols-4 gap-1" role="tablist">
+                {(["font", "color", "brand", "layout"] as const).map((k) => (
+                  <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-md px-2 py-1 text-xs font-medium", tab === k ? "bg-secondary text-secondary-foreground ring-1 ring-border" : "text-muted-foreground hover:bg-muted")} data-testid={`chart-tab-${k}`}>
+                    {t(`ctlg.chart.st.tabs.${k}`)}
+                  </button>
                 ))}
               </div>
-            )}
-            {(kind === "order" || kind === "details") && (
-              <div className="space-y-1">
-                <Label>{t("ctlg.chart.lines")}</Label>
-                <Textarea rows={6} value={kind === "order" ? orderLines : detailLines} onChange={(e) => (kind === "order" ? setOrderLines(e.target.value) : setDetailLines(e.target.value))} />
-              </div>
-            )}
-            <div className="space-y-1">
-              <Label>{t("ctlg.chart.footer")}</Label>
-              <Input value={footers[kind]} maxLength={160} onChange={(e) => setFooters((x) => ({ ...x, [kind]: e.target.value }))} />
-            </div>
-            {warn && <p className="text-xs text-amber-600 dark:text-amber-400">{warn}</p>}
+
+              {tab === "font" && (
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("ctlg.chart.st.titleFont")}</Label>
+                    <SingleSelect value={st.titleFont} onChange={(v) => set("titleFont", v)} options={fontOptions} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("ctlg.chart.st.bodyFont")}</Label>
+                    <SingleSelect value={st.bodyFont} onChange={(v) => set("bodyFont", v)} options={fontOptions} />
+                  </div>
+                  <Slider label={t("ctlg.chart.st.titleSize")} value={st.titleScale} min={0.6} max={1.5} step={0.05} onChange={(v) => set("titleScale", v)} fmt={pct} />
+                  <Slider label={t("ctlg.chart.st.bodySize")} value={st.bodyScale} min={0.6} max={1.5} step={0.05} onChange={(v) => set("bodyScale", v)} fmt={pct} />
+                  <label className="flex items-center gap-2 text-xs">
+                    <Checkbox checked={st.bold} onCheckedChange={(v) => set("bold", v === true)} /> {t("ctlg.chart.st.bold")}
+                  </label>
+                </div>
+              )}
+
+              {tab === "color" && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    {PALETTE_KEYS.map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        title={t(`ctlg.chart.st.palettes.${k}` as TranslationKey)}
+                        onClick={() => setSt((x) => ({ ...x, palette: k, colors: { ...PALETTES[k] } }))}
+                        className={cn("flex h-8 w-12 overflow-hidden rounded-md border", st.palette === k && "ring-2 ring-primary ring-offset-1")}
+                        data-testid={`chart-palette-${k}`}
+                      >
+                        <span className="flex-1" style={{ background: PALETTES[k].bg }} />
+                        <span className="flex-1" style={{ background: PALETTES[k].headBg }} />
+                        <span className="flex-1" style={{ background: PALETTES[k].text }} />
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                    {COLOR_FIELDS.map((f) => (
+                      <ColorField key={f} label={t(`ctlg.chart.st.c.${f}` as TranslationKey)} value={st.colors[f]} onChange={(v) => setSt((x) => ({ ...x, palette: "custom", colors: { ...x.colors, [f]: v } }))} />
+                    ))}
+                  </div>
+                  <ImagePick label={t("ctlg.chart.st.bgImage")} value={st.bgUrl} onPick={(f) => void pick("bgUrl", f)} onClear={() => set("bgUrl", "")} />
+                  {st.bgUrl && <Slider label={t("ctlg.chart.st.bgOverlay")} value={st.bgOverlay} min={0} max={1} step={0.05} onChange={(v) => set("bgOverlay", v)} fmt={pct} />}
+                  <Slider label={t("ctlg.chart.st.radius")} value={st.radius} min={0} max={80} step={2} onChange={(v) => set("radius", v)} />
+                  <label className="flex items-center gap-2 text-xs">
+                    <Checkbox checked={st.border} onCheckedChange={(v) => set("border", v === true)} /> {t("ctlg.chart.st.border")}
+                  </label>
+                </div>
+              )}
+
+              {tab === "brand" && (
+                <div className="space-y-3">
+                  <ImagePick label={t("ctlg.chart.st.logo")} value={st.logoUrl} onPick={(f) => void pick("logoUrl", f)} onClear={() => set("logoUrl", "")} />
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("ctlg.chart.st.shopName")}</Label>
+                    <Input value={st.shopName} maxLength={40} onChange={(e) => set("shopName", e.target.value)} data-testid="chart-shop" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("ctlg.chart.st.slogan")}</Label>
+                    <Input value={st.slogan} maxLength={80} onChange={(e) => set("slogan", e.target.value)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("ctlg.chart.st.logoPos")}</Label>
+                    <SingleSelect value={st.logoPos} onChange={(v) => set("logoPos", v as "top" | "bottom")} options={(["top", "bottom"] as const).map((v) => ({ value: v, label: t(`ctlg.chart.st.pos.${v}`) }))} />
+                  </div>
+                  <label className="flex items-center gap-2 text-xs">
+                    <Checkbox checked={st.watermark} disabled={!st.shopName.trim()} onCheckedChange={(v) => set("watermark", v === true)} /> {t("ctlg.chart.st.watermark")}
+                  </label>
+                </div>
+              )}
+
+              {tab === "layout" && (
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("ctlg.chart.st.ratio")}</Label>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(["1:1", "4:5", "3:4"] as const).map((r) => (
+                        <button key={r} type="button" onClick={() => set("ratio", r)} className={cn("rounded-md border px-2 py-1 text-xs", st.ratio === r && "border-primary bg-primary/10 font-medium")} data-testid={`chart-ratio-${r}`}>
+                          {r} · 2000×{ratioHeight(r)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">{t("ctlg.chart.st.swatch")}</Label>
+                    <SingleSelect value={st.swatch} onChange={(v) => set("swatch", v as SwatchShape)} options={(["square", "circle", "tee"] as const).map((v) => ({ value: v, label: t(`ctlg.chart.st.shape.${v}`) }))} />
+                  </div>
+                  <Slider label={t("ctlg.chart.st.columns")} value={st.columns} min={0} max={8} step={1} onChange={(v) => set("columns", v)} fmt={(v) => (v === 0 ? t("ctlg.chart.st.auto") : String(v))} />
+                  <p className="text-xs text-muted-foreground">{t("ctlg.chart.st.columnsHint")}</p>
+                </div>
+              )}
+            </section>
           </div>
         </div>
         <DialogFooter>

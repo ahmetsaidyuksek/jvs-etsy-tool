@@ -277,7 +277,7 @@ export const flowPartsDe: FlowParts = {
       cost: "Kosten",
       fillCost: "Erste Kosten auf leere übertragen",
       builder: "Tabelle erstellen",
-      builderHint: "Aus den Modelldaten wird ein PNG mit 2000×2000 gezeichnet (im Browser, kostenlos). Texte auf Englisch für Etsy-Käufer; alles änderbar.",
+      builderHint: "Wird aus den Modelldaten als PNG gezeichnet (2000 px breit, im Browser, kostenlos). Texte sind für Etsy-Käufer auf Englisch; alles ist änderbar. Stileinstellungen werden in diesem Browser gespeichert, damit alle Modelle gleich aussehen.",
       kinds: {
         size: "Größentabelle",
         color: "Farbtabelle",
@@ -307,7 +307,69 @@ export const flowPartsDe: FlowParts = {
       footer: "Fußnote",
       addToModel: "Zum Modell hinzufügen",
       noSizes: "Das Modell hat keine Maßtabelle; zuerst unter Bearbeiten die Maße eintragen.",
-      noColors: "Das Modell hat keine Farben; zuerst oben Farben wählen."
+      noColors: "Das Modell hat keine Farben; zuerst oben Farben wählen.",
+      st: {
+        title: "Stil",
+        hint: "Gilt für alle Charts und Modelle; wird in diesem Browser gespeichert.",
+        reset: "Standard wiederherstellen",
+        tabs: {
+          font: "Schrift",
+          color: "Farbe",
+          brand: "Marke",
+          layout: "Layout"
+        },
+        titleFont: "Titelschrift",
+        bodyFont: "Textschrift",
+        titleSize: "Titelgröße",
+        bodySize: "Textgröße",
+        bold: "Fetter Text",
+        palettes: {
+          light: "Hell",
+          dark: "Dunkel",
+          warm: "Warm",
+          sage: "Salbei",
+          navy: "Marine",
+          blush: "Rosé",
+          mono: "Schwarz-Weiß"
+        },
+        c: {
+          bg: "Hintergrund",
+          text: "Text",
+          muted: "Gedämpfter Text",
+          headBg: "Kopfzeile",
+          headText: "Kopfzeilentext",
+          row: "Zeilenfläche",
+          line: "Linien",
+          accent: "Akzent"
+        },
+        bgImage: "Hintergrundbild",
+        bgOverlay: "Farbschleier über dem Bild",
+        radius: "Eckenradius",
+        border: "Rahmen",
+        logo: "Logo",
+        shopName: "Shopname",
+        slogan: "Slogan (unten)",
+        logoPos: "Position Logo / Shopname",
+        pos: {
+          top: "Oben",
+          bottom: "Unten"
+        },
+        watermark: "Shopname als Wasserzeichen",
+        ratio: "Seitenverhältnis",
+        swatch: "Form der Farbfelder",
+        shape: {
+          square: "Quadrat",
+          circle: "Kreis",
+          tee: "T-Shirt"
+        },
+        columns: "Spalten",
+        columnsHint: "Für Farb- und Pflege-Charts; 0 = automatisch.",
+        auto: "Auto",
+        diagram: "Maßpfeile auf einer T-Shirt-Zeichnung",
+        pick: "Wählen",
+        clear: "Entfernen",
+        badImage: "Bild konnte nicht gelesen werden."
+      }
     },
     order: {
       alpha: "A–Z",
@@ -410,7 +472,23 @@ export const flowPartsDe: FlowParts = {
       opened: "{count} Kombinationen werden aktiviert",
       costs: "Kosten werden aktualisiert",
       apply: "Anwenden",
-      done: "Profil aus den Modellen aktualisiert."
+      done: "Profil aus den Modellen aktualisiert.",
+      linked: "{count} leere Mockups mit dem Profil verknüpft.",
+      mediaTitle: "Modellbilder (inkl. Charts)",
+      mediaEmpty: "Die verknüpften Modelle haben noch keine festen Bilder. Füge sie auf der Modellseite im Katalog hinzu.",
+      mediaHint: "Werden beim Senden von Entwürfen nach den Profilfotos angehängt. Entferne den Haken bei Bildern, die du in diesem Profil nicht willst."
+    },
+    mock: {
+      title: "Leere Mockups",
+      matched: "{count} leere Mockups passen zu diesem Modell (Farbe + Art).",
+      allGood: "alles in Ordnung",
+      noBox: "{count} Mockups ohne Druckbereich",
+      missing: "Farben ohne Mockup: {list}",
+      noBoxTitle: "{count} Mockups ohne Druckbereich",
+      noBoxHint: "Auf Mockups ohne Druckbereich kann kein Design platziert werden. Zeichne den Bereich auf der Seite Leere Mockups.",
+      missingTitle: "{count} Farben ohne leeres Mockup",
+      cardBadge: "{count} Hinweise",
+      cardHint: "Einige Mockups haben keinen Druckbereich oder einige Farben kein Mockup."
     }
   },
   studio: {

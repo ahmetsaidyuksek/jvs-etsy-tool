@@ -13,7 +13,7 @@ import { listLinkedListings } from "@/lib/profiles/propagate-service";
 import { getProfile } from "@/lib/repositories/profiles";
 import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 import { getCatalogStyle, listCatalogStyles } from "@/lib/brand-catalog/tree";
-import { profileModelEntries } from "@/lib/brand-catalog/service";
+import { profileModelEntries, profileModelMedia } from "@/lib/brand-catalog/service";
 import { ProfileModelsSync, type ProfileModelInfo } from "@/components/catalog/profile-models-sync";
 import { ProfileTranslationsEditor, type ProfileLanguage } from "@/components/translations/profile-translations-editor";
 import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations/languages";
@@ -44,7 +44,7 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
     .map(({ e, s }) => ({ id: e.id, label: entries.length > 1 ? e.label : "", title: [s!.brand, s!.style, s!.name].filter(Boolean).join(" ") }));
   return (
     <>
-    {modelInfos.length > 0 && <ProfileModelsSync profileId={profile.id} models={modelInfos} />}
+    {modelInfos.length > 0 && <ProfileModelsSync profileId={profile.id} models={modelInfos} media={await profileModelMedia(profile.id)} />}
     <ProfileForm
       catalogModels={await listCatalogStyles()}
       key={profile.updatedAt.getTime()}

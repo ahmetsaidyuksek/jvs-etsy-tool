@@ -9,13 +9,14 @@ import { ModelDialog } from "@/components/catalog/model-dialog";
 import { ModelCosts, ModelMatrix } from "@/components/catalog/model-matrix";
 import { ModelMedia } from "@/components/catalog/model-media";
 import type { ModelMediaDTO } from "@/lib/brand-catalog/media-core";
+import type { ModelMockupStatus } from "@/lib/brand-catalog/mockup-match";
 import { TaxonomyField } from "@/components/catalog/taxonomy-field";
 import { Crumbs } from "@/components/catalog/catalog-cards";
-import { addStyleColorsAction, copyStyleColorsAction, createProfileFromStyleAction, deleteModelAction, removeStyleColorsAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
+import { addStyleColorsAction, copyStyleColorsAction, deleteModelAction, removeStyleColorsAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -34,7 +35,7 @@ type Unit = "in" | "cm";
  * Model sayfasi. Renkler ORTAK listeden secilir (Katalog -> Renkler); burada yeni renk olusturulmaz.
  * Kutucuga tiklamak rengi modele ekler / modelden cikarir (aninda kaydedilir).
  */
-export function StyleDetail({ style, colors, all, siblings, media, driveConnected }: { style: CatalogStyle; colors: SharedColorDTO[]; all: SharedColorDTO[]; siblings: { key: string; label: string }[]; media: ModelMediaDTO[]; driveConnected: boolean }) {
+export function StyleDetail({ style, colors, all, siblings, media, driveConnected, mockupStatus }: { style: CatalogStyle; colors: SharedColorDTO[]; all: SharedColorDTO[]; siblings: { key: string; label: string }[]; media: ModelMediaDTO[]; driveConnected: boolean; mockupStatus: ModelMockupStatus }) {
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -58,7 +59,6 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
     });
   }, [all, order, filter, show, query, optimistic, onSet]);
   const hasChart = Object.keys(style.sizeChart).length > 0;
-  const noMockup = colors.filter((c) => c.mockups === 0);
 
   function apply(ids: string[], on: boolean) {
     if (ids.length === 0) return;
@@ -98,14 +98,6 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
       router.push(`/katalog?brand=${encodeURIComponent(style.brandId)}`);
     });
   }
-  function createProfile() {
-    start(async () => {
-      const r = await createProfileFromStyleAction(style.key);
-      if (!r.ok) return void toast.error(r.error);
-      toast.success(t("brand.actions.createProfileDone", { name: r.data.name }));
-      router.push(`/profiles/${r.data.id}`);
-    });
-  }
 
   const seg = <V extends string>(value: V, set: (v: V) => void, opts: { id: V; label: string }[]) => (
     <div className="inline-flex rounded-lg border p-0.5" role="group">
@@ -133,6 +125,9 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
             {style.brand} {style.style} <span className="font-normal text-muted-foreground">· {style.name}</span>
           </h1>
           <div className="ml-auto flex gap-2">
+            <Link href={`/katalog/profil-olustur?model=${encodeURIComponent(style.key)}`} className={cn(buttonVariants({ size: "sm" }))} data-testid="model-compose">
+              <Shirt /> {t("ctlg.multi.title")}
+            </Link>
             <Button type="button" size="sm" variant="outline" onClick={() => setEditOpen(true)} data-testid="model-edit">
               <Pencil /> {t("ctlg.model.edit")}
             </Button>
@@ -287,21 +282,6 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
       <ModelMedia style={style} colors={colors} initial={media} driveConnected={driveConnected} />
       <ModelMatrix key={(style.unavailable ?? []).join() + style.sizes.join() + colors.length} style={style} colors={colors} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("brand.actions.createProfile")}</CardTitle>
-          <CardDescription>{t("ctlg.pick.profileHint", { count: colors.length })}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button type="button" variant="outline" disabled={colors.length === 0 || pending} onClick={createProfile} data-testid="brand-create-profile">
-            <Shirt className="size-4" />
-            {t("brand.actions.createProfile")}
-          </Button>
-          <Link href={`/katalog/profil-olustur?model=${encodeURIComponent(style.key)}`} className="ml-2 text-sm text-primary hover:underline">
-            {t("ctlg.multi.withOthers")}
-          </Link>
-        </CardContent>
-      </Card>
 
       {hasChart && (
         <Card>
@@ -349,21 +329,42 @@ export function StyleDetail({ style, colors, all, siblings, media, driveConnecte
       {colors.length > 0 && (
         <Card data-testid="brand-fit">
           <CardHeader>
-            <CardTitle>{t("ctlg.pick.mockupTitle")}</CardTitle>
-            <CardDescription>{noMockup.length === 0 ? t("ctlg.pick.mockupAll") : t("ctlg.pick.mockupMissing", { count: noMockup.length, total: colors.length })}</CardDescription>
+            <CardTitle>{t("ctlg.mock.title")}</CardTitle>
+            <CardDescription>
+              {t("ctlg.mock.matched", { count: mockupStatus.matched.length })}
+              {mockupStatus.missingColors.length === 0 && mockupStatus.noBox.length === 0 ? " · " + t("ctlg.mock.allGood") : ""}
+            </CardDescription>
           </CardHeader>
-          {noMockup.length > 0 && (
-            <CardContent className="space-y-2">
-              <ul className="flex flex-wrap gap-1.5">
-                {noMockup.map((c) => (
-                  <li key={c.id} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs">
-                    <ColorSwatch name={c.name} hex={c.hex} className="size-3" />
-                    {c.name}
-                  </li>
-                ))}
-              </ul>
+          {(mockupStatus.missingColors.length > 0 || mockupStatus.noBox.length > 0) && (
+            <CardContent className="space-y-3 text-sm">
+              {mockupStatus.noBox.length > 0 && (
+                <div className="space-y-1 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2" data-testid="model-nobox">
+                  <p className="font-medium text-amber-700 dark:text-amber-400">{t("ctlg.mock.noBoxTitle", { count: mockupStatus.noBox.length })}</p>
+                  <ul className="flex flex-wrap gap-1.5">
+                    {mockupStatus.noBox.map((m) => (
+                      <li key={m.id} className="rounded-full border bg-background px-2 py-0.5 text-xs" title={m.fileName}>
+                        {m.colorName}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-muted-foreground">{t("ctlg.mock.noBoxHint")}</p>
+                </div>
+              )}
+              {mockupStatus.missingColors.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground">{t("ctlg.mock.missingTitle", { count: mockupStatus.missingColors.length })}</p>
+                  <ul className="flex flex-wrap gap-1.5">
+                    {mockupStatus.missingColors.map((n) => (
+                      <li key={n} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs">
+                        <ColorSwatch name={n} hex={colors.find((c) => c.name === n)?.hex ?? null} className="size-3" />
+                        {n}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <Link href="/bos-mockuplar" className="text-sm text-primary hover:underline">
-                {t("nav.items.blankMockups")}
+                {t("nav.items.blankMockups")} →
               </Link>
             </CardContent>
           )}

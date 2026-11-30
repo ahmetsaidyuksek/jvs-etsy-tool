@@ -1,6 +1,7 @@
 import "server-only";
 import { listingModelPhotos } from "@/lib/brand-catalog/media";
-import { profileModelIds } from "@/lib/brand-catalog/multi-profile";
+import { parseVariationModel } from "@/lib/variations/model";
+import { parseIdList, profileModelIds } from "@/lib/brand-catalog/multi-profile";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
 import {
@@ -97,7 +98,9 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
   const linked = await getLinkedMockupsForGeneration(profileId);
   const legacy = rowToLegacyView(profile);
   // Tisort turu <-> beden: turu hicbir bedenle baslamayan mockup bu profilde atlanir (turu bos olanlar her yerde kullanilir).
-  const garment = splitByGarmentType(linked, legacy.sizes.map((s) => s.value), (await getMockupOptions()).garmentTypes);
+  // Cok modelli profilde (Style x Size x Color) tur, Style degerinden de anlasilir ("Sweatshirt" mockup'i -> Sweatshirt Style).
+  const styleValues = (parseVariationModel(profile.variationsJson)?.variations ?? []).filter((v) => !v.isColor && /^(style|model|type)$/i.test(v.name.trim())).flatMap((v) => v.values.map((x) => x.value));
+  const garment = splitByGarmentType(linked, [...legacy.sizes.map((s) => s.value), ...styleValues], (await getMockupOptions()).garmentTypes);
   const mockups = garment.allowed;
   const garmentNotes = garment.excludedTypes.map(garmentSkipNote);
 
@@ -121,7 +124,7 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
     garmentNotes,
     fixedPhotos: [
       ...uploaded.filter((m) => m.kind === "photo").map((m) => ({ id: m.id, fileName: m.fileName })),
-      ...(await listingModelPhotos(profileModelIds(profile))),
+      ...(await listingModelPhotos(profileModelIds(profile), parseIdList(profile.modelMediaOff))),
     ],
     video: video ? { id: video.id, fileName: video.fileName } : null,
     previousCount,

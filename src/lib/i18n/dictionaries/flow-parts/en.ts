@@ -277,7 +277,7 @@ export const flowPartsEn: FlowParts = {
       cost: "Cost",
       fillCost: "Apply first cost to empty ones",
       builder: "Build chart",
-      builderHint: "A 2000×2000 PNG is drawn from the model's data (in the browser, free). Texts are in English for Etsy buyers; you can change all of them.",
+      builderHint: "Drawn as a PNG from the model's data (2000 px wide, in your browser, free). Texts are English for Etsy buyers; you can change all of them. Style settings are saved in this browser so every model looks the same.",
       kinds: {
         size: "Size chart",
         color: "Color chart",
@@ -307,7 +307,69 @@ export const flowPartsEn: FlowParts = {
       footer: "Footer note",
       addToModel: "Add to model",
       noSizes: "The model has no size chart; enter the measurements under Edit first.",
-      noColors: "The model has no colors; pick colors above first."
+      noColors: "The model has no colors; pick colors above first.",
+      st: {
+        title: "Style",
+        hint: "Shared by all charts and models; remembered in this browser.",
+        reset: "Reset to default",
+        tabs: {
+          font: "Text",
+          color: "Color",
+          brand: "Brand",
+          layout: "Layout"
+        },
+        titleFont: "Title font",
+        bodyFont: "Body font",
+        titleSize: "Title size",
+        bodySize: "Body size",
+        bold: "Bold text",
+        palettes: {
+          light: "Light",
+          dark: "Dark",
+          warm: "Warm",
+          sage: "Sage",
+          navy: "Navy",
+          blush: "Blush",
+          mono: "Black & white"
+        },
+        c: {
+          bg: "Background",
+          text: "Text",
+          muted: "Muted text",
+          headBg: "Header row",
+          headText: "Header row text",
+          row: "Row fill",
+          line: "Lines",
+          accent: "Accent"
+        },
+        bgImage: "Background image",
+        bgOverlay: "Color overlay on image",
+        radius: "Corner radius",
+        border: "Frame",
+        logo: "Logo",
+        shopName: "Shop name",
+        slogan: "Slogan (bottom)",
+        logoPos: "Logo / shop name position",
+        pos: {
+          top: "Top",
+          bottom: "Bottom"
+        },
+        watermark: "Add shop name as watermark",
+        ratio: "Aspect ratio",
+        swatch: "Color swatch shape",
+        shape: {
+          square: "Square",
+          circle: "Circle",
+          tee: "T-shirt"
+        },
+        columns: "Columns",
+        columnsHint: "For color and care charts; 0 = automatic.",
+        auto: "Auto",
+        diagram: "Measurement arrows on a t-shirt drawing",
+        pick: "Choose",
+        clear: "Remove",
+        badImage: "Could not read the image."
+      }
     },
     order: {
       alpha: "A–Z",
@@ -410,7 +472,23 @@ export const flowPartsEn: FlowParts = {
       opened: "{count} combinations will be turned on",
       costs: "Costs will be updated",
       apply: "Apply",
-      done: "Profile updated from the models."
+      done: "Profile updated from the models.",
+      linked: "{count} blank mockups linked to the profile.",
+      mediaTitle: "Model images (including charts)",
+      mediaEmpty: "The linked models have no fixed images yet. Add them on the model page in the catalog.",
+      mediaHint: "Added after the profile photos when sending drafts. Untick the ones you don't want in this profile."
+    },
+    mock: {
+      title: "Blank mockups",
+      matched: "{count} blank mockups fit this model (color + type).",
+      allGood: "all good",
+      noBox: "{count} mockups have no print box",
+      missing: "Colors without a mockup: {list}",
+      noBoxTitle: "{count} mockups have no print box",
+      noBoxHint: "Designs can't be placed on mockups without a print box. Draw the box on the Blank mockups page.",
+      missingTitle: "{count} colors have no blank mockup",
+      cardBadge: "{count} warnings",
+      cardHint: "Some mockups have no print box or some colors have no mockup."
     }
   },
   studio: {

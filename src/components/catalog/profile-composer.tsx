@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { STYLE_LABEL_MAX, type BuildReport } from "@/lib/brand-catalog/multi-profile";
+import { STYLE_LABEL_MAX } from "@/lib/brand-catalog/multi-profile";
+import type { ComposePreview } from "@/lib/brand-catalog/service";
 import { useT } from "@/lib/i18n/client";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
@@ -41,7 +42,7 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
   const [picked, setPicked] = useState<string[]>(preselect && models.some((m) => m.id === preselect) ? [preselect] : []);
   const [labels, setLabels] = useState<Record<string, string>>(() => Object.fromEntries(models.map((m) => [m.id, m.defaultLabel])));
   const [name, setName] = useState("");
-  const [report, setReport] = useState<BuildReport | null>(null);
+  const [report, setReport] = useState<ComposePreview | null>(null);
   const [loading, setLoading] = useState(false);
 
   const entries = useMemo(() => picked.map((id) => ({ id, label: picked.length > 1 ? (labels[id] ?? "").slice(0, STYLE_LABEL_MAX) : "" })), [picked, labels]);
@@ -81,7 +82,7 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
     start(async () => {
       const r = await createProfileFromModelsAction(entries, name);
       if (!r.ok) return void toast.error(r.error);
-      toast.success(t("brand.actions.createProfileDone", { name: r.data.name }));
+      toast.success(t("brand.actions.createProfileDone", { name: r.data.name }) + (r.data.linkedMockups ? " " + t("ctlg.sync.linked", { count: r.data.linkedMockups }) : ""));
       router.push(`/profiles/${r.data.id}`);
     });
   }
@@ -181,6 +182,16 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
                     ))}
                   </ul>
                 )}
+                <div className="space-y-1 rounded-lg border p-2 text-xs" data-testid="compose-mockups">
+                  <p className="font-medium">{t("ctlg.mock.title")}</p>
+                  {shown.mockups.map((m) => (
+                    <p key={m.label} className={cn(m.matched === 0 || m.noBox || m.missingColors.length ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+                      <span className="font-medium">{m.label}</span>: {t("ctlg.mock.matched", { count: m.matched })}
+                      {m.noBox > 0 && <> · {t("ctlg.mock.noBox", { count: m.noBox })}</>}
+                      {m.missingColors.length > 0 && <> · {t("ctlg.mock.missing", { list: m.missingColors.slice(0, 8).join(", ") + (m.missingColors.length > 8 ? "…" : "") })}</>}
+                    </p>
+                  ))}
+                </div>
                 <p className="text-xs text-muted-foreground">{t("ctlg.multi.photos", { count: photos })}</p>
                 {shown.errors.map((e) => (
                   <p key={e} className="flex items-start gap-1.5 text-xs text-destructive">

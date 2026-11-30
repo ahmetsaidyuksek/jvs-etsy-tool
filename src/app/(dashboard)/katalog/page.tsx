@@ -5,7 +5,7 @@ import { BrandView, CatalogHome, CategoryView } from "@/components/catalog/catal
 import { StyleDetail } from "@/components/brand/style-detail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession } from "@/lib/auth";
-import { listSharedColors, listStyleColors } from "@/lib/brand-catalog/service";
+import { listSharedColors, listStyleColors, modelsMockupStatus } from "@/lib/brand-catalog/service";
 import { listModelMedia } from "@/lib/brand-catalog/media";
 import { getConnectionInfo } from "@/lib/drive";
 import { getBrandView, getCatalogStyle, getCategoryTree, listCatalogStyles, listCategories } from "@/lib/brand-catalog/tree";
@@ -25,14 +25,16 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
     if (!style) notFound();
     const [colors, all, styles, media, drive] = await Promise.all([listStyleColors(style.key), listSharedColors(), listCatalogStyles(), listModelMedia(style.key), getConnectionInfo()]);
     const siblings = styles.filter((s) => s.categoryId === style.categoryId && s.key !== style.key).map((s) => ({ key: s.key, label: `${s.brand}${s.style ? ` ${s.style}` : ""} · ${s.name}` }));
-    return <StyleDetail key={style.key} style={style} colors={colors} all={all} siblings={siblings} media={media} driveConnected={drive !== null} />;
+    return <StyleDetail key={style.key} style={style} colors={colors} all={all} siblings={siblings} media={media} driveConnected={drive !== null} mockupStatus={(await modelsMockupStatus([{ id: style.key }]))[style.key] ?? { matched: [], missingColors: [], noBox: [] }} />;
   }
 
   const brandId = first(sp.brand);
   if (brandId) {
     const [b, colors] = await Promise.all([getBrandView(brandId), listSharedColors()]);
     if (!b) notFound();
-    return <BrandView key={b.id} brand={{ id: b.id, name: b.name, category: b.category }} models={b.models} colors={colors} />;
+    const st = await modelsMockupStatus(b.models.map((m) => ({ id: m.key })));
+    const warn = Object.fromEntries(b.models.map((m) => [m.key, (st[m.key]?.noBox.length ?? 0) + (m.colorCount > 0 ? (st[m.key]?.missingColors.length ?? 0) : 0)]));
+    return <BrandView key={b.id} brand={{ id: b.id, name: b.name, category: b.category }} models={b.models} colors={colors} mockupWarnings={warn} />;
   }
 
   const catId = first(sp.cat);

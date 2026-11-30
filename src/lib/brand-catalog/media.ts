@@ -173,10 +173,10 @@ export async function modelMediaFile(id: string): Promise<{ driveFileId: string;
  * Ilana eklenecek model gorselleri (profilin modeli; cok modelli profilde birden cok model): yuklenmis ve "ilana ekle" acik
  * olanlar, model ve rank sirasiyla. Taslak gonderiminde profil sabit fotograflarindan SONRA gelir.
  */
-export async function listingModelPhotos(modelIds: readonly string[]): Promise<{ id: string; fileName: string; driveFileId: string }[]> {
+export async function listingModelPhotos(modelIds: readonly string[], excluded: readonly string[] = []): Promise<{ id: string; fileName: string; driveFileId: string }[]> {
   if (modelIds.length === 0) return [];
   const rows = await prisma.modelMedia.findMany({
-    where: { modelId: { in: [...modelIds] }, include: true, status: "uploaded", driveFileId: { not: null } },
+    where: { modelId: { in: [...modelIds] }, include: true, status: "uploaded", driveFileId: { not: null }, ...(excluded.length ? { id: { notIn: [...excluded] } } : {}) },
     orderBy: [{ rank: "asc" }, { createdAt: "asc" }],
   });
   const order = new Map(modelIds.map((id, i) => [id, i]));

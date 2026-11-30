@@ -1,11 +1,16 @@
 // Chart gorselleri: tarayicida 2D canvas ile (ucretsiz). Size chart, color chart, bakim, siparis adimlari, urun detaylari.
-// YALNIZCA istemci. Cikti 2000x2000 PNG (Etsy onerilen kare boyut).
+// YALNIZCA istemci. Genislik 2000 px; oran 1:1, 4:5 ya da 3:4. Yazi tipi, renkler, arka plan, logo, magaza adi, filigran,
+// olcu cizimi ve yerlesim ayarlanir.
 import type { ChartKind } from "./media-core";
 
-export const CHART_SIZE = 2000;
+export const CHART_W = 2000;
+/** Geriye uyum: kare cikti boyutu */
+export const CHART_SIZE = CHART_W;
 
 export type ChartTheme = "light" | "dark" | "warm";
 export type ChartUnit = "in" | "cm" | "both";
+export type ChartRatio = "1:1" | "4:5" | "3:4";
+export type SwatchShape = "square" | "circle" | "tee";
 export const CARE_ITEMS = ["washCold", "insideOut", "noBleach", "tumbleLow", "hangDry", "ironLow", "noIronPrint", "noDryClean"] as const;
 export type CareItem = (typeof CARE_ITEMS)[number];
 
@@ -18,10 +23,23 @@ export type ChartData = {
   colors: { name: string; hex: string | null }[];
 };
 
+export type ChartPalette = { bg: string; text: string; muted: string; headBg: string; headText: string; row: string; line: string; accent: string };
+
+export const PALETTES: Record<string, ChartPalette> = {
+  light: { bg: "#FFFFFF", text: "#1D1D1F", muted: "#6B6B70", headBg: "#E0703A", headText: "#FFFFFF", row: "#F4F4F6", line: "#E2E2E6", accent: "#E0703A" },
+  dark: { bg: "#17171A", text: "#F5F5F7", muted: "#A1A1A8", headBg: "#E0703A", headText: "#FFFFFF", row: "#232328", line: "#34343A", accent: "#E0703A" },
+  warm: { bg: "#FBF6EE", text: "#2B2420", muted: "#7A6E64", headBg: "#B5653A", headText: "#FFFFFF", row: "#F2E9DC", line: "#E3D6C4", accent: "#B5653A" },
+  sage: { bg: "#F3F5EF", text: "#26302A", muted: "#6C7A70", headBg: "#6F8F72", headText: "#FFFFFF", row: "#E6ECE2", line: "#D3DCCF", accent: "#6F8F72" },
+  navy: { bg: "#FFFFFF", text: "#14213D", muted: "#5C6B88", headBg: "#14213D", headText: "#FFFFFF", row: "#EEF1F7", line: "#D8DEEA", accent: "#FCA311" },
+  blush: { bg: "#FFF5F5", text: "#4A2C2C", muted: "#9B7272", headBg: "#E8A0A0", headText: "#4A2C2C", row: "#FBE6E6", line: "#F1D0D0", accent: "#D97B7B" },
+  mono: { bg: "#FFFFFF", text: "#000000", muted: "#555555", headBg: "#000000", headText: "#FFFFFF", row: "#F2F2F2", line: "#DDDDDD", accent: "#000000" },
+};
+
 export type ChartOptions = {
   title: string;
   subtitle: string;
   footer: string;
+  /** Eski secim; palette yoksa bundan */
   theme: ChartTheme;
   accent: string;
   unit: ChartUnit;
@@ -30,116 +48,306 @@ export type ChartOptions = {
   careLabels: Record<CareItem, string>;
   /** siparis adimlari / urun detaylari: satir basina bir madde */
   lines: string[];
+  // --- ozellestirme (hepsi istege bagli) ---
+  palette?: ChartPalette;
+  titleFont?: string;
+  bodyFont?: string;
+  /** 0.7 - 1.5 */
+  titleScale?: number;
+  bodyScale?: number;
+  bold?: boolean;
+  radius?: number;
+  border?: boolean;
+  ratio?: ChartRatio;
+  bgImage?: CanvasImageSource | null;
+  /** 0 - 1: arka plan gorselinin ustune bg rengi ortusu */
+  bgOverlay?: number;
+  logo?: CanvasImageSource | null;
+  logoPos?: "top" | "bottom";
+  shopName?: string;
+  slogan?: string;
+  watermark?: boolean;
+  /** Beden tablosu: tisort silueti uzerinde olcu oklari */
+  diagram?: boolean;
+  /** Renk tablosu */
+  swatch?: SwatchShape;
+  columns?: number;
 };
 
-const THEMES: Record<ChartTheme, { bg: string; fg: string; muted: string; row: string; line: string }> = {
-  light: { bg: "#FFFFFF", fg: "#1D1D1F", muted: "#6B6B70", row: "#F4F4F6", line: "#E2E2E6" },
-  dark: { bg: "#17171A", fg: "#F5F5F7", muted: "#A1A1A8", row: "#232328", line: "#34343A" },
-  warm: { bg: "#FBF6EE", fg: "#2B2420", muted: "#7A6E64", row: "#F2E9DC", line: "#E3D6C4" },
-};
-
-const FONT = "Inter, 'Helvetica Neue', Arial, sans-serif";
+const SANS = "Inter, 'Helvetica Neue', Arial, sans-serif";
 const fmtNum = (v: number) => String(Math.round(v * 100) / 100);
 const cm = (v: number) => String(Math.round(v * 2.54 * 10) / 10);
+export const ratioHeight = (r: ChartRatio | undefined): number => (r === "4:5" ? 2500 : r === "3:4" ? 2667 : 2000);
 
-function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+type Ctx = CanvasRenderingContext2D;
+type Env = { ctx: Ctx; o: ChartOptions; p: ChartPalette; W: number; H: number; tf: string; bf: string; ts: number; bs: number; weight: number };
+
+function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+  ctx.roundRect(x, y, w, h, Math.max(0, r));
 }
 
-/** Metni verilen genislige sigacak kadar kucultur. */
-function fitText(ctx: CanvasRenderingContext2D, text: string, maxW: number, size: number, weight = 600, min = 18): number {
+/** Metni verilen genislige sigacak kadar kucultur; doner: kullanilan boyut. */
+function fit(ctx: Ctx, text: string, maxW: number, size: number, weight: number, font: string, min = 16): number {
   let s = size;
-  ctx.font = `${weight} ${s}px ${FONT}`;
+  ctx.font = `${weight} ${s}px ${font}`;
   while (s > min && ctx.measureText(text).width > maxW) {
     s -= 2;
-    ctx.font = `${weight} ${s}px ${FONT}`;
+    ctx.font = `${weight} ${s}px ${font}`;
   }
   return s;
 }
 
-function header(ctx: CanvasRenderingContext2D, o: ChartOptions, th: (typeof THEMES)[ChartTheme]): number {
-  const W = CHART_SIZE;
-  ctx.fillStyle = th.bg;
-  ctx.fillRect(0, 0, W, W);
-  ctx.fillStyle = o.accent;
-  ctx.fillRect(0, 0, W, 18);
+const fontStack = (f: string | undefined) => (f ? `'${f}', ${SANS}` : SANS);
+
+/** Gorseli kutuya "contain" cizer. */
+function drawContain(ctx: Ctx, img: CanvasImageSource, x: number, y: number, w: number, h: number) {
+  const iw = (img as { width: number }).width || 1;
+  const ih = (img as { height: number }).height || 1;
+  const k = Math.min(w / iw, h / ih);
+  ctx.drawImage(img, x + (w - iw * k) / 2, y + (h - ih * k) / 2, iw * k, ih * k);
+}
+/** Gorseli tuvali kaplayacak sekilde ("cover") cizer. */
+function drawCover(ctx: Ctx, img: CanvasImageSource, W: number, H: number) {
+  const iw = (img as { width: number }).width || 1;
+  const ih = (img as { height: number }).height || 1;
+  const k = Math.max(W / iw, H / ih);
+  ctx.drawImage(img, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
+}
+
+/** Arka plan, ust bant, logo, baslik; doner: icerigin basladigi y. */
+function header(e: Env): number {
+  const { ctx, o, p, W, H } = e;
+  ctx.fillStyle = p.bg;
+  ctx.fillRect(0, 0, W, H);
+  if (o.bgImage) {
+    drawCover(ctx, o.bgImage, W, H);
+    ctx.globalAlpha = o.bgOverlay ?? 0.8;
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+  if (o.border) {
+    ctx.strokeStyle = p.accent;
+    ctx.lineWidth = 16;
+    rr(ctx, 40, 40, W - 80, H - 80, (o.radius ?? 24) + 16);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(0, 0, W, 18);
+  }
+  let y = 120;
+  if (o.logo && (o.logoPos ?? "top") === "top") {
+    drawContain(ctx, o.logo, W / 2 - 220, y, 440, 150);
+    y += 190;
+  } else if (o.shopName?.trim() && (o.logoPos ?? "top") === "top") {
+    ctx.textAlign = "center";
+    ctx.fillStyle = p.accent;
+    fit(ctx, o.shopName.toUpperCase(), W - 300, 46 * e.bs, 700, e.bf);
+    ctx.fillText(o.shopName.toUpperCase(), W / 2, y + 40);
+    y += 80;
+  }
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = th.fg;
-  fitText(ctx, o.title, W - 200, 120, 800);
-  ctx.fillText(o.title, W / 2, 230);
-  let y = 230;
+  ctx.fillStyle = p.text;
+  const tsz = fit(ctx, o.title, W - 220, 120 * e.ts, e.weight + 100 > 900 ? 900 : e.weight + 100, e.tf);
+  ctx.fillText(o.title, W / 2, y + tsz);
+  y += tsz + 20;
   if (o.subtitle.trim()) {
-    ctx.fillStyle = th.muted;
-    fitText(ctx, o.subtitle, W - 240, 54, 500);
-    ctx.fillText(o.subtitle, W / 2, 320);
-    y = 320;
+    ctx.fillStyle = p.muted;
+    const ssz = fit(ctx, o.subtitle, W - 260, 52 * e.bs, 500, e.bf);
+    ctx.fillText(o.subtitle, W / 2, y + ssz);
+    y += ssz + 10;
   }
-  return y + 90;
+  return y + 70;
 }
 
-function footer(ctx: CanvasRenderingContext2D, o: ChartOptions, th: (typeof THEMES)[ChartTheme]) {
-  if (!o.footer.trim()) return;
+/** Alt bolge yuksekligi (alt not + logo/magaza/slogan) */
+function bottomSpace(o: ChartOptions): number {
+  let h = 90;
+  if (o.footer.trim()) h += 60;
+  if ((o.logoPos === "bottom" && (o.logo || o.shopName?.trim())) || o.slogan?.trim()) h += 120;
+  return h;
+}
+
+function footer(e: Env) {
+  const { ctx, o, p, W, H } = e;
+  let y = H - 80;
   ctx.textAlign = "center";
-  ctx.fillStyle = th.muted;
-  fitText(ctx, o.footer, CHART_SIZE - 200, 40, 500);
-  ctx.fillText(o.footer, CHART_SIZE / 2, CHART_SIZE - 80);
+  ctx.textBaseline = "alphabetic";
+  if (o.slogan?.trim()) {
+    ctx.fillStyle = p.accent;
+    fit(ctx, o.slogan, W - 300, 44 * e.bs, 600, e.tf);
+    ctx.fillText(o.slogan, W / 2, y);
+    y -= 70;
+  }
+  if (o.logoPos === "bottom") {
+    if (o.logo) {
+      drawContain(ctx, o.logo, W / 2 - 180, y - 110, 360, 110);
+      y -= 130;
+    } else if (o.shopName?.trim()) {
+      ctx.fillStyle = p.accent;
+      fit(ctx, o.shopName.toUpperCase(), W - 300, 44 * e.bs, 700, e.bf);
+      ctx.fillText(o.shopName.toUpperCase(), W / 2, y);
+      y -= 70;
+    }
+  }
+  if (o.footer.trim()) {
+    ctx.fillStyle = p.muted;
+    fit(ctx, o.footer, W - 220, 40 * e.bs, 500, e.bf);
+    ctx.fillText(o.footer, W / 2, y);
+  }
+  if (o.watermark && o.shopName?.trim()) {
+    ctx.save();
+    ctx.globalAlpha = 0.06;
+    ctx.fillStyle = p.text;
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate(-Math.PI / 7);
+    fit(ctx, o.shopName.toUpperCase(), W * 1.1, 220, 900, e.tf);
+    ctx.fillText(o.shopName.toUpperCase(), 0, 0);
+    ctx.restore();
+  }
 }
 
-function drawSize(ctx: CanvasRenderingContext2D, d: ChartData, o: ChartOptions, th: (typeof THEMES)[ChartTheme], top: number) {
+/** Tisort silueti ve genislik / boy / kol oklari (olcu cizimi). */
+function teeDiagram(ctx: Ctx, x: number, y: number, w: number, h: number, p: ChartPalette, labels: { width: string; length: string; sleeve: string | null }, font: string) {
+  const s = Math.min(w, h * 1.05);
+  const ox = x + (w - s) / 2;
+  const oy = y + (h - s * 0.95) / 2;
+  const P = (px: number, py: number): [number, number] => [ox + px * s, oy + py * s];
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  const pts: [number, number][] = [
+    [0.36, 0.06], [0.14, 0.17], [0.03, 0.38], [0.18, 0.45], [0.25, 0.33], [0.25, 0.92], [0.75, 0.92], [0.75, 0.33], [0.82, 0.45], [0.97, 0.38], [0.86, 0.17], [0.64, 0.06],
+  ];
+  ctx.moveTo(...P(...pts[0]));
+  for (const q of pts.slice(1)) ctx.lineTo(...P(...q));
+  ctx.quadraticCurveTo(...P(0.5, 0.17), ...P(0.36, 0.06));
+  ctx.closePath();
+  ctx.fillStyle = p.row;
+  ctx.fill();
+  ctx.strokeStyle = p.muted;
+  ctx.lineWidth = s * 0.006;
+  ctx.stroke();
+  const arrow = (a: [number, number], b: [number, number], label: string, lx: number, ly: number) => {
+    ctx.strokeStyle = p.accent;
+    ctx.fillStyle = p.accent;
+    ctx.lineWidth = s * 0.008;
+    ctx.beginPath();
+    ctx.moveTo(...a);
+    ctx.lineTo(...b);
+    ctx.stroke();
+    for (const [from, to] of [
+      [a, b],
+      [b, a],
+    ] as [[number, number], [number, number]][]) {
+      const ang = Math.atan2(to[1] - from[1], to[0] - from[0]);
+      const hl = s * 0.035;
+      ctx.beginPath();
+      ctx.moveTo(...to);
+      ctx.lineTo(to[0] - hl * Math.cos(ang - 0.45), to[1] - hl * Math.sin(ang - 0.45));
+      ctx.lineTo(to[0] - hl * Math.cos(ang + 0.45), to[1] - hl * Math.sin(ang + 0.45));
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = p.text;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 ${Math.round(s * 0.045)}px ${font}`;
+    ctx.fillText(label, lx, ly);
+  };
+  const wa = P(0.27, 0.6);
+  const wb = P(0.73, 0.6);
+  arrow(wa, wb, labels.width, (wa[0] + wb[0]) / 2, wa[1] - s * 0.05);
+  const la = P(0.62, 0.1);
+  const lb = P(0.62, 0.9);
+  arrow(la, lb, labels.length, la[0] + s * 0.09, (la[1] + lb[1]) / 2);
+  if (labels.sleeve) {
+    const sa = P(0.13, 0.2);
+    const sb = P(0.04, 0.37);
+    arrow(sa, sb, labels.sleeve, sa[0] - s * 0.06, (sa[1] + sb[1]) / 2 + s * 0.02);
+  }
+  ctx.restore();
+}
+
+function drawSize(e: Env, d: ChartData, top: number) {
+  const { ctx, o, p, W, H } = e;
   const sizes = d.sizes.filter((s) => d.sizeChart[s]);
-  const W = CHART_SIZE;
-  const left = 120;
-  const width = W - 240;
+  const bottom = H - bottomSpace(o);
+  let left = 120;
+  let width = W - 240;
+  if (o.diagram) {
+    const dh = Math.min(560, (bottom - top) * 0.42);
+    teeDiagram(ctx, left, top, width, dh, p, { width: "Width", length: "Length", sleeve: o.showSleeve ? "Sleeve" : null }, e.bf);
+    top += dh + 40;
+  }
   const cols = ["Size", "Width", "Length", ...(o.showSleeve ? ["Sleeve"] : [])];
   const colW = width / cols.length;
-  const bottom = W - (o.footer.trim() ? 200 : 140);
-  const rowH = Math.min(150, (bottom - top - 40) / (sizes.length + 1));
-  // baslik satiri
-  ctx.fillStyle = o.accent;
-  rr(ctx, left, top, width, rowH, 24);
+  const rowH = Math.min(150, (bottom - top - 20) / (sizes.length + 1));
+  const rad = o.radius ?? 24;
+  ctx.fillStyle = p.headBg;
+  rr(ctx, left, top, width, rowH, rad);
   ctx.fill();
-  ctx.fillStyle = "#FFFFFF";
+  ctx.fillStyle = p.headText;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const unitLabel = o.unit === "in" ? "in" : o.unit === "cm" ? "cm" : "in / cm";
   cols.forEach((c, i) => {
     const label = i === 0 ? c : `${c} (${unitLabel})`;
-    fitText(ctx, label, colW - 30, Math.min(56, rowH * 0.42), 700);
+    fit(ctx, label, colW - 30, Math.min(56, rowH * 0.42) * e.bs, 700, e.bf);
     ctx.fillText(label, left + colW * i + colW / 2, top + rowH / 2);
   });
   sizes.forEach((s, r) => {
     const y = top + rowH * (r + 1);
     if (r % 2 === 0) {
-      ctx.fillStyle = th.row;
+      ctx.fillStyle = p.row;
       ctx.fillRect(left, y, width, rowH);
     }
     const row = d.sizeChart[s];
     const vals = [row.width, row.length, ...(o.showSleeve ? [row.sleeve] : [])];
     const cells = [s, ...vals.map((v) => (o.unit === "in" ? fmtNum(v) : o.unit === "cm" ? cm(v) : `${fmtNum(v)} / ${cm(v)}`))];
     cells.forEach((txt, i) => {
-      ctx.fillStyle = i === 0 ? th.fg : th.fg;
-      fitText(ctx, txt, colW - 30, Math.min(58, rowH * 0.45), i === 0 ? 800 : 500);
+      ctx.fillStyle = p.text;
+      fit(ctx, txt, colW - 30, Math.min(58, rowH * 0.45) * e.bs, i === 0 ? 800 : e.weight, e.bf);
       ctx.fillText(txt, left + colW * i + colW / 2, y + rowH / 2);
     });
   });
-  ctx.strokeStyle = th.line;
+  ctx.strokeStyle = p.line;
   ctx.lineWidth = 3;
-  rr(ctx, left, top, width, rowH * (sizes.length + 1), 24);
+  rr(ctx, left, top, width, rowH * (sizes.length + 1), rad);
   ctx.stroke();
-  if (sizes.length === 0) {
-    ctx.fillStyle = th.muted;
-    ctx.font = `500 48px ${FONT}`;
-    ctx.fillText("—", W / 2, top + 200);
-  }
+  left = 0;
+  width = 0;
 }
 
-function drawColors(ctx: CanvasRenderingContext2D, d: ChartData, o: ChartOptions, th: (typeof THEMES)[ChartTheme], top: number) {
+/** Renk kutucugu: kare, daire ya da tisort silueti. */
+function swatch(ctx: Ctx, shape: SwatchShape, x: number, y: number, s: number, fill: string, line: string, radius: number) {
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = Math.max(3, s * 0.02);
+  if (shape === "circle") {
+    ctx.beginPath();
+    ctx.arc(x + s / 2, y + s / 2, s / 2, 0, Math.PI * 2);
+  } else if (shape === "tee") {
+    const P = (px: number, py: number): [number, number] => [x + px * s, y + py * s];
+    ctx.beginPath();
+    const pts: [number, number][] = [[0.36, 0.06], [0.14, 0.17], [0.03, 0.38], [0.18, 0.45], [0.25, 0.33], [0.25, 0.95], [0.75, 0.95], [0.75, 0.33], [0.82, 0.45], [0.97, 0.38], [0.86, 0.17], [0.64, 0.06]];
+    ctx.moveTo(...P(...pts[0]));
+    for (const q of pts.slice(1)) ctx.lineTo(...P(...q));
+    ctx.quadraticCurveTo(...P(0.5, 0.17), ...P(0.36, 0.06));
+    ctx.closePath();
+  } else rr(ctx, x, y, s, s, Math.min(s * 0.3, radius));
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawColors(e: Env, d: ChartData, top: number) {
+  const { ctx, o, p, W, H } = e;
   const n = d.colors.length;
-  const W = CHART_SIZE;
-  const bottom = W - (o.footer.trim() ? 200 : 120);
-  const cols = n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : n <= 30 ? 5 : n <= 42 ? 6 : 7;
+  const bottom = H - bottomSpace(o);
+  const auto = n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : n <= 30 ? 5 : n <= 42 ? 6 : 7;
+  const cols = Math.max(1, Math.min(10, o.columns || auto));
   const rows = Math.max(1, Math.ceil(n / cols));
   const cellW = (W - 200) / cols;
   const cellH = (bottom - top) / rows;
@@ -149,20 +357,15 @@ function drawColors(ctx: CanvasRenderingContext2D, d: ChartData, o: ChartOptions
   d.colors.forEach((c, i) => {
     const cx = 100 + cellW * (i % cols) + cellW / 2;
     const cy = top + cellH * Math.floor(i / cols);
-    ctx.fillStyle = c.hex ?? "#CCCCCC";
-    rr(ctx, cx - sw / 2, cy + 10, sw, sw, sw * 0.18);
-    ctx.fill();
-    ctx.strokeStyle = th.line;
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.fillStyle = th.fg;
-    fitText(ctx, c.name, cellW - 20, Math.max(22, Math.min(46, cellH * 0.13)), 600, 16);
+    swatch(ctx, o.swatch ?? "square", cx - sw / 2, cy + 10, sw, c.hex ?? "#CCCCCC", p.line, o.radius ?? 24);
+    ctx.fillStyle = p.text;
+    fit(ctx, c.name, cellW - 20, Math.max(22, Math.min(46, cellH * 0.13)) * e.bs, e.weight, e.bf, 14);
     ctx.fillText(c.name, cx, cy + 10 + sw + Math.max(30, Math.min(56, cellH * 0.16)));
   });
 }
 
 /** Basit cizgi ikonlari (bakim talimati). */
-function careIcon(ctx: CanvasRenderingContext2D, item: CareItem, x: number, y: number, s: number, color: string) {
+function careIcon(ctx: Ctx, item: CareItem, x: number, y: number, s: number, color: string) {
   ctx.save();
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
@@ -275,11 +478,11 @@ function careIcon(ctx: CanvasRenderingContext2D, item: CareItem, x: number, y: n
   ctx.restore();
 }
 
-function drawCare(ctx: CanvasRenderingContext2D, o: ChartOptions, th: (typeof THEMES)[ChartTheme], top: number) {
+function drawCare(e: Env, top: number) {
+  const { ctx, o, p, W, H } = e;
   const items = o.care.length ? o.care : [...CARE_ITEMS];
-  const W = CHART_SIZE;
-  const bottom = W - (o.footer.trim() ? 200 : 120);
-  const cols = items.length <= 4 ? 2 : items.length <= 6 ? 3 : 4;
+  const bottom = H - bottomSpace(o);
+  const cols = Math.max(1, Math.min(6, o.columns || (items.length <= 4 ? 2 : items.length <= 6 ? 3 : 4)));
   const rows = Math.ceil(items.length / cols);
   const cellW = (W - 200) / cols;
   const cellH = (bottom - top) / rows;
@@ -289,55 +492,69 @@ function drawCare(ctx: CanvasRenderingContext2D, o: ChartOptions, th: (typeof TH
   items.forEach((it, i) => {
     const cx = 100 + cellW * (i % cols) + cellW / 2;
     const cy = top + cellH * Math.floor(i / cols);
-    careIcon(ctx, it, cx - s / 2, cy + 10, s, o.accent);
-    ctx.fillStyle = th.fg;
+    careIcon(ctx, it, cx - s / 2, cy + 10, s, p.accent);
+    ctx.fillStyle = p.text;
     const label = o.careLabels[it] ?? it;
-    fitText(ctx, label, cellW - 30, Math.min(52, s * 0.2), 600, 18);
+    fit(ctx, label, cellW - 30, Math.min(52, s * 0.2) * e.bs, e.weight, e.bf, 16);
     ctx.fillText(label, cx, cy + s + 80);
   });
 }
 
-function drawLines(ctx: CanvasRenderingContext2D, o: ChartOptions, th: (typeof THEMES)[ChartTheme], top: number, numbered: boolean) {
+function drawLines(e: Env, top: number, numbered: boolean) {
+  const { ctx, o, p, W, H } = e;
   const lines = o.lines.map((l) => l.trim()).filter(Boolean).slice(0, 10);
-  const W = CHART_SIZE;
-  const bottom = W - (o.footer.trim() ? 200 : 120);
+  const bottom = H - bottomSpace(o);
   const rowH = Math.min(220, (bottom - top) / Math.max(1, lines.length));
-  // Maddeler dikeyde ortalanir (az maddede altta bosluk kalmasin)
   const start = top + Math.max(0, (bottom - top - rowH * lines.length) / 2);
   ctx.textBaseline = "middle";
   lines.forEach((l, i) => {
     const y = start + rowH * i + rowH / 2;
     const r = Math.min(70, rowH * 0.36);
-    ctx.fillStyle = o.accent;
+    ctx.fillStyle = p.accent;
     ctx.beginPath();
     ctx.arc(200, y, numbered ? r : r * 0.35, 0, Math.PI * 2);
     ctx.fill();
     if (numbered) {
-      ctx.fillStyle = "#FFFFFF";
+      ctx.fillStyle = p.headText;
       ctx.textAlign = "center";
-      ctx.font = `800 ${Math.round(r * 1.1)}px ${FONT}`;
+      ctx.font = `800 ${Math.round(r * 1.1)}px ${e.tf}`;
       ctx.fillText(String(i + 1), 200, y + 4);
     }
-    ctx.fillStyle = th.fg;
+    ctx.fillStyle = p.text;
     ctx.textAlign = "left";
-    fitText(ctx, l, W - 420, Math.min(64, rowH * 0.34), 600, 20);
+    fit(ctx, l, W - 420, Math.min(64, rowH * 0.34) * e.bs, e.weight, e.bf, 20);
     ctx.fillText(l, 320, y);
   });
 }
 
-/** Chart'i cizer; doner: 2000x2000 canvas. */
+/** Chart'i cizer; doner: canvas (genislik 2000, yukseklik orana gore). */
 export function renderChart(kind: ChartKind, d: ChartData, o: ChartOptions): HTMLCanvasElement {
+  const W = CHART_W;
+  const H = ratioHeight(o.ratio);
   const c = document.createElement("canvas");
-  c.width = CHART_SIZE;
-  c.height = CHART_SIZE;
+  c.width = W;
+  c.height = H;
   const ctx = c.getContext("2d")!;
-  const th = THEMES[o.theme];
-  const top = header(ctx, o, th);
-  if (kind === "size") drawSize(ctx, d, o, th, top);
-  else if (kind === "color") drawColors(ctx, d, o, th, top);
-  else if (kind === "care") drawCare(ctx, o, th, top);
-  else drawLines(ctx, o, th, top, kind === "order");
-  footer(ctx, o, th);
+  const base = PALETTES[o.theme] ?? PALETTES.light;
+  const p: ChartPalette = o.palette ?? { ...base, accent: o.accent, headBg: o.accent };
+  const e: Env = {
+    ctx,
+    o,
+    p,
+    W,
+    H,
+    tf: fontStack(o.titleFont),
+    bf: fontStack(o.bodyFont),
+    ts: Math.min(1.5, Math.max(0.6, o.titleScale ?? 1)),
+    bs: Math.min(1.5, Math.max(0.6, o.bodyScale ?? 1)),
+    weight: o.bold ? 700 : 500,
+  };
+  const top = header(e);
+  if (kind === "size") drawSize(e, d, top);
+  else if (kind === "color") drawColors(e, d, top);
+  else if (kind === "care") drawCare(e, top);
+  else drawLines(e, top, kind === "order");
+  footer(e);
   return c;
 }
 

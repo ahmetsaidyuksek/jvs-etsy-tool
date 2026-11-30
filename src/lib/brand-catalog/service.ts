@@ -5,7 +5,9 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { createProfile, getProfile, ProfileError, setProfileVariations } from "@/lib/repositories/profiles";
 import { getCostDefaults } from "@/lib/settings";
-import { buildModelsVariations, defaultStyleLabel, mergePrices, parseProfileModels, type BuildModel, type BuildReport, type VariationsInput } from "./multi-profile";
+import { linkMockupsToProfile } from "@/lib/mockup-library/service";
+import { hasPrintBox, modelMockupStatus, type MockupLite, type ModelMockupStatus } from "./mockup-match";
+import { buildModelsVariations, defaultStyleLabel, mergePrices, parseIdList, parseProfileModels, profileModelIds, type BuildModel, type BuildReport, type VariationsInput } from "./multi-profile";
 import { guessColorHex } from "@/lib/colors/guess";
 import { CatalogError } from "./errors";
 import { getCatalogStyle } from "./tree";
@@ -78,7 +80,7 @@ export async function copyStyleColors(fromKey: string, toKey: string): Promise<{
   return addStyleColors(toKey, src.map((s) => s.colorId));
 }
 
-export type ProfileFromStyleResult = { id: string; name: string };
+export type ProfileFromStyleResult = { id: string; name: string; linkedMockups?: number };
 export type ProfileModelEntry = { id: string; label: string };
 
 async function loadBuildModels(entries: readonly ProfileModelEntry[]): Promise<BuildModel[]> {
@@ -97,9 +99,37 @@ async function generalCost(): Promise<number> {
 }
 
 /** Olusturma ekranindaki canli kontrol: bedenler, renkler, model basina eksikler, kapali kombinasyonlar, urun siniri. */
-export async function previewProfileFromModels(entries: readonly ProfileModelEntry[]): Promise<BuildReport> {
+export type ComposePreview = BuildReport & { mockups: { label: string; matched: number; missingColors: string[]; noBox: number }[] };
+
+export async function previewProfileFromModels(entries: readonly ProfileModelEntry[]): Promise<ComposePreview> {
   if (entries.length === 0) throw new CatalogError("brand.err.pickColors");
-  return buildModelsVariations(await loadBuildModels(entries), await generalCost()).report;
+  const models = await loadBuildModels(entries);
+  const report = buildModelsVariations(models, await generalCost()).report;
+  const st = await modelsMockupStatus(models.map((m) => ({ id: m.style.key, label: m.label })));
+  return { ...report, mockups: models.map((m) => ({ label: m.label || m.style.name, matched: st[m.style.key]?.matched.length ?? 0, missingColors: st[m.style.key]?.missingColors ?? [], noBox: st[m.style.key]?.noBox.length ?? 0 })) };
+}
+
+/** Profil sayfasi: bu profile gelen model gorselleri ve profilde kapatilanlar. */
+export async function profileModelMedia(profileId: string): Promise<{ id: string; title: string; fileName: string; model: string; on: boolean }[]> {
+  const p = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { catalogStyle: true, catalogModels: true, modelMediaOff: true } });
+  if (!p) return [];
+  const ids = profileModelIds(p);
+  const off = new Set(parseIdList(p.modelMediaOff));
+  const rows = await prisma.modelMedia.findMany({ where: { modelId: { in: ids }, include: true, status: "uploaded" }, include: { model: { select: { code: true, name: true } } }, orderBy: [{ rank: "asc" }, { createdAt: "asc" }] });
+  const order = new Map(ids.map((id, i) => [id, i]));
+  return rows
+    .sort((a, b) => (order.get(a.modelId) ?? 0) - (order.get(b.modelId) ?? 0))
+    .map((r) => ({ id: r.id, title: r.title, fileName: r.fileName, model: r.model.code || r.model.name, on: !off.has(r.id) }));
+}
+
+/** Model gorselini bu profilde ilana ekle / ekleme. */
+export async function setProfileModelMedia(profileId: string, mediaId: string, on: boolean): Promise<void> {
+  const p = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { modelMediaOff: true } });
+  if (!p) throw new CatalogError("ctlg.err.notFound");
+  const off = new Set(parseIdList(p.modelMediaOff));
+  if (on) off.delete(mediaId);
+  else off.add(mediaId);
+  await prisma.listingProfile.update({ where: { id: profileId }, data: { modelMediaOff: JSON.stringify([...off]) } });
 }
 
 /**
@@ -136,7 +166,8 @@ export async function createProfileFromModels(entries: readonly ProfileModelEntr
   }
   const stored = models.map((m, i) => ({ id: m.style.key, label: models.length > 1 ? m.label : (entries[i].label ?? "") }));
   await prisma.listingProfile.update({ where: { id: created.id }, data: { catalogModels: JSON.stringify(stored) } });
-  return { id: created.id, name: created.name };
+  const linkedMockups = await autoLinkProfileMockups(created.id);
+  return { id: created.id, name: created.name, linkedMockups };
 }
 
 /** Tek modelden profil (model sayfasi). */
@@ -158,7 +189,7 @@ export async function profileModelEntries(profileId: string): Promise<ProfileMod
   return p.catalogStyle ? [{ id: p.catalogStyle, label: "" }] : [];
 }
 
-export type SyncPreview = { report: BuildReport; changes: string[] };
+export type SyncPreview = { report: BuildReport; changes: string[]; linkedMockups?: number };
 
 function describeChanges(prev: VariationsInput, next: VariationsInput): string[] {
   const out: string[] = [];
@@ -221,5 +252,38 @@ export async function applyProfileSync(profileId: string): Promise<SyncPreview> 
     if (err instanceof ProfileError) throw new CatalogError("brand.err.profileFailed");
     throw err;
   }
-  return { report, changes: describeChanges(prevInput, next) };
+  const linkedMockups = await autoLinkProfileMockups(profileId);
+  return { report, changes: describeChanges(prevInput, next), linkedMockups };
+}
+
+// --- Bos mockup'lar: model durumu (baski kutusu uyarisi) ve profile otomatik baglama ------------------------------
+
+async function libraryLite(): Promise<MockupLite[]> {
+  const rows = await prisma.libraryMockup.findMany({ where: { status: "uploaded" }, select: { id: true, colorId: true, garmentType: true, fileName: true, printAreas: true, color: { select: { name: true } } } });
+  return rows.map((r) => ({ id: r.id, colorId: r.colorId, colorName: r.color.name, garmentType: r.garmentType, fileName: r.fileName, hasBox: hasPrintBox(r.printAreas) }));
+}
+
+/** Modellerin bos mockup durumu: uygun mockup, mockup'i olmayan renkler, baski kutusu cizilmemis mockup'lar. */
+export async function modelsMockupStatus(entries: readonly { id: string; label?: string }[]): Promise<Record<string, ModelMockupStatus>> {
+  const lib = await libraryLite();
+  const out: Record<string, ModelMockupStatus> = {};
+  for (const e of entries) {
+    const s = await getCatalogStyle(e.id);
+    if (!s) continue;
+    const colors = (s.colorIds ?? []).map((id) => ({ id, name: s.colorNames?.[id] ?? id }));
+    out[e.id] = modelMockupStatus({ kind: s.kind, name: s.name, label: e.label, colors }, lib);
+  }
+  return out;
+}
+
+/**
+ * Profilin modellerine uyan bos mockup'lari profile baglar (renk + tisort turu; var olanlar atlanir).
+ * Profil olusturulunca ve "Modellerden guncelle"de calisir. Doner: yeni baglanan sayisi.
+ */
+export async function autoLinkProfileMockups(profileId: string): Promise<number> {
+  const entries = await profileModelEntries(profileId);
+  if (entries.length === 0) return 0;
+  const status = await modelsMockupStatus(entries);
+  const ids = [...new Set(entries.flatMap((e) => status[e.id]?.matched ?? []))];
+  return ids.length ? linkMockupsToProfile(profileId, ids) : 0;
 }

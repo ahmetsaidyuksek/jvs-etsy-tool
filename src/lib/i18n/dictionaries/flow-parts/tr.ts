@@ -276,7 +276,7 @@ export const flowPartsTr = {
       cost: "Maliyet",
       fillCost: "İlk maliyeti boşlara uygula",
       builder: "Chart oluştur",
-      builderHint: "Modelin verilerinden 2000×2000 PNG çizilir (tarayıcıda, ücretsiz). Metinler Etsy alıcıları için İngilizce; hepsini değiştirebilirsin.",
+      builderHint: "Modelin verilerinden PNG çizilir (genişlik 2000 px, tarayıcıda, ücretsiz). Metinler Etsy alıcıları için İngilizce; hepsini değiştirebilirsin. Stil ayarların bu tarayıcıda saklanır, bütün modellerde aynı görünür.",
       kinds: {
         size: "Beden tablosu",
         color: "Renk tablosu",
@@ -306,7 +306,69 @@ export const flowPartsTr = {
       footer: "Alt not",
       addToModel: "Modele ekle",
       noSizes: "Modelde ölçü tablosu yok; önce Düzenle'den bedenlerin ölçülerini gir.",
-      noColors: "Modelde renk yok; önce yukarıdan renk seç."
+      noColors: "Modelde renk yok; önce yukarıdan renk seç.",
+      st: {
+        title: "Stil",
+        hint: "Tüm chart'lar ve modeller için ortak; bu tarayıcıda hatırlanır.",
+        reset: "Varsayılana dön",
+        tabs: {
+          font: "Yazı",
+          color: "Renk",
+          brand: "Marka",
+          layout: "Düzen"
+        },
+        titleFont: "Başlık yazı tipi",
+        bodyFont: "Metin yazı tipi",
+        titleSize: "Başlık boyutu",
+        bodySize: "Metin boyutu",
+        bold: "Kalın metin",
+        palettes: {
+          light: "Açık",
+          dark: "Koyu",
+          warm: "Sıcak",
+          sage: "Adaçayı",
+          navy: "Lacivert",
+          blush: "Pudra",
+          mono: "Siyah beyaz"
+        },
+        c: {
+          bg: "Arka plan",
+          text: "Yazı",
+          muted: "Soluk yazı",
+          headBg: "Başlık satırı",
+          headText: "Başlık satırı yazısı",
+          row: "Satır zemini",
+          line: "Çizgi",
+          accent: "Vurgu"
+        },
+        bgImage: "Arka plan görseli",
+        bgOverlay: "Görsel üstü renk örtüsü",
+        radius: "Köşe yuvarlaklığı",
+        border: "Çerçeve",
+        logo: "Logo",
+        shopName: "Mağaza adı",
+        slogan: "Slogan (alta)",
+        logoPos: "Logo / mağaza adı yeri",
+        pos: {
+          top: "Üstte",
+          bottom: "Altta"
+        },
+        watermark: "Mağaza adını filigran olarak ekle",
+        ratio: "Görsel oranı",
+        swatch: "Renk kutucuğu şekli",
+        shape: {
+          square: "Kare",
+          circle: "Daire",
+          tee: "Tişört"
+        },
+        columns: "Sütun sayısı",
+        columnsHint: "Renk ve bakım chart'larında; 0 = otomatik.",
+        auto: "Otomatik",
+        diagram: "Tişört çizimi üzerinde ölçü okları",
+        pick: "Seç",
+        clear: "Kaldır",
+        badImage: "Görsel okunamadı."
+      }
     },
     order: {
       alpha: "A–Z",
@@ -409,7 +471,23 @@ export const flowPartsTr = {
       opened: "{count} kombinasyon açılacak",
       costs: "Maliyetler güncellenecek",
       apply: "Uygula",
-      done: "Profil modellerden güncellendi."
+      done: "Profil modellerden güncellendi.",
+      linked: "{count} boş mockup profile bağlandı.",
+      mediaTitle: "Model görselleri (chart'lar dahil)",
+      mediaEmpty: "Bağlı modellerde henüz sabit görsel yok. Katalogdaki model sayfasından ekleyebilirsin.",
+      mediaHint: "Taslak gönderiminde profil fotoğraflarından sonra eklenir. Bu profilde istemediklerinin işaretini kaldır."
+    },
+    mock: {
+      title: "Boş mockuplar",
+      matched: "Bu modele uyan {count} boş mockup var (renk + tür).",
+      allGood: "hepsi tamam",
+      noBox: "{count} mockupta baskı kutusu yok",
+      missing: "Mockupu olmayan renkler: {list}",
+      noBoxTitle: "{count} mockupta baskı kutusu yok",
+      noBoxHint: "Baskı kutusu olmayan mockuplara tasarım yerleştirilemez. Boş mockuplar sayfasında kutuyu çiz.",
+      missingTitle: "{count} rengin boş mockupu yok",
+      cardBadge: "{count} uyarı",
+      cardHint: "Baskı kutusu olmayan ya da mockupu eksik renkler var."
     }
   },
   studio: {

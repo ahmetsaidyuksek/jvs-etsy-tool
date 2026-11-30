@@ -15,10 +15,12 @@ import {
   previewProfileSync,
   removeStyleColors,
   type ProfileFromStyleResult,
+  setProfileModelMedia,
+  type ComposePreview,
   type ProfileModelEntry,
   type SyncPreview,
 } from "@/lib/brand-catalog/service";
-import type { BuildReport } from "@/lib/brand-catalog/multi-profile";
+
 import { createBrand, createCategory, createModel, deleteBrand, deleteCategory, deleteModel, renameBrand, renameCategory, setCategoryTaxonomy, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
 import { getT } from "@/lib/i18n/server";
 import type { TranslationKey } from "@/lib/i18n/types";
@@ -216,7 +218,7 @@ export async function setModelTaxonomyAction(id: string, taxonomyId: number | nu
 
 const entriesSchema = z.array(z.object({ id: id64, label: z.string().max(40) })).min(1).max(10);
 
-export async function previewProfileFromModelsAction(entries: ProfileModelEntry[]): Promise<CatalogResult<BuildReport>> {
+export async function previewProfileFromModelsAction(entries: ProfileModelEntry[]): Promise<CatalogResult<ComposePreview>> {
   await requireSession();
   const p = entriesSchema.safeParse(entries);
   if (!p.success) return invalid();
@@ -259,6 +261,19 @@ export async function applyProfileSyncAction(profileId: string): Promise<Catalog
     await logActivity({ action: "edit.profile", entityType: "profile", entityId: profileId, label: "Profil varyasyonları katalog modellerinden güncellendi", details: { changes: r.changes.join("; ").slice(0, 500) } });
     revalidatePath("/profiles", "layout");
     return { ok: true, data: r };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+export async function setProfileModelMediaAction(profileId: string, mediaId: string, on: boolean): Promise<CatalogResult<void>> {
+  await requireSession();
+  const p = z.object({ profileId: id64, mediaId: id64, on: z.boolean() }).safeParse({ profileId, mediaId, on });
+  if (!p.success) return invalid();
+  try {
+    await setProfileModelMedia(p.data.profileId, p.data.mediaId, p.data.on);
+    revalidatePath("/profiles", "layout");
+    return { ok: true, data: undefined };
   } catch (err) {
     return fail(err);
   }
