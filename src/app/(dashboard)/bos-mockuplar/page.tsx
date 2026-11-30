@@ -4,15 +4,15 @@ import { LibraryClient } from "@/components/mockup-library/library-client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getConnectionInfo } from "@/lib/drive";
 import { getT } from "@/lib/i18n/server";
-import { getLibraryState } from "@/lib/mockup-library/service";
+import { getLibraryState, listCatalogModelOptions } from "@/lib/mockup-library/service";
 import { getMockupOptions } from "@/lib/settings";
 
 async function LibraryContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
-  const [state, options, drive] = await Promise.all([getLibraryState(), getMockupOptions(), getConnectionInfo()]);
+  const [state, options, drive, models] = await Promise.all([getLibraryState(), getMockupOptions(), getConnectionInfo(), listCatalogModelOptions()]);
   const color = (await searchParams).color;
-  return <LibraryClient initial={state} options={options} driveConnected={drive !== null} initialColor={typeof color === "string" ? color : ""} />;
+  return <LibraryClient initial={state} options={{ ...options, models }} driveConnected={drive !== null} initialColor={typeof color === "string" ? color : ""} />;
 }
 
 async function LibraryHeader() {

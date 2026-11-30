@@ -1,4 +1,5 @@
 import "server-only";
+import { parseIdList } from "@/lib/brand-catalog/multi-profile";
 import { HEX_RE, guessColorHex } from "@/lib/colors/guess";
 import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
 import { prisma } from "@/lib/db";
@@ -25,7 +26,7 @@ import {
   colorNameError,
   effectiveColorValue,
   prepareLibraryMockupSchema,
-  type LibraryMockupDTO,
+  type CatalogModelOption, type LibraryMockupDTO,
   type LibraryState,
   type MockupColorDTO,
   type PrepareLibraryMockupInput,
@@ -56,6 +57,7 @@ function mockupDTO(r: Row): LibraryMockupDTO {
     colorName: r.color.name,
     shade: asShade(r.color.shade),
     garmentType: r.garmentType,
+    modelIds: parseIdList(r.modelIds),
     genders: [...f.genders],
     placements: [...f.placements],
     views: [...f.views],
@@ -317,11 +319,25 @@ export async function importProfileColors(profileId: string): Promise<{ state: L
 
 // --- Yukleme ---------------------------------------------------------------------------------
 
+/** Mockup formu: katalogdaki modeller ("Marka Kod – Ad"), Tur ve Kime ile. */
+export async function listCatalogModelOptions(): Promise<CatalogModelOption[]> {
+  const rows = await prisma.catalogModel.findMany({ select: { id: true, code: true, name: true, kind: true, audience: true, brand: { select: { name: true } } }, orderBy: [{ brand: { name: "asc" } }, { code: "asc" }, { name: "asc" }] });
+  return rows.map((m) => ({ id: m.id, label: [m.brand.name, m.code, m.code && m.name ? "–" : "", m.name].filter(Boolean).join(" "), kind: m.kind, audience: m.audience }));
+}
+
+/** Yalnizca var olan katalog modeli kimlikleri (tekrarsiz, sira korunur). */
+async function existingModelIds(ids: readonly string[]): Promise<string[]> {
+  const uniq = [...new Set(ids.filter(Boolean))].slice(0, 20);
+  if (uniq.length === 0) return [];
+  const found = new Set((await prisma.catalogModel.findMany({ where: { id: { in: uniq } }, select: { id: true } })).map((m) => m.id));
+  return uniq.filter((id) => found.has(id));
+}
+
 export type PreparedLibraryMockup = { id: string; fileName: string; uploadUrl: string };
 
-function cleanFields(v: { genders?: string[]; placements?: string[]; views?: string[]; garmentType?: string; viewNote?: string }) {
+function cleanFields(v: { genders?: string[]; placements?: string[]; views?: string[]; garmentType?: string; viewNote?: string; modelIds?: string[] }) {
   const sel = { genders: cleanSelection(v.genders ?? []), placements: cleanSelection(v.placements ?? []), views: cleanSelection(v.views ?? []) };
-  return { ...sel, garmentType: (v.garmentType ?? "").trim(), viewNote: (v.viewNote ?? "").trim() };
+  return { ...sel, garmentType: (v.garmentType ?? "").trim(), viewNote: (v.viewNote ?? "").trim(), modelIds: [...new Set(v.modelIds ?? [])] };
 }
 
 /** Satir (pending) + Drive resumable oturumu; dosya baytlari sunucudan gecmez. */
@@ -336,12 +352,14 @@ export async function prepareLibraryMockup(raw: PrepareLibraryMockupInput, origi
   if (existing.length >= MAX_LIBRARY_MOCKUPS) throw new UploadError(`Kütüphanede en fazla ${MAX_LIBRARY_MOCKUPS} boş mockup olabilir.`);
   const f = cleanFields(v);
   const fileName = uniqueFileName(mockupFileName({ colorValue: color.name, ...f }, v.mimeType), existing.map((e) => e.fileName));
+  const modelIds = await existingModelIds(f.modelIds);
   const rank = Math.max(0, ...existing.filter((e) => e.colorId === color.id).map((e) => e.rank)) + 1;
   const folderId = await ensureLibraryFolder();
   const row = await prisma.libraryMockup.create({
     data: {
       colorId: color.id,
       garmentType: f.garmentType,
+      modelIds: JSON.stringify(modelIds),
       viewLabel: viewLabelOf(f.views),
       viewNote: f.viewNote,
       genders: JSON.stringify(f.genders),
@@ -422,6 +440,7 @@ export async function retryLibraryMockup(id: string, origin: string): Promise<{ 
 export type LibraryMockupPatch = {
   colorId?: string;
   garmentType?: string;
+  modelIds?: string[];
   genders?: string[];
   placements?: string[];
   views?: string[];
@@ -433,7 +452,7 @@ export type LibraryMockupPatch = {
 export async function updateLibraryMockup(id: string, patch: LibraryMockupPatch): Promise<LibraryState> {
   const row = await prisma.libraryMockup.findUnique({ where: { id }, include: { color: true } });
   if (!row) throw new UploadError("Mockup bulunamadı.");
-  const data: { colorId?: string; garmentType?: string; viewLabel?: string; genders?: string; placements?: string; views?: string; viewNote?: string; printAreas?: string; fileName?: string } = {};
+  const data: { colorId?: string; garmentType?: string; modelIds?: string; viewLabel?: string; genders?: string; placements?: string; views?: string; viewNote?: string; printAreas?: string; fileName?: string } = {};
   let colorName = row.color.name;
   if (patch.colorId !== undefined && patch.colorId !== row.colorId) {
     const c = await prisma.mockupColor.findUnique({ where: { id: patch.colorId } });
@@ -446,6 +465,7 @@ export async function updateLibraryMockup(id: string, patch: LibraryMockupPatch)
     if (g.length > MAX_VIEW_LENGTH) throw new UploadError(`Tişört türü en fazla ${MAX_VIEW_LENGTH} karakter olmalı.`);
     data.garmentType = g;
   }
+  if (patch.modelIds !== undefined) data.modelIds = JSON.stringify(await existingModelIds(patch.modelIds));
   const cur = mockupFieldsOf(row);
   const sel = { genders: cur.genders as string[], placements: cur.placements as string[], views: cur.views as string[] };
   for (const k of ["genders", "placements", "views"] as const) {

@@ -100,8 +100,14 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
   // Tisort turu <-> beden: turu hicbir bedenle baslamayan mockup bu profilde atlanir (turu bos olanlar her yerde kullanilir).
   // Cok modelli profilde (Style x Size x Color) tur, Style degerinden de anlasilir ("Sweatshirt" mockup'i -> Sweatshirt Style).
   const styleValues = (parseVariationModel(profile.variationsJson)?.variations ?? []).filter((v) => !v.isColor && /^(style|model|type)$/i.test(v.name.trim())).flatMap((v) => v.values.map((x) => x.value));
-  const garment = splitByGarmentType(linked, [...legacy.sizes.map((s) => s.value), ...styleValues], (await getMockupOptions()).garmentTypes);
-  const mockups = garment.allowed;
+  // Katalog modeline bagli mockup: profilin modelleriyle kesisiyorsa kullanilir (tur kurali atlanir); profilde model yoksa tur kurali.
+  const pModels = profileModelIds(profile);
+  const byModel = linked.filter((m) => m.modelIds.length > 0 && pModels.length > 0);
+  const rest = linked.filter((m) => !(m.modelIds.length > 0 && pModels.length > 0));
+  const garment = splitByGarmentType(rest, [...legacy.sizes.map((s) => s.value), ...styleValues], (await getMockupOptions()).garmentTypes);
+  const okIds = new Set([...garment.allowed, ...byModel.filter((m) => m.modelIds.some((id) => pModels.includes(id)))].map((m) => m.id));
+  // Baglanti sirasi korunur
+  const mockups = linked.filter((m) => okIds.has(m.id));
   const garmentNotes = garment.excludedTypes.map(garmentSkipNote);
 
   const uploaded = profile.media.filter((m) => m.status === "uploaded" && m.driveFileId);

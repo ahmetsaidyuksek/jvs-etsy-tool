@@ -15,6 +15,7 @@ export function MultiSelect({
   options,
   placeholder,
   className,
+  labels,
 }: {
   id?: string;
   value: string[];
@@ -23,14 +24,17 @@ export function MultiSelect({
   options: string[];
   placeholder?: string;
   className?: string;
+  /** Değer -> görünen ad (ör. model kimliği -> model adı); yoksa değerin kendisi */
+  labels?: Record<string, string>;
 }) {
+  const show = (v: string) => labels?.[v] ?? v;
   const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={<Button id={id} type="button" variant="outline" className={cn("justify-between gap-2 font-normal", className ?? "w-44")} />}
       >
-        <span className={cn("truncate", value.length === 0 && "text-muted-foreground")}>{value.length > 0 ? value.join(" + ") : (placeholder ?? t("pform.select"))}</span>
+        <span className={cn("truncate", value.length === 0 && "text-muted-foreground")}>{value.length > 0 ? value.map(show).join(" + ") : (placeholder ?? t("pform.select"))}</span>
         <ChevronDown className="size-4 shrink-0 opacity-60" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-44">
@@ -41,7 +45,7 @@ export function MultiSelect({
             closeOnClick={false}
             onCheckedChange={(on) => onChange(orderBySettings(on ? [...value, o] : value.filter((x) => x !== o), options))}
           >
-            {o}
+            {show(o)}
           </DropdownMenuCheckboxItem>
         ))}
       </DropdownMenuContent>

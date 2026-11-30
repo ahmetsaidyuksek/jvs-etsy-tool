@@ -22,6 +22,9 @@ export const SHADE_LABELS: Record<Shade, string> = { light: "açık", dark: "koy
 
 export const asShade = (v: unknown): Shade => (v === "dark" ? "dark" : "light");
 
+/** Mockup formunda secilebilen katalog modeli (Tur ve Kime alanlariyla). */
+export type CatalogModelOption = { id: string; label: string; kind: string; audience: string };
+
 export type MockupColorDTO = { id: string; name: string; shade: Shade; hex: string | null; rank: number; mockupCount: number };
 
 export type LibraryMockupDTO = {
@@ -30,6 +33,8 @@ export type LibraryMockupDTO = {
   colorName: string;
   shade: Shade;
   garmentType: string;
+  /** Bagli katalog modelleri (bos = eski Tisort turu kurali) */
+  modelIds: string[];
   genders: string[];
   placements: string[];
   /** Etkin gorunumler (views bossa eski viewLabel) */
@@ -91,6 +96,8 @@ export const colorKey = (name: string): string => name.trim().replace(/\s+/g, " 
 
 const id64 = z.string().min(1).max(64);
 const dimension = z.number().int().min(1).max(100000).optional();
+/** Mockup'in bagli oldugu katalog modelleri (en fazla 20). */
+const modelIdsSchema = z.array(z.string().min(1).max(64)).max(20).optional();
 const garment = z.string().trim().max(MAX_GARMENT_TYPE_LENGTH, `Tişört türü en fazla ${MAX_GARMENT_TYPE_LENGTH} karakter`);
 const note = z.string().trim().max(40, "Açıklama en fazla 40 karakter");
 
@@ -104,6 +111,7 @@ export const prepareLibraryMockupSchema = z
     height: dimension,
     colorId: id64,
     garmentType: garment.optional(),
+    modelIds: modelIdsSchema,
     genders: selectionSchema("Cinsiyet"),
     placements: selectionSchema("Tasarım yeri"),
     views: selectionSchema("Görünüm"),
@@ -118,6 +126,7 @@ export const libraryImportFileSchema = z.object({
   driveFileId: driveIdSchema,
   colorId: id64,
   garmentType: garment.optional(),
+  modelIds: modelIdsSchema,
   genders: selectionSchema("Cinsiyet"),
   placements: selectionSchema("Tasarım yeri"),
   views: selectionSchema("Görünüm"),
@@ -128,6 +137,7 @@ export type LibraryImportFile = z.input<typeof libraryImportFileSchema>;
 export const libraryMockupPatchSchema = z.object({
   colorId: id64.optional(),
   garmentType: garment.optional(),
+  modelIds: modelIdsSchema,
   genders: selectionSchema("Cinsiyet"),
   placements: selectionSchema("Tasarım yeri"),
   views: selectionSchema("Görünüm"),
@@ -138,14 +148,15 @@ export const libraryMockupPatchSchema = z.object({
 export const effectiveColorValue = (linkColorValue: string | null | undefined, colorName: string): string => (linkColorValue && linkColorValue.trim() ? linkColorValue : colorName);
 
 /** Filtre degeri: "" = hepsi. */
-export type LibraryFilters = { color: string; garmentType: string; gender: string; placement: string; view: string };
-export const EMPTY_FILTERS: LibraryFilters = { color: "", garmentType: "", gender: "", placement: "", view: "" };
+export type LibraryFilters = { color: string; garmentType: string; model: string; gender: string; placement: string; view: string };
+export const EMPTY_FILTERS: LibraryFilters = { color: "", garmentType: "", model: "", gender: "", placement: "", view: "" };
 
 export function filterMockups(list: readonly LibraryMockupDTO[], f: LibraryFilters): LibraryMockupDTO[] {
   return list.filter(
     (m) =>
       (!f.color || m.colorId === f.color) &&
       (!f.garmentType || m.garmentType === f.garmentType) &&
+      (!f.model || m.modelIds.includes(f.model)) &&
       (!f.gender || m.genders.includes(f.gender)) &&
       (!f.placement || m.placements.includes(f.placement)) &&
       (!f.view || m.views.includes(f.view)),

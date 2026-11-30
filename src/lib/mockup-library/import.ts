@@ -41,6 +41,7 @@ export async function importLibraryMockups(input: { files: LibraryImportFile[]; 
         data: {
           colorId: f.colorId,
           garmentType,
+          modelIds: JSON.stringify(f.modelIds ?? []),
           viewLabel: viewLabelOf(sel.views),
           genders: JSON.stringify(sel.genders),
           placements: JSON.stringify(sel.placements),

@@ -51,3 +51,14 @@ test("modelMockupStatus.rows: hazir / baski alani yok / mockup yok renk basina",
     ],
   );
 });
+
+test("modele bagli mockup yalnizca o modele uyar; tur kurali atlanir", () => {
+  const colors = [{ id: "a", name: "Black" }];
+  const lib = [
+    { id: "m1", colorId: "a", colorName: "Black", garmentType: "Hoodie", modelIds: ["cc1717"], fileName: "1", hasBox: true },
+    { id: "m2", colorId: "a", colorName: "Black", garmentType: "", modelIds: ["g5000"], fileName: "2", hasBox: true },
+    { id: "m3", colorId: "a", colorName: "Black", garmentType: "", fileName: "3", hasBox: true },
+  ];
+  assert.deepEqual(modelMockupStatus({ id: "cc1717", kind: "T-shirt", name: "Tee", colors }, lib).matched, ["m1", "m3"]);
+  assert.deepEqual(modelMockupStatus({ id: "g5000", kind: "T-shirt", name: "Tee", colors }, lib).matched, ["m2", "m3"]);
+});

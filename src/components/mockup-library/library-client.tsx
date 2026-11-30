@@ -19,14 +19,13 @@ import { Label } from "@/components/ui/label";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
 import { checkFile, guessMime, mediaThumbUrl, readImageSize, PREVIEW_PX } from "@/lib/profile-media/client";
-import type { MockupOptionLists } from "@/lib/profile-media/options";
 import { putFile } from "@/lib/uploads/browser";
 import { EMPTY_FILTERS, filterMockups, type LibraryFilters, type LibraryMockupDTO, type LibraryState } from "@/lib/mockup-library/types";
 import { cn } from "@/lib/utils";
 import { ShadeDot } from "./colors-panel";
 import { DriveImportLibrary } from "./drive-import-library";
 import { MockupEditDialog } from "./mockup-edit-dialog";
-import { EMPTY_FIELDS, MockupFields, type MockupFieldsValue } from "./mockup-fields";
+import { EMPTY_FIELDS, MockupFields, type MockupFieldsValue, type MockupFormOptions } from "./mockup-fields";
 
 type Upload = { key: string; name: string; pct: number; phase: "preparing" | "uploading" | "verifying" | "error"; error?: string; canRetry?: boolean };
 let seq = 0;
@@ -41,10 +40,14 @@ function StatusBadge({ status, driveMissing }: { status: string; driveMissing?: 
   );
 }
 
-function Badges({ m }: { m: LibraryMockupDTO }) {
+function Badges({ m, modelLabel }: { m: LibraryMockupDTO; modelLabel: (id: string) => string }) {
   const t = useT();
   const items: { t: string; kind: string }[] = [
-    ...(m.garmentType ? [{ t: m.garmentType, kind: t("mlib.client.kindGarment") }] : []),
+    ...(m.modelIds.length
+      ? m.modelIds.map((id) => ({ t: modelLabel(id), kind: t("mlib.fields.models") }))
+      : m.garmentType
+        ? [{ t: m.garmentType, kind: t("mlib.client.kindGarment") }]
+        : []),
     ...m.genders.map((g) => ({ t: g, kind: t("mlib.client.kindGender") })),
     ...m.placements.map((p) => ({ t: p, kind: t("mlib.client.kindPlacement") })),
     ...m.views.map((v) => ({ t: v, kind: t("mlib.client.kindView") })),
@@ -76,7 +79,7 @@ function Thumb({ m }: { m: Pick<LibraryMockupDTO, "id" | "status" | "fileName"> 
   );
 }
 
-function MockupCard({ m, selected, onSelect, onEdit, onDelete }: { m: LibraryMockupDTO; selected: boolean; onSelect: (on: boolean) => void; onEdit: () => void; onDelete: () => void }) {
+function MockupCard({ m, selected, onSelect, onEdit, onDelete, modelLabel }: { m: LibraryMockupDTO; selected: boolean; onSelect: (on: boolean) => void; onEdit: () => void; onDelete: () => void; modelLabel: (id: string) => string }) {
   const t = useT();
   const roles = m.printAreas.map((a) => t(`mbox.role.${a.role}`)).join(" + ");
   const n = m.linkedProfiles.length;
@@ -96,7 +99,7 @@ function MockupCard({ m, selected, onSelect, onEdit, onDelete }: { m: LibraryMoc
         </span>
         <StatusBadge status={m.status} driveMissing={m.driveMissing} />
       </div>
-      <Badges m={m} />
+      <Badges m={m} modelLabel={modelLabel} />
       <p className={cn("text-[11px]", m.printAreas.length === 0 ? "text-destructive" : "text-muted-foreground")}>{m.printAreas.length === 0 ? t("mlib.client.noBox") : roles}</p>
       {n === 0 ? (
         <p className="text-[11px] text-muted-foreground" data-testid="linked-count">
@@ -135,13 +138,14 @@ function MockupCard({ m, selected, onSelect, onEdit, onDelete }: { m: LibraryMoc
  * "Boş Mockuplar" sayfası: global kütüphane. Renk listesi, yükleme satırı (Renk · Tişört türü · Cinsiyet · Tasarım yeri · Görünüm · Açıklama),
  * mockup ızgarası + süzgeçler, düzenleme (baskı kutuları dahil) ve Drive'dan ekleme. Dosyalar tarayıcıdan doğrudan Drive'a yüklenir.
  */
-export function LibraryClient({ initial, options, driveConnected, initialColor = "" }: { initial: LibraryState; options: MockupOptionLists; driveConnected: boolean; initialColor?: string }) {
+export function LibraryClient({ initial, options, driveConnected, initialColor = "" }: { initial: LibraryState; options: MockupFormOptions; driveConnected: boolean; initialColor?: string }) {
   const t = useT();
   const [state, setState] = useState<LibraryState>(initial);
   // ?color=<id>: o renk hem yukleme formunda hem suzgecte secili gelir (katalogdaki 'Mockup yukle' baglantisi)
   const startColor = initial.colors.some((c) => c.id === initialColor) ? initialColor : "";
   const [fields, setFields] = useState<MockupFieldsValue>({ ...EMPTY_FIELDS, colorId: startColor });
   const [filters, setFilters] = useState<LibraryFilters>({ ...EMPTY_FILTERS, color: startColor });
+  const modelLabel = (id: string) => options.models?.find((md) => md.id === id)?.label ?? id;
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -183,6 +187,7 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
       height: meta.height > 0 ? meta.height : undefined,
       colorId: f.colorId,
       garmentType: f.garmentType,
+      modelIds: f.modelIds,
       genders: f.genders,
       placements: f.placements,
       views: f.views,
@@ -341,8 +346,8 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
           <SingleSelect id="f-color" className="w-44" value={filters.color} onChange={(v) => setFilters((f) => ({ ...f, color: v }))} options={colorFilterOptions} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="f-garment">{t("mlib.client.filterGarment")}</Label>
-          <SingleSelect id="f-garment" className="w-44" value={filters.garmentType} onChange={(v) => setFilters((f) => ({ ...f, garmentType: v }))} options={used((m) => (m.garmentType ? [m.garmentType] : []))} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
+          <Label htmlFor="f-model">{t("mlib.client.filterModel")}</Label>
+          <SingleSelect id="f-model" className="w-44" value={filters.model} onChange={(v) => setFilters((f) => ({ ...f, model: v }))} options={(options.models ?? []).filter((md) => state.mockups.some((m) => m.modelIds.includes(md.id))).map((md) => ({ value: md.id, label: md.label }))} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="f-gender">{t("mlib.client.filterGender")}</Label>
@@ -385,7 +390,7 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6" data-testid="mockup-grid">
           {visible.map((m) => (
-            <MockupCard key={m.id} m={m} selected={selected.has(m.id)} onSelect={(on) => toggle(m.id, on)} onEdit={() => setEditing(m.id)} onDelete={() => setDeleteTarget({ kind: "blankMockup", ids: [m.id], title: t("mlib.client.deleteOneTitle", { name: m.fileName }) })} />
+            <MockupCard key={m.id} m={m} modelLabel={modelLabel} selected={selected.has(m.id)} onSelect={(on) => toggle(m.id, on)} onEdit={() => setEditing(m.id)} onDelete={() => setDeleteTarget({ kind: "blankMockup", ids: [m.id], title: t("mlib.client.deleteOneTitle", { name: m.fileName }) })} />
           ))}
         </ul>
       )}

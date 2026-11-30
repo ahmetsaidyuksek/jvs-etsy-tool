@@ -19,6 +19,7 @@ export type LinkedMockupInput = {
     printAreas: string;
     createdAt: Date | number;
     garmentType?: string;
+    modelIds?: string;
     genders?: string;
     placements?: string;
     views?: string;
@@ -38,11 +39,22 @@ export type ResolvedMockup = {
   printAreas: PrintArea[];
   /** Mockup'in Tisort turu (bos = her yerde kullanilir) ve cinsiyet/tasarim yeri/gorunum secimleri (mockup sayfasi filtreleri) */
   garmentType: string;
+  /** Bagli katalog modelleri (bos = tur kurali) */
+  modelIds: string[];
   genders: string[];
   placements: string[];
   views: string[];
   /** Bu profilde "Ana gorsel" (mockup sayfasinda ilanda ilk siraya konur) */
   isPrimary: boolean;
+};
+
+const idList = (raw: string | undefined): string[] => {
+  try {
+    const v = JSON.parse(raw ?? "[]") as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
 };
 
 const t = (d: Date | number) => (typeof d === "number" ? d : d.getTime());
@@ -67,6 +79,7 @@ export function resolveLinkedMockups(links: readonly LinkedMockupInput[]): Resol
       height: m.height,
       printAreas: parsePrintAreas(m.printAreas),
       garmentType: m.garmentType ?? "",
+      modelIds: idList(m.modelIds),
       genders: [...f.genders],
       placements: [...f.placements],
       views: [...f.views],

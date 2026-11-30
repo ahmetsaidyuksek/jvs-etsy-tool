@@ -1,0 +1,1 @@
+ALTER TABLE "LibraryMockup" ADD COLUMN "modelIds" TEXT NOT NULL DEFAULT '[]';

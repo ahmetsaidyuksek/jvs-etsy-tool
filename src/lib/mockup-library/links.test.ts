@@ -41,7 +41,7 @@ test("effectiveColorValue / colorKey / colorNameError", () => {
 
 test("filterMockups", () => {
   const base = { shade: "dark", fileName: "", originalName: null, mimeType: "", sizeBytes: 1, width: null, height: null, status: "uploaded", viewNote: "" } as const;
-  const extra = { printAreas: [], linkedProfiles: [] };
+  const extra = { printAreas: [], linkedProfiles: [], modelIds: [] as string[] };
   const a: LibraryMockupDTO = { ...base, ...extra, id: "a", colorId: "c1", colorName: "Black", garmentType: "Hoodie", genders: ["Kadın"], placements: ["Ön", "Arka"], views: ["Model"] };
   const b: LibraryMockupDTO = { ...base, ...extra, id: "b", colorId: "c2", colorName: "White", garmentType: "", genders: [], placements: ["Ön"], views: ["Ön"] };
   assert.equal(filterMockups([a, b], EMPTY_FILTERS).length, 2);

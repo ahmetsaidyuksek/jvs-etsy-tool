@@ -248,9 +248,9 @@ model ListingProfile {
   /// Marka katalogu modeli (src/lib/brand-catalog; ornegin "cc-1717"); null = yok. {size_chart} {fabric} {brand} {care} sablon kodlari icin.
   catalogStyle         String?
   /// Cok modelli profil: JSON [{ id, label }] (ilk = ana model = catalogStyle). Bos = tek model (catalogStyle).
-  catalogModels        String              @default("[]")
+  catalogModels        String               @default("[]")
   /// Bu profilde ilana EKLENMEYECEK model gorselleri (ModelMedia kimlikleri, JSON dizi)
-  modelMediaOff        String              @default("[]")
+  modelMediaOff        String               @default("[]")
   listings             Listing[]
   media                ProfileMedia[]
   blankMockups         BlankMockup[]
@@ -340,6 +340,8 @@ model LibraryMockup {
   viewLabel    String              @default("")
   viewNote     String              @default("")
   garmentType  String              @default("")
+  /// Bagli katalog modelleri (JSON kimlik listesi); bossa eski Tisort turu kurali gecerli
+  modelIds     String              @default("[]")
   genders      String              @default("[]")
   placements   String              @default("[]")
   views        String              @default("[]")
@@ -828,27 +830,27 @@ model CustomFont {
 /// Modelin sabit gorselleri (size chart, color chart, bakim, ozel): Drive "Katalog gorselleri" klasorunde.
 /// Taslak gonderiminde profil sabit fotograflarindan sonra eklenir (include=true olanlar, rank sirasiyla).
 model ModelMedia {
-  id           String       @id @default(cuid())
-  modelId      String
-  model        CatalogModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  id          String       @id @default(cuid())
+  modelId     String
+  model       CatalogModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
   /// Kullanicinin verdigi ad (dosya adi bundan uretilir)
-  title        String
-  fileName     String
+  title       String
+  fileName    String
   /// upload | chart (chart: uygulamada uretildi; turu chartKind)
-  source       String       @default("upload")
-  chartKind    String?
-  mimeType     String
-  sizeBytes    Int
-  width        Int?
-  height       Int?
-  rank         Int          @default(0)
+  source      String       @default("upload")
+  chartKind   String?
+  mimeType    String
+  sizeBytes   Int
+  width       Int?
+  height      Int?
+  rank        Int          @default(0)
   /// Ilanlara eklensin mi
-  include      Boolean      @default(true)
-  driveFileId  String?      @unique
+  include     Boolean      @default(true)
+  driveFileId String?      @unique
   /// pending | uploaded | failed
-  status       String       @default("pending")
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  status      String       @default("pending")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   @@index([modelId])
 }

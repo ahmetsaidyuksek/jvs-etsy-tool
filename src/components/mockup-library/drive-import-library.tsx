@@ -10,10 +10,9 @@ import { useT } from "@/lib/i18n/client";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { classifyPicked } from "@/lib/profile-media/import-plan";
-import type { MockupOptionLists } from "@/lib/profile-media/options";
 import { IMAGE_MIME_TYPES } from "@/lib/profile-media/types";
 import type { LibraryState, MockupColorDTO } from "@/lib/mockup-library/types";
-import { EMPTY_FIELDS, MockupFields, type MockupFieldsValue } from "./mockup-fields";
+import { EMPTY_FIELDS, MockupFields, type MockupFieldsValue, type MockupFormOptions } from "./mockup-fields";
 
 type Row = { item: PickedItem; fields: MockupFieldsValue };
 
@@ -26,7 +25,7 @@ export function DriveImportLibrary({
   onState,
 }: {
   colors: MockupColorDTO[];
-  options: MockupOptionLists;
+  options: MockupFormOptions;
   /** Yukleme satirindaki secimler (yeni dosyalar icin baslangic degerleri) */
   defaults: MockupFieldsValue;
   disabled: boolean;
@@ -51,6 +50,7 @@ export function DriveImportLibrary({
           driveFileId: r.item.id,
           colorId: r.fields.colorId,
           garmentType: r.fields.garmentType,
+          modelIds: r.fields.modelIds,
           genders: r.fields.genders,
           placements: r.fields.placements,
           views: r.fields.views,

@@ -8,10 +8,13 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/client";
 import { MultiSelect, SingleSelect } from "@/components/profiles/multi-select";
 import { optionsWith, type MockupOptionLists } from "@/lib/profile-media/options";
-import { SHADES, colorNameError, type MockupColorDTO, type Shade } from "@/lib/mockup-library/types";
+import { SHADES, colorNameError, type CatalogModelOption, type MockupColorDTO, type Shade } from "@/lib/mockup-library/types";
 
-export type MockupFieldsValue = { colorId: string; garmentType: string; genders: string[]; placements: string[]; views: string[]; viewNote: string };
-export const EMPTY_FIELDS: MockupFieldsValue = { colorId: "", garmentType: "", genders: [], placements: [], views: [], viewNote: "" };
+export type MockupFieldsValue = { colorId: string; garmentType: string; modelIds: string[]; genders: string[]; placements: string[]; views: string[]; viewNote: string };
+export const EMPTY_FIELDS: MockupFieldsValue = { colorId: "", garmentType: "", modelIds: [], genders: [], placements: [], views: [], viewNote: "" };
+
+/** Mockup formu secenekleri: Ayarlar listeleri + katalog modelleri (Urun ve Cinsiyet katalogdan gelir). */
+export type MockupFormOptions = MockupOptionLists & { models?: CatalogModelOption[] };
 
 /** Tum kontroller AYNI genislik/yukseklikte (tetik: outline dugme h-8, w-44). */
 const CONTROL = "w-44";
@@ -35,7 +38,7 @@ export function MockupFields({
   value: MockupFieldsValue;
   onChange: (next: MockupFieldsValue) => void;
   colors: MockupColorDTO[];
-  options: MockupOptionLists;
+  options: MockupFormOptions;
   idPrefix: string;
   /** Mevcut mockup duzenlenirken: listede artik olmayan degerler kaybolmasin */
   keep?: Partial<Pick<MockupFieldsValue, "garmentType" | "genders" | "placements" | "views">>;
@@ -52,6 +55,16 @@ export function MockupFields({
   const [err, setErr] = useState<string | null>(null);
   const patch = (p: Partial<MockupFieldsValue>) => onChange({ ...value, ...p });
   const garments = optionsWith(options.garmentTypes, keep?.garmentType ? [keep.garmentType] : []);
+  const models = options.models ?? [];
+  // Cinsiyet: katalog modellerinin "Kime" degerleri (model yoksa Ayarlar listesi)
+  const audiences = [...new Set(models.map((m) => m.audience.trim()).filter(Boolean))];
+  const genderOptions = optionsWith(audiences.length ? audiences : options.genders, keep?.genders);
+  /** Model secimi: Tisort turu ilk modelin Tur'u olur (dosya adi ve eski profiller icin); cinsiyet bossa modellerin Kime'si. */
+  function pickModels(ids: string[]) {
+    const chosen = ids.map((id) => models.find((m) => m.id === id)).filter((m): m is CatalogModelOption => !!m);
+    const kime = [...new Set(chosen.map((m) => m.audience.trim()).filter(Boolean))];
+    patch({ modelIds: ids, garmentType: chosen[0]?.kind.trim() ?? "", ...(value.genders.length === 0 && kime.length ? { genders: kime } : {}) });
+  }
 
   async function addColor() {
     const e = colorNameError(newName, t);
@@ -88,6 +101,12 @@ export function MockupFields({
             options={colors.map((c) => ({ value: c.id, label: `${c.name} (${t(`mlib.shade.${c.shade}`)})` }))}
           />
         </div>
+        {models.length > 0 ? (
+          <div className="space-y-1.5">
+            <Label htmlFor={`${idPrefix}-models`}>{t("mlib.fields.models")}</Label>
+            <MultiSelect id={`${idPrefix}-models`} className={CONTROL} value={value.modelIds} onChange={pickModels} options={models.map((m) => m.id)} labels={Object.fromEntries(models.map((m) => [m.id, m.label]))} placeholder={t("mlib.fields.pickModels")} />
+          </div>
+        ) : (
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-garment`}>{t("mlib.fields.garment")}</Label>
           <SingleSelect
@@ -100,9 +119,10 @@ export function MockupFields({
             options={garments.map((g) => ({ value: g, label: g }))}
           />
         </div>
+        )}
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-gender`}>{t("mlib.fields.gender")}</Label>
-          <MultiSelect id={`${idPrefix}-gender`} className={CONTROL} value={value.genders} onChange={(v) => patch({ genders: v })} options={optionsWith(options.genders, keep?.genders)} />
+          <MultiSelect id={`${idPrefix}-gender`} className={CONTROL} value={value.genders} onChange={(v) => patch({ genders: v })} options={genderOptions} />
         </div>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">

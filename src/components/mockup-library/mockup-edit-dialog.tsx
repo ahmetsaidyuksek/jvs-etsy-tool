@@ -10,10 +10,10 @@ import { useT } from "@/lib/i18n/client";
 import { MockupBoxEditor } from "@/components/profiles/mockup-box-editor";
 import type { PrintArea } from "@/lib/mockups/geometry";
 import { mediaThumbUrl } from "@/lib/profile-media/client";
-import { suggestPlacements, type MockupOptionLists } from "@/lib/profile-media/options";
+import { suggestPlacements } from "@/lib/profile-media/options";
 import type { LibraryMockupDTO, LibraryState, MockupColorDTO } from "@/lib/mockup-library/types";
 import { cn } from "@/lib/utils";
-import { MockupFields, type MockupFieldsValue } from "./mockup-fields";
+import { MockupFields, type MockupFieldsValue, type MockupFormOptions } from "./mockup-fields";
 
 /** "Kutuları diğer mockup'lara uygula": kütüphanede seçilen mockup'ların kutuları, düzenlenen kutularla DEĞİŞTİRİLİR (onaylı). */
 function ApplyBoxesDialog({
@@ -120,7 +120,7 @@ export function MockupEditDialog({
   /** Kütüphanedeki diğer mockup'lar (kutu kopyalama hedefleri) */
   others: LibraryMockupDTO[];
   colors: MockupColorDTO[];
-  options: MockupOptionLists;
+  options: MockupFormOptions;
   onClose: () => void;
   onSaved: (s: LibraryState) => void;
   /** Kutular başka mockup'lara uygulandı (editör açık kalır) */
@@ -132,6 +132,7 @@ export function MockupEditDialog({
   const [fields, setFields] = useState<MockupFieldsValue>({
     colorId: mockup.colorId,
     garmentType: mockup.garmentType,
+    modelIds: mockup.modelIds,
     genders: mockup.genders,
     placements: mockup.placements,
     views: mockup.views,
@@ -141,6 +142,7 @@ export function MockupEditDialog({
   const dirty =
     fields.colorId !== mockup.colorId ||
     fields.garmentType !== mockup.garmentType ||
+    !same(fields.modelIds, mockup.modelIds) ||
     !same(fields.genders, mockup.genders) ||
     !same(fields.placements, mockup.placements) ||
     !same(fields.views, mockup.views) ||

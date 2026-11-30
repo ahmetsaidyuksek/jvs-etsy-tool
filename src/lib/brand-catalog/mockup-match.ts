@@ -2,6 +2,7 @@
 //  - Renk: mockup'in rengi (ortak liste) modelin renklerinden biri olmali.
 //  - Tisort turu: mockup'ta tur bossa her modele uyar; doluysa modelin turu / Style adi / adiyla ayni urun grubunda olmali
 //    (tisort-tee-T-Shirt, sweat-Sweatshirt, hoodie-kapusonlu, uzun kollu-Long Sleeve...).
+//  - Model: mockup katalog modellerine baglanmissa (modelIds) YALNIZCA o modellere uyar; tur kurali atlanir.
 //  - Baski kutusu: printAreas bos ("[]") ise mockup'a tasarim yerlestirilemez -> uyari.
 
 const GROUPS: [string, RegExp][] = [
@@ -29,7 +30,7 @@ export function garmentMatches(mockupType: string, model: { kind: string; name: 
   return [model.label ?? "", model.kind, model.name].some((x) => x.trim() && garmentGroup(x) === g);
 }
 
-export type MockupLite = { id: string; colorId: string; colorName: string; garmentType: string; fileName: string; hasBox: boolean };
+export type MockupLite = { id: string; colorId: string; colorName: string; garmentType: string; modelIds?: string[]; fileName: string; hasBox: boolean };
 
 export type ModelMockupStatus = {
   /** Modele uyan mockup kimlikleri (renk + tur) */
@@ -45,8 +46,14 @@ export type ModelMockupStatus = {
 export type MockupColorState = "ready" | "noBox" | "missing";
 export type MockupColorRow = { colorId: string; colorName: string; state: MockupColorState; mockups: number; withBox: number };
 
-export function modelMockupStatus(model: { kind: string; name: string; label?: string; colors: { id: string; name: string }[] }, mockups: readonly MockupLite[]): ModelMockupStatus {
-  const fit = mockups.filter((m) => model.colors.some((c) => c.id === m.colorId) && garmentMatches(m.garmentType, model));
+/** Mockup bu modele uyar mi: modele bagliysa kimlikle, degilse Tisort turu kuralıyla. */
+export function mockupFitsModel(m: Pick<MockupLite, "garmentType" | "modelIds">, model: { id?: string; kind: string; name: string; label?: string }): boolean {
+  if (m.modelIds && m.modelIds.length > 0) return !!model.id && m.modelIds.includes(model.id);
+  return garmentMatches(m.garmentType, model);
+}
+
+export function modelMockupStatus(model: { id?: string; kind: string; name: string; label?: string; colors: { id: string; name: string }[] }, mockups: readonly MockupLite[]): ModelMockupStatus {
+  const fit = mockups.filter((m) => model.colors.some((c) => c.id === m.colorId) && mockupFitsModel(m, model));
   const covered = new Set(fit.map((m) => m.colorId));
   return {
     matched: fit.map((m) => m.id),

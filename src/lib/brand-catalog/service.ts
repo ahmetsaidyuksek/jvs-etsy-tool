@@ -259,8 +259,8 @@ export async function applyProfileSync(profileId: string): Promise<SyncPreview> 
 // --- Bos mockup'lar: model durumu (baski kutusu uyarisi) ve profile otomatik baglama ------------------------------
 
 async function libraryLite(): Promise<MockupLite[]> {
-  const rows = await prisma.libraryMockup.findMany({ where: { status: "uploaded" }, select: { id: true, colorId: true, garmentType: true, fileName: true, printAreas: true, color: { select: { name: true } } } });
-  return rows.map((r) => ({ id: r.id, colorId: r.colorId, colorName: r.color.name, garmentType: r.garmentType, fileName: r.fileName, hasBox: hasPrintBox(r.printAreas) }));
+  const rows = await prisma.libraryMockup.findMany({ where: { status: "uploaded" }, select: { id: true, colorId: true, garmentType: true, modelIds: true, fileName: true, printAreas: true, color: { select: { name: true } } } });
+  return rows.map((r) => ({ id: r.id, colorId: r.colorId, colorName: r.color.name, garmentType: r.garmentType, modelIds: parseIdList(r.modelIds), fileName: r.fileName, hasBox: hasPrintBox(r.printAreas) }));
 }
 
 /** Modellerin bos mockup durumu: uygun mockup, mockup'i olmayan renkler, baski kutusu cizilmemis mockup'lar. */
@@ -271,7 +271,7 @@ export async function modelsMockupStatus(entries: readonly { id: string; label?:
     const s = await getCatalogStyle(e.id);
     if (!s) continue;
     const colors = (s.colorIds ?? []).map((id) => ({ id, name: s.colorNames?.[id] ?? id }));
-    out[e.id] = modelMockupStatus({ kind: s.kind, name: s.name, label: e.label, colors }, lib);
+    out[e.id] = modelMockupStatus({ id: e.id, kind: s.kind, name: s.name, label: e.label, colors }, lib);
   }
   return out;
 }
