@@ -800,7 +800,19 @@ export const flowPartsEn: FlowParts = {
   colorsPage: {
     view: "View",
     cards: "Cards",
-    table: "Table"
+    table: "Table",
+    bulk: {
+      open: "Bulk add",
+      title: "Bulk add colors",
+      hint: "One color per line: Name, #hex code, light/dark (garment shade). Code and shade are optional; without a shade it's guessed from the code. Existing names are skipped.",
+      summary: "{fresh} new · {existing} already exist · {invalid} invalid",
+      invalid: "Invalid lines: {list}",
+      add: "Add {count} colors",
+      done: "{added} colors added, {skipped} already existed.",
+      overLimit: "Color limit reached; {count} colors were not added.",
+      light: "light",
+      dark: "dark"
+    }
   },
   costs: {
     title: "General product costs",

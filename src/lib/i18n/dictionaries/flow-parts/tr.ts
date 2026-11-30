@@ -799,7 +799,19 @@ export const flowPartsTr = {
   colorsPage: {
     view: "Görünüm",
     cards: "Kart",
-    table: "Tablo"
+    table: "Tablo",
+    bulk: {
+      open: "Toplu ekle",
+      title: "Toplu renk ekle",
+      hint: "Satır başına bir renk: Ad, #renk kodu, light/dark (açık/koyu zemin). Kod ve ton isteğe bağlı; ton yazılmazsa koddan tahmin edilir. Var olan adlar atlanır.",
+      summary: "{fresh} yeni · {existing} zaten var · {invalid} geçersiz",
+      invalid: "Geçersiz satırlar: {list}",
+      add: "{count} rengi ekle",
+      done: "{added} renk eklendi, {skipped} zaten vardı.",
+      overLimit: "Renk sınırı doldu; {count} renk eklenmedi.",
+      light: "açık",
+      dark: "koyu"
+    }
   },
   costs: {
     title: "Genel ürün maliyetleri",

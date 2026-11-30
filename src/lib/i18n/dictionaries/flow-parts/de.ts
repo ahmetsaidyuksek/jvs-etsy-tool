@@ -800,7 +800,19 @@ export const flowPartsDe: FlowParts = {
   colorsPage: {
     view: "Ansicht",
     cards: "Karten",
-    table: "Tabelle"
+    table: "Tabelle",
+    bulk: {
+      open: "Mehrere hinzufügen",
+      title: "Farben gesammelt hinzufügen",
+      hint: "Eine Farbe pro Zeile: Name, #Farbcode, light/dark (helles/dunkles Textil). Code und Ton sind optional; ohne Ton wird er aus dem Code geschätzt. Vorhandene Namen werden übersprungen.",
+      summary: "{fresh} neu · {existing} schon vorhanden · {invalid} ungültig",
+      invalid: "Ungültige Zeilen: {list}",
+      add: "{count} Farben hinzufügen",
+      done: "{added} Farben hinzugefügt, {skipped} waren schon vorhanden.",
+      overLimit: "Farblimit erreicht; {count} Farben wurden nicht hinzugefügt.",
+      light: "hell",
+      dark: "dunkel"
+    }
   },
   costs: {
     title: "Allgemeine Produktkosten",

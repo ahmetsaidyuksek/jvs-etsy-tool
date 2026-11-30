@@ -120,6 +120,36 @@ export async function createColor(rawName: string, shade: Shade, hex?: string | 
   return getLibraryState();
 }
 
+/** Toplu renk ekleme: var olan adlar atlanir; sinir (en fazla renk) asilirsa kalanlar eklenmez. */
+export async function createColorsBulk(text: string): Promise<{ state: LibraryState; added: string[]; existing: string[]; invalid: string[]; overLimit: string[] }> {
+  const { parseColorLines } = await import("./bulk-colors");
+  const parsed = parseColorLines(text);
+  const all = await prisma.mockupColor.findMany({ select: { name: true } });
+  const taken = new Set(all.map((c) => colorKey(c.name)));
+  const added: string[] = [];
+  const existing: string[] = [...parsed.duplicates];
+  const overLimit: string[] = [];
+  let count = all.length;
+  let rank = (await prisma.mockupColor.aggregate({ _max: { rank: true } }))._max.rank ?? 0;
+  for (const r of parsed.rows) {
+    if (taken.has(colorKey(r.name))) {
+      existing.push(r.name);
+      continue;
+    }
+    if (count >= MAX_MOCKUP_COLORS) {
+      overLimit.push(r.name);
+      continue;
+    }
+    rank += 1;
+    await prisma.mockupColor.create({ data: { name: r.name, shade: r.shade, hex: cleanHex(r.hex) ?? guessColorHex(r.name), rank } });
+    taken.add(colorKey(r.name));
+    added.push(r.name);
+    count += 1;
+  }
+  if (added.length) await applyColorSort();
+  return { state: await getLibraryState(), added, existing, invalid: parsed.invalid, overLimit };
+}
+
 /**
  * Rengi gunceller. Ad degisirse: (1) rengi kullanan mockup'larin dosya adlari yeni ada gore yenilenir (Drive'da en iyi caba),
  * (2) adla eslesen profil baglantilari (colorValue bos) eski adi KALICI olarak tasir; boylece profillerin renk eslesmesi bozulmaz.

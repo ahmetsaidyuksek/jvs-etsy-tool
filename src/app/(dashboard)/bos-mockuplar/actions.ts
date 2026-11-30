@@ -10,6 +10,7 @@ import {
   applyBoxesToLibraryMockups,
   completeLibraryMockup,
   createColor,
+  createColorsBulk,
   deleteColor,
   failLibraryMockup,
   importProfileColors,
@@ -58,6 +59,20 @@ export async function createColorAction(name: string, shade: "light" | "dark", h
     return { ok: true, data };
   } catch (err) {
     return fail(err, "Renk eklenemedi.");
+  }
+}
+
+export async function createColorsBulkAction(text: string): Promise<LibResult<{ state: LibraryState; added: string[]; existing: string[]; invalid: string[]; overLimit: string[] }>> {
+  await requireSession();
+  const p = z.string().max(20000).safeParse(text);
+  if (!p.success) return { ok: false, error: issue(p.error) };
+  try {
+    const data = await createColorsBulk(p.data);
+    if (data.added.length) await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Toplu renk eklendi (${data.added.length}): ${data.added.slice(0, 20).join(", ")}${data.added.length > 20 ? "…" : ""}` });
+    refresh();
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Renkler eklenemedi.");
   }
 }
 
