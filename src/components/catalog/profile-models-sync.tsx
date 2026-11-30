@@ -21,7 +21,7 @@ export type ProfileModelInfo = { id: string; label: string; title: string };
 /** Profil sayfasi: bagli katalog modelleri ve "Modellerden guncelle" (onizleme -> onay). Fiyatlar korunur; Etsy'ye gonderim ayri. */
 export type ProfileModelMedia = { id: string; title: string; fileName: string; model: string; on: boolean };
 
-export function ProfileModelsSync({ profileId, models, media }: { profileId: string; models: ProfileModelInfo[]; media: ProfileModelMedia[] }) {
+export function ProfileModelsSync({ profileId, models }: { profileId: string; models: ProfileModelInfo[] }) {
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -66,44 +66,6 @@ export function ProfileModelsSync({ profileId, models, media }: { profileId: str
         >
           {pending ? <Loader2 className="animate-spin" /> : <RefreshCw />} {t("ctlg.sync.run")}
         </Button>
-      </CardContent>
-      <CardContent className="space-y-2 border-t pt-4" data-testid="profile-model-media">
-        <p className="text-sm font-medium">{t("ctlg.sync.mediaTitle")}</p>
-        {media.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t("ctlg.sync.mediaEmpty")}</p>
-        ) : (
-          <>
-            <p className="text-xs text-muted-foreground">{t("ctlg.sync.mediaHint")}</p>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
-              {media.map((m) => (
-                <li key={m.id} className={cn("overflow-hidden rounded-lg border bg-card", !m.on && "opacity-50")}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={mediaThumbUrl(m.id, 300)} alt={m.title} className="aspect-square w-full bg-muted object-contain" loading="lazy" />
-                  <div className="space-y-1 p-1.5 text-xs">
-                    <p className="truncate font-medium" title={m.fileName}>
-                      {m.title}
-                    </p>
-                    <p className="truncate text-muted-foreground">{m.model}</p>
-                    <label className="flex items-center gap-1.5">
-                      <Checkbox
-                        checked={m.on}
-                        disabled={pending}
-                        onCheckedChange={(v) =>
-                          start(async () => {
-                            const r = await setProfileModelMediaAction(profileId, m.id, v === true);
-                            if (!r.ok) return void toast.error(r.error);
-                            router.refresh();
-                          })
-                        }
-                      />
-                      {t("ctlg.media.include")}
-                    </label>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
       </CardContent>
       {preview && (
         <Dialog open onOpenChange={(o) => !o && setPreview(null)}>
@@ -150,5 +112,52 @@ export function ProfileModelsSync({ profileId, models, media }: { profileId: str
         </Dialog>
       )}
     </Card>
+  );
+}
+
+/** Profil > Medya > Sabit fotograflar: bagli katalog modellerinin gorselleri (chart'lar dahil); ilanda profil fotograflarindan sonra gelir. */
+export function ProfileModelMediaList({ profileId, media }: { profileId: string; media: ProfileModelMedia[] }) {
+  const t = useT();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-2 border-t pt-4" data-testid="profile-model-media">
+        <h3 className="text-sm font-semibold">{t("ctlg.sync.mediaTitle")}</h3>
+        {media.length === 0 ? (
+          <p className="text-xs text-muted-foreground">{t("ctlg.sync.mediaEmpty")}</p>
+        ) : (
+          <>
+            <p className="text-xs text-muted-foreground">{t("ctlg.sync.mediaHint")}</p>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
+              {media.map((m) => (
+                <li key={m.id} className={cn("overflow-hidden rounded-lg border bg-card", !m.on && "opacity-50")}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={mediaThumbUrl(m.id, 300)} alt={m.title} className="aspect-square w-full bg-muted object-contain" loading="lazy" />
+                  <div className="space-y-1 p-1.5 text-xs">
+                    <p className="truncate font-medium" title={m.fileName}>
+                      {m.title}
+                    </p>
+                    <p className="truncate text-muted-foreground">{m.model}</p>
+                    <label className="flex items-center gap-1.5">
+                      <Checkbox
+                        checked={m.on}
+                        disabled={pending}
+                        onCheckedChange={(v) =>
+                          start(async () => {
+                            const r = await setProfileModelMediaAction(profileId, m.id, v === true);
+                            if (!r.ok) return void toast.error(r.error);
+                            router.refresh();
+                          })
+                        }
+                      />
+                      {t("ctlg.media.include")}
+                    </label>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+    </div>
   );
 }

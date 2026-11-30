@@ -44,7 +44,7 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
     .map(({ e, s }) => ({ id: e.id, label: entries.length > 1 ? e.label : "", title: [s!.brand, s!.style, s!.name].filter(Boolean).join(" ") }));
   return (
     <>
-    {modelInfos.length > 0 && <ProfileModelsSync profileId={profile.id} models={modelInfos} media={await profileModelMedia(profile.id)} />}
+    {modelInfos.length > 0 && <ProfileModelsSync profileId={profile.id} models={modelInfos} />}
     <ProfileForm
       catalogModels={await listCatalogStyles()}
       key={profile.updatedAt.getTime()}
@@ -54,6 +54,7 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
       defaults={defaults}
       media={media}
       driveConnected={drive !== null}
+      modelMedia={modelInfos.length > 0 ? await profileModelMedia(profile.id) : []}
       linkedCount={linked.length}
       library={library}
       mockupLinks={mockupLinks}

@@ -33,6 +33,7 @@ import {
 import { putFile } from "@/lib/uploads/browser";
 import { Section, SimpleSelect } from "./form-parts";
 import { DriveImportMedia } from "./drive-import";
+import { ProfileModelMediaList, type ProfileModelMedia } from "@/components/catalog/profile-models-sync";
 
 type Upload = { key: string; name: string; pct: number; phase: "hazırlanıyor" | "yükleniyor" | "doğrulanıyor" | "hata"; error?: string; canRetry?: boolean };
 
@@ -60,7 +61,9 @@ export function MediaSection({
   state,
   onChange,
   driveConnected,
+  modelMedia = [],
 }: {
+  modelMedia?: ProfileModelMedia[];
   profileId: string | null;
   state: ProfileMediaState;
   onChange: (state: ProfileMediaState) => void;
@@ -325,6 +328,8 @@ export function MediaSection({
           </ul>
         )}
       </div>
+
+      {profileId && modelMedia.length > 0 && <ProfileModelMediaList profileId={profileId} media={modelMedia} />}
 
       {/* Video */}
       <div className="space-y-3 border-t pt-5" data-testid="fixed-video">
