@@ -984,6 +984,13 @@ export const flowPartsDe: FlowParts = {
     selected: "{count} ausgewählt",
     pick: "Auswählen",
     pickFolder: "Ordner auswählen",
-    pickThisFolder: "Diesen Ordner auswählen"
+    pickThisFolder: "Diesen Ordner auswählen",
+    needFull: "Derzeit sind nur die Ordner der App sichtbar. Verbinde Drive einmal neu, um das ganze Drive zu sehen.",
+    reconnect: "Einstellungen → Google Drive",
+    scope: {
+      my: "Meine Ablage",
+      shared: "Für mich freigegeben",
+      app: "App-Ordner"
+    }
   }
 };

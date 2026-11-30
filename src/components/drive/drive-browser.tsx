@@ -6,7 +6,7 @@ import { browseDriveAction } from "@/app/(dashboard)/drive-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { BrowseItem, BrowseResult } from "@/lib/drive/browse";
+import type { BrowseItem, BrowseResult, BrowseScope } from "@/lib/drive/browse";
 import type { PickedItem } from "@/lib/drive/picker";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
@@ -63,12 +63,14 @@ export function DriveBrowser({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Map<string, BrowseItem>>(new Map());
+  // Sekme: Drive'im / Benimle paylasilanlar / Uygulama klasoru (baslangic klasoru verilmisse uygulama klasoru)
+  const [scope, setScope] = useState<BrowseScope>(startFolderId ? "app" : "my");
 
   const load = useCallback(
-    async (fid: string | null, q: string) => {
+    async (fid: string | null, q: string, sc: BrowseScope) => {
       setLoading(true);
       setError(null);
-      const r = await browseDriveAction({ folderId: fid, query: q, mode, mimeTypes });
+      const r = await browseDriveAction({ folderId: fid, query: q, mode, mimeTypes, scope: sc });
       setLoading(false);
       if (!r.ok) return setError(r.error);
       setData(r.data);
@@ -79,14 +81,20 @@ export function DriveBrowser({
   useEffect(() => {
     if (!open) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- acilista ve klasor/arama degisince listeyi yukler
-    void load(folderId, submitted);
-  }, [open, folderId, submitted, load]);
+    void load(folderId, submitted, scope);
+  }, [open, folderId, submitted, scope, load]);
 
   const items = useMemo(() => data?.items ?? [], [data]);
   const folders = useMemo(() => items.filter((i) => i.isFolder), [items]);
   const files = useMemo(() => items.filter((i) => !i.isFolder), [items]);
   const limit = maxItems && maxItems > 0 ? maxItems : Infinity;
 
+  function switchScope(sc: BrowseScope) {
+    setQuery("");
+    setSubmitted("");
+    setFolderId(null);
+    setScope(sc);
+  }
   function enter(id: string) {
     setQuery("");
     setSubmitted("");
@@ -159,9 +167,26 @@ export function DriveBrowser({
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
 
+        {data && !data.full && (
+          <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400" data-testid="drive-reconnect">
+            {t("drv.needFull")}{" "}
+            <a href="/settings#drive" className="font-medium underline">
+              {t("drv.reconnect")}
+            </a>
+          </p>
+        )}
+        {data?.full && (
+          <div className="flex flex-wrap gap-1" role="tablist">
+            {(["my", "shared", "app"] as const).map((sc) => (
+              <button key={sc} type="button" role="tab" aria-selected={scope === sc} onClick={() => switchScope(sc)} className={cn("rounded-md px-3 py-1 text-xs font-medium", scope === sc ? "bg-primary text-primary-foreground" : "bg-muted/60 hover:bg-muted")} data-testid={`drive-tab-${sc}`}>
+                {t(`drv.scope.${sc}`)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <nav className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5 text-sm" aria-label={t("drv.path")}>
-            <button type="button" className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-muted" onClick={() => enter(data?.rootId ?? "")} title={t("drv.home")}>
+            <button type="button" className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-muted" onClick={() => switchScope(scope)} title={t("drv.home")}>
               <Home className="size-3.5" />
             </button>
             {submitted ? (

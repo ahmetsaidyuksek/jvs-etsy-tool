@@ -984,6 +984,13 @@ export const flowPartsEn: FlowParts = {
     selected: "{count} selected",
     pick: "Select",
     pickFolder: "Select folder",
-    pickThisFolder: "Select this folder"
+    pickThisFolder: "Select this folder",
+    needFull: "Only the app's folders are visible right now. Reconnect Drive once to see all of Drive.",
+    reconnect: "Settings → Google Drive",
+    scope: {
+      my: "My Drive",
+      shared: "Shared with me",
+      app: "App folder"
+    }
   }
 };

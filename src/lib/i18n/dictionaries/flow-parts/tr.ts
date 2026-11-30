@@ -983,6 +983,13 @@ export const flowPartsTr = {
     selected: "{count} seçili",
     pick: "Seç",
     pickFolder: "Klasörü seç",
-    pickThisFolder: "Bu klasörü seç"
+    pickThisFolder: "Bu klasörü seç",
+    needFull: "Şu an yalnızca uygulamanın klasörleri görünüyor. Tüm Drive'ı görmek için Drive'ı bir kez yeniden bağla.",
+    reconnect: "Ayarlar → Google Drive",
+    scope: {
+      my: "Drive'ım",
+      shared: "Benimle paylaşılanlar",
+      app: "Uygulama klasörü"
+    }
   }
 } as const;

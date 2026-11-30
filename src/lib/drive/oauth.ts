@@ -1,10 +1,15 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 
-// Google OAuth 2.0 (kullanıcı hesabı). Yalnızca uygulamanın kendi oluşturduğu dosyalara erişen
-// "drive.file" kapsamı + hesabı göstermek için "openid email".
+// Google OAuth 2.0 (kullanıcı hesabı). "drive.file" (uygulamanın kendi dosyaları) + "drive" (uygulama içi Drive gezgininde
+// tüm Drive'ı görmek ve seçilen dosyaları içe aktarırken taşıyabilmek için) + hesabı göstermek için "openid email".
+// Uygulama yalnızca kullanıcının seçtiği dosyalara ve kendi oluşturduklarına dokunur.
 export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
-export const GOOGLE_SCOPES = ["openid", "email", DRIVE_FILE_SCOPE] as const;
+export const DRIVE_FULL_SCOPE = "https://www.googleapis.com/auth/drive";
+export const GOOGLE_SCOPES = ["openid", "email", DRIVE_FILE_SCOPE, DRIVE_FULL_SCOPE] as const;
+
+/** Baglantida tum Drive izni var mi (eski baglantilar yalnizca drive.file). */
+export const hasFullDrive = (scopes: string | null | undefined): boolean => (scopes ?? "").split(" ").includes(DRIVE_FULL_SCOPE);
 
 const AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";

@@ -1,11 +1,21 @@
 // Uygulama icindeki Drive gezgini (sunucu): klasor icerigi, yol (breadcrumb) ve ad aramasi.
-// drive.file kapsaminda uygulama yalnizca kendi olusturdugu ya da Google seciciyle verilen dosyalari gorur;
-// disaridaki dosyalar icin pencerede "Google'dan sec" yedegi vardir.
+// Tum Drive izni (drive) varsa Drive'im, Benimle paylasilanlar ve Uygulama klasoru gezilir; yalnizca drive.file varsa
+// uygulama kendi dosyalarini gorur (pencerede yeniden baglanma uyarisi ve "Google'dan sec" yedegi).
 import "server-only";
-import { DriveError, FOLDER_MIME, driveJson, getConnectionInfo, getFile } from "@/lib/drive";
+import { DriveError, FOLDER_MIME, driveJson, getConnectionInfo, getFile, hasFullDrive } from "@/lib/drive";
 
 export type BrowseItem = { id: string; name: string; mimeType: string; isFolder: boolean; sizeBytes: number | null; modifiedTime: string | null };
-export type BrowseResult = { folder: { id: string; name: string } | null; path: { id: string; name: string }[]; items: BrowseItem[]; rootId: string | null; truncated: boolean };
+export type BrowseScope = "my" | "shared" | "app";
+export type BrowseResult = {
+  folder: { id: string; name: string } | null;
+  path: { id: string; name: string }[];
+  items: BrowseItem[];
+  rootId: string | null;
+  truncated: boolean;
+  /** Tum Drive izni var mi (yoksa yalnizca uygulama klasoru) */
+  full: boolean;
+  scope: BrowseScope;
+};
 
 const MAX_ITEMS = 500;
 const esc = (v: string) => v.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
@@ -15,8 +25,8 @@ function toItem(f: { id: string; name: string; mimeType?: string; size?: string;
   return { id: f.id, name: f.name, mimeType, isFolder: mimeType === FOLDER_MIME, sizeBytes: f.size ? Number(f.size) : null, modifiedTime: f.modifiedTime ?? null };
 }
 
-/** Klasorden koke kadar yol (en fazla 12 adim); kok uygulamanin ana klasorudur. */
-async function pathTo(folderId: string, rootId: string | null): Promise<{ id: string; name: string }[]> {
+/** Klasorden yukari yol (en fazla 12 adim); `stopAt` verilirse orada durur (uygulama klasoru). */
+async function pathTo(folderId: string, stopAt: string | null): Promise<{ id: string; name: string }[]> {
   const out: { id: string; name: string }[] = [];
   let id: string | undefined = folderId;
   for (let i = 0; i < 12 && id; i++) {
@@ -27,21 +37,25 @@ async function pathTo(folderId: string, rootId: string | null): Promise<{ id: st
       break;
     }
     out.unshift({ id: f.id, name: f.name });
-    if (id === rootId) break;
+    if (stopAt && (id === stopAt || f.id === stopAt)) break;
     id = f.parents?.[0];
   }
   return out;
 }
 
-/** Bir klasorun icerigi ya da (query verilirse) ad aramasi. Klasorler once, sonra dosyalar; ada gore. */
-export async function browseDrive(opts: { folderId?: string | null; query?: string; mode: "folder" | "files"; mimeTypes?: string[] }): Promise<BrowseResult> {
+/** Bir klasorun icerigi, paylasilanlar ya da (query verilirse) ad aramasi. Klasorler once, sonra dosyalar; ada gore. */
+export async function browseDrive(opts: { folderId?: string | null; query?: string; mode: "folder" | "files"; mimeTypes?: string[]; scope?: BrowseScope }): Promise<BrowseResult> {
   const conn = await getConnectionInfo();
   if (!conn) throw new DriveError("Google Drive bağlı değil. Ayarlar → Google Drive.", null);
+  const full = hasFullDrive(conn.scopes);
   const rootId = conn.rootFolderId ?? null;
-  const folderId = opts.folderId || rootId || "root";
+  const scope: BrowseScope = !full ? "app" : (opts.scope ?? "my");
+  const folderId = opts.folderId || (scope === "app" ? rootId || "root" : "root");
+  const shared = scope === "shared" && !opts.folderId;
   const q = ["trashed=false"];
   const query = (opts.query ?? "").trim().slice(0, 100);
   if (query) q.push(`name contains '${esc(query)}'`);
+  else if (shared) q.push("sharedWithMe = true");
   else q.push(`'${esc(folderId)}' in parents`);
   const mimes = (opts.mimeTypes ?? []).filter((m) => /^[\w.+-]+\/[\w.+-]+$/.test(m));
   if (opts.mode === "folder") q.push(`mimeType='${FOLDER_MIME}'`);
@@ -68,6 +82,6 @@ export async function browseDrive(opts: { folderId?: string | null; query?: stri
     }
   } while (pageToken);
 
-  const path = query ? [] : await pathTo(folderId, rootId);
-  return { folder: path.at(-1) ?? null, path, items, rootId, truncated };
+  const path = query || shared ? [] : await pathTo(folderId, scope === "app" ? rootId : null);
+  return { folder: path.at(-1) ?? null, path, items, rootId, truncated, full, scope };
 }
