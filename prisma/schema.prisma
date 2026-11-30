@@ -251,6 +251,8 @@ model ListingProfile {
   catalogModels        String               @default("[]")
   /// Bu profilde ilana EKLENMEYECEK model gorselleri (ModelMedia kimlikleri, JSON dizi)
   modelMediaOff        String               @default("[]")
+  /// Katalogdan kurulumda en buyuk beden (bos = hepsi); "Modellerden guncelle" ayni siniri kullanir
+  catalogMaxSize       String               @default("")
   listings             Listing[]
   media                ProfileMedia[]
   blankMockups         BlankMockup[]

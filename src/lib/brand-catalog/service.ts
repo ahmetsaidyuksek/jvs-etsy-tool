@@ -7,7 +7,7 @@ import { createProfile, getProfile, ProfileError, setProfileVariations } from "@
 import { getCostDefaults } from "@/lib/settings";
 import { linkMockupsToProfile } from "@/lib/mockup-library/service";
 import { hasPrintBox, modelMockupStatus, type MockupColorRow, type MockupLite, type ModelMockupStatus } from "./mockup-match";
-import { buildModelsVariations, defaultStyleLabel, mergePrices, parseIdList, parseProfileModels, profileModelIds, type BuildModel, type BuildReport, type VariationsInput } from "./multi-profile";
+import { buildModelsVariations, defaultStyleLabel, mergePrices, parseIdList, parseProfileModels, profileModelIds, type BuildModel, type BuildOptions, type BuildReport, type VariationsInput } from "./multi-profile";
 import { guessColorHex } from "@/lib/colors/guess";
 import { CatalogError } from "./errors";
 import { getCatalogStyle } from "./tree";
@@ -101,10 +101,10 @@ async function generalCost(): Promise<number> {
 /** Olusturma ekranindaki canli kontrol: bedenler, renkler, model basina eksikler, kapali kombinasyonlar, urun siniri. */
 export type ComposePreview = BuildReport & { mockups: { label: string; matched: number; missingColors: string[]; noBox: number; rows: MockupColorRow[] }[] };
 
-export async function previewProfileFromModels(entries: readonly ProfileModelEntry[]): Promise<ComposePreview> {
+export async function previewProfileFromModels(entries: readonly ProfileModelEntry[], opts: BuildOptions = {}): Promise<ComposePreview> {
   if (entries.length === 0) throw new CatalogError("brand.err.pickColors");
   const models = await loadBuildModels(entries);
-  const report = buildModelsVariations(models, await generalCost()).report;
+  const report = buildModelsVariations(models, await generalCost(), opts).report;
   const st = await modelsMockupStatus(models.map((m) => ({ id: m.style.key, label: m.label })));
   return { ...report, mockups: models.map((m) => ({ label: m.label || m.style.name, matched: st[m.style.key]?.matched.length ?? 0, missingColors: st[m.style.key]?.missingColors ?? [], noBox: st[m.style.key]?.noBox.length ?? 0, rows: st[m.style.key]?.rows ?? [] })) };
 }
@@ -137,10 +137,10 @@ export async function setProfileModelMedia(profileId: string, mediaId: string, o
  * maliyetler modelden + genel maliyetler. Ana model (ilk) kategoriyi ve {size_chart} {fabric} {brand} {care} kodlarini verir.
  * Etsy'ye hicbir sey gonderilmez.
  */
-export async function createProfileFromModels(entries: readonly ProfileModelEntry[], rawName?: string): Promise<ProfileFromStyleResult> {
+export async function createProfileFromModels(entries: readonly ProfileModelEntry[], rawName?: string, opts: BuildOptions = {}): Promise<ProfileFromStyleResult> {
   if (entries.length === 0) throw new CatalogError("brand.err.pickColors");
   const models = await loadBuildModels(entries);
-  const { input, report } = buildModelsVariations(models, await generalCost());
+  const { input, report } = buildModelsVariations(models, await generalCost(), opts);
   if (report.errors.includes("noColors")) throw new CatalogError("brand.err.pickColors");
   if (report.errors.length) throw new CatalogError(`ctlg.multi.err.${report.errors[0]}`);
   const main = models[0].style;
@@ -165,18 +165,16 @@ export async function createProfileFromModels(entries: readonly ProfileModelEntr
     throw err;
   }
   const stored = models.map((m, i) => ({ id: m.style.key, label: models.length > 1 ? m.label : (entries[i].label ?? "") }));
-  await prisma.listingProfile.update({ where: { id: created.id }, data: { catalogModels: JSON.stringify(stored) } });
+  await prisma.listingProfile.update({ where: { id: created.id }, data: { catalogModels: JSON.stringify(stored), catalogMaxSize: report.maxSize ?? "" } });
   const linkedMockups = await autoLinkProfileMockups(created.id);
   return { id: created.id, name: created.name, linkedMockups };
 }
 
 /** Tek modelden profil (model sayfasi). */
 export async function createProfileFromStyle(styleKey: string): Promise<ProfileFromStyleResult> {
-  const style = await styleOrThrow(styleKey);
+  await styleOrThrow(styleKey);
   const colors = await listStyleColors(styleKey);
   if (colors.length === 0) throw new CatalogError("brand.err.pickColors");
-  const built = buildModelsVariations([{ style, label: "", colors: colors.map((c) => ({ id: c.id, name: c.name, shade: c.shade })) }], 0);
-  if (built.report.products > built.report.cap) throw new CatalogError("brand.err.tooMany", { max: Math.floor(built.report.cap / Math.max(1, style.sizes.length)), count: colors.length });
   return createProfileFromModels([{ id: styleKey, label: "" }]);
 }
 
@@ -219,7 +217,8 @@ async function buildSync(profileId: string): Promise<{ next: VariationsInput; re
   const entries = await profileModelEntries(profileId);
   if (entries.length === 0) throw new CatalogError("ctlg.multi.err.noModels");
   const models = await loadBuildModels(entries);
-  const built = buildModelsVariations(models, await generalCost());
+  const saved = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { catalogMaxSize: true } });
+  const built = buildModelsVariations(models, await generalCost(), { maxSize: saved?.catalogMaxSize || null });
   const dto = await getProfile(profileId);
   if (!dto) throw new CatalogError("ctlg.err.notFound");
   const vm = dto.variationModel;

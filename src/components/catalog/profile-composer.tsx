@@ -18,6 +18,9 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { cn } from "@/lib/utils";
 import { Crumbs, SwatchRow } from "./catalog-cards";
 
+/** En buyuk beden secenekleri ("" = tum bedenler); cocuk bedenleri etkilenmez. */
+const MAX_SIZE_CHOICES = ["X Large", "2X Large", "3X Large", ""] as const;
+
 export type ComposerModel = {
   id: string;
   category: string;
@@ -43,18 +46,20 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
   const [picked, setPicked] = useState<string[]>(preselect && models.some((m) => m.id === preselect) ? [preselect] : []);
   const [labels, setLabels] = useState<Record<string, string>>(() => Object.fromEntries(models.map((m) => [m.id, m.defaultLabel])));
   const [name, setName] = useState("");
+  // En buyuk beden (bos = hepsi): normal profiller XL/2XL'e kadar, buyuk bedenler ayri (oversize) profilde
+  const [maxSize, setMaxSize] = useState<string>("2X Large");
   const [report, setReport] = useState<ComposePreview | null>(null);
   const [loading, setLoading] = useState(false);
 
   const entries = useMemo(() => picked.map((id) => ({ id, label: picked.length > 1 ? (labels[id] ?? "").slice(0, STYLE_LABEL_MAX) : "" })), [picked, labels]);
-  const key = JSON.stringify(entries);
+  const key = JSON.stringify([entries, maxSize]);
 
   useEffect(() => {
     if (entries.length === 0) return;
     let alive = true;
     const h = setTimeout(() => {
       setLoading(true);
-      void previewProfileFromModelsAction(entries).then((r) => {
+      void previewProfileFromModelsAction(entries, maxSize || null).then((r) => {
         if (!alive) return;
         setLoading(false);
         if (r.ok) setReport(r.data);
@@ -81,7 +86,7 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
 
   function create() {
     start(async () => {
-      const r = await createProfileFromModelsAction(entries, name);
+      const r = await createProfileFromModelsAction(entries, name, maxSize || null);
       if (!r.ok) return void toast.error(r.error);
       toast.success(t("brand.actions.createProfileDone", { name: r.data.name }) + (r.data.linkedMockups ? " " + t("ctlg.sync.linked", { count: r.data.linkedMockups }) : ""));
       router.push(`/profiles/${r.data.id}`);
@@ -169,9 +174,32 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
                     ))}
                   </div>
                 </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">{t("ctlg.multi.maxSize")}</Label>
+                  <div className="flex flex-wrap gap-1" role="radiogroup" data-testid="compose-max-size">
+                    {MAX_SIZE_CHOICES.map((m) => (
+                      <button
+                        key={m || "all"}
+                        type="button"
+                        role="radio"
+                        aria-checked={maxSize === m}
+                        onClick={() => setMaxSize(m)}
+                        className={cn("rounded-md border px-2 py-0.5 text-xs", maxSize === m ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
+                      >
+                        {m || t("ctlg.multi.allSizes")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <p>
                   {t("ctlg.multi.colors", { count: shown.colors.length })} · {t("ctlg.multi.products", { enabled: shown.enabled, total: shown.products, cap: shown.cap })}
                 </p>
+                {shown.droppedColors.length > 0 && (
+                  <p className="rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400" data-testid="compose-dropped">
+                    {t("ctlg.multi.dropped", { count: shown.droppedColors.length, limit: shown.colorLimit })}{" "}
+                    <span className="text-muted-foreground">{shown.droppedColors.slice(0, 20).join(", ")}{shown.droppedColors.length > 20 ? "…" : ""}</span>
+                  </p>
+                )}
                 {shown.gaps.some((g) => g.missingSizes.length || g.missingColors.length || g.closed) && (
                   <ul className="space-y-1.5 rounded-lg bg-muted/40 p-2 text-xs">
                     {shown.gaps.map((g) => (

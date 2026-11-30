@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Pencil, Ruler, Trash2, X } from "lucide-react";
 import {
@@ -353,10 +353,22 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
     };
   }, [st.titleFont, st.bodyFont]);
 
-  const data: ChartData = useMemo(
-    () => ({ brand: style.brand, code: style.style, name: style.name, sizes: style.sizes, sizeChart: style.sizeChart, colors: sortColors(colors, order).map((c) => ({ name: c.name, hex: c.hex })) }),
-    [style, colors, order],
+  // Renk tablosu cok renkte kucuk kalmasin: chart basina renk, birden cok chart (sayfa)
+  const [perPage, setPerPage] = useState(24);
+  const [page, setPage] = useState(0);
+  const allColors = useMemo(() => sortColors(colors, order).map((c) => ({ name: c.name, hex: c.hex })), [colors, order]);
+  const pages = useMemo(() => {
+    const out: (typeof allColors)[] = [];
+    for (let i = 0; i < allColors.length; i += perPage) out.push(allColors.slice(i, i + perPage));
+    return out.length ? out : [[]];
+  }, [allColors, perPage]);
+  const pageCount = pages.length;
+  const pageIdx = Math.min(page, pageCount - 1);
+  const dataFor = useCallback(
+    (i: number): ChartData => ({ brand: style.brand, code: style.style, name: style.name, sizes: style.sizes, sizeChart: style.sizeChart, colors: kind === "color" ? pages[i] : allColors }),
+    [style, pages, allColors, kind],
   );
+  const data: ChartData = useMemo(() => dataFor(pageIdx), [dataFor, pageIdx]);
   const opts: ChartOptions = useMemo(
     () => ({
       title: titles[kind],
@@ -392,22 +404,32 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
     [titles, kind, subtitle, footers, unit, showSleeve, care, orderLines, detailLines, st, logo, bgImage],
   );
 
+  /** Cok sayfali renk tablosunda alt nota "1 / 3" eklenir. */
+  const optsFor = useCallback((i: number): ChartOptions => (kind === "color" && pageCount > 1 ? { ...opts, footer: [opts.footer, `${i + 1} / ${pageCount}`].filter(Boolean).join("  ·  ") } : opts), [opts, kind, pageCount]);
+
   useEffect(() => {
     if (!open || !preview) return;
-    const c = renderChart(kind, data, opts);
+    const c = renderChart(kind, data, optsFor(pageIdx));
     c.className = "h-auto w-full rounded-lg border";
     preview.replaceChildren(c);
-  }, [open, preview, kind, data, opts, fontsReady]);
+  }, [open, preview, kind, data, optsFor, pageIdx, fontsReady]);
 
   async function add() {
     setBusy(true);
     try {
-      const canvas = renderChart(kind, data, opts);
-      const blob = await canvasToPngBlob(canvas);
-      const list = await uploadBlob(style.key, blob, "image/png", titles[kind] || CHART_DEFAULT_TITLE[kind], { width: canvas.width, height: canvas.height }, kind);
-      if (list) {
-        toast.success(t("ctlg.media.added", { name: titles[kind] }));
-        onAdded(list);
+      const count = kind === "color" ? pageCount : 1;
+      const base = titles[kind] || CHART_DEFAULT_TITLE[kind];
+      let last: ModelMediaDTO[] | null = null;
+      for (let i = 0; i < count; i++) {
+        const canvas = renderChart(kind, dataFor(i), optsFor(i));
+        const blob = await canvasToPngBlob(canvas);
+        const list = await uploadBlob(style.key, blob, "image/png", count > 1 ? `${base} ${i + 1}` : base, { width: canvas.width, height: canvas.height }, kind);
+        if (!list) break;
+        last = list;
+      }
+      if (last) {
+        toast.success(count > 1 ? t("ctlg.chart.addedPages", { name: base, count }) : t("ctlg.media.added", { name: base }));
+        onAdded(last);
         onOpenChange(false);
       }
     } finally {
@@ -469,10 +491,28 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
                 </>
               )}
               {kind === "color" && (
-                <div className="space-y-1">
-                  <Label>{t("ctlg.chart.order")}</Label>
-                  <SingleSelect value={order} onChange={(v) => setOrder(v as ColorOrder)} options={COLOR_ORDERS.map((o) => ({ value: o, label: t(`ctlg.order.${o}`) }))} />
-                </div>
+                <>
+                  <div className="space-y-1">
+                    <Label>{t("ctlg.chart.order")}</Label>
+                    <SingleSelect value={order} onChange={(v) => setOrder(v as ColorOrder)} options={COLOR_ORDERS.map((o) => ({ value: o, label: t(`ctlg.order.${o}`) }))} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>{t("ctlg.chart.perPage")}</Label>
+                    <SingleSelect value={String(perPage)} onChange={(v) => (setPerPage(Number(v) || 24), setPage(0))} options={[12, 16, 20, 24, 30, 36, 48, 999].map((n) => ({ value: String(n), label: n === 999 ? t("ctlg.chart.allOnOne") : String(n) }))} />
+                    <p className="text-xs text-muted-foreground">{t("ctlg.chart.pagesInfo", { colors: allColors.length, pages: pageCount })}</p>
+                  </div>
+                  {pageCount > 1 && (
+                    <div className="flex items-center gap-2" data-testid="chart-pages">
+                      <Button size="xs" variant="outline" disabled={pageIdx === 0} onClick={() => setPage(pageIdx - 1)}>
+                        ←
+                      </Button>
+                      <span className="text-xs tabular-nums">{pageIdx + 1} / {pageCount}</span>
+                      <Button size="xs" variant="outline" disabled={pageIdx >= pageCount - 1} onClick={() => setPage(pageIdx + 1)}>
+                        →
+                      </Button>
+                    </div>
+                  )}
+                </>
               )}
               {kind === "care" && (
                 <div className="grid grid-cols-1 gap-1">

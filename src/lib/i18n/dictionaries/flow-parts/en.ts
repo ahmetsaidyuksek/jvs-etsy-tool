@@ -373,7 +373,11 @@ export const flowPartsEn: FlowParts = {
         pick: "Choose",
         clear: "Remove",
         badImage: "Could not read the image."
-      }
+      },
+      perPage: "Colors per chart",
+      allOnOne: "All on one chart",
+      pagesInfo: "{colors} colors → {pages} charts",
+      addedPages: "{name}: {count} charts added."
     },
     order: {
       alpha: "A–Z",
@@ -461,8 +465,12 @@ export const flowPartsEn: FlowParts = {
       },
       warn: {
         modelNoColors: "A model has no colors selected; all its combinations will be off.",
-        noCosts: "A model has no size costs; the profit calculation will be incomplete."
-      }
+        noCosts: "A model has no size costs; the profit calculation will be incomplete.",
+        colorsDropped: "Some colors didn't fit the 400-variation limit; the most shared colors were picked."
+      },
+      maxSize: "Largest size",
+      allSizes: "All",
+      dropped: "{count} colors didn't fit the 400 limit (max {limit} colors; the most shared ones were picked):"
     },
     sync: {
       title: "Catalog models",

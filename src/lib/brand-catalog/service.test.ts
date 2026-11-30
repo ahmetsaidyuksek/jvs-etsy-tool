@@ -120,13 +120,17 @@ describe("modelden profil", () => {
     assert.ok(a.id);
   });
 
-  test("renksiz model ya da cok fazla renk hata verir; profil olusmaz", async () => {
+  test("renksiz model hata verir; cok fazla renkte 400 sinirina sigacak kadar renk alinir", async () => {
     await assert.rejects(svc.createProfileFromStyle(K.cc), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.pickColors");
     for (let i = 1; i <= 60; i++) await lib.createColor(`Renk ${i}`, "light");
     const all = (await prisma.mockupColor.findMany()).map((c) => c.id);
     await svc.addStyleColors(K.g, all);
-    await assert.rejects(svc.createProfileFromStyle(K.g), (e: unknown) => e instanceof svc.CatalogError && e.key === "brand.err.tooMany");
-    assert.equal(await prisma.listingProfile.count(), 0);
+    await svc.createProfileFromStyle(K.g);
+    const p = await prisma.listingProfile.findFirstOrThrow({ select: { variationsJson: true } });
+    const vars = (JSON.parse(p.variationsJson ?? "{}") as { variations: { isColor: boolean; values: unknown[] }[] }).variations;
+    const products = vars.reduce((n, v) => n * v.values.length, 1);
+    assert.ok(products <= 400, `toplam ${products}`);
+    assert.ok(vars.find((v) => v.isColor)!.values.length < 60, "renkler kirpildi");
   });
 });
 

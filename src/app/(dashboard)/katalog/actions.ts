@@ -205,23 +205,25 @@ export async function setModelTaxonomyAction(id: string, taxonomyId: number | nu
 
 const entriesSchema = z.array(z.object({ id: id64, label: z.string().max(40) })).min(1).max(10);
 
-export async function previewProfileFromModelsAction(entries: ProfileModelEntry[]): Promise<CatalogResult<ComposePreview>> {
+const maxSizeSchema = z.string().max(40).nullable().optional();
+
+export async function previewProfileFromModelsAction(entries: ProfileModelEntry[], maxSize?: string | null): Promise<CatalogResult<ComposePreview>> {
   await requireSession();
-  const p = entriesSchema.safeParse(entries);
+  const p = z.object({ entries: entriesSchema, maxSize: maxSizeSchema }).safeParse({ entries, maxSize });
   if (!p.success) return invalid();
   try {
-    return { ok: true, data: await previewProfileFromModels(p.data) };
+    return { ok: true, data: await previewProfileFromModels(p.data.entries, { maxSize: p.data.maxSize }) };
   } catch (err) {
     return fail(err);
   }
 }
 
-export async function createProfileFromModelsAction(entries: ProfileModelEntry[], name: string): Promise<CatalogResult<ProfileFromStyleResult>> {
+export async function createProfileFromModelsAction(entries: ProfileModelEntry[], name: string, maxSize?: string | null): Promise<CatalogResult<ProfileFromStyleResult>> {
   await requireSession();
-  const p = z.object({ entries: entriesSchema, name: z.string().max(80) }).safeParse({ entries, name });
+  const p = z.object({ entries: entriesSchema, name: z.string().max(80), maxSize: maxSizeSchema }).safeParse({ entries, name, maxSize });
   if (!p.success) return invalid();
   try {
-    const r = await createProfileFromModels(p.data.entries, p.data.name);
+    const r = await createProfileFromModels(p.data.entries, p.data.name, { maxSize: p.data.maxSize });
     await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: r.id, label: `Profil katalog modellerinden oluşturuldu: ${r.name}`, details: { models: p.data.entries.length } });
     revalidatePath("/profiles");
     return { ok: true, data: r };

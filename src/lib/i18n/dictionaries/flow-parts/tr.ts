@@ -372,7 +372,11 @@ export const flowPartsTr = {
         pick: "Seç",
         clear: "Kaldır",
         badImage: "Görsel okunamadı."
-      }
+      },
+      perPage: "Chart başına renk",
+      allOnOne: "Hepsi tek chart'ta",
+      pagesInfo: "{colors} renk → {pages} chart",
+      addedPages: "{name}: {count} chart eklendi."
     },
     order: {
       alpha: "A–Z",
@@ -460,8 +464,12 @@ export const flowPartsTr = {
       },
       warn: {
         modelNoColors: "Bir modelde hiç renk seçili değil; o modelin tüm kombinasyonları kapalı olur.",
-        noCosts: "Bir modelde beden maliyeti yok; kâr hesabı eksik kalır."
-      }
+        noCosts: "Bir modelde beden maliyeti yok; kâr hesabı eksik kalır.",
+        colorsDropped: "Bazı renkler 400 varyasyon sınırına sığmadı; en ortak renkler seçildi."
+      },
+      maxSize: "En büyük beden",
+      allSizes: "Hepsi",
+      dropped: "400 sınırına sığmadığı için {count} renk alınmadı (renk başına en fazla {limit}; en çok modelde olanlar seçildi):"
     },
     sync: {
       title: "Katalog modelleri",

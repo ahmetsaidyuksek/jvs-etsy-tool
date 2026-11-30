@@ -222,13 +222,18 @@ export async function deleteColor(id: string): Promise<LibraryState> {
 }
 
 export async function moveColor(id: string, dir: "up" | "down"): Promise<LibraryState> {
-  const all = await prisma.mockupColor.findMany({ orderBy: [{ rank: "asc" }, { name: "asc" }], select: { id: true } });
+  const all = await prisma.mockupColor.findMany({ orderBy: [{ rank: "asc" }, { name: "asc" }], select: { id: true, rank: true } });
   const ids = all.map((c) => c.id);
   const i = ids.indexOf(id);
   const j = dir === "up" ? i - 1 : i + 1;
   if (i < 0 || j < 0 || j >= ids.length) return getLibraryState();
   [ids[i], ids[j]] = [ids[j], ids[i]];
-  await prisma.$transaction(ids.map((cid, k) => prisma.mockupColor.update({ where: { id: cid }, data: { rank: k + 1 } })));
+  // Yalnizca sirasi degisenler, 25'lik parcalarla (uzak veritabaninda islem zaman asimi olmasin)
+  const old = new Map(all.map((c) => [c.id, c.rank]));
+  const changed = ids.map((cid, k) => ({ cid, rank: k + 1 })).filter((x) => old.get(x.cid) !== x.rank);
+  for (let s = 0; s < changed.length; s += 25) {
+    await prisma.$transaction(changed.slice(s, s + 25).map((x) => prisma.mockupColor.update({ where: { id: x.cid }, data: { rank: x.rank } })));
+  }
   // Elle tasima otomatik siralamayi kapatir (o anki sira korunur).
   await setSetting(COLOR_SORT_KEY, "manual");
   return getLibraryState();
@@ -249,7 +254,10 @@ async function applyColorSort(mode?: ColorSort): Promise<void> {
   const all = await prisma.mockupColor.findMany({ select: { id: true, name: true, shade: true, rank: true } });
   const sorted = sortColors(all.map((c) => ({ ...c, shade: asShade(c.shade) })), m);
   const changed = sorted.map((c, k) => ({ id: c.id, rank: k + 1, old: c.rank })).filter((x) => x.rank !== x.old);
-  if (changed.length) await prisma.$transaction(changed.map((x) => prisma.mockupColor.update({ where: { id: x.id }, data: { rank: x.rank } })));
+  // Uzak veritabaninda (Turso) yuzlerce guncelleme tek islemde 5 sn sinirini asar: 25'lik parcalar.
+  for (let i = 0; i < changed.length; i += 25) {
+    await prisma.$transaction(changed.slice(i, i + 25).map((x) => prisma.mockupColor.update({ where: { id: x.id }, data: { rank: x.rank } })));
+  }
 }
 
 export async function setColorSort(mode: ColorSort): Promise<LibraryState> {
