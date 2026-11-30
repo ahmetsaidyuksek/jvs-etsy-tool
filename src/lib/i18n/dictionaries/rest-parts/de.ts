@@ -366,7 +366,7 @@ export const restPartsDe: RestParts = {
     title: "Einstellungen",
     subtitle: "Etsy-Verbindung und Standardeinstellungen für Inserate.",
     tabsAria: "Einstellungsbereiche",
-    tabs: { connection: "Etsy-Verbindung", defaults: "Standard-Inseratseinstellungen", fees: "Etsy-Gebühren", drive: "Google Drive", mockup: "Optionen für Mockup-Vorlagen", sync: "Abgleich und Import" },
+    tabs: { connection: "Etsy-Verbindung", defaults: "Standard-Inseratseinstellungen", fees: "Etsy-Gebühren", drive: "Google Drive", mockup: "Optionen für Mockup-Vorlagen", sync: "Synchronisierungen" },
     returnAccepts: "Rückgabe möglich",
     returnAcceptsDays: "Rückgabe möglich ({days} Tage)",
     returnRejects: "Rückgabe nicht möglich",

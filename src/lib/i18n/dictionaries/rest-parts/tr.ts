@@ -364,7 +364,7 @@ export const restPartsTr = {
     title: "Ayarlar",
     subtitle: "Etsy bağlantısı ve varsayılan listeleme ayarları.",
     tabsAria: "Ayar bölümleri",
-    tabs: { connection: "Etsy Bağlantısı", defaults: "Varsayılan Listeleme Ayarları", fees: "Etsy Ücretleri", drive: "Google Drive", mockup: "Mockup şablonu seçenekleri", sync: "Senkron ve İçe Aktarma" },
+    tabs: { connection: "Etsy Bağlantısı", defaults: "Varsayılan Listeleme Ayarları", fees: "Etsy Ücretleri", drive: "Google Drive", mockup: "Mockup şablonu seçenekleri", sync: "Senkronlar" },
     returnAccepts: "İade kabul edilir",
     returnAcceptsDays: "İade kabul edilir ({days} gün)",
     returnRejects: "İade kabul edilmez",

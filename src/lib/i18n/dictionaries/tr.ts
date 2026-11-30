@@ -233,7 +233,7 @@ export const tr = {
     filters: {
       all: "Tümü",
       state: "Durum",
-      sync: "Senkron",
+      sync: "Senkronlar",
       origin: "Kaynak",
       section: "Bölüm",
       profile: "Profil",

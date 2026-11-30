@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, Palette, TrendingUp, Crop, Eraser, FolderTree, History, Images, Layers, LayoutDashboard, Lightbulb, PenTool, Package, Plus, Radar, Settings, Shirt, Sparkles, Tags, Trash2, Upload, type LucideIcon } from "lucide-react";
+import { CalendarDays, Palette, TrendingUp, Crop, Eraser, FolderTree, History, Images, Layers, LayoutDashboard, Lightbulb, PenTool, Package, Plus, Radar, Settings, Shirt, Sparkles, Tags, Trash2, Upload, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -107,7 +107,6 @@ const GROUPS: GroupDef[] = [
     titleKey: "nav.groups.account",
     pinnedBottom: true,
     items: [
-      { label: "Sağlık ve senkron", labelKey: "nav.items.health", href: "/sistem/saglik", icon: Activity },
       { label: "Silinenler", labelKey: "nav.items.trash", href: "/silinenler", icon: Trash2 },
       { label: "Günlük", labelKey: "nav.items.log", href: "/gunluk", icon: History },
       { label: "Ayarlar", labelKey: "nav.items.settings", href: "/settings", icon: Settings },

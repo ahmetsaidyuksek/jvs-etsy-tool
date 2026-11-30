@@ -15,7 +15,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
   - **Liste:** Liste üret, İlanlar.
   - **Listeleme:** *Tasarımlar* (Bölümler, Tasarım yükleme, Boşluk kırp), *Ürün ayarları* (Profiller, Renkler, Katalog, Mockup şablonları).
   - **Niş ve tasarım:** *Niş* (Niş takvimi, Niş bulucu), *Tasarım stüdyosu* (Prompt üretici, Tasarım üret, Tasarım temizle), *Kişiselleştirme* (Set ve kişiselleştirme, Kişiselleştirme şablonları).
-  - **Hesap** (sol altta sabit; liste üstünde kaydırılır): tıklayınca yukarı açılan menü: Sağlık ve senkron, Silinenler, Günlük, Ayarlar ve **Çıkış yap**. Daraltılmış menüde ikon olarak durur.
+  - **Hesap** (sol altta sabit; liste üstünde kaydırılır): tıklayınca yukarı açılan menü: Silinenler, Günlük, Ayarlar ve **Çıkış yap**. Daraltılmış menüde ikon olarak durur.
 - **Üst çubuk:** arama (Ctrl+K), **bildirim zili**, dil, tema. Çıkış düğmesi üst çubuktan kaldırıldı (sol menüde).
 - **Bildirim zili:** iki bölüm.
   - **Kurulum:** eksik kurulum adımları (Etsy ve Drive bağlantısı, Drive ana klasörü, klasör seçici, `CRON_SECRET`, varsayılan kargo / iade / hazırlık süresi / kategori, ilk bölüm, aktif profil, mockup şablonu, katalog renkleri). Tıklayınca ilgili ayar açılır; isteğe bağlı adımlar rozete sayılmaz.
@@ -257,7 +257,11 @@ Gemini API ile nişten tasarıma: **Niş bulucu → Prompt üretici → Tasarım
 
 ## Sistem
 
-### Sağlık ve senkron (`/sistem/saglik`)
+### Senkronlar (üst çubuk paneli ve Ayarlar → Senkronlar)
+
+Üst çubukta bildirim zilinin yanında **Senkronlar** düğmesi: bildirim paneli gibi açılır; her senkron basit adla (İlanlar, Satışlar, Bölümler, Kargo ve iade, Drive klasörleri, Mockup şablonları, Profil fotoğrafları, Tasarım dosyaları, Üretilen mockuplar), durum (Tamam / Dikkat / Hata / Hiç çalışmadı), son çalışma zamanı ve **Çalıştır / Kontrol et** düğmesiyle listelenir; düğmede sorun varsa sarı, hata varsa kırmızı nokta. Aynı liste açıklamalarıyla **Ayarlar → Senkronlar** sekmesindedir. Sayfalardaki senkron düğmeleri (İlanlar menüsü, Satışlar, Bölümler, bölüm sayfası, SKU, profil fotoğrafları, Mockup şablonları) kaldırıldı. Eski `/sistem/saglik` adresi Ayarlar → Senkronlar'a yönlenir.
+
+#### Önceki ayrıntılar
 
 Tüm senkronlar tek yerde. Her kontrol önce **ne değişecek** listesini gösterir; yalnızca onayladıkların uygulanır. Uygulamadan önce durum yeniden kontrol edilir. **Hepsini kontrol et** hepsini bir arada çalıştırır; her tür için son çalışma zamanı ve bekleyen sayısı görünür.
 
@@ -293,7 +297,7 @@ Silme, Etsy gönderimi, senkron, toplu değişiklik, yükleme, kopyalama, yedek 
 - **Etsy ücretleri:** listeleme, işlem, ödeme işleme ve Offsite Ads oranları.
 - **Google Drive:** bağlanma, test, kesme, **ana klasörü seç** (Google Picker; istenirse mevcut klasörler taşınır).
 - **Boş mockup seçenekleri:** tür, cinsiyet, tasarım yeri ve görünüm listeleri.
-- **Senkron ve içe aktarma:** **Etsy'den İçe Aktar** (salt okunur) ve Sağlık ve senkron sayfasına bağlantı. (Eski Ayarlar senkron kartı kaldırıldı.)
+- **Senkronlar:** tüm senkronların durumu ve çalıştırma (bkz. Senkronlar).
 
 ---
 

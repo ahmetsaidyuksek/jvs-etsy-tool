@@ -44,7 +44,7 @@ export async function planSyncAction(kind: string, scope?: string): Promise<Sync
     const plan = await planSync(parsed.data.kind, parsed.data.scope);
     if (record) {
       await recordPlanRun(parsed.data.kind, startedAt, plan);
-      revalidatePath("/sistem/saglik");
+      revalidatePath("/settings");
       revalidatePath("/");
     }
     return { ok: true, data: plan };
@@ -95,7 +95,7 @@ export async function planAllSyncAction(): Promise<SyncActionResult<AllPlan>> {
       if (o.plan) await recordPlanRun(o.kind, startedAt, o.plan);
       else await recordPlanError(o.kind, startedAt, o.error ?? "hata");
     }
-    revalidatePath("/sistem/saglik");
+    revalidatePath("/settings");
     revalidatePath("/");
     return { ok: true, data };
   } catch (err) {
@@ -127,4 +127,11 @@ export async function applyAllSyncAction(selections: { kind: string; ids: string
   } catch (err) {
     return fail(err, "Senkron uygulanamadı.");
   }
+}
+
+/** Ust cubuktaki Senkron paneli ve Ayarlar > Senkron: tum senkronlarin son durumu. */
+export async function getSyncStatusAction(): Promise<import("@/lib/sync-ops/status").SyncStatusData> {
+  await requireSession();
+  const { getSyncStatus } = await import("@/lib/sync-ops/status");
+  return getSyncStatus();
 }

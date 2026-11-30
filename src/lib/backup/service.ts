@@ -82,7 +82,7 @@ export async function runDriveBackup(trigger: "cron" | "manual"): Promise<DriveB
         details: { trigger, reason: r.reason },
         level: r.reason === "error" ? "error" : "warn",
       });
-      if (r.reason === "error") await notify({ kind: "backupFailed", vars: { message: r.message.slice(0, 160) }, href: "/sistem/saglik", dedupeKey: `backupFailed:${new Date().toISOString().slice(0, 10)}` });
+      if (r.reason === "error") await notify({ kind: "backupFailed", vars: { message: r.message.slice(0, 160) }, href: "/settings#senkron", dedupeKey: `backupFailed:${new Date().toISOString().slice(0, 10)}` });
     }
     return r;
   };

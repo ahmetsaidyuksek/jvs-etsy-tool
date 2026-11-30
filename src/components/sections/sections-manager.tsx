@@ -10,7 +10,6 @@ import {
   createSectionFolderAction,
   renameSectionAction,
 } from "@/app/(dashboard)/bolumler/actions";
-import { SyncButton } from "@/components/sync/sync-button";
 import { DeleteDialog } from "@/components/trash/delete-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,7 +43,7 @@ type Props = {
   driveConnected: boolean;
 };
 
-export function SectionsManager({ sections, etsyConnected, driveConnected }: Props) {
+export function SectionsManager({ sections, driveConnected }: Props) {
   const router = useRouter();
   const t = useT();
   const [createOpen, setCreateOpen] = useState(false);
@@ -81,7 +80,6 @@ export function SectionsManager({ sections, etsyConnected, driveConnected }: Pro
         <Button type="button" onClick={() => setCreateOpen(true)}>
           <Plus /> {t("sections.newSection")}
         </Button>
-        <SyncButton kind="sections-etsy" label={t("sections.syncEtsy")} disabledReason={etsyConnected ? null : t("sections.etsyNotConnected")} />
       </div>
 
       {sections.length === 0 ? (

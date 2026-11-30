@@ -19,9 +19,11 @@ type Props = {
   disabledReason?: string | null;
   variant?: ComponentProps<typeof Button>["variant"];
   size?: ComponentProps<typeof Button>["size"];
+  /** Kontrol ya da uygulama bitince (ör. durum panelini yenilemek icin) */
+  onDone?: () => void;
 };
 
-export function SyncButton({ kind, label, scope, disabledReason, variant = "outline", size }: Props) {
+export function SyncButton({ kind, label, scope, disabledReason, variant = "outline", size, onDone }: Props) {
   const router = useRouter();
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -40,6 +42,7 @@ export function SyncButton({ kind, label, scope, disabledReason, variant = "outl
       setPlan(res.data);
       setResult(null);
       setOpen(true);
+      onDone?.();
     });
   }
 
@@ -54,6 +57,7 @@ export function SyncButton({ kind, label, scope, disabledReason, variant = "outl
       if (res.data.failed.length > 0) toast.warning(t("syncUi.toastPartial", { applied: res.data.applied, failed: res.data.failed.length }));
       else toast.success(t("syncUi.toastDone", { applied: res.data.applied }));
       router.refresh();
+      onDone?.();
     });
   }
 

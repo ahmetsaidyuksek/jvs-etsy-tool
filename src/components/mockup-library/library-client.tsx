@@ -12,7 +12,6 @@ import {
   retryLibraryUploadAction,
 } from "@/app/(dashboard)/bos-mockuplar/actions";
 import { DeleteDialog, type DeleteTarget } from "@/components/trash/delete-dialog";
-import { SyncButton } from "@/components/sync/sync-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -395,12 +394,6 @@ export function LibraryClient({ initial, options, driveConnected }: { initial: L
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start gap-2" data-testid="library-sync">
-        <SyncButton
-          kind="profile-blank-mockups"
-          label={t("mlib.client.syncLabel")}
-          size="sm"
-          disabledReason={driveConnected ? null : t("mlib.client.driveOff")}
-        />
         <p className="max-w-3xl text-xs text-muted-foreground">
           {t("mlib.client.infoBefore")}
           <span className="font-medium">{t("mlib.client.infoFolder")}</span>

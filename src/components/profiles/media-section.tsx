@@ -32,7 +32,6 @@ import {
 } from "@/lib/profile-media/types";
 import { putFile } from "@/lib/uploads/browser";
 import { Section, SimpleSelect } from "./form-parts";
-import { SyncButton } from "@/components/sync/sync-button";
 import { DriveImportMedia } from "./drive-import";
 
 type Upload = { key: string; name: string; pct: number; phase: "hazırlanıyor" | "yükleniyor" | "doğrulanıyor" | "hata"; error?: string; canRetry?: boolean };
@@ -248,10 +247,6 @@ export function MediaSection({
           {t("pmedia.driveOff")}
         </p>
       )}
-
-      <div className="flex flex-wrap items-start gap-2" data-testid="media-sync">
-        <SyncButton kind="profile-media" scope={profileId} label={t("pmedia.syncLabel")} size="sm" disabledReason={driveConnected ? null : t("pmedia.driveNotConnected")} />
-      </div>
 
       {/* Sabit fotograflar */}
       <div className="space-y-3" data-testid="fixed-photos">

@@ -814,11 +814,10 @@ export const flowPartsTr = {
   sales2: {
     title: "Satışlar",
     subtitle: "Etsy siparişleri (yalnızca okunur; alıcı bilgisi saklanmaz), Etsy ücretleri, ürün maliyeti, Etsy Ads ve net kâr. Mağazaya hiçbir şey yazılmaz.",
-    sync: "Etsy'den güncelle",
     synced: "{orders} sipariş okundu.",
     lastSync: "Son güncelleme: {at}",
     neverSynced: "Henüz okunmadı",
-    firstSync: "Henüz sipariş yok. \"Etsy'den güncelle\" ile son 1 yılın siparişlerini oku (birkaç dakika sürebilir). Sonra her gece kendiliğinden güncellenir.",
+    firstSync: "Henüz sipariş yok. Üst çubuktaki Senkronlar düğmesinden Satışlar → Çalıştır ile son 1 yılın siparişlerini oku (birkaç dakika sürebilir). Sonra her gece kendiliğinden güncellenir.",
     preset: {
       "7": "7 gün",
       "30": "30 gün",
@@ -880,6 +879,65 @@ export const flowPartsTr = {
         empty: "Tablo boş ya da tek satır.",
         noHeader: "Başlık satırı bulunamadı: tabloyu \"Listing\" ve \"Spend\" (ya da İlan / Harcama) kolonlarıyla birlikte kopyala.",
         noRows: "Satır bulunamadı."
+      }
+    }
+  },
+  syncPanel: {
+    aria: "Senkronlar",
+    title: "Senkronlar",
+    description: "Tüm senkronların son durumu. Etsy'ye hiçbir şey yazılmaz; değişiklik yapanlar önce ne değişeceğini gösterir.",
+    openSettings: "Ayarlar'da aç",
+    run: "Çalıştır",
+    check: "Kontrol et",
+    checkAll: "Hepsini kontrol et",
+    safety: "Etsy'den yalnızca okunur; Drive'da hiçbir şey silinmez.",
+    nightly: "gece",
+    nightlyLast: "Son gece kontrolü {time}",
+    cronMissing: "CRON_SECRET tanımlı değil, gece kontrolü çalışmaz.",
+    listingsDone: "İlanlar okundu: {created} yeni, {updated} güncellendi.",
+    status: {
+      ok: "Tamam",
+      issues: "Dikkat",
+      error: "Hata",
+      skipped: "Atlandı",
+      never: "Hiç çalışmadı"
+    },
+    items: {
+      listings: {
+        name: "İlanlar",
+        desc: "Etsy'deki ilanları uygulamaya çeker (yalnızca okur)."
+      },
+      sales: {
+        name: "Satışlar",
+        desc: "Etsy siparişlerini okur; her gece kendiliğinden de çalışır."
+      },
+      "sections-etsy": {
+        name: "Bölümler",
+        desc: "Etsy mağaza bölümlerini uygulamadakilerle karşılaştırır."
+      },
+      "etsy-refs": {
+        name: "Kargo ve iade",
+        desc: "Profillerdeki kargo, iade ve hazırlık ayarları Etsy'de hâlâ var mı."
+      },
+      "drive-folders": {
+        name: "Drive klasörleri",
+        desc: "Bölüm, profil ve SKU klasörleri Drive'da yerinde mi."
+      },
+      "profile-blank-mockups": {
+        name: "Mockup şablonları",
+        desc: "Boş mockup dosyaları Drive'da yerinde mi, adları doğru mu."
+      },
+      "profile-media": {
+        name: "Profil fotoğrafları",
+        desc: "Profillerin sabit fotoğraf ve videoları Drive'da yerinde mi."
+      },
+      designs: {
+        name: "Tasarım dosyaları",
+        desc: "SKU tasarım dosyaları Drive'da yerinde mi, adları doğru mu."
+      },
+      "generated-mockups": {
+        name: "Üretilen mockuplar",
+        desc: "Üretilmiş mockup görselleri Drive'da hâlâ var mı."
       }
     }
   }

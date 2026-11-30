@@ -233,7 +233,7 @@ export const en: Dictionary = {
     filters: {
       all: "All",
       state: "Status",
-      sync: "Sync",
+      sync: "Syncs",
       origin: "Source",
       section: "Section",
       profile: "Profile",

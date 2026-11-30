@@ -19,7 +19,7 @@ function initialSelection(plan: AllPlan): Record<string, Set<string>> {
   return out;
 }
 
-export function SyncAllButton({ disabledReason, label }: { disabledReason?: string | null; label?: string }) {
+export function SyncAllButton({ disabledReason, label, size, onDone }: { disabledReason?: string | null; label?: string; size?: "sm" | "default"; onDone?: () => void }) {
   const router = useRouter();
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -40,6 +40,7 @@ export function SyncAllButton({ disabledReason, label }: { disabledReason?: stri
       setSelected(initialSelection(res.data));
       setResult(null);
       setOpen(true);
+      onDone?.();
     });
   }
 
@@ -67,13 +68,14 @@ export function SyncAllButton({ disabledReason, label }: { disabledReason?: stri
       if (res.data.failed > 0) toast.warning(t("syncUi.toastPartial", { applied: res.data.applied, failed: res.data.failed }));
       else toast.success(t("syncUi.toastDone", { applied: res.data.applied }));
       router.refresh();
+      onDone?.();
     });
   }
 
   return (
     <>
       <span className="inline-flex flex-col items-start gap-1">
-        <Button type="button" onClick={start} disabled={Boolean(disabledReason) || planning || applying}>
+        <Button type="button" size={size} onClick={start} disabled={Boolean(disabledReason) || planning || applying}>
           <RefreshCw className={planning ? "animate-spin" : undefined} />
           {planning ? t("syncUi.checking") : (label ?? t("syncUi.all.defaultLabel"))}
         </Button>

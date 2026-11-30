@@ -5,7 +5,6 @@ import { ExternalLink } from "lucide-react";
 import { EtsyBadge } from "@/components/sections/sections-manager";
 import { SectionTagsCard } from "@/components/sections/section-tags-card";
 import { SectionTabs } from "@/components/section-tabs";
-import { SyncButton } from "@/components/sync/sync-button";
 import { SectionSkuGrid } from "@/components/skus/section-sku-grid";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -62,7 +61,6 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <SyncButton kind="designs" scope={`section:${section.id}`} label={t("sections.page.syncDesigns")} disabledReason={section.driveFolderId ? null : t("sections.page.noDriveFolderReason")} />
           {section.driveFolderId ? (
             <a
               href={`https://drive.google.com/drive/folders/${section.driveFolderId}`}

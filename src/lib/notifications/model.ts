@@ -102,7 +102,7 @@ export function buildSetup(i: SetupInput): SetupItem[] {
     { key: "driveConnected", done: i.driveConnected, href: `${SETTINGS}#drive` },
     { key: "driveRoot", done: i.driveConnected && i.driveRoot, href: `${SETTINGS}#drive` },
     { key: "pickerConfigured", done: i.pickerConfigured, href: `${SETTINGS}#drive`, optional: true },
-    { key: "cronSecret", done: i.cronSecret, href: "/sistem/saglik" },
+    { key: "cronSecret", done: i.cronSecret, href: "/settings#senkron" },
     { key: "shipping", done: i.defaults.shipping, href: `${SETTINGS}#varsayilanlar` },
     { key: "returnPolicy", done: i.defaults.returnPolicy, href: `${SETTINGS}#varsayilanlar` },
     { key: "readiness", done: i.defaults.readiness, href: `${SETTINGS}#varsayilanlar` },

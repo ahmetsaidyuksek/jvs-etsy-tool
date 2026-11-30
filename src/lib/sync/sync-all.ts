@@ -12,7 +12,7 @@ const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
 async function notifySyncSummary(s: { created: number; updated: number; missing: number }): Promise<void> {
   if (s.created > 0) await notify({ kind: "listingsNew", vars: { count: s.created }, href: "/listings?origin=imported" });
   if (s.updated > 0) await notify({ kind: "listingsChanged", vars: { count: s.updated }, href: "/listings" });
-  if (s.missing > 0) await notify({ kind: "listingsMissing", vars: { count: s.missing }, href: "/sistem/saglik", dedupeKey: `missing:${dayKey()}:${s.missing}` });
+  if (s.missing > 0) await notify({ kind: "listingsMissing", vars: { count: s.missing }, href: "/settings#senkron", dedupeKey: `missing:${dayKey()}:${s.missing}` });
 }
 
 // Etsy'den TUM ilanlari okuyup yerel aynayi gunceller. Etsy'ye HICBIR yazma yapmaz: yalniz getShopListings kullanilir.

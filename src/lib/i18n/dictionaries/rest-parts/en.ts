@@ -366,7 +366,7 @@ export const restPartsEn: RestParts = {
     title: "Settings",
     subtitle: "Etsy connection and default listing settings.",
     tabsAria: "Settings sections",
-    tabs: { connection: "Etsy Connection", defaults: "Default Listing Settings", fees: "Etsy Fees", drive: "Google Drive", mockup: "Mockup template options", sync: "Sync and Import" },
+    tabs: { connection: "Etsy Connection", defaults: "Default Listing Settings", fees: "Etsy Fees", drive: "Google Drive", mockup: "Mockup template options", sync: "Syncs" },
     returnAccepts: "Returns accepted",
     returnAcceptsDays: "Returns accepted ({days} days)",
     returnRejects: "Returns not accepted",

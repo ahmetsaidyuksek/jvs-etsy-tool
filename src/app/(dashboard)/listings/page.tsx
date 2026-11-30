@@ -12,7 +12,6 @@ import { ListingsMoreMenu } from "@/components/listings/listings-more-menu";
 import { SelectionScope } from "@/components/listings/selection-scope";
 import { ViewSwitch } from "@/components/listings/view-switch";
 import { rowFromListing } from "@/lib/bulk/columns";
-import { getConnectionStatus } from "@/lib/etsy";
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
 import { getT } from "@/lib/i18n/server";
 import {
@@ -50,8 +49,7 @@ function repoFilters(q: ListingsQuery) {
 
 async function MoreMenuSlot({ query }: { query: ListingsQuery }) {
   await connection();
-  const status = await getConnectionStatus();
-  return <ListingsMoreMenu connected={status.connected} filters={query} />;
+  return <ListingsMoreMenu filters={query} />;
 }
 
 async function ListingsHeader({ searchParams }: PageProps) {

@@ -19,8 +19,8 @@ import { FEATURE_DEFAULT_NAMES, FEATURE_FOLDER_KINDS, getAllFeatureFolderSetting
 import { FeeCard } from "./fee-card";
 import { CostCard } from "./cost-card";
 import { MockupOptionsCard } from "./mockup-options-card";
-import { ImportCard } from "./import-card";
-import { SyncLinkCard } from "./sync-link-card";
+import { SyncStatusSection } from "@/components/sync/sync-status-list";
+import { getSyncStatus } from "@/lib/sync-ops/status";
 import { StudioCard } from "./studio-card";
 import { isGeminiConfigured } from "@/lib/studio/gemini";
 import { configuredBgProviders } from "@/lib/studio/bg-providers";
@@ -97,6 +97,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
     }
   }
 
+  const syncStatus = await getSyncStatus();
   const tabs: SectionTabDef[] = [
     {
       id: "baglanti",
@@ -164,10 +165,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       id: "senkron",
       label: t("st.tabs.sync"),
       content: (
-        <>
-          <ImportCard disabled={!usable} />
-          <SyncLinkCard />
-        </>
+        <SyncStatusSection initial={syncStatus} />
       ),
     },
   ];

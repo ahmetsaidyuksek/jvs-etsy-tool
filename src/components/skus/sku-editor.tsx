@@ -14,7 +14,6 @@ import {
 } from "@/app/(dashboard)/bolumler/actions";
 import { DriveImportDesigns } from "@/components/skus/drive-import-designs";
 import { MoveSkuDialog, type MoveSection } from "@/components/skus/move-sku-dialog";
-import { SyncButton } from "@/components/sync/sync-button";
 import { DeleteDialog, type DeleteTarget } from "@/components/trash/delete-dialog";
 import { ToneControl } from "@/components/skus/tone-control";
 import { TeePreview } from "@/components/uploads/tee-preview";
@@ -367,7 +366,6 @@ export function SkuEditor({
           existing={sku.designs.map((d) => ({ number: d.number, roles: d.files.filter((f) => f.status === "uploaded").map((f) => f.role) }))}
           disabled={busy || !driveConnected || sku.designs.length >= MAX_DESIGNS_PER_SKU}
         />
-        <SyncButton kind="designs" scope={`sku:${sku.id}`} label={t("skus.editor.checkDrive")} disabledReason={driveConnected ? null : t("skus.editor.driveNotConnected")} />
         <MoveSkuDialog
           skuId={sku.id}
           skuCode={sku.code}

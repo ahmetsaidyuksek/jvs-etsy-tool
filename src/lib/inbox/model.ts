@@ -122,11 +122,11 @@ export function buildInbox(d: InboxData): InboxCategory[] {
   }
   if (!c.driveConnected) add("connections", "driveDisconnected", 0, "/settings#drive");
   else if (!c.driveRootFolder) add("connections", "driveNoRoot", 0, "/settings#drive");
-  if (!c.cronSecretOk) add("connections", "cronSecretMissing", 0, "/sistem/saglik#ortam");
+  if (!c.cronSecretOk) add("connections", "cronSecretMissing", 0, "/settings#senkron");
 
   // Saglik
-  if (d.health.syncPending > 0) add("health", "syncIssues", d.health.syncPending, "/sistem/saglik", { kinds: d.health.syncKindsWithIssues });
-  if (d.health.syncErrorKinds > 0) add("health", "syncErrors", d.health.syncErrorKinds, "/sistem/saglik");
+  if (d.health.syncPending > 0) add("health", "syncIssues", d.health.syncPending, "/settings#senkron", { kinds: d.health.syncKindsWithIssues });
+  if (d.health.syncErrorKinds > 0) add("health", "syncErrors", d.health.syncErrorKinds, "/settings#senkron");
 
   return INBOX_CATEGORIES.map((id) => {
     const list = tasks.filter((t) => t.category === id);

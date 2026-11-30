@@ -815,11 +815,10 @@ export const flowPartsDe: FlowParts = {
   sales2: {
     title: "Verkäufe",
     subtitle: "Etsy-Bestellungen (nur lesend; keine Käuferdaten gespeichert), Etsy-Gebühren, Produktkosten, Etsy Ads und Nettogewinn. Nichts wird in den Shop geschrieben.",
-    sync: "Von Etsy aktualisieren",
     synced: "{orders} Bestellungen gelesen.",
     lastSync: "Letzte Aktualisierung: {at}",
     neverSynced: "Noch nicht gelesen",
-    firstSync: "Noch keine Bestellungen. Mit „Von Etsy aktualisieren“ die Bestellungen des letzten Jahres lesen (kann einige Minuten dauern). Danach jede Nacht automatisch.",
+    firstSync: "Noch keine Bestellungen. Öffne oben Synchronisierungen und starte Verkäufe, um die Bestellungen des letzten Jahres zu lesen (kann einige Minuten dauern). Danach jede Nacht automatisch.",
     preset: {
       "7": "7 Tage",
       "30": "30 Tage",
@@ -881,6 +880,65 @@ export const flowPartsDe: FlowParts = {
         empty: "Die Tabelle ist leer oder einzeilig.",
         noHeader: "Keine Kopfzeile gefunden: Tabelle mit den Spalten „Listing“ und „Spend“ kopieren.",
         noRows: "Keine Zeilen gefunden."
+      }
+    }
+  },
+  syncPanel: {
+    aria: "Synchronisierungen",
+    title: "Synchronisierungen",
+    description: "Letzter Stand aller Synchronisierungen. Auf Etsy wird nichts geschrieben; was etwas ändert, zeigt die Änderungen vorher an.",
+    openSettings: "In den Einstellungen öffnen",
+    run: "Starten",
+    check: "Prüfen",
+    checkAll: "Alle prüfen",
+    safety: "Etsy wird nur gelesen; in Drive wird nichts gelöscht.",
+    nightly: "nachts",
+    nightlyLast: "Letzte nächtliche Prüfung {time}",
+    cronMissing: "CRON_SECRET ist nicht gesetzt, die nächtliche Prüfung läuft nicht.",
+    listingsDone: "Angebote gelesen: {created} neu, {updated} aktualisiert.",
+    status: {
+      ok: "OK",
+      issues: "Achtung",
+      error: "Fehler",
+      skipped: "Übersprungen",
+      never: "Nie gelaufen"
+    },
+    items: {
+      listings: {
+        name: "Angebote",
+        desc: "Holt deine Etsy-Angebote in die App (nur lesen)."
+      },
+      sales: {
+        name: "Verkäufe",
+        desc: "Liest Etsy-Bestellungen; läuft auch jede Nacht von selbst."
+      },
+      "sections-etsy": {
+        name: "Bereiche",
+        desc: "Vergleicht die Etsy-Shopbereiche mit denen in der App."
+      },
+      "etsy-refs": {
+        name: "Versand und Rückgabe",
+        desc: "Prüft, ob Versand-, Rückgabe- und Bearbeitungseinstellungen der Profile auf Etsy noch existieren."
+      },
+      "drive-folders": {
+        name: "Drive-Ordner",
+        desc: "Prüft, ob Bereichs-, Profil- und SKU-Ordner in Drive vorhanden sind."
+      },
+      "profile-blank-mockups": {
+        name: "Mockup-Vorlagen",
+        desc: "Prüft leere Mockup-Dateien in Drive und ihre Namen."
+      },
+      "profile-media": {
+        name: "Profilfotos",
+        desc: "Prüft feste Fotos und Videos der Profile in Drive."
+      },
+      designs: {
+        name: "Designdateien",
+        desc: "Prüft SKU-Designdateien in Drive und ihre Namen."
+      },
+      "generated-mockups": {
+        name: "Erzeugte Mockups",
+        desc: "Prüft, ob erzeugte Mockup-Bilder noch in Drive vorhanden sind."
       }
     }
   }

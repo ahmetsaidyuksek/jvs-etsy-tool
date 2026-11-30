@@ -10,7 +10,7 @@ export function buildPageEntries(t: TFunction): StaticEntry[] {
     group: "page" as const,
     title: t(n.labelKey),
     href: n.href,
-    keywords: n.href === "/sistem/saglik" ? [n.label, t("palette.keywords.health")] : [n.label],
+    keywords: n.href === "/settings" ? [n.label, t("palette.keywords.health")] : [n.label],
   }));
 }
 

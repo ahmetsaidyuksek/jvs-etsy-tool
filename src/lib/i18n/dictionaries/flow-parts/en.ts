@@ -815,11 +815,10 @@ export const flowPartsEn: FlowParts = {
   sales2: {
     title: "Sales",
     subtitle: "Etsy orders (read-only; no buyer data is stored), Etsy fees, product cost, Etsy Ads and net profit. Nothing is written to the shop.",
-    sync: "Update from Etsy",
     synced: "{orders} orders read.",
     lastSync: "Last update: {at}",
     neverSynced: "Not read yet",
-    firstSync: "No orders yet. Use \"Update from Etsy\" to read the last year's orders (may take a few minutes). After that it updates every night.",
+    firstSync: "No orders yet. Open Syncs in the top bar and run Sales to read the last year's orders (may take a few minutes). After that it updates every night.",
     preset: {
       "7": "7 days",
       "30": "30 days",
@@ -881,6 +880,65 @@ export const flowPartsEn: FlowParts = {
         empty: "The table is empty or has one row.",
         noHeader: "No header row found: copy the table together with the \"Listing\" and \"Spend\" columns.",
         noRows: "No rows found."
+      }
+    }
+  },
+  syncPanel: {
+    aria: "Syncs",
+    title: "Syncs",
+    description: "Latest status of every sync. Nothing is written to Etsy; syncs that change something show what will change first.",
+    openSettings: "Open in Settings",
+    run: "Run",
+    check: "Check",
+    checkAll: "Check all",
+    safety: "Etsy is only read; nothing is deleted in Drive.",
+    nightly: "nightly",
+    nightlyLast: "Last nightly check {time}",
+    cronMissing: "CRON_SECRET is not set, so the nightly check doesn't run.",
+    listingsDone: "Listings read: {created} new, {updated} updated.",
+    status: {
+      ok: "OK",
+      issues: "Attention",
+      error: "Error",
+      skipped: "Skipped",
+      never: "Never run"
+    },
+    items: {
+      listings: {
+        name: "Listings",
+        desc: "Pulls your Etsy listings into the app (read only)."
+      },
+      sales: {
+        name: "Sales",
+        desc: "Reads Etsy orders; also runs by itself every night."
+      },
+      "sections-etsy": {
+        name: "Sections",
+        desc: "Compares Etsy shop sections with the ones in the app."
+      },
+      "etsy-refs": {
+        name: "Shipping and returns",
+        desc: "Checks that shipping, return and processing settings used in profiles still exist on Etsy."
+      },
+      "drive-folders": {
+        name: "Drive folders",
+        desc: "Checks that section, profile and SKU folders are in place in Drive."
+      },
+      "profile-blank-mockups": {
+        name: "Mockup templates",
+        desc: "Checks blank mockup files in Drive and their names."
+      },
+      "profile-media": {
+        name: "Profile photos",
+        desc: "Checks profiles' fixed photos and videos in Drive."
+      },
+      designs: {
+        name: "Design files",
+        desc: "Checks SKU design files in Drive and their names."
+      },
+      "generated-mockups": {
+        name: "Generated mockups",
+        desc: "Checks that generated mockup images still exist in Drive."
       }
     }
   }

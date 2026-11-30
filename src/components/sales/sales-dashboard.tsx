@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, ClipboardPaste, ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
-import { deleteAdsAction, previewAdsAction, saveAdsAction, syncSalesAction } from "@/app/(dashboard)/satislar/actions";
+import { ArrowDown, ArrowUp, ClipboardPaste, ExternalLink, Trash2 } from "lucide-react";
+import { deleteAdsAction, previewAdsAction, saveAdsAction } from "@/app/(dashboard)/satislar/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -253,7 +253,7 @@ function AdsDialog({ onClose, defaultFrom, defaultTo }: { onClose: () => void; d
 export function SalesDashboard({ data, range, preset }: { data: SalesPageData; range: { from: string; to: string }; preset: string | null }) {
   const t = useT();
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
   const [tab, setTab] = useState<"listings" | "style" | "size" | "color">("listings");
   const [adsOpen, setAdsOpen] = useState(false);
   const [from, setFrom] = useState(range.from);
@@ -270,15 +270,6 @@ export function SalesDashboard({ data, range, preset }: { data: SalesPageData; r
     { key: "orders", label: t("sales2.kpi.orders"), value: `${tt.orders} / ${tt.units}`, now: tt.units, prev: previous.units },
   ];
 
-  function sync() {
-    start(async () => {
-      const r = await syncSalesAction();
-      if (!r.ok) return void toast.error(r.error);
-      toast.success(t("sales2.synced", { orders: r.data.orders }));
-      router.refresh();
-    });
-  }
-
   return (
     <div className="space-y-5" data-testid="sales-dashboard">
       <div className="flex flex-wrap items-start gap-3">
@@ -287,9 +278,6 @@ export function SalesDashboard({ data, range, preset }: { data: SalesPageData; r
           <p className="max-w-3xl text-sm text-muted-foreground">{t("sales2.subtitle")}</p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <Button size="sm" disabled={pending} onClick={sync} data-testid="sales-sync">
-            {pending ? <Loader2 className="animate-spin" /> : <RefreshCw />} {t("sales2.sync")}
-          </Button>
           {/* Tarih tarayicinin saat diliminde yazilir; sunucu farkli dilimde oldugu icin hydration uyarisi bastirilir. */}
           <span className="text-xs text-muted-foreground" suppressHydrationWarning>
             {data.lastSync ? t("sales2.lastSync", { at: new Date(data.lastSync).toLocaleString() }) : t("sales2.neverSynced")}

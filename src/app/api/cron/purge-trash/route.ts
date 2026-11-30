@@ -39,7 +39,7 @@ export async function GET(request: Request) {
     const syncCheck = await runNightlySyncCheck({ budgetMs: Math.max(5_000, Math.min(25_000, 52_000 - (Date.now() - startedAt))) });
     // Bildirimler: senkron sorunlari, yeni siparisler (yalnizca okuma) ve eski bildirim temizligi. Hatalar yutulur.
     if (!("error" in syncCheck) && syncCheck.issues + syncCheck.errors > 0) {
-      await notify({ kind: "syncIssues", vars: { issues: syncCheck.issues, errors: syncCheck.errors }, href: "/sistem/saglik", dedupeKey: `syncIssues:${new Date().toISOString().slice(0, 10)}` });
+      await notify({ kind: "syncIssues", vars: { issues: syncCheck.issues, errors: syncCheck.errors }, href: "/settings#senkron", dedupeKey: `syncIssues:${new Date().toISOString().slice(0, 10)}` });
     }
     const orders = await checkNewOrders({ force: true });
     // Satis sayfasi: siparisler (yalnizca okuma; alici bilgisi saklanmaz). Hata gece isini durdurmaz.
