@@ -28,7 +28,7 @@ import { CHART_KINDS, MAX_MEDIA_TITLE, MAX_MODEL_MEDIA, type ChartKind, type Mod
 import { COLOR_ORDERS, sortColors, type ColorOrder } from "@/lib/brand-catalog/model-core";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import type { CatalogStyle } from "@/lib/brand-catalog/types";
-import { checkFile, guessMime, mediaThumbUrl, readImageSize } from "@/lib/profile-media/client";
+import { checkFile, guessMime, mediaThumbUrl, readImageSize, PREVIEW_PX } from "@/lib/profile-media/client";
 import { putFile } from "@/lib/uploads/browser";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
@@ -74,7 +74,7 @@ function MediaCard({ m, first, last, busy, onState }: { m: ModelMediaDTO; first:
       <div className="relative aspect-square bg-muted">
         {m.status === "uploaded" ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={mediaThumbUrl(m.id, 400)} alt={m.title} className="size-full object-contain" loading="lazy" />
+          <img src={mediaThumbUrl(m.id, PREVIEW_PX)} alt={m.title} className="size-full object-contain" loading="lazy" />
         ) : (
           <span className="flex size-full items-center justify-center text-xs text-muted-foreground">{t(m.status === "failed" ? "ctlg.media.failed" : "ctlg.media.pending")}</span>
         )}

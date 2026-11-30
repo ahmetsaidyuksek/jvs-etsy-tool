@@ -1,5 +1,5 @@
 // Bolum kodu / SKU kodu icin saf yardimcilar (istemci ve sunucuda kullanilabilir; "server-only" icermez).
-import { asciiFold } from "@/lib/profiles/sku";
+import { asciiFold } from "@/lib/text/ascii-fold";
 
 /** Etsy magaza bolumu basligi en fazla 24 karakterdir (Etsy arayuzundeki sinir). */
 export { SECTION_TITLE_MAX as SECTION_NAME_MAX } from "@/lib/etsy/limits";

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PREVIEW_PX } from "@/lib/profile-media/client";
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -54,7 +55,7 @@ export function SkuCard({ sku, href, selectable = false, selected = false, onSel
         ) : (
           // eslint-disable-next-line @next/next/no-img-element -- Drive küçük resmi kimlik doğrulamalı kendi rotamızdan gelir
           <img
-            src={`/api/drive/thumbnail/sku/${sku.id}?size=400`}
+            src={`/api/drive/thumbnail/sku/${sku.id}?size=${PREVIEW_PX}`}
             alt={sku.code}
             loading="lazy"
             onError={() => setImgFailed(true)}

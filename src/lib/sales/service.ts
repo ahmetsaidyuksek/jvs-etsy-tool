@@ -253,10 +253,12 @@ export type SalesPageData = { report: SalesReport; previous: Totals; lastSync: s
 /** Donem raporu ve bir onceki esit uzunluktaki donemin toplamlari. */
 export async function getSalesPage(from: Date, to: Date): Promise<SalesPageData> {
   const [fee, resolve, lastSync, imports, orderCount] = await Promise.all([getFeeConfig(), costResolver(), lastSalesSync(), listAdsImports(), prisma.saleOrder.count()]);
-  const report = buildReport(await linesIn(from, to, resolve), await adsIn(from, to), fee, { from, to });
   const len = to.getTime() - from.getTime() + DAY;
   const pFrom = new Date(from.getTime() - len);
   const pTo = new Date(from.getTime() - DAY);
-  const previous = buildReport(await linesIn(pFrom, pTo, resolve), await adsIn(pFrom, pTo), fee, { from: pFrom, to: pTo }).totals;
+  // Bu donem ve onceki donem sorgulari paralel
+  const [lines, ads, pLines, pAds] = await Promise.all([linesIn(from, to, resolve), adsIn(from, to), linesIn(pFrom, pTo, resolve), adsIn(pFrom, pTo)]);
+  const report = buildReport(lines, ads, fee, { from, to });
+  const previous = buildReport(pLines, pAds, fee, { from: pFrom, to: pTo }).totals;
   return { report, previous, lastSync: lastSync?.toISOString() ?? null, imports, orderCount };
 }

@@ -18,7 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Label } from "@/components/ui/label";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
-import { checkFile, guessMime, mediaThumbUrl, readImageSize } from "@/lib/profile-media/client";
+import { checkFile, guessMime, mediaThumbUrl, readImageSize, PREVIEW_PX } from "@/lib/profile-media/client";
 import type { MockupOptionLists } from "@/lib/profile-media/options";
 import { putFile } from "@/lib/uploads/browser";
 import { EMPTY_FILTERS, filterMockups, type LibraryFilters, type LibraryMockupDTO, type LibraryState } from "@/lib/mockup-library/types";
@@ -68,7 +68,7 @@ function Thumb({ m }: { m: Pick<LibraryMockupDTO, "id" | "status" | "fileName"> 
     <div className="flex aspect-square items-center justify-center overflow-hidden rounded-md bg-muted">
       {m.status === "uploaded" && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={mediaThumbUrl(m.id, 400)} alt={m.fileName} loading="lazy" className="size-full object-contain" onError={() => setBroken(true)} />
+        <img src={mediaThumbUrl(m.id, PREVIEW_PX)} alt={m.fileName} loading="lazy" className="size-full object-contain" onError={() => setBroken(true)} />
       ) : (
         <ImagePlus className="size-6 text-muted-foreground" />
       )}

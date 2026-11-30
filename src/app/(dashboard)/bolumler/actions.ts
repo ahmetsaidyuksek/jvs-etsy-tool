@@ -12,8 +12,6 @@ import {
   createSection,
   ensureSectionFolder,
   renameSection,
-  syncSectionsFromEtsy,
-  type SyncSectionsResult,
 } from "@/lib/sections/service";
 import { sectionCodeSchema, sectionNameSchema } from "@/lib/sections/types";
 import { TagLibraryError, setSectionTags } from "@/lib/tags/service";
@@ -87,23 +85,6 @@ export async function createSectionFolderAction(id: string): Promise<ActionResul
     return { ok: true };
   } catch (err) {
     return await fail(err, "srv.section.driveFolderFailed");
-  }
-}
-
-export async function syncSectionsAction(): Promise<ActionResult<SyncSectionsResult>> {
-  await requireSession();
-  try {
-    const data = await syncSectionsFromEtsy();
-    await logActivity({
-      action: "sync.sections",
-      entityType: "section",
-      label: `Etsy bölümleri senkronlandı (${data.created} yeni, ${data.linked} bağlandı)`,
-      details: { created: data.created, updated: data.linked, unchanged: data.unchanged, skipped: data.localOnly },
-    });
-    refresh();
-    return { ok: true, data };
-  } catch (err) {
-    return await fail(err, "srv.section.etsySectionsFailed");
   }
 }
 

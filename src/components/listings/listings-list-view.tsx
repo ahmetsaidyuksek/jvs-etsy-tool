@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ImageIcon, Lock, Upload } from "lucide-react";
+import { etsyImageSize } from "@/lib/etsy/image-url";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -92,7 +93,7 @@ export function ListingsListView({ t, listings, readiness, seo, sectionNames, to
                   {l.firstImageUrl ? (
                     /* Harici gorseller (Etsy CDN) icin next/image yerine duz img */
                     /* eslint-disable-next-line @next/next/no-img-element */
-                    <img src={l.firstImageUrl} alt="" className="size-12 rounded-md bg-muted object-cover" />
+                    <img src={etsyImageSize(l.firstImageUrl, "170x135")} alt="" loading="lazy" decoding="async" className="size-12 rounded-md bg-muted object-cover" />
                   ) : (
                     <div className="flex size-12 items-center justify-center rounded-md bg-muted text-muted-foreground">
                       <ImageIcon className="size-5" />

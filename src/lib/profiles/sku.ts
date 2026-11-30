@@ -7,27 +7,8 @@ const PROFILE_CODE_MAX = 6;
 const DESIGN_SLUG_MAX = 16;
 const HASH_LENGTH = 4;
 
-const TR_MAP: Record<string, string> = {
-  ç: "c",
-  Ç: "C",
-  ğ: "g",
-  Ğ: "G",
-  ı: "i",
-  İ: "I",
-  ö: "o",
-  Ö: "O",
-  ş: "s",
-  Ş: "S",
-  ü: "u",
-  Ü: "U",
-};
-
-/** Turkce harfleri ASCII karsiliklarina cevirir ve aksanlari kaldirir. */
-export function asciiFold(text: string): string {
-  let out = "";
-  for (const ch of text) out += TR_MAP[ch] ?? ch;
-  return out.normalize("NFD").replace(/[̀-ͯ]/g, "");
-}
+export { asciiFold } from "@/lib/text/ascii-fold";
+import { asciiFold } from "@/lib/text/ascii-fold";
 
 /**
  * Profil adindan kisa kod. Birden cok kelime -> bas harfler ("Comfort Colors Tişört" -> "CCT").

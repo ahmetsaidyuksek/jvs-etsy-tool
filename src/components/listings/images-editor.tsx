@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
+import { etsyImageSize } from "@/lib/etsy/image-url";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
@@ -101,7 +102,7 @@ export function ImagesEditor({
                 <span className="w-5 shrink-0 text-center text-xs tabular-nums text-muted-foreground">{index + 1}</span>
                 {/* Harici (Etsy CDN vb.) gorseller icin next/image yerine duz img kullaniliyor */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={row.url} alt={row.altText || t("lf.images.alt", { n: index + 1 })} className="size-16 shrink-0 rounded-md bg-muted object-cover" />
+                <img src={etsyImageSize(row.url, "170x135")} loading="lazy" decoding="async" alt={row.altText || t("lf.images.alt", { n: index + 1 })} className="size-16 shrink-0 rounded-md bg-muted object-cover" />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-2">

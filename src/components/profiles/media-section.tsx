@@ -18,7 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/client";
 import type { TFunction } from "@/lib/i18n/translate";
-import { checkFile, checkVideoDuration, convertWebpToJpeg, formatBytes, guessMime, mediaThumbUrl, readImageSize, readVideoMeta } from "@/lib/profile-media/client";
+import { checkFile, checkVideoDuration, convertWebpToJpeg, formatBytes, guessMime, mediaThumbUrl, readImageSize, readVideoMeta, PREVIEW_PX } from "@/lib/profile-media/client";
 import {
   FIXED_PHOTO_POSITIONS,
   MAX_FIXED_PHOTOS,
@@ -432,7 +432,7 @@ function Thumb({ media }: { media: { id: string; status: string; fileName: strin
     <div className="flex aspect-square items-center justify-center overflow-hidden rounded-md bg-muted">
       {media.status === "uploaded" && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={mediaThumbUrl(media.id, 400)} alt={media.fileName} loading="lazy" className="size-full object-contain" onError={() => setBroken(true)} />
+        <img src={mediaThumbUrl(media.id, PREVIEW_PX)} alt={media.fileName} loading="lazy" className="size-full object-contain" onError={() => setBroken(true)} />
       ) : (
         <ImagePlus className="size-6 text-muted-foreground" />
       )}

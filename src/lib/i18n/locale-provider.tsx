@@ -5,7 +5,7 @@ import { I18nProvider } from "./client";
 export async function LocaleProvider({ children }: { children: React.ReactNode }) {
   const { locale, dict } = await getT();
   return (
-    <I18nProvider locale={locale} dict={dict}>
+    <I18nProvider locale={locale} dict={locale === "tr" ? undefined : dict}>
       {children}
     </I18nProvider>
   );

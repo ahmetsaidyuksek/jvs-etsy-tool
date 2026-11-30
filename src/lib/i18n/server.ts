@@ -1,7 +1,8 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { LOCALE_COOKIE, toLocale, type Locale } from "./config";
-import { createT, getDictionary, type TFunction } from "./translate";
+import { DICTIONARIES, getDictionary } from "./dictionaries";
+import { createT, type TFunction } from "./translate";
 import type { Dictionary } from "./types";
 
 /**
@@ -16,5 +17,5 @@ export async function getLocale(): Promise<Locale> {
 export async function getT(): Promise<{ t: TFunction; locale: Locale; dict: Dictionary }> {
   const locale = await getLocale();
   const dict = getDictionary(locale);
-  return { t: createT(dict), locale, dict };
+  return { t: createT(dict, DICTIONARIES.tr), locale, dict };
 }

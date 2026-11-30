@@ -10,7 +10,6 @@ import {
   applyProfileSync,
   copyStyleColors,
   createProfileFromModels,
-  createProfileFromStyle,
   previewProfileFromModels,
   previewProfileSync,
   removeStyleColors,
@@ -86,20 +85,6 @@ export async function copyStyleColorsAction(fromKey: string, toKey: string): Pro
     const r = await copyStyleColors(p.data.fromKey, p.data.toKey);
     await logActivity({ action: "edit.catalog_colors", entityType: "settings", label: `Katalog renkleri kopyalandı: ${p.data.fromKey} → ${p.data.toKey}`, details: r });
     refresh();
-    return { ok: true, data: r };
-  } catch (err) {
-    return fail(err);
-  }
-}
-
-export async function createProfileFromStyleAction(key: string): Promise<CatalogResult<ProfileFromStyleResult>> {
-  await requireSession();
-  const p = styleKey.safeParse(key);
-  if (!p.success) return invalid();
-  try {
-    const r = await createProfileFromStyle(p.data);
-    await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: r.id, label: `Profil katalogdan oluşturuldu: ${r.name}`, details: { style: p.data } });
-    revalidatePath("/profiles");
     return { ok: true, data: r };
   } catch (err) {
     return fail(err);

@@ -4,7 +4,8 @@ import { DEFAULT_LOCALE, LOCALES, toLocale } from "./config";
 import { tr } from "./dictionaries/tr";
 import { en } from "./dictionaries/en";
 import { de } from "./dictionaries/de";
-import { createT, getDictionary, interpolate } from "./translate";
+import { createT, interpolate } from "./translate";
+import { getDictionary } from "./dictionaries";
 
 function leafKeys(node: unknown, prefix = ""): string[] {
   if (typeof node === "string") return [prefix];

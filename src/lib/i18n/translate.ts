@@ -1,11 +1,7 @@
 // Saf (sunucu/istemci ortak) ceviri mantigi: tip-guvenli noktali yol + {ad} yer tutucu.
-import { tr } from "./dictionaries/tr";
-import { en } from "./dictionaries/en";
-import { de } from "./dictionaries/de";
-import { DEFAULT_LOCALE, type Locale } from "./config";
+// Sozluk ICERMEZ: istemci paketine yalnizca kullanilan dil girsin diye sozlukler cagiran taraftan verilir
+// (sunucu: ./dictionaries/index, istemci: TR paket icinde, EN/DE sunucudan).
 import type { Dictionary, TranslationKey } from "./types";
-
-export const DICTIONARIES: Record<Locale, Dictionary> = { tr, en, de };
 
 export type TranslateVars = Record<string, string | number>;
 export type TFunction = (key: TranslationKey, vars?: TranslateVars) => string;
@@ -25,10 +21,7 @@ function lookup(dict: unknown, key: string): string | undefined {
   return typeof node === "string" ? node : undefined;
 }
 
-export function getDictionary(locale: Locale): Dictionary {
-  return DICTIONARIES[locale] ?? DICTIONARIES[DEFAULT_LOCALE];
-}
-
-export function createT(dict: Dictionary): TFunction {
-  return (key, vars) => interpolate(lookup(dict, key) ?? lookup(DICTIONARIES[DEFAULT_LOCALE], key) ?? key, vars);
+/** Ceviri fonksiyonu; anahtar sozlukte yoksa `fallback` (genelde Turkce), o da yoksa anahtarin kendisi. */
+export function createT(dict: Dictionary, fallback?: Dictionary): TFunction {
+  return (key, vars) => interpolate(lookup(dict, key) ?? (fallback ? lookup(fallback, key) : undefined) ?? key, vars);
 }

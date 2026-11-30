@@ -22,7 +22,7 @@ import { useT } from "@/lib/i18n/client";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { groupPlanByColor, missingColors, planAutoMatch, sortLinks, type ProfileLinkDTO } from "@/lib/mockup-library/matching";
 import { EMPTY_FILTERS, effectiveColorValue, filterMockups, type LibraryFilters, type LibraryMockupDTO, type LibraryState } from "@/lib/mockup-library/types";
-import { mediaThumbUrl } from "@/lib/profile-media/client";
+import { mediaThumbUrl, PREVIEW_PX } from "@/lib/profile-media/client";
 import type { ColorOption } from "@/lib/profiles/types";
 import { cn } from "@/lib/utils";
 import { Section } from "./form-parts";
@@ -57,7 +57,7 @@ function Thumb({ m }: { m: Pick<LibraryMockupDTO, "id" | "status" | "fileName"> 
     <div className="flex aspect-square items-center justify-center overflow-hidden rounded-md bg-muted">
       {m.status === "uploaded" && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={mediaThumbUrl(m.id, 400)} alt={m.fileName} loading="lazy" className="size-full object-contain" onError={() => setBroken(true)} />
+        <img src={mediaThumbUrl(m.id, PREVIEW_PX)} alt={m.fileName} loading="lazy" className="size-full object-contain" onError={() => setBroken(true)} />
       ) : (
         <ImagePlus className="size-6 text-muted-foreground" />
       )}

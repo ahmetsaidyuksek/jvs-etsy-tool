@@ -33,7 +33,6 @@ import { isFeatureFolderKind } from "@/lib/drive/feature-folders-core";
 import { getT } from "@/lib/i18n/server";
 import { MOCKUP_OPTION_KINDS, defaultMockupOptionLists, validateOptionList, type MockupOptionLists } from "@/lib/profile-media/options";
 import { applyDefaultsToDrafts, resetFeeConfig, resetMockupOptions, saveFeeConfig, saveListingDefaults, saveMockupOptions, type ApplyDefaultsResult } from "@/lib/settings";
-import { syncAllListingsFromEtsy } from "@/lib/sync/sync-all";
 import { serverError, tr } from "@/lib/i18n/server-errors";
 import type { TranslationKey } from "@/lib/i18n/types";
 
@@ -112,25 +111,6 @@ export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDr
     return { ok: true, data: applied };
   } catch (err) {
     return await fail(err, "srv.settings.saveFailed");
-  }
-}
-
-export async function importListingsAction(): Promise<ActionResult<{ created: number; updated: number; appStatusUpdated: number; missing: number }>> {
-  await requireSession();
-  try {
-    // Tek kod yolu: ana listedeki "Tum listeleri senkron et" ile ayni (uygulama ilanlarinin icerigini ezmez)
-    const s = await syncAllListingsFromEtsy();
-    await logActivity({
-      action: "sync.listings",
-      entityType: "listing",
-      label: `Etsy ilanları içe aktarıldı/senkronlandı (${s.created} yeni, ${s.updated} güncel)`,
-      details: { created: s.created, updated: s.updated, unchanged: s.unchanged, missing: s.missing },
-      level: s.missing > 0 ? "warn" : "info",
-    });
-    revalidatePath("/listings");
-    return { ok: true, data: { created: s.created, updated: s.updated, appStatusUpdated: s.appStatusUpdated, missing: s.missing } };
-  } catch (err) {
-    return await fail(err, "srv.settings.importFailed");
   }
 }
 

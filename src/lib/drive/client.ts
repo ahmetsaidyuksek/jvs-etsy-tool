@@ -163,16 +163,27 @@ export async function listChildren(
   return out;
 }
 
-/** Dosyanın Google tarafından üretilen küçük resmi (yoksa null). Boyut son ekini istenen boyuta çevirir. */
-export async function getFileThumbnail(
-  fileId: string,
-  size: number,
-): Promise<{ body: ArrayBuffer; contentType: string } | null> {
+// Kucuk resim adresi (thumbnailLink) birkac saat gecerlidir: sunucu ornegi basina 30 dk tutulur, her gorselde bir Drive
+// cagrisi az yapilir. Adres reddedilirse (suresi dolmus) bir kez tazelenir.
+const THUMB_LINK_TTL_MS = 30 * 60 * 1000;
+const thumbLinks = new Map<string, { link: string | null; at: number }>();
+
+async function thumbnailLinkOf(fileId: string, fresh: boolean): Promise<string | null> {
+  const hit = thumbLinks.get(fileId);
+  if (!fresh && hit && Date.now() - hit.at < THUMB_LINK_TTL_MS) return hit.link;
   const meta = await driveJson<{ thumbnailLink?: string }>(`/files/${encodeURIComponent(assertId(fileId))}`, {
     fields: "thumbnailLink",
     supportsAllDrives: true,
   });
-  const link = meta.thumbnailLink;
+  const link = meta.thumbnailLink ?? null;
+  if (thumbLinks.size > 2000) thumbLinks.clear();
+  thumbLinks.set(fileId, { link, at: Date.now() });
+  return link;
+}
+
+/** Dosyanın Google tarafından üretilen küçük resmi (yoksa null). Boyut son ekini istenen boyuta çevirir. */
+export async function getFileThumbnail(fileId: string, size: number, fresh = false): Promise<{ body: ArrayBuffer; contentType: string } | null> {
+  const link = await thumbnailLinkOf(fileId, fresh);
   if (!link) return null;
   let url: URL;
   try {
@@ -188,7 +199,8 @@ export async function getFileThumbnail(
   const res = await fetch(sized, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
   if (!res.ok) {
     await res.body?.cancel().catch(() => undefined);
-    return null;
+    // Onbellekteki adresin suresi dolmus olabilir: bir kez taze adresle dene
+    return fresh ? null : getFileThumbnail(fileId, size, true);
   }
   return { body: await res.arrayBuffer(), contentType: res.headers.get("content-type") ?? "image/png" };
 }

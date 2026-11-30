@@ -89,7 +89,9 @@ export function formatBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export const mediaThumbUrl = (id: string, size = 400): string => `/api/drive/thumbnail/media/${encodeURIComponent(id)}?size=${size}`;
+/** Kart / liste onizlemesi (dusuk kalite, hizli); acilan editor ve mockup uretimi tam boyu kullanir. */
+export const PREVIEW_PX = 300;
+export const mediaThumbUrl = (id: string, size = PREVIEW_PX): string => `/api/drive/thumbnail/media/${encodeURIComponent(id)}?size=${size}`;
 
 /** Etsy'ye yalnizca jpg/png gitsin diye: WebP gorseli tarayicida JPEG'e (kalite 0.92) cevirir. Digerlerini aynen dondurur. */
 export async function convertWebpToJpeg(file: File): Promise<File> {
