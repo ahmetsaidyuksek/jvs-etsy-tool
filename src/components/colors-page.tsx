@@ -36,7 +36,7 @@ function BulkAddDialog({ open, onOpenChange, existing, onState }: { open: boolea
 
   return (
     <Dialog open={open} onOpenChange={(o) => !pending && onOpenChange(o)}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("colorsPage.bulk.title")}</DialogTitle>
           <DialogDescription>{t("colorsPage.bulk.hint")}</DialogDescription>
