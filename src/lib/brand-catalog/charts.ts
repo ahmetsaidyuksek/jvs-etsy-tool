@@ -69,8 +69,12 @@ export type ChartOptions = {
   shopName?: string;
   slogan?: string;
   watermark?: boolean;
-  /** Beden tablosu: tisort silueti uzerinde olcu oklari */
+  /** Beden tablosu: giysi silueti uzerinde olcu oklari */
   diagram?: boolean;
+  /** Cizimdeki giysi turu (modelin turunden) */
+  garment?: DiagramKind;
+  /** Cocuk/bebek modelinde cizim etiketi (YOUTH / BABY) */
+  ageBadge?: string;
   /** Renk tablosu */
   swatch?: SwatchShape;
   /** Renk tablosu: her rengin ustune cizilen tasarim (musteri tasarimin o renkte nasil durdugunu gorur) */
@@ -217,28 +221,87 @@ function footer(e: Env) {
   }
 }
 
-/** Tisort silueti ve genislik / boy / kol oklari (olcu cizimi). */
-function teeDiagram(ctx: Ctx, x: number, y: number, w: number, h: number, p: ChartPalette, labels: { width: string; length: string; sleeve: string | null }, font: string) {
+/** Beden tablosu cizimi: giysi turu (kisa kol, uzun kol, sweatshirt, hoodie, sort). */
+export type DiagramKind = "tee" | "long" | "sweat" | "hoodie" | "shorts";
+/** Modelin turu/adindan cizim turu. */
+export function diagramKindOf(kind: string, name = ""): DiagramKind {
+  const s = `${kind} ${name}`.toLowerCase();
+  if (/\bshorts?\b|şort|jogger|pant|pantolon/.test(s) && !/short sleeve/.test(s)) return "shorts";
+  if (/hood|kapüşon/.test(s)) return "hoodie";
+  if (/sweat|crewneck|crew neck/.test(s)) return "sweat";
+  if (/long sleeve|longsleeve|uzun kol/.test(s)) return "long";
+  return "tee";
+}
+
+const TEE_PTS: [number, number][] = [[0.36, 0.06], [0.14, 0.17], [0.03, 0.38], [0.18, 0.45], [0.25, 0.33], [0.25, 0.92], [0.75, 0.92], [0.75, 0.33], [0.82, 0.45], [0.97, 0.38], [0.86, 0.17], [0.64, 0.06]];
+const LONG_PTS: [number, number][] = [[0.36, 0.06], [0.15, 0.15], [0.05, 0.82], [0.15, 0.85], [0.25, 0.38], [0.25, 0.92], [0.75, 0.92], [0.75, 0.38], [0.85, 0.85], [0.95, 0.82], [0.85, 0.15], [0.64, 0.06]];
+const SHORTS_PTS: [number, number][] = [[0.18, 0.12], [0.82, 0.12], [0.86, 0.8], [0.55, 0.83], [0.5, 0.42], [0.45, 0.83], [0.14, 0.8]];
+
+/** Giysi silueti ve genislik / boy / kol oklari (olcu cizimi). Kol: center back (ense ortasi -> omuz -> kol ucu). */
+function teeDiagram(ctx: Ctx, x: number, y: number, w: number, h: number, p: ChartPalette, labels: { width: string; length: string; sleeve: string | null }, font: string, kind: DiagramKind = "tee", badge = "") {
   const s = Math.min(w, h * 1.05);
   const ox = x + (w - s) / 2;
-  const oy = y + (h - s * 0.95) / 2;
+  const oy = y + (h - s * 0.95) / 2 + (kind === "hoodie" ? s * 0.04 : 0);
   const P = (px: number, py: number): [number, number] => [ox + px * s, oy + py * s];
+  const shorts = kind === "shorts";
+  const longSleeve = kind === "long" || kind === "sweat" || kind === "hoodie";
   ctx.save();
   ctx.lineJoin = "round";
+  const outline = (fill = true) => {
+    ctx.fillStyle = p.row;
+    if (fill) ctx.fill();
+    ctx.strokeStyle = p.muted;
+    ctx.lineWidth = s * 0.006;
+    ctx.stroke();
+  };
+  const line = (a: [number, number], b: [number, number]) => {
+    ctx.beginPath();
+    ctx.moveTo(...P(...a));
+    ctx.lineTo(...P(...b));
+    ctx.strokeStyle = p.muted;
+    ctx.lineWidth = s * 0.004;
+    ctx.stroke();
+  };
+  // Kapusonlu: kapusonu govdenin arkasinda
+  if (kind === "hoodie") {
+    ctx.beginPath();
+    ctx.moveTo(...P(0.34, 0.08));
+    ctx.bezierCurveTo(...P(0.33, -0.08), ...P(0.67, -0.08), ...P(0.66, 0.08));
+    ctx.closePath();
+    outline();
+  }
   ctx.beginPath();
-  const pts: [number, number][] = [
-    [0.36, 0.06], [0.14, 0.17], [0.03, 0.38], [0.18, 0.45], [0.25, 0.33], [0.25, 0.92], [0.75, 0.92], [0.75, 0.33], [0.82, 0.45], [0.97, 0.38], [0.86, 0.17], [0.64, 0.06],
-  ];
+  const pts = shorts ? SHORTS_PTS : longSleeve ? LONG_PTS : TEE_PTS;
   ctx.moveTo(...P(...pts[0]));
   for (const q of pts.slice(1)) ctx.lineTo(...P(...q));
-  ctx.quadraticCurveTo(...P(0.5, 0.17), ...P(0.36, 0.06));
+  if (!shorts) ctx.quadraticCurveTo(...P(0.5, 0.17), ...P(0.36, 0.06));
   ctx.closePath();
-  ctx.fillStyle = p.row;
-  ctx.fill();
-  ctx.strokeStyle = p.muted;
-  ctx.lineWidth = s * 0.006;
-  ctx.stroke();
-  const arrow = (a: [number, number], b: [number, number], label: string, lx: number, ly: number) => {
+  outline();
+  if (kind === "hoodie") {
+    // kapusonun ici ve kanguru cep
+    ctx.beginPath();
+    ctx.moveTo(...P(0.39, 0.1));
+    ctx.quadraticCurveTo(...P(0.5, -0.02), ...P(0.61, 0.1));
+    ctx.strokeStyle = p.muted;
+    ctx.lineWidth = s * 0.005;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(...P(0.34, 0.66));
+    ctx.lineTo(...P(0.66, 0.66));
+    ctx.lineTo(...P(0.7, 0.84));
+    ctx.lineTo(...P(0.3, 0.84));
+    ctx.closePath();
+    ctx.stroke();
+  }
+  if (kind === "sweat" || kind === "hoodie") {
+    // ribanalar: etek ve kol uclari
+    line([0.25, 0.87], [0.75, 0.87]);
+    line([0.06, 0.77], [0.16, 0.8]);
+    line([0.84, 0.8], [0.94, 0.77]);
+  }
+  if (shorts) line([0.172, 0.2], [0.828, 0.2]);
+
+  const arrow = (a: [number, number], b: [number, number], label: string, lx: number, ly: number, align: CanvasTextAlign = "center") => {
     ctx.strokeStyle = p.accent;
     ctx.fillStyle = p.accent;
     ctx.lineWidth = s * 0.008;
@@ -260,25 +323,51 @@ function teeDiagram(ctx: Ctx, x: number, y: number, w: number, h: number, p: Cha
       ctx.fill();
     }
     ctx.fillStyle = p.text;
-    ctx.textAlign = "center";
+    ctx.textAlign = align;
     ctx.textBaseline = "middle";
     ctx.font = `700 ${Math.round(s * 0.045)}px ${font}`;
     ctx.fillText(label, lx, ly);
   };
-  const wa = P(0.27, 0.6);
-  const wb = P(0.73, 0.6);
-  arrow(wa, wb, labels.width, (wa[0] + wb[0]) / 2, wa[1] - s * 0.05);
-  // Boy oku solda: sag tarafta kol olcusu (center back) cizilir
-  const la = P(0.38, 0.1);
-  const lb = P(0.38, 0.9);
-  arrow(la, lb, labels.length, la[0] - s * 0.09, (la[1] + lb[1]) / 2);
-  if (labels.sleeve) {
-    // Kol (center back): ense ortasindan omuz boyunca kol ucuna kadar noktali cizgi
-    // ense ortasi (yaka cizgisi), omuz dikisi boyunca, kolun ust kenarindan kol ucuna
+  const pill = (text: string, cx: number, cy: number, strong = false) => {
+    ctx.font = `${strong ? 800 : 600} ${Math.round(s * (strong ? 0.034 : 0.026))}px ${font}`;
+    const tw = ctx.measureText(text).width + s * 0.03;
+    const th = s * (strong ? 0.052 : 0.042);
+    ctx.fillStyle = strong ? p.accent : p.bg;
+    ctx.strokeStyle = strong ? p.accent : p.line;
+    ctx.lineWidth = s * 0.003;
+    ctx.beginPath();
+    ctx.roundRect(cx - tw / 2, cy - th / 2, tw, th, th * 0.3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = strong ? "#FFFFFF" : p.text;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, cx, cy);
+  };
+
+  if (shorts) {
+    const wa = P(0.2, 0.3);
+    const wb = P(0.8, 0.3);
+    arrow(wa, wb, labels.width, (wa[0] + wb[0]) / 2, wa[1] - s * 0.05);
+    const la = P(0.93, 0.12);
+    const lb = P(0.93, 0.81);
+    arrow(la, lb, labels.length, la[0] + s * 0.03, (la[1] + lb[1]) / 2, "left");
+  } else {
+    const wy = kind === "hoodie" ? 0.56 : 0.6;
+    const wa = P(0.27, wy);
+    const wb = P(0.73, wy);
+    arrow(wa, wb, labels.width, (wa[0] + wb[0]) / 2, wa[1] - s * 0.05);
+    // Boy oku solda: sag tarafta kol olcusu (center back) cizilir
+    const la = P(0.38, 0.1);
+    const lb = P(0.38, 0.9);
+    arrow(la, lb, labels.length, la[0] - s * 0.09, (la[1] + lb[1]) / 2);
+  }
+  if (labels.sleeve && !shorts) {
+    // Kol (center back): ense ortasindan omuz dikisi boyunca, kolun ust kenarindan kol ucuna noktali cizgi
     const cb = P(0.5, 0.115);
     const neck = P(0.655, 0.085);
-    const sh = P(0.865, 0.19);
-    const cuff = P(0.94, 0.37);
+    const sh = longSleeve ? P(0.855, 0.17) : P(0.865, 0.19);
+    const cuff = longSleeve ? P(0.9, 0.83) : P(0.94, 0.37);
     ctx.strokeStyle = p.accent;
     ctx.fillStyle = p.accent;
     ctx.lineWidth = s * 0.008;
@@ -301,31 +390,16 @@ function teeDiagram(ctx: Ctx, x: number, y: number, w: number, h: number, p: Cha
     ctx.lineTo(cuff[0] - hl * Math.cos(ang + 0.45), cuff[1] - hl * Math.sin(ang + 0.45));
     ctx.closePath();
     ctx.fill();
-    // Etiketler: ana deger + kucuk "Center Back" / "Cuff End" kutulari
-    const pill = (text: string, cx: number, cy: number) => {
-      ctx.font = `600 ${Math.round(s * 0.026)}px ${font}`;
-      const tw = ctx.measureText(text).width + s * 0.03;
-      const th = s * 0.042;
-      ctx.fillStyle = p.bg;
-      ctx.strokeStyle = p.line;
-      ctx.lineWidth = s * 0.003;
-      ctx.beginPath();
-      ctx.roundRect(cx - tw / 2, cy - th / 2, tw, th, th * 0.3);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = p.text;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, cx, cy);
-    };
     pill("Center Back", cb[0], cb[1] + s * 0.045);
-    pill("Cuff End", cuff[0] + s * 0.01, cuff[1] + s * 0.05);
+    pill("Cuff End", cuff[0] + s * 0.02, cuff[1] + s * 0.05);
     ctx.fillStyle = p.text;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.font = `700 ${Math.round(s * 0.045)}px ${font}`;
-    ctx.fillText(labels.sleeve, sh[0] + s * 0.035, sh[1] - s * 0.02);
+    ctx.fillText(labels.sleeve, sh[0] + s * 0.035, sh[1] + (longSleeve ? s * 0.08 : -s * 0.02));
   }
+  // Cocuk / bebek modeli: sol ustte etiket
+  if (badge) pill(badge, ox + s * 0.08, oy + s * 0.02, true);
   ctx.restore();
 }
 
@@ -337,7 +411,7 @@ function drawSize(e: Env, d: ChartData, top: number) {
   let width = W - 240;
   if (o.diagram) {
     const dh = Math.min(560, (bottom - top) * 0.42);
-    teeDiagram(ctx, left, top, width, dh, p, { width: "Width", length: "Length", sleeve: o.showSleeve ? "Sleeve" : null }, e.bf);
+    teeDiagram(ctx, left, top, width, dh, p, { width: o.garment === "shorts" ? "Waist" : "Width", length: "Length", sleeve: o.showSleeve ? "Sleeve" : null }, e.bf, o.garment ?? "tee", o.ageBadge ?? "");
     top += dh + 40;
   }
   const cols = ["Size", "Width", "Length", ...(o.showSleeve ? ["Sleeve"] : [])];
