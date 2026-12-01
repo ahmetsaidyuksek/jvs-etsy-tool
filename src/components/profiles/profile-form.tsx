@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useT } from "@/lib/i18n/client";
 import { TagInput } from "@/components/listings/tag-input";
+import { ListTable } from "@/components/ui/list-table";
 import { TaxonomyDialog } from "@/components/bulk/taxonomy-picker";
 import { createProfileAction, loadTaxonomyPropertiesAction, updateProfileAction } from "@/app/(dashboard)/profiles/actions";
 import {
@@ -58,7 +59,7 @@ import { resolvePriceMode } from "@/lib/variations/combos";
 import { modelProductCap } from "@/lib/variations/limits";
 import { cn } from "@/lib/utils";
 import { AttributesEditor, type AttributeLoadState } from "./attributes-editor";
-import { CollapsiblePanel, FieldError, NONE, OptionSelect, Section, SimpleSelect, centsOf, dollars, nextKey, num, splitList } from "./form-parts";
+import { CollapsiblePanel, FieldError, NONE, OptionSelect, Section, SimpleSelect, centsOf, dollars, nextKey, num } from "./form-parts";
 import { VariationsCard } from "./variations-card";
 import {
   baseOf,
@@ -1001,12 +1002,7 @@ export function ProfileForm({
                       ))}
                     </div>
                   ) : (
-                    <Input
-                      aria-label={t("profiles.editor.etsy.partnersAria")}
-                      placeholder={t("profiles.editor.etsy.partnersPlaceholder")}
-                      value={values.productionPartnerIds.join(", ")}
-                      onChange={(e) => set("productionPartnerIds", splitList(e.target.value))}
-                    />
+                    <ListTable value={values.productionPartnerIds} onChange={(v) => set("productionPartnerIds", v)} max={20} maxLength={20} placeholder={t("profiles.editor.etsy.partnersPlaceholder")} />
                   )}
                   <FieldError message={errors.productionPartnerIds} />
                 </div>

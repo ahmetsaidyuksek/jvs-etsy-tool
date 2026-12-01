@@ -133,7 +133,7 @@ export const restPartsEn: RestParts = {
       state: "Status",
       statePlaceholder: "Select a status",
       tagsTab: "Tags and Materials",
-      tagsDescription: "Type and press Enter or comma. You can paste a comma-separated list to add several at once.",
+      tagsDescription: "Type each tag and press Add or Enter; tags are listed one per row.",
       tags: "Tags",
       materials: "Materials",
       addLibrary: "Add tags from library",

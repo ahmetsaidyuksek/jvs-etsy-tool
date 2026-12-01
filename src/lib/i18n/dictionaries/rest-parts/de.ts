@@ -133,7 +133,7 @@ export const restPartsDe: RestParts = {
       state: "Status",
       statePlaceholder: "Status wählen",
       tagsTab: "Tags und Materialien",
-      tagsDescription: "Eintippen und Enter oder Komma drücken. Eine kommagetrennte Liste kann eingefügt werden, um mehrere auf einmal hinzuzufügen.",
+      tagsDescription: "Jeden Tag eingeben und Hinzufügen oder Enter drücken; Tags stehen einzeln in der Tabelle.",
       tags: "Tags",
       materials: "Materialien",
       addLibrary: "Tags aus der Bibliothek hinzufügen",

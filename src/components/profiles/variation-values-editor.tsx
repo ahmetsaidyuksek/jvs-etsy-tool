@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { VARIATION_VALUE_MAX } from "@/lib/etsy/limits";
 import type { Shade } from "@/lib/variations/types";
 import { cn } from "@/lib/utils";
-import { FieldError, MoveButtons, splitList } from "./form-parts";
+import { FieldError, MoveButtons } from "./form-parts";
 import { MAX_VALUES, addValuesTo, moveRow, removeRow, renameRow, setRowShade, type VState } from "./variation-state";
 
 const lenOf = (s: string) => [...s].length;
@@ -37,7 +37,7 @@ export function ShadeToggle({ shade, onChange, label }: { shade: Shade; onChange
 }
 
 /**
- * Bir varyasyonun değer düzenleyicisi: düz, sıralı liste (virgülle hızlı ekleme, yeniden adlandırma, sıralama, silme;
+ * Bir varyasyonun değer düzenleyicisi: düz, sıralı liste (tek tek ekleme, yeniden adlandırma, sıralama, silme;
  * renk varyasyonunda ton). Etsy'ye değerler bu sırayla, metnin tamamıyla gider.
  */
 export function VariationValuesEditor({
@@ -64,8 +64,9 @@ export function VariationValuesEditor({
 
   /** Listenin sonuna değer(ler) ekler; hata/atlananı bildirir. Eklenebildiyse true. */
   function add(text: string): boolean {
-    const labels = splitList(text);
-    if (labels.length === 0) return false;
+    const one = text.trim();
+    if (!one) return false;
+    const labels = [one];
     const res = addValuesTo(variation, labels, addShade, t);
     setProblem(res.error);
     if (res.v === variation) return false;

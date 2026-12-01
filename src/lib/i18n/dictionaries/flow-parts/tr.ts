@@ -197,15 +197,15 @@ export const flowPartsTr = {
       empty: "Bu markada model yok.",
       addTitle: "{brand} için yeni model",
       editTitle: "Modeli düzenle",
-      hint: "Yalnızca ad zorunlu. Bedenleri kart olarak ekle (Enter ya da virgül, ya da hazır setler); beden girince ölçü tablosu ve maliyet açılır. Renkler ortak listeden seçilir.",
+      hint: "Yalnızca ad zorunlu. Bedenleri tabloya tek tek ekle (ya da hazır setler); beden girince ölçü tablosu ve maliyet açılır. Renkler ortak listeden seçilir.",
       code: "Model kodu",
       name: "Model adı",
       namePh: "ör. Heavyweight Adult Tee",
       kind: "Tür",
       kindPh: "ör. Kısa kollu tişört",
-      audience: "Kime",
-      audiencePh: "ör. Unisex, Women, Men",
-      sizes: "Bedenler / ölçüler (virgülle)",
+      audience: "Cinsiyet",
+      audiencePh: "ör. Women",
+      sizes: "Bedenler / ölçüler",
       sizesHint: "{count} beden",
       chart: "Ölçü tablosu (isteğe bağlı; satır başına: beden genişlik boy kol, inç)",
       chartHint: "{ok}/{total} satır okundu",
@@ -559,7 +559,7 @@ export const flowPartsTr = {
       spec: "Set / kişiselleştirme",
       noSpec: "Yok (tek tasarım)",
       styles: "Stiller (boş = model seçer)",
-      audience: "Kime",
+      audience: "Hedef kitle",
       includeText: "Tasarımda yazı olsun",
       textHintPh: "Yazı fikirleri (isteğe bağlı), ör. Teach Love Inspire",
       notes: "Notlar",
@@ -1011,5 +1011,17 @@ export const flowPartsTr = {
       shared: "Benimle paylaşılanlar",
       app: "Uygulama klasörü"
     }
+  },
+  lt: {
+    add: "Ekle",
+    addPh: "Yazın, Ekle'ye ya da Enter'a basın",
+    empty: "Henüz bir şey eklenmedi.",
+    tooLong: "En fazla {max} karakter.",
+    duplicate: "\"{value}\" zaten listede.",
+    limit: "En fazla {max} tane eklenebilir.",
+    valueAria: "{n}. değer",
+    up: "Yukarı taşı",
+    down: "Aşağı taşı",
+    remove: "{value} sil"
   }
 } as const;

@@ -36,7 +36,7 @@ const CC: CatalogStyle = {
   style: "1717",
   name: "Heavyweight Adult Tee",
   kind: "T-Shirt",
-  audience: "Unisex",
+  audience: ["Unisex"],
   printPlaces: [],
   mockupViews: [],
   garmentType: "T-Shirt",

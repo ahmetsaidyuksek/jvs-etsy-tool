@@ -16,8 +16,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatList, parseList, parseNumber, parsePriceList, type BulkRow } from "@/lib/bulk/columns";
 import { WHO_MADE_LABELS, whenMadeLabel, type Option, type TaxonomyOption } from "@/lib/etsy/options";
 import { useT } from "@/lib/i18n/client";
-import { LISTING_STATES, MAX_TAGS, WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
-import { PRICE_MAX_USD, PRICE_MIN_USD, QUANTITY_MAX, QUANTITY_MIN, validatePriceUsd, validateQuantity, validateTag } from "@/lib/etsy/limits";
+import { LISTING_STATES, MAX_TAG_LENGTH, MAX_TAGS, WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
+import { ListTable } from "@/components/ui/list-table";
+import { PRICE_MAX_USD, PRICE_MIN_USD, QUANTITY_MAX, QUANTITY_MIN, charCount, validatePriceUsd, validateQuantity, validateTag } from "@/lib/etsy/limits";
 import { TaxonomyPicker } from "./taxonomy-picker";
 import type { GridRow } from "./types";
 
@@ -132,7 +133,7 @@ function EditBody({
   const [qty, setQty] = useState("");
   // etiket
   const [tagMode, setTagMode] = useState<"add" | "remove" | "replace">("add");
-  const [tagText, setTagText] = useState("");
+  const [tagList, setTagList] = useState<string[]>([]);
   // secimler
   const [stateValue, setStateValue] = useState<string>("draft");
   const [whoValue, setWhoValue] = useState<string>("someone_else");
@@ -224,7 +225,7 @@ function EditBody({
       </div>
     );
   } else if (kind === "tags") {
-    const list = parseList(tagText).map((x) => x.toLowerCase());
+    const list = tagList;
     const badTag = list.map((x) => validateTag(x)).find((e) => e != null);
     valid = (list.length > 0 || tagMode === "replace") && list.length <= MAX_TAGS && !badTag;
     apply = () =>
@@ -255,9 +256,8 @@ function EditBody({
         />
         <div className="space-y-1.5">
           <Label htmlFor="bulk-tags">{t("bulk.edit.tags.label")}</Label>
-          <Input id="bulk-tags" autoFocus value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="retro shirt, gift for her" />
+          <ListTable id="bulk-tags" value={tagList} onChange={setTagList} max={MAX_TAGS} maxLength={MAX_TAG_LENGTH} normalize={(s) => s.trim().toLowerCase()} countChars={charCount} check={(v) => validateTag(v)} invalid={validateTag} placeholder="retro shirt" />
           {badTag && <p className="text-xs text-destructive">{badTag}</p>}
-          {list.length > MAX_TAGS && <p className="text-xs text-destructive">{t("bulk.edit.tags.max", { max: MAX_TAGS })}</p>}
           {tagMode === "add" && <p className="text-xs text-muted-foreground">{t("bulk.edit.tags.addHint", { max: MAX_TAGS })}</p>}
         </div>
       </div>

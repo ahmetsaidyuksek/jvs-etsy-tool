@@ -3,15 +3,16 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Check, Plus, Search, X } from "lucide-react";
+import { Check, Search } from "lucide-react";
 import { createModelAction, updateModelAction } from "@/app/(dashboard)/katalog/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ListTable } from "@/components/ui/list-table";
 import { SingleSelect } from "@/components/profiles/multi-select";
-import { COLOR_ORDERS, SIZE_PRESETS, cleanSizes, cmToIn, inToCm, sortColors, splitSizeInput, type ColorOrder, type SizePreset } from "@/lib/brand-catalog/model-core";
+import { COLOR_ORDERS, SIZE_PRESETS, cleanSizes, cmToIn, inToCm, MAX_SIZE_LEN, sortColors, type ColorOrder, type SizePreset } from "@/lib/brand-catalog/model-core";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { AUDIENCE_SUGGESTIONS, KIND_SUGGESTIONS, type CatalogStyle } from "@/lib/brand-catalog/types";
 import { useT } from "@/lib/i18n/client";
@@ -29,74 +30,32 @@ const num = (s: string): number | null => {
   return s.trim() !== "" && Number.isFinite(v) && v >= 0 ? v : null;
 };
 
-/** Beden kartlari: ekle (Enter/virgul ya da on ayar), sirala (oklar), sil. */
+/** Bedenler: tablo (her beden bir satir; yaz + Ekle, sirala, sil) + hazir setler. */
 function SizeCards({ sizes, onChange }: { sizes: string[]; onChange: (s: string[]) => void }) {
   const t = useT();
-  const [v, setV] = useState("");
-  const add = (list: readonly string[]) => onChange(cleanSizes([...sizes, ...list]));
-  const move = (i: number, d: -1 | 1) => {
-    const n = [...sizes];
-    [n[i], n[i + d]] = [n[i + d], n[i]];
-    onChange(n);
-  };
   return (
-    <div className="space-y-2" data-testid="size-cards">
-      <div className="flex flex-wrap gap-1.5">
-        {sizes.map((s, i) => (
-          <span key={s} className="inline-flex items-center gap-0.5 rounded-lg border bg-card py-1 pr-1 pl-2 text-sm font-medium shadow-xs">
-            {s}
-            <button type="button" className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-30" aria-label={t("ctlg.sizes.left", { size: s })} disabled={i === 0} onClick={() => move(i, -1)}>
-              <ArrowLeft className="size-3" />
+    <ListTable
+      value={sizes}
+      onChange={(n) => onChange(cleanSizes(n))}
+      maxLength={MAX_SIZE_LEN}
+      placeholder={t("ctlg.sizes.addPh")}
+      testId="size-cards"
+      extra={
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-muted-foreground">{t("ctlg.sizes.presets")}</span>
+          {(Object.keys(SIZE_PRESETS) as SizePreset[]).map((p) => (
+            <button key={p} type="button" className="rounded-md border px-2 py-0.5 hover:bg-muted" onClick={() => onChange(cleanSizes([...sizes, ...SIZE_PRESETS[p]]))} title={SIZE_PRESETS[p].join(" / ")}>
+              + {t(`ctlg.sizes.preset.${p}`)}
             </button>
-            <button type="button" className="rounded p-0.5 text-muted-foreground hover:bg-muted disabled:opacity-30" aria-label={t("ctlg.sizes.right", { size: s })} disabled={i === sizes.length - 1} onClick={() => move(i, 1)}>
-              <ArrowRight className="size-3" />
+          ))}
+          {sizes.length > 0 && (
+            <button type="button" className="ml-auto rounded-md px-2 py-0.5 text-destructive hover:bg-destructive/10" onClick={() => onChange([])}>
+              {t("ctlg.sizes.clear")}
             </button>
-            <button type="button" className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={t("ctlg.sizes.remove", { size: s })} onClick={() => onChange(sizes.filter((x) => x !== s))}>
-              <X className="size-3" />
-            </button>
-          </span>
-        ))}
-        <span className="inline-flex items-center gap-1">
-          <Input
-            className="h-8 w-36"
-            value={v}
-            placeholder={t("ctlg.sizes.addPh")}
-            aria-label={t("ctlg.sizes.addPh")}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (/[,;]/.test(val)) {
-                add(splitSizeInput(val));
-                setV("");
-              } else setV(val);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && v.trim()) {
-                e.preventDefault();
-                add(splitSizeInput(v));
-                setV("");
-              } else if (e.key === "Backspace" && !v && sizes.length) onChange(sizes.slice(0, -1));
-            }}
-            data-testid="size-input"
-          />
-          <Button type="button" size="icon-sm" variant="outline" aria-label={t("ctlg.sizes.add")} disabled={!v.trim()} onClick={() => (add(splitSizeInput(v)), setV(""))}>
-            <Plus />
-          </Button>
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="text-muted-foreground">{t("ctlg.sizes.presets")}</span>
-        {(Object.keys(SIZE_PRESETS) as SizePreset[]).map((p) => (
-          <button key={p} type="button" className="rounded-md border px-2 py-0.5 hover:bg-muted" onClick={() => add(SIZE_PRESETS[p])} title={SIZE_PRESETS[p].join(", ")}>
-            + {t(`ctlg.sizes.preset.${p}`)}
-          </button>
-        ))}
-        {sizes.length > 0 && (
-          <button type="button" className="ml-auto rounded-md px-2 py-0.5 text-destructive hover:bg-destructive/10" onClick={() => onChange([])}>
-            {t("ctlg.sizes.clear")}
-          </button>
-        )}
-      </div>
-    </div>
+          )}
+        </div>
+      }
+    />
   );
 }
 
@@ -189,7 +148,7 @@ export function ModelDialog({
   const [code, setCode] = useState(m?.style ?? "");
   const [name, setName] = useState(m?.name ?? "");
   const [kind, setKind] = useState(m?.kind ?? "");
-  const [audience, setAudience] = useState(m?.audience ?? "");
+  const [audience, setAudience] = useState<string[]>(m?.audience ?? []);
   const [printPlaces, setPrintPlaces] = useState<string[]>(m?.printPlaces ?? ["Ön", "Arka"]);
   const [mockupViews, setMockupViews] = useState<string[]>(m?.mockupViews ?? ["Model", "Flat lay"]);
   const [taxonomyId, setTaxonomyId] = useState<number | null>(m?.ownTaxonomyId ?? null);
@@ -263,13 +222,8 @@ export function ModelDialog({
             <option key={k} value={k} />
           ))}
         </datalist>
-        <datalist id="ctlg-audiences">
-          {AUDIENCE_SUGGESTIONS.map((k) => (
-            <option key={k} value={k} />
-          ))}
-        </datalist>
 
-        <div className="grid gap-3 sm:grid-cols-[9rem_1fr_1fr_1fr]">
+        <div className="grid gap-3 sm:grid-cols-[9rem_1fr_1fr]">
           <div className="space-y-1.5">
             <Label htmlFor="m-code">{t("ctlg.model.code")}</Label>
             <Input id="m-code" value={code} maxLength={40} placeholder="1717" onChange={(e) => setCode(e.target.value)} />
@@ -282,20 +236,20 @@ export function ModelDialog({
             <Label htmlFor="m-kind">{t("ctlg.model.kind")}</Label>
             <Input id="m-kind" list="ctlg-kinds" value={kind} maxLength={60} placeholder={t("ctlg.model.kindPh")} onChange={(e) => setKind(e.target.value)} />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="m-aud">{t("ctlg.model.audience")}</Label>
-            <Input id="m-aud" list="ctlg-audiences" value={audience} maxLength={60} placeholder={t("ctlg.model.audiencePh")} onChange={(e) => setAudience(e.target.value)} />
-          </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className={section}>
+            <Label htmlFor="m-aud">{t("ctlg.model.audience")}</Label>
+            <ListTable id="m-aud" value={audience} onChange={setAudience} max={12} maxLength={40} presets={AUDIENCE_SUGGESTIONS} placeholder={t("ctlg.model.audiencePh")} testId="model-audience" />
+          </div>
           <div className={section}>
             <Label>{t("ctlg.model.printPlaces")}</Label>
-            <ChipList value={printPlaces} onChange={setPrintPlaces} presets={PRINT_PLACE_PRESETS} testId="model-print-places" />
+            <ListTable value={printPlaces} onChange={setPrintPlaces} max={12} maxLength={40} presets={PRINT_PLACE_PRESETS} testId="model-print-places" />
           </div>
           <div className={section}>
             <Label>{t("ctlg.model.mockupViews")}</Label>
-            <ChipList value={mockupViews} onChange={setMockupViews} presets={MOCKUP_VIEW_PRESETS} testId="model-mockup-views" />
+            <ListTable value={mockupViews} onChange={setMockupViews} max={12} maxLength={40} presets={MOCKUP_VIEW_PRESETS} testId="model-mockup-views" />
           </div>
         </div>
 
@@ -406,48 +360,3 @@ export function ModelDialog({
 const PRINT_PLACE_PRESETS = ["Ön", "Arka", "Sağ Kol", "Sol Kol", "Yaka", "Cep", "Sağ Omuz", "Sol Omuz"];
 const MOCKUP_VIEW_PRESETS = ["Model", "Flat lay", "Askıda", "Katlanmış", "Yakın çekim", "Ön", "Arka"];
 
-/** Etiket listesi: hazirlara tiklayarak ekle/cikar, ya da yazip Enter. */
-function ChipList({ value, onChange, presets, testId }: { value: string[]; onChange: (v: string[]) => void; presets: string[]; testId: string }) {
-  const t = useT();
-  const [draft, setDraft] = useState("");
-  const has = (x: string) => value.some((v) => v.toLocaleLowerCase("tr") === x.toLocaleLowerCase("tr"));
-  const add = (x: string) => {
-    const v = x.trim().slice(0, 40);
-    if (v && !has(v) && value.length < 12) onChange([...value, v]);
-  };
-  return (
-    <div className="space-y-2" data-testid={testId}>
-      <div className="flex flex-wrap gap-1.5">
-        {value.map((v) => (
-          <span key={v} className="inline-flex items-center gap-1 rounded-full border bg-primary/10 px-2 py-0.5 text-xs">
-            {v}
-            <button type="button" className="text-muted-foreground hover:text-foreground" aria-label={t("ctlg.model.removeChip", { name: v })} onClick={() => onChange(value.filter((x) => x !== v))}>
-              ×
-            </button>
-          </span>
-        ))}
-        <Input
-          className="h-7 w-32 text-xs"
-          value={draft}
-          maxLength={40}
-          placeholder={t("ctlg.model.chipAdd")}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === ",") {
-              e.preventDefault();
-              add(draft);
-              setDraft("");
-            }
-          }}
-        />
-      </div>
-      <div className="flex flex-wrap gap-1">
-        {presets.filter((p) => !has(p)).map((p) => (
-          <button key={p} type="button" className="rounded-full border border-dashed px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-muted" onClick={() => add(p)}>
-            + {p}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}

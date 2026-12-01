@@ -19,7 +19,8 @@ export type CatalogStyle = {
   /** Serbest tur metni ("Kisa kollu tisort", "Hoodie"...) */
   kind: string;
   /** Serbest kitle metni ("Unisex", "Kadin"...) */
-  audience: string;
+  /** Cinsiyet / kitle listesi (ornegin Unisex, Women, Men) */
+  audience: string[];
   /** Baski yerleri (On, Arka, Sag kol...) - mockup Tasarim yeri secenekleri */
   printPlaces: string[];
   /** Mockup gorunumleri (Model, Flat lay...) - mockup Gorunum secenekleri */
@@ -55,9 +56,19 @@ export type CatalogColor = { id?: string; name: string; hex: string | null; shad
 /** Model turu onerileri (datalist) */
 export const KIND_SUGGESTIONS = ["Kısa kollu tişört", "Uzun kollu tişört", "Sweatshirt", "Hoodie", "Baby tee", "V yaka", "Atlet", "Color Blast", "Sweat şort", "Eşofman altı", "Bebek zıbın", "Kupa", "Termos bardak", "Bez çanta", "Kanvas tablo", "Poster", "Şapka", "Paspas", "Süs", "Tabela", "Gang sheet"] as const;
 /** Kime onerileri (datalist) */
-export const AUDIENCE_SUGGESTIONS = ["Unisex, Women, Men", "Youth, Girls, Boys", "Unisex", "Women", "Men", "Youth", "Girls", "Boys", "Baby"] as const;
+export const AUDIENCE_SUGGESTIONS = ["Unisex", "Women", "Men", "Youth", "Girls", "Boys", "Baby"] as const;
 
-/** "Kime" birden fazla deger tasiyabilir (virgulle): "Unisex, Women, Men" -> ["Unisex", "Women", "Men"]. Ilk deger ana kitledir. */
-export function audienceList(audience: string | null | undefined): string[] {
-  return [...new Set((audience ?? "").split(",").map((x) => x.trim()).filter(Boolean))];
+/** Veritabanindaki cinsiyet alani: JSON dizi (["Unisex","Women","Men"]); eski kayitlarda duz metin olabilir. Ilk deger ana kitledir. */
+export function audienceList(stored: string | null | undefined): string[] {
+  const raw = (stored ?? "").trim();
+  let list: unknown = null;
+  if (raw.startsWith("[")) {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      list = null;
+    }
+  }
+  const items = Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : raw.split(",");
+  return [...new Set(items.map((x) => x.trim()).filter(Boolean))];
 }

@@ -198,15 +198,15 @@ export const flowPartsDe: FlowParts = {
       empty: "Keine Modelle in dieser Marke.",
       addTitle: "Neues Modell für {brand}",
       editTitle: "Modell bearbeiten",
-      hint: "Nur der Name ist Pflicht. Größen als Karten hinzufügen (Enter oder Komma, oder Vorlagen); Maßtabelle und Kosten öffnen sich, sobald Größen da sind. Farben kommen aus der gemeinsamen Liste.",
+      hint: "Nur der Name ist Pflicht. Größen einzeln in die Tabelle eintragen (oder Vorlagen); Maßtabelle und Kosten öffnen sich, sobald Größen da sind. Farben kommen aus der gemeinsamen Liste.",
       code: "Modellcode",
       name: "Modellname",
       namePh: "z. B. Heavyweight Adult Tee",
       kind: "Art",
       kindPh: "z. B. Kurzarm-T-Shirt",
-      audience: "Für",
-      audiencePh: "z. B. Unisex, Women, Men",
-      sizes: "Größen / Maße (durch Kommas getrennt)",
+      audience: "Geschlecht",
+      audiencePh: "z. B. Women",
+      sizes: "Größen / Maße",
       sizesHint: "{count} Größen",
       chart: "Maßtabelle (optional; je Zeile: Größe Breite Länge Ärmel, Zoll)",
       chartHint: "{ok}/{total} Zeilen gelesen",
@@ -560,7 +560,7 @@ export const flowPartsDe: FlowParts = {
       spec: "Set / Personalisierung",
       noSpec: "Keine (Einzeldesign)",
       styles: "Stile (leer = Modell wählt)",
-      audience: "Für",
+      audience: "Zielgruppe",
       includeText: "Text im Design",
       textHintPh: "Textideen (optional), z. B. Teach Love Inspire",
       notes: "Notizen",
@@ -1012,5 +1012,17 @@ export const flowPartsDe: FlowParts = {
       shared: "Für mich freigegeben",
       app: "App-Ordner"
     }
+  },
+  lt: {
+    add: "Hinzufügen",
+    addPh: "Eingeben, dann Hinzufügen oder Enter",
+    empty: "Noch nichts hinzugefügt.",
+    tooLong: "Höchstens {max} Zeichen.",
+    duplicate: "„{value}“ ist schon in der Liste.",
+    limit: "Höchstens {max} möglich.",
+    valueAria: "Wert {n}",
+    up: "Nach oben",
+    down: "Nach unten",
+    remove: "{value} entfernen"
   }
 };

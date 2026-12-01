@@ -198,15 +198,15 @@ export const flowPartsEn: FlowParts = {
       empty: "No models in this brand.",
       addTitle: "New model for {brand}",
       editTitle: "Edit model",
-      hint: "Only the name is required. Add sizes as cards (Enter or comma, or presets); the size chart and costs open once sizes exist. Colors are picked from the shared list.",
+      hint: "Only the name is required. Add sizes to the table one by one (or use presets); the size chart and costs open once sizes exist. Colors are picked from the shared list.",
       code: "Model code",
       name: "Model name",
       namePh: "e.g. Heavyweight Adult Tee",
       kind: "Type",
       kindPh: "e.g. Short sleeve tee",
-      audience: "For",
-      audiencePh: "e.g. Unisex, Women, Men",
-      sizes: "Sizes / dimensions (comma separated)",
+      audience: "Gender",
+      audiencePh: "e.g. Women",
+      sizes: "Sizes / dimensions",
       sizesHint: "{count} sizes",
       chart: "Size chart (optional; one line each: size width length sleeve, inches)",
       chartHint: "{ok}/{total} lines read",
@@ -560,7 +560,7 @@ export const flowPartsEn: FlowParts = {
       spec: "Set / personalization",
       noSpec: "None (single design)",
       styles: "Styles (empty = model decides)",
-      audience: "For",
+      audience: "Target audience",
       includeText: "Include text in the design",
       textHintPh: "Text ideas (optional), e.g. Teach Love Inspire",
       notes: "Notes",
@@ -1012,5 +1012,17 @@ export const flowPartsEn: FlowParts = {
       shared: "Shared with me",
       app: "App folder"
     }
+  },
+  lt: {
+    add: "Add",
+    addPh: "Type, then press Add or Enter",
+    empty: "Nothing added yet.",
+    tooLong: "At most {max} characters.",
+    duplicate: "\"{value}\" is already in the list.",
+    limit: "You can add at most {max}.",
+    valueAria: "Value {n}",
+    up: "Move up",
+    down: "Move down",
+    remove: "Remove {value}"
   }
 };

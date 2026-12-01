@@ -4,7 +4,7 @@ import { buildModelsVariations, shortSize, sizeRank, sizesUpTo, type BuildModel 
 import type { CatalogStyle } from "./types";
 
 const style = (key: string, sizes: string[], unavailable: string[] = []): CatalogStyle =>
-  ({ key, categoryId: "c", category: "Giyim", brandId: "b", brand: "B", style: key, name: key, kind: "T-shirt", audience: "Unisex", printPlaces: [], mockupViews: [], garmentType: "T-shirt", fabric: "", fit: "", features: "", care: "", notes: "", sizes, sizeChart: {}, unavailable }) as CatalogStyle;
+  ({ key, categoryId: "c", category: "Giyim", brandId: "b", brand: "B", style: key, name: key, kind: "T-shirt", audience: ["Unisex"], printPlaces: [], mockupViews: [], garmentType: "T-shirt", fabric: "", fit: "", features: "", care: "", notes: "", sizes, sizeChart: {}, unavailable }) as CatalogStyle;
 const col = (n: string) => ({ id: n.toLowerCase(), name: n, shade: "light" as const });
 
 test("sizeRank / sizesUpTo: uzun ve kisa adlar; cocuk bedenleri sinirdan etkilenmez", () => {
@@ -45,7 +45,7 @@ test("kapali kombinasyon modelden gelir (sinirli bedenlerde)", () => {
 
 test("defaultStyleLabel: cocuk modeline Youth oneki", async () => {
   const { defaultStyleLabel } = await import("./multi-profile");
-  assert.equal(defaultStyleLabel({ ...style("y", []), audience: "Youth" }), "Youth Tee");
+  assert.equal(defaultStyleLabel({ ...style("y", []), audience: ["Youth", "Girls", "Boys"] }), "Youth Tee");
   assert.equal(defaultStyleLabel(style("a", [])), "T-shirt");
 });
 
@@ -57,7 +57,7 @@ test("birlesik duzen: Size = 'Etiket / KISA', yalnizca modelin bedenleri; renk p
     { style: style("tee", adult), label: "T-shirt", colors: many },
     { style: style("ls", adult, ["Small|c00"]), label: "Long Sleeve", colors: many },
     { style: style("sw", adult), label: "Sweatshirt", colors: many },
-    { style: { ...style("y", youth), audience: "Youth" }, label: "Youth Tee", colors: many },
+    { style: { ...style("y", youth), audience: ["Youth", "Girls", "Boys"] }, label: "Youth Tee", colors: many },
   ];
   const { input, report } = buildModelsVariations(models, 0, { maxSize: "2X Large" });
   assert.equal(report.layout, "combined");

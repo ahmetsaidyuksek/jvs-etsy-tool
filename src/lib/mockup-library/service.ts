@@ -1,5 +1,6 @@
 import "server-only";
 import { parseIdList } from "@/lib/brand-catalog/multi-profile";
+import { audienceList } from "@/lib/brand-catalog/types";
 import { HEX_RE, guessColorHex } from "@/lib/colors/guess";
 import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
 import { prisma } from "@/lib/db";
@@ -330,7 +331,7 @@ export async function importProfileColors(profileId: string): Promise<{ state: L
 /** Mockup formu: katalogdaki modeller ("Marka Kod – Ad"), Tur ve Kime ile. */
 export async function listCatalogModelOptions(): Promise<CatalogModelOption[]> {
   const rows = await prisma.catalogModel.findMany({ select: { id: true, code: true, name: true, kind: true, audience: true, printPlaces: true, mockupViews: true, brand: { select: { name: true } } }, orderBy: [{ brand: { name: "asc" } }, { code: "asc" }, { name: "asc" }] });
-  return rows.map((m) => ({ id: m.id, label: [m.brand.name, m.code, m.code && m.name ? "–" : "", m.name].filter(Boolean).join(" "), kind: m.kind, audience: m.audience, printPlaces: parseIdList(m.printPlaces), mockupViews: parseIdList(m.mockupViews) }));
+  return rows.map((m) => ({ id: m.id, label: [m.brand.name, m.code, m.code && m.name ? "–" : "", m.name].filter(Boolean).join(" "), kind: m.kind, audience: audienceList(m.audience), printPlaces: parseIdList(m.printPlaces), mockupViews: parseIdList(m.mockupViews) }));
 }
 
 /** Yalnizca var olan katalog modeli kimlikleri (tekrarsiz, sira korunur). */

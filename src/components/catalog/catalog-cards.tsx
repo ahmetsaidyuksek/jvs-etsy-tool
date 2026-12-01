@@ -257,7 +257,7 @@ export function BrandView({ brand, models, colors, mockupWarnings = {} }: { bran
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const query = q.trim().toLocaleLowerCase("tr");
-  const shown = query ? models.filter((m) => `${m.style} ${m.name} ${m.kind} ${m.audience} ${m.sizes.join(" ")}`.toLocaleLowerCase("tr").includes(query)) : models;
+  const shown = query ? models.filter((m) => `${m.style} ${m.name} ${m.kind} ${m.audience.join(" ")} ${m.sizes.join(" ")}`.toLocaleLowerCase("tr").includes(query)) : models;
   function remove() {
     if (!window.confirm(t("ctlg.brands.confirmDelete", { name: brand.name, models: models.length }))) return;
     void act(deleteBrandAction(brand.id), t("ctlg.brands.deleted", { name: brand.name }), () => router.push(`/katalog?cat=${encodeURIComponent(brand.category.id)}`));
@@ -286,7 +286,7 @@ export function BrandView({ brand, models, colors, mockupWarnings = {} }: { bran
               </span>
             }
           >
-            <span className="text-xs text-muted-foreground">{[m.kind, m.audience, sizeRange(m.sizes)].filter(Boolean).join(" · ") || "—"}</span>
+            <span className="text-xs text-muted-foreground">{[m.kind, m.audience.join(" / "), sizeRange(m.sizes)].filter(Boolean).join(" · ") || "—"}</span>
             <span className="mt-auto flex items-center gap-2">
               {m.colorCount > 0 ? <SwatchRow swatches={m.swatches} total={m.colorCount} /> : <span className="text-xs text-amber-600 dark:text-amber-400">{t("ctlg.noColors")}</span>}
               {(mockupWarnings[m.key] ?? 0) > 0 && (

@@ -131,7 +131,7 @@ export const restPartsTr = {
       state: "Durum",
       statePlaceholder: "Durum seçin",
       tagsTab: "Etiketler ve Malzemeler",
-      tagsDescription: "Yazıp Enter veya virgül tuşuna basın. Virgülle ayrılmış listeyi yapıştırarak birden çok ekleyebilirsiniz.",
+      tagsDescription: "Her etiketi yazıp Ekle'ye ya da Enter'a basın; etiketler tabloda tek tek listelenir.",
       tags: "Etiketler",
       materials: "Malzemeler",
       addLibrary: "Kütüphaneden etiket ekle",

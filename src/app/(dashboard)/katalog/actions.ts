@@ -84,7 +84,7 @@ const modelSchema = z.object({
   code: z.string().max(60).optional(),
   name,
   kind: z.string().max(80).optional(),
-  audience: z.string().max(80).optional(),
+  audience: z.array(z.string().max(60)).max(20).optional(),
   printPlaces: z.array(z.string().max(60)).max(20).optional(),
   mockupViews: z.array(z.string().max(60)).max(20).optional(),
   sizes: z.array(z.string().max(40)).max(80).optional(),
