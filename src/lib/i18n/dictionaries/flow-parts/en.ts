@@ -8,7 +8,7 @@ export const flowPartsEn: FlowParts = {
   },
   droots: {
     title: "Feature folders",
-    intro: "You can pick a Drive folder per feature.",
+    intro: "Each catalog category (e.g. Apparel) gets its own folder under the main folder; profiles, mockup templates, catalog images and designs are saved under their category. Backups and the design studio stay in the main folder. You can pick another folder per feature.",
     kinds: {
       designs: "Designs (sections)",
       profiles: "Profiles",
@@ -28,7 +28,9 @@ export const flowPartsEn: FlowParts = {
     moveHint: "For profiles each profile folder is moved, for mockup templates each file. Nothing is deleted; if unchecked, old items stay where they are.",
     set: "Folder set: {name} ({moved} items moved)",
     failed: "{count} items could not be moved; you can retry from Health and sync.",
-    reset: "Back to the default folder"
+    reset: "Back to the default folder",
+    categoryPh: "‹Category›",
+    sectionPh: "‹Section›"
   },
   notify: {
     title: "Notifications",

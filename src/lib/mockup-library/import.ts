@@ -17,7 +17,6 @@ export async function importLibraryMockups(input: { files: LibraryImportFile[]; 
   if (existing.length + input.files.length > MAX_LIBRARY_MOCKUPS) throw new UploadError(`Kütüphanede en fazla ${MAX_LIBRARY_MOCKUPS} boş mockup olabilir.`);
   const colors = new Map((await prisma.mockupColor.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]));
 
-  const folderId = input.moveIntoFolder ? await ensureLibraryFolder() : null;
   const out: ImportResult = { added: 0, warnings: [], errors: [] };
   const names = existing.map((e) => e.fileName);
   const ranks = new Map<string, number>();
@@ -66,6 +65,8 @@ export async function importLibraryMockups(input: { files: LibraryImportFile[]; 
       names.push(fileName);
       ranks.set(f.colorId, rank);
       out.added++;
+      // <kok>/<ana tur>/Blank Mockups (ana tur: dosyanin modelinden)
+      const folderId = input.moveIntoFolder ? await ensureLibraryFolder(f.modelIds ?? []) : null;
       await tidy(meta, fileName, folderId, out.warnings);
     } catch (err) {
       out.errors.push(message(err, "Dosya eklenemedi."));

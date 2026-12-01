@@ -14,7 +14,7 @@ import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
 import { DriveCard } from "./drive-card";
 import { isPickerConfiguredOnServer } from "@/lib/drive/picker-config";
-import { FEATURE_DEFAULT_NAMES, FEATURE_FOLDER_KINDS, getAllFeatureFolderSettings } from "@/lib/drive/feature-folders";
+import { FEATURE_DEFAULT_NAMES, FEATURE_FOLDER_KINDS, PER_CATEGORY_KINDS, getAllFeatureFolderSettings } from "@/lib/drive/feature-folders";
 
 import { FeeCard } from "./fee-card";
 import { CostCard } from "./cost-card";
@@ -49,7 +49,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
   const [status, defaults, feeConfig, drive, costDefaults] = await Promise.all([getConnectionStatus(), getListingDefaults(), getFeeConfig(), getConnectionInfo(), getCostDefaults()]);
   const featureSettings = await getAllFeatureFolderSettings();
   const studioSettings = await getStudioSettings();
-  const featureFolders = FEATURE_FOLDER_KINDS.map((kind) => ({ kind, custom: featureSettings[kind], defaultName: FEATURE_DEFAULT_NAMES[kind] }));
+  const featureFolders = FEATURE_FOLDER_KINDS.map((kind) => ({ kind, custom: featureSettings[kind], defaultName: FEATURE_DEFAULT_NAMES[kind], perCategory: PER_CATEGORY_KINDS.includes(kind) }));
   const usable = status.connected;
 
   let loadError: string | null = null;

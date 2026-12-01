@@ -8,7 +8,7 @@ export const flowPartsDe: FlowParts = {
   },
   droots: {
     title: "Funktionsordner",
-    intro: "Du kannst je Funktion einen Drive-Ordner wählen.",
+    intro: "Jede Katalog-Hauptkategorie (z. B. Bekleidung) bekommt unter dem Hauptordner einen eigenen Ordner; Profile, Mockup-Vorlagen, Katalogbilder und Designs werden dort gespeichert. Backups und das Design-Studio bleiben im Hauptordner. Pro Funktion kannst du einen anderen Ordner wählen.",
     kinds: {
       designs: "Designs (Bereiche)",
       profiles: "Profile",
@@ -28,7 +28,9 @@ export const flowPartsDe: FlowParts = {
     moveHint: "Bei Profilen wird jeder Profilordner verschoben, bei Mockup-Vorlagen jede Datei. Nichts wird gelöscht; ohne Haken bleiben alte Elemente, wo sie sind.",
     set: "Ordner festgelegt: {name} ({moved} Elemente verschoben)",
     failed: "{count} Elemente konnten nicht verschoben werden; unter Zustand und Sync erneut versuchen.",
-    reset: "Zurück zum Standardordner"
+    reset: "Zurück zum Standardordner",
+    categoryPh: "‹Hauptkategorie›",
+    sectionPh: "‹Bereich›"
   },
   notify: {
     title: "Benachrichtigungen",

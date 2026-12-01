@@ -21,6 +21,9 @@ import {
 
 import { createBrand, createCategory, createModel, deleteBrand, deleteCategory, deleteModel, renameBrand, renameCategory, setCategoryTaxonomy, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
 import { getT } from "@/lib/i18n/server";
+import { prisma } from "@/lib/db";
+import { getConnectionInfo } from "@/lib/drive";
+import { ensureCategoryTree, renameCategoryFolder } from "@/lib/drive/feature-folders";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { loadTaxonomyOptions } from "@/lib/etsy/load-options";
 import type { TaxonomyOption } from "@/lib/etsy/options";
@@ -117,12 +120,21 @@ async function run<T>(fn: () => Promise<T>, label: string): Promise<CatalogResul
 export async function createCategoryAction(n: string): Promise<CatalogResult<string>> {
   const p = name.safeParse(n);
   if (!p.success) return invalid();
-  return run(() => createCategory(p.data), `Katalog ana türü eklendi: ${p.data}`);
+  // Drive: <kok>/<ana tur> ve alt klasorleri (Profiles, Blank Mockups, Catalog Images, Designs); Drive yoksa atlanir
+  return run(async () => {
+    const id = await createCategory(p.data);
+    if (await getConnectionInfo()) await ensureCategoryTree(id).catch(() => undefined);
+    return id;
+  }, `Katalog ana türü eklendi: ${p.data}`);
 }
 export async function renameCategoryAction(id: string, n: string): Promise<CatalogResult<void>> {
   const p = z.object({ id: id64, n: name }).safeParse({ id, n });
   if (!p.success) return invalid();
-  return run(() => renameCategory(p.data.id, p.data.n), `Katalog ana türü yeniden adlandırıldı: ${p.data.n}`);
+  return run(async () => {
+    const old = await prisma.catalogCategory.findUnique({ where: { id: p.data.id }, select: { name: true } });
+    await renameCategory(p.data.id, p.data.n);
+    if (old && (await getConnectionInfo())) await renameCategoryFolder(old.name, p.data.n).catch(() => undefined);
+  }, `Katalog ana türü yeniden adlandırıldı: ${p.data.n}`);
 }
 export async function deleteCategoryAction(id: string): Promise<CatalogResult<void>> {
   const p = id64.safeParse(id);

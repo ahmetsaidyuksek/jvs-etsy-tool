@@ -393,6 +393,8 @@ model ProfileMockupLink {
 /// Etsy magaza bolumu (shop section), ornegin Halloween (HAL). Drive'da "JVS - Listing Tool/<ad>" klasorune karsilik gelir.
 model Section {
   id            String    @id @default(cuid())
+  /// Katalog ana turu (Drive: <kok>/<ana tur>/Designs/<bolum>); bos = ilk ana tur
+  categoryId    String?
   /// Etsy bolum basligi sinirina (24 karakter) uygun ad
   name          String    @unique
   /// 2-6 karakter [A-Z0-9]; SKU kodlarinin on eki

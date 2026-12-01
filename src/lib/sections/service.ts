@@ -1,10 +1,11 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { DriveError, ensureFolderPath, ensureRootFolder, getConnectionInfo, renameFile, trashFile } from "@/lib/drive";
+import { DriveError, ensureFolderPath, getConnectionInfo, renameFile, trashFile } from "@/lib/drive";
 import { getEtsy } from "@/lib/etsy";
 import type { EtsyApi } from "@/lib/etsy/client";
 import { SECTION_CODE_RE, SECTION_NAME_MAX, formatSkuCode, nextFreeSkuNumber, pickFreeSkuNumbers, suggestSectionCode } from "./code";
 import { sectionCodeSchema, sectionNameSchema, type ReservedSku } from "./types";
+import { ensureDesignsFolder } from "@/lib/drive/feature-folders";
 
 /** Kullaniciya gosterilebilecek Turkce hata. */
 export class SectionError extends Error {
@@ -38,14 +39,14 @@ function parseCode(code: string): string {
   return r.data;
 }
 
-/** "JVS - Listing Tool/<Bölüm adı>" klasörünü bulur/oluşturur ve kimliğini bölüme yazar. Hata fırlatabilir. */
+/** "JVS - Listing Tool/<Ana tür>/Designs/<Bölüm adı>" klasörünü bulur/oluşturur ve kimliğini bölüme yazar. Hata fırlatabilir. */
 export async function ensureSectionFolder(sectionId: string): Promise<{ driveFolderId: string }> {
   const section = await prisma.section.findUnique({ where: { id: sectionId } });
   if (!section) throw new SectionError("Bölüm bulunamadı.");
   if (!(await driveConnected())) throw new SectionError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
   try {
-    const root = await ensureRootFolder();
-    const folder = await ensureFolderPath(root.id, section.name);
+    const designs = await ensureDesignsFolder(section.categoryId);
+    const folder = await ensureFolderPath(designs, section.name);
     await prisma.section.update({ where: { id: section.id }, data: { driveFolderId: folder.id } });
     return { driveFolderId: folder.id };
   } catch (err) {
@@ -69,7 +70,7 @@ async function tryCreateFolder(sectionId: string): Promise<string | null> {
 
 export type CreateSectionResult = { id: string; name: string; code: string; warning: string | null };
 
-export async function createSection(input: { name: string; code?: string }): Promise<CreateSectionResult> {
+export async function createSection(input: { name: string; code?: string; categoryId?: string | null }): Promise<CreateSectionResult> {
   const name = parseName(input.name);
   let code: string;
   if (input.code && input.code.trim()) {
@@ -94,7 +95,7 @@ export async function createSection(input: { name: string; code?: string }): Pro
   let created;
   try {
     const last = await prisma.section.aggregate({ _max: { sortOrder: true } });
-    created = await prisma.section.create({ data: { name, code, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
+    created = await prisma.section.create({ data: { name, code, categoryId: input.categoryId || null, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
   } catch (err) {
     if (isUniqueViolation(err)) throw new SectionError("Bu ad veya kod zaten kullanılıyor.");
     throw err;

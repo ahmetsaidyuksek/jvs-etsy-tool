@@ -7,7 +7,7 @@ export const flowPartsTr = {
   },
   droots: {
     title: "Özellik klasörleri",
-    intro: "Özellik başına Drive klasörü seçebilirsin.",
+    intro: "Ana klasörün altında her katalog ana türü (ör. Giyim) için ayrı klasör açılır; profiller, mockup şablonları, katalog görselleri ve tasarımlar ilgili türün altına kaydedilir. Yedekler ve tasarım stüdyosu ana klasörde durur. İstersen özellik başına başka bir klasör seçebilirsin.",
     kinds: {
       designs: "Tasarımlar (bölümler)",
       profiles: "Profiller",
@@ -27,7 +27,9 @@ export const flowPartsTr = {
     moveHint: "Profillerde her profil klasörü, mockup şablonlarında her dosya taşınır. Hiçbir şey silinmez; işaretlemezsen eskiler yerinde kalır.",
     set: "Klasör ayarlandı: {name} ({moved} öğe taşındı)",
     failed: "{count} öğe taşınamadı; Sağlık ve senkron sayfasından tekrar deneyebilirsin.",
-    reset: "Varsayılan klasöre dönüldü"
+    reset: "Varsayılan klasöre dönüldü",
+    categoryPh: "‹Ana tür›",
+    sectionPh: "‹Bölüm›"
   },
   notify: {
     title: "Bildirimler",

@@ -11,7 +11,7 @@ import { FEATURE_FOLDER_KINDS, type FeatureFolderKind, type FeatureFolderSetting
 import { useT } from "@/lib/i18n/client";
 import { clearFeatureFolderAction, setFeatureFolderAction } from "./actions";
 
-export type FeatureFolderRow = { kind: FeatureFolderKind; custom: FeatureFolderSetting | null; defaultName: string };
+export type FeatureFolderRow = { kind: FeatureFolderKind; custom: FeatureFolderSetting | null; defaultName: string; /** <kok>/<ana tur>/<ad> */ perCategory?: boolean };
 
 const folderUrl = (id: string) => `https://drive.google.com/drive/folders/${id}`;
 
@@ -53,8 +53,7 @@ export function FeatureFolders({ rows, rootName, pickerConfigured }: { rows: Fea
       <ul className="divide-y text-sm">
         <li className="flex flex-wrap items-center gap-2 py-2">
           <span className="w-40 shrink-0 text-muted-foreground">{t("droots.kinds.designs")}</span>
-          <span className="min-w-0 flex-1 truncate font-medium">{rootName ?? "—"}</span>
-          <span className="text-xs text-muted-foreground">{t("droots.designsHint")}</span>
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">{t("droots.default", { root: rootName ?? "—", name: `${t("droots.categoryPh")} / Designs / ${t("droots.sectionPh")}` })}</span>
         </li>
         {ordered.map((r) => (
           <li key={r.kind} className="flex flex-wrap items-center gap-2 py-2" data-testid={`feature-folder-${r.kind}`}>
@@ -65,7 +64,7 @@ export function FeatureFolders({ rows, rootName, pickerConfigured }: { rows: Fea
                   {r.custom.name} <ExternalLink className="size-3.5" />
                 </a>
               ) : (
-                <span className="text-muted-foreground">{t("droots.default", { root: rootName ?? "—", name: r.defaultName })}</span>
+                <span className="text-muted-foreground">{t("droots.default", { root: rootName ?? "—", name: r.perCategory ? `${t("droots.categoryPh")} / ${r.defaultName}` : r.defaultName })}</span>
               )}
             </span>
             <DrivePicker

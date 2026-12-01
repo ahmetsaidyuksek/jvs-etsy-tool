@@ -47,6 +47,7 @@ export const sectionsTr = {
       submit: "Oluştur",
       submitting: "Oluşturuluyor...",
       created: "Bölüm oluşturuldu.",
+      category: "Ana tür (Drive klasörü)",
     },
     editDialog: {
       title: "Bölümü düzenle",
@@ -255,6 +256,7 @@ export const sectionsEn: Widen<typeof sectionsTr> = {
       submit: "Create",
       submitting: "Creating...",
       created: "Section created.",
+      category: "Category (Drive folder)",
     },
     editDialog: {
       title: "Edit section",
@@ -463,6 +465,7 @@ export const sectionsDe: Widen<typeof sectionsTr> = {
       submit: "Anlegen",
       submitting: "Wird angelegt...",
       created: "Bereich angelegt.",
+      category: "Hauptkategorie (Drive-Ordner)",
     },
     editDialog: {
       title: "Bereich bearbeiten",

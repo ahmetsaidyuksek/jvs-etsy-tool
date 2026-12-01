@@ -36,14 +36,17 @@ import { useT } from "@/lib/i18n/client";
 import { SECTION_NAME_MAX, formatSkuCode, suggestSectionCode } from "@/lib/sections/code";
 import { validateSectionTitle } from "@/lib/etsy/limits";
 import type { SectionListItem } from "@/lib/sections/types";
+import { SingleSelect } from "@/components/profiles/multi-select";
 
 type Props = {
   sections: SectionListItem[];
   etsyConnected: boolean;
   driveConnected: boolean;
+  /** Katalog ana turleri: bolumun Drive klasoru <kok>/<ana tur>/Designs altina acilir */
+  categories?: { id: string; name: string }[];
 };
 
-export function SectionsManager({ sections, driveConnected }: Props) {
+export function SectionsManager({ sections, driveConnected, categories = [] }: Props) {
   const router = useRouter();
   const t = useT();
   const [createOpen, setCreateOpen] = useState(false);
@@ -165,7 +168,7 @@ export function SectionsManager({ sections, driveConnected }: Props) {
         </div>
       )}
 
-      <CreateDialog open={createOpen} onOpenChange={setCreateOpen} codes={codes} />
+      <CreateDialog open={createOpen} onOpenChange={setCreateOpen} codes={codes} categories={categories} />
       <EditDialog section={editing} onClose={() => setEditing(null)} />
       <DeleteDialog
         target={
@@ -205,16 +208,19 @@ function CreateDialog({
   open,
   onOpenChange,
   codes,
+  categories,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   codes: string[];
+  categories: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const t = useT();
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [codeTouched, setCodeTouched] = useState(false);
+  const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
   const [pending, startTransition] = useTransition();
 
   const suggestion = useMemo(() => (name.trim() ? suggestSectionCode(name, codes) : ""), [name, codes]);
@@ -229,7 +235,7 @@ function CreateDialog({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
-      const res = await createSectionAction({ name, code: effectiveCode });
+      const res = await createSectionAction({ name, code: effectiveCode, categoryId: categoryId || undefined });
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -276,6 +282,12 @@ function CreateDialog({
             />
             {name && validateSectionTitle(name) && <p className="text-xs text-destructive">{validateSectionTitle(name)}</p>}
           </div>
+          {categories.length > 1 && (
+            <div className="space-y-2">
+              <Label htmlFor="section-category">{t("sections.create.category")}</Label>
+              <SingleSelect id="section-category" value={categoryId} onChange={setCategoryId} options={categories.map((c) => ({ value: c.id, label: c.name }))} />
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="section-code">{t("sections.create.code")}</Label>
             <Input

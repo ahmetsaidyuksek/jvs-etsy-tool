@@ -9,12 +9,13 @@ import { getConnectionInfo } from "@/lib/drive";
 import { getConnectionStatus } from "@/lib/etsy";
 import { getT } from "@/lib/i18n/server";
 import { listSections } from "@/lib/repositories/sections";
+import { prisma } from "@/lib/db";
 
 async function SectionsContent() {
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
-  const [sections, etsy, drive] = await Promise.all([listSections(), getConnectionStatus(), getConnectionInfo()]);
-  return <SectionsManager sections={sections} etsyConnected={etsy.connected} driveConnected={drive !== null} />;
+  const [sections, etsy, drive, categories] = await Promise.all([listSections(), getConnectionStatus(), getConnectionInfo(), prisma.catalogCategory.findMany({ select: { id: true, name: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] })]);
+  return <SectionsManager sections={sections} etsyConnected={etsy.connected} driveConnected={drive !== null} categories={categories} />;
 }
 
 async function SectionsHeader() {

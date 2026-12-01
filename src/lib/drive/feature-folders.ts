@@ -11,7 +11,7 @@ export const STUDIO_FOLDER_NAME = "Design Studio";
 /** Katalog modellerinin sabit gorselleri (size chart, color chart, bakim...) */
 export const CATALOG_MEDIA_FOLDER_NAME = "Catalog Images";
 import { DriveError } from "./errors";
-import { ensureFolderPath, ensureRootFolder, findChildFolderByName, getFile, moveFile, FOLDER_MIME } from "./client";
+import { ensureFolderPath, ensureRootFolder, findChildFolderByName, getFile, moveFile, renameFile, FOLDER_MIME } from "./client";
 import { getConnectionInfo } from "./connection";
 import { FEATURE_FOLDER_KINDS, featureFolderKey, parseFeatureFolder, type FeatureFolderKind, type FeatureFolderSetting } from "./feature-folders-core";
 
@@ -58,22 +58,83 @@ async function usableCustom(kind: FeatureFolderKind): Promise<FeatureFolderSetti
   }
 }
 
-/** Ozelligin klasoru: secilen ozel klasor, yoksa (ya da silindiyse) ana klasor / varsayilan alt klasor (gerekirse olusturulur). */
-export async function ensureFeatureFolder(kind: FeatureFolderKind): Promise<string> {
+/** Tasarimlar (bolumler) klasoru: <kok>/<ana tur>/Designs/<bolum> */
+export const DESIGNS_FOLDER_NAME = "Designs";
+/** Ana ture gore ayrilan ozellikler: <kok>/<ana tur>/<varsayilan ad>. Yedekler ve tasarim studyosu kokte kalir. */
+export const PER_CATEGORY_KINDS: readonly FeatureFolderKind[] = ["profiles", "mockupLibrary", "catalog"];
+
+/** Drive klasor adi olarak ana tur adi ("/" ve gecersiz karakterler temizlenir). */
+export const categoryFolderName = (name: string): string => name.replace(/[\\/:*?"<>|]+/g, "-").trim().slice(0, 100) || "Genel";
+
+/** Ana tur (verilmezse ilk ana tur); hic yoksa null. */
+async function categoryOrFirst(categoryId?: string | null): Promise<{ id: string; name: string } | null> {
+  if (categoryId) {
+    const c = await prisma.catalogCategory.findUnique({ where: { id: categoryId }, select: { id: true, name: true } });
+    if (c) return c;
+  }
+  return prisma.catalogCategory.findFirst({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, name: true } });
+}
+
+/** <kok>/<ana tur> klasoru (gerekirse olusturulur); ana tur yoksa kok. */
+export async function ensureCategoryFolder(categoryId?: string | null): Promise<string> {
+  const root = await ensureRootFolder();
+  const cat = await categoryOrFirst(categoryId);
+  if (!cat) return root.id;
+  return (await ensureFolderPath(root.id, categoryFolderName(cat.name))).id;
+}
+
+/** Yeni ana tur: <kok>/<ana tur> ve alt klasorleri (Profiles, Blank Mockups, Catalog Images, Designs) olusturulur. */
+export async function ensureCategoryTree(categoryId: string): Promise<void> {
+  const base = await ensureCategoryFolder(categoryId);
+  for (const k of PER_CATEGORY_KINDS) await ensureFolderPath(base, FEATURE_DEFAULT_NAMES[k]);
+  await ensureFolderPath(base, DESIGNS_FOLDER_NAME);
+}
+
+/** Ana tur adi degisince Drive klasoru de yeniden adlandirilir (en iyi caba). */
+export async function renameCategoryFolder(oldName: string, newName: string): Promise<void> {
+  const info = await getConnectionInfo();
+  if (!info?.rootFolderId || categoryFolderName(oldName) === categoryFolderName(newName)) return;
+  const f = await findChildFolderByName(info.rootFolderId, categoryFolderName(oldName));
+  if (f && !(await findChildFolderByName(info.rootFolderId, categoryFolderName(newName)))) await renameFile(f.id, categoryFolderName(newName));
+}
+
+/** <kok>/<ana tur>/Designs */
+export async function ensureDesignsFolder(categoryId?: string | null): Promise<string> {
+  return (await ensureFolderPath(await ensureCategoryFolder(categoryId), DESIGNS_FOLDER_NAME)).id;
+}
+
+/** Modellerin ana turu (ilk modelinki); yoksa null. */
+export async function categoryIdOfModels(modelIds: readonly string[]): Promise<string | null> {
+  if (!modelIds.length) return null;
+  const m = await prisma.catalogModel.findFirst({ where: { id: { in: [...modelIds] } }, select: { brand: { select: { categoryId: true } } } });
+  return m?.brand.categoryId ?? null;
+}
+
+/**
+ * Ozelligin klasoru: secilen ozel klasor; yoksa profiller / mockup sablonlari / katalog gorselleri icin
+ * <kok>/<ana tur>/<ad>, yedekler ve studyo icin <kok>/<ad> (gerekirse olusturulur).
+ */
+export async function ensureFeatureFolder(kind: FeatureFolderKind, categoryId?: string | null): Promise<string> {
   const custom = await usableCustom(kind);
   if (custom) return custom.id;
-  const root = await ensureRootFolder();
-  return (await ensureFolderPath(root.id, FEATURE_DEFAULT_NAMES[kind])).id;
+  const base = PER_CATEGORY_KINDS.includes(kind) ? await ensureCategoryFolder(categoryId) : (await ensureRootFolder()).id;
+  return (await ensureFolderPath(base, FEATURE_DEFAULT_NAMES[kind])).id;
 }
 
 /** Klasor olusturmadan bakar (senkron plani icin): ozel klasor ya da kokteki varsayilan alt klasor; yoksa null. */
-export async function peekFeatureFolder(kind: FeatureFolderKind): Promise<string | null> {
+export async function peekFeatureFolder(kind: FeatureFolderKind, categoryId?: string | null): Promise<string | null> {
   const custom = await getFeatureFolderSetting(kind);
   if (custom) return custom.id;
   const info = await getConnectionInfo();
   if (!info?.rootFolderId) return null;
   try {
-    return (await findChildFolderByName(info.rootFolderId, FEATURE_DEFAULT_NAMES[kind]))?.id ?? null;
+    let base: string | null = info.rootFolderId;
+    if (PER_CATEGORY_KINDS.includes(kind)) {
+      const cat = await categoryOrFirst(categoryId);
+      if (cat) base = (await findChildFolderByName(info.rootFolderId, categoryFolderName(cat.name)))?.id ?? null;
+    }
+    if (!base) return null;
+    return (await findChildFolderByName(base, FEATURE_DEFAULT_NAMES[kind]))?.id ?? null;
   } catch {
     return null;
   }

@@ -45,14 +45,14 @@ function revalidateSku() {
   revalidatePath("/mockup");
 }
 
-const createSchema = z.object({ name: sectionNameSchema, code: sectionCodeSchema.optional().or(z.literal("")) });
+const createSchema = z.object({ name: sectionNameSchema, code: sectionCodeSchema.optional().or(z.literal("")), categoryId: z.string().max(64).optional() });
 
-export async function createSectionAction(input: { name: string; code?: string }): Promise<ActionResult<{ id: string }>> {
+export async function createSectionAction(input: { name: string; code?: string; categoryId?: string }): Promise<ActionResult<{ id: string }>> {
   await requireSession();
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? (await tr("srv.invalidValue")) };
   try {
-    const res = await createSection({ name: parsed.data.name, code: parsed.data.code || undefined });
+    const res = await createSection({ name: parsed.data.name, code: parsed.data.code || undefined, categoryId: parsed.data.categoryId || null });
     refresh();
     return { ok: true, data: { id: res.id }, warning: res.warning };
   } catch (err) {
