@@ -127,7 +127,17 @@ function MediaCard({ m, first, last, busy, onState }: { m: ModelMediaDTO; first:
   );
 }
 
-const CHART_DEFAULT_TITLE: Record<ChartKind, string> = { size: "Size Chart", color: "Color Chart", care: "Care Instructions", order: "How to Order", details: "Product Details" };
+/** Baslik kalibi: {store_name} = magaza adi (chart stilindeki ad, yoksa Etsy magazasi), {chart_type} = chart turu. */
+const CHART_TITLE_TEMPLATE = "{store_name} - {chart_type} Chart";
+const CHART_TYPE_NAME: Record<ChartKind, string> = { size: "Size", color: "Color", care: "Care", order: "How to Order", details: "Product Details" };
+const CHART_DEFAULT_TITLE: Record<ChartKind, string> = { size: CHART_TITLE_TEMPLATE, color: CHART_TITLE_TEMPLATE, care: CHART_TITLE_TEMPLATE, order: CHART_TITLE_TEMPLATE, details: CHART_TITLE_TEMPLATE };
+export function resolveChartTitle(template: string, storeName: string, kind: ChartKind): string {
+  const store = storeName.trim();
+  let s = template.replace(/\{store_name\}/gi, store).replace(/\{chart_type\}/gi, CHART_TYPE_NAME[kind]);
+  // Magaza adi yoksa bastaki/sondaki ayirac kalmasin: " - Size Chart" -> "Size Chart"
+  if (!store) s = s.replace(/^\s*[-–|·:]\s*/, "").replace(/\s*[-–|·:]\s*$/, "");
+  return s.replace(/\s{2,}/g, " ").trim();
+}
 const CARE_LABELS_EN: Record<CareItem, string> = {
   washCold: "Machine wash cold",
   insideOut: "Wash inside out",
@@ -316,7 +326,7 @@ function ImagePick({ label, value, onPick, onClear }: { label: string; value: st
 }
 
 /** Chart olusturucu: tur sec, icerik ve stil ayarla (yazi, renk, marka, duzen), onizle, modele ekle (PNG, Drive'a). */
-function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { open: boolean; onOpenChange: (o: boolean) => void; style: CatalogStyle; colors: SharedColorDTO[]; onAdded: (list: ModelMediaDTO[]) => void; canAdd: boolean }) {
+function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd, storeName }: { open: boolean; onOpenChange: (o: boolean) => void; style: CatalogStyle; colors: SharedColorDTO[]; onAdded: (list: ModelMediaDTO[]) => void; canAdd: boolean; storeName: string }) {
   const t = useT();
   const [kind, setKind] = useState<ChartKind>("size");
   const [titles, setTitles] = useState<Record<ChartKind, string>>({ ...CHART_DEFAULT_TITLE });
@@ -329,6 +339,9 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
     details: "",
   });
   const [unit, setUnit] = useState<ChartUnit>("both");
+  // Bedenler: hepsi acik gelir; isaret kaldirilan beden beden tablosunda ve renk tablosunun beden satirinda yazilmaz.
+  const [offSizes, setOffSizes] = useState<Set<string>>(new Set());
+  const chartSizes = useMemo(() => style.sizes.filter((s) => !offSizes.has(s)), [style.sizes, offSizes]);
   const [showSleeve, setShowSleeve] = useState(Object.values(style.sizeChart).some((r) => r.sleeve > 0));
   const [order, setOrder] = useState<ColorOrder>("alpha");
   const [care, setCare] = useState<CareItem[]>(["washCold", "insideOut", "noBleach", "tumbleLow", "noIronPrint", "noDryClean"]);
@@ -365,13 +378,13 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
   const pageCount = pages.length;
   const pageIdx = Math.min(page, pageCount - 1);
   const dataFor = useCallback(
-    (i: number): ChartData => ({ brand: style.brand, code: style.style, name: style.name, sizes: style.sizes, sizeChart: style.sizeChart, colors: kind === "color" ? pages[i] : allColors }),
-    [style, pages, allColors, kind],
+    (i: number): ChartData => ({ brand: style.brand, code: style.style, name: style.name, sizes: chartSizes, sizeChart: style.sizeChart, colors: kind === "color" ? pages[i] : allColors, colorSizes: kind === "color" ? chartSizes : [] }),
+    [style, pages, allColors, kind, chartSizes],
   );
   const data: ChartData = useMemo(() => dataFor(pageIdx), [dataFor, pageIdx]);
   const opts: ChartOptions = useMemo(
     () => ({
-      title: titles[kind],
+      title: resolveChartTitle(titles[kind], st.shopName || storeName, kind),
       subtitle,
       footer: footers[kind],
       theme: "light",
@@ -401,7 +414,7 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
       swatch: st.swatch,
       columns: st.columns,
     }),
-    [titles, kind, subtitle, footers, unit, showSleeve, care, orderLines, detailLines, st, logo, bgImage],
+    [titles, kind, subtitle, footers, unit, showSleeve, care, orderLines, detailLines, st, logo, bgImage, storeName],
   );
 
   /** Cok sayfali renk tablosunda alt nota "1 / 3" eklenir. */
@@ -418,7 +431,7 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
     setBusy(true);
     try {
       const count = kind === "color" ? pageCount : 1;
-      const base = titles[kind] || CHART_DEFAULT_TITLE[kind];
+      const base = resolveChartTitle(titles[kind] || CHART_DEFAULT_TITLE[kind], st.shopName || storeName, kind) || CHART_TYPE_NAME[kind];
       let last: ModelMediaDTO[] | null = null;
       for (let i = 0; i < count; i++) {
         const canvas = renderChart(kind, dataFor(i), optsFor(i));
@@ -471,7 +484,40 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
                 <Label>{t("ctlg.chart.titleLabel")}</Label>
                 <Input value={titles[kind]} maxLength={MAX_MEDIA_TITLE} onChange={(e) => setTitles((x) => ({ ...x, [kind]: e.target.value }))} />
                 <p className="text-xs text-muted-foreground">{t("ctlg.chart.titleHint")}</p>
+                <p className="truncate text-xs" data-testid="chart-title-resolved">→ {resolveChartTitle(titles[kind], st.shopName || storeName, kind) || "—"}</p>
               </div>
+              {(kind === "size" || kind === "color") && style.sizes.length > 0 && (
+                <div className="space-y-1" data-testid="chart-sizes">
+                  <div className="flex items-center gap-2">
+                    <Label>{t("ctlg.chart.sizesLabel")}</Label>
+                    <button type="button" className="ml-auto text-xs text-primary hover:underline" onClick={() => setOffSizes(new Set())}>
+                      {t("ctlg.chart.sizesAll")}
+                    </button>
+                    <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => setOffSizes(new Set(style.sizes))}>
+                      {t("ctlg.chart.sizesNone")}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1">
+                    {style.sizes.map((s) => (
+                      <label key={s} className="flex items-center gap-1.5 text-xs">
+                        <Checkbox
+                          checked={!offSizes.has(s)}
+                          onCheckedChange={(v) =>
+                            setOffSizes((x) => {
+                              const n = new Set(x);
+                              if (v === true) n.delete(s);
+                              else n.add(s);
+                              return n;
+                            })
+                          }
+                        />
+                        {s}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{kind === "color" ? t("ctlg.chart.sizesColorHint") : t("ctlg.chart.sizesSizeHint")}</p>
+                </div>
+              )}
               <div className="space-y-1">
                 <Label>{t("ctlg.chart.subtitle")}</Label>
                 <Input value={subtitle} maxLength={120} onChange={(e) => setSubtitle(e.target.value)} />
@@ -661,7 +707,7 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd }: { o
 }
 
 /** Model sayfasi: sabit gorseller (kart). Yukle (ad ver -> dosya adi), chart olustur, ad degistir, sirala, ilana ekle, sil. */
-export function ModelMedia({ style, colors, initial, driveConnected }: { style: CatalogStyle; colors: SharedColorDTO[]; initial: ModelMediaDTO[]; driveConnected: boolean }) {
+export function ModelMedia({ style, colors, initial, driveConnected, storeName = "" }: { style: CatalogStyle; colors: SharedColorDTO[]; initial: ModelMediaDTO[]; driveConnected: boolean; storeName?: string }) {
   const t = useT();
   const [list, setList] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -731,7 +777,7 @@ export function ModelMedia({ style, colors, initial, driveConnected }: { style: 
           </ul>
         )}
       </CardContent>
-      {chartOpen && <ChartDialog open onOpenChange={setChartOpen} style={style} colors={colors} onAdded={setList} canAdd={driveConnected} />}
+      {chartOpen && <ChartDialog open onOpenChange={setChartOpen} style={style} colors={colors} onAdded={setList} canAdd={driveConnected} storeName={storeName} />}
     </Card>
   );
 }

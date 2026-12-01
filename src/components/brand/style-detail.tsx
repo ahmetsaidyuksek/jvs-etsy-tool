@@ -34,7 +34,7 @@ type Unit = "in" | "cm";
  * Model sayfasi. Renkler ORTAK listeden secilir (Katalog -> Renkler); burada yeni renk olusturulmaz.
  * Kutucuga tiklamak rengi modele ekler / modelden cikarir (aninda kaydedilir).
  */
-export function StyleDetail({ style, colors, all, media, driveConnected, mockupStatus }: { style: CatalogStyle; colors: SharedColorDTO[]; all: SharedColorDTO[]; media: ModelMediaDTO[]; driveConnected: boolean; mockupStatus: ModelMockupStatus }) {
+export function StyleDetail({ style, colors, all, media, driveConnected, mockupStatus, storeName }: { style: CatalogStyle; colors: SharedColorDTO[]; all: SharedColorDTO[]; media: ModelMediaDTO[]; driveConnected: boolean; mockupStatus: ModelMockupStatus; storeName: string }) {
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -100,6 +100,7 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
         </div>
         <div className="flex flex-wrap gap-1.5">
           {style.kind && <Badge variant="outline">{style.kind}</Badge>}
+          <Badge variant="secondary">{t(`ctlg.age.${style.ageGroup}`)}</Badge>
           {style.audience.map((a) => (
             <Badge key={a} variant="outline">
               {a}
@@ -208,7 +209,7 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
       </Card>
 
       <ModelCosts key={JSON.stringify(style.costs ?? {}) + style.sizes.join()} style={style} />
-      <ModelMedia style={style} colors={colors} initial={media} driveConnected={driveConnected} />
+      <ModelMedia style={style} colors={colors} initial={media} driveConnected={driveConnected} storeName={storeName} />
       <ModelMatrix key={(style.unavailable ?? []).join() + style.sizes.join() + colors.length} style={style} colors={colors} />
 
 

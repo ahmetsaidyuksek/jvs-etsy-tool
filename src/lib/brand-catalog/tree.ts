@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { registerCatalogModels } from "./catalog";
 import { CatalogError } from "./errors";
 import { cleanCosts, cleanSizes, cleanUnavailable } from "./model-core";
-import { audienceList, type CatalogStyle } from "./types";
+import { audienceList, toAgeGroup, type CatalogStyle } from "./types";
 
 export const MAX_NAME = 80;
 const SAFE_LIST_MAX = 60;
@@ -39,6 +39,7 @@ type ModelRow = {
   code: string;
   name: string;
   kind: string;
+  ageGroup: string;
   audience: string;
   printPlaces: string;
   mockupViews: string;
@@ -66,6 +67,7 @@ function toStyle(m: ModelRow): CatalogStyle {
     style: m.code,
     name: m.name,
     kind: m.kind,
+    ageGroup: toAgeGroup(m.ageGroup),
     audience: audienceList(m.audience),
     printPlaces: parseList(m.printPlaces),
     mockupViews: parseList(m.mockupViews),
@@ -92,6 +94,7 @@ const MODEL_SELECT = {
   code: true,
   name: true,
   kind: true,
+  ageGroup: true,
   audience: true,
   printPlaces: true,
   mockupViews: true,
@@ -256,6 +259,7 @@ export type ModelInput = {
   code?: string;
   name: string;
   kind?: string;
+  ageGroup?: string;
   audience?: string[];
   printPlaces?: string[];
   mockupViews?: string[];
@@ -294,6 +298,7 @@ function modelData(input: ModelInput, colorIds: readonly string[]) {
     code: short(input.code, 40),
     name: nameOrThrow(input.name),
     kind: short(input.kind, 60),
+    ageGroup: toAgeGroup(input.ageGroup),
     audience: JSON.stringify(shortList(input.audience)),
     printPlaces: JSON.stringify(shortList(input.printPlaces)),
     mockupViews: JSON.stringify(shortList(input.mockupViews)),

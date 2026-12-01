@@ -18,8 +18,9 @@ export type CatalogStyle = {
   name: string;
   /** Serbest tur metni ("Kisa kollu tisort", "Hoodie"...) */
   kind: string;
-  /** Serbest kitle metni ("Unisex", "Kadin"...) */
-  /** Cinsiyet / kitle listesi (ornegin Unisex, Women, Men) */
+  /** Yas grubu (cinsiyetten once secilir) */
+  ageGroup: AgeGroup;
+  /** Cinsiyet listesi (ornegin Unisex, Women, Men) */
   audience: string[];
   /** Baski yerleri (On, Arka, Sag kol...) - mockup Tasarim yeri secenekleri */
   printPlaces: string[];
@@ -56,7 +57,11 @@ export type CatalogColor = { id?: string; name: string; hex: string | null; shad
 /** Model turu onerileri (datalist) */
 export const KIND_SUGGESTIONS = ["Kısa kollu tişört", "Uzun kollu tişört", "Sweatshirt", "Hoodie", "Baby tee", "V yaka", "Atlet", "Color Blast", "Sweat şort", "Eşofman altı", "Bebek zıbın", "Kupa", "Termos bardak", "Bez çanta", "Kanvas tablo", "Poster", "Şapka", "Paspas", "Süs", "Tabela", "Gang sheet"] as const;
 /** Kime onerileri (datalist) */
-export const AUDIENCE_SUGGESTIONS = ["Unisex", "Women", "Men", "Youth", "Girls", "Boys", "Baby"] as const;
+export const AGE_GROUPS = ["adult", "youth"] as const;
+export type AgeGroup = (typeof AGE_GROUPS)[number];
+export const toAgeGroup = (v: unknown): AgeGroup => (v === "youth" ? "youth" : "adult");
+/** Yas grubuna gore hazir cinsiyet onerileri */
+export const AUDIENCE_SUGGESTIONS: Record<AgeGroup, readonly string[]> = { adult: ["Unisex", "Women", "Men"], youth: ["Unisex", "Girls", "Boys"] };
 
 /** Veritabanindaki cinsiyet alani: JSON dizi (["Unisex","Women","Men"]); eski kayitlarda duz metin olabilir. Ilk deger ana kitledir. */
 export function audienceList(stored: string | null | undefined): string[] {

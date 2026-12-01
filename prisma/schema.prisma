@@ -693,7 +693,9 @@ model CatalogModel {
   name        String
   /// Tur: serbest metin (ornegin "Kisa kollu tisort", "Hoodie", "Kupa")
   kind        String              @default("")
-  /// Kime: serbest metin (ornegin "Unisex", "Kadin", "Cocuk")
+  /// Yas grubu: adult | youth
+  ageGroup    String              @default("adult")
+  /// Cinsiyet listesi (JSON dizi: ["Unisex","Women","Men"])
   audience    String              @default("")
   /// Baski yerleri (JSON liste: On, Arka, Sag kol...) - mockup formunda Tasarim yeri secenekleri
   printPlaces String              @default("[]")

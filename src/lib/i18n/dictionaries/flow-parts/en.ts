@@ -224,7 +224,8 @@ export const flowPartsEn: FlowParts = {
       printPlaces: "Print places",
       mockupViews: "Mockup views",
       removeChip: "Remove {name}",
-      chipAdd: "Add (Enter)"
+      chipAdd: "Add (Enter)",
+      ageGroup: "Age group"
     },
     err: {
       name: "Name must be 1-{max} characters.",
@@ -288,7 +289,7 @@ export const flowPartsEn: FlowParts = {
         details: "Product details"
       },
       titleLabel: "Title (also the image name)",
-      titleHint: "The file name is built from this title too.",
+      titleHint: "{store_name} = shop name (Style → Shop name, else your Etsy shop), {chart_type} = chart type (Size, Color…). The file name comes from this title too.",
       subtitle: "Subtitle",
       theme: "Theme",
       themes: {
@@ -375,7 +376,12 @@ export const flowPartsEn: FlowParts = {
       perPage: "Colors per chart",
       allOnOne: "All on one chart",
       pagesInfo: "{colors} colors → {pages} charts",
-      addedPages: "{name}: {count} charts added."
+      addedPages: "{name}: {count} charts added.",
+      sizesLabel: "Sizes",
+      sizesAll: "All",
+      sizesNone: "None",
+      sizesColorHint: "Checked sizes are written under the color chart in a \"Sizes:\" line.",
+      sizesSizeHint: "Checked sizes are shown in the size table."
     },
     order: {
       alpha: "A–Z",
@@ -526,6 +532,10 @@ export const flowPartsEn: FlowParts = {
         upload: "Upload mockup",
         box: "Draw box"
       }
+    },
+    age: {
+      adult: "Adult",
+      youth: "Youth"
     }
   },
   studio: {

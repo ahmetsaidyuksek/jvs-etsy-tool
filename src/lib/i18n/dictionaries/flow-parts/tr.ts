@@ -223,7 +223,8 @@ export const flowPartsTr = {
       printPlaces: "Baskı yerleri",
       mockupViews: "Mockup görünümleri",
       removeChip: "{name} kaldır",
-      chipAdd: "Ekle (Enter)"
+      chipAdd: "Ekle (Enter)",
+      ageGroup: "Yaş grubu"
     },
     err: {
       name: "Ad 1-{max} karakter olmalı.",
@@ -287,7 +288,7 @@ export const flowPartsTr = {
         details: "Ürün detayları"
       },
       titleLabel: "Başlık (görselin adı da olur)",
-      titleHint: "Dosya adı da bu başlıktan oluşur.",
+      titleHint: "{store_name} = mağaza adı (Stil → Mağaza adı, boşsa Etsy mağazası), {chart_type} = chart türü (Size, Color…). Dosya adı da bu başlıktan oluşur.",
       subtitle: "Alt başlık",
       theme: "Tema",
       themes: {
@@ -374,7 +375,12 @@ export const flowPartsTr = {
       perPage: "Chart başına renk",
       allOnOne: "Hepsi tek chart'ta",
       pagesInfo: "{colors} renk → {pages} chart",
-      addedPages: "{name}: {count} chart eklendi."
+      addedPages: "{name}: {count} chart eklendi.",
+      sizesLabel: "Bedenler",
+      sizesAll: "Tümü",
+      sizesNone: "Hiçbiri",
+      sizesColorHint: "İşaretli bedenler renk chart'ının altında \"Sizes:\" satırında yazılır.",
+      sizesSizeHint: "İşaretli bedenler ölçü tablosunda gösterilir."
     },
     order: {
       alpha: "A–Z",
@@ -525,6 +531,10 @@ export const flowPartsTr = {
         upload: "Mockup yükle",
         box: "Kutu çiz"
       }
+    },
+    age: {
+      adult: "Adult",
+      youth: "Youth"
     }
   },
   studio: {

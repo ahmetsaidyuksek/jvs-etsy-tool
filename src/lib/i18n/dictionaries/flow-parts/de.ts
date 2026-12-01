@@ -224,7 +224,8 @@ export const flowPartsDe: FlowParts = {
       printPlaces: "Druckbereiche",
       mockupViews: "Mockup-Ansichten",
       removeChip: "{name} entfernen",
-      chipAdd: "Hinzufügen (Enter)"
+      chipAdd: "Hinzufügen (Enter)",
+      ageGroup: "Altersgruppe"
     },
     err: {
       name: "Der Name muss 1-{max} Zeichen lang sein.",
@@ -288,7 +289,7 @@ export const flowPartsDe: FlowParts = {
         details: "Produktdetails"
       },
       titleLabel: "Titel (auch Bildname)",
-      titleHint: "Auch der Dateiname entsteht aus diesem Titel.",
+      titleHint: "{store_name} = Shopname (Stil → Shopname, sonst dein Etsy-Shop), {chart_type} = Chart-Typ (Size, Color…). Auch der Dateiname kommt aus diesem Titel.",
       subtitle: "Untertitel",
       theme: "Design",
       themes: {
@@ -375,7 +376,12 @@ export const flowPartsDe: FlowParts = {
       perPage: "Farben pro Chart",
       allOnOne: "Alle in einem Chart",
       pagesInfo: "{colors} Farben → {pages} Charts",
-      addedPages: "{name}: {count} Charts hinzugefügt."
+      addedPages: "{name}: {count} Charts hinzugefügt.",
+      sizesLabel: "Größen",
+      sizesAll: "Alle",
+      sizesNone: "Keine",
+      sizesColorHint: "Markierte Größen stehen unter der Farbtabelle in einer \"Sizes:\"-Zeile.",
+      sizesSizeHint: "Markierte Größen erscheinen in der Maßtabelle."
     },
     order: {
       alpha: "A–Z",
@@ -526,6 +532,10 @@ export const flowPartsDe: FlowParts = {
         upload: "Mockup hochladen",
         box: "Bereich zeichnen"
       }
+    },
+    age: {
+      adult: "Adult",
+      youth: "Youth"
     }
   },
   studio: {

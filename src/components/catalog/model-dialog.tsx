@@ -14,7 +14,7 @@ import { ListTable } from "@/components/ui/list-table";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { COLOR_ORDERS, SIZE_PRESETS, cleanSizes, cmToIn, inToCm, MAX_SIZE_LEN, sortColors, type ColorOrder, type SizePreset } from "@/lib/brand-catalog/model-core";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
-import { AUDIENCE_SUGGESTIONS, KIND_SUGGESTIONS, type CatalogStyle } from "@/lib/brand-catalog/types";
+import { AGE_GROUPS, AUDIENCE_SUGGESTIONS, KIND_SUGGESTIONS, type AgeGroup, type CatalogStyle } from "@/lib/brand-catalog/types";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { TaxonomyField } from "./taxonomy-field";
@@ -148,7 +148,8 @@ export function ModelDialog({
   const [code, setCode] = useState(m?.style ?? "");
   const [name, setName] = useState(m?.name ?? "");
   const [kind, setKind] = useState(m?.kind ?? "");
-  const [audience, setAudience] = useState<string[]>(m?.audience ?? []);
+  const [ageGroup, setAgeGroup] = useState<AgeGroup>(m?.ageGroup ?? "adult");
+  const [audience, setAudience] = useState<string[]>(m?.audience ?? ["Unisex"]);
   const [printPlaces, setPrintPlaces] = useState<string[]>(m?.printPlaces ?? ["Ön", "Arka"]);
   const [mockupViews, setMockupViews] = useState<string[]>(m?.mockupViews ?? ["Model", "Flat lay"]);
   const [taxonomyId, setTaxonomyId] = useState<number | null>(m?.ownTaxonomyId ?? null);
@@ -198,7 +199,7 @@ export function ModelDialog({
       const c = num(r.cost);
       if (c !== null) costs[s] = c;
     }
-    const input = { code, name, kind, audience, printPlaces, mockupViews, sizes, sizeChart, fabric, fit, features, care, notes, taxonomyId, costs, colorIds: [...colorIds] };
+    const input = { code, name, kind, ageGroup, audience, printPlaces, mockupViews, sizes, sizeChart, fabric, fit, features, care, notes, taxonomyId, costs, colorIds: [...colorIds] };
     start(async () => {
       const r = mode.kind === "create" ? await createModelAction(mode.brandId, input) : await updateModelAction(mode.model.key, input);
       if (!r.ok) return void toast.error(r.error);
@@ -240,8 +241,18 @@ export function ModelDialog({
 
         <div className="grid gap-3 sm:grid-cols-3">
           <div className={section}>
-            <Label htmlFor="m-aud">{t("ctlg.model.audience")}</Label>
-            <ListTable id="m-aud" value={audience} onChange={setAudience} max={12} maxLength={40} presets={AUDIENCE_SUGGESTIONS} placeholder={t("ctlg.model.audiencePh")} testId="model-audience" />
+            <Label>{t("ctlg.model.ageGroup")}</Label>
+            <div className="inline-flex rounded-lg border p-0.5" role="group" data-testid="model-age-group">
+              {AGE_GROUPS.map((g) => (
+                <button key={g} type="button" aria-pressed={ageGroup === g} onClick={() => setAgeGroup(g)} className={cn("rounded-md px-3 py-1 text-sm font-medium", ageGroup === g ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
+                  {t(`ctlg.age.${g}`)}
+                </button>
+              ))}
+            </div>
+            <Label htmlFor="m-aud" className="block pt-2">
+              {t("ctlg.model.audience")}
+            </Label>
+            <ListTable id="m-aud" value={audience} onChange={setAudience} max={12} maxLength={40} presets={AUDIENCE_SUGGESTIONS[ageGroup]} placeholder={t("ctlg.model.audiencePh")} testId="model-audience" />
           </div>
           <div className={section}>
             <Label>{t("ctlg.model.printPlaces")}</Label>

@@ -21,6 +21,8 @@ export type ChartData = {
   sizes: string[];
   sizeChart: Record<string, { width: number; length: number; sleeve: number }>;
   colors: { name: string; hex: string | null }[];
+  /** Renk tablosunun altinda gosterilecek bedenler (bos = satir yok) */
+  colorSizes?: string[];
 };
 
 export type ChartPalette = { bg: string; text: string; muted: string; headBg: string; headText: string; row: string; line: string; accent: string };
@@ -345,7 +347,16 @@ function swatch(ctx: Ctx, shape: SwatchShape, x: number, y: number, s: number, f
 function drawColors(e: Env, d: ChartData, top: number) {
   const { ctx, o, p, W, H } = e;
   const n = d.colors.length;
-  const bottom = H - bottomSpace(o);
+  const sizeLine = (d.colorSizes ?? []).filter(Boolean).join("  ·  ");
+  const bottom = H - bottomSpace(o) - (sizeLine ? 110 : 0);
+  if (sizeLine) {
+    const text = `Sizes: ${sizeLine}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = p.text;
+    fit(ctx, text, W - 240, 48 * e.bs, e.weight + 100 > 900 ? 900 : e.weight + 100, e.bf, 18);
+    ctx.fillText(text, W / 2, bottom + 75);
+  }
   const auto = n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : n <= 30 ? 5 : n <= 42 ? 6 : 7;
   const cols = Math.max(1, Math.min(10, o.columns || auto));
   const rows = Math.max(1, Math.ceil(n / cols));

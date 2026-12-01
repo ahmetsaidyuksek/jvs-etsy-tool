@@ -54,7 +54,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export const defaultStyleLabel = (s: CatalogStyle): string => {
   const base = (s.kind || s.style || s.name).trim();
   // Cocuk modelleri yetiskinle ayni profile girince etiketler cakismasin: "Youth T-shirt"
-  const youth = /youth|kid|çocuk|cocuk/i.test((s.audience ?? []).join(" ")) && !/^youth/i.test(base);
+  const youth = s.ageGroup === "youth" && !/^youth\b/i.test(base);
   // Birlesik duzende "Etiket / 2XL" 20 karaktere sigsin diye cocukta kisa turler
   const compact: Record<string, string> = { "t-shirt": "Tee", "long sleeve": "LS Tee", sweatshirt: "Sweat" };
   return (youth ? `Youth ${compact[base.toLowerCase()] ?? base}` : base).slice(0, STYLE_LABEL_MAX);

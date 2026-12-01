@@ -8,6 +8,7 @@ import { requireSession } from "@/lib/auth";
 import { listSharedColors, listStyleColors, modelsMockupStatus } from "@/lib/brand-catalog/service";
 import { listModelMedia } from "@/lib/brand-catalog/media";
 import { getConnectionInfo } from "@/lib/drive";
+import { getConnectionStatus } from "@/lib/etsy";
 import { getBrandView, getCatalogStyle, getCategoryTree, listCategories } from "@/lib/brand-catalog/tree";
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -23,8 +24,8 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
   if (styleKey) {
     const style = await getCatalogStyle(styleKey);
     if (!style) notFound();
-    const [colors, all, media, drive] = await Promise.all([listStyleColors(style.key), listSharedColors(), listModelMedia(style.key), getConnectionInfo()]);
-    return <StyleDetail key={style.key} style={style} colors={colors} all={all} media={media} driveConnected={drive !== null} mockupStatus={(await modelsMockupStatus([{ id: style.key }]))[style.key] ?? { matched: [], missingColors: [], noBox: [], rows: [] }} />;
+    const [colors, all, media, drive, etsy] = await Promise.all([listStyleColors(style.key), listSharedColors(), listModelMedia(style.key), getConnectionInfo(), getConnectionStatus()]);
+    return <StyleDetail key={style.key} style={style} colors={colors} all={all} media={media} driveConnected={drive !== null} storeName={etsy.shopName ?? ""} mockupStatus={(await modelsMockupStatus([{ id: style.key }]))[style.key] ?? { matched: [], missingColors: [], noBox: [], rows: [] }} />;
   }
 
   const brandId = first(sp.brand);

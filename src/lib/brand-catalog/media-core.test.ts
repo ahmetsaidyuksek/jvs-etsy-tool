@@ -22,6 +22,7 @@ const S: CatalogStyle = {
   style: "1717",
   name: "Heavyweight Tee",
   kind: "T-Shirt",
+  ageGroup: "adult",
   audience: ["Unisex"],
   printPlaces: [],
   mockupViews: [],
