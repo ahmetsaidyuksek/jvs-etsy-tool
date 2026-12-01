@@ -55,4 +55,9 @@ export type CatalogColor = { id?: string; name: string; hex: string | null; shad
 /** Model turu onerileri (datalist) */
 export const KIND_SUGGESTIONS = ["Kısa kollu tişört", "Uzun kollu tişört", "Sweatshirt", "Hoodie", "Baby tee", "V yaka", "Atlet", "Color Blast", "Sweat şort", "Eşofman altı", "Bebek zıbın", "Kupa", "Termos bardak", "Bez çanta", "Kanvas tablo", "Poster", "Şapka", "Paspas", "Süs", "Tabela", "Gang sheet"] as const;
 /** Kime onerileri (datalist) */
-export const AUDIENCE_SUGGESTIONS = ["Unisex", "Yetişkin", "Kadın", "Erkek", "Çocuk", "Erkek çocuk", "Kız çocuk", "Bebek"] as const;
+export const AUDIENCE_SUGGESTIONS = ["Unisex, Women, Men", "Youth, Girls, Boys", "Unisex", "Women", "Men", "Youth", "Girls", "Boys", "Baby"] as const;
+
+/** "Kime" birden fazla deger tasiyabilir (virgulle): "Unisex, Women, Men" -> ["Unisex", "Women", "Men"]. Ilk deger ana kitledir. */
+export function audienceList(audience: string | null | undefined): string[] {
+  return [...new Set((audience ?? "").split(",").map((x) => x.trim()).filter(Boolean))];
+}

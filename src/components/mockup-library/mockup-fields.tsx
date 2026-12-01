@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/client";
 import { MultiSelect, SingleSelect } from "@/components/profiles/multi-select";
 import { optionsWith, type MockupOptionLists } from "@/lib/profile-media/options";
+import { audienceList } from "@/lib/brand-catalog/types";
 import { SHADES, colorNameError, type CatalogModelOption, type MockupColorDTO, type Shade } from "@/lib/mockup-library/types";
 
 export type MockupFieldsValue = { colorId: string; garmentType: string; modelIds: string[]; genders: string[]; placements: string[]; views: string[]; viewNote: string };
@@ -58,13 +59,14 @@ export function MockupFields({
   // Tum secenekler katalog modellerinden: secili modeller (yoksa tum modeller) -> Kime, Baski yerleri, Gorunumler
   const scope = value.modelIds.length ? models.filter((m) => value.modelIds.includes(m.id)) : models;
   const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
-  const genderOptions = optionsWith(uniq(scope.map((m) => m.audience)), keep?.genders);
+  const genderOptions = optionsWith(uniq(scope.flatMap((m) => audienceList(m.audience))), keep?.genders);
   const placementOptions = optionsWith(uniq(scope.flatMap((m) => m.printPlaces)), keep?.placements);
   const viewOptions = optionsWith(uniq(scope.flatMap((m) => m.mockupViews)), keep?.views);
   /** Model secimi: Tisort turu ilk modelin Tur'u olur (dosya adi ve eski profiller icin); cinsiyet bossa modellerin Kime'si. */
   function pickModels(ids: string[]) {
     const chosen = ids.map((id) => models.find((m) => m.id === id)).filter((m): m is CatalogModelOption => !!m);
-    const kime = [...new Set(chosen.map((m) => m.audience.trim()).filter(Boolean))];
+    // Varsayilan: her modelin ana kitlesi (ilk deger; ek kitleler elle secilir)
+    const kime = [...new Set(chosen.map((m) => audienceList(m.audience)[0]).filter((x): x is string => !!x))];
     patch({ modelIds: ids, garmentType: chosen[0]?.kind.trim() ?? "", ...(value.genders.length === 0 && kime.length ? { genders: kime } : {}) });
   }
 

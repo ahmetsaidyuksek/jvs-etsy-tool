@@ -205,7 +205,7 @@ export const flowPartsEn: FlowParts = {
       kind: "Type",
       kindPh: "e.g. Short sleeve tee",
       audience: "For",
-      audiencePh: "e.g. Unisex",
+      audiencePh: "e.g. Unisex, Women, Men",
       sizes: "Sizes / dimensions (comma separated)",
       sizesHint: "{count} sizes",
       chart: "Size chart (optional; one line each: size width length sleeve, inches)",

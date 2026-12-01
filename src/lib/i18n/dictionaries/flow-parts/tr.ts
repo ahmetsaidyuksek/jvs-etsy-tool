@@ -204,7 +204,7 @@ export const flowPartsTr = {
       kind: "Tür",
       kindPh: "ör. Kısa kollu tişört",
       audience: "Kime",
-      audiencePh: "ör. Unisex",
+      audiencePh: "ör. Unisex, Women, Men",
       sizes: "Bedenler / ölçüler (virgülle)",
       sizesHint: "{count} beden",
       chart: "Ölçü tablosu (isteğe bağlı; satır başına: beden genişlik boy kol, inç)",

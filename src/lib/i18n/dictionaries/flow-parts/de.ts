@@ -205,7 +205,7 @@ export const flowPartsDe: FlowParts = {
       kind: "Art",
       kindPh: "z. B. Kurzarm-T-Shirt",
       audience: "Für",
-      audiencePh: "z. B. Unisex",
+      audiencePh: "z. B. Unisex, Women, Men",
       sizes: "Größen / Maße (durch Kommas getrennt)",
       sizesHint: "{count} Größen",
       chart: "Maßtabelle (optional; je Zeile: Größe Breite Länge Ärmel, Zoll)",

@@ -22,7 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCm, formatInches, normalizeColorName } from "@/lib/brand-catalog/catalog";
-import type { CatalogStyle } from "@/lib/brand-catalog/types";
+import { audienceList, type CatalogStyle } from "@/lib/brand-catalog/types";
 import { COLOR_ORDERS, sortColors, type ColorOrder } from "@/lib/brand-catalog/model-core";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
@@ -100,7 +100,11 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
         </div>
         <div className="flex flex-wrap gap-1.5">
           {style.kind && <Badge variant="outline">{style.kind}</Badge>}
-          {style.audience && <Badge variant="outline">{style.audience}</Badge>}
+          {audienceList(style.audience).map((a) => (
+            <Badge key={a} variant="outline">
+              {a}
+            </Badge>
+          ))}
         </div>
         <dl className="grid max-w-4xl gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
           {style.fabric && (
