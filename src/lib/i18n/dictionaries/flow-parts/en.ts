@@ -225,7 +225,8 @@ export const flowPartsEn: FlowParts = {
       mockupViews: "Mockup views",
       removeChip: "Remove {name}",
       chipAdd: "Add (Enter)",
-      ageGroup: "Age group"
+      ageGroup: "Age group",
+      genderHint: "Unisex models have both checked; a women's model only Female."
     },
     err: {
       name: "Name must be 1-{max} characters.",
@@ -544,7 +545,8 @@ export const flowPartsEn: FlowParts = {
     },
     age: {
       adult: "Adult",
-      youth: "Youth"
+      youth: "Youth",
+      baby: "Baby"
     }
   },
   studio: {

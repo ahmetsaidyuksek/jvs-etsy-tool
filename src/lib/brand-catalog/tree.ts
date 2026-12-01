@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { registerCatalogModels } from "./catalog";
 import { CatalogError } from "./errors";
 import { cleanCosts, cleanSizes, cleanUnavailable } from "./model-core";
-import { audienceList, toAgeGroup, type CatalogStyle } from "./types";
+import { audienceList, toAgeGroup, toGenders, type CatalogStyle } from "./types";
 
 export const MAX_NAME = 80;
 const SAFE_LIST_MAX = 60;
@@ -68,7 +68,7 @@ function toStyle(m: ModelRow): CatalogStyle {
     name: m.name,
     kind: m.kind,
     ageGroup: toAgeGroup(m.ageGroup),
-    audience: audienceList(m.audience),
+    audience: toGenders(audienceList(m.audience)),
     printPlaces: parseList(m.printPlaces),
     mockupViews: parseList(m.mockupViews),
     garmentType: m.kind,
@@ -299,7 +299,7 @@ function modelData(input: ModelInput, colorIds: readonly string[]) {
     name: nameOrThrow(input.name),
     kind: short(input.kind, 60),
     ageGroup: toAgeGroup(input.ageGroup),
-    audience: JSON.stringify(shortList(input.audience)),
+    audience: JSON.stringify(toGenders(input.audience ?? [])),
     printPlaces: JSON.stringify(shortList(input.printPlaces)),
     mockupViews: JSON.stringify(shortList(input.mockupViews)),
     sizes: JSON.stringify(sizes),

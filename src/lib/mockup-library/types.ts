@@ -23,7 +23,12 @@ export const SHADE_LABELS: Record<Shade, string> = { light: "açık", dark: "koy
 export const asShade = (v: unknown): Shade => (v === "dark" ? "dark" : "light");
 
 /** Mockup formunda secilebilen katalog modeli (Tur ve Kime alanlariyla). */
-export type CatalogModelOption = { id: string; label: string; kind: string; audience: string[]; printPlaces: string[]; mockupViews: string[] };
+export type CatalogModelOption = { id: string; label: string; kind: string; ageGroup: string; audience: string[]; colorIds: string[]; printPlaces: string[]; mockupViews: string[] };
+/** Mockup yas grubu ('' = belirtilmemis) */
+export const MOCKUP_AGE_GROUPS = ["adult", "youth", "baby"] as const;
+const ageGroupSchema = z.string().max(10).optional();
+/** Gecerli yas grubu ya da bos. */
+export const asMockupAge = (v: unknown): string => ((MOCKUP_AGE_GROUPS as readonly unknown[]).includes(v) ? (v as string) : "");
 
 export type MockupColorDTO = { id: string; name: string; shade: Shade; hex: string | null; rank: number; mockupCount: number };
 
@@ -35,6 +40,7 @@ export type LibraryMockupDTO = {
   garmentType: string;
   /** Bagli katalog modelleri (bos = eski Tisort turu kurali) */
   modelIds: string[];
+  ageGroup: string;
   genders: string[];
   placements: string[];
   /** Etkin gorunumler (views bossa eski viewLabel) */
@@ -112,6 +118,7 @@ export const prepareLibraryMockupSchema = z
     colorId: id64,
     garmentType: garment.optional(),
     modelIds: modelIdsSchema,
+    ageGroup: ageGroupSchema,
     genders: selectionSchema("Cinsiyet"),
     placements: selectionSchema("Tasarım yeri"),
     views: selectionSchema("Görünüm"),
@@ -127,6 +134,7 @@ export const libraryImportFileSchema = z.object({
   colorId: id64,
   garmentType: garment.optional(),
   modelIds: modelIdsSchema,
+  ageGroup: ageGroupSchema,
   genders: selectionSchema("Cinsiyet"),
   placements: selectionSchema("Tasarım yeri"),
   views: selectionSchema("Görünüm"),
@@ -136,6 +144,7 @@ export type LibraryImportFile = z.input<typeof libraryImportFileSchema>;
 
 export const libraryMockupPatchSchema = z.object({
   colorId: id64.optional(),
+  ageGroup: ageGroupSchema,
   garmentType: garment.optional(),
   modelIds: modelIdsSchema,
   genders: selectionSchema("Cinsiyet"),

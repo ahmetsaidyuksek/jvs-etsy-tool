@@ -57,11 +57,23 @@ export type CatalogColor = { id?: string; name: string; hex: string | null; shad
 /** Model turu onerileri (datalist) */
 export const KIND_SUGGESTIONS = ["Kısa kollu tişört", "Uzun kollu tişört", "Sweatshirt", "Hoodie", "Baby tee", "V yaka", "Atlet", "Color Blast", "Sweat şort", "Eşofman altı", "Bebek zıbın", "Kupa", "Termos bardak", "Bez çanta", "Kanvas tablo", "Poster", "Şapka", "Paspas", "Süs", "Tabela", "Gang sheet"] as const;
 /** Kime onerileri (datalist) */
-export const AGE_GROUPS = ["adult", "youth"] as const;
+export const AGE_GROUPS = ["adult", "youth", "baby"] as const;
 export type AgeGroup = (typeof AGE_GROUPS)[number];
-export const toAgeGroup = (v: unknown): AgeGroup => (v === "youth" ? "youth" : "adult");
-/** Yas grubuna gore hazir cinsiyet onerileri */
-export const AUDIENCE_SUGGESTIONS: Record<AgeGroup, readonly string[]> = { adult: ["Unisex", "Women", "Men"], youth: ["Unisex", "Girls", "Boys"] };
+export const toAgeGroup = (v: unknown): AgeGroup => (v === "youth" || v === "baby" ? v : "adult");
+/** Cinsiyet: iki secenek; unisex = ikisi birden (ornegin kadin modeli yalnizca Female). */
+export const GENDERS = ["Male", "Female"] as const;
+export type Gender = (typeof GENDERS)[number];
+/** Eski kayitlar (Unisex, Women, Men, Girls, Boys...) -> Male / Female. */
+export function toGenders(list: readonly string[]): Gender[] {
+  const out = new Set<Gender>();
+  for (const raw of list) {
+    const v = raw.trim().toLowerCase();
+    if (["male", "men", "man", "boys", "boy", "erkek", "unisex"].includes(v)) out.add("Male");
+    if (["female", "women", "woman", "girls", "girl", "kadın", "kadin", "unisex"].includes(v)) out.add("Female");
+  }
+  return GENDERS.filter((g) => out.has(g));
+}
+
 
 /** Veritabanindaki cinsiyet alani: JSON dizi (["Unisex","Women","Men"]); eski kayitlarda duz metin olabilir. Ilk deger ana kitledir. */
 export function audienceList(stored: string | null | undefined): string[] {

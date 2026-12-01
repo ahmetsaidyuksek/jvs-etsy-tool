@@ -51,6 +51,7 @@ export function DriveImportLibrary({
           colorId: r.fields.colorId,
           garmentType: r.fields.garmentType,
           modelIds: r.fields.modelIds,
+          ageGroup: r.fields.ageGroup,
           genders: r.fields.genders,
           placements: r.fields.placements,
           views: r.fields.views,

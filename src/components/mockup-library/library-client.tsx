@@ -48,6 +48,7 @@ function Badges({ m, modelLabel }: { m: LibraryMockupDTO; modelLabel: (id: strin
       : m.garmentType
         ? [{ t: m.garmentType, kind: t("mlib.client.kindGarment") }]
         : []),
+    ...(m.ageGroup ? [{ t: t(`ctlg.age.${m.ageGroup as "adult" | "youth" | "baby"}`), kind: t("ctlg.model.ageGroup") }] : []),
     ...m.genders.map((g) => ({ t: g, kind: t("mlib.client.kindGender") })),
     ...m.placements.map((p) => ({ t: p, kind: t("mlib.client.kindPlacement") })),
     ...m.views.map((v) => ({ t: v, kind: t("mlib.client.kindView") })),
@@ -188,6 +189,7 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
       colorId: f.colorId,
       garmentType: f.garmentType,
       modelIds: f.modelIds,
+      ageGroup: f.ageGroup,
       genders: f.genders,
       placements: f.placements,
       views: f.views,

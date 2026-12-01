@@ -224,7 +224,8 @@ export const flowPartsTr = {
       mockupViews: "Mockup görünümleri",
       removeChip: "{name} kaldır",
       chipAdd: "Ekle (Enter)",
-      ageGroup: "Yaş grubu"
+      ageGroup: "Yaş grubu",
+      genderHint: "Unisex modelde ikisi de işaretli; örneğin kadın modelinde yalnızca Female."
     },
     err: {
       name: "Ad 1-{max} karakter olmalı.",
@@ -543,7 +544,8 @@ export const flowPartsTr = {
     },
     age: {
       adult: "Adult",
-      youth: "Youth"
+      youth: "Youth",
+      baby: "Baby"
     }
   },
   studio: {

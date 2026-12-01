@@ -47,6 +47,7 @@ test("defaultStyleLabel: cocuk modeline Youth oneki", async () => {
   const { defaultStyleLabel } = await import("./multi-profile");
   assert.equal(defaultStyleLabel({ ...style("y", []), ageGroup: "youth", audience: ["Unisex", "Girls", "Boys"] }), "Youth Tee");
   assert.equal(defaultStyleLabel(style("a", [])), "T-shirt");
+  assert.equal(defaultStyleLabel({ ...style("b", []), ageGroup: "baby" }), "Baby Tee");
 });
 
 test("birlesik duzen: Size = 'Etiket / KISA', yalnizca modelin bedenleri; renk payi beden toplamina gore", () => {

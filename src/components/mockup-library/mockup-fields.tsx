@@ -8,10 +8,10 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/client";
 import { MultiSelect, SingleSelect } from "@/components/profiles/multi-select";
 import { optionsWith, type MockupOptionLists } from "@/lib/profile-media/options";
-import { SHADES, colorNameError, type CatalogModelOption, type MockupColorDTO, type Shade } from "@/lib/mockup-library/types";
+import { MOCKUP_AGE_GROUPS, SHADES, colorNameError, type CatalogModelOption, type MockupColorDTO, type Shade } from "@/lib/mockup-library/types";
 
-export type MockupFieldsValue = { colorId: string; garmentType: string; modelIds: string[]; genders: string[]; placements: string[]; views: string[]; viewNote: string };
-export const EMPTY_FIELDS: MockupFieldsValue = { colorId: "", garmentType: "", modelIds: [], genders: [], placements: [], views: [], viewNote: "" };
+export type MockupFieldsValue = { colorId: string; garmentType: string; modelIds: string[]; ageGroup: string; genders: string[]; placements: string[]; views: string[]; viewNote: string };
+export const EMPTY_FIELDS: MockupFieldsValue = { colorId: "", garmentType: "", modelIds: [], ageGroup: "", genders: [], placements: [], views: [], viewNote: "" };
 
 /** Mockup formu secenekleri: Ayarlar listeleri + katalog modelleri (Urun ve Cinsiyet katalogdan gelir). */
 export type MockupFormOptions = MockupOptionLists & { models?: CatalogModelOption[] };
@@ -58,15 +58,23 @@ export function MockupFields({
   // Tum secenekler katalog modellerinden: secili modeller (yoksa tum modeller) -> Kime, Baski yerleri, Gorunumler
   const scope = value.modelIds.length ? models.filter((m) => value.modelIds.includes(m.id)) : models;
   const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
-  const genderOptions = optionsWith(uniq(scope.flatMap((m) => m.audience)), keep?.genders);
+  // Secili modellerin cinsiyetleri (kadin modeli -> yalnizca Female); model yoksa ikisi
+  const genderOptions = optionsWith(value.modelIds.length ? uniq(scope.flatMap((m) => m.audience)) : ["Male", "Female"], keep?.genders);
+  // Renk: secili modellerin renkleri (model yoksa tum liste); secili renk listede kalir
+  const modelColorIds = value.modelIds.length ? new Set(scope.flatMap((m) => m.colorIds)) : null;
+  const colorChoices = modelColorIds ? colors.filter((c) => modelColorIds.has(c.id) || c.id === value.colorId) : colors;
+  const ageOptions = (value.modelIds.length ? MOCKUP_AGE_GROUPS.filter((a) => scope.some((m) => m.ageGroup === a)) : [...MOCKUP_AGE_GROUPS]) as string[];
   const placementOptions = optionsWith(uniq(scope.flatMap((m) => m.printPlaces)), keep?.placements);
   const viewOptions = optionsWith(uniq(scope.flatMap((m) => m.mockupViews)), keep?.views);
   /** Model secimi: Tisort turu ilk modelin Tur'u olur (dosya adi ve eski profiller icin); cinsiyet bossa modellerin Kime'si. */
   function pickModels(ids: string[]) {
     const chosen = ids.map((id) => models.find((m) => m.id === id)).filter((m): m is CatalogModelOption => !!m);
-    // Varsayilan: her modelin ana kitlesi (ilk deger; ek kitleler elle secilir)
-    const kime = [...new Set(chosen.map((m) => m.audience[0]).filter((x): x is string => !!x))];
-    patch({ modelIds: ids, garmentType: chosen[0]?.kind.trim() ?? "", ...(value.genders.length === 0 && kime.length ? { genders: kime } : {}) });
+    // Yas: modellerin tek yas grubu varsa o; cinsiyet: modellerde olmayanlar dusur, tek secenek varsa o secilir
+    const ages = [...new Set(chosen.map((m) => m.ageGroup))];
+    const allowed = [...new Set(chosen.flatMap((m) => m.audience))];
+    const genders = chosen.length ? (allowed.length === 1 ? allowed : value.genders.filter((g) => allowed.includes(g))) : value.genders;
+    const colorOk = !chosen.length || !value.colorId || chosen.some((m) => m.colorIds.includes(value.colorId));
+    patch({ modelIds: ids, garmentType: chosen[0]?.kind.trim() ?? "", ageGroup: ages.length === 1 ? ages[0] : ages.includes(value.ageGroup) ? value.ageGroup : "", genders, ...(colorOk ? {} : { colorId: "" }) });
   }
 
   async function addColor() {
@@ -87,6 +95,10 @@ export function MockupFields({
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
+          <Label htmlFor={`${idPrefix}-models`}>{t("mlib.fields.models")}</Label>
+          <MultiSelect id={`${idPrefix}-models`} className={CONTROL} value={value.modelIds} onChange={pickModels} options={models.map((m) => m.id)} labels={Object.fromEntries(models.map((m) => [m.id, m.label]))} placeholder={models.length ? t("mlib.fields.pickModels") : t("mlib.fields.noModels")} />
+        </div>
+        <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor={`${idPrefix}-color`}>{t("mlib.fields.color")}</Label>
             {onNewColor && (
@@ -100,17 +112,17 @@ export function MockupFields({
             className={CONTROL}
             value={value.colorId}
             onChange={(v) => patch({ colorId: v })}
-            placeholder={colors.length === 0 ? t("mlib.fields.addColorFirst") : t("mlib.fields.pickColor")}
-            options={colors.map((c) => ({ value: c.id, label: `${c.name} (${t(`mlib.shade.${c.shade}`)})` }))}
+            placeholder={colorChoices.length === 0 ? t("mlib.fields.addColorFirst") : t("mlib.fields.pickColor")}
+            options={colorChoices.map((c) => ({ value: c.id, label: `${c.name} (${t(`mlib.shade.${c.shade}`)})` }))}
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`${idPrefix}-models`}>{t("mlib.fields.models")}</Label>
-          <MultiSelect id={`${idPrefix}-models`} className={CONTROL} value={value.modelIds} onChange={pickModels} options={models.map((m) => m.id)} labels={Object.fromEntries(models.map((m) => [m.id, m.label]))} placeholder={models.length ? t("mlib.fields.pickModels") : t("mlib.fields.noModels")} />
+          <Label htmlFor={`${idPrefix}-age`}>{t("ctlg.model.ageGroup")}</Label>
+          <SingleSelect id={`${idPrefix}-age`} className={CONTROL} value={value.ageGroup} onChange={(v) => patch({ ageGroup: v })} options={ageOptions.map((a) => ({ value: a, label: t(`ctlg.age.${a as "adult" | "youth" | "baby"}`) }))} placeholder="—" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-gender`}>{t("mlib.fields.gender")}</Label>
-          <MultiSelect id={`${idPrefix}-gender`} className={CONTROL} value={value.genders} onChange={(v) => patch({ genders: v })} options={genderOptions} placeholder={genderOptions.length ? undefined : t("mlib.fields.fromModels")} />
+          <MultiSelect id={`${idPrefix}-gender`} className={CONTROL} value={value.genders} onChange={(v) => patch({ genders: v })} options={genderOptions} />
         </div>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
@@ -122,10 +134,6 @@ export function MockupFields({
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-view`}>{t("mlib.fields.view")}</Label>
           <MultiSelect id={`${idPrefix}-view`} className={CONTROL} value={value.views} onChange={(v) => patch({ views: v })} options={viewOptions} placeholder={viewOptions.length ? undefined : t("mlib.fields.fromModels")} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`${idPrefix}-note`}>{t("mlib.fields.note")}</Label>
-          <Input id={`${idPrefix}-note`} className={CONTROL} value={value.viewNote} maxLength={40} placeholder={t("mlib.fields.notePlaceholder")} onChange={(e) => patch({ viewNote: e.target.value })} />
         </div>
       </div>
       {adding && onNewColor && (

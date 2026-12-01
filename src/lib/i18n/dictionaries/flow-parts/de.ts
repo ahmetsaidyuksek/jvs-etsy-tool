@@ -225,7 +225,8 @@ export const flowPartsDe: FlowParts = {
       mockupViews: "Mockup-Ansichten",
       removeChip: "{name} entfernen",
       chipAdd: "Hinzufügen (Enter)",
-      ageGroup: "Altersgruppe"
+      ageGroup: "Altersgruppe",
+      genderHint: "Unisex-Modelle haben beide markiert; ein Damenmodell nur Female."
     },
     err: {
       name: "Der Name muss 1-{max} Zeichen lang sein.",
@@ -544,7 +545,8 @@ export const flowPartsDe: FlowParts = {
     },
     age: {
       adult: "Adult",
-      youth: "Youth"
+      youth: "Youth",
+      baby: "Baby"
     }
   },
   studio: {

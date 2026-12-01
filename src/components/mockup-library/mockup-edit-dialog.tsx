@@ -133,6 +133,7 @@ export function MockupEditDialog({
     colorId: mockup.colorId,
     garmentType: mockup.garmentType,
     modelIds: mockup.modelIds,
+    ageGroup: mockup.ageGroup,
     genders: mockup.genders,
     placements: mockup.placements,
     views: mockup.views,
@@ -143,6 +144,7 @@ export function MockupEditDialog({
     fields.colorId !== mockup.colorId ||
     fields.garmentType !== mockup.garmentType ||
     !same(fields.modelIds, mockup.modelIds) ||
+    fields.ageGroup !== mockup.ageGroup ||
     !same(fields.genders, mockup.genders) ||
     !same(fields.placements, mockup.placements) ||
     !same(fields.views, mockup.views) ||

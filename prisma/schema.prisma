@@ -336,6 +336,8 @@ model MockupColor {
 /// Kutuphane bos mockup'i: profilden bagimsiz; baski kutulari mockup'a aittir (tum profiller paylasir).
 /// Eski BlankMockup satirlari AYNI kimlikle buraya kopyalandi (GeneratedMockup.blankMockupId calismaya devam eder). Renk: colorId -> MockupColor.
 model LibraryMockup {
+  /// Yas grubu: adult | youth | baby (bos = belirtilmemis)
+  ageGroup        String   @default("")
   id           String              @id @default(cuid())
   colorId      String
   color        MockupColor         @relation(fields: [colorId], references: [id], onDelete: Restrict)

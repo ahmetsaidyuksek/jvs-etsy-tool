@@ -1,0 +1,1 @@
+ALTER TABLE "LibraryMockup" ADD COLUMN "ageGroup" TEXT NOT NULL DEFAULT '';

@@ -1,6 +1,6 @@
 import "server-only";
 import { parseIdList } from "@/lib/brand-catalog/multi-profile";
-import { audienceList } from "@/lib/brand-catalog/types";
+import { audienceList, toAgeGroup, toGenders } from "@/lib/brand-catalog/types";
 import { HEX_RE, guessColorHex } from "@/lib/colors/guess";
 import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
 import { prisma } from "@/lib/db";
@@ -22,6 +22,7 @@ import {
   MAX_LIBRARY_MOCKUPS,
   MAX_MOCKUP_COLORS,
   asColorSort,
+  asMockupAge,
   asShade,
   colorKey,
   colorNameError,
@@ -59,6 +60,7 @@ function mockupDTO(r: Row): LibraryMockupDTO {
     shade: asShade(r.color.shade),
     garmentType: r.garmentType,
     modelIds: parseIdList(r.modelIds),
+    ageGroup: r.ageGroup,
     genders: [...f.genders],
     placements: [...f.placements],
     views: [...f.views],
@@ -330,8 +332,8 @@ export async function importProfileColors(profileId: string): Promise<{ state: L
 
 /** Mockup formu: katalogdaki modeller ("Marka Kod – Ad"), Tur ve Kime ile. */
 export async function listCatalogModelOptions(): Promise<CatalogModelOption[]> {
-  const rows = await prisma.catalogModel.findMany({ select: { id: true, code: true, name: true, kind: true, audience: true, printPlaces: true, mockupViews: true, brand: { select: { name: true } } }, orderBy: [{ brand: { name: "asc" } }, { code: "asc" }, { name: "asc" }] });
-  return rows.map((m) => ({ id: m.id, label: [m.brand.name, m.code, m.code && m.name ? "–" : "", m.name].filter(Boolean).join(" "), kind: m.kind, audience: audienceList(m.audience), printPlaces: parseIdList(m.printPlaces), mockupViews: parseIdList(m.mockupViews) }));
+  const rows = await prisma.catalogModel.findMany({ select: { id: true, code: true, name: true, kind: true, ageGroup: true, audience: true, printPlaces: true, mockupViews: true, brand: { select: { name: true } }, colors: { select: { colorId: true } } }, orderBy: [{ brand: { name: "asc" } }, { code: "asc" }, { name: "asc" }] });
+  return rows.map((m) => ({ id: m.id, label: [m.brand.name, m.code, m.code && m.name ? "–" : "", m.name].filter(Boolean).join(" "), kind: m.kind, ageGroup: toAgeGroup(m.ageGroup), audience: toGenders(audienceList(m.audience)), colorIds: m.colors.map((c) => c.colorId), printPlaces: parseIdList(m.printPlaces), mockupViews: parseIdList(m.mockupViews) }));
 }
 
 /** Yalnizca var olan katalog modeli kimlikleri (tekrarsiz, sira korunur). */
@@ -344,9 +346,9 @@ async function existingModelIds(ids: readonly string[]): Promise<string[]> {
 
 export type PreparedLibraryMockup = { id: string; fileName: string; uploadUrl: string };
 
-function cleanFields(v: { genders?: string[]; placements?: string[]; views?: string[]; garmentType?: string; viewNote?: string; modelIds?: string[] }) {
+function cleanFields(v: { ageGroup?: string; genders?: string[]; placements?: string[]; views?: string[]; garmentType?: string; viewNote?: string; modelIds?: string[] }) {
   const sel = { genders: cleanSelection(v.genders ?? []), placements: cleanSelection(v.placements ?? []), views: cleanSelection(v.views ?? []) };
-  return { ...sel, garmentType: (v.garmentType ?? "").trim(), viewNote: (v.viewNote ?? "").trim(), modelIds: [...new Set(v.modelIds ?? [])] };
+  return { ...sel, ageGroup: asMockupAge(v.ageGroup), garmentType: (v.garmentType ?? "").trim(), viewNote: (v.viewNote ?? "").trim(), modelIds: [...new Set(v.modelIds ?? [])] };
 }
 
 /** Satir (pending) + Drive resumable oturumu; dosya baytlari sunucudan gecmez. */
@@ -371,6 +373,7 @@ export async function prepareLibraryMockup(raw: PrepareLibraryMockupInput, origi
       modelIds: JSON.stringify(modelIds),
       viewLabel: viewLabelOf(f.views),
       viewNote: f.viewNote,
+      ageGroup: f.ageGroup,
       genders: JSON.stringify(f.genders),
       placements: JSON.stringify(f.placements),
       views: JSON.stringify(f.views),
@@ -450,6 +453,7 @@ export type LibraryMockupPatch = {
   colorId?: string;
   garmentType?: string;
   modelIds?: string[];
+  ageGroup?: string;
   genders?: string[];
   placements?: string[];
   views?: string[];
@@ -461,7 +465,7 @@ export type LibraryMockupPatch = {
 export async function updateLibraryMockup(id: string, patch: LibraryMockupPatch): Promise<LibraryState> {
   const row = await prisma.libraryMockup.findUnique({ where: { id }, include: { color: true } });
   if (!row) throw new UploadError("Mockup bulunamadı.");
-  const data: { colorId?: string; garmentType?: string; modelIds?: string; viewLabel?: string; genders?: string; placements?: string; views?: string; viewNote?: string; printAreas?: string; fileName?: string } = {};
+  const data: { ageGroup?: string; colorId?: string; garmentType?: string; modelIds?: string; viewLabel?: string; genders?: string; placements?: string; views?: string; viewNote?: string; printAreas?: string; fileName?: string } = {};
   let colorName = row.color.name;
   if (patch.colorId !== undefined && patch.colorId !== row.colorId) {
     const c = await prisma.mockupColor.findUnique({ where: { id: patch.colorId } });
@@ -474,6 +478,7 @@ export async function updateLibraryMockup(id: string, patch: LibraryMockupPatch)
     if (g.length > MAX_VIEW_LENGTH) throw new UploadError(`Tişört türü en fazla ${MAX_VIEW_LENGTH} karakter olmalı.`);
     data.garmentType = g;
   }
+  if (patch.ageGroup !== undefined) data.ageGroup = asMockupAge(patch.ageGroup);
   if (patch.modelIds !== undefined) data.modelIds = JSON.stringify(await existingModelIds(patch.modelIds));
   const cur = mockupFieldsOf(row);
   const sel = { genders: cur.genders as string[], placements: cur.placements as string[], views: cur.views as string[] };
