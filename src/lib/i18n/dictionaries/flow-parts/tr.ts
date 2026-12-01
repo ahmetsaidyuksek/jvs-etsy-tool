@@ -1146,5 +1146,30 @@ export const flowPartsTr = {
       products: "Hangi ürün",
       modifiers: "Ek sözcükler (nişler)"
     }
+  },
+  ideasPage: {
+    title: "Fikirler",
+    subtitle: "Niş bulucudan ve takvimden eklenen tüm fikirler aşamalarına göre: yeni fikirler, prompt'u oluşturulanlar ve görseli oluşturulanlar.",
+    emptyTitle: "Henüz fikir yok",
+    emptyHint: "Niş bulucuda bir aramayı ya da takvimdeki bir niş sözcüğünü fikir olarak ekleyin; burada toplanır.",
+    toNiche: "Niş bulucuya git",
+    none: "Bu aşamada fikir yok.",
+    stages: {
+      new: "Yeni fikirler",
+      prompt: "Prompt oluşturulan",
+      image: "Görsel oluşturulan"
+    },
+    hints: {
+      new: "Henüz prompt'u yok. Prompt üreticide bu fikirden prompt oluşturun.",
+      prompt: "Prompt'u hazır, görseli henüz üretilmedi. Tasarım üret ile görsele geçin.",
+      image: "Görseli üretilmiş fikirler; temizleyip bölüme aktarabilirsiniz."
+    },
+    promptCount: "{count} prompt",
+    imageCount: "{count} görsel",
+    actions: {
+      niche: "Niş analizi",
+      prompt: "Prompt oluştur",
+      generate: "Görsel üret"
+    }
   }
 } as const;

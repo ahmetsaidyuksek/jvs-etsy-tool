@@ -37,6 +37,7 @@ export const tr = {
     items: {
       templates: "Kişiselleştirme şablonları",
       colors: "Renkler",
+      ideas: "Fikirler",
       sales: "Satışlar",
       upload: "Tasarım yükleme",
       prompts: "Prompt üretici",

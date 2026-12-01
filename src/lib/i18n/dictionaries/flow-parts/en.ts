@@ -1147,5 +1147,30 @@ export const flowPartsEn: FlowParts = {
       products: "Which product",
       modifiers: "Modifiers (niches)"
     }
+  },
+  ideasPage: {
+    title: "Ideas",
+    subtitle: "All ideas from the niche finder and calendar by stage: new ideas, ideas with prompts and ideas with images.",
+    emptyTitle: "No ideas yet",
+    emptyHint: "Add a niche search or a calendar niche keyword as an idea; they gather here.",
+    toNiche: "Go to niche finder",
+    none: "No ideas at this stage.",
+    stages: {
+      new: "New ideas",
+      prompt: "Prompt created",
+      image: "Image created"
+    },
+    hints: {
+      new: "No prompt yet. Create prompts from this idea in the prompt generator.",
+      prompt: "Prompt ready, no image yet. Move on with Generate design.",
+      image: "Ideas with generated images; clean them and export to a section."
+    },
+    promptCount: "{count} prompts",
+    imageCount: "{count} images",
+    actions: {
+      niche: "Niche analysis",
+      prompt: "Create prompt",
+      generate: "Generate image"
+    }
   }
 };

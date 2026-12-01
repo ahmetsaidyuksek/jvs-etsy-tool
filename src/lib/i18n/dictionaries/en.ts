@@ -37,6 +37,7 @@ export const en: Dictionary = {
     items: {
       templates: "Personalization templates",
       colors: "Colors",
+      ideas: "Ideas",
       sales: "Sales",
       upload: "Upload designs",
       prompts: "Prompt generator",

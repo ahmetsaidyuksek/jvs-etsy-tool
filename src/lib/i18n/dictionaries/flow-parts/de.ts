@@ -1147,5 +1147,30 @@ export const flowPartsDe: FlowParts = {
       products: "Welches Produkt",
       modifiers: "Zusätze (Nischen)"
     }
+  },
+  ideasPage: {
+    title: "Ideen",
+    subtitle: "Alle Ideen aus Nischenfinder und Kalender nach Stufe: neue Ideen, Ideen mit Prompt und Ideen mit Bild.",
+    emptyTitle: "Noch keine Ideen",
+    emptyHint: "Füge eine Nischensuche oder ein Kalender-Stichwort als Idee hinzu; sie sammeln sich hier.",
+    toNiche: "Zum Nischenfinder",
+    none: "Keine Ideen in dieser Stufe.",
+    stages: {
+      new: "Neue Ideen",
+      prompt: "Prompt erstellt",
+      image: "Bild erstellt"
+    },
+    hints: {
+      new: "Noch kein Prompt. Im Prompt-Generator aus dieser Idee Prompts erstellen.",
+      prompt: "Prompt fertig, noch kein Bild. Weiter mit Design erzeugen.",
+      image: "Ideen mit erzeugten Bildern; bereinigen und in einen Bereich übernehmen."
+    },
+    promptCount: "{count} Prompts",
+    imageCount: "{count} Bilder",
+    actions: {
+      niche: "Nischenanalyse",
+      prompt: "Prompt erstellen",
+      generate: "Bild erzeugen"
+    }
   }
 };

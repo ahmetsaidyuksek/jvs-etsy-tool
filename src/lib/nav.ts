@@ -1,4 +1,4 @@
-import { CalendarDays, Palette, TrendingUp, Crop, Eraser, FolderTree, History, Images, Layers, LayoutDashboard, Lightbulb, PenTool, Package, Plus, Radar, Settings, Shirt, Sparkles, Tags, Trash2, Upload, type LucideIcon } from "lucide-react";
+import { CalendarDays, Palette, TrendingUp, Crop, Eraser, FolderTree, History, Images, Layers, LayoutDashboard, Lightbulb, MessageSquareText, PenTool, Package, Plus, Radar, Settings, Shirt, Sparkles, Tags, Trash2, Upload, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -81,13 +81,14 @@ const GROUPS: GroupDef[] = [
         items: [
           { label: "Niş takvimi", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
           { label: "Niş bulucu", labelKey: "nav.items.niche", href: "/nisler", icon: Radar },
+          { label: "Fikirler", labelKey: "nav.items.ideas", href: "/fikirler", icon: Lightbulb },
         ],
       },
       {
         id: "studio",
         titleKey: "nav.sections.studio",
         items: [
-          { label: "Prompt üretici", labelKey: "nav.items.prompts", href: "/studyo/prompt", icon: Lightbulb },
+          { label: "Prompt üretici", labelKey: "nav.items.prompts", href: "/studyo/prompt", icon: MessageSquareText },
           { label: "Tasarım üret", labelKey: "nav.items.generate", href: "/studyo/uret", icon: Sparkles },
           { label: "Tasarım temizle", labelKey: "nav.items.clean", href: "/studyo/temizle", icon: Eraser },
         ],
