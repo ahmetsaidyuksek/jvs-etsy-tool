@@ -386,7 +386,11 @@ export const flowPartsDe: FlowParts = {
       modelPick: "Modell",
       design: "Designbild (auf jeder Farbe)",
       designSize: "Designgröße",
-      designHint: "Käufer sehen, wie das Design auf jeder Farbe wirkt. Transparentes PNG empfohlen; die T-Shirt-Form wird automatisch gewählt."
+      designHint: "Käufer sehen, wie das Design auf jeder Farbe wirkt. Transparentes PNG empfohlen; die T-Shirt-Form wird automatisch gewählt.",
+      mockupHint: "Jedes Design dieses Profils automatisch auf jede Farbe setzen: Die Tabelle wird ohne Design in die Blank-Mockup-Bibliothek gelegt, bekommt auf jeder Farbe einen Druckbereich und wird mit diesem Profil verknüpft.",
+      mockupSave: "Als Blank-Mockup speichern ({count} Seiten)",
+      mockupSaved: "{count} Farbtabellen wurden als Blank-Mockups hinzugefügt und verknüpft.",
+      mockupTooMany: "Ein Mockup hat höchstens {max} Bereiche: wähle {max} oder weniger Farben pro Seite."
     },
     order: {
       alpha: "A–Z",

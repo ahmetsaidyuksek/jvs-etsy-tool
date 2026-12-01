@@ -20,7 +20,10 @@ import {
   retryLibraryMockup,
   updateColor,
   updateLibraryMockup,
+  linkMockupsToProfile,
 } from "@/lib/mockup-library/service";
+import { prisma } from "@/lib/db";
+import { newBoxId } from "@/lib/mockups/geometry";
 import { COLOR_SORTS, SHADES, libraryImportFileSchema, libraryMockupPatchSchema, prepareLibraryMockupSchema, type LibraryState, type PrepareLibraryMockupInput } from "@/lib/mockup-library/types";
 import { MAX_PRINT_AREAS, type PrintArea } from "@/lib/mockups/geometry";
 import { driveIdSchema, printAreaSchema } from "@/lib/profile-media/types";
@@ -188,6 +191,50 @@ export async function retryLibraryUploadAction(id: string): Promise<LibResult<{ 
     return { ok: true, data: await retryLibraryMockup(p.data, origin) };
   } catch (err) {
     return fail(err, "Yeniden deneme başlatılamadı.");
+  }
+}
+
+// --- Renk chart'i -> bos mockup (her rengin ustune baski kutusu) ---------------------------------
+
+const chartBoxSchema = z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0).max(1), h: z.number().min(0).max(1) });
+
+/**
+ * Profilin renk chart'ini kutuphaneye bos mockup olarak yukler (hazirla). Mockup rengi chart'taki ilk renktir
+ * (ortak renk listesinden); tasarim, mockup olusturulurken her rengin baski kutusuna yerlesir.
+ */
+export async function prepareChartMockupAction(input: { origin: string; name: string; size: number; width: number; height: number; colorNames: string[] }): Promise<LibResult<{ id: string; fileName: string; uploadUrl: string }>> {
+  await requireSession();
+  const p = z.object({ origin: z.string().min(1).max(300), name: z.string().min(1).max(255), size: z.number().int().min(1), width: z.number().int().min(1), height: z.number().int().min(1), colorNames: z.array(z.string().max(40)).min(1).max(MAX_PRINT_AREAS) }).safeParse(input);
+  if (!p.success) return { ok: false, error: issue(p.error) };
+  const o = await verifiedOrigin(p.data.origin);
+  if (!o.ok) return o;
+  const names = p.data.colorNames.map((n) => n.trim().toLowerCase());
+  const colors = await prisma.mockupColor.findMany({ select: { id: true, name: true } });
+  const color = names.map((n) => colors.find((c) => c.name.trim().toLowerCase() === n)).find(Boolean);
+  if (!color) return { ok: false, error: "Chart'taki renkler ortak renk listesinde bulunamadı." };
+  try {
+    const data = await prepareLibraryMockup({ origin: o.origin, name: p.data.name, mimeType: "image/png", size: p.data.size, width: p.data.width, height: p.data.height, colorId: color.id, garmentType: "Color Chart", views: ["Color Chart"], placements: ["Ön"] }, o.origin);
+    return { ok: true, data };
+  } catch (err) {
+    return fail(err, "Yükleme hazırlanamadı.");
+  }
+}
+
+/** Yuklemeyi tamamlar, her renge "front" baski kutusu yazar ve mockup'i profile baglar. */
+export async function completeChartMockupAction(input: { id: string; driveFileId: string; profileId: string; boxes: z.input<typeof chartBoxSchema>[] }): Promise<LibResult<{ linked: number }>> {
+  await requireSession();
+  const p = z.object({ id: id64, driveFileId: driveIdSchema, profileId: id64, boxes: z.array(chartBoxSchema).min(1).max(MAX_PRINT_AREAS) }).safeParse(input);
+  if (!p.success) return { ok: false, error: issue(p.error) };
+  try {
+    await completeLibraryMockup(p.data.id, p.data.driveFileId);
+    const areas: PrintArea[] = p.data.boxes.map((b) => ({ id: newBoxId(), role: "front", x: b.x, y: b.y, w: b.w, h: b.h, alignH: "center", alignV: "middle" }));
+    await updateLibraryMockup(p.data.id, { printAreas: areas });
+    const linked = await linkMockupsToProfile(p.data.profileId, [p.data.id]);
+    await logActivity({ action: "upload.chart_mockup", entityType: "profile", entityId: p.data.profileId, label: `Renk chart'ı boş mockup olarak eklendi (${areas.length} kutu)` }).catch(() => undefined);
+    refresh();
+    return { ok: true, data: { linked } };
+  } catch (err) {
+    return fail(err, "Chart mockup'ı kaydedilemedi.");
   }
 }
 

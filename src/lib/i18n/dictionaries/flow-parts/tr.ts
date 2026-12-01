@@ -385,7 +385,11 @@ export const flowPartsTr = {
       modelPick: "Model",
       design: "Tasarım görseli (renklerin üstüne)",
       designSize: "Tasarım boyutu",
-      designHint: "Müşteri tasarımın her renkte nasıl durduğunu görür. Şeffaf PNG önerilir; tişört şekli otomatik seçilir."
+      designHint: "Müşteri tasarımın her renkte nasıl durduğunu görür. Şeffaf PNG önerilir; tişört şekli otomatik seçilir.",
+      mockupHint: "Bu profille tasarım üretildiğinde tasarım her rengin üstüne otomatik basılsın: chart tasarımsız olarak boş mockup kütüphanesine eklenir, her renge baskı kutusu konur ve bu profile bağlanır.",
+      mockupSave: "Boş mockup olarak kaydet ({count} sayfa)",
+      mockupSaved: "{count} renk chart'ı boş mockup olarak eklendi ve profile bağlandı.",
+      mockupTooMany: "Bir mockup'ta en fazla {max} kutu olabilir: sayfa başına {max} ya da daha az renk seçin."
     },
     order: {
       alpha: "A–Z",

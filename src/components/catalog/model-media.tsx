@@ -21,7 +21,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SingleSelect } from "@/components/profiles/multi-select";
-import { CARE_ITEMS, PALETTES, canvasToPngBlob, ratioHeight, renderChart, type CareItem, type ChartData, type ChartOptions, type ChartPalette, type ChartRatio, type ChartUnit, type SwatchShape } from "@/lib/brand-catalog/charts";
+import { MAX_PRINT_AREAS } from "@/lib/mockups/geometry";
+import { CARE_ITEMS, PALETTES, canvasToPngBlob, ratioHeight, renderChart, renderChartWithBoxes, type CareItem, type DesignBox, type ChartData, type ChartOptions, type ChartPalette, type ChartRatio, type ChartUnit, type SwatchShape } from "@/lib/brand-catalog/charts";
 import { GOOGLE_FONTS } from "@/lib/studio/template-core";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { CHART_KINDS, MAX_MEDIA_TITLE, MAX_MODEL_MEDIA, type ChartKind, type ModelMediaDTO } from "@/lib/brand-catalog/media-core";
@@ -328,6 +329,8 @@ function ImagePick({ label, value, onPick, onClear }: { label: string; value: st
 /** Chart olusturucu: tur sec, icerik ve stil ayarla (yazi, renk, marka, duzen), onizle, modele ekle (PNG, Drive'a). */
 /** Chart PNG'sini hedefe yukler (model gorselleri ya da profil sabit fotograflari). Basariysa true. */
 export type ChartUpload = (blob: Blob, title: string, size: { width: number; height: number }, kind: ChartKind) => Promise<boolean>;
+/** Renk chart'ini (tasarimsiz) bos mockup olarak kaydeder; kutular 0..1 goreli, renk adlariyla. */
+export type ChartMockupSave = (blob: Blob, title: string, size: { width: number; height: number }, boxes: DesignBox[]) => Promise<boolean>;
 
 export function ChartDialog({
   open,
@@ -338,6 +341,7 @@ export function ChartDialog({
   canAdd,
   storeName,
   picker,
+  onSaveMockup,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -348,6 +352,8 @@ export function ChartDialog({
   storeName: string;
   /** Baslik altinda ek alan (ornegin profilde model secimi) */
   picker?: ReactNode;
+  /** Profilde: renk chart'ini bos mockup (baski kutulu) olarak kaydet */
+  onSaveMockup?: ChartMockupSave;
 }) {
   const t = useT();
   const [kind, setKind] = useState<ChartKind>("size");
@@ -476,6 +482,28 @@ export function ChartDialog({
     }
   }
 
+  /** Renk chart'i sayfalarini TASARIMSIZ cizer; her rengin tasarim alani bos mockup baski kutusu olur. */
+  async function saveMockup() {
+    if (!onSaveMockup) return;
+    setBusy(true);
+    try {
+      const base = resolveChartTitle(titles.color || CHART_DEFAULT_TITLE.color, st.shopName || storeName, "color") || CHART_TYPE_NAME.color;
+      let ok = 0;
+      for (let i = 0; i < pageCount; i++) {
+        const { canvas, boxes } = renderChartWithBoxes("color", dataFor(i), { ...optsFor(i), design: null });
+        const blob = await canvasToPngBlob(canvas);
+        if (!(await onSaveMockup(blob, pageCount > 1 ? `${base} ${i + 1}` : base, { width: canvas.width, height: canvas.height }, boxes))) break;
+        ok++;
+      }
+      if (ok === pageCount) {
+        toast.success(t("ctlg.chart.mockupSaved", { count: ok }));
+        onOpenChange(false);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function pick(k: "logoUrl" | "bgUrl", f: File) {
     try {
       set(k, await fileToDataUrl(f, k === "logoUrl" ? 600 : 1200));
@@ -586,6 +614,15 @@ export function ChartDialog({
                     {designUrl && <Slider label={t("ctlg.chart.designSize")} value={designScale} min={0.5} max={1.5} step={0.05} onChange={setDesignScale} fmt={pct} />}
                     <p className="text-xs text-muted-foreground">{t("ctlg.chart.designHint")}</p>
                   </div>
+                  {onSaveMockup && (
+                    <div className="space-y-1.5 rounded-lg border border-primary/40 bg-primary/5 p-2" data-testid="chart-save-mockup">
+                      <p className="text-xs">{t("ctlg.chart.mockupHint")}</p>
+                      <Button type="button" size="sm" variant="outline" disabled={busy || !canAdd || perPage > MAX_PRINT_AREAS || allColors.length === 0} onClick={() => void saveMockup()}>
+                        {busy ? <Loader2 className="animate-spin" /> : <ImagePlus />} {t("ctlg.chart.mockupSave", { count: pageCount })}
+                      </Button>
+                      {perPage > MAX_PRINT_AREAS && <p className="text-xs text-amber-600">{t("ctlg.chart.mockupTooMany", { max: MAX_PRINT_AREAS })}</p>}
+                    </div>
+                  )}
                   <div className="space-y-1">
                     <Label>{t("ctlg.chart.perPage")}</Label>
                     <SingleSelect value={String(perPage)} onChange={(v) => (setPerPage(Number(v) || 24), setPage(0))} options={[5, 9, 12, 16, 20, 24, 30, 36, 48, 999].map((n) => ({ value: String(n), label: n === 999 ? t("ctlg.chart.allOnOne") : String(n) }))} />

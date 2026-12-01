@@ -271,7 +271,7 @@ export function MediaSection({
       )}
 
       {chartOpen && (
-        <ProfileChartBuilder models={chartModels} storeName={storeName} canAdd={driveConnected} onClose={() => setChartOpen(false)} onUpload={(blob, title) => uploadChart(blob, title)} />
+        <ProfileChartBuilder profileId={profileId} models={chartModels} storeName={storeName} canAdd={driveConnected} onClose={() => setChartOpen(false)} onUpload={(blob, title) => uploadChart(blob, title)} />
       )}
       {/* Sabit fotograflar */}
       <div className="space-y-3" data-testid="fixed-photos">

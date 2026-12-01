@@ -86,7 +86,9 @@ const cm = (v: number) => String(Math.round(v * 2.54 * 10) / 10);
 export const ratioHeight = (r: ChartRatio | undefined): number => (r === "4:5" ? 2500 : r === "3:4" ? 2667 : 2000);
 
 type Ctx = CanvasRenderingContext2D;
-type Env = { ctx: Ctx; o: ChartOptions; p: ChartPalette; W: number; H: number; tf: string; bf: string; ts: number; bs: number; weight: number };
+type Env = { ctx: Ctx; o: ChartOptions; p: ChartPalette; W: number; H: number; tf: string; bf: string; ts: number; bs: number; weight: number; boxes: DesignBox[] };
+/** Renk tablosunda her rengin tasarim alani (piksel); bos mockup baski kutulari bundan olusur. */
+export type DesignBox = { x: number; y: number; w: number; h: number; color: string };
 
 function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -411,34 +413,52 @@ function drawColors(e: Env, d: ChartData, top: number) {
     fit(ctx, text, W - 240, 48 * e.bs, e.weight + 100 > 900 ? 900 : e.weight + 100, e.bf, 18);
     ctx.fillText(text, W / 2, bottom + 75);
   }
-  // 5 renk (sutun secilmemisse): zar dizilimi, 4 kosede 1 ortada (3x3 izgarada 0,2,4,6,8. hucreler)
-  const dice = n === 5 && !o.columns;
-  const auto = n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : n <= 30 ? 5 : n <= 42 ? 6 : 7;
-  const cols = dice ? 3 : Math.max(1, Math.min(10, o.columns || auto));
-  const rows = dice ? 3 : Math.max(1, Math.ceil(n / cols));
-  const cellW = (W - 200) / cols;
-  const cellH = (bottom - top) / rows;
-  const sw = Math.min(cellW * (dice ? 0.72 : 0.62), cellH * (dice ? 0.72 : 0.62));
-  const slot = (i: number) => (dice ? [0, 2, 4, 6, 8][i] : i);
+  const left = 80;
+  const areaW = W - 160;
+  const areaH = bottom - top;
+  // Renk adi yazisi (swatch'in altinda)
+  const fontPx = (cellH: number) => Math.max(26, Math.min(54, cellH * 0.1)) * e.bs;
+  type Spot = { cx: number; y: number; sw: number; cellW: number; font: number };
+  const spots: Spot[] = [];
+  if (n === 5 && !o.columns) {
+    // 5 renk: zar dizilimi (4 kosede 1 ortada). Kosedekiler yatayda ortadakiyle cakismaz (3 sutun genisligi),
+    // dikeyde ust ve alt sira ortadakiyle ust uste binebilir; swatch'lar olabildigince buyuk.
+    const font = Math.max(30, Math.min(56, areaH * 0.04)) * e.bs;
+    const label = font * 1.5;
+    const sw = Math.max(60, Math.min(areaW / 3 - 20, areaH / 2 - label - 10));
+    const colW = areaW / 3;
+    const xs = [left + colW / 2, left + colW * 2.5, left + colW * 1.5, left + colW / 2, left + colW * 2.5];
+    const ys = [top, top, top + (areaH - sw - label) / 2, bottom - sw - label, bottom - sw - label];
+    for (let i = 0; i < 5; i++) spots.push({ cx: xs[i], y: ys[i], sw, cellW: colW, font });
+  } else {
+    const auto = n <= 2 ? n : n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : n <= 30 ? 5 : n <= 42 ? 6 : 7;
+    const cols = Math.max(1, Math.min(10, o.columns || auto));
+    const rows = Math.max(1, Math.ceil(n / cols));
+    const cellW = areaW / cols;
+    const cellH = areaH / rows;
+    const font = fontPx(cellH);
+    // Swatch hucreyi doldurur: alt yazi ve kucuk bosluk disinda kalan alan
+    const sw = Math.max(40, Math.min(cellW * 0.9, cellH - font * 1.5 - 14));
+    for (let i = 0; i < n; i++) spots.push({ cx: left + cellW * (i % cols) + cellW / 2, y: top + cellH * Math.floor(i / cols) + Math.max(0, (cellH - sw - font * 1.5 - 14) / 2), sw, cellW, font });
+  }
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   d.colors.forEach((c, i) => {
-    const cx = 100 + cellW * (slot(i) % cols) + cellW / 2;
-    const cy = top + cellH * Math.floor(slot(i) / cols);
+    const { cx, sw, cellW } = spots[i];
+    const cy = spots[i].y - 10;
     swatch(ctx, o.swatch ?? "square", cx - sw / 2, cy + 10, sw, c.hex ?? "#CCCCCC", p.line, o.radius ?? 24);
-    if (o.design) {
-      // Tisortte gogus alani; kare/dairede ortada
-      const k = Math.min(1.5, Math.max(0.5, o.designScale ?? 1));
-      const tee = (o.swatch ?? "square") === "tee";
-      const bw = sw * (tee ? 0.4 : 0.6) * k;
-      const bh = sw * (tee ? 0.42 : 0.6) * k;
-      const bx = cx - bw / 2;
-      const by = cy + 10 + (tee ? sw * 0.26 : (sw - bh) / 2);
-      drawContain(ctx, o.design, bx, by, bw, bh);
-    }
+    // Tasarim alani: tisortte gogus, kare/dairede orta. Tasarim varsa cizilir; bos mockup kutulari da buradan.
+    const k = Math.min(1.5, Math.max(0.5, o.designScale ?? 1));
+    const tee = (o.swatch ?? "square") === "tee";
+    const bw = sw * (tee ? 0.44 : 0.62) * k;
+    const bh = sw * (tee ? 0.48 : 0.62) * k;
+    const bx = cx - bw / 2;
+    const by = cy + 10 + (tee ? sw * 0.24 : (sw - bh) / 2);
+    e.boxes.push({ x: bx, y: by, w: bw, h: bh, color: c.name });
+    if (o.design) drawContain(ctx, o.design, bx, by, bw, bh);
     ctx.fillStyle = p.text;
-    fit(ctx, c.name, cellW - 20, Math.max(22, Math.min(46, cellH * 0.13)) * e.bs, e.weight, e.bf, 14);
-    ctx.fillText(c.name, cx, cy + 10 + sw + Math.max(30, Math.min(56, cellH * 0.16)));
+    fit(ctx, c.name, cellW - 20, spots[i].font, e.weight, e.bf, 14);
+    ctx.fillText(c.name, cx, cy + 10 + sw + spots[i].font * 1.15);
   });
 }
 
@@ -626,6 +646,7 @@ export function renderChart(kind: ChartKind, d: ChartData, o: ChartOptions): HTM
     ts: Math.min(1.5, Math.max(0.6, o.titleScale ?? 1)),
     bs: Math.min(1.5, Math.max(0.6, o.bodyScale ?? 1)),
     weight: o.bold ? 700 : 500,
+    boxes: [],
   };
   const top = header(e);
   if (kind === "size") drawSize(e, d, top);
@@ -633,7 +654,17 @@ export function renderChart(kind: ChartKind, d: ChartData, o: ChartOptions): HTM
   else if (kind === "care") drawCare(e, top);
   else drawLines(e, top, kind === "order");
   footer(e);
+  lastBoxes = e.boxes;
   return c;
+}
+
+let lastBoxes: DesignBox[] = [];
+/** Chart'i cizer ve renk tablosunda her rengin tasarim alanini (0..1 goreli) dondurur. */
+export function renderChartWithBoxes(kind: ChartKind, d: ChartData, o: ChartOptions): { canvas: HTMLCanvasElement; boxes: DesignBox[] } {
+  const canvas = renderChart(kind, d, o);
+  const W = canvas.width;
+  const H = canvas.height;
+  return { canvas, boxes: lastBoxes.map((b) => ({ x: b.x / W, y: b.y / H, w: b.w / W, h: b.h / H, color: b.color })) };
 }
 
 export const canvasToPngBlob = (c: HTMLCanvasElement): Promise<Blob> => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("png"))), "image/png"));

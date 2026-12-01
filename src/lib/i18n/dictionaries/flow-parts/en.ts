@@ -386,7 +386,11 @@ export const flowPartsEn: FlowParts = {
       modelPick: "Model",
       design: "Design image (on each color)",
       designSize: "Design size",
-      designHint: "Buyers see how the design looks on every color. A transparent PNG works best; the tee shape is picked automatically."
+      designHint: "Buyers see how the design looks on every color. A transparent PNG works best; the tee shape is picked automatically.",
+      mockupHint: "Put every design made with this profile onto each color automatically: the chart is added to the blank mockup library without a design, gets a print box on every color and is linked to this profile.",
+      mockupSave: "Save as blank mockup ({count} pages)",
+      mockupSaved: "{count} color charts were added as blank mockups and linked to the profile.",
+      mockupTooMany: "A mockup can have at most {max} boxes: choose {max} or fewer colors per page."
     },
     order: {
       alpha: "A–Z",
