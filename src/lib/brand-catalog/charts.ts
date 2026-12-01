@@ -262,13 +262,63 @@ function teeDiagram(ctx: Ctx, x: number, y: number, w: number, h: number, p: Cha
   const wa = P(0.27, 0.6);
   const wb = P(0.73, 0.6);
   arrow(wa, wb, labels.width, (wa[0] + wb[0]) / 2, wa[1] - s * 0.05);
-  const la = P(0.62, 0.1);
-  const lb = P(0.62, 0.9);
-  arrow(la, lb, labels.length, la[0] + s * 0.09, (la[1] + lb[1]) / 2);
+  // Boy oku solda: sag tarafta kol olcusu (center back) cizilir
+  const la = P(0.38, 0.1);
+  const lb = P(0.38, 0.9);
+  arrow(la, lb, labels.length, la[0] - s * 0.09, (la[1] + lb[1]) / 2);
   if (labels.sleeve) {
-    const sa = P(0.13, 0.2);
-    const sb = P(0.04, 0.37);
-    arrow(sa, sb, labels.sleeve, sa[0] - s * 0.06, (sa[1] + sb[1]) / 2 + s * 0.02);
+    // Kol (center back): ense ortasindan omuz boyunca kol ucuna kadar noktali cizgi
+    // ense ortasi (yaka cizgisi), omuz dikisi boyunca, kolun ust kenarindan kol ucuna
+    const cb = P(0.5, 0.115);
+    const neck = P(0.655, 0.085);
+    const sh = P(0.865, 0.19);
+    const cuff = P(0.94, 0.37);
+    ctx.strokeStyle = p.accent;
+    ctx.fillStyle = p.accent;
+    ctx.lineWidth = s * 0.008;
+    ctx.setLineDash([s * 0.012, s * 0.012]);
+    ctx.beginPath();
+    ctx.moveTo(...cb);
+    ctx.lineTo(...neck);
+    ctx.lineTo(...sh);
+    ctx.lineTo(...cuff);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(cb[0], cb[1], s * 0.014, 0, Math.PI * 2);
+    ctx.fill();
+    const ang = Math.atan2(cuff[1] - sh[1], cuff[0] - sh[0]);
+    const hl = s * 0.035;
+    ctx.beginPath();
+    ctx.moveTo(...cuff);
+    ctx.lineTo(cuff[0] - hl * Math.cos(ang - 0.45), cuff[1] - hl * Math.sin(ang - 0.45));
+    ctx.lineTo(cuff[0] - hl * Math.cos(ang + 0.45), cuff[1] - hl * Math.sin(ang + 0.45));
+    ctx.closePath();
+    ctx.fill();
+    // Etiketler: ana deger + kucuk "Center Back" / "Cuff End" kutulari
+    const pill = (text: string, cx: number, cy: number) => {
+      ctx.font = `600 ${Math.round(s * 0.026)}px ${font}`;
+      const tw = ctx.measureText(text).width + s * 0.03;
+      const th = s * 0.042;
+      ctx.fillStyle = p.bg;
+      ctx.strokeStyle = p.line;
+      ctx.lineWidth = s * 0.003;
+      ctx.beginPath();
+      ctx.roundRect(cx - tw / 2, cy - th / 2, tw, th, th * 0.3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = p.text;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, cx, cy);
+    };
+    pill("Center Back", cb[0], cb[1] + s * 0.045);
+    pill("Cuff End", cuff[0] + s * 0.01, cuff[1] + s * 0.05);
+    ctx.fillStyle = p.text;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.font = `700 ${Math.round(s * 0.045)}px ${font}`;
+    ctx.fillText(labels.sleeve, sh[0] + s * 0.035, sh[1] - s * 0.02);
   }
   ctx.restore();
 }
