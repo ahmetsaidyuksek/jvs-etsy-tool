@@ -6,13 +6,22 @@ import { getConnectionInfo } from "@/lib/drive";
 import { getT } from "@/lib/i18n/server";
 import { getLibraryState, listCatalogModelOptions, listSectionNames } from "@/lib/mockup-library/service";
 import { getMockupOptions } from "@/lib/settings";
+import { getScope } from "@/lib/scope/service";
+import { ScopeBar } from "@/components/scope-bar";
 
 async function LibraryContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
-  const [state, options, drive, models, sectionNames] = await Promise.all([getLibraryState(), getMockupOptions(), getConnectionInfo(), listCatalogModelOptions(), listSectionNames()]);
+  const [state, options, drive, allModels, sectionNames, sc] = await Promise.all([getLibraryState(), getMockupOptions(), getConnectionInfo(), listCatalogModelOptions(), listSectionNames(), getScope()]);
+  // Tur/marka kapsami: formdaki modeller ve listelenen mockup'lar kapsamdakiler
+  const models = sc.modelIds ? allModels.filter((m) => sc.modelIds!.includes(m.id)) : allModels;
   const color = (await searchParams).color;
-  return <LibraryClient initial={state} options={{ ...options, models, sectionNames }} driveConnected={drive !== null} initialColor={typeof color === "string" ? color : ""} />;
+  return (
+    <div className="space-y-4">
+      <ScopeBar scope={sc.scope} tree={sc.tree} />
+      <LibraryClient scopeModelIds={sc.modelIds} initial={state} options={{ ...options, models, sectionNames }} driveConnected={drive !== null} initialColor={typeof color === "string" ? color : ""} />
+    </div>
+  );
 }
 
 async function LibraryHeader() {

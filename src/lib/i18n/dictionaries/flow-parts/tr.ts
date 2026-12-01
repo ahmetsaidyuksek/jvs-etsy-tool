@@ -1081,5 +1081,13 @@ export const flowPartsTr = {
     up: "Yukarı taşı",
     down: "Aşağı taşı",
     remove: "{value} sil"
+  },
+  scope: {
+    category: "Tür",
+    brand: "Marka",
+    all: "Tüm türler",
+    allBrands: "Tüm markalar",
+    hint: "Profiller, renkler ve mockup şablonları bu tür / marka altında çalışır.",
+    loading: "Güncelleniyor…"
   }
 } as const;

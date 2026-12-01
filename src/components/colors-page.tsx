@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ListPlus, Loader2 } from "lucide-react";
 import { createColorAction, createColorsBulkAction } from "@/app/(dashboard)/bos-mockuplar/actions";
@@ -75,9 +75,12 @@ function BulkAddDialog({ open, onOpenChange, existing, onState }: { open: boolea
 }
 
 /** Renkler (/renkler): ortak renk listesini yonetir (ekle, toplu ekle, yeniden adlandir, renk kodu, ton, sirala, sil). */
-export function SharedColors({ initial, profiles }: { initial: LibraryState; profiles: ColorProfileOption[] }) {
+export function SharedColors({ initial, profiles, scopeColorIds = null, scopeBar }: { initial: LibraryState; profiles: ColorProfileOption[]; /** Tur/marka kapsami: gosterilecek renkler (null = tumu) */ scopeColorIds?: string[] | null; scopeBar?: ReactNode }) {
   const t = useT();
   const [state, setState] = useState(initial);
+  const inScope = scopeColorIds ? new Set(scopeColorIds) : null;
+  // Kapsamdaki modellerin renkleri + hicbir modelde olmayanlar (yeni eklenen renk de gorunur)
+  const visibleColors = inScope ? state.colors.filter((c) => inScope.has(c.id) || !initial.colors.some((x) => x.id === c.id)) : state.colors;
   const [bulkOpen, setBulkOpen] = useState(false);
 
   async function addColor(name: string, shade: Shade, hex?: string | null): Promise<string | null> {
@@ -99,7 +102,8 @@ export function SharedColors({ initial, profiles }: { initial: LibraryState; pro
           <ListPlus /> {t("colorsPage.bulk.open")}
         </Button>
       </div>
-      <ColorsPanel colors={state.colors} sort={state.colorSort ?? "manual"} profiles={profiles} onState={setState} onNewColor={addColor} />
+      {scopeBar}
+      <ColorsPanel colors={visibleColors} sort={state.colorSort ?? "manual"} profiles={profiles} onState={setState} onNewColor={addColor} />
       {bulkOpen && <BulkAddDialog open onOpenChange={setBulkOpen} existing={state.colors.map((c) => c.name)} onState={setState} />}
     </div>
   );

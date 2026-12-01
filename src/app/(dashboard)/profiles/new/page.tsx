@@ -7,6 +7,12 @@ import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
 import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 import { listCatalogStyles } from "@/lib/brand-catalog/tree";
+import { getScope } from "@/lib/scope/service";
+
+async function scopedCatalogStyles() {
+  const [all, sc] = await Promise.all([listCatalogStyles(), getScope()]);
+  return sc.modelIds ? all.filter((m) => sc.modelIds!.includes(m.key)) : all;
+}
 
 async function NewProfileContent() {
   // Etsy secenekleri ve ucret ayarlari her istekte okunur.
@@ -15,7 +21,8 @@ async function NewProfileContent() {
   const languages = TRANSLATION_TARGETS.map((language) => ({ language, supported: isEtsySupportedLanguage(language), template: null }));
   return (
     <ProfileForm
-      catalogModels={await listCatalogStyles()}
+      // Yeni profil: secili tur/marka kapsamindaki modeller
+      catalogModels={await scopedCatalogStyles()}
       profile={null}
       options={options}
       feeConfig={feeConfig}

@@ -1082,5 +1082,13 @@ export const flowPartsDe: FlowParts = {
     up: "Nach oben",
     down: "Nach unten",
     remove: "{value} entfernen"
+  },
+  scope: {
+    category: "Kategorie",
+    brand: "Marke",
+    all: "Alle Kategorien",
+    allBrands: "Alle Marken",
+    hint: "Profile, Farben und Mockup-Vorlagen arbeiten in dieser Kategorie / Marke.",
+    loading: "Wird aktualisiert…"
   }
 };

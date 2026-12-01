@@ -149,9 +149,11 @@ function MockupCard({ m, selected, onSelect, onEdit, onDelete, modelLabel }: { m
  * "Blank Mockups" sayfası: global kütüphane. Renk listesi, yükleme satırı (Renk · Tişört türü · Cinsiyet · Tasarım yeri · Görünüm · Açıklama),
  * mockup ızgarası + süzgeçler, düzenleme (baskı kutuları dahil) ve Drive'dan ekleme. Dosyalar tarayıcıdan doğrudan Drive'a yüklenir.
  */
-export function LibraryClient({ initial, options, driveConnected, initialColor = "" }: { initial: LibraryState; options: MockupFormOptions; driveConnected: boolean; initialColor?: string }) {
+export function LibraryClient({ initial, options, driveConnected, initialColor = "", scopeModelIds = null }: { initial: LibraryState; options: MockupFormOptions; driveConnected: boolean; initialColor?: string; /** Tur/marka kapsami: modeli kapsamda olan (ya da modelsiz) mockup'lar gosterilir; null = tumu */ scopeModelIds?: string[] | null }) {
   const t = useT();
   const [state, setState] = useState<LibraryState>(initial);
+  const scopeSet = scopeModelIds ? new Set(scopeModelIds) : null;
+  const scopedMockups = scopeSet ? state.mockups.filter((m) => m.modelIds.length === 0 || m.modelIds.some((id) => scopeSet.has(id))) : state.mockups;
   // ?color=<id>: o renk hem yukleme formunda hem suzgecte secili gelir (katalogdaki 'Mockup yukle' baglantisi)
   const startColor = initial.colors.some((c) => c.id === initialColor) ? initialColor : "";
   const [fields, setFields] = useState<MockupFieldsValue>({ ...EMPTY_FIELDS, colorId: startColor });
@@ -165,7 +167,8 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
   const input = useRef<HTMLInputElement>(null);
   const retryFiles = useRef(new Map<string, { file: File; id: string }>());
 
-  const { colors, mockups } = state;
+  const { colors } = state;
+  const mockups = scopedMockups;
   const effectiveColor = colors.some((c) => c.id === fields.colorId) ? fields.colorId : (colors[0]?.id ?? "");
   const visible = filterMockups(mockups, filters);
   const editingMockup = mockups.find((m) => m.id === editing) ?? null;
@@ -355,7 +358,7 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="f-model">{t("mlib.client.filterModel")}</Label>
-          <SingleSelect id="f-model" className="w-44" value={filters.model} onChange={(v) => setFilters((f) => ({ ...f, model: v }))} options={(options.models ?? []).filter((md) => state.mockups.some((m) => m.modelIds.includes(md.id))).map((md) => ({ value: md.id, label: md.label }))} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
+          <SingleSelect id="f-model" className="w-44" value={filters.model} onChange={(v) => setFilters((f) => ({ ...f, model: v }))} options={(options.models ?? []).filter((md) => scopedMockups.some((m) => m.modelIds.includes(md.id))).map((md) => ({ value: md.id, label: md.label }))} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="f-gender">{t("mlib.client.filterGender")}</Label>

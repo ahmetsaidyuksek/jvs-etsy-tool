@@ -14,16 +14,24 @@ import { listCells, productCount } from "@/lib/variations/combos";
 import { modelProductCap } from "@/lib/variations/limits";
 import { listProfiles } from "@/lib/repositories/profiles";
 import { getFeeConfig } from "@/lib/settings";
+import { getScope, profileIdsInScope } from "@/lib/scope/service";
+import { ScopeBar } from "@/components/scope-bar";
 
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 async function ProfilesContent() {
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
-  const [profiles, fees, { t }] = await Promise.all([listProfiles(), getFeeConfig(), getT()]);
+  const [allProfiles, fees, { t }, sc] = await Promise.all([listProfiles(), getFeeConfig(), getT(), getScope()]);
+  // Tur/marka kapsami: modellerinden biri kapsamda olan profiller
+  const inScope = await profileIdsInScope(sc.modelIds);
+  const profiles = inScope ? allProfiles.filter((p) => inScope.has(p.id)) : allProfiles;
+  const bar = <ScopeBar scope={sc.scope} tree={sc.tree} />;
 
   if (profiles.length === 0) {
     return (
+      <>
+      {bar}
       <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
         <p className="font-medium">{t("profiles.list.emptyTitle")}</p>
         <p className="max-w-xl text-sm text-muted-foreground">{t("profiles.list.emptyHint")}</p>
@@ -31,11 +39,13 @@ async function ProfilesContent() {
           <Plus /> {t("profiles.list.new")}
         </Link>
       </div>
+      </>
     );
   }
 
   return (
     <SelectionProvider kind="profile">
+      {bar}
       <div className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
         <HeaderCheck ids={profiles.map((p) => p.id)} />
         <span>{profiles.length}</span>
