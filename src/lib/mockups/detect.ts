@@ -254,15 +254,17 @@ export function isPlainBackground({ data, w, h }: Img): boolean {
 // --- Fotograf (renk) modu ----------------------------------------------------------------------------
 
 /**
- * On baski kutusu (kullanicinin olcusu): yakadan 4 parmak asagi, yanlardan 4 parmak iceri, gobek deliginden 4 parmak yukari.
+ * On baski kutusu (kullanicinin olcusu): yakadan 4 parmak asagi, yanlardan 4 parmak iceri, gobek deliginden 1 parmak yukari.
  * 4 parmak ~7 cm ~ govde (gogus) genisliginin 0.13u (yetiskin duz gogus genisligi ~50-56 cm); yaka -> gobek ~ 0.85 govde genisligi.
  */
 export const FOUR_FINGERS = 0.13;
+/** 1 parmak ~1.8 cm */
+export const ONE_FINGER = FOUR_FINGERS / 4;
 export const NECK_TO_NAVEL = 0.85;
 export const PHOTO_BOX_WIDTH = 1 - 2 * FOUR_FINGERS;
 export const PHOTO_BOX_TOP = FOUR_FINGERS;
-/** Kutu yuksekligi (govde genisligine gore): yaka+4 parmak ile gobek-4 parmak arasi */
-export const PHOTO_BOX_HEIGHT = NECK_TO_NAVEL - 2 * FOUR_FINGERS;
+/** Kutu yuksekligi (govde genisligine gore): yaka+4 parmak ile gobek-1 parmak arasi */
+export const PHOTO_BOX_HEIGHT = NECK_TO_NAVEL - FOUR_FINGERS - ONE_FINGER;
 
 const ycc = (r: number, g: number, b: number): number[] => [0.299 * r + 0.587 * g + 0.114 * b, -0.1687 * r - 0.3313 * g + 0.5 * b, 0.5 * r - 0.4187 * g - 0.0813 * b];
 
@@ -648,7 +650,7 @@ function detectOnPlain({ data, w, h }: Img): DetectResult {
   // 7) Kutu (donmus cercevede), sonra goruntu uzayina
   // Govde olculebildiyse kullanicinin olcusu (yanlardan / yakadan / gobekten 4 parmak); olculemediyse eski oranlar
   const bw = haveBand ? PHOTO_BOX_WIDTH * torsoW : Math.min(BOX_TORSO_MAX * torsoW, Math.max(BOX_TORSO_MIN * torsoW, BOX_WIDTH_RATIO * W));
-  const bh = haveBand ? Math.min(PHOTO_BOX_HEIGHT * torsoW, 0.6 * H) : Math.min(BOX_HEIGHT_RATIO * bw, BOX_MAX_HEIGHT_FRACTION * H);
+  const bh = haveBand ? Math.min(PHOTO_BOX_HEIGHT * torsoW, 0.7 * H) : Math.min(BOX_HEIGHT_RATIO * bw, BOX_MAX_HEIGHT_FRACTION * H);
   // Yaka bandi ~ kiyafet yuksekliginin %8i; kutu onun 4 parmak altindan baslar
   const vc = minV + (haveBand ? 0.08 * H + FOUR_FINGERS * torsoW : BOX_TOP_FRACTION * H) + bh / 2;
   const px = cx + uc * cos - vc * sin;
