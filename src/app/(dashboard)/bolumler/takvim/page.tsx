@@ -17,7 +17,14 @@ import { SEASON_MIN_LISTINGS } from "@/lib/inbox/model";
 import { buildEntries, filterEntries, isActivePhase, monthGrid, nowList, parseCalendarFilter, type CalendarEntry, type CalendarFilter } from "@/lib/niche/calendar-view";
 import type { NichePhase } from "@/lib/niche/deadlines";
 import { IDEA_STATUS_DOT, type IdeaStatus } from "@/lib/niche/ideas";
-import { EVERGREEN_NICHES, NICHE_CATEGORIES, nicheKeyword, type NicheIdeaGroup } from "@/lib/niche/seasons-data";
+import { EVERGREEN_NICHES, NICHE_CATEGORIES, nicheKeyword, seasonNiche, type NicheIdeaGroup } from "@/lib/niche/seasons-data";
+import type { SeasonKey } from "@/lib/seasons/calendar";
+
+/** Etkinligin arama cubugu analizi icin kisa terimi: ilk nis sozcugu, urun sozcugu atilmis. */
+function seasonSearchTerm(key: SeasonKey): string {
+  const k = seasonNiche(key)?.niches[0]?.keywords[0] ?? key;
+  return nicheKeyword(k, null).replace(/(shirts?|tees?|sweatshirts?|hoodies?)/g, "").replace(/s+/g, " ").trim();
+}
 import { ideaCountsBySeason, ideaStatusByKeyword } from "@/lib/niche/service";
 import { loadSeasonCalendar, type SeasonCard } from "@/lib/seasons/queries";
 import { cn } from "@/lib/utils";
@@ -234,6 +241,15 @@ async function CalendarContent({ searchParams }: { searchParams: Promise<SearchP
                     <Badge variant="outline">{t(`niche.categories.${info.category}` as TranslationKey)}</Badge>
                     <span className="text-sm text-muted-foreground">
                       {fmt.format(at(occ.date))} · {occDays(e)}
+                    </span>
+                    {/* Bu etkinlik icin alicilarin neler aradigi ve gundem */}
+                    <span className="ml-auto flex gap-3 text-xs">
+                      <Link href={`/nisler?tab=bar&q=${encodeURIComponent(seasonSearchTerm(occ.key))}`} className="text-primary hover:underline">
+                        {t("nichePulse.tabs.bar")}
+                      </Link>
+                      <Link href={`/nisler?tab=news`} className="text-primary hover:underline">
+                        {t("nichePulse.tabs.news")}
+                      </Link>
                     </span>
                   </div>
                   <CardDescription className="flex flex-wrap gap-x-4 gap-y-1">

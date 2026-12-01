@@ -1090,5 +1090,38 @@ export const flowPartsEn: FlowParts = {
     allBrands: "All brands",
     hint: "Profiles, colors and mockup templates work within this category / brand.",
     loading: "Updating…"
+  },
+  nichePulse: {
+    failed: "Couldn't reach the source; try again shortly.",
+    refresh: "Refresh",
+    loading: "Loading…",
+    empty: "No results.",
+    searchEtsy: "Search Etsy",
+    analyze: "Analyze search bar",
+    tabs: {
+      trends: "Trends",
+      news: "News",
+      bar: "Search bar"
+    },
+    trends: {
+      title: "Rising US searches today",
+      hint: "Google Trends daily trends (US) with related news. Search a trend on Etsy or see what buyers type about it.",
+      traffic: "{n} searches"
+    },
+    news: {
+      title: "News",
+      hint: "US news (Google News). Type a topic or pick one; turn headlines into niches.",
+      go: "Get news"
+    },
+    bar: {
+      title: "Search bar analysis: what do buyers type?",
+      hint: "Collects search suggestions for \"etsy <keyword>\" plus a–z: most typed phrases, who searches (mom, teacher, kids…), which product and which modifiers. Etsy blocks its own suggestion list, so Google's Etsy searches are used.",
+      busy: "Collecting 28 suggestion lists…",
+      phrases: "Typed phrases ({count})",
+      hitsTitle: "In how many suggestion lists it appeared",
+      audiences: "Who searches",
+      products: "Which product",
+      modifiers: "Modifiers (niches)"
+    }
   }
 };

@@ -1089,5 +1089,38 @@ export const flowPartsTr = {
     allBrands: "Tüm markalar",
     hint: "Profiller, renkler ve mockup şablonları bu tür / marka altında çalışır.",
     loading: "Güncelleniyor…"
+  },
+  nichePulse: {
+    failed: "Kaynağa ulaşılamadı; biraz sonra yeniden deneyin.",
+    refresh: "Yenile",
+    loading: "Yükleniyor…",
+    empty: "Sonuç yok.",
+    searchEtsy: "Etsy'de ara",
+    analyze: "Arama çubuğunu analiz et",
+    tabs: {
+      trends: "Trendler",
+      news: "Haberler",
+      bar: "Arama çubuğu"
+    },
+    trends: {
+      title: "ABD'de bugün yükselen aramalar",
+      hint: "Google Trends günlük trendleri (ABD) ve ilgili haberler. Bir trendi Etsy'de arayın ya da alıcıların o konuda neler yazdığına bakın.",
+      traffic: "{n} arama"
+    },
+    news: {
+      title: "Haberler",
+      hint: "ABD haberleri (Google News). Konuyu yazın ya da hazır konulardan seçin; gündemden niş çıkarın.",
+      go: "Haberleri getir"
+    },
+    bar: {
+      title: "Arama çubuğu analizi: alıcılar neler yazıyor?",
+      hint: "\"etsy <kelime>\" ve a–z devamları için arama önerileri toplanır: en çok yazılan ifadeler, kim aradığı (anne, öğretmen, çocuk…), hangi ürün ve hangi ek sözcükler. Etsy kendi öneri listesini dışarıya kapattığı için Google'ın Etsy aramaları kullanılır.",
+      busy: "28 öneri listesi toplanıyor…",
+      phrases: "Yazılan ifadeler ({count})",
+      hitsTitle: "Kaç öneri listesinde çıktı",
+      audiences: "Kim arıyor",
+      products: "Hangi ürün",
+      modifiers: "Ek sözcükler (nişler)"
+    }
   }
 } as const;

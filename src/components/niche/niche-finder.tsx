@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { deleteNicheIdeaAction, getNicheSearchAction, searchNicheAction, updateNicheIdeaAction } from "@/app/(dashboard)/nisler/actions";
 import { NicheResultView } from "@/components/niche/niche-result";
+import { NewsPanel, SearchBarPanel, TrendsPanel } from "@/components/niche/niche-pulse";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,7 +21,7 @@ import type { IdeaRow, NicheResult, RecentSearch } from "@/lib/niche/service";
 import { SEASON_KEYS, type SeasonKey } from "@/lib/seasons/calendar";
 import { cn } from "@/lib/utils";
 
-type Tab = "search" | "ideas" | "recent";
+type Tab = "search" | "trends" | "bar" | "news" | "ideas" | "recent";
 const selectCls = "h-8 rounded-lg border border-input bg-background px-2 text-sm";
 const EXAMPLES = ["teacher valentine", "boy mom", "retro halloween sweatshirt", "nurse christmas sweatshirt", "custom family cruise shirts", "fishing dad"];
 
@@ -31,6 +32,8 @@ export function NicheFinder({ ideas, recent, initial }: { ideas: IdeaRow[]; rece
   const nf = new Intl.NumberFormat(INTL_TAGS[locale]);
   const dtf = new Intl.DateTimeFormat(INTL_TAGS[locale], { dateStyle: "medium" });
   const [tab, setTab] = useState<Tab>(initial.tab);
+  // Arama cubugu analizine gonderilen kelime (trendlerden ya da aramadan)
+  const [barKw, setBarKw] = useState("");
   const [keyword, setKeyword] = useState(initial.q ?? "");
   const [appendShirt, setAppendShirt] = useState(true);
   const [minPrice, setMinPrice] = useState("");
@@ -97,17 +100,19 @@ export function NicheFinder({ ideas, recent, initial }: { ideas: IdeaRow[]; rece
     const h = setTimeout(() => {
       ran.current = true;
       if (initial.id) void openSaved(initial.id);
+      // ?tab=bar&q=: arama cubugu analizi o kelimeyle acilir (Etsy aramasi yapilmaz)
+      else if (initial.q && initial.tab === "bar") setBarKw(initial.q);
       else if (initial.q) void run(initial.q, { append: true });
     }, 0);
     return () => clearTimeout(h);
-  }, [initial.id, initial.q, openSaved, run]);
+  }, [initial.id, initial.q, initial.tab, openSaved, run]);
 
   const refreshList = () => start(() => router.refresh());
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-1 border-b" role="tablist">
-        {(["search", "ideas", "recent"] as const).map((k) => (
+        {(["search", "trends", "bar", "news", "ideas", "recent"] as const).map((k) => (
           <button
             key={k}
             type="button"
@@ -116,7 +121,7 @@ export function NicheFinder({ ideas, recent, initial }: { ideas: IdeaRow[]; rece
             onClick={() => setTab(k)}
             className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === k ? "border-primary font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}
           >
-            {k === "search" ? t("niche.tabs.search") : k === "ideas" ? t("niche.tabs.ideas", { count: ideas.length }) : t("niche.tabs.recent")}
+            {k === "search" ? t("niche.tabs.search") : k === "ideas" ? t("niche.tabs.ideas", { count: ideas.length }) : k === "recent" ? t("niche.tabs.recent") : t(`nichePulse.tabs.${k}`)}
           </button>
         ))}
       </div>
@@ -188,6 +193,10 @@ export function NicheFinder({ ideas, recent, initial }: { ideas: IdeaRow[]; rece
           )}
         </div>
       )}
+
+      {tab === "trends" && <TrendsPanel onSearch={(kw) => void run(kw, { append: true })} onAnalyze={(kw) => (setBarKw(kw), setTab("bar"))} />}
+      {tab === "bar" && <SearchBarPanel initial={barKw} onSearch={(kw) => void run(kw, { append: false })} />}
+      {tab === "news" && <NewsPanel onSearch={(kw) => void run(kw, { append: true })} />}
 
       {tab === "ideas" && <IdeaTable ideas={ideas} onSearch={(kw) => void run(kw, { append: false })} onOpen={(id) => void openSaved(id)} onChanged={refreshList} />}
 

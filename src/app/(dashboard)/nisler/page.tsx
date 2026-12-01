@@ -21,7 +21,7 @@ async function FinderContent({ searchParams }: { searchParams: Promise<SearchPar
   const tab = one(sp.tab);
   const q = one(sp.q)?.slice(0, 120) ?? null;
   const id = one(sp.id)?.slice(0, 64) ?? null;
-  return <NicheFinder ideas={ideas} recent={recent} initial={{ q, id, tab: tab === "ideas" || tab === "recent" ? tab : "search" }} />;
+  return <NicheFinder ideas={ideas} recent={recent} initial={{ q, id, tab: tab === "ideas" || tab === "recent" || tab === "trends" || tab === "bar" || tab === "news" ? tab : "search" }} />;
 }
 
 async function FinderHeader() {

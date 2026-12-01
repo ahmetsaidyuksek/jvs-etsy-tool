@@ -7,6 +7,7 @@ import { requireSession } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { SEASON_KEYS } from "@/lib/seasons/calendar";
 import { IDEA_STATUSES } from "@/lib/niche/ideas";
+import { analyzeSearchBar, getNews, getTrends, type NewsItem, type SearchAnalysis, type TrendItem } from "@/lib/niche/pulse";
 import { NicheError, addIdea, deleteIdea, getSearch, searchNiche, updateIdea, upsertIdea, type NicheIdeaDTO, type NicheResult } from "@/lib/niche/service";
 
 export type NicheActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -130,4 +131,43 @@ export async function addIdeaAction(keyword: string, seasonKey: string | null): 
   } catch (err) {
     return fail(err);
   }
+}
+
+// --- Nabiz: trendler, haberler, arama cubugu (ucretsiz acik kaynaklar; yalnizca okuma) -----------
+
+export async function getTrendsAction(): Promise<NicheActionResult<TrendItem[]>> {
+  await requireSession();
+  try {
+    return { ok: true, data: await getTrends("US") };
+  } catch (err) {
+    return pulseFail(err);
+  }
+}
+
+export async function getNewsAction(query: string): Promise<NicheActionResult<NewsItem[]>> {
+  await requireSession();
+  const p = z.string().max(120).safeParse(query);
+  if (!p.success) return pulseFail(null);
+  try {
+    return { ok: true, data: await getNews(p.data) };
+  } catch (err) {
+    return pulseFail(err);
+  }
+}
+
+export async function analyzeSearchBarAction(keyword: string): Promise<NicheActionResult<SearchAnalysis>> {
+  await requireSession();
+  const p = z.string().trim().min(1).max(60).safeParse(keyword);
+  if (!p.success) return pulseFail(null);
+  try {
+    return { ok: true, data: await analyzeSearchBar(p.data) };
+  } catch (err) {
+    return pulseFail(err);
+  }
+}
+
+async function pulseFail(err: unknown): Promise<{ ok: false; error: string }> {
+  const { t } = await getT();
+  if (err) console.error("[niche pulse]", err instanceof Error ? err.message : err);
+  return { ok: false, error: t("nichePulse.failed") };
 }
