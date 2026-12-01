@@ -1,0 +1,1 @@
+ALTER TABLE "SkuDesign" ADD COLUMN "person" TEXT NOT NULL DEFAULT '';

@@ -584,6 +584,30 @@ export const flowPartsEn: FlowParts = {
       close_neck: "Close-up – Neck",
       close_sleeve: "Close-up – Sleeve",
       close_fabric: "Close-up – Fabric"
+    },
+    person: {
+      label: "Person",
+      none: "— (everyone)",
+      dad: "Dad",
+      mom: "Mom",
+      girl: "Girl",
+      boy: "Boy",
+      baby_girl: "Baby girl",
+      baby_boy: "Baby boy",
+      man: "Man",
+      woman: "Woman",
+      bride: "Bride",
+      maid_of_honor: "Maid of honor",
+      bridesmaid: "Bridesmaid",
+      groom: "Groom",
+      p1: "Person 1",
+      p2: "Person 2",
+      p3: "Person 3",
+      p4: "Person 4",
+      p5: "Person 5",
+      p6: "Person 6",
+      designLabel: "Whose design",
+      designHint: "In family / couple / bridal / group mockups each box gets that person's design; empty = single-person design."
     }
   },
   studio: {

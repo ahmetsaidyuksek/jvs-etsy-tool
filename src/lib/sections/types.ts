@@ -43,6 +43,8 @@ export type SkuDesignDTO = {
   id: string;
   number: number;
   inkTone: InkTone;
+  /** Cok kisili mockup icin kisi (dad, mom, bride, p1...); bos = herkes */
+  person: string;
   originalName: string | null;
   /** Ön dosya başta olacak şekilde sıralı */
   files: { id: string; role: FileRole; fileName: string; status: string }[];

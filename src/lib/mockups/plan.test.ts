@@ -170,3 +170,27 @@ test("yeni yerlesimler: her kutu KENDI rolunun dosyasini basar (yedek yok)", () 
     ["f:f-d1-front", "so:f-d1-sleeve", "sl:f-d1-sleeve_left_outer", "c:f-d1-collar"], // sag kol ici dosyasiz -> atlanir
   );
 });
+
+test("çok kişili mockup: her kutu kendi kişisinin tasarımını alır; kişisiz tasarım yedek; tek iş", () => {
+  const fam = mock("m-family", "White", 1, [
+    { ...box("d", "front"), person: "dad" },
+    { ...box("m", "front"), person: "mom" },
+    { ...box("k", "front"), person: "girl" },
+  ]);
+  const dad = { ...design("dad", 1, "any", ["front"]), person: "dad" };
+  const mom = { ...design("mom", 2, "any", ["front"]), person: "mom" };
+  const gen = design("gen", 3, "any", ["front"]);
+  const { jobs } = planRenders([dad, mom, gen], [fam, mock("m-single", "White", 2, [box("a", "front")])], colors);
+  const group = jobs.filter((j) => j.mockupId === "m-family");
+  assert.equal(group.length, 1);
+  assert.deepEqual(group[0].items.map((i) => i.driveFileId), ["f-dad-front", "f-mom-front", "f-gen-front"]);
+  // tek kisilik mockup her tasarimla ayri cizilir
+  assert.equal(jobs.filter((j) => j.mockupId === "m-single").length, 3);
+});
+
+test("kişiye atanmış tasarım yoksa çok kişili mockup her tasarımla (matching) çizilir", () => {
+  const fam = mock("m-family", "White", 1, [{ ...box("d", "front"), person: "dad" }, { ...box("m", "front"), person: "mom" }]);
+  const { jobs } = planRenders([design("a", 1, "any", ["front"]), design("b", 2, "any", ["front"])], [fam], colors);
+  assert.equal(jobs.length, 2);
+  assert.ok(jobs.every((j) => j.items.length === 2));
+});

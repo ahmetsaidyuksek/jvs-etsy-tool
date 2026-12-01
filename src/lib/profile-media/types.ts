@@ -254,6 +254,7 @@ export const printAreaSchema = z.object({
   rotation: z.number().min(-360).max(360).optional(),
   shading: z.number().min(0).max(1).optional(),
   warp: z.number().min(0).max(1).optional(),
+  person: z.string().max(20).optional(),
   quad: z.tuple([printPointSchema, printPointSchema, printPointSchema, printPointSchema]).nullable().optional(),
 });
 

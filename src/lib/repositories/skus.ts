@@ -14,7 +14,7 @@ function asRole(v: string): FileRole {
 const ROLE_ORDER: Record<FileRole, number> = Object.fromEntries(FILE_ROLES.map((r, i) => [r, i])) as Record<FileRole, number>;
 
 function toDesignDTOs(
-  designs: { id: string; number: number; inkTone: string; originalName: string | null; files: { id: string; role: string; fileName: string; status: string }[] }[],
+  designs: { id: string; number: number; inkTone: string; person?: string; originalName: string | null; files: { id: string; role: string; fileName: string; status: string }[] }[],
 ): SkuDesignDTO[] {
   return [...designs]
     .sort((a, b) => a.number - b.number)
@@ -22,6 +22,7 @@ function toDesignDTOs(
       id: d.id,
       number: d.number,
       inkTone: asTone(d.inkTone),
+      person: d.person ?? "",
       originalName: d.originalName,
       files: d.files
         .map((f) => ({ id: f.id, role: asRole(f.role), fileName: f.fileName, status: f.status }))

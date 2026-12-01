@@ -583,6 +583,30 @@ export const flowPartsTr = {
       close_neck: "Yakın çekim – Yaka",
       close_sleeve: "Yakın çekim – Kol",
       close_fabric: "Yakın çekim – Kumaş"
+    },
+    person: {
+      label: "Kişi",
+      none: "— (herkes)",
+      dad: "Baba",
+      mom: "Anne",
+      girl: "Kız çocuk",
+      boy: "Erkek çocuk",
+      baby_girl: "Kız bebek",
+      baby_boy: "Erkek bebek",
+      man: "Erkek",
+      woman: "Kadın",
+      bride: "Gelin",
+      maid_of_honor: "Baş nedime",
+      bridesmaid: "Nedime",
+      groom: "Damat",
+      p1: "Kişi 1",
+      p2: "Kişi 2",
+      p3: "Kişi 3",
+      p4: "Kişi 4",
+      p5: "Kişi 5",
+      p6: "Kişi 6",
+      designLabel: "Kimin tasarımı",
+      designHint: "Aile / çift / gelin / grup mockup'larında her kutu o kişinin tasarımını alır; boş = tek kişilik tasarım."
     }
   },
   studio: {

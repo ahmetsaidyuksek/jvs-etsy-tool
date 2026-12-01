@@ -2,6 +2,7 @@
 // olusturma (Faz 3) ayni matematigi kullanir. Koordinatlar gorselin genislik/yuksekligine GORELIDIR (0..1).
 
 import { DESIGN_ROLES, DESIGN_ROLE_LABELS, type DesignRole } from "../design-roles";
+import { isPerson } from "./persons";
 
 /** Baski yerlesimleri = tasarim dosyasi rolleri (10 adet). "sleeve" = Sag Kol Disi (geriye donuk kimlik). */
 export const PRINT_ROLES = DESIGN_ROLES;
@@ -45,13 +46,15 @@ export type PrintArea = Rect & {
   shading?: number;
   /** 0..1 kirisik (displacement) siddeti. */
   warp?: number;
+  /** Cok kisili mockup: kutunun kisisi (dad, mom, bride, p1...); bos = tek kisi */
+  person?: string;
 };
 export type Handle = "nw" | "ne" | "sw" | "se";
 
 /** Bir kutunun gorselin genislik/yuksekligine gore alabilecegi en kucuk boyut. */
 export const MIN_BOX_SIZE = 0.03;
-/** Her yerlesim icin bir kutu: en fazla 10. */
-export const MAX_PRINT_AREAS = PRINT_ROLES.length;
+/** Kutu siniri: cok kisili mockup'larda kisi basina yerlesimler (ornegin 6 kisi x on/arka) icin 24. */
+export const MAX_PRINT_AREAS = 24;
 
 export const clamp01 = (n: number): number => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0);
 
@@ -543,6 +546,7 @@ export function sanitizePrintAreas(raw: unknown): PrintArea[] {
     }
     if (typeof o.shading === "number" && Number.isFinite(o.shading)) box.shading = clampUnit(o.shading);
     if (typeof o.warp === "number" && Number.isFinite(o.warp)) box.warp = clampUnit(o.warp);
+    if (isPerson(o.person)) box.person = o.person;
     const quad = sanitizeQuad(o.quad);
     if (quad) {
       box.quad = quad;

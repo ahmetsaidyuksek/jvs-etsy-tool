@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT } from "@/lib/i18n/client";
+import { isPerson, type Person } from "@/lib/mockups/persons";
 import { DETECT_MAX_SIDE, LOW_CONFIDENCE, detectPrintArea, roleForViewLabel } from "@/lib/mockups/detect";
 import { MockupLivePreview } from "@/components/profiles/mockup-live-preview";
 import {
@@ -120,7 +121,10 @@ export function MockupBoxEditor({
   areas,
   onChange,
   viewLabel,
+  persons = [],
 }: {
+  /** Cok kisili mockup (aile, cift, gelin, grup): kutular bu kisilere atanir; bos = tek kisi */
+  persons?: readonly Person[];
   imageUrl: string;
   /** Gorunum etiketi (Ön/Arka/Kol): otomatik onerinin rolunu belirler */
   viewLabel?: string;
@@ -145,7 +149,18 @@ export function MockupBoxEditor({
 
   const aspect = natural ? natural.w / natural.h : fallbackAspect > 0 ? fallbackAspect : 0.75;
   const selected = areas.find((a) => a.id === selectedId) ?? null;
+  // Yerlesimler kisi basina tekil (cok kisili mockup'ta her kisinin kendi gogus/sirt kutusu olur)
+  const slot = (a: Pick<PrintArea, "person" | "role">) => `${a.person ?? ""}|${a.role}`;
   const usedRoles = new Set(areas.map((a) => a.role));
+  const usedSlots = new Set(areas.map(slot));
+  const personLabel = (p?: string) => (p && isPerson(p) ? t(`ctlg.person.${p}`) : "");
+  /** Yeni kutunun kisisi: secili kutununki, yoksa en az kutusu olan kisi */
+  const nextPerson = (): Person | undefined => {
+    if (persons.length === 0) return undefined;
+    const sel = areas.find((a) => a.id === selectedId)?.person;
+    if (sel && isPerson(sel)) return sel;
+    return [...persons].sort((a, b) => areas.filter((x) => x.person === a).length - areas.filter((x) => x.person === b).length)[0];
+  };
 
   function toRel(e: { clientX: number; clientY: number }): Point {
     const r = surfaceRef.current!.getBoundingClientRect();
@@ -272,11 +287,12 @@ export function MockupBoxEditor({
     if (d?.mode === "draw") {
       const r = normalizeRect(d.start, toRel(e));
       setDraft(null);
-      if (isValidRect(r) && usedRoles.size < PRINT_ROLES.length) {
-        const used = new Set(areas.map((a) => a.role));
-        const role: PrintRole = PRINT_ROLES.find((x) => !used.has(x)) ?? "front";
+      const person = nextPerson();
+      const freeRole = PRINT_ROLES.find((x) => !usedSlots.has(slot({ person, role: x })));
+      if (isValidRect(r) && areas.length < MAX_PRINT_AREAS && freeRole) {
+        const role: PrintRole = freeRole;
         const id = newBoxId();
-        onChange([...areas, { id, role, ...r, ...defaultAlign(role) }]);
+        onChange([...areas, { id, role, ...r, ...defaultAlign(role), ...(person ? { person } : {}) }]);
         setSelectedId(id);
       }
     }
@@ -300,14 +316,16 @@ export function MockupBoxEditor({
 
   /** Yerlesim dugmesi: kutusu varsa secer, yoksa makul bir varsayilan kutuyla ekleyip secer (yerlesim basina bir kutu). */
   function onPlacementClick(role: PrintRole) {
-    const existing = areas.find((a) => a.role === role);
+    // Cok kisili mockup: secili kutunun kisisi icin (yoksa en az kutusu olan kisi)
+    const person = nextPerson();
+    const existing = areas.find((a) => a.role === role && (a.person ?? undefined) === person);
     if (existing) {
       setSelectedId(existing.id);
       return;
     }
     if (areas.length >= MAX_PRINT_AREAS) return;
     const id = newBoxId();
-    onChange([...areas, { id, role, ...defaultBoxForRole(role), ...defaultAlign(role) }]);
+    onChange([...areas, { id, role, ...defaultBoxForRole(role), ...defaultAlign(role), ...(person ? { person } : {}) }]);
     setSelectedId(id);
   }
 
@@ -461,7 +479,7 @@ export function MockupBoxEditor({
                       className="pointer-events-none absolute rounded-br px-1 text-[10px] font-semibold text-white"
                       style={{ left: `${q[0].x * 100}%`, top: `${q[0].y * 100}%`, background: color, zIndex: z }}
                     >
-                      {t(`mbox.role.${a.role}`)}
+                      {[personLabel(a.person), t(`mbox.role.${a.role}`)].filter(Boolean).join(" · ")}
                     </span>
                     {active &&
                       q.map((pt, i) => (
@@ -614,6 +632,27 @@ export function MockupBoxEditor({
                     />
                   </div>
                 )}
+                {persons.length > 0 && (
+                  <div className="space-y-1.5">
+                    <label htmlFor="box-person" className="text-xs font-medium">
+                      {t("ctlg.person.label")}
+                    </label>
+                    <select
+                      id="box-person"
+                      data-testid="person-select"
+                      className="h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm"
+                      value={selected.person ?? ""}
+                      onChange={(e) => patch(selected.id, { person: e.target.value || undefined })}
+                    >
+                      <option value="">{t("ctlg.person.none")}</option>
+                      {persons.map((p) => (
+                        <option key={p} value={p} disabled={p !== selected.person && usedSlots.has(slot({ person: p, role: selected.role }))}>
+                          {t(`ctlg.person.${p}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <label htmlFor="box-role" className="text-xs font-medium">
                     {t("mbox.placement")}
@@ -625,7 +664,7 @@ export function MockupBoxEditor({
                     value={selected.role}
                     onChange={(e) => patch(selected.id, { role: e.target.value })}
                   >
-                    {PRINT_ROLES.filter((r) => r === selected.role || !usedRoles.has(r)).map((r) => (
+                    {PRINT_ROLES.filter((r) => r === selected.role || !usedSlots.has(slot({ person: selected.person, role: r }))).map((r) => (
                       <option key={r} value={r}>
                         {t(`mbox.role.${r}`)}
                       </option>
@@ -685,7 +724,7 @@ export function MockupBoxEditor({
             )}
             <p className="mt-3 text-xs text-muted-foreground" data-testid="box-count">
               {t("mbox.boxCount", { count: areas.length, max: MAX_PRINT_AREAS })}
-              {areas.length > 0 && ` · ${areas.map((a) => t(`mbox.role.${a.role}`)).join(", ")}`}
+              {areas.length > 0 && ` · ${areas.map((a) => [personLabel(a.person), t(`mbox.role.${a.role}`)].filter(Boolean).join(" ")).join(", ")}`}
             </p>
           </div>
 

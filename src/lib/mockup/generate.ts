@@ -87,6 +87,7 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
     id: d.id,
     number: d.number,
     inkTone: asTone(d.inkTone),
+    person: d.person,
     files: d.files.flatMap((f) =>
       f.status === "uploaded" && f.driveFileId && (PRINT_ROLES as readonly string[]).includes(f.role)
         ? [{ role: f.role as PrintRole, driveFileId: f.driveFileId }]

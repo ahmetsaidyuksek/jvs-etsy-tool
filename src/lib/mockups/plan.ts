@@ -16,7 +16,7 @@ export const MAX_RENDERS_PER_PAIR = 120;
 
 export type PlanColor = { value: string; shade: Shade };
 export type PlanDesignFile = { role: PrintRole; driveFileId: string };
-export type PlanDesign = { id: string; number: number; inkTone: InkTone; files: PlanDesignFile[] };
+export type PlanDesign = { id: string; number: number; inkTone: InkTone; files: PlanDesignFile[]; /** Cok kisili mockup icin kisi (dad, mom, p1...); bos = herkes */ person?: string };
 export type PlanMockup = {
   id: string;
   driveFileId: string;
@@ -116,8 +116,36 @@ export function planRenders(
 ): { jobs: RenderJob[]; skipped: SkippedDesign[] } {
   const jobs: RenderJob[] = [];
   const skipped: SkippedDesign[] = [];
-  for (const design of [...designs].sort((a, b) => a.number - b.number)) {
-    const compatible = compatibleMockups(design, mockups, colors);
+  const sorted = [...designs].sort((a, b) => a.number - b.number);
+  // Cok kisili mockup (kutularinda kisi var) + kisiye atanmis tasarimlar: mockup BIR KEZ cizilir, her kutu kendi kisisinin
+  // tasarimini alir (kisisi olmayan kutu / tasarimi olmayan kisi -> kisisiz tasarim). Kisiye atanmis tasarim yoksa
+  // cok kisili mockup da normal mockup gibi her tasarimla (tum kutular ayni tasarim: "matching") cizilir.
+  const labelled = sorted.filter((d) => d.person);
+  const isGroup = (m: PlanMockup) => m.printAreas.some((a) => a.person);
+  const groupMockups = labelled.length ? mockups.filter(isGroup) : [];
+  const groupIds = new Set(groupMockups.map((m) => m.id));
+  if (groupMockups.length) {
+    const byPerson = new Map(labelled.map((d) => [d.person!, d]));
+    const general = sorted.find((d) => !d.person) ?? null;
+    for (const m of sortMockups(groupMockups, colors)) {
+      const shade = mockupShade(colors, m.colorValue);
+      const items: RenderItem[] = [];
+      const used: PlanDesign[] = [];
+      for (const area of m.printAreas) {
+        const d = (area.person && byPerson.get(area.person)) || general;
+        if (!d || (shade && !isToneCompatible(d.inkTone, shade))) continue;
+        const file = d.files.find((f) => f.role === area.role);
+        if (!file) continue;
+        items.push({ areaId: area.id, role: area.role, driveFileId: file.driveFileId, area });
+        if (!used.includes(d)) used.push(d);
+      }
+      if (items.length === 0) continue;
+      const first = used.sort((a, b) => a.number - b.number)[0];
+      jobs.push({ key: renderKey(first.id, m.id), designId: first.id, designNumber: first.number, mockupId: m.id, colorValue: m.colorValue, viewLabel: m.viewLabel, items });
+    }
+  }
+  for (const design of sorted) {
+    const compatible = compatibleMockups(design, mockups.filter((m) => !groupIds.has(m.id)), colors);
     let count = 0;
     for (const m of compatible) {
       const items: RenderItem[] = [];

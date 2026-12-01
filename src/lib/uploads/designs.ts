@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { isPerson } from "@/lib/mockups/persons";
 import { DriveError, renameFile, trashFile } from "@/lib/drive";
 import { INK_TONES, type InkTone } from "@/lib/profiles/types";
 import { UploadError, errorMessage, mapLimit } from "./core";
@@ -46,6 +47,14 @@ export async function syncDriveFileNames(skuId: string): Promise<{ renamed: numb
     }
   }
   return { renamed, warnings };
+}
+
+/** Tasarimin kisisini kaydeder (aile/cift/gelin/grup mockup'lari kutulari kisiye gore doldurur). */
+export async function setDesignPerson(designId: string, person: string): Promise<{ skuId: string }> {
+  const d = await prisma.skuDesign.findUnique({ where: { id: designId }, select: { skuId: true } });
+  if (!d) throw new UploadError("Tasarım bulunamadı.");
+  await prisma.skuDesign.update({ where: { id: designId }, data: { person: isPerson(person) ? person : "" } });
+  return { skuId: d.skuId };
 }
 
 export async function setDesignTone(designId: string, tone: InkTone): Promise<{ skuId: string }> {

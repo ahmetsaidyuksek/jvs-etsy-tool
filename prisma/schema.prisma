@@ -452,6 +452,8 @@ model SkuDesign {
   inkTone      String    @default("any")
   /// Yuklenen on dosyanin ilk adi (yalnizca bilgi)
   originalName String?
+  /// Cok kisili mockup icin kisi (dad, mom, bride, p1...); bos = herkes / tek kisi
+  person       String    @default("")
   files        SkuFile[]
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt

@@ -15,7 +15,7 @@ import {
 } from "@/lib/sections/service";
 import { sectionCodeSchema, sectionNameSchema } from "@/lib/sections/types";
 import { TagLibraryError, setSectionTags } from "@/lib/tags/service";
-import { reorderDesigns, setDesignTone } from "@/lib/uploads/designs";
+import { reorderDesigns, setDesignPerson, setDesignTone } from "@/lib/uploads/designs";
 import { importDesignFiles } from "@/lib/uploads/import";
 import { serverError, tr } from "@/lib/i18n/server-errors";
 import type { TranslationKey } from "@/lib/i18n/types";
@@ -97,6 +97,20 @@ export async function setDesignToneAction(designId: string, inkTone: string): Pr
   if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
     await setDesignTone(parsed.data.id, parsed.data.inkTone);
+    revalidateSku();
+    return { ok: true };
+  } catch (err) {
+    return fail(err, "srv.section.saveFailed");
+  }
+}
+
+/** Tasarımın kişisini kaydeder (çok kişili mockup'lar için). */
+export async function setDesignPersonAction(designId: string, person: string): Promise<ActionResult> {
+  await requireSession();
+  const parsed = z.object({ id: idSchema, person: z.string().max(20) }).safeParse({ id: designId, person });
+  if (!parsed.success) return { ok: false, error: await tr("srv.invalidValue") };
+  try {
+    await setDesignPerson(parsed.data.id, parsed.data.person);
     revalidateSku();
     return { ok: true };
   } catch (err) {

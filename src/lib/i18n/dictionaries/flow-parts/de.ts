@@ -584,6 +584,30 @@ export const flowPartsDe: FlowParts = {
       close_neck: "Nahaufnahme – Kragen",
       close_sleeve: "Nahaufnahme – Ärmel",
       close_fabric: "Nahaufnahme – Stoff"
+    },
+    person: {
+      label: "Person",
+      none: "— (alle)",
+      dad: "Papa",
+      mom: "Mama",
+      girl: "Mädchen",
+      boy: "Junge",
+      baby_girl: "Baby (Mädchen)",
+      baby_boy: "Baby (Junge)",
+      man: "Mann",
+      woman: "Frau",
+      bride: "Braut",
+      maid_of_honor: "Trauzeugin",
+      bridesmaid: "Brautjungfer",
+      groom: "Bräutigam",
+      p1: "Person 1",
+      p2: "Person 2",
+      p3: "Person 3",
+      p4: "Person 4",
+      p5: "Person 5",
+      p6: "Person 6",
+      designLabel: "Wessen Design",
+      designHint: "Bei Familien-/Paar-/Braut-/Gruppen-Mockups bekommt jede Box das Design dieser Person; leer = Einzeldesign."
     }
   },
   studio: {

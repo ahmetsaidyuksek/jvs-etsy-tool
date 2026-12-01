@@ -13,6 +13,7 @@ import { mediaThumbUrl } from "@/lib/profile-media/client";
 import { suggestPlacements } from "@/lib/profile-media/options";
 import type { LibraryMockupDTO, LibraryState, MockupColorDTO } from "@/lib/mockup-library/types";
 import { cn } from "@/lib/utils";
+import { personsFor } from "@/lib/mockups/persons";
 import { MockupFields, type MockupFieldsValue, type MockupFormOptions } from "./mockup-fields";
 
 /** "Kutuları diğer mockup'lara uygula": kütüphanede seçilen mockup'ların kutuları, düzenlenen kutularla DEĞİŞTİRİLİR (onaylı). */
@@ -200,7 +201,7 @@ export function MockupEditDialog({
             </button>
           }
         />
-        <MockupBoxEditor imageUrl={mediaThumbUrl(mockup.id, 1600)} fallbackAspect={mockup.width && mockup.height ? mockup.width / mockup.height : 0.8} areas={areas} onChange={setAreas} viewLabel={fields.views.join(" ")} />
+        <MockupBoxEditor imageUrl={mediaThumbUrl(mockup.id, 1600)} fallbackAspect={mockup.width && mockup.height ? mockup.width / mockup.height : 0.8} areas={areas} onChange={setAreas} viewLabel={fields.views.join(" ")} persons={personsFor(fields.categories)} />
         <DialogFooter>
           <Button
             type="button"

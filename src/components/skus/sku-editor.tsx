@@ -9,6 +9,7 @@ import {
   removeDesignFileAction,
   reorderDesignsAction,
   setDesignToneAction,
+  setDesignPersonAction,
   syncDriveNamesAction,
   updateSkuNotesAction,
 } from "@/app/(dashboard)/bolumler/actions";
@@ -25,6 +26,7 @@ import { cn } from "cn";
 import type { InkTone } from "@/lib/profiles/types";
 import { EXTRA_ROLES } from "@/lib/design-roles";
 import { useT } from "@/lib/i18n/client";
+import { PERSONS } from "@/lib/mockups/persons";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { type FileRole, type SkuCardDTO, type SkuDesignDTO } from "@/lib/sections/types";
 import { uploadDesignFile } from "@/lib/uploads/replace-client";
@@ -119,6 +121,7 @@ function DesignRow({
   rev,
   driveConnected,
   onTone,
+  onPerson,
   onMove,
   onDelete,
   onFile,
@@ -132,6 +135,7 @@ function DesignRow({
   rev: number;
   driveConnected: boolean;
   onTone: (t: InkTone) => void;
+  onPerson: (p: string) => void;
   onMove: (dir: -1 | 1) => void;
   onDelete: () => void;
   onFile: (role: FileRole, mode: "replace" | "add", file: File) => void;
@@ -159,6 +163,22 @@ function DesignRow({
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-lg font-semibold tabular-nums">{t("skus.editor.design", { n: design.number })}</span>
           <ToneControl value={design.inkTone} onChange={onTone} disabled={busy} label={t("skus.editor.toneLabel", { n: design.number })} />
+          <select
+            className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm"
+            value={design.person}
+            disabled={busy}
+            title={t("ctlg.person.designHint")}
+            aria-label={t("ctlg.person.designLabel")}
+            onChange={(e) => onPerson(e.target.value)}
+            data-testid="design-person"
+          >
+            <option value="">{t("ctlg.person.designLabel")}: {t("ctlg.person.none")}</option>
+            {PERSONS.map((p) => (
+              <option key={p} value={p}>
+                {t(`ctlg.person.${p}`)}
+              </option>
+            ))}
+          </select>
           <div className="ml-auto flex items-center gap-1">
             <Button type="button" variant="outline" size="icon-sm" disabled={busy || index === 0} onClick={() => onMove(-1)} aria-label={t("skus.editor.moveUp")}>
               <ArrowUp />
@@ -430,6 +450,7 @@ export function SkuEditor({
             rev={rev}
             driveConnected={driveConnected}
             onTone={(t) => changeTone(d, t)}
+            onPerson={(p) => p !== d.person && void run(() => setDesignPersonAction(d.id, p))}
             onMove={(dir) => move(i, dir)}
             onDelete={() => removeDesign(d)}
             onFile={(role, mode, file) => void fileOp(d, role, mode, file)}
