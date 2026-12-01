@@ -375,6 +375,10 @@ export function ChartDialog({
   const [fontsReady, setFontsReady] = useState(0);
   // Diyalog icerigi portalda sonradan baglanir: kutu state ile izlenir ki baglaninca cizilsin.
   const [preview, setPreview] = useState<HTMLDivElement | null>(null);
+  // Renk tablosu tasarim gorseli (bu pencerede tutulur, kaydedilmez)
+  const [designUrl, setDesignUrl] = useState("");
+  const [designScale, setDesignScale] = useState(1);
+  const design = useImage(designUrl);
   const logo = useImage(st.logoUrl);
   const bgImage = useImage(st.bgUrl);
 
@@ -435,8 +439,10 @@ export function ChartDialog({
       diagram: st.diagram,
       swatch: st.swatch,
       columns: st.columns,
+      design: kind === "color" ? design : null,
+      designScale,
     }),
-    [titles, kind, subtitle, footers, unit, showSleeve, care, orderLines, detailLines, st, logo, bgImage, storeName],
+    [titles, kind, subtitle, footers, unit, showSleeve, care, orderLines, detailLines, st, logo, bgImage, storeName, design, designScale],
   );
 
   /** Cok sayfali renk tablosunda alt nota "1 / 3" eklenir. */
@@ -563,9 +569,26 @@ export function ChartDialog({
                     <Label>{t("ctlg.chart.order")}</Label>
                     <SingleSelect value={order} onChange={(v) => setOrder(v as ColorOrder)} options={COLOR_ORDERS.map((o) => ({ value: o, label: t(`ctlg.order.${o}`) }))} />
                   </div>
+                  <div className="space-y-1.5 rounded-lg border p-2" data-testid="chart-design">
+                    <ImagePick
+                      label={t("ctlg.chart.design")}
+                      value={designUrl}
+                      onPick={(f) =>
+                        void fileToDataUrl(f, 1000)
+                          .then((u) => {
+                            setDesignUrl(u);
+                            if (st.swatch !== "tee") set("swatch", "tee");
+                          })
+                          .catch(() => toast.error(t("ctlg.chart.st.badImage")))
+                      }
+                      onClear={() => setDesignUrl("")}
+                    />
+                    {designUrl && <Slider label={t("ctlg.chart.designSize")} value={designScale} min={0.5} max={1.5} step={0.05} onChange={setDesignScale} fmt={pct} />}
+                    <p className="text-xs text-muted-foreground">{t("ctlg.chart.designHint")}</p>
+                  </div>
                   <div className="space-y-1">
                     <Label>{t("ctlg.chart.perPage")}</Label>
-                    <SingleSelect value={String(perPage)} onChange={(v) => (setPerPage(Number(v) || 24), setPage(0))} options={[12, 16, 20, 24, 30, 36, 48, 999].map((n) => ({ value: String(n), label: n === 999 ? t("ctlg.chart.allOnOne") : String(n) }))} />
+                    <SingleSelect value={String(perPage)} onChange={(v) => (setPerPage(Number(v) || 24), setPage(0))} options={[6, 9, 12, 16, 20, 24, 30, 36, 48, 999].map((n) => ({ value: String(n), label: n === 999 ? t("ctlg.chart.allOnOne") : String(n) }))} />
                     <p className="text-xs text-muted-foreground">{t("ctlg.chart.pagesInfo", { colors: allColors.length, pages: pageCount })}</p>
                   </div>
                   {pageCount > 1 && (

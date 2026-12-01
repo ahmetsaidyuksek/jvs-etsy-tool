@@ -383,7 +383,10 @@ export const flowPartsEn: FlowParts = {
       sizesColorHint: "Checked sizes are written under the color chart in a \"Sizes:\" line.",
       sizesSizeHint: "Checked sizes are shown in the size table.",
       open: "Create chart",
-      modelPick: "Model"
+      modelPick: "Model",
+      design: "Design image (on each color)",
+      designSize: "Design size",
+      designHint: "Buyers see how the design looks on every color. A transparent PNG works best; the tee shape is picked automatically."
     },
     order: {
       alpha: "A–Z",

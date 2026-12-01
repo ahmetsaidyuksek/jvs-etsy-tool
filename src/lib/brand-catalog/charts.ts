@@ -73,6 +73,10 @@ export type ChartOptions = {
   diagram?: boolean;
   /** Renk tablosu */
   swatch?: SwatchShape;
+  /** Renk tablosu: her rengin ustune cizilen tasarim (musteri tasarimin o renkte nasil durdugunu gorur) */
+  design?: CanvasImageSource | null;
+  /** Tasarim boyutu (0.5 - 1.5; 1 = gogus alanini doldurur) */
+  designScale?: number;
   columns?: number;
 };
 
@@ -419,6 +423,16 @@ function drawColors(e: Env, d: ChartData, top: number) {
     const cx = 100 + cellW * (i % cols) + cellW / 2;
     const cy = top + cellH * Math.floor(i / cols);
     swatch(ctx, o.swatch ?? "square", cx - sw / 2, cy + 10, sw, c.hex ?? "#CCCCCC", p.line, o.radius ?? 24);
+    if (o.design) {
+      // Tisortte gogus alani; kare/dairede ortada
+      const k = Math.min(1.5, Math.max(0.5, o.designScale ?? 1));
+      const tee = (o.swatch ?? "square") === "tee";
+      const bw = sw * (tee ? 0.4 : 0.6) * k;
+      const bh = sw * (tee ? 0.42 : 0.6) * k;
+      const bx = cx - bw / 2;
+      const by = cy + 10 + (tee ? sw * 0.26 : (sw - bh) / 2);
+      drawContain(ctx, o.design, bx, by, bw, bh);
+    }
     ctx.fillStyle = p.text;
     fit(ctx, c.name, cellW - 20, Math.max(22, Math.min(46, cellH * 0.13)) * e.bs, e.weight, e.bf, 14);
     ctx.fillText(c.name, cx, cy + 10 + sw + Math.max(30, Math.min(56, cellH * 0.16)));

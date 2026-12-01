@@ -15,6 +15,7 @@ import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 import { getCatalogStyle, listCatalogStyles } from "@/lib/brand-catalog/tree";
 import { listStyleColors, profileModelEntries, profileModelMedia } from "@/lib/brand-catalog/service";
 import { getConnectionStatus } from "@/lib/etsy";
+import { modelOfferedSizes } from "@/lib/brand-catalog/sizes";
 import type { ProfileChartModel } from "@/components/profiles/profile-chart";
 import { ProfileModelsSync, type ProfileModelInfo } from "@/components/catalog/profile-models-sync";
 import { ProfileTranslationsEditor, type ProfileLanguage } from "@/components/translations/profile-translations-editor";
@@ -44,8 +45,10 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
   const modelInfos: ProfileModelInfo[] = (await Promise.all(entries.map(async (e) => ({ e, s: await getCatalogStyle(e.id) }))))
     .filter((x) => x.s)
     .map(({ e, s }) => ({ id: e.id, label: entries.length > 1 ? e.label : "", title: [s!.brand, s!.style, s!.name].filter(Boolean).join(" ") }));
-  // Chart olusturucu: model olculeri/bedenleri; renkler profilde secili olanlar (eslesme yoksa modelin tum renkleri)
+  // Chart olusturucu: YALNIZCA profilin kendi degerleri. Bedenler profilin Size degerlerinden (birlesik duzende
+  // "Etiket / S" -> modelin bedeni), renkler profilin Color degerlerinden; profilde olmayan beden/renk gelmez.
   const picked = new Set(profile.colors.map((c) => c.value.trim().toLowerCase()));
+  const offered = profile.sizes.map((x) => x.value);
   const chartModels: ProfileChartModel[] = (
     await Promise.all(
       entries.map(async (e) => {
@@ -53,8 +56,10 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
         if (!style) return null;
         const all = await listStyleColors(e.id);
         const mine = all.filter((c) => picked.has(c.name.trim().toLowerCase()));
+        const sizes = modelOfferedSizes(style.sizes, e.label, offered) ?? [];
+        const sizeChart = Object.fromEntries(Object.entries(style.sizeChart).filter(([k]) => sizes.includes(k)));
         const title = [style.brand, style.style, style.name].filter(Boolean).join(" ");
-        return { key: e.id, label: e.label ? `${e.label} — ${title}` : title, style, colors: mine.length ? mine : all };
+        return { key: e.id, label: e.label ? `${e.label} — ${title}` : title, style: { ...style, sizes, sizeChart }, colors: mine };
       }),
     )
   ).filter((x): x is ProfileChartModel => x !== null);

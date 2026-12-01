@@ -382,7 +382,10 @@ export const flowPartsTr = {
       sizesColorHint: "İşaretli bedenler renk chart'ının altında \"Sizes:\" satırında yazılır.",
       sizesSizeHint: "İşaretli bedenler ölçü tablosunda gösterilir.",
       open: "Chart oluştur",
-      modelPick: "Model"
+      modelPick: "Model",
+      design: "Tasarım görseli (renklerin üstüne)",
+      designSize: "Tasarım boyutu",
+      designHint: "Müşteri tasarımın her renkte nasıl durduğunu görür. Şeffaf PNG önerilir; tişört şekli otomatik seçilir."
     },
     order: {
       alpha: "A–Z",

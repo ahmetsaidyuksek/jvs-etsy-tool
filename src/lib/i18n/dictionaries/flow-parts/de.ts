@@ -383,7 +383,10 @@ export const flowPartsDe: FlowParts = {
       sizesColorHint: "Markierte Größen stehen unter der Farbtabelle in einer \"Sizes:\"-Zeile.",
       sizesSizeHint: "Markierte Größen erscheinen in der Maßtabelle.",
       open: "Chart erstellen",
-      modelPick: "Modell"
+      modelPick: "Modell",
+      design: "Designbild (auf jeder Farbe)",
+      designSize: "Designgröße",
+      designHint: "Käufer sehen, wie das Design auf jeder Farbe wirkt. Transparentes PNG empfohlen; die T-Shirt-Form wird automatisch gewählt."
     },
     order: {
       alpha: "A–Z",
