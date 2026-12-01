@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Pencil, Ruler, Trash2, X } from "lucide-react";
 import {
@@ -326,7 +326,29 @@ function ImagePick({ label, value, onPick, onClear }: { label: string; value: st
 }
 
 /** Chart olusturucu: tur sec, icerik ve stil ayarla (yazi, renk, marka, duzen), onizle, modele ekle (PNG, Drive'a). */
-function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd, storeName }: { open: boolean; onOpenChange: (o: boolean) => void; style: CatalogStyle; colors: SharedColorDTO[]; onAdded: (list: ModelMediaDTO[]) => void; canAdd: boolean; storeName: string }) {
+/** Chart PNG'sini hedefe yukler (model gorselleri ya da profil sabit fotograflari). Basariysa true. */
+export type ChartUpload = (blob: Blob, title: string, size: { width: number; height: number }, kind: ChartKind) => Promise<boolean>;
+
+export function ChartDialog({
+  open,
+  onOpenChange,
+  style,
+  colors,
+  onUpload,
+  canAdd,
+  storeName,
+  picker,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  style: CatalogStyle;
+  colors: SharedColorDTO[];
+  onUpload: ChartUpload;
+  canAdd: boolean;
+  storeName: string;
+  /** Baslik altinda ek alan (ornegin profilde model secimi) */
+  picker?: ReactNode;
+}) {
   const t = useT();
   const [kind, setKind] = useState<ChartKind>("size");
   const [titles, setTitles] = useState<Record<ChartKind, string>>({ ...CHART_DEFAULT_TITLE });
@@ -432,17 +454,15 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd, store
     try {
       const count = kind === "color" ? pageCount : 1;
       const base = resolveChartTitle(titles[kind] || CHART_DEFAULT_TITLE[kind], st.shopName || storeName, kind) || CHART_TYPE_NAME[kind];
-      let last: ModelMediaDTO[] | null = null;
+      let ok = 0;
       for (let i = 0; i < count; i++) {
         const canvas = renderChart(kind, dataFor(i), optsFor(i));
         const blob = await canvasToPngBlob(canvas);
-        const list = await uploadBlob(style.key, blob, "image/png", count > 1 ? `${base} ${i + 1}` : base, { width: canvas.width, height: canvas.height }, kind);
-        if (!list) break;
-        last = list;
+        if (!(await onUpload(blob, count > 1 ? `${base} ${i + 1}` : base, { width: canvas.width, height: canvas.height }, kind))) break;
+        ok++;
       }
-      if (last) {
+      if (ok === count) {
         toast.success(count > 1 ? t("ctlg.chart.addedPages", { name: base, count }) : t("ctlg.media.added", { name: base }));
-        onAdded(last);
         onOpenChange(false);
       }
     } finally {
@@ -469,6 +489,7 @@ function ChartDialog({ open, onOpenChange, style, colors, onAdded, canAdd, store
           <DialogTitle>{t("ctlg.chart.builder")}</DialogTitle>
           <DialogDescription>{t("ctlg.chart.builderHint")}</DialogDescription>
         </DialogHeader>
+        {picker}
         <div className="flex flex-wrap gap-1" role="tablist">
           {CHART_KINDS.map((k) => (
             <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={cn("rounded-md px-3 py-1.5 text-sm font-medium", kind === k ? "bg-primary text-primary-foreground" : "bg-muted/60 hover:bg-muted")} data-testid={`chart-kind-${k}`}>
@@ -777,7 +798,21 @@ export function ModelMedia({ style, colors, initial, driveConnected, storeName =
           </ul>
         )}
       </CardContent>
-      {chartOpen && <ChartDialog open onOpenChange={setChartOpen} style={style} colors={colors} onAdded={setList} canAdd={driveConnected} storeName={storeName} />}
+      {chartOpen && (
+        <ChartDialog
+          open
+          onOpenChange={setChartOpen}
+          style={style}
+          colors={colors}
+          canAdd={driveConnected}
+          storeName={storeName}
+          onUpload={async (blob, title, size, kind) => {
+            const list = await uploadBlob(style.key, blob, "image/png", title, size, kind);
+            if (list) setList(list);
+            return list !== null;
+          }}
+        />
+      )}
     </Card>
   );
 }

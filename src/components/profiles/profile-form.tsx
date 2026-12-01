@@ -77,6 +77,7 @@ import {
 import { PersonalizationEditor, type PersonalizationState } from "./personalization-editor";
 import { MediaSection } from "./media-section";
 import type { ProfileModelMedia } from "@/components/catalog/profile-models-sync";
+import type { ProfileChartModel } from "./profile-chart";
 import { MockupLinksSection } from "./mockup-links-section";
 import { type ProfileLinkDTO } from "@/lib/mockup-library/matching";
 import type { LibraryState } from "@/lib/mockup-library/types";
@@ -261,9 +262,13 @@ export function ProfileForm({
   translations = null,
   catalogModels = [],
   modelMedia = [],
+  chartModels = [],
+  storeName = "",
 }: {
   /** Bagli katalog modellerinin gorselleri (Medya > Sabit fotograflar altinda) */
   modelMedia?: ProfileModelMedia[];
+  chartModels?: ProfileChartModel[];
+  storeName?: string;
   /** Katalog modelleri (Bos urun modeli secimi ve {size_chart} gibi kodlarin onizlemesi) */
   catalogModels?: CatalogStyle[];
   /** Profile bagli ilan sayisi (kayitli profil icin) */
@@ -1056,7 +1061,7 @@ export function ProfileForm({
             "medya",
             <>
               <MockupLinksSection profileId={profile?.id ?? null} library={library} links={links} onLinks={setLinks} colors={colorValuesOf(values.form)} />
-              <MediaSection profileId={profile?.id ?? null} state={media} onChange={setMedia} driveConnected={driveConnected} modelMedia={modelMedia} />
+              <MediaSection profileId={profile?.id ?? null} state={media} onChange={setMedia} driveConnected={driveConnected} modelMedia={modelMedia} chartModels={chartModels} storeName={storeName} />
             </>,
           )}
         </div>

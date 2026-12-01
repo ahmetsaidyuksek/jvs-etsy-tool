@@ -380,7 +380,9 @@ export const flowPartsTr = {
       sizesAll: "Tümü",
       sizesNone: "Hiçbiri",
       sizesColorHint: "İşaretli bedenler renk chart'ının altında \"Sizes:\" satırında yazılır.",
-      sizesSizeHint: "İşaretli bedenler ölçü tablosunda gösterilir."
+      sizesSizeHint: "İşaretli bedenler ölçü tablosunda gösterilir.",
+      open: "Chart oluştur",
+      modelPick: "Model"
     },
     order: {
       alpha: "A–Z",

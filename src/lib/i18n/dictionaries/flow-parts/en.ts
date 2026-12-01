@@ -381,7 +381,9 @@ export const flowPartsEn: FlowParts = {
       sizesAll: "All",
       sizesNone: "None",
       sizesColorHint: "Checked sizes are written under the color chart in a \"Sizes:\" line.",
-      sizesSizeHint: "Checked sizes are shown in the size table."
+      sizesSizeHint: "Checked sizes are shown in the size table.",
+      open: "Create chart",
+      modelPick: "Model"
     },
     order: {
       alpha: "A–Z",

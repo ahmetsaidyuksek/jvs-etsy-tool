@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Film, ImagePlus, Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Film, ImagePlus, Loader2, RefreshCw, Ruler, Trash2 } from "lucide-react";
 import {
   completeMediaUploadAction,
   failMediaUploadAction,
@@ -34,6 +34,7 @@ import { putFile } from "@/lib/uploads/browser";
 import { Section, SimpleSelect } from "./form-parts";
 import { DriveImportMedia } from "./drive-import";
 import { ProfileModelMediaList, type ProfileModelMedia } from "@/components/catalog/profile-models-sync";
+import { ProfileChartBuilder, type ProfileChartModel } from "./profile-chart";
 
 type Upload = { key: string; name: string; pct: number; phase: "hazırlanıyor" | "yükleniyor" | "doğrulanıyor" | "hata"; error?: string; canRetry?: boolean };
 
@@ -62,8 +63,13 @@ export function MediaSection({
   onChange,
   driveConnected,
   modelMedia = [],
+  chartModels = [],
+  storeName = "",
 }: {
   modelMedia?: ProfileModelMedia[];
+  /** Chart olusturucu icin profilin modelleri (bossa dugme gizlenir) */
+  chartModels?: ProfileChartModel[];
+  storeName?: string;
   profileId: string | null;
   state: ProfileMediaState;
   onChange: (state: ProfileMediaState) => void;
@@ -74,6 +80,7 @@ export function MediaSection({
   const [busy, setBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [selPhotos, setSelPhotos] = useState<ReadonlySet<string>>(new Set());
+  const [chartOpen, setChartOpen] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const retryFiles = useRef(new Map<string, { file: File; kind: MediaKind; id: string }>());
@@ -190,6 +197,18 @@ export function MediaSection({
     if (failed === 0) toast.success(files.length > 1 ? t("pmedia.uploadedMany", { count: files.length }) : t("pmedia.uploadedOne"));
   }
 
+  /** Chart PNG'si: sabit fotograf olarak ayni yukleme akisiyla eklenir. */
+  async function uploadChart(blob: Blob, title: string): Promise<boolean> {
+    const file = new File([blob], `${title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "chart"}.png`, { type: "image/png" });
+    const key = `u${++seq}`;
+    setUploads((u) => [...u, { key, name: file.name, pct: 0, phase: "hazırlanıyor" }]);
+    setBusy(true);
+    const err = await uploadOne("photo", file, key);
+    setBusy(false);
+    if (err) toast.error(err);
+    return err === null;
+  }
+
   function remove(kind: MediaKind, id: string, label: string) {
     setDeleteTarget({ kind: "profileMedia", ids: [id], title: t("pmedia.confirmDelete", { name: label }) });
   }
@@ -251,6 +270,9 @@ export function MediaSection({
         </p>
       )}
 
+      {chartOpen && (
+        <ProfileChartBuilder models={chartModels} storeName={storeName} canAdd={driveConnected} onClose={() => setChartOpen(false)} onUpload={(blob, title) => uploadChart(blob, title)} />
+      )}
       {/* Sabit fotograflar */}
       <div className="space-y-3" data-testid="fixed-photos">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -288,6 +310,11 @@ export function MediaSection({
               <ImagePlus /> {t("pmedia.addPhoto")}
             </Button>
             <DriveImportMedia profileId={profileId} folderId={state.profileFolderId} disabled={busy || !driveConnected} onChange={onChange} />
+            {chartModels.length > 0 && (
+              <Button type="button" size="sm" variant="outline" disabled={busy || !driveConnected || state.photos.length >= MAX_FIXED_PHOTOS} onClick={() => setChartOpen(true)} data-testid="profile-chart-open">
+                <Ruler /> {t("ctlg.chart.open")}
+              </Button>
+            )}
           </div>
         </div>
         {selPhotos.size > 0 && (

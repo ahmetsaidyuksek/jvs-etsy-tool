@@ -381,7 +381,9 @@ export const flowPartsDe: FlowParts = {
       sizesAll: "Alle",
       sizesNone: "Keine",
       sizesColorHint: "Markierte Größen stehen unter der Farbtabelle in einer \"Sizes:\"-Zeile.",
-      sizesSizeHint: "Markierte Größen erscheinen in der Maßtabelle."
+      sizesSizeHint: "Markierte Größen erscheinen in der Maßtabelle.",
+      open: "Chart erstellen",
+      modelPick: "Modell"
     },
     order: {
       alpha: "A–Z",

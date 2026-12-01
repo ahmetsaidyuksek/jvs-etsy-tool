@@ -13,7 +13,9 @@ import { listLinkedListings } from "@/lib/profiles/propagate-service";
 import { getProfile } from "@/lib/repositories/profiles";
 import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 import { getCatalogStyle, listCatalogStyles } from "@/lib/brand-catalog/tree";
-import { profileModelEntries, profileModelMedia } from "@/lib/brand-catalog/service";
+import { listStyleColors, profileModelEntries, profileModelMedia } from "@/lib/brand-catalog/service";
+import { getConnectionStatus } from "@/lib/etsy";
+import type { ProfileChartModel } from "@/components/profiles/profile-chart";
 import { ProfileModelsSync, type ProfileModelInfo } from "@/components/catalog/profile-models-sync";
 import { ProfileTranslationsEditor, type ProfileLanguage } from "@/components/translations/profile-translations-editor";
 import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations/languages";
@@ -42,6 +44,21 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
   const modelInfos: ProfileModelInfo[] = (await Promise.all(entries.map(async (e) => ({ e, s: await getCatalogStyle(e.id) }))))
     .filter((x) => x.s)
     .map(({ e, s }) => ({ id: e.id, label: entries.length > 1 ? e.label : "", title: [s!.brand, s!.style, s!.name].filter(Boolean).join(" ") }));
+  // Chart olusturucu: model olculeri/bedenleri; renkler profilde secili olanlar (eslesme yoksa modelin tum renkleri)
+  const picked = new Set(profile.colors.map((c) => c.value.trim().toLowerCase()));
+  const chartModels: ProfileChartModel[] = (
+    await Promise.all(
+      entries.map(async (e) => {
+        const style = await getCatalogStyle(e.id);
+        if (!style) return null;
+        const all = await listStyleColors(e.id);
+        const mine = all.filter((c) => picked.has(c.name.trim().toLowerCase()));
+        const title = [style.brand, style.style, style.name].filter(Boolean).join(" ");
+        return { key: e.id, label: e.label ? `${e.label} — ${title}` : title, style, colors: mine.length ? mine : all };
+      }),
+    )
+  ).filter((x): x is ProfileChartModel => x !== null);
+  const etsy = await getConnectionStatus();
   return (
     <>
     {modelInfos.length > 0 && <ProfileModelsSync profileId={profile.id} models={modelInfos} />}
@@ -55,6 +72,8 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
       media={media}
       driveConnected={drive !== null}
       modelMedia={modelInfos.length > 0 ? await profileModelMedia(profile.id) : []}
+      chartModels={chartModels}
+      storeName={etsy.shopName ?? ""}
       linkedCount={linked.length}
       library={library}
       mockupLinks={mockupLinks}
