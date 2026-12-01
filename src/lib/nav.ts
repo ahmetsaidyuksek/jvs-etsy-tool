@@ -19,7 +19,7 @@ export type NavSection = {
 };
 
 export type NavGroup = {
-  id: "main" | "list" | "listing" | "studio" | "system";
+  id: "main" | "list" | "designs" | "product" | "niche" | "studio" | "system";
   /** Baslik yoksa grup basliksiz ve kapanmaz cizilir. */
   titleKey?: TranslationKey;
   /** Kenar cubugunun altina sabitlenir; sol altta yukari acilan "Hesap" menusu olarak cizilir. */
@@ -37,6 +37,7 @@ const GROUPS: GroupDef[] = [
     id: "main",
     items: [{ label: "Ana sayfa", labelKey: "nav.items.home", href: "/", icon: LayoutDashboard }],
   },
+  // Sade menu: grup -> sayfa (alt baslik yok)
   {
     id: "list",
     titleKey: "nav.groups.list",
@@ -47,60 +48,42 @@ const GROUPS: GroupDef[] = [
     ],
   },
   {
-    id: "listing",
-    titleKey: "nav.groups.listing",
-    sections: [
-      {
-        id: "designs",
-        titleKey: "nav.sections.designs",
-        items: [
-          { label: "Bölümler", labelKey: "nav.items.sections", href: "/bolumler", icon: FolderTree },
-          { label: "Tasarım yükleme", labelKey: "nav.items.upload", href: "/tasarim-yukle", icon: Upload },
-          { label: "Boşluk kırp", labelKey: "nav.items.imgtrim", href: "/katalog/kirp", icon: Crop },
-        ],
-      },
-      {
-        id: "product",
-        titleKey: "nav.sections.product",
-        items: [
-          { label: "Profiller", labelKey: "nav.items.profiles", href: "/profiles", icon: Shirt },
-          { label: "Renkler", labelKey: "nav.items.colors", href: "/renkler", icon: Palette },
-          { label: "Katalog", labelKey: "nav.items.brands", href: "/katalog", icon: Tags },
-          { label: "Mockup şablonları", labelKey: "nav.items.blankMockups", href: "/bos-mockuplar", icon: Images },
-        ],
-      },
+    id: "designs",
+    titleKey: "nav.sections.designs",
+    items: [
+      { label: "Bölümler", labelKey: "nav.items.sections", href: "/bolumler", icon: FolderTree },
+      { label: "Tasarım yükleme", labelKey: "nav.items.upload", href: "/tasarim-yukle", icon: Upload },
+      { label: "Boşluk kırp", labelKey: "nav.items.imgtrim", href: "/katalog/kirp", icon: Crop },
+    ],
+  },
+  {
+    id: "product",
+    titleKey: "nav.sections.product",
+    items: [
+      { label: "Profiller", labelKey: "nav.items.profiles", href: "/profiles", icon: Shirt },
+      { label: "Renkler", labelKey: "nav.items.colors", href: "/renkler", icon: Palette },
+      { label: "Katalog", labelKey: "nav.items.brands", href: "/katalog", icon: Tags },
+      { label: "Mockup şablonları", labelKey: "nav.items.blankMockups", href: "/bos-mockuplar", icon: Images },
+    ],
+  },
+  {
+    id: "niche",
+    titleKey: "nav.sections.niche",
+    items: [
+      { label: "Niş takvimi", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
+      { label: "Niş bulucu", labelKey: "nav.items.niche", href: "/nisler", icon: Radar },
+      { label: "Fikirler", labelKey: "nav.items.ideas", href: "/fikirler", icon: Lightbulb },
     ],
   },
   {
     id: "studio",
-    titleKey: "nav.groups.studio",
-    sections: [
-      {
-        id: "niche",
-        titleKey: "nav.sections.niche",
-        items: [
-          { label: "Niş takvimi", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
-          { label: "Niş bulucu", labelKey: "nav.items.niche", href: "/nisler", icon: Radar },
-          { label: "Fikirler", labelKey: "nav.items.ideas", href: "/fikirler", icon: Lightbulb },
-        ],
-      },
-      {
-        id: "studio",
-        titleKey: "nav.sections.studio",
-        items: [
-          { label: "Prompt üretici", labelKey: "nav.items.prompts", href: "/studyo/prompt", icon: MessageSquareText },
-          { label: "Tasarım üret", labelKey: "nav.items.generate", href: "/studyo/uret", icon: Sparkles },
-          { label: "Tasarım temizle", labelKey: "nav.items.clean", href: "/studyo/temizle", icon: Eraser },
-        ],
-      },
-      {
-        id: "personal",
-        titleKey: "nav.sections.personal",
-        items: [
-          { label: "Set ve kişiselleştirme", labelKey: "nav.items.specs", href: "/studyo/setler", icon: Layers },
-          { label: "Kişiselleştirme şablonları", labelKey: "nav.items.templates", href: "/studyo/sablonlar", icon: PenTool },
-        ],
-      },
+    titleKey: "nav.sections.studio",
+    items: [
+      { label: "Prompt üretici", labelKey: "nav.items.prompts", href: "/studyo/prompt", icon: MessageSquareText },
+      { label: "Tasarım üret", labelKey: "nav.items.generate", href: "/studyo/uret", icon: Sparkles },
+      { label: "Tasarım temizle", labelKey: "nav.items.clean", href: "/studyo/temizle", icon: Eraser },
+      { label: "Set ve kişiselleştirme", labelKey: "nav.items.specs", href: "/studyo/setler", icon: Layers },
+      { label: "Kişiselleştirme şablonları", labelKey: "nav.items.templates", href: "/studyo/sablonlar", icon: PenTool },
     ],
   },
   {

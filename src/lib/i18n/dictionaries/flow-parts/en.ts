@@ -149,7 +149,7 @@ export const flowPartsEn: FlowParts = {
     ready: "{count} designs",
     unlisted: "{count} unlisted",
     allListed: "All listed",
-    emptySection: "No designs uploaded in this section; clicking opens the upload screen.",
+    emptySection: "No designs · click to upload",
     openUnlisted: "Opens with the designs without listings selected.",
     openAll: "All designs are listed; you can still list them with new profiles.",
     autoTitle: "Automatic title and tags",

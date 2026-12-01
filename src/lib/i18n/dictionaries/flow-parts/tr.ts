@@ -148,7 +148,7 @@ export const flowPartsTr = {
     ready: "{count} tasarım",
     unlisted: "{count} ilansız",
     allListed: "Hepsi listelendi",
-    emptySection: "Bu bölümde yüklü tasarım yok; tıklayınca yükleme ekranı açılır.",
+    emptySection: "Tasarım yok · yüklemek için tıkla",
     openUnlisted: "İlanı olmayan tasarımlar seçili açılır.",
     openAll: "Tüm tasarımlar listelendi; yine de yeni profillerle listeleyebilirsin.",
     autoTitle: "Otomatik başlık ve etiket",

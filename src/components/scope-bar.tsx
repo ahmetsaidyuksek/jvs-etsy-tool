@@ -22,7 +22,7 @@ export function ScopeBar({ scope, tree }: { scope: Scope; tree: ScopeTree }) {
     });
   if (tree.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-muted/30 px-3 py-2" data-testid="scope-bar">
+    <div className="flex flex-wrap items-end gap-3" data-testid="scope-bar" title={t("scope.hint")}>
       <Layers className="mb-2 size-4 text-muted-foreground" />
       <div className="space-y-1">
         <Label htmlFor="scope-cat" className="text-xs">
@@ -36,7 +36,7 @@ export function ScopeBar({ scope, tree }: { scope: Scope; tree: ScopeTree }) {
         </Label>
         <SingleSelect id="scope-brand" className="w-48" value={scope.brandId} onChange={(v) => set(scope.categoryId, v)} options={(cat?.brands ?? []).map((b) => ({ value: b.id, label: b.name }))} clearLabel={t("scope.allBrands")} placeholder={cat ? t("scope.allBrands") : "—"} />
       </div>
-      <p className="mb-1.5 text-xs text-muted-foreground">{pending ? t("scope.loading") : t("scope.hint")}</p>
+      {pending && <p className="mb-1.5 text-xs text-muted-foreground">{t("scope.loading")}</p>}
     </div>
   );
 }

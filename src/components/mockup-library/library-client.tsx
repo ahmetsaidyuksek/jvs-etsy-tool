@@ -158,6 +158,8 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
   const startColor = initial.colors.some((c) => c.id === initialColor) ? initialColor : "";
   const [fields, setFields] = useState<MockupFieldsValue>({ ...EMPTY_FIELDS, colorId: startColor });
   const [filters, setFilters] = useState<LibraryFilters>({ ...EMPTY_FILTERS, color: startColor });
+  const [moreFilters, setMoreFilters] = useState(false);
+  const showMore = moreFilters || !!(filters.gender || filters.placement || filters.category || filters.theme || filters.view);
   const modelLabel = (id: string) => options.models?.find((md) => md.id === id)?.label ?? id;
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [busy, setBusy] = useState(false);
@@ -360,26 +362,35 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
           <Label htmlFor="f-model">{t("mlib.client.filterModel")}</Label>
           <SingleSelect id="f-model" className="w-44" value={filters.model} onChange={(v) => setFilters((f) => ({ ...f, model: v }))} options={(options.models ?? []).filter((md) => scopedMockups.some((m) => m.modelIds.includes(md.id))).map((md) => ({ value: md.id, label: md.label }))} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="f-gender">{t("mlib.client.filterGender")}</Label>
-          <SingleSelect id="f-gender" className="w-44" value={filters.gender} onChange={(v) => setFilters((f) => ({ ...f, gender: v }))} options={used((m) => m.genders)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="f-placement">{t("mlib.client.filterPlacement")}</Label>
-          <SingleSelect id="f-placement" className="w-44" value={filters.placement} onChange={(v) => setFilters((f) => ({ ...f, placement: v }))} options={used((m) => m.placements)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="f-category">{t("ctlg.mock.category")}</Label>
-          <SingleSelect id="f-category" className="w-44" value={filters.category} onChange={(v) => setFilters((f) => ({ ...f, category: v }))} options={used((m) => m.categories)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="f-theme">{t("ctlg.mock.theme")}</Label>
-          <SingleSelect id="f-theme" className="w-44" value={filters.theme} onChange={(v) => setFilters((f) => ({ ...f, theme: v }))} options={used((m) => m.themes)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="f-view">{t("mlib.client.filterView")}</Label>
-          <SingleSelect id="f-view" className="w-44" value={filters.view} onChange={(v) => setFilters((f) => ({ ...f, view: v }))} options={used((m) => m.views)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-        </div>
+        {/* Az kullanilan filtreler katlanir (secili olan varsa acik gelir) */}
+        {showMore ? (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="f-gender">{t("mlib.client.filterGender")}</Label>
+              <SingleSelect id="f-gender" className="w-44" value={filters.gender} onChange={(v) => setFilters((f) => ({ ...f, gender: v }))} options={used((m) => m.genders)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="f-placement">{t("mlib.client.filterPlacement")}</Label>
+              <SingleSelect id="f-placement" className="w-44" value={filters.placement} onChange={(v) => setFilters((f) => ({ ...f, placement: v }))} options={used((m) => m.placements)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="f-category">{t("ctlg.mock.category")}</Label>
+              <SingleSelect id="f-category" className="w-44" value={filters.category} onChange={(v) => setFilters((f) => ({ ...f, category: v }))} options={used((m) => m.categories)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="f-theme">{t("ctlg.mock.theme")}</Label>
+              <SingleSelect id="f-theme" className="w-44" value={filters.theme} onChange={(v) => setFilters((f) => ({ ...f, theme: v }))} options={used((m) => m.themes)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="f-view">{t("mlib.client.filterView")}</Label>
+              <SingleSelect id="f-view" className="w-44" value={filters.view} onChange={(v) => setFilters((f) => ({ ...f, view: v }))} options={used((m) => m.views)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
+            </div>
+          </>
+        ) : (
+          <Button type="button" size="sm" variant="outline" onClick={() => setMoreFilters(true)}>
+            {t("mlib.client.moreFilters")}
+          </Button>
+        )}
         {JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS) && (
           <Button type="button" size="sm" variant="ghost" onClick={() => setFilters(EMPTY_FILTERS)}>
             {t("mlib.client.clearFilters")}
