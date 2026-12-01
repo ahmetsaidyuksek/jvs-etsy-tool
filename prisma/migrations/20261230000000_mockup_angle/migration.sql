@@ -1,0 +1,1 @@
+ALTER TABLE "LibraryMockup" ADD COLUMN "angle" TEXT NOT NULL DEFAULT '';

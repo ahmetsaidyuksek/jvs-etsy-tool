@@ -8,6 +8,7 @@ import { MAX_VIEW_LENGTH, mockupFileName, uniqueFileName, viewLabelOf } from "@/
 import { UploadError, errorMessage as message } from "@/lib/uploads/core";
 import { ensureLibraryFolder } from "./service";
 import { MAX_LIBRARY_MOCKUPS, asMockupAge, type LibraryImportFile } from "./types";
+import { asAngle } from "@/lib/mockups/placements";
 
 /** Picker ile secilen gorselleri kutuphaneye bos mockup olarak ekler (dosya yeniden adlandirilir; istenirse Blank Mockups klasorune TASINIR). */
 export async function importLibraryMockups(input: { files: LibraryImportFile[]; moveIntoFolder: boolean }): Promise<ImportResult> {
@@ -48,6 +49,7 @@ export async function importLibraryMockups(input: { files: LibraryImportFile[]; 
           views: JSON.stringify(sel.views),
           viewNote: note,
           ageGroup: asMockupAge(f.ageGroup),
+          angle: asAngle(f.angle),
           rank,
           fileName,
           originalName: meta.name.slice(0, 255),

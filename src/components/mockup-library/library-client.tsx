@@ -18,6 +18,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Label } from "@/components/ui/label";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
+import type { TranslationKey } from "@/lib/i18n/types";
+import { valueLabelKey } from "@/lib/mockups/placements";
 import { checkFile, guessMime, mediaThumbUrl, readImageSize, PREVIEW_PX } from "@/lib/profile-media/client";
 import { putFile } from "@/lib/uploads/browser";
 import { EMPTY_FILTERS, filterMockups, type LibraryFilters, type LibraryMockupDTO, type LibraryState } from "@/lib/mockup-library/types";
@@ -42,6 +44,10 @@ function StatusBadge({ status, driveMissing }: { status: string; driveMissing?: 
 
 function Badges({ m, modelLabel }: { m: LibraryMockupDTO; modelLabel: (id: string) => string }) {
   const t = useT();
+  const label = (v: string) => {
+    const k = valueLabelKey(v);
+    return k ? t(k as TranslationKey) : v;
+  };
   const items: { t: string; kind: string }[] = [
     ...(m.modelIds.length
       ? m.modelIds.map((id) => ({ t: modelLabel(id), kind: t("mlib.fields.models") }))
@@ -49,8 +55,9 @@ function Badges({ m, modelLabel }: { m: LibraryMockupDTO; modelLabel: (id: strin
         ? [{ t: m.garmentType, kind: t("mlib.client.kindGarment") }]
         : []),
     ...(m.ageGroup ? [{ t: t(`ctlg.age.${m.ageGroup as "adult" | "youth" | "baby"}`), kind: t("ctlg.model.ageGroup") }] : []),
-    ...m.genders.map((g) => ({ t: g, kind: t("mlib.client.kindGender") })),
-    ...m.placements.map((p) => ({ t: p, kind: t("mlib.client.kindPlacement") })),
+    ...(m.angle ? [{ t: t(`ctlg.angle.${m.angle}` as TranslationKey), kind: t("ctlg.model.angleLabel") }] : []),
+    ...m.genders.map((g) => ({ t: label(g), kind: t("mlib.client.kindGender") })),
+    ...m.placements.map((p) => ({ t: label(p), kind: t("mlib.client.kindPlacement") })),
     ...m.views.map((v) => ({ t: v, kind: t("mlib.client.kindView") })),
     ...(m.viewNote ? [{ t: m.viewNote, kind: t("mlib.client.kindNote") }] : []),
   ];
@@ -190,6 +197,7 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
       garmentType: f.garmentType,
       modelIds: f.modelIds,
       ageGroup: f.ageGroup,
+      angle: f.angle,
       genders: f.genders,
       placements: f.placements,
       views: f.views,

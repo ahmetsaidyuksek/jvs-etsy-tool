@@ -16,6 +16,8 @@ import { COLOR_ORDERS, SIZE_PRESETS, cleanSizes, cmToIn, inToCm, MAX_SIZE_LEN, s
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { AGE_GROUPS, GENDERS, KIND_SUGGESTIONS, type AgeGroup, type CatalogStyle } from "@/lib/brand-catalog/types";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PLACE_ORDER, placesForModel, toPlacementRoles } from "@/lib/mockups/placements";
+import type { DesignRole } from "@/lib/design-roles";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { TaxonomyField } from "./taxonomy-field";
@@ -151,7 +153,8 @@ export function ModelDialog({
   const [kind, setKind] = useState(m?.kind ?? "");
   const [ageGroup, setAgeGroup] = useState<AgeGroup>(m?.ageGroup ?? "adult");
   const [audience, setAudience] = useState<string[]>(m?.audience?.length ? m.audience : ["Male", "Female"]);
-  const [printPlaces, setPrintPlaces] = useState<string[]>(m?.printPlaces ?? ["Ön", "Arka"]);
+  const [printPlaces, setPrintPlaces] = useState<string[]>(m ? toPlacementRoles(m.printPlaces) : ["front", "back"]);
+  const allowedPlaces = placesForModel(kind, name);
   const [mockupViews, setMockupViews] = useState<string[]>(m?.mockupViews ?? ["Model", "Flat lay"]);
   const [taxonomyId, setTaxonomyId] = useState<number | null>(m?.ownTaxonomyId ?? null);
   const [sizes, setSizes] = useState<string[]>(m?.sizes ?? []);
@@ -200,7 +203,7 @@ export function ModelDialog({
       const c = num(r.cost);
       if (c !== null) costs[s] = c;
     }
-    const input = { code, name, kind, ageGroup, audience, printPlaces, mockupViews, sizes, sizeChart, fabric, fit, features, care, notes, taxonomyId, costs, colorIds: [...colorIds] };
+    const input = { code, name, kind, ageGroup, audience, printPlaces: printPlaces.filter((p) => allowedPlaces.includes(p as DesignRole)), mockupViews, sizes, sizeChart, fabric, fit, features, care, notes, taxonomyId, costs, colorIds: [...colorIds] };
     start(async () => {
       const r = mode.kind === "create" ? await createModelAction(mode.brandId, input) : await updateModelAction(mode.model.key, input);
       if (!r.ok) return void toast.error(r.error);
@@ -262,7 +265,7 @@ export function ModelDialog({
                       if (next.length) setAudience(GENDERS.filter((x) => next.includes(x)));
                     }}
                   />
-                  {g}
+                  {t(`ctlg.gender.${g}`)}
                 </label>
               ))}
             </div>
@@ -270,7 +273,15 @@ export function ModelDialog({
           </div>
           <div className={section}>
             <Label>{t("ctlg.model.printPlaces")}</Label>
-            <ListTable value={printPlaces} onChange={setPrintPlaces} max={12} maxLength={40} presets={PRINT_PLACE_PRESETS} testId="model-print-places" />
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1" data-testid="model-print-places">
+              {allowedPlaces.map((r) => (
+                <label key={r} className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={printPlaces.includes(r)} onCheckedChange={(v) => setPrintPlaces((x) => (v === true ? PLACE_ORDER.filter((p) => p === r || x.includes(p)) : x.filter((p) => p !== r)))} />
+                  {t(`ctlg.place.${r}`)}
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">{t("ctlg.model.placesHint")}</p>
           </div>
           <div className={section}>
             <Label>{t("ctlg.model.mockupViews")}</Label>
@@ -382,6 +393,5 @@ export function ModelDialog({
 }
 
 /** Hazir baski yerleri ve mockup gorunumleri (modelde secilir; mockup formunda yalnizca bunlar cikar). */
-const PRINT_PLACE_PRESETS = ["Ön", "Arka", "Sağ Kol", "Sol Kol", "Yaka", "Cep", "Sağ Omuz", "Sol Omuz"];
 const MOCKUP_VIEW_PRESETS = ["Model", "Flat lay", "Askıda", "Katlanmış", "Yakın çekim", "Ön", "Arka"];
 

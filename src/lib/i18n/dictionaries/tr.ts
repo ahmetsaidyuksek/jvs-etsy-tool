@@ -695,7 +695,7 @@ export const tr = {
         returnsId: "İade politikası ID",
         processing: "Hazırlık süresi (processing profile)",
         processingPlaceholder: "Hazırlık süresi seçin",
-        processingId: "Readiness state ID",
+        processingId: "Hazırlık durumu ID'si",
         useDefault: "Varsayılanı kullan",
         whoMade: "Kim yaptı?",
         whenMade: "Ne zaman yapıldı?",

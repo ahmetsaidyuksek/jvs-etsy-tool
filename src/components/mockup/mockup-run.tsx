@@ -20,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { MultiSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
+import { useValueLabel } from "@/lib/mockups/use-value-label";
 import type { TFunction } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/types";
 import {
@@ -1153,6 +1154,7 @@ function FilterBar({
   onClearAll: () => void;
 }) {
   const t = useT();
+  const valueLabel = useValueLabel();
   const dims: { key: keyof MockupFilters; label: string }[] = [
     { key: "garmentTypes", label: t("mockupRun.filters.garmentType") },
     { key: "genders", label: t("mockupRun.filters.gender") },
@@ -1176,6 +1178,7 @@ function FilterBar({
               value={filters[d.key]}
               onChange={(next) => onChange({ ...filters, [d.key]: next })}
               options={options[d.key]}
+              labels={Object.fromEntries(options[d.key].map((v) => [v, valueLabel(v)]))}
               placeholder={t("mockupRun.filters.all")}
             />
           </div>

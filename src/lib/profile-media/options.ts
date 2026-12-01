@@ -139,7 +139,7 @@ const ROLE_PLACEMENT: Record<DesignRole, readonly string[]> = {
 export function suggestPlacements(roles: readonly DesignRole[], list: readonly string[]): string[] {
   const want = new Set<string>();
   for (const r of roles) {
-    const hit = ROLE_PLACEMENT[r].find((c) => list.includes(c));
+    const hit = list.includes(r) ? r : ROLE_PLACEMENT[r].find((c) => list.includes(c));
     if (hit) want.add(hit);
   }
   return orderBySettings([...want], list);

@@ -8,10 +8,12 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/client";
 import { MultiSelect, SingleSelect } from "@/components/profiles/multi-select";
 import { optionsWith, type MockupOptionLists } from "@/lib/profile-media/options";
+import { ANGLES, valueLabelKey } from "@/lib/mockups/placements";
+import type { TranslationKey } from "@/lib/i18n/types";
 import { MOCKUP_AGE_GROUPS, SHADES, colorNameError, type CatalogModelOption, type MockupColorDTO, type Shade } from "@/lib/mockup-library/types";
 
-export type MockupFieldsValue = { colorId: string; garmentType: string; modelIds: string[]; ageGroup: string; genders: string[]; placements: string[]; views: string[]; viewNote: string };
-export const EMPTY_FIELDS: MockupFieldsValue = { colorId: "", garmentType: "", modelIds: [], ageGroup: "", genders: [], placements: [], views: [], viewNote: "" };
+export type MockupFieldsValue = { colorId: string; garmentType: string; modelIds: string[]; ageGroup: string; angle: string; genders: string[]; placements: string[]; views: string[]; viewNote: string };
+export const EMPTY_FIELDS: MockupFieldsValue = { colorId: "", garmentType: "", modelIds: [], ageGroup: "", angle: "", genders: [], placements: [], views: [], viewNote: "" };
 
 /** Mockup formu secenekleri: Ayarlar listeleri + katalog modelleri (Urun ve Cinsiyet katalogdan gelir). */
 export type MockupFormOptions = MockupOptionLists & { models?: CatalogModelOption[] };
@@ -54,7 +56,13 @@ export function MockupFields({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const patch = (p: Partial<MockupFieldsValue>) => onChange({ ...value, ...p });
+  /** Kayitli deger (rol, cinsiyet) -> ekran dili */
+  const label = (v: string) => {
+    const k = valueLabelKey(v);
+    return k ? t(k as TranslationKey) : v;
+  };
   const models = options.models ?? [];
+  const locked = models.length > 0 && value.modelIds.length === 0;
   // Tum secenekler katalog modellerinden: secili modeller (yoksa tum modeller) -> Kime, Baski yerleri, Gorunumler
   const scope = value.modelIds.length ? models.filter((m) => value.modelIds.includes(m.id)) : models;
   const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
@@ -96,8 +104,10 @@ export function MockupFields({
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-models`}>{t("mlib.fields.models")}</Label>
-          <MultiSelect id={`${idPrefix}-models`} className={CONTROL} value={value.modelIds} onChange={pickModels} options={models.map((m) => m.id)} labels={Object.fromEntries(models.map((m) => [m.id, m.label]))} placeholder={models.length ? t("mlib.fields.pickModels") : t("mlib.fields.noModels")} />
+          <SingleSelect id={`${idPrefix}-models`} className={CONTROL} value={value.modelIds[0] ?? ""} onChange={(v) => pickModels(v ? [v] : [])} options={models.map((m) => ({ value: m.id, label: m.label }))} placeholder={models.length ? t("mlib.fields.pickModels") : t("mlib.fields.noModels")} />
         </div>
+        {/* Once model: renk, yas, cinsiyet, yer, yon ve gorunum modelden gelir */}
+        <fieldset disabled={locked} className="contents">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor={`${idPrefix}-color`}>{t("mlib.fields.color")}</Label>
@@ -122,20 +132,26 @@ export function MockupFields({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-gender`}>{t("mlib.fields.gender")}</Label>
-          <MultiSelect id={`${idPrefix}-gender`} className={CONTROL} value={value.genders} onChange={(v) => patch({ genders: v })} options={genderOptions} />
+          <MultiSelect id={`${idPrefix}-gender`} className={CONTROL} value={value.genders} onChange={(v) => patch({ genders: v })} options={genderOptions} labels={Object.fromEntries(genderOptions.map((g) => [g, label(g)]))} />
         </div>
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor={`${idPrefix}-placement`}>{t("mlib.fields.placement")}</Label>
             {placementExtra}
           </div>
-          <MultiSelect id={`${idPrefix}-placement`} className={CONTROL} value={value.placements} onChange={(v) => patch({ placements: v })} options={placementOptions} placeholder={placementOptions.length ? undefined : t("mlib.fields.fromModels")} />
+          <MultiSelect id={`${idPrefix}-placement`} className={CONTROL} value={value.placements} onChange={(v) => patch({ placements: v })} options={placementOptions} labels={Object.fromEntries(placementOptions.map((p) => [p, label(p)]))} placeholder={placementOptions.length ? undefined : t("mlib.fields.fromModels")} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`${idPrefix}-angle`}>{t("ctlg.model.angleLabel")}</Label>
+          <SingleSelect id={`${idPrefix}-angle`} className={CONTROL} value={value.angle} onChange={(v) => patch({ angle: v })} options={ANGLES.map((a) => ({ value: a, label: t(`ctlg.angle.${a}`) }))} placeholder="—" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-view`}>{t("mlib.fields.view")}</Label>
           <MultiSelect id={`${idPrefix}-view`} className={CONTROL} value={value.views} onChange={(v) => patch({ views: v })} options={viewOptions} placeholder={viewOptions.length ? undefined : t("mlib.fields.fromModels")} />
         </div>
+        </fieldset>
       </div>
+      {locked && <p className="text-xs text-muted-foreground" data-testid="pick-model-first">{t("ctlg.model.pickModelFirst")}</p>}
       {adding && onNewColor && (
         <div className="flex flex-wrap items-end gap-2 rounded-md border border-dashed p-2" data-testid="new-color-form">
           <div className="space-y-1.5">

@@ -338,6 +338,8 @@ model MockupColor {
 model LibraryMockup {
   /// Yas grubu: adult | youth | baby (bos = belirtilmemis)
   ageGroup        String   @default("")
+  /// Yon / konum: front | back | right | left | close_* (bos = belirtilmemis)
+  angle           String   @default("")
   id           String              @id @default(cuid())
   colorId      String
   color        MockupColor         @relation(fields: [colorId], references: [id], onDelete: Restrict)

@@ -226,7 +226,10 @@ export const flowPartsDe: FlowParts = {
       removeChip: "{name} entfernen",
       chipAdd: "Hinzufügen (Enter)",
       ageGroup: "Altersgruppe",
-      genderHint: "Unisex-Modelle haben beide markiert; ein Damenmodell nur Female."
+      genderHint: "Unisex-Modelle haben beide markiert; ein Damenmodell nur Weiblich.",
+      placesHint: "Nach Kleidungsart: Schultern bei Kurzarm, Ärmel innen/außen bei Langarm, bei Shorts nur Brust/Rücken/Tasche.",
+      angleLabel: "Richtung / Position",
+      pickModelFirst: "Zuerst das Produktmodell wählen"
     },
     err: {
       name: "Der Name muss 1-{max} Zeichen lang sein.",
@@ -545,9 +548,36 @@ export const flowPartsDe: FlowParts = {
       }
     },
     age: {
-      adult: "Adult",
-      youth: "Youth",
+      adult: "Erwachsene",
+      youth: "Kinder",
       baby: "Baby"
+    },
+    gender: {
+      Male: "Männlich",
+      Female: "Weiblich"
+    },
+    place: {
+      front: "Brust",
+      back: "Rücken",
+      pocket: "Tasche (linke Brust)",
+      collar: "Nacken / Kragen",
+      shoulder_right: "Rechte Schulter",
+      shoulder_left: "Linke Schulter",
+      sleeve: "Rechter Ärmel außen",
+      sleeve_right_inner: "Rechter Ärmel innen",
+      sleeve_left_outer: "Linker Ärmel außen",
+      sleeve_left_inner: "Linker Ärmel innen"
+    },
+    angle: {
+      front: "Vorne",
+      back: "Hinten",
+      right: "Rechte Seite",
+      left: "Linke Seite",
+      close_print: "Nahaufnahme – Druck",
+      close_pocket: "Nahaufnahme – Tasche",
+      close_neck: "Nahaufnahme – Kragen",
+      close_sleeve: "Nahaufnahme – Ärmel",
+      close_fabric: "Nahaufnahme – Stoff"
     }
   },
   studio: {

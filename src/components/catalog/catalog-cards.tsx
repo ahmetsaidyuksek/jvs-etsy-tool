@@ -286,7 +286,7 @@ export function BrandView({ brand, models, colors, mockupWarnings = {} }: { bran
               </span>
             }
           >
-            <span className="text-xs text-muted-foreground">{[m.kind, t(`ctlg.age.${m.ageGroup}`), m.audience.join(" / "), sizeRange(m.sizes)].filter(Boolean).join(" · ") || "—"}</span>
+            <span className="text-xs text-muted-foreground">{[m.kind, t(`ctlg.age.${m.ageGroup}`), m.audience.map((a) => t(`ctlg.gender.${a as "Male" | "Female"}`)).join(" / "), sizeRange(m.sizes)].filter(Boolean).join(" · ") || "—"}</span>
             <span className="mt-auto flex items-center gap-2">
               {m.colorCount > 0 ? <SwatchRow swatches={m.swatches} total={m.colorCount} /> : <span className="text-xs text-amber-600 dark:text-amber-400">{t("ctlg.noColors")}</span>}
               {(mockupWarnings[m.key] ?? 0) > 0 && (

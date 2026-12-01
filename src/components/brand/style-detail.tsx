@@ -103,7 +103,7 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
           <Badge variant="secondary">{t(`ctlg.age.${style.ageGroup}`)}</Badge>
           {style.audience.map((a) => (
             <Badge key={a} variant="outline">
-              {a}
+              {t(`ctlg.gender.${a as "Male" | "Female"}`)}
             </Badge>
           ))}
         </div>

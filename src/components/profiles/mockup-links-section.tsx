@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/client";
+import { useValueLabel } from "@/lib/mockups/use-value-label";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { groupPlanByColor, missingColors, planAutoMatch, sortLinks, type ProfileLinkDTO } from "@/lib/mockup-library/matching";
 import { EMPTY_FILTERS, effectiveColorValue, filterMockups, type LibraryFilters, type LibraryMockupDTO, type LibraryState } from "@/lib/mockup-library/types";
@@ -32,10 +33,11 @@ const ALL = "__all__";
 
 function Badges({ m }: { m: LibraryMockupDTO }) {
   const t = useT();
+  const label = useValueLabel();
   const items: { t: string; kind: string }[] = [
     ...(m.garmentType ? [{ t: m.garmentType, kind: t("plinks.kindType") }] : []),
-    ...m.genders.map((g) => ({ t: g, kind: t("plinks.kindGender") })),
-    ...m.placements.map((g) => ({ t: g, kind: t("plinks.kindPlacement") })),
+    ...m.genders.map((g) => ({ t: label(g), kind: t("plinks.kindGender") })),
+    ...m.placements.map((g) => ({ t: label(g), kind: t("plinks.kindPlacement") })),
     ...m.views.map((g) => ({ t: g, kind: t("plinks.kindView") })),
     ...(m.viewNote ? [{ t: m.viewNote, kind: t("plinks.kindNote") }] : []),
   ];
@@ -97,7 +99,8 @@ function PickerDialog({
   const [filters, setFilters] = useState<LibraryFilters>({ ...EMPTY_FILTERS, color: sameName?.id ?? "" });
   const [q, setQ] = useState("");
   const [sel, setSel] = useState<ReadonlySet<string>>(new Set());
-  const used = (pick: (m: LibraryMockupDTO) => string[]) => [...new Set(mockups.flatMap(pick))].map((v) => ({ value: v, label: v }));
+  const valueLabel = useValueLabel();
+  const used = (pick: (m: LibraryMockupDTO) => string[]) => [...new Set(mockups.flatMap(pick))].map((v) => ({ value: v, label: valueLabel(v) }));
   const needle = q.trim().toLocaleLowerCase("tr");
   const visible = filterMockups(mockups, filters).filter((m) => !needle || `${m.fileName} ${m.colorName} ${m.viewNote} ${m.garmentType}`.toLocaleLowerCase("tr").includes(needle));
   const differing = targetColor ? [...sel].filter((id) => mockups.find((m) => m.id === id)?.colorName !== targetColor).length : 0;

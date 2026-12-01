@@ -226,7 +226,10 @@ export const flowPartsEn: FlowParts = {
       removeChip: "Remove {name}",
       chipAdd: "Add (Enter)",
       ageGroup: "Age group",
-      genderHint: "Unisex models have both checked; a women's model only Female."
+      genderHint: "Unisex models have both checked; a women's model only Female.",
+      placesHint: "By garment type: shoulders on short sleeves, sleeve inner/outer on long sleeves, only chest/back/pocket on shorts.",
+      angleLabel: "Angle / position",
+      pickModelFirst: "Pick the product model first"
     },
     err: {
       name: "Name must be 1-{max} characters.",
@@ -548,6 +551,33 @@ export const flowPartsEn: FlowParts = {
       adult: "Adult",
       youth: "Youth",
       baby: "Baby"
+    },
+    gender: {
+      Male: "Male",
+      Female: "Female"
+    },
+    place: {
+      front: "Chest",
+      back: "Back",
+      pocket: "Pocket (left chest)",
+      collar: "Neck / Collar",
+      shoulder_right: "Right Shoulder",
+      shoulder_left: "Left Shoulder",
+      sleeve: "Right Sleeve Outer",
+      sleeve_right_inner: "Right Sleeve Inner",
+      sleeve_left_outer: "Left Sleeve Outer",
+      sleeve_left_inner: "Left Sleeve Inner"
+    },
+    angle: {
+      front: "Front",
+      back: "Back",
+      right: "Right side",
+      left: "Left side",
+      close_print: "Close-up – Print",
+      close_pocket: "Close-up – Pocket",
+      close_neck: "Close-up – Neck",
+      close_sleeve: "Close-up – Sleeve",
+      close_fabric: "Close-up – Fabric"
     }
   },
   studio: {

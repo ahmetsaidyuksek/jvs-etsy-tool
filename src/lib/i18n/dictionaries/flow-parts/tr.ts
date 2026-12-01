@@ -225,7 +225,10 @@ export const flowPartsTr = {
       removeChip: "{name} kaldır",
       chipAdd: "Ekle (Enter)",
       ageGroup: "Yaş grubu",
-      genderHint: "Unisex modelde ikisi de işaretli; örneğin kadın modelinde yalnızca Female."
+      genderHint: "Unisex modelde ikisi de işaretli; örneğin kadın modelinde yalnızca Kadın.",
+      placesHint: "Modelin türüne göre: kısa kolda omuzlar, uzun kolda kol iç/dış, şortta yalnızca göğüs/sırt/cep.",
+      angleLabel: "Yön / Konum",
+      pickModelFirst: "Önce ürün modelini seçin"
     },
     err: {
       name: "Ad 1-{max} karakter olmalı.",
@@ -544,9 +547,36 @@ export const flowPartsTr = {
       }
     },
     age: {
-      adult: "Adult",
-      youth: "Youth",
-      baby: "Baby"
+      adult: "Yetişkin",
+      youth: "Çocuk",
+      baby: "Bebek"
+    },
+    gender: {
+      Male: "Erkek",
+      Female: "Kadın"
+    },
+    place: {
+      front: "Göğüs",
+      back: "Sırt",
+      pocket: "Cep (sol göğüs)",
+      collar: "Yaka / Ense",
+      shoulder_right: "Sağ Omuz",
+      shoulder_left: "Sol Omuz",
+      sleeve: "Sağ Kol Dış",
+      sleeve_right_inner: "Sağ Kol İç",
+      sleeve_left_outer: "Sol Kol Dış",
+      sleeve_left_inner: "Sol Kol İç"
+    },
+    angle: {
+      front: "Ön",
+      back: "Arka",
+      right: "Sağ yan",
+      left: "Sol yan",
+      close_print: "Yakın çekim – Baskı",
+      close_pocket: "Yakın çekim – Cep",
+      close_neck: "Yakın çekim – Yaka",
+      close_sleeve: "Yakın çekim – Kol",
+      close_fabric: "Yakın çekim – Kumaş"
     }
   },
   studio: {

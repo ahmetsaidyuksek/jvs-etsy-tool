@@ -5,6 +5,7 @@ import { registerCatalogModels } from "./catalog";
 import { CatalogError } from "./errors";
 import { cleanCosts, cleanSizes, cleanUnavailable } from "./model-core";
 import { audienceList, toAgeGroup, toGenders, type CatalogStyle } from "./types";
+import { toPlacementRoles } from "@/lib/mockups/placements";
 
 export const MAX_NAME = 80;
 const SAFE_LIST_MAX = 60;
@@ -69,7 +70,7 @@ function toStyle(m: ModelRow): CatalogStyle {
     kind: m.kind,
     ageGroup: toAgeGroup(m.ageGroup),
     audience: toGenders(audienceList(m.audience)),
-    printPlaces: parseList(m.printPlaces),
+    printPlaces: toPlacementRoles(parseList(m.printPlaces)),
     mockupViews: parseList(m.mockupViews),
     garmentType: m.kind,
     fabric: m.fabric,

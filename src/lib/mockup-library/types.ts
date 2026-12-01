@@ -26,7 +26,7 @@ export const asShade = (v: unknown): Shade => (v === "dark" ? "dark" : "light");
 export type CatalogModelOption = { id: string; label: string; kind: string; ageGroup: string; audience: string[]; colorIds: string[]; printPlaces: string[]; mockupViews: string[] };
 /** Mockup yas grubu ('' = belirtilmemis) */
 export const MOCKUP_AGE_GROUPS = ["adult", "youth", "baby"] as const;
-const ageGroupSchema = z.string().max(10).optional();
+const ageGroupSchema = z.string().max(20).optional();
 /** Gecerli yas grubu ya da bos. */
 export const asMockupAge = (v: unknown): string => ((MOCKUP_AGE_GROUPS as readonly unknown[]).includes(v) ? (v as string) : "");
 
@@ -41,6 +41,7 @@ export type LibraryMockupDTO = {
   /** Bagli katalog modelleri (bos = eski Tisort turu kurali) */
   modelIds: string[];
   ageGroup: string;
+  angle: string;
   genders: string[];
   placements: string[];
   /** Etkin gorunumler (views bossa eski viewLabel) */
@@ -119,6 +120,7 @@ export const prepareLibraryMockupSchema = z
     garmentType: garment.optional(),
     modelIds: modelIdsSchema,
     ageGroup: ageGroupSchema,
+    angle: ageGroupSchema,
     genders: selectionSchema("Cinsiyet"),
     placements: selectionSchema("Tasarım yeri"),
     views: selectionSchema("Görünüm"),
@@ -135,6 +137,7 @@ export const libraryImportFileSchema = z.object({
   garmentType: garment.optional(),
   modelIds: modelIdsSchema,
   ageGroup: ageGroupSchema,
+  angle: ageGroupSchema,
   genders: selectionSchema("Cinsiyet"),
   placements: selectionSchema("Tasarım yeri"),
   views: selectionSchema("Görünüm"),
@@ -145,6 +148,7 @@ export type LibraryImportFile = z.input<typeof libraryImportFileSchema>;
 export const libraryMockupPatchSchema = z.object({
   colorId: id64.optional(),
   ageGroup: ageGroupSchema,
+  angle: ageGroupSchema,
   garmentType: garment.optional(),
   modelIds: modelIdsSchema,
   genders: selectionSchema("Cinsiyet"),
