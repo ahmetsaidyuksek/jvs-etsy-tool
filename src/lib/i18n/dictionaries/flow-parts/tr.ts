@@ -390,7 +390,8 @@ export const flowPartsTr = {
       mockupHint: "Bu profille tasarım üretildiğinde tasarım her rengin üstüne otomatik basılsın: chart tasarımsız olarak boş mockup kütüphanesine eklenir, her renge baskı kutusu konur ve bu profile bağlanır.",
       mockupSave: "Boş mockup olarak kaydet ({count} sayfa)",
       mockupSaved: "{count} renk chart'ı boş mockup olarak eklendi ve profile bağlandı.",
-      mockupTooMany: "Bir mockup'ta en fazla {max} kutu olabilir: sayfa başına {max} ya da daha az renk seçin."
+      mockupTooMany: "Bir mockup'ta en fazla {max} kutu olabilir: sayfa başına {max} ya da daha az renk seçin.",
+      sizePerModel: "Beden tablosu her model için ayrıdır; diğer chart'lar profildeki tüm modellerin toplamıdır."
     },
     order: {
       alpha: "A–Z",

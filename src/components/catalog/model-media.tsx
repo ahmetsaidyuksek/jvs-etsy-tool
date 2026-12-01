@@ -342,6 +342,7 @@ export function ChartDialog({
   storeName,
   picker,
   onSaveMockup,
+  sizeModels,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -354,6 +355,8 @@ export function ChartDialog({
   picker?: ReactNode;
   /** Profilde: renk chart'ini bos mockup (baski kutulu) olarak kaydet */
   onSaveMockup?: ChartMockupSave;
+  /** Profilde: beden tablosu modele ozel (secilir); diger chart'lar `style`/`colors` (tum modellerin toplami) */
+  sizeModels?: { key: string; label: string; style: CatalogStyle }[];
 }) {
   const t = useT();
   const [kind, setKind] = useState<ChartKind>("size");
@@ -369,8 +372,12 @@ export function ChartDialog({
   const [unit, setUnit] = useState<ChartUnit>("both");
   // Bedenler: hepsi acik gelir; isaret kaldirilan beden beden tablosunda ve renk tablosunun beden satirinda yazilmaz.
   const [offSizes, setOffSizes] = useState<Set<string>>(new Set());
-  const chartSizes = useMemo(() => style.sizes.filter((s) => !offSizes.has(s)), [style.sizes, offSizes]);
-  const [showSleeve, setShowSleeve] = useState(Object.values(style.sizeChart).some((r) => r.sleeve > 0));
+  // Beden tablosu: profilde secilen modelin olculeri; renk chart'i ve digerleri: style (toplam)
+  const [sizeIdx, setSizeIdx] = useState(0);
+  const sizeStyle = kind === "size" && sizeModels?.length ? sizeModels[Math.min(sizeIdx, sizeModels.length - 1)].style : style;
+  const sizeSrc = sizeStyle.sizes;
+  const chartSizes = useMemo(() => sizeSrc.filter((s) => !offSizes.has(s)), [sizeSrc, offSizes]);
+  const [showSleeve, setShowSleeve] = useState(Object.values((sizeModels?.[0]?.style ?? style).sizeChart).some((r) => r.sleeve > 0));
   const [order, setOrder] = useState<ColorOrder>("alpha");
   const [care, setCare] = useState<CareItem[]>(["washCold", "insideOut", "noBleach", "tumbleLow", "noIronPrint", "noDryClean"]);
   const [orderLines, setOrderLines] = useState("Choose your size\nChoose your color\nAdd personalization (if any)\nAdd to cart and check out");
@@ -410,14 +417,14 @@ export function ChartDialog({
   const pageCount = pages.length;
   const pageIdx = Math.min(page, pageCount - 1);
   const dataFor = useCallback(
-    (i: number): ChartData => ({ brand: style.brand, code: style.style, name: style.name, sizes: chartSizes, sizeChart: style.sizeChart, colors: kind === "color" ? pages[i] : allColors, colorSizes: kind === "color" ? chartSizes : [] }),
-    [style, pages, allColors, kind, chartSizes],
+    (i: number): ChartData => ({ brand: sizeStyle.brand, code: sizeStyle.style, name: sizeStyle.name, sizes: chartSizes, sizeChart: sizeStyle.sizeChart, colors: kind === "color" ? pages[i] : allColors, colorSizes: kind === "color" ? chartSizes : [] }),
+    [sizeStyle, pages, allColors, kind, chartSizes],
   );
   const data: ChartData = useMemo(() => dataFor(pageIdx), [dataFor, pageIdx]);
   const opts: ChartOptions = useMemo(
     () => ({
       title: resolveChartTitle(titles[kind], st.shopName || storeName, kind),
-      subtitle,
+      subtitle: kind === "size" && sizeModels?.length ? [`${sizeStyle.brand} ${sizeStyle.style}`.trim(), sizeStyle.name].filter(Boolean).join(" · ") : subtitle,
       footer: footers[kind],
       theme: "light",
       accent: st.colors.accent,
@@ -448,7 +455,7 @@ export function ChartDialog({
       design: kind === "color" ? design : null,
       designScale,
     }),
-    [titles, kind, subtitle, footers, unit, showSleeve, care, orderLines, detailLines, st, logo, bgImage, storeName, design, designScale],
+    [titles, kind, subtitle, footers, unit, showSleeve, care, orderLines, detailLines, st, logo, bgImage, storeName, design, designScale, sizeModels, sizeStyle],
   );
 
   /** Cok sayfali renk tablosunda alt nota "1 / 3" eklenir. */
@@ -512,7 +519,7 @@ export function ChartDialog({
     }
   }
 
-  const warn = kind === "size" && Object.keys(style.sizeChart).length === 0 ? t("ctlg.chart.noSizes") : kind === "color" && colors.length === 0 ? t("ctlg.chart.noColors") : null;
+  const warn = kind === "size" && Object.keys(sizeStyle.sizeChart).length === 0 ? t("ctlg.chart.noSizes") : kind === "color" && colors.length === 0 ? t("ctlg.chart.noColors") : null;
   const fontOptions = GOOGLE_FONTS.map((f) => ({ value: f, label: f }));
   const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -541,19 +548,19 @@ export function ChartDialog({
                 <p className="text-xs text-muted-foreground">{t("ctlg.chart.titleHint")}</p>
                 <p className="truncate text-xs" data-testid="chart-title-resolved">→ {resolveChartTitle(titles[kind], st.shopName || storeName, kind) || "—"}</p>
               </div>
-              {(kind === "size" || kind === "color") && style.sizes.length > 0 && (
+              {(kind === "size" || kind === "color") && sizeSrc.length > 0 && (
                 <div className="space-y-1" data-testid="chart-sizes">
                   <div className="flex items-center gap-2">
                     <Label>{t("ctlg.chart.sizesLabel")}</Label>
                     <button type="button" className="ml-auto text-xs text-primary hover:underline" onClick={() => setOffSizes(new Set())}>
                       {t("ctlg.chart.sizesAll")}
                     </button>
-                    <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => setOffSizes(new Set(style.sizes))}>
+                    <button type="button" className="text-xs text-muted-foreground hover:underline" onClick={() => setOffSizes(new Set(sizeSrc))}>
                       {t("ctlg.chart.sizesNone")}
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1">
-                    {style.sizes.map((s) => (
+                    {sizeSrc.map((s) => (
                       <label key={s} className="flex items-center gap-1.5 text-xs">
                         <Checkbox
                           checked={!offSizes.has(s)}
@@ -577,6 +584,13 @@ export function ChartDialog({
                 <Label>{t("ctlg.chart.subtitle")}</Label>
                 <Input value={subtitle} maxLength={120} onChange={(e) => setSubtitle(e.target.value)} />
               </div>
+              {kind === "size" && sizeModels && sizeModels.length > 1 && (
+                <div className="space-y-1" data-testid="chart-size-model">
+                  <Label>{t("ctlg.chart.modelPick")}</Label>
+                  <SingleSelect value={String(sizeIdx)} onChange={(v) => (setSizeIdx(Number(v) || 0), setOffSizes(new Set()))} options={sizeModels.map((m, i) => ({ value: String(i), label: m.label }))} />
+                  <p className="text-xs text-muted-foreground">{t("ctlg.chart.sizePerModel")}</p>
+                </div>
+              )}
               {kind === "size" && (
                 <>
                   <div className="space-y-1">

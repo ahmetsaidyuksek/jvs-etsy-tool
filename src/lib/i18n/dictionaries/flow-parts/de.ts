@@ -391,7 +391,8 @@ export const flowPartsDe: FlowParts = {
       mockupHint: "Jedes Design dieses Profils automatisch auf jede Farbe setzen: Die Tabelle wird ohne Design in die Blank-Mockup-Bibliothek gelegt, bekommt auf jeder Farbe einen Druckbereich und wird mit diesem Profil verknüpft.",
       mockupSave: "Als Blank-Mockup speichern ({count} Seiten)",
       mockupSaved: "{count} Farbtabellen wurden als Blank-Mockups hinzugefügt und verknüpft.",
-      mockupTooMany: "Ein Mockup hat höchstens {max} Bereiche: wähle {max} oder weniger Farben pro Seite."
+      mockupTooMany: "Ein Mockup hat höchstens {max} Bereiche: wähle {max} oder weniger Farben pro Seite.",
+      sizePerModel: "Die Maßtabelle gilt pro Modell; die anderen Charts fassen alle Modelle des Profils zusammen."
     },
     order: {
       alpha: "A–Z",
