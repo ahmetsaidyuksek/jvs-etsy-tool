@@ -588,7 +588,7 @@ export function ChartDialog({
                   </div>
                   <div className="space-y-1">
                     <Label>{t("ctlg.chart.perPage")}</Label>
-                    <SingleSelect value={String(perPage)} onChange={(v) => (setPerPage(Number(v) || 24), setPage(0))} options={[6, 9, 12, 16, 20, 24, 30, 36, 48, 999].map((n) => ({ value: String(n), label: n === 999 ? t("ctlg.chart.allOnOne") : String(n) }))} />
+                    <SingleSelect value={String(perPage)} onChange={(v) => (setPerPage(Number(v) || 24), setPage(0))} options={[5, 9, 12, 16, 20, 24, 30, 36, 48, 999].map((n) => ({ value: String(n), label: n === 999 ? t("ctlg.chart.allOnOne") : String(n) }))} />
                     <p className="text-xs text-muted-foreground">{t("ctlg.chart.pagesInfo", { colors: allColors.length, pages: pageCount })}</p>
                   </div>
                   {pageCount > 1 && (

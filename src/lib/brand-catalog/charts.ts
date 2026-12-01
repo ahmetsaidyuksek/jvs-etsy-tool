@@ -411,17 +411,20 @@ function drawColors(e: Env, d: ChartData, top: number) {
     fit(ctx, text, W - 240, 48 * e.bs, e.weight + 100 > 900 ? 900 : e.weight + 100, e.bf, 18);
     ctx.fillText(text, W / 2, bottom + 75);
   }
+  // 5 renk (sutun secilmemisse): zar dizilimi, 4 kosede 1 ortada (3x3 izgarada 0,2,4,6,8. hucreler)
+  const dice = n === 5 && !o.columns;
   const auto = n <= 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : n <= 30 ? 5 : n <= 42 ? 6 : 7;
-  const cols = Math.max(1, Math.min(10, o.columns || auto));
-  const rows = Math.max(1, Math.ceil(n / cols));
+  const cols = dice ? 3 : Math.max(1, Math.min(10, o.columns || auto));
+  const rows = dice ? 3 : Math.max(1, Math.ceil(n / cols));
   const cellW = (W - 200) / cols;
   const cellH = (bottom - top) / rows;
-  const sw = Math.min(cellW * 0.62, cellH * 0.62);
+  const sw = Math.min(cellW * (dice ? 0.72 : 0.62), cellH * (dice ? 0.72 : 0.62));
+  const slot = (i: number) => (dice ? [0, 2, 4, 6, 8][i] : i);
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   d.colors.forEach((c, i) => {
-    const cx = 100 + cellW * (i % cols) + cellW / 2;
-    const cy = top + cellH * Math.floor(i / cols);
+    const cx = 100 + cellW * (slot(i) % cols) + cellW / 2;
+    const cy = top + cellH * Math.floor(slot(i) / cols);
     swatch(ctx, o.swatch ?? "square", cx - sw / 2, cy + 10, sw, c.hex ?? "#CCCCCC", p.line, o.radius ?? 24);
     if (o.design) {
       // Tisortte gogus alani; kare/dairede ortada
