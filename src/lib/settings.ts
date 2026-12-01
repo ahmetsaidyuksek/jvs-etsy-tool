@@ -2,6 +2,8 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import {
   MOCKUP_OPTION_KEYS,
+  MOCKUP_OPTION_LABELS,
+  validateOptionList,
   MOCKUP_OPTION_KINDS,
   defaultMockupOptionLists,
   parseOptionList,
@@ -172,6 +174,19 @@ export async function getMockupOptions(): Promise<MockupOptionLists> {
 
 export async function saveMockupOptions(lists: MockupOptionLists): Promise<void> {
   for (const k of MOCKUP_OPTION_KINDS) await setSetting(MOCKUP_OPTION_KEYS[k], JSON.stringify(lists[k]));
+}
+
+/** Kategori / tema listesine yeni deger ekler (varsa dokunmaz). Guncel listeyi doner. */
+export async function addMockupOption(kind: "categories" | "themes", value: string): Promise<string[]> {
+  const lists = await getMockupOptions();
+  const v = value.trim();
+  const list = lists[kind];
+  if (list.some((x) => x.toLocaleLowerCase("tr") === v.toLocaleLowerCase("tr"))) return list;
+  const next = [...list, v];
+  const r = validateOptionList(next, MOCKUP_OPTION_LABELS[kind]);
+  if (!r.ok) throw new Error(r.error);
+  await setSetting(MOCKUP_OPTION_KEYS[kind], JSON.stringify(r.list));
+  return r.list;
 }
 
 export async function resetMockupOptions(): Promise<void> {

@@ -50,6 +50,8 @@ export async function importLibraryMockups(input: { files: LibraryImportFile[]; 
           viewNote: note,
           ageGroup: asMockupAge(f.ageGroup),
           angle: asAngle(f.angle),
+          categories: JSON.stringify(cleanSelection(f.categories ?? []).slice(0, 10)),
+          themes: JSON.stringify(cleanSelection(f.themes ?? []).slice(0, 10)),
           rank,
           fileName,
           originalName: meta.name.slice(0, 255),

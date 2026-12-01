@@ -544,7 +544,11 @@ export const flowPartsTr = {
       action: {
         upload: "Mockup yükle",
         box: "Kutu çiz"
-      }
+      },
+      category: "Kategori",
+      theme: "Tema",
+      addNew: "+ Yeni",
+      newPh: "Yeni değer, Enter"
     },
     age: {
       adult: "Yetişkin",

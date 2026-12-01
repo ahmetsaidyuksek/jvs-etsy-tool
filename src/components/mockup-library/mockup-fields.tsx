@@ -9,14 +9,16 @@ import { useT } from "@/lib/i18n/client";
 import { MultiSelect, SingleSelect } from "@/components/profiles/multi-select";
 import { optionsWith, type MockupOptionLists } from "@/lib/profile-media/options";
 import { ANGLES, valueLabelKey } from "@/lib/mockups/placements";
+import { toast } from "sonner";
+import { addMockupOptionAction } from "@/app/(dashboard)/bos-mockuplar/actions";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { MOCKUP_AGE_GROUPS, SHADES, colorNameError, type CatalogModelOption, type MockupColorDTO, type Shade } from "@/lib/mockup-library/types";
 
-export type MockupFieldsValue = { colorId: string; garmentType: string; modelIds: string[]; ageGroup: string; angle: string; genders: string[]; placements: string[]; views: string[]; viewNote: string };
-export const EMPTY_FIELDS: MockupFieldsValue = { colorId: "", garmentType: "", modelIds: [], ageGroup: "", angle: "", genders: [], placements: [], views: [], viewNote: "" };
+export type MockupFieldsValue = { colorId: string; garmentType: string; modelIds: string[]; ageGroup: string; angle: string; categories: string[]; themes: string[]; genders: string[]; placements: string[]; views: string[]; viewNote: string };
+export const EMPTY_FIELDS: MockupFieldsValue = { colorId: "", garmentType: "", modelIds: [], ageGroup: "", angle: "", categories: [], themes: [], genders: [], placements: [], views: [], viewNote: "" };
 
 /** Mockup formu secenekleri: Ayarlar listeleri + katalog modelleri (Urun ve Cinsiyet katalogdan gelir). */
-export type MockupFormOptions = MockupOptionLists & { models?: CatalogModelOption[] };
+export type MockupFormOptions = MockupOptionLists & { models?: CatalogModelOption[]; /** Tema onerisi: magaza bolum adlari */ sectionNames?: string[] };
 
 /** Tum kontroller AYNI genislik/yukseklikte (tetik: outline dugme h-8, w-44). */
 const CONTROL = "w-44";
@@ -26,6 +28,47 @@ const CONTROL = "w-44";
  * Yukleme satirinda, duzenleme penceresinde ve Drive ice aktarmada ayni bilesen kullanilir (ayni gorunum).
  * `onNewColor` verilirse "Yeni renk ekle" satir ici formu acilir; basariyla eklenen rengin kimligini donmelidir.
  */
+/** Coklu secim + listeye yeni deger ekleme (Ayarlar listesine kaydedilir, yeni deger secilir). */
+function OptionPick({ id, label, kind, value, onChange, base, onAdded }: { id: string; label: string; kind: "categories" | "themes"; value: string[]; onChange: (v: string[]) => void; base: string[]; onAdded: (list: string[]) => void }) {
+  const t = useT();
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function add() {
+    const v = draft.trim();
+    if (!v) return;
+    setBusy(true);
+    const r = await addMockupOptionAction(kind, v);
+    setBusy(false);
+    if (!r.ok) return void toast.error(r.error);
+    onAdded(r.data);
+    const hit = r.data.find((x) => x.toLocaleLowerCase("tr") === v.toLocaleLowerCase("tr")) ?? v;
+    if (!value.includes(hit)) onChange([...value, hit]);
+    setDraft("");
+    setAdding(false);
+  }
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        <button type="button" className="text-xs text-primary hover:underline" onClick={() => setAdding((a) => !a)}>
+          {t("ctlg.mock.addNew")}
+        </button>
+      </div>
+      {adding ? (
+        <div className="flex w-44 gap-1">
+          <Input className="h-8" autoFocus value={draft} maxLength={40} placeholder={t("ctlg.mock.newPh")} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void add())} />
+          <Button type="button" size="icon-sm" variant="outline" disabled={busy || !draft.trim()} onClick={() => void add()} aria-label={t("mlib.fields.add")}>
+            <Plus />
+          </Button>
+        </div>
+      ) : (
+        <MultiSelect id={id} className={CONTROL} value={value} onChange={onChange} options={base} />
+      )}
+    </div>
+  );
+}
+
 export function MockupFields({
   value,
   onChange,
@@ -43,7 +86,7 @@ export function MockupFields({
   options: MockupFormOptions;
   idPrefix: string;
   /** Mevcut mockup duzenlenirken: listede artik olmayan degerler kaybolmasin */
-  keep?: Partial<Pick<MockupFieldsValue, "garmentType" | "genders" | "placements" | "views">>;
+  keep?: Partial<Pick<MockupFieldsValue, "garmentType" | "genders" | "placements" | "views" | "categories" | "themes">>;
   /** "Tasarım yeri" etiketinin yaninda ek (ör. "Kutulardan öner") */
   placementExtra?: ReactNode;
   onNewColor?: (name: string, shade: Shade) => Promise<string | null>;
@@ -62,6 +105,8 @@ export function MockupFields({
     return k ? t(k as TranslationKey) : v;
   };
   const models = options.models ?? [];
+  // Kategori / tema listeleri: formdan eklenenler hemen gorunsun diye yerel kopya
+  const [lists, setLists] = useState({ categories: options.categories ?? [], themes: options.themes ?? [] });
   const locked = models.length > 0 && value.modelIds.length === 0;
   // Tum secenekler katalog modellerinden: secili modeller (yoksa tum modeller) -> Kime, Baski yerleri, Gorunumler
   const scope = value.modelIds.length ? models.filter((m) => value.modelIds.includes(m.id)) : models;
@@ -145,6 +190,8 @@ export function MockupFields({
           <Label htmlFor={`${idPrefix}-angle`}>{t("ctlg.model.angleLabel")}</Label>
           <SingleSelect id={`${idPrefix}-angle`} className={CONTROL} value={value.angle} onChange={(v) => patch({ angle: v })} options={ANGLES.map((a) => ({ value: a, label: t(`ctlg.angle.${a}`) }))} placeholder="—" />
         </div>
+        <OptionPick id={`${idPrefix}-category`} label={t("ctlg.mock.category")} kind="categories" value={value.categories} onChange={(v) => patch({ categories: v })} base={optionsWith(lists.categories, keep?.categories)} onAdded={(l) => setLists((x) => ({ ...x, categories: l }))} />
+        <OptionPick id={`${idPrefix}-theme`} label={t("ctlg.mock.theme")} kind="themes" value={value.themes} onChange={(v) => patch({ themes: v })} base={optionsWith([...new Set([...lists.themes, ...(options.sectionNames ?? [])])], keep?.themes)} onAdded={(l) => setLists((x) => ({ ...x, themes: l }))} />
         <div className="space-y-1.5">
           <Label htmlFor={`${idPrefix}-view`}>{t("mlib.fields.view")}</Label>
           <MultiSelect id={`${idPrefix}-view`} className={CONTROL} value={value.views} onChange={(v) => patch({ views: v })} options={viewOptions} placeholder={viewOptions.length ? undefined : t("mlib.fields.fromModels")} />

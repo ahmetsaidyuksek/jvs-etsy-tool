@@ -340,6 +340,10 @@ model LibraryMockup {
   ageGroup        String   @default("")
   /// Yon / konum: front | back | right | left | close_* (bos = belirtilmemis)
   angle           String   @default("")
+  /// Kategori listesi (JSON: Aile, Cift, Bridesmaids, Grup, Crew...)
+  categories      String   @default("[]")
+  /// Tema listesi (JSON: Christmas, Thanksgiving... ya da bolum adlari)
+  themes          String   @default("[]")
   id           String              @id @default(cuid())
   colorId      String
   color        MockupColor         @relation(fields: [colorId], references: [id], onDelete: Restrict)

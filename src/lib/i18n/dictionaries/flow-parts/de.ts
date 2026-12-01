@@ -545,7 +545,11 @@ export const flowPartsDe: FlowParts = {
       action: {
         upload: "Mockup hochladen",
         box: "Bereich zeichnen"
-      }
+      },
+      category: "Kategorie",
+      theme: "Thema",
+      addNew: "+ Neu",
+      newPh: "Neuer Wert, Enter"
     },
     age: {
       adult: "Erwachsene",

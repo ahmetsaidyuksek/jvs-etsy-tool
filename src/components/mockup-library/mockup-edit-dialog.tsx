@@ -135,6 +135,8 @@ export function MockupEditDialog({
     modelIds: mockup.modelIds,
     ageGroup: mockup.ageGroup,
     angle: mockup.angle,
+    categories: mockup.categories,
+    themes: mockup.themes,
     genders: mockup.genders,
     placements: mockup.placements,
     views: mockup.views,
@@ -147,6 +149,8 @@ export function MockupEditDialog({
     !same(fields.modelIds, mockup.modelIds) ||
     fields.ageGroup !== mockup.ageGroup ||
     fields.angle !== mockup.angle ||
+    !same(fields.categories, mockup.categories) ||
+    !same(fields.themes, mockup.themes) ||
     !same(fields.genders, mockup.genders) ||
     !same(fields.placements, mockup.placements) ||
     !same(fields.views, mockup.views) ||

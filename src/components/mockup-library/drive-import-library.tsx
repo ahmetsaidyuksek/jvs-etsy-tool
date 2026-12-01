@@ -53,6 +53,8 @@ export function DriveImportLibrary({
           modelIds: r.fields.modelIds,
           ageGroup: r.fields.ageGroup,
           angle: r.fields.angle,
+          categories: r.fields.categories,
+          themes: r.fields.themes,
           genders: r.fields.genders,
           placements: r.fields.placements,
           views: r.fields.views,

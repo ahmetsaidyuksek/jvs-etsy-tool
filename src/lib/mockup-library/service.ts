@@ -14,7 +14,7 @@ import {
 } from "@/lib/drive";
 import { copyBoxesForTarget, validBoxCopyTargets } from "@/lib/copy/plan";
 import { parsePrintAreas, sanitizePrintAreas, type PrintArea } from "@/lib/mockups/geometry";
-import { cleanSelection } from "@/lib/profile-media/options";
+import { cleanSelection, parseStoredList } from "@/lib/profile-media/options";
 import { IMAGE_MIME_TYPES, MAX_VIEW_LENGTH, mockupFieldsOf, mockupFileName, uniqueFileName, viewLabelOf, type BlankMockupDTO, type MediaStatus } from "@/lib/profile-media/types";
 import { UploadError, errorMessage as message } from "@/lib/uploads/core";
 import { resolveLinkedMockups } from "./links";
@@ -63,6 +63,8 @@ function mockupDTO(r: Row): LibraryMockupDTO {
     modelIds: parseIdList(r.modelIds),
     ageGroup: r.ageGroup,
     angle: r.angle,
+    categories: parseStoredList(r.categories),
+    themes: parseStoredList(r.themes),
     genders: [...f.genders],
     placements: [...f.placements],
     views: [...f.views],
@@ -333,6 +335,11 @@ export async function importProfileColors(profileId: string): Promise<{ state: L
 // --- Yukleme ---------------------------------------------------------------------------------
 
 /** Mockup formu: katalogdaki modeller ("Marka Kod – Ad"), Tur ve Kime ile. */
+/** Tema secenekleri icin magaza bolum adlari. */
+export async function listSectionNames(): Promise<string[]> {
+  return (await prisma.section.findMany({ select: { name: true }, orderBy: { name: "asc" } })).map((s) => s.name);
+}
+
 export async function listCatalogModelOptions(): Promise<CatalogModelOption[]> {
   const rows = await prisma.catalogModel.findMany({ select: { id: true, code: true, name: true, kind: true, ageGroup: true, audience: true, printPlaces: true, mockupViews: true, brand: { select: { name: true } }, colors: { select: { colorId: true } } }, orderBy: [{ brand: { name: "asc" } }, { code: "asc" }, { name: "asc" }] });
   return rows.map((m) => ({ id: m.id, label: [m.brand.name, m.code, m.code && m.name ? "–" : "", m.name].filter(Boolean).join(" "), kind: m.kind, ageGroup: toAgeGroup(m.ageGroup), audience: toGenders(audienceList(m.audience)), colorIds: m.colors.map((c) => c.colorId), printPlaces: (() => { const ok = placesForModel(m.kind, m.name); const mine = toPlacementRoles(parseIdList(m.printPlaces)).filter((r) => ok.includes(r)); return mine.length ? mine : ok; })(), mockupViews: parseIdList(m.mockupViews) }));
@@ -348,9 +355,9 @@ async function existingModelIds(ids: readonly string[]): Promise<string[]> {
 
 export type PreparedLibraryMockup = { id: string; fileName: string; uploadUrl: string };
 
-function cleanFields(v: { ageGroup?: string; angle?: string; genders?: string[]; placements?: string[]; views?: string[]; garmentType?: string; viewNote?: string; modelIds?: string[] }) {
+function cleanFields(v: { ageGroup?: string; angle?: string; categories?: string[]; themes?: string[]; genders?: string[]; placements?: string[]; views?: string[]; garmentType?: string; viewNote?: string; modelIds?: string[] }) {
   const sel = { genders: cleanSelection(v.genders ?? []), placements: cleanSelection(v.placements ?? []), views: cleanSelection(v.views ?? []) };
-  return { ...sel, ageGroup: asMockupAge(v.ageGroup), angle: asAngle(v.angle), garmentType: (v.garmentType ?? "").trim(), viewNote: (v.viewNote ?? "").trim(), modelIds: [...new Set(v.modelIds ?? [])] };
+  return { ...sel, ageGroup: asMockupAge(v.ageGroup), angle: asAngle(v.angle), categories: cleanSelection(v.categories ?? []).slice(0, 10), themes: cleanSelection(v.themes ?? []).slice(0, 10), garmentType: (v.garmentType ?? "").trim(), viewNote: (v.viewNote ?? "").trim(), modelIds: [...new Set(v.modelIds ?? [])] };
 }
 
 /** Satir (pending) + Drive resumable oturumu; dosya baytlari sunucudan gecmez. */
@@ -377,6 +384,8 @@ export async function prepareLibraryMockup(raw: PrepareLibraryMockupInput, origi
       viewNote: f.viewNote,
       ageGroup: f.ageGroup,
       angle: f.angle,
+      categories: JSON.stringify(f.categories),
+      themes: JSON.stringify(f.themes),
       genders: JSON.stringify(f.genders),
       placements: JSON.stringify(f.placements),
       views: JSON.stringify(f.views),
@@ -458,6 +467,8 @@ export type LibraryMockupPatch = {
   modelIds?: string[];
   ageGroup?: string;
   angle?: string;
+  categories?: string[];
+  themes?: string[];
   genders?: string[];
   placements?: string[];
   views?: string[];
@@ -469,7 +480,7 @@ export type LibraryMockupPatch = {
 export async function updateLibraryMockup(id: string, patch: LibraryMockupPatch): Promise<LibraryState> {
   const row = await prisma.libraryMockup.findUnique({ where: { id }, include: { color: true } });
   if (!row) throw new UploadError("Mockup bulunamadı.");
-  const data: { ageGroup?: string; angle?: string; colorId?: string; garmentType?: string; modelIds?: string; viewLabel?: string; genders?: string; placements?: string; views?: string; viewNote?: string; printAreas?: string; fileName?: string } = {};
+  const data: { ageGroup?: string; angle?: string; categories?: string; themes?: string; colorId?: string; garmentType?: string; modelIds?: string; viewLabel?: string; genders?: string; placements?: string; views?: string; viewNote?: string; printAreas?: string; fileName?: string } = {};
   let colorName = row.color.name;
   if (patch.colorId !== undefined && patch.colorId !== row.colorId) {
     const c = await prisma.mockupColor.findUnique({ where: { id: patch.colorId } });
@@ -484,6 +495,8 @@ export async function updateLibraryMockup(id: string, patch: LibraryMockupPatch)
   }
   if (patch.ageGroup !== undefined) data.ageGroup = asMockupAge(patch.ageGroup);
   if (patch.angle !== undefined) data.angle = asAngle(patch.angle);
+  if (patch.categories !== undefined) data.categories = JSON.stringify(cleanSelection(patch.categories).slice(0, 10));
+  if (patch.themes !== undefined) data.themes = JSON.stringify(cleanSelection(patch.themes).slice(0, 10));
   if (patch.modelIds !== undefined) data.modelIds = JSON.stringify(await existingModelIds(patch.modelIds));
   const cur = mockupFieldsOf(row);
   const sel = { genders: cur.genders as string[], placements: cur.placements as string[], views: cur.views as string[] };

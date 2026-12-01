@@ -545,7 +545,11 @@ export const flowPartsEn: FlowParts = {
       action: {
         upload: "Upload mockup",
         box: "Draw box"
-      }
+      },
+      category: "Category",
+      theme: "Theme",
+      addNew: "+ New",
+      newPh: "New value, Enter"
     },
     age: {
       adult: "Adult",

@@ -20,6 +20,7 @@ import { SingleSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { valueLabelKey } from "@/lib/mockups/placements";
+import { useValueLabel } from "@/lib/mockups/use-value-label";
 import { checkFile, guessMime, mediaThumbUrl, readImageSize, PREVIEW_PX } from "@/lib/profile-media/client";
 import { putFile } from "@/lib/uploads/browser";
 import { EMPTY_FILTERS, filterMockups, type LibraryFilters, type LibraryMockupDTO, type LibraryState } from "@/lib/mockup-library/types";
@@ -56,6 +57,8 @@ function Badges({ m, modelLabel }: { m: LibraryMockupDTO; modelLabel: (id: strin
         : []),
     ...(m.ageGroup ? [{ t: t(`ctlg.age.${m.ageGroup as "adult" | "youth" | "baby"}`), kind: t("ctlg.model.ageGroup") }] : []),
     ...(m.angle ? [{ t: t(`ctlg.angle.${m.angle}` as TranslationKey), kind: t("ctlg.model.angleLabel") }] : []),
+    ...m.categories.map((c) => ({ t: c, kind: t("ctlg.mock.category") })),
+    ...m.themes.map((c) => ({ t: c, kind: t("ctlg.mock.theme") })),
     ...m.genders.map((g) => ({ t: label(g), kind: t("mlib.client.kindGender") })),
     ...m.placements.map((p) => ({ t: label(p), kind: t("mlib.client.kindPlacement") })),
     ...m.views.map((v) => ({ t: v, kind: t("mlib.client.kindView") })),
@@ -198,6 +201,8 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
       modelIds: f.modelIds,
       ageGroup: f.ageGroup,
       angle: f.angle,
+      categories: f.categories,
+      themes: f.themes,
       genders: f.genders,
       placements: f.placements,
       views: f.views,
@@ -276,7 +281,8 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
   }
 
   const colorFilterOptions = colors.map((c) => ({ value: c.id, label: c.name }));
-  const used = (pick: (m: LibraryMockupDTO) => string[]) => [...new Set(mockups.flatMap(pick))].map((v) => ({ value: v, label: v }));
+  const valueLabel = useValueLabel();
+  const used = (pick: (m: LibraryMockupDTO) => string[]) => [...new Set(mockups.flatMap(pick))].map((v) => ({ value: v, label: valueLabel(v) }));
 
   const mockupsTab = (
     <div className="space-y-5">
@@ -358,6 +364,14 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
         <div className="space-y-1.5">
           <Label htmlFor="f-placement">{t("mlib.client.filterPlacement")}</Label>
           <SingleSelect id="f-placement" className="w-44" value={filters.placement} onChange={(v) => setFilters((f) => ({ ...f, placement: v }))} options={used((m) => m.placements)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="f-category">{t("ctlg.mock.category")}</Label>
+          <SingleSelect id="f-category" className="w-44" value={filters.category} onChange={(v) => setFilters((f) => ({ ...f, category: v }))} options={used((m) => m.categories)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="f-theme">{t("ctlg.mock.theme")}</Label>
+          <SingleSelect id="f-theme" className="w-44" value={filters.theme} onChange={(v) => setFilters((f) => ({ ...f, theme: v }))} options={used((m) => m.themes)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="f-view">{t("mlib.client.filterView")}</Label>

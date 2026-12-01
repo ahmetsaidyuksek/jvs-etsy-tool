@@ -23,6 +23,7 @@ import {
   linkMockupsToProfile,
 } from "@/lib/mockup-library/service";
 import { prisma } from "@/lib/db";
+import { addMockupOption } from "@/lib/settings";
 import { newBoxId } from "@/lib/mockups/geometry";
 import { COLOR_SORTS, SHADES, libraryImportFileSchema, libraryMockupPatchSchema, prepareLibraryMockupSchema, type LibraryState, type PrepareLibraryMockupInput } from "@/lib/mockup-library/types";
 import { MAX_PRINT_AREAS, type PrintArea } from "@/lib/mockups/geometry";
@@ -191,6 +192,21 @@ export async function retryLibraryUploadAction(id: string): Promise<LibResult<{ 
     return { ok: true, data: await retryLibraryMockup(p.data, origin) };
   } catch (err) {
     return fail(err, "Yeniden deneme başlatılamadı.");
+  }
+}
+
+// --- Kategori / tema listesine ekleme (formdan) -------------------------------------------------
+
+export async function addMockupOptionAction(kind: "categories" | "themes", value: string): Promise<LibResult<string[]>> {
+  await requireSession();
+  const p = z.object({ kind: z.enum(["categories", "themes"]), value: z.string().trim().min(1).max(40) }).safeParse({ kind, value });
+  if (!p.success) return { ok: false, error: issue(p.error) };
+  try {
+    const list = await addMockupOption(p.data.kind, p.data.value);
+    refresh();
+    return { ok: true, data: list };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message.slice(0, 300) : "Eklenemedi." };
   }
 }
 

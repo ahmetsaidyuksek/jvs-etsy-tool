@@ -2,7 +2,7 @@
 import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import type { DesignRole } from "@/lib/design-roles";
 
-export const MOCKUP_OPTION_KINDS = ["garmentTypes", "genders", "placements", "views"] as const;
+export const MOCKUP_OPTION_KINDS = ["garmentTypes", "genders", "placements", "views", "categories", "themes"] as const;
 export type MockupOptionKind = (typeof MOCKUP_OPTION_KINDS)[number];
 export type MockupOptionLists = Record<MockupOptionKind, string[]>;
 
@@ -11,18 +11,24 @@ export const MOCKUP_OPTION_LABELS: Record<MockupOptionKind, string> = {
   genders: "Cinsiyet",
   placements: "Tasarım yeri",
   views: "Görünüm",
+  categories: "Kategori",
+  themes: "Tema",
 };
 export const MOCKUP_OPTION_KEYS: Record<MockupOptionKind, string> = {
   garmentTypes: "mockup_garment_types",
   genders: "mockup_genders",
   placements: "mockup_placements",
   views: "mockup_views",
+  categories: "mockup_categories",
+  themes: "mockup_themes",
 };
 export const DEFAULT_MOCKUP_OPTIONS: Record<MockupOptionKind, readonly string[]> = {
   garmentTypes: ["Short Sleeve", "Long Sleeve", "Sweatshirt", "Hoodie", "Tank Top", "Youth Short Sleeve"],
   genders: ["Kadın", "Erkek", "Unisex", "Erkek Çocuk", "Kız Çocuk"],
   placements: ["Ön", "Arka", "Cep", "Sağ Omuz", "Sol Omuz", "Sağ Kol İç", "Sağ Kol Dış", "Sol Kol İç", "Sol Kol Dış", "Yaka"],
   views: ["Ön", "Arka", "Yan", "Model", "Flat Lay", "Katlı", "Askıda", "Detay"],
+  categories: ["Tek kişi", "Aile", "Çift", "Bridesmaids", "Grup", "Crew", "Anne & Çocuk", "Baba & Çocuk", "Arkadaşlar"],
+  themes: ["Christmas", "Thanksgiving", "Halloween", "Valentine's Day", "Mother's Day", "Father's Day", "Easter", "4th of July", "St. Patrick's Day", "Birthday", "Wedding", "Bachelorette", "Family Reunion", "Back to School", "Graduation"],
 };
 /** Onceki surumlerin varsayilanlari: kayitli liste TAM OLARAK bunlardan biriyse yeni varsayilan sayilir (ozellestirilmis listeler korunur). */
 export const LEGACY_DEFAULT_MOCKUP_OPTIONS: Partial<Record<MockupOptionKind, readonly (readonly string[])[]>> = {
@@ -34,10 +40,12 @@ export const defaultMockupOptionLists = (): MockupOptionLists => ({
   genders: [...DEFAULT_MOCKUP_OPTIONS.genders],
   placements: [...DEFAULT_MOCKUP_OPTIONS.placements],
   views: [...DEFAULT_MOCKUP_OPTIONS.views],
+  categories: [...DEFAULT_MOCKUP_OPTIONS.categories],
+  themes: [...DEFAULT_MOCKUP_OPTIONS.themes],
 });
 
 export const MAX_OPTION_LENGTH = 40;
-export const MAX_OPTIONS = 30;
+export const MAX_OPTIONS = 60;
 const INVALID_CHARS = /[\\/:*?"<>|\u0000-\u001f]/;
 
 /** Tek secenek hatasi ya da null. */

@@ -9,7 +9,7 @@ test("validateOptionList", () => {
   assert.equal(validateOptionList([""]).ok, false);
   assert.equal(validateOptionList(["x".repeat(41)]).ok, false);
   assert.equal(validateOptionList(["Ön", "ön"]).ok, false);
-  assert.equal(validateOptionList(Array.from({ length: 31 }, (_, i) => `v${i}`)).ok, false);
+  assert.equal(validateOptionList(Array.from({ length: 61 }, (_, i) => `v${i}`)).ok, false);
 });
 
 test("parseOptionList: bozuk/bos veride tur varsayilani", () => {

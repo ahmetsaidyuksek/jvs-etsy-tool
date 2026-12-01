@@ -42,6 +42,8 @@ export type LibraryMockupDTO = {
   modelIds: string[];
   ageGroup: string;
   angle: string;
+  categories: string[];
+  themes: string[];
   genders: string[];
   placements: string[];
   /** Etkin gorunumler (views bossa eski viewLabel) */
@@ -121,6 +123,8 @@ export const prepareLibraryMockupSchema = z
     modelIds: modelIdsSchema,
     ageGroup: ageGroupSchema,
     angle: ageGroupSchema,
+    categories: selectionSchema("Kategori"),
+    themes: selectionSchema("Tema"),
     genders: selectionSchema("Cinsiyet"),
     placements: selectionSchema("Tasarım yeri"),
     views: selectionSchema("Görünüm"),
@@ -138,6 +142,8 @@ export const libraryImportFileSchema = z.object({
   modelIds: modelIdsSchema,
   ageGroup: ageGroupSchema,
   angle: ageGroupSchema,
+  categories: selectionSchema("Kategori"),
+  themes: selectionSchema("Tema"),
   genders: selectionSchema("Cinsiyet"),
   placements: selectionSchema("Tasarım yeri"),
   views: selectionSchema("Görünüm"),
@@ -149,6 +155,8 @@ export const libraryMockupPatchSchema = z.object({
   colorId: id64.optional(),
   ageGroup: ageGroupSchema,
   angle: ageGroupSchema,
+  categories: selectionSchema("Kategori"),
+  themes: selectionSchema("Tema"),
   garmentType: garment.optional(),
   modelIds: modelIdsSchema,
   genders: selectionSchema("Cinsiyet"),
@@ -161,8 +169,8 @@ export const libraryMockupPatchSchema = z.object({
 export const effectiveColorValue = (linkColorValue: string | null | undefined, colorName: string): string => (linkColorValue && linkColorValue.trim() ? linkColorValue : colorName);
 
 /** Filtre degeri: "" = hepsi. */
-export type LibraryFilters = { color: string; garmentType: string; model: string; gender: string; placement: string; view: string };
-export const EMPTY_FILTERS: LibraryFilters = { color: "", garmentType: "", model: "", gender: "", placement: "", view: "" };
+export type LibraryFilters = { color: string; garmentType: string; model: string; gender: string; placement: string; view: string; category: string; theme: string };
+export const EMPTY_FILTERS: LibraryFilters = { color: "", garmentType: "", model: "", gender: "", placement: "", view: "", category: "", theme: "" };
 
 export function filterMockups(list: readonly LibraryMockupDTO[], f: LibraryFilters): LibraryMockupDTO[] {
   return list.filter(
@@ -172,7 +180,9 @@ export function filterMockups(list: readonly LibraryMockupDTO[], f: LibraryFilte
       (!f.model || m.modelIds.includes(f.model)) &&
       (!f.gender || m.genders.includes(f.gender)) &&
       (!f.placement || m.placements.includes(f.placement)) &&
-      (!f.view || m.views.includes(f.view)),
+      (!f.view || m.views.includes(f.view)) &&
+      (!f.category || m.categories.includes(f.category)) &&
+      (!f.theme || m.themes.includes(f.theme)),
   );
 }
 
