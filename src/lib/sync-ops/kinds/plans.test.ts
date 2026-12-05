@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { planDriveFolders, type DriveFolderEntry } from "./drive-folders-plan";
 import { planEtsyRefs } from "./etsy-refs-plan";
+import { statusOfPlanSummary, summarizePlan } from "../runs";
 import { planSectionsEtsy } from "./sections-etsy-plan";
 
 const ids = (p: { items: { id: string; action: string }[] }, action: string) => p.items.filter((i) => i.action === action).map((i) => i.id);
@@ -119,6 +120,11 @@ describe("drive-folders plan", () => {
 });
 
 describe("etsy-refs plan", () => {
+  test("eksik kimlik yoksa bekleyen is yok (gece kontrolu her gun senkron istemez)", () => {
+    const plan = planEtsyRefs({ shipping: ["10"], returns: ["20"], readiness: ["30"], profiles: [{ name: "P1", shippingProfileId: "10", returnPolicyId: "20", readinessStateId: "30" }], listings: [], defaults: { shippingProfileId: "10", returnPolicyId: "20", readinessStateId: "30" } });
+    assert.equal(summarizePlan(plan).pending, 0);
+    assert.equal(statusOfPlanSummary(summarizePlan(plan)), "ok");
+  });
   test("Etsy de olmayan kimliklere basvuranlar mark-missing (informational) olarak raporlanir", () => {
     const plan = planEtsyRefs({
       shipping: ["10"],
@@ -129,6 +135,7 @@ describe("etsy-refs plan", () => {
       defaults: { shippingProfileId: "10", returnPolicyId: "21", readinessStateId: null },
     });
     assert.equal(plan.items[0].id, "refresh");
+    assert.equal(plan.items[0].action, "unchanged");
     const miss = plan.items.filter((i) => i.action === "mark-missing");
     assert.deepEqual(miss.map((i) => i.id).sort(), ["missing:return:21", "missing:shipping:11"]); // readiness okunamadi: denetlenmez
     assert.ok(miss.every((i) => i.informational));

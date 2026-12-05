@@ -30,11 +30,13 @@ export function planEtsyRefs(input: EtsyRefsInput): SyncPlan {
   };
 
   const items: SyncPlanItem[] = [
+    // Yalnizca bilgi: listeler her sayfada zaten canli okunur. Bekleyen is SAYILMAZ (eskiden "update" idi ve
+    // gece kontrolu her gun 1 bekleyen is gosterip senkron istiyordu).
     {
       id: "refresh",
-      action: "update",
-      label: "Seçenek listelerini yenile",
-      detail: `Etsy'de bulunan: ${input.shipping?.length ?? "?"} kargo profili, ${input.returns?.length ?? "?"} iade politikası, ${input.readiness?.length ?? "?"} hazırlık durumu. Sayfalardaki seçim menüleri yeniden okunur; hiçbir kayıt değiştirilmez.`,
+      action: "unchanged",
+      label: "Etsy seçenek listeleri okundu",
+      detail: `Etsy'de bulunan: ${input.shipping?.length ?? "?"} kargo profili, ${input.returns?.length ?? "?"} iade politikası, ${input.readiness?.length ?? "?"} hazırlık durumu. Sayfalardaki seçim menüleri bunları canlı okur; yapılacak bir şey yok.`,
     },
   ];
 
