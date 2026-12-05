@@ -23,6 +23,8 @@ import { DETECT_MAX_SIDE, LOW_CONFIDENCE, detectPrintArea, roleForViewLabel } fr
 import { MockupLivePreview } from "@/components/profiles/mockup-live-preview";
 import {
   DEFAULT_MINI_SCALE,
+  DEFAULT_SHADING,
+  DEFAULT_WARP,
   MAX_MINI_SCALE,
   MAX_PRINT_AREAS,
   MIN_MINI_SCALE,
@@ -149,6 +151,8 @@ export function MockupBoxEditor({
 
   const aspect = natural ? natural.w / natural.h : fallbackAspect > 0 ? fallbackAspect : 0.75;
   const selected = areas.find((a) => a.id === selectedId) ?? null;
+  // Gelismis alan: duz kutuda varsayilan disi bir ayar varsa acik gelir
+  const advancedOpen = selected !== null && (!!selected.quad || areaRotation(selected) !== 0 || areaShading(selected) !== DEFAULT_SHADING || areaWarp(selected) !== DEFAULT_WARP);
   // Yerlesimler kisi basina tekil (cok kisili mockup'ta her kisinin kendi gogus/sirt kutusu olur)
   const slot = (a: Pick<PrintArea, "person" | "role">) => `${a.person ?? ""}|${a.role}`;
   const usedRoles = new Set(areas.map((a) => a.role));
@@ -345,83 +349,11 @@ export function MockupBoxEditor({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-3 rounded-lg border p-3" data-testid="placement-toolbar">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("mbox.sizeGroupAria")}>
-            {PRINT_SIZES.map((sz) => {
-              const on = selected !== null && areaSize(selected) === sz;
-              return (
-                <Button
-                  key={sz}
-                  type="button"
-                  size="sm"
-                  variant={on ? "default" : "outline"}
-                  disabled={!selected}
-                  role="checkbox"
-                  aria-checked={on}
-                  data-testid={`size-${sz}`}
-                  onClick={() => selected && patch(selected.id, { size: sz === "full" ? undefined : sz })}
-                >
-                  <span className={`flex size-3.5 items-center justify-center rounded-sm border text-[10px] leading-none ${on ? "border-primary-foreground" : "border-current"}`} aria-hidden="true">
-                    {on ? "✓" : ""}
-                  </span>
-                  {PRINT_SIZE_LABELS[sz]}
-                </Button>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("mbox.alignGroupAria")}>
-            {[...ALIGN_H_BUTTONS.map((b) => ({ ...b, axis: "h" as const })), ...ALIGN_V_BUTTONS.map((b) => ({ ...b, axis: "v" as const }))].map(({ v, Icon, axis }) => {
-              const label = axis === "h" ? t(`mbox.alignH.${v as AlignH}`) : t(`mbox.alignV.${v as AlignV}`);
-              const on = selected !== null && (axis === "h" ? selected.alignH === v : selected.alignV === v);
-              return (
-                <Button
-                  key={`${axis}-${v}`}
-                  type="button"
-                  size="icon-sm"
-                  variant={on ? "default" : "outline"}
-                  disabled={!selected}
-                  aria-pressed={on}
-                  aria-label={label}
-                  title={label}
-                  data-testid={`align-${v}`}
-                  onClick={() => selected && patch(selected.id, axis === "h" ? { alignH: v } : { alignV: v })}
-                >
-                  <Icon />
-                </Button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("mbox.placementsGroupAria")}>
-          {PRINT_ROLES.map((r) => {
-            const box = areas.find((a) => a.role === r);
-            const isSel = box !== undefined && box.id === selectedId;
-            return (
-              <Button
-                key={r}
-                type="button"
-                size="sm"
-                variant={box ? "default" : "outline"}
-                className={isSel ? "ring-2 ring-ring ring-offset-2 ring-offset-background" : undefined}
-                aria-pressed={isSel}
-                data-testid={`placement-${r}`}
-                data-has-box={box ? "true" : "false"}
-                onClick={() => onPlacementClick(r)}
-              >
-                {t(`mbox.role.${r}`)}
-              </Button>
-            );
-          })}
-        </div>
-      </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">
-            {t("mbox.help")}
-          </p>
           <div
             ref={surfaceRef}
+            title={t("mbox.help")}
             role="application"
             aria-label={t("mbox.surfaceAria")}
             data-testid="box-surface"
@@ -602,36 +534,32 @@ export function MockupBoxEditor({
                       {t("mbox.ignore")}
                     </Button>
                   </div>
-                  <p className="text-xs text-muted-foreground">{t("mbox.confirmHint")}</p>
                 </div>
               )}
+              <div className="space-y-1.5">
+                <label htmlFor="add-box-select" className="text-xs font-medium">
+                  {t("mbox.addBox")}
+                </label>
+                <select
+                  id="add-box-select"
+                  data-testid="add-box-select"
+                  className="h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm"
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) onPlacementClick(e.target.value as PrintRole);
+                  }}
+                >
+                  <option value="">{t("mbox.addBoxPh")}</option>
+                  {PRINT_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {t(`mbox.role.${r}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             {selected ? (
               <div className="space-y-3">
-                {areaSize(selected) === "mini" && (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <label htmlFor="box-mini-scale" className="font-medium">
-                        {t("mbox.miniSize")}
-                      </label>
-                      <span className="tabular-nums text-muted-foreground">%{Math.round(areaMiniScale(selected) * 100)}</span>
-                    </div>
-                    <input
-                      id="box-mini-scale"
-                      data-testid="mini-scale"
-                      type="range"
-                      min={Math.round(MIN_MINI_SCALE * 100)}
-                      max={Math.round(MAX_MINI_SCALE * 100)}
-                      step={5}
-                      value={Math.round(areaMiniScale(selected) * 100)}
-                      onChange={(e) => {
-                        const v = Math.min(MAX_MINI_SCALE, Math.max(MIN_MINI_SCALE, Number(e.target.value) / 100));
-                        patch(selected.id, { miniScale: Math.abs(v - DEFAULT_MINI_SCALE) < 1e-9 ? undefined : v });
-                      }}
-                      className="h-2 w-full cursor-pointer accent-primary"
-                    />
-                  </div>
-                )}
                 {persons.length > 0 && (
                   <div className="space-y-1.5">
                     <label htmlFor="box-person" className="text-xs font-medium">
@@ -672,47 +600,124 @@ export function MockupBoxEditor({
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium">{t("mbox.shape")}</p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {selected.quad ? (
-                      <Button type="button" size="sm" variant="outline" onClick={() => backToRect(selected)} data-testid="quad-off">
-                        <Square /> {t("mbox.toRect")}
-                      </Button>
-                    ) : (
-                      <>
-                        <Button type="button" size="sm" variant="outline" onClick={() => toQuadMode(selected)} data-testid="quad-on">
-                          <Move3d /> {t("mbox.fourCorners")}
+                  <p className="text-xs font-medium">{t("mbox.sizeGroupAria")}</p>
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("mbox.sizeGroupAria")}>
+                    {PRINT_SIZES.map((sz) => {
+                      const on = areaSize(selected) === sz;
+                      return (
+                        <Button
+                          key={sz}
+                          type="button"
+                          size="sm"
+                          variant={on ? "default" : "outline"}
+                          role="checkbox"
+                          aria-checked={on}
+                          data-testid={`size-${sz}`}
+                          onClick={() => patch(selected.id, { size: sz === "full" ? undefined : sz })}
+                        >
+                          <span className={`flex size-3.5 items-center justify-center rounded-sm border text-[10px] leading-none ${on ? "border-primary-foreground" : "border-current"}`} aria-hidden="true">
+                            {on ? "✓" : ""}
+                          </span>
+                          {PRINT_SIZE_LABELS[sz]}
                         </Button>
-                        <label className="flex items-center gap-1.5 text-xs" htmlFor="box-angle">
-                          {t("mbox.angle")}
-                          <Input
-                            id="box-angle"
-                            type="number"
-                            min={-180}
-                            max={180}
-                            step={1}
-                            className="h-7 w-20"
-                            value={Math.round(areaRotation(selected))}
-                            onChange={(e) => {
-                              const v = Number(e.target.value);
-                              if (e.target.value === "" || !Number.isFinite(v)) return;
-                              const n = normalizeAngle(v);
-                              patch(selected.id, { rotation: n === 0 ? undefined : n });
-                            }}
-                          />
-                          °
-                        </label>
-                      </>
-                    )}
+                      );
+                    })}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {selected.quad
-                      ? t("mbox.quadHint")
-                      : t("mbox.rectHint")}
-                  </p>
+                  {areaSize(selected) === "mini" && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <label htmlFor="box-mini-scale" className="font-medium">
+                          {t("mbox.miniSize")}
+                        </label>
+                        <span className="tabular-nums text-muted-foreground">%{Math.round(areaMiniScale(selected) * 100)}</span>
+                      </div>
+                      <input
+                        id="box-mini-scale"
+                        data-testid="mini-scale"
+                        type="range"
+                        min={Math.round(MIN_MINI_SCALE * 100)}
+                        max={Math.round(MAX_MINI_SCALE * 100)}
+                        step={5}
+                        value={Math.round(areaMiniScale(selected) * 100)}
+                        onChange={(e) => {
+                          const v = Math.min(MAX_MINI_SCALE, Math.max(MIN_MINI_SCALE, Number(e.target.value) / 100));
+                          patch(selected.id, { miniScale: Math.abs(v - DEFAULT_MINI_SCALE) < 1e-9 ? undefined : v });
+                        }}
+                        className="h-2 w-full cursor-pointer accent-primary"
+                      />
+                    </div>
+                  )}
                 </div>
-                <RangeField id="box-shading" label={t("mbox.shading")} value={areaShading(selected)} onChange={(v) => patch(selected.id, { shading: v })} />
-                <RangeField id="box-warp" label={t("mbox.warp")} value={areaWarp(selected)} onChange={(v) => patch(selected.id, { warp: v })} />
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium">{t("mbox.alignGroupAria")}</p>
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("mbox.alignGroupAria")}>
+                    {[...ALIGN_H_BUTTONS.map((b) => ({ ...b, axis: "h" as const })), ...ALIGN_V_BUTTONS.map((b) => ({ ...b, axis: "v" as const }))].map(({ v, Icon, axis }) => {
+                      const label = axis === "h" ? t(`mbox.alignH.${v as AlignH}`) : t(`mbox.alignV.${v as AlignV}`);
+                      const on = axis === "h" ? selected.alignH === v : selected.alignV === v;
+                      return (
+                        <Button
+                          key={`${axis}-${v}`}
+                          type="button"
+                          size="icon-sm"
+                          variant={on ? "default" : "outline"}
+                          aria-pressed={on}
+                          aria-label={label}
+                          title={label}
+                          data-testid={`align-${v}`}
+                          onClick={() => patch(selected.id, axis === "h" ? { alignH: v } : { alignV: v })}
+                        >
+                          <Icon />
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <AdvancedDetails key={selected.id} initialOpen={advancedOpen} label={t("mbox.advanced")}>
+                  <div className="mt-3 space-y-3">
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-medium">{t("mbox.shape")}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {selected.quad ? (
+                          <Button type="button" size="sm" variant="outline" onClick={() => backToRect(selected)} data-testid="quad-off">
+                            <Square /> {t("mbox.toRect")}
+                          </Button>
+                        ) : (
+                          <>
+                            <Button type="button" size="sm" variant="outline" onClick={() => toQuadMode(selected)} data-testid="quad-on">
+                              <Move3d /> {t("mbox.fourCorners")}
+                            </Button>
+                            <label className="flex items-center gap-1.5 text-xs" htmlFor="box-angle">
+                              {t("mbox.angle")}
+                              <Input
+                                id="box-angle"
+                                type="number"
+                                min={-180}
+                                max={180}
+                                step={1}
+                                className="h-7 w-20"
+                                value={Math.round(areaRotation(selected))}
+                                onChange={(e) => {
+                                  const v = Number(e.target.value);
+                                  if (e.target.value === "" || !Number.isFinite(v)) return;
+                                  const n = normalizeAngle(v);
+                                  patch(selected.id, { rotation: n === 0 ? undefined : n });
+                                }}
+                              />
+                              °
+                            </label>
+                          </>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {selected.quad
+                          ? t("mbox.quadHint")
+                          : t("mbox.rectHint")}
+                      </p>
+                    </div>
+                    <RangeField id="box-shading" label={t("mbox.shading")} value={areaShading(selected)} onChange={(v) => patch(selected.id, { shading: v })} />
+                    <RangeField id="box-warp" label={t("mbox.warp")} value={areaWarp(selected)} onChange={(v) => patch(selected.id, { warp: v })} />
+                  </div>
+                </AdvancedDetails>
                 <Button type="button" size="sm" variant="outline" className="text-destructive" onClick={() => remove(selected.id)} data-testid="delete-box">
                   <Trash2 /> {t("mbox.deleteBox")}
                 </Button>
@@ -724,7 +729,6 @@ export function MockupBoxEditor({
             )}
             <p className="mt-3 text-xs text-muted-foreground" data-testid="box-count">
               {t("mbox.boxCount", { count: areas.length, max: MAX_PRINT_AREAS })}
-              {areas.length > 0 && ` · ${areas.map((a) => [personLabel(a.person), t(`mbox.role.${a.role}`)].filter(Boolean).join(" ")).join(", ")}`}
             </p>
           </div>
 
@@ -732,6 +736,17 @@ export function MockupBoxEditor({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Gelismis bolum: acik durumu ilk gosterimde alir, sonra kullanici kendi acar/kapatir (ayar degisince kapanmaz). */
+function AdvancedDetails({ initialOpen, label, children }: { initialOpen: boolean; label: string; children: React.ReactNode }) {
+  const [startOpen] = useState(initialOpen);
+  return (
+    <details open={startOpen} className="rounded-md border p-2">
+      <summary className="cursor-pointer text-xs font-medium text-muted-foreground">{label}</summary>
+      {children}
+    </details>
   );
 }
 
