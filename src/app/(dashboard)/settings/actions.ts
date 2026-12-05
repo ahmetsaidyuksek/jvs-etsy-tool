@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { saveCostDefaults, type CostDefaults } from "@/lib/settings";
+import { saveCostDefaults, saveMockupBadges, type CostDefaults } from "@/lib/settings";
+import type { MockupBadges } from "@/lib/mockups/badges";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
@@ -372,4 +373,17 @@ export async function saveCostDefaultsAction(input: CostDefaults): Promise<Actio
   await logActivity({ action: "settings.costs", entityType: "settings", label: "Genel ürün maliyetleri güncellendi", details: p.data });
   revalidatePath("/settings");
   return { ok: true };
+}
+
+/** Mockup etiketleri (renk adi, "Made in USA"...) kaydedilir; sonraki mockup uretimlerinde cizilir. */
+export async function saveMockupBadgesAction(input: unknown): Promise<{ ok: true; data: MockupBadges } | { ok: false; error: string }> {
+  await requireSession();
+  try {
+    const data = await saveMockupBadges(input);
+    await logActivity({ action: "settings.mockup_badges", entityType: "settings", label: data.enabled ? "Mockup etiketleri açıldı" : "Mockup etiketleri kapalı" }).catch(() => undefined);
+    revalidatePath("/settings");
+    return { ok: true, data };
+  } catch {
+    return { ok: false, error: await tr("srv.invalidValue") };
+  }
 }

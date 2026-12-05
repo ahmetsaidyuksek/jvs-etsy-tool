@@ -1,5 +1,6 @@
 // Mockup cizimi: canvas (yalnizca tarayici). Bos mockup + baski kutularina yerlestirilen tasarimlar -> JPEG.
 // Tasarim kumasin ustune "basilmis" gorunur: perspektif/donme, kumas golgesi ve kirisik (bkz. realism.ts).
+import { drawBadges, type MockupBadges } from "./badges";
 import { areaShading, areaWarp, placeDesignCorners, type Point, type PrintArea, type Quad } from "./geometry";
 import { JPEG_QUALITY, OUTPUT_MAX_SIDE, outputSize, type PlanMockup, type RenderJob } from "./plan";
 import {
@@ -235,11 +236,14 @@ export async function composeJpeg(args: {
   items: { area: PrintArea; image: DrawableImage }[];
   maxSide?: number;
   quality?: number;
+  /** Etiketler (renk adi, sabit yazilar); renk bos ise renk etiketi cizilmez */
+  badges?: { settings: MockupBadges; colorName: string | null };
 }): Promise<{ blob: Blob; width: number; height: number }> {
   const { width, height } = outputSize(args.blank.width, args.blank.height, args.maxSide ?? OUTPUT_MAX_SIDE);
   const canvas = makeCanvas(width, height);
   try {
     composeToCanvas(canvas, { blank: args.blank, items: args.items, width, height });
+    if (args.badges) drawBadges(getCtx(canvas), width, height, args.badges.settings, args.badges.colorName);
     const blob = await canvasToJpeg(canvas, args.quality ?? JPEG_QUALITY);
     return { blob, width, height };
   } finally {
@@ -261,6 +265,7 @@ export async function renderJobInBrowser(args: {
   mockup: PlanMockup;
   blank: Blob;
   designFiles: ReadonlyMap<string, Blob>;
+  badges?: MockupBadges;
 }): Promise<{ blob: Blob; width: number; height: number }> {
   const bitmaps: ImageBitmap[] = [];
   try {
@@ -274,7 +279,10 @@ export async function renderJobInBrowser(args: {
       bitmaps.push(bmp);
       items.push({ area: it.area, image: { source: bmp, width: bmp.width, height: bmp.height } });
     }
-    return await composeJpeg({ blank: { source: blank, width: blank.width, height: blank.height }, items });
+    // Renk chart'i mockup'inda birden cok renk var: renk etiketi yok, yalnizca sabit yazilar
+    const isChart = /color chart/i.test(args.mockup.garmentType) || /color chart/i.test(args.mockup.viewLabel);
+    const badges = args.badges?.enabled ? { settings: args.badges, colorName: isChart ? null : args.job.colorValue } : undefined;
+    return await composeJpeg({ blank: { source: blank, width: blank.width, height: blank.height }, items, badges });
   } finally {
     for (const b of bitmaps) b.close();
   }

@@ -8,6 +8,8 @@ const id64 = z.string().trim().min(1).max(64);
 export type ActionResult<T = undefined> = ({ ok: true } & (T extends undefined ? object : { data: T })) | { ok: false; error: string };
 
 /** Bir SKU x profil icin tarayicida cizim yapmaya yetecek her sey (yalnizca bu kayitlara ait Drive kimlikleri). */
+import type { MockupBadges } from "./badges";
+
 export type RenderPlanDTO = {
   sku: { id: string; code: string; sectionName: string };
   profile: { id: string; name: string; fixedPhotosPosition: "before" | "after"; colors: PlanColor[] };
@@ -23,6 +25,8 @@ export type RenderPlanDTO = {
   /** Bu SKU x profil icin daha once uretilmis, cope atilmamis dosya sayisi */
   previousCount: number;
   listing: { id: string; imageCount: number } | null;
+  /** Mockup etiketleri (renk adi, sabit yazilar) */
+  badges: MockupBadges;
 };
 
 export const renderPlanSchema = z.object({ skuId: id64, profileId: id64 });

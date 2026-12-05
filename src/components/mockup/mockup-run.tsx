@@ -258,7 +258,7 @@ export function MockupRun({
           jobs,
           mockups: new Map(p.mockups.map((m) => [m.id, m])),
           fetchBlob: (id, signal) => reader.fetchBlob(id, signal),
-          render: renderJobInBrowser,
+          render: (a) => renderJobInBrowser({ ...a, badges: p.badges }),
           signal: ctx.ac.signal,
           concurrency: 2,
           onProgress,

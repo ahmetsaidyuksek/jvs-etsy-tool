@@ -8,7 +8,8 @@ import { INTL_TAGS, type Locale } from "@/lib/i18n/config";
 import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { isDriveConfigured } from "@/lib/drive/client";
 import { getConnectionInfo } from "@/lib/drive/connection";
-import { getCostDefaults, getFeeConfig, getListingDefaults } from "@/lib/settings";
+import { getCostDefaults, getFeeConfig, getListingDefaults, getMockupBadges } from "@/lib/settings";
+import { BadgesCard } from "./badges-card";
 import { SectionTabs, type SectionTabDef } from "@/components/section-tabs";
 import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
@@ -46,7 +47,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
   const gerror = typeof sp.gerror === "string" ? sp.gerror : null;
   const gconnected = sp.gconnected === "1";
 
-  const [status, defaults, feeConfig, drive, costDefaults] = await Promise.all([getConnectionStatus(), getListingDefaults(), getFeeConfig(), getConnectionInfo(), getCostDefaults()]);
+  const [status, defaults, feeConfig, drive, costDefaults, badges] = await Promise.all([getConnectionStatus(), getListingDefaults(), getFeeConfig(), getConnectionInfo(), getCostDefaults(), getMockupBadges()]);
   const featureSettings = await getAllFeatureFolderSettings();
   const studioSettings = await getStudioSettings();
   const featureFolders = FEATURE_FOLDER_KINDS.map((kind) => ({ kind, custom: featureSettings[kind], defaultName: FEATURE_DEFAULT_NAMES[kind], perCategory: PER_CATEGORY_KINDS.includes(kind) }));
@@ -125,6 +126,11 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
           connected={status.connected}
         />
       ),
+    },
+    {
+      id: "mockup-etiket",
+      label: t("badges.tab"),
+      content: <BadgesCard initial={badges} />,
     },
     { id: "ucretler", label: t("st.tabs.fees"), content: (
         <div className="space-y-5">

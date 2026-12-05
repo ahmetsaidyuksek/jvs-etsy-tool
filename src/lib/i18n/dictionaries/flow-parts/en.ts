@@ -1172,5 +1172,34 @@ export const flowPartsEn: FlowParts = {
       prompt: "Create prompt",
       generate: "Generate image"
     }
+  },
+  badges: {
+    tab: "Mockup badges",
+    title: "Mockup badges",
+    enabled: "Add badges",
+    hint: "Adds the color name and short texts such as \"Made in USA\" or \"Fast Shipping\" on top of generated mockups. Write texts in English for Etsy buyers. Color chart mockups get no color name.",
+    showColor: "Show color name",
+    colorPosition: "Color name position",
+    texts: "Texts (up to 4)",
+    textsPosition: "Texts position",
+    theme: "Style",
+    themes: {
+      dark: "Dark",
+      light: "Light",
+      accent: "Accent"
+    },
+    accent: "Badge color",
+    size: "Size",
+    save: "Save",
+    saved: "Mockup badges saved; they are added to the next generations.",
+    preview: "Preview (sample color: Pepper)",
+    off: "Off: no badges are added. The preview shows how they look when on.",
+    pos: {
+      "top-left": "Top left",
+      "top-right": "Top right",
+      "bottom-left": "Bottom left",
+      "bottom-right": "Bottom right",
+      bottom: "Bottom center"
+    }
   }
 };

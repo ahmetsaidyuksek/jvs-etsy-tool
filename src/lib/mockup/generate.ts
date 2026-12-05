@@ -40,7 +40,7 @@ import { replaceListingDriveMedia } from "@/lib/repositories/listings";
 import { ensureSkuFolder } from "@/lib/sections/service";
 import { getLinkedMockupsForGeneration } from "@/lib/mockup-library/service";
 import { garmentSkipNote, splitByGarmentType } from "@/lib/mockup-library/garment-match";
-import { getMockupOptions } from "@/lib/settings";
+import { getMockupBadges, getMockupOptions } from "@/lib/settings";
 import { UploadError, errorMessage as message, mapLimit } from "@/lib/uploads/core";
 import { createDrafts, DraftError } from "./create-drafts";
 
@@ -129,6 +129,7 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
     designs,
     mockups,
     garmentNotes,
+    badges: await getMockupBadges(),
     fixedPhotos: [
       ...uploaded.filter((m) => m.kind === "photo").map((m) => ({ id: m.id, fileName: m.fileName })),
       ...(await listingModelPhotos(profileModelIds(profile), parseIdList(profile.modelMediaOff))),

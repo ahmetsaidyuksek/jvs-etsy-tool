@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { MOCKUP_BADGES_KEY, parseBadges, sanitizeBadges, type MockupBadges } from "@/lib/mockups/badges";
 import {
   MOCKUP_OPTION_KEYS,
   MOCKUP_OPTION_LABELS,
@@ -187,6 +188,17 @@ export async function addMockupOption(kind: "categories" | "themes", value: stri
   if (!r.ok) throw new Error(r.error);
   await setSetting(MOCKUP_OPTION_KEYS[kind], JSON.stringify(r.list));
   return r.list;
+}
+
+/** Mockup etiketleri (renk adi, "Made in USA"...). */
+export async function getMockupBadges(): Promise<MockupBadges> {
+  return parseBadges(await getSetting(MOCKUP_BADGES_KEY));
+}
+
+export async function saveMockupBadges(raw: unknown): Promise<MockupBadges> {
+  const b = sanitizeBadges(raw);
+  await setSetting(MOCKUP_BADGES_KEY, JSON.stringify(b));
+  return b;
 }
 
 export async function resetMockupOptions(): Promise<void> {

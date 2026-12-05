@@ -1172,5 +1172,34 @@ export const flowPartsDe: FlowParts = {
       prompt: "Prompt erstellen",
       generate: "Bild erzeugen"
     }
+  },
+  badges: {
+    tab: "Mockup-Etiketten",
+    title: "Mockup-Etiketten",
+    enabled: "Etiketten hinzufügen",
+    hint: "Fügt Farbname und kurze Texte wie \"Made in USA\" oder \"Fast Shipping\" auf erzeugte Mockups. Texte für Etsy-Käufer auf Englisch schreiben. Farbtabellen-Mockups bekommen keinen Farbnamen.",
+    showColor: "Farbnamen zeigen",
+    colorPosition: "Position des Farbnamens",
+    texts: "Texte (bis zu 4)",
+    textsPosition: "Position der Texte",
+    theme: "Stil",
+    themes: {
+      dark: "Dunkel",
+      light: "Hell",
+      accent: "Farbig"
+    },
+    accent: "Etikettenfarbe",
+    size: "Größe",
+    save: "Speichern",
+    saved: "Mockup-Etiketten gespeichert; sie werden ab der nächsten Erzeugung hinzugefügt.",
+    preview: "Vorschau (Beispielfarbe: Pepper)",
+    off: "Aus: Es werden keine Etiketten hinzugefügt. Die Vorschau zeigt den eingeschalteten Zustand.",
+    pos: {
+      "top-left": "Oben links",
+      "top-right": "Oben rechts",
+      "bottom-left": "Unten links",
+      "bottom-right": "Unten rechts",
+      bottom: "Unten mittig"
+    }
   }
 };

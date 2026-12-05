@@ -1171,5 +1171,34 @@ export const flowPartsTr = {
       prompt: "Prompt oluştur",
       generate: "Görsel üret"
     }
+  },
+  badges: {
+    tab: "Mockup etiketleri",
+    title: "Mockup etiketleri",
+    enabled: "Etiketleri ekle",
+    hint: "Üretilen mockup'ların üstüne renk adı ve \"Made in USA\", \"Fast Shipping\" gibi kısa yazılar eklenir. Yazılar Etsy alıcısı için İngilizce yazılmalı. Renk chart'ı mockup'larında renk adı yazılmaz.",
+    showColor: "Renk adını yaz",
+    colorPosition: "Renk adının yeri",
+    texts: "Yazılar (en fazla 4)",
+    textsPosition: "Yazıların yeri",
+    theme: "Görünüm",
+    themes: {
+      dark: "Koyu",
+      light: "Açık",
+      accent: "Renkli"
+    },
+    accent: "Etiket rengi",
+    size: "Boyut",
+    save: "Kaydet",
+    saved: "Mockup etiketleri kaydedildi; sonraki üretimlerde eklenecek.",
+    preview: "Önizleme (örnek renk: Pepper)",
+    off: "Kapalı: mockup'lara etiket eklenmez. Önizleme açık hâlini gösterir.",
+    pos: {
+      "top-left": "Sol üst",
+      "top-right": "Sağ üst",
+      "bottom-left": "Sol alt",
+      "bottom-right": "Sağ alt",
+      bottom: "Alt orta"
+    }
   }
 } as const;
