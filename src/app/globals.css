@@ -2,7 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Sunset koyu tabanli bir tema: dark: yardimcilari onda da gecerli */
+@custom-variant dark (&:is(.dark *, .sunset *));
 /* Masaustu kenar cubugu daraltilmis (yalnizca ikonlar); <html data-sidebar="collapsed"> */
 @custom-variant sb-collapsed (html[data-sidebar="collapsed"] &);
 
@@ -121,6 +122,48 @@
   --sidebar-border: oklch(0.31 0.015 50);
   --sidebar-ring: oklch(0.68 0.15 42 / 60%);
   --shadow-card: 0 1px 2px oklch(0 0 0 / 30%);
+}
+
+/* Sunset: alacakaranlik — erik/mor zemin, gun batimi turuncusu vurgu, pembe ikincil renk */
+.sunset {
+  color-scheme: dark;
+  --background: oklch(0.2 0.045 320);
+  --foreground: oklch(0.95 0.025 70);
+  --card: oklch(0.245 0.05 325 / 92%);
+  --card-foreground: oklch(0.95 0.025 70);
+  --popover: oklch(0.26 0.05 325);
+  --popover-foreground: oklch(0.95 0.025 70);
+  --primary: oklch(0.74 0.17 50);
+  --primary-foreground: oklch(0.2 0.04 320);
+  --secondary: oklch(0.33 0.08 350);
+  --secondary-foreground: oklch(0.9 0.06 20);
+  --muted: oklch(0.29 0.05 325);
+  --muted-foreground: oklch(0.77 0.04 40);
+  --accent: oklch(0.36 0.09 355);
+  --accent-foreground: oklch(0.92 0.08 40);
+  --destructive: oklch(0.68 0.21 25);
+  --border: oklch(0.36 0.06 330);
+  --input: oklch(0.4 0.06 330);
+  --ring: oklch(0.74 0.17 50 / 60%);
+  --chart-1: oklch(0.74 0.17 50);
+  --chart-2: oklch(0.68 0.17 355);
+  --chart-3: oklch(0.83 0.14 85);
+  --chart-4: oklch(0.62 0.15 300);
+  --chart-5: oklch(0.7 0.13 25);
+  --sidebar: oklch(0.18 0.045 310 / 94%);
+  --sidebar-foreground: oklch(0.92 0.025 70);
+  --sidebar-primary: oklch(0.74 0.17 50);
+  --sidebar-primary-foreground: oklch(0.2 0.04 320);
+  --sidebar-accent: oklch(0.74 0.17 50 / 18%);
+  --sidebar-accent-foreground: oklch(0.88 0.11 55);
+  --sidebar-border: oklch(0.33 0.06 325);
+  --sidebar-ring: oklch(0.74 0.17 50 / 60%);
+  --shadow-card: 0 1px 2px oklch(0 0 0 / 35%), 0 0 0 1px oklch(0.74 0.17 50 / 6%);
+}
+/* Gun batimi gradyani: mor gokyuzunden ufuktaki turuncuya */
+.sunset body {
+  background-image: linear-gradient(180deg, oklch(0.19 0.05 295) 0%, oklch(0.21 0.055 325) 45%, oklch(0.25 0.07 350) 80%, oklch(0.3 0.09 30) 100%);
+  background-attachment: fixed;
 }
 
 @layer base {

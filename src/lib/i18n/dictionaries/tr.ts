@@ -68,6 +68,7 @@ export const tr = {
     themeSelect: "Tema seç",
     themeLight: "Açık",
     themeDark: "Koyu",
+    themeSunset: "Gün batımı",
     themeSystem: "Sistem",
     language: "Dil",
   },

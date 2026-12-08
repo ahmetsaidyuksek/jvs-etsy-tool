@@ -44,7 +44,7 @@ export default function RootLayout({
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
-          themes={["light", "dark"]}
+          themes={["light", "dark", "sunset"]}
           storageKey="theme-v2"
           enableSystem
           disableTransitionOnChange

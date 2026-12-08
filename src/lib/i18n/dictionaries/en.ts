@@ -68,6 +68,7 @@ export const en: Dictionary = {
     themeSelect: "Choose theme",
     themeLight: "Light",
     themeDark: "Dark",
+    themeSunset: "Sunset",
     themeSystem: "System",
     language: "Language",
   },
