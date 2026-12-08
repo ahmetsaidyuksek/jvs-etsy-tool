@@ -6,20 +6,28 @@ import { getConnectionInfo } from "@/lib/drive";
 import { getT } from "@/lib/i18n/server";
 import { getLibraryState, listCatalogModelOptions, listSectionNames } from "@/lib/mockup-library/service";
 import { getMockupOptions } from "@/lib/settings";
-import { getScope } from "@/lib/scope/service";
-import { ScopeBar } from "@/components/scope-bar";
+import type { BrowserTree } from "@/components/mockup-library/mockup-browser";
+import { listCatalogStyles } from "@/lib/brand-catalog/tree";
 
 async function LibraryContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
-  const [state, options, drive, allModels, sectionNames, sc] = await Promise.all([getLibraryState(), getMockupOptions(), getConnectionInfo(), listCatalogModelOptions(), listSectionNames(), getScope()]);
-  // Tur/marka kapsami: formdaki modeller ve listelenen mockup'lar kapsamdakiler
-  const models = sc.modelIds ? allModels.filter((m) => sc.modelIds!.includes(m.id)) : allModels;
+  const [state, options, drive, allModels, sectionNames, styles] = await Promise.all([getLibraryState(), getMockupOptions(), getConnectionInfo(), listCatalogModelOptions(), listSectionNames(), listCatalogStyles()]);
+  // Kartli gezinti agaci: Tur -> Marka -> Model (modelin renkleriyle)
+  const colorIdsOf = new Map(allModels.map((m) => [m.id, m.colorIds]));
+  const tree: BrowserTree = [];
+  for (const st of styles) {
+    let cat = tree.find((c) => c.id === st.categoryId);
+    if (!cat) tree.push((cat = { id: st.categoryId, name: st.category, brands: [] }));
+    let br = cat.brands.find((b) => b.id === st.brandId);
+    if (!br) cat.brands.push((br = { id: st.brandId, name: st.brand, models: [] }));
+    br.models.push({ id: st.key, label: [st.style, st.name].filter(Boolean).join(" – "), colorIds: colorIdsOf.get(st.key) ?? [] });
+  }
+  const models = allModels;
   const color = (await searchParams).color;
   return (
     <div className="space-y-4">
-      <ScopeBar scope={sc.scope} tree={sc.tree} />
-      <LibraryClient scopeModelIds={sc.modelIds} initial={state} options={{ ...options, models, sectionNames }} driveConnected={drive !== null} initialColor={typeof color === "string" ? color : ""} />
+      <LibraryClient tree={tree} initial={state} options={{ ...options, models, sectionNames }} driveConnected={drive !== null} initialColor={typeof color === "string" ? color : ""} />
     </div>
   );
 }

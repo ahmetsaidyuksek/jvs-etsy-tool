@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, FolderOpen, ImagePlus, Loader2, Pencil, RefreshCw, Trash2, Upload } from "lucide-react";
+import { ImagePlus, Loader2, Pencil, RefreshCw, Trash2, Upload } from "lucide-react";
 import {
   completeLibraryUploadAction,
   failLibraryUploadAction,
@@ -15,19 +15,17 @@ import { DeleteDialog, type DeleteTarget } from "@/components/trash/delete-dialo
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Label } from "@/components/ui/label";
-import { SingleSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { valueLabelKey } from "@/lib/mockups/placements";
-import { useValueLabel } from "@/lib/mockups/use-value-label";
 import { checkFile, guessMime, mediaThumbUrl, readImageSize, PREVIEW_PX } from "@/lib/profile-media/client";
 import { putFile } from "@/lib/uploads/browser";
-import { EMPTY_FILTERS, filterMockups, type LibraryFilters, type LibraryMockupDTO, type LibraryState } from "@/lib/mockup-library/types";
+import type { LibraryMockupDTO, LibraryState } from "@/lib/mockup-library/types";
 import { cn } from "@/lib/utils";
 import { ShadeDot } from "./colors-panel";
 import { DriveImportLibrary } from "./drive-import-library";
 import { MockupEditDialog } from "./mockup-edit-dialog";
+import { MockupBrowser, type BrowserPath, type BrowserTree } from "./mockup-browser";
 import { EMPTY_FIELDS, MockupFields, type MockupFieldsValue, type MockupFormOptions } from "./mockup-fields";
 
 type Upload = { key: string; name: string; pct: number; phase: "preparing" | "uploading" | "verifying" | "error"; error?: string; canRetry?: boolean };
@@ -90,49 +88,6 @@ function Thumb({ m }: { m: Pick<LibraryMockupDTO, "id" | "status" | "fileName"> 
   );
 }
 
-type GroupBy = "model" | "category" | "color";
-const GROUP_BYS: GroupBy[] = ["model", "category", "color"];
-const NONE_GROUP = "__none__";
-type MockupGroup = { key: string; label: string; items: LibraryMockupDTO[] };
-
-/** Mockup'lari secilen alana gore gruplar (Bolumler sayfasindaki gibi kartlar icin). Bir mockup birden cok kategoride olabilir. */
-function groupMockups(list: readonly LibraryMockupDTO[], by: GroupBy, labelOf: (by: GroupBy, key: string) => string): MockupGroup[] {
-  const map = new Map<string, LibraryMockupDTO[]>();
-  const add = (k: string, m: LibraryMockupDTO) => map.set(k, [...(map.get(k) ?? []), m]);
-  for (const m of list) {
-    const keys = by === "model" ? (m.modelIds.length ? [m.modelIds[0]] : [NONE_GROUP]) : by === "category" ? (m.categories.length ? m.categories : [NONE_GROUP]) : [m.colorId];
-    for (const k of keys) add(k, m);
-  }
-  return [...map.entries()]
-    .map(([key, items]) => ({ key, label: labelOf(by, key), items }))
-    .sort((a, b) => (a.key === NONE_GROUP ? 1 : b.key === NONE_GROUP ? -1 : a.label.localeCompare(b.label, "tr")));
-}
-
-/** Grup karti: ad, mockup sayisi, ilk 4 mockup'in kucuk gorseli. */
-function GroupCard({ g, onOpen, countLabel }: { g: MockupGroup; onOpen: () => void; countLabel: string }) {
-  return (
-    <li>
-      <button type="button" onClick={onOpen} className="flex w-full flex-col gap-2 rounded-xl border bg-card p-3 text-left transition-colors hover:border-primary/60 hover:bg-muted/40" data-testid="mockup-group">
-        <div className="grid grid-cols-2 gap-1">
-          {g.items.slice(0, 4).map((m) => (
-            <div key={m.id} className="aspect-square overflow-hidden rounded-md bg-muted">
-              <Thumb m={m} />
-            </div>
-          ))}
-          {Array.from({ length: Math.max(0, 4 - g.items.length) }, (_, i) => (
-            <div key={`e${i}`} className="aspect-square rounded-md bg-muted/50" />
-          ))}
-        </div>
-        <div className="flex items-center gap-2">
-          <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate font-medium">{g.label}</span>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{countLabel}</span>
-        </div>
-      </button>
-    </li>
-  );
-}
-
 function MockupCard({ m, selected, onSelect, onEdit, onDelete, modelLabel }: { m: LibraryMockupDTO; selected: boolean; onSelect: (on: boolean) => void; onEdit: () => void; onDelete: () => void; modelLabel: (id: string) => string }) {
   const t = useT();
   const roles = m.printAreas.map((a) => t(`mbox.role.${a.role}`)).join(" + ");
@@ -192,7 +147,7 @@ function MockupCard({ m, selected, onSelect, onEdit, onDelete, modelLabel }: { m
  * "Blank Mockups" sayfası: global kütüphane. Renk listesi, yükleme satırı (Renk · Tişört türü · Cinsiyet · Tasarım yeri · Görünüm · Açıklama),
  * mockup ızgarası + süzgeçler, düzenleme (baskı kutuları dahil) ve Drive'dan ekleme. Dosyalar tarayıcıdan doğrudan Drive'a yüklenir.
  */
-export function LibraryClient({ initial, options, driveConnected, initialColor = "", scopeModelIds = null }: { initial: LibraryState; options: MockupFormOptions; driveConnected: boolean; initialColor?: string; /** Tur/marka kapsami: modeli kapsamda olan (ya da modelsiz) mockup'lar gosterilir; null = tumu */ scopeModelIds?: string[] | null }) {
+export function LibraryClient({ initial, options, driveConnected, initialColor = "", scopeModelIds = null, tree = [] }: { initial: LibraryState; options: MockupFormOptions; driveConnected: boolean; initialColor?: string; /** Katalog agaci (Tur -> Marka -> Model) kartli gezinti icin */ tree?: BrowserTree; /** Tur/marka kapsami: modeli kapsamda olan (ya da modelsiz) mockup'lar gosterilir; null = tumu */ scopeModelIds?: string[] | null }) {
   const t = useT();
   const [state, setState] = useState<LibraryState>(initial);
   const scopeSet = scopeModelIds ? new Set(scopeModelIds) : null;
@@ -200,33 +155,8 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
   // ?color=<id>: o renk hem yukleme formunda hem suzgecte secili gelir (katalogdaki 'Mockup yukle' baglantisi)
   const startColor = initial.colors.some((c) => c.id === initialColor) ? initialColor : "";
   const [fields, setFields] = useState<MockupFieldsValue>({ ...EMPTY_FIELDS, colorId: startColor });
-  const [filters, setFilters] = useState<LibraryFilters>({ ...EMPTY_FILTERS, color: startColor });
-  const [moreFilters, setMoreFilters] = useState(false);
-  // Kartli gorunum: once gruplar (model / kategori / renk), karta tiklayinca o grubun mockup'lari
-  const [groupBy, setGroupByState] = useState<GroupBy>("model");
-  // Tercih ilk cizimden sonra okunur (sunucu ile ayni ilk cizim; hidrasyon uyusmazligi olmaz)
-  useEffect(() => {
-    const h = setTimeout(() => {
-      try {
-        const v = window.localStorage.getItem("mlib-group-by");
-        if (v === "category" || v === "color") setGroupByState(v);
-      } catch {
-        // depolama yoksa varsayilan
-      }
-    }, 0);
-    return () => clearTimeout(h);
-  }, []);
-  const setGroupBy = (v: GroupBy) => {
-    setGroupByState(v);
-    setOpenGroup(null);
-    try {
-      window.localStorage.setItem("mlib-group-by", v);
-    } catch {
-      // tarayici depolamasi yoksa yalnizca bu oturumda
-    }
-  };
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
-  const showMore = moreFilters || !!(filters.gender || filters.placement || filters.category || filters.theme || filters.view);
+  const [path, setPath] = useState<BrowserPath>({});
+  const [showForm, setShowForm] = useState(false);
   const modelLabel = (id: string) => options.models?.find((md) => md.id === id)?.label ?? id;
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [busy, setBusy] = useState(false);
@@ -239,7 +169,6 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
   const { colors } = state;
   const mockups = scopedMockups;
   const effectiveColor = colors.some((c) => c.id === fields.colorId) ? fields.colorId : (colors[0]?.id ?? "");
-  const visible = filterMockups(mockups, filters);
   const editingMockup = mockups.find((m) => m.id === editing) ?? null;
   const pendingUploads = uploads.filter((u) => u.phase !== "error").length;
 
@@ -352,9 +281,6 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
     });
   }
 
-  const colorFilterOptions = colors.map((c) => ({ value: c.id, label: c.name }));
-  const valueLabel = useValueLabel();
-  const used = (pick: (m: LibraryMockupDTO) => string[]) => [...new Set(mockups.flatMap(pick))].map((v) => ({ value: v, label: valueLabel(v) }));
 
   const mockupsTab = (
     <div className="space-y-5">
@@ -365,6 +291,12 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
       )}
 
 
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" size="sm" variant={showForm ? "outline" : "default"} onClick={() => setShowForm((v) => !v)} data-testid="toggle-upload">
+          <Upload /> {showForm ? t("mlib.browse.hideForm") : path.model && path.color ? t("mlib.browse.uploadHere") : t("mlib.browse.upload")}
+        </Button>
+      </div>
+      {showForm && (
       <div className="space-y-3 rounded-lg border bg-muted/30 p-3" data-testid="upload-row">
         <MockupFields idPrefix="up" value={{ ...fields, colorId: effectiveColor }} onChange={setFields} colors={colors} options={options} disabled={busy} />
         <div className="flex flex-wrap items-center gap-2">
@@ -387,6 +319,7 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
           <DriveImportLibrary colors={colors} options={options} defaults={{ ...fields, colorId: effectiveColor }} disabled={busy || !driveConnected} onState={setState} />
         </div>
       </div>
+      )}
 
       {uploads.length > 0 && (
         <ul className="space-y-1.5 rounded-lg border p-3" data-testid="upload-list" aria-live="polite">
@@ -420,54 +353,6 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
       )}
       {pendingUploads > 0 && <p className="text-xs text-muted-foreground">{t("mlib.client.dontClose")}</p>}
 
-      <div className="flex flex-wrap items-end gap-3" data-testid="filters">
-        <div className="space-y-1.5">
-          <Label htmlFor="f-color">{t("mlib.client.filterColor")}</Label>
-          <SingleSelect id="f-color" className="w-44" value={filters.color} onChange={(v) => setFilters((f) => ({ ...f, color: v }))} options={colorFilterOptions} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="f-model">{t("mlib.client.filterModel")}</Label>
-          <SingleSelect id="f-model" className="w-44" value={filters.model} onChange={(v) => setFilters((f) => ({ ...f, model: v }))} options={(options.models ?? []).filter((md) => scopedMockups.some((m) => m.modelIds.includes(md.id))).map((md) => ({ value: md.id, label: md.label }))} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-        </div>
-        {/* Az kullanilan filtreler katlanir (secili olan varsa acik gelir) */}
-        {showMore ? (
-          <>
-            <div className="space-y-1.5">
-              <Label htmlFor="f-gender">{t("mlib.client.filterGender")}</Label>
-              <SingleSelect id="f-gender" className="w-44" value={filters.gender} onChange={(v) => setFilters((f) => ({ ...f, gender: v }))} options={used((m) => m.genders)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="f-placement">{t("mlib.client.filterPlacement")}</Label>
-              <SingleSelect id="f-placement" className="w-44" value={filters.placement} onChange={(v) => setFilters((f) => ({ ...f, placement: v }))} options={used((m) => m.placements)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="f-category">{t("ctlg.mock.category")}</Label>
-              <SingleSelect id="f-category" className="w-44" value={filters.category} onChange={(v) => setFilters((f) => ({ ...f, category: v }))} options={used((m) => m.categories)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="f-theme">{t("ctlg.mock.theme")}</Label>
-              <SingleSelect id="f-theme" className="w-44" value={filters.theme} onChange={(v) => setFilters((f) => ({ ...f, theme: v }))} options={used((m) => m.themes)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="f-view">{t("mlib.client.filterView")}</Label>
-              <SingleSelect id="f-view" className="w-44" value={filters.view} onChange={(v) => setFilters((f) => ({ ...f, view: v }))} options={used((m) => m.views)} clearLabel={t("mlib.client.all")} placeholder={t("mlib.client.all")} />
-            </div>
-          </>
-        ) : (
-          <Button type="button" size="sm" variant="outline" onClick={() => setMoreFilters(true)}>
-            {t("mlib.client.moreFilters")}
-          </Button>
-        )}
-        {JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS) && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => setFilters(EMPTY_FILTERS)}>
-            {t("mlib.client.clearFilters")}
-          </Button>
-        )}
-        <span className="ml-auto text-xs text-muted-foreground" data-testid="count">
-          {t("mlib.client.countOf", { shown: visible.length, total: mockups.length })}
-        </span>
-      </div>
-
       {selected.size > 0 && (
         <div className="flex items-center gap-2 text-sm">
           <span className="tabular-nums">{t("mlib.client.selectedN", { count: selected.size })}</span>
@@ -480,55 +365,25 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
         </div>
       )}
 
-      {mockups.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("mlib.client.emptyLibrary")}</p>
-      ) : visible.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("mlib.client.noMatch")}</p>
-      ) : (
-        (() => {
-          const labelOf = (by: GroupBy, key: string) =>
-            key === NONE_GROUP ? t(`mlib.groups.none.${by}`) : by === "model" ? modelLabel(key) : by === "color" ? (colors.find((c) => c.id === key)?.name ?? key) : key;
-          const groups = groupMockups(visible, groupBy, labelOf);
-          const current = openGroup ? groups.find((g) => g.key === openGroup) : null;
-          return (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {current ? (
-                  <>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setOpenGroup(null)} data-testid="mockup-group-back">
-                      <ArrowLeft /> {t(`mlib.groups.all.${groupBy}`)}
-                    </Button>
-                    <span className="font-medium">{current.label}</span>
-                    <span className="text-xs text-muted-foreground">{t("mlib.groups.count", { count: current.items.length })}</span>
-                  </>
-                ) : (
-                  <span className="text-sm text-muted-foreground">{t("mlib.groups.hint")}</span>
-                )}
-                <div className="ml-auto inline-flex rounded-lg border p-0.5" role="group" aria-label={t("mlib.groups.by")}>
-                  {GROUP_BYS.map((b) => (
-                    <button key={b} type="button" aria-pressed={groupBy === b} onClick={() => setGroupBy(b)} className={cn("rounded-md px-2.5 py-1 text-xs font-medium", groupBy === b ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
-                      {t(`mlib.groups.byOpt.${b}`)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {current ? (
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6" data-testid="mockup-grid">
-                  {current.items.map((m) => (
-                    <MockupCard key={m.id} m={m} modelLabel={modelLabel} selected={selected.has(m.id)} onSelect={(on) => toggle(m.id, on)} onEdit={() => setEditing(m.id)} onDelete={() => setDeleteTarget({ kind: "blankMockup", ids: [m.id], title: t("mlib.client.deleteOneTitle", { name: m.fileName }) })} />
-                  ))}
-                </ul>
-              ) : (
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="mockup-groups">
-                  {groups.map((g) => (
-                    <GroupCard key={g.key} g={g} onOpen={() => setOpenGroup(g.key)} countLabel={t("mlib.groups.count", { count: g.items.length })} />
-                  ))}
-                </ul>
-              )}
-            </div>
-          );
-        })()
-      )}
+      {/* Tur -> Marka -> Model -> Renk -> mockup'lar (kartli gezinti) */}
+      <MockupBrowser
+        tree={tree}
+        colors={colors}
+        mockups={mockups}
+        path={path}
+        onPath={(p) => {
+          setPath(p);
+          // Bulunulan model / renk yukleme formuna dolar
+          if (p.model || p.color) setFields((f) => ({ ...f, ...(p.model ? { modelIds: [p.model] } : {}), ...(p.color ? { colorId: p.color } : {}) }));
+        }}
+        renderGrid={(list) => (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6" data-testid="mockup-grid">
+            {list.map((m) => (
+              <MockupCard key={m.id} m={m} modelLabel={modelLabel} selected={selected.has(m.id)} onSelect={(on) => toggle(m.id, on)} onEdit={() => setEditing(m.id)} onDelete={() => setDeleteTarget({ kind: "blankMockup", ids: [m.id], title: t("mlib.client.deleteOneTitle", { name: m.fileName }) })} />
+            ))}
+          </ul>
+        )}
+      />
     </div>
   );
 
