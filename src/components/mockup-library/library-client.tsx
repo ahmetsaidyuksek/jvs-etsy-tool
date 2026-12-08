@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ImagePlus, Loader2, Pencil, RefreshCw, Trash2, Upload } from "lucide-react";
+import { ImagePlus, Pencil, RefreshCw, Trash2, Upload, X } from "lucide-react";
 import {
   completeLibraryUploadAction,
   failLibraryUploadAction,
@@ -23,13 +23,12 @@ import { putFile } from "@/lib/uploads/browser";
 import type { LibraryMockupDTO, LibraryState } from "@/lib/mockup-library/types";
 import { cn } from "@/lib/utils";
 import { ShadeDot } from "./colors-panel";
-import { DriveImportLibrary } from "./drive-import-library";
 import { MockupEditDialog } from "./mockup-edit-dialog";
 import { MockupBrowser, type BrowserPath, type BrowserTree } from "./mockup-browser";
-import { EMPTY_FIELDS, MockupFields, type MockupFieldsValue, type MockupFormOptions } from "./mockup-fields";
+import { EMPTY_FIELDS, type MockupFieldsValue, type MockupFormOptions } from "./mockup-fields";
+import { MockupUploadDialog, type PickedFile } from "./mockup-upload-dialog";
 
-type Upload = { key: string; name: string; pct: number; phase: "preparing" | "uploading" | "verifying" | "error"; error?: string; canRetry?: boolean };
-let seq = 0;
+type Upload = { key: string; name: string; preview: string; pct: number; phase: "queued" | "preparing" | "uploading" | "verifying" | "error"; error?: string; canRetry?: boolean };
 
 function StatusBadge({ status, driveMissing }: { status: string; driveMissing?: boolean }) {
   const t = useT();
@@ -159,11 +158,11 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
   const [showForm, setShowForm] = useState(false);
   const modelLabel = (id: string) => options.models?.find((md) => md.id === id)?.label ?? id;
   const [uploads, setUploads] = useState<Upload[]>([]);
-  const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const input = useRef<HTMLInputElement>(null);
+  // Yuklemeler sirayla (dosya adi cakisma ekleri karismasin) ama arka planda: yeni secimler kuyrugun sonuna eklenir
+  const queue = useRef<Promise<void>>(Promise.resolve());
   const retryFiles = useRef(new Map<string, { file: File; id: string }>());
 
   const { colors } = state;
@@ -171,6 +170,24 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
   const effectiveColor = colors.some((c) => c.id === fields.colorId) ? fields.colorId : (colors[0]?.id ?? "");
   const editingMockup = mockups.find((m) => m.id === editing) ?? null;
   const pendingUploads = uploads.filter((u) => u.phase !== "error").length;
+
+  useEffect(() => {
+    if (pendingUploads === 0) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = t("mlib.upd.leaveWarn");
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [pendingUploads, t]);
+
+  function dropUpload(key: string) {
+    setUploads((u) => {
+      const gone = u.find((x) => x.key === key);
+      if (gone) URL.revokeObjectURL(gone.preview);
+      return u.filter((x) => x.key !== key);
+    });
+  }
 
   function patchUpload(key: string, p: Partial<Upload>) {
     setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...p } : x)));
@@ -226,7 +243,7 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
       }
       setState(res.data);
       retryFiles.current.delete(key);
-      setUploads((u) => u.filter((x) => x.key !== key));
+      dropUpload(key);
       return null;
     } catch (err) {
       const msg = err instanceof Error ? err.message : t("mlib.client.uploadFailed");
@@ -248,22 +265,22 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
     await finishUpload(r.id, res.data.uploadUrl, r.file, guessMime(r.file), key);
   }
 
-  async function uploadMany(files: File[]) {
-    if (files.length === 0) return;
-    setBusy(true);
-    let failed = 0;
-    // Sirayla: dosya adi cakisma ekleri ve sira numaralari karismasin.
-    for (const file of files) {
-      const key = `u${++seq}`;
-      setUploads((u) => [...u, { key, name: file.name, pct: 0, phase: "preparing" }]);
-      const err = await uploadOne(file, { ...fields, colorId: effectiveColor }, key);
-      if (err) {
-        failed++;
-        toast.error(err);
+  function uploadMany(picked: PickedFile[], f: MockupFieldsValue) {
+    if (picked.length === 0) return;
+    setUploads((u) => [...u, ...picked.map((p) => ({ key: p.key, name: p.file.name, preview: p.url, pct: 0, phase: "queued" as const }))]);
+    toast(t("mlib.upd.started", { count: picked.length }));
+    queue.current = queue.current.then(async () => {
+      let failed = 0;
+      for (const p of picked) {
+        patchUpload(p.key, { phase: "preparing" });
+        const err = await uploadOne(p.file, f, p.key);
+        if (err) {
+          failed++;
+          toast.error(`${p.file.name}: ${err}`);
+        }
       }
-    }
-    setBusy(false);
-    if (failed === 0) toast.success(files.length > 1 ? t("mlib.client.uploadedMany", { count: files.length }) : t("mlib.client.uploadedOne"));
+      if (failed === 0) toast.success(picked.length > 1 ? t("mlib.client.uploadedMany", { count: picked.length }) : t("mlib.client.uploadedOne"));
+    });
   }
 
   async function afterDeleted() {
@@ -292,71 +309,65 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
 
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant={showForm ? "outline" : "default"} onClick={() => setShowForm((v) => !v)} data-testid="toggle-upload">
-          <Upload /> {showForm ? t("mlib.browse.hideForm") : path.model && path.color ? t("mlib.browse.uploadHere") : t("mlib.browse.upload")}
+        <Button type="button" size="sm" onClick={() => setShowForm(true)} disabled={colors.length === 0} data-testid="open-upload">
+          <Upload /> {path.model && path.color ? t("mlib.browse.uploadHere") : t("mlib.browse.upload")}
         </Button>
       </div>
-      {showForm && (
-      <div className="space-y-3 rounded-lg border bg-muted/30 p-3" data-testid="upload-row">
-        <MockupFields idPrefix="up" value={{ ...fields, colorId: effectiveColor }} onChange={setFields} colors={colors} options={options} disabled={busy} />
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            ref={input}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            multiple
-            hidden
-            data-testid="mockup-input"
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? []);
-              e.target.value = "";
-              void uploadMany(files);
-            }}
-          />
-          <Button type="button" size="sm" disabled={busy || !driveConnected || !effectiveColor} onClick={() => input.current?.click()}>
-            <Upload /> {t("mlib.client.upload")}
-          </Button>
-          <DriveImportLibrary colors={colors} options={options} defaults={{ ...fields, colorId: effectiveColor }} disabled={busy || !driveConnected} onState={setState} />
-        </div>
-      </div>
-      )}
+      <MockupUploadDialog
+        open={showForm}
+        onClose={() => setShowForm(false)}
+        defaults={{ ...fields, colorId: effectiveColor }}
+        colors={colors}
+        options={options}
+        driveConnected={driveConnected}
+        onSubmit={uploadMany}
+        onState={setState}
+      />
 
       {uploads.length > 0 && (
-        <ul className="space-y-1.5 rounded-lg border p-3" data-testid="upload-list" aria-live="polite">
-          {uploads.map((u) => (
-            <li key={u.key} className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="max-w-60 truncate font-medium">{u.name}</span>
-              {u.phase === "error" ? (
-                <>
-                  <span className="text-destructive">{u.error}</span>
-                  {u.canRetry && (
-                    <Button type="button" size="xs" variant="outline" onClick={() => void retry(u.key)}>
-                      <RefreshCw /> {t("mlib.client.retry")}
-                    </Button>
-                  )}
-                  <Button type="button" size="xs" variant="ghost" onClick={() => setUploads((x) => x.filter((y) => y.key !== u.key))}>
-                    {t("mlib.client.dismiss")}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Loader2 className="size-3.5 animate-spin" />
-                  <span className="text-muted-foreground">
-                    {u.phase === "preparing" ? t("mlib.client.phasePreparing") : u.phase === "uploading" ? t("mlib.client.phaseUploading") : t("mlib.client.phaseVerifying")}
-                    {u.phase === "uploading" ? ` %${u.pct}` : ""}
-                  </span>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+        <section className="space-y-2" aria-live="polite" data-testid="upload-list">
+          <p className="text-xs font-medium text-muted-foreground">
+            {t("mlib.upd.uploadingTitle")} · {pendingUploads}
+          </p>
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-8">
+            {uploads.map((u) => (
+              <li key={u.key} className="relative overflow-hidden rounded-lg border bg-muted" title={u.name}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={u.preview} alt={u.name} className={cn("aspect-square w-full object-cover transition-opacity", u.phase === "error" ? "opacity-40" : u.phase === "queued" ? "opacity-50" : "opacity-80")} />
+                {u.phase === "error" ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-background/70 p-1 text-center">
+                    <span className="line-clamp-2 text-[10px] text-destructive">{u.error}</span>
+                    <div className="flex gap-1">
+                      {u.canRetry && (
+                        <Button type="button" size="icon-xs" variant="outline" aria-label={t("mlib.client.retry")} onClick={() => void retry(u.key)}>
+                          <RefreshCw />
+                        </Button>
+                      )}
+                      <Button type="button" size="icon-xs" variant="outline" aria-label={t("mlib.client.dismiss")} onClick={() => dropUpload(u.key)}>
+                        <X />
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <span className="absolute top-1 left-1 rounded bg-background/85 px-1 text-[10px] tabular-nums">
+                      {u.phase === "queued" ? t("mlib.upd.queued") : u.phase === "uploading" ? `%${u.pct}` : u.phase === "preparing" ? t("mlib.client.phasePreparing") : t("mlib.client.phaseVerifying")}
+                    </span>
+                    <div className="absolute inset-x-0 bottom-0 h-1 bg-background/60">
+                      <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${u.phase === "queued" ? 0 : u.phase === "preparing" ? 5 : u.pct}%` }} />
+                    </div>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-      {pendingUploads > 0 && <p className="text-xs text-muted-foreground">{t("mlib.client.dontClose")}</p>}
 
       {selected.size > 0 && (
         <div className="flex items-center gap-2 text-sm">
           <span className="tabular-nums">{t("mlib.client.selectedN", { count: selected.size })}</span>
-          <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => setDeleteTarget({ kind: "blankMockup", ids: [...selected], title: t("mlib.client.deleteSelectedTitle", { count: selected.size }) })}>
+          <Button type="button" size="sm" variant="destructive" onClick={() => setDeleteTarget({ kind: "blankMockup", ids: [...selected], title: t("mlib.client.deleteSelectedTitle", { count: selected.size }) })}>
             <Trash2 /> {t("mlib.client.deleteSelected")}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
