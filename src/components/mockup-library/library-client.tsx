@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ImagePlus, Loader2, Pencil, RefreshCw, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, FolderOpen, ImagePlus, Loader2, Pencil, RefreshCw, Trash2, Upload } from "lucide-react";
 import {
   completeLibraryUploadAction,
   failLibraryUploadAction,
@@ -90,6 +90,49 @@ function Thumb({ m }: { m: Pick<LibraryMockupDTO, "id" | "status" | "fileName"> 
   );
 }
 
+type GroupBy = "model" | "category" | "color";
+const GROUP_BYS: GroupBy[] = ["model", "category", "color"];
+const NONE_GROUP = "__none__";
+type MockupGroup = { key: string; label: string; items: LibraryMockupDTO[] };
+
+/** Mockup'lari secilen alana gore gruplar (Bolumler sayfasindaki gibi kartlar icin). Bir mockup birden cok kategoride olabilir. */
+function groupMockups(list: readonly LibraryMockupDTO[], by: GroupBy, labelOf: (by: GroupBy, key: string) => string): MockupGroup[] {
+  const map = new Map<string, LibraryMockupDTO[]>();
+  const add = (k: string, m: LibraryMockupDTO) => map.set(k, [...(map.get(k) ?? []), m]);
+  for (const m of list) {
+    const keys = by === "model" ? (m.modelIds.length ? [m.modelIds[0]] : [NONE_GROUP]) : by === "category" ? (m.categories.length ? m.categories : [NONE_GROUP]) : [m.colorId];
+    for (const k of keys) add(k, m);
+  }
+  return [...map.entries()]
+    .map(([key, items]) => ({ key, label: labelOf(by, key), items }))
+    .sort((a, b) => (a.key === NONE_GROUP ? 1 : b.key === NONE_GROUP ? -1 : a.label.localeCompare(b.label, "tr")));
+}
+
+/** Grup karti: ad, mockup sayisi, ilk 4 mockup'in kucuk gorseli. */
+function GroupCard({ g, onOpen, countLabel }: { g: MockupGroup; onOpen: () => void; countLabel: string }) {
+  return (
+    <li>
+      <button type="button" onClick={onOpen} className="flex w-full flex-col gap-2 rounded-xl border bg-card p-3 text-left transition-colors hover:border-primary/60 hover:bg-muted/40" data-testid="mockup-group">
+        <div className="grid grid-cols-2 gap-1">
+          {g.items.slice(0, 4).map((m) => (
+            <div key={m.id} className="aspect-square overflow-hidden rounded-md bg-muted">
+              <Thumb m={m} />
+            </div>
+          ))}
+          {Array.from({ length: Math.max(0, 4 - g.items.length) }, (_, i) => (
+            <div key={`e${i}`} className="aspect-square rounded-md bg-muted/50" />
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          <FolderOpen className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate font-medium">{g.label}</span>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{countLabel}</span>
+        </div>
+      </button>
+    </li>
+  );
+}
+
 function MockupCard({ m, selected, onSelect, onEdit, onDelete, modelLabel }: { m: LibraryMockupDTO; selected: boolean; onSelect: (on: boolean) => void; onEdit: () => void; onDelete: () => void; modelLabel: (id: string) => string }) {
   const t = useT();
   const roles = m.printAreas.map((a) => t(`mbox.role.${a.role}`)).join(" + ");
@@ -159,6 +202,30 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
   const [fields, setFields] = useState<MockupFieldsValue>({ ...EMPTY_FIELDS, colorId: startColor });
   const [filters, setFilters] = useState<LibraryFilters>({ ...EMPTY_FILTERS, color: startColor });
   const [moreFilters, setMoreFilters] = useState(false);
+  // Kartli gorunum: once gruplar (model / kategori / renk), karta tiklayinca o grubun mockup'lari
+  const [groupBy, setGroupByState] = useState<GroupBy>("model");
+  // Tercih ilk cizimden sonra okunur (sunucu ile ayni ilk cizim; hidrasyon uyusmazligi olmaz)
+  useEffect(() => {
+    const h = setTimeout(() => {
+      try {
+        const v = window.localStorage.getItem("mlib-group-by");
+        if (v === "category" || v === "color") setGroupByState(v);
+      } catch {
+        // depolama yoksa varsayilan
+      }
+    }, 0);
+    return () => clearTimeout(h);
+  }, []);
+  const setGroupBy = (v: GroupBy) => {
+    setGroupByState(v);
+    setOpenGroup(null);
+    try {
+      window.localStorage.setItem("mlib-group-by", v);
+    } catch {
+      // tarayici depolamasi yoksa yalnizca bu oturumda
+    }
+  };
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const showMore = moreFilters || !!(filters.gender || filters.placement || filters.category || filters.theme || filters.view);
   const modelLabel = (id: string) => options.models?.find((md) => md.id === id)?.label ?? id;
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -418,11 +485,49 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
       ) : visible.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("mlib.client.noMatch")}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6" data-testid="mockup-grid">
-          {visible.map((m) => (
-            <MockupCard key={m.id} m={m} modelLabel={modelLabel} selected={selected.has(m.id)} onSelect={(on) => toggle(m.id, on)} onEdit={() => setEditing(m.id)} onDelete={() => setDeleteTarget({ kind: "blankMockup", ids: [m.id], title: t("mlib.client.deleteOneTitle", { name: m.fileName }) })} />
-          ))}
-        </ul>
+        (() => {
+          const labelOf = (by: GroupBy, key: string) =>
+            key === NONE_GROUP ? t(`mlib.groups.none.${by}`) : by === "model" ? modelLabel(key) : by === "color" ? (colors.find((c) => c.id === key)?.name ?? key) : key;
+          const groups = groupMockups(visible, groupBy, labelOf);
+          const current = openGroup ? groups.find((g) => g.key === openGroup) : null;
+          return (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {current ? (
+                  <>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setOpenGroup(null)} data-testid="mockup-group-back">
+                      <ArrowLeft /> {t(`mlib.groups.all.${groupBy}`)}
+                    </Button>
+                    <span className="font-medium">{current.label}</span>
+                    <span className="text-xs text-muted-foreground">{t("mlib.groups.count", { count: current.items.length })}</span>
+                  </>
+                ) : (
+                  <span className="text-sm text-muted-foreground">{t("mlib.groups.hint")}</span>
+                )}
+                <div className="ml-auto inline-flex rounded-lg border p-0.5" role="group" aria-label={t("mlib.groups.by")}>
+                  {GROUP_BYS.map((b) => (
+                    <button key={b} type="button" aria-pressed={groupBy === b} onClick={() => setGroupBy(b)} className={cn("rounded-md px-2.5 py-1 text-xs font-medium", groupBy === b ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
+                      {t(`mlib.groups.byOpt.${b}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {current ? (
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6" data-testid="mockup-grid">
+                  {current.items.map((m) => (
+                    <MockupCard key={m.id} m={m} modelLabel={modelLabel} selected={selected.has(m.id)} onSelect={(on) => toggle(m.id, on)} onEdit={() => setEditing(m.id)} onDelete={() => setDeleteTarget({ kind: "blankMockup", ids: [m.id], title: t("mlib.client.deleteOneTitle", { name: m.fileName }) })} />
+                  ))}
+                </ul>
+              ) : (
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="mockup-groups">
+                  {groups.map((g) => (
+                    <GroupCard key={g.key} g={g} onOpen={() => setOpenGroup(g.key)} countLabel={t("mlib.groups.count", { count: g.items.length })} />
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })()
       )}
     </div>
   );

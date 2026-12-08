@@ -108,6 +108,14 @@ export const mockuplibTr = {
       saving: "Kaydediliyor...",
       save: "Kaydet",
     },
+    groups: {
+      hint: "Gruba tıklayınca içindeki mockup'lar açılır.",
+      by: "Gruplama",
+      byOpt: { model: "Model", category: "Kategori", color: "Renk" },
+      all: { model: "Tüm modeller", category: "Tüm kategoriler", color: "Tüm renkler" },
+      none: { model: "Modelsiz", category: "Kategorisiz", color: "Renksiz" },
+      count: "{count} mockup",
+    },
     client: {
       statusDriveMissing: "Drive'da bulunamadı",
       statusPending: "Yükleme tamamlanmadı",
@@ -358,6 +366,14 @@ export const mockuplibEn: Widen<typeof mockuplibTr> = {
       saving: "Saving...",
       save: "Save",
     },
+    groups: {
+      hint: "Click a group to open its mockups.",
+      by: "Group by",
+      byOpt: { model: "Model", category: "Category", color: "Color" },
+      all: { model: "All models", category: "All categories", color: "All colors" },
+      none: { model: "No model", category: "No category", color: "No color" },
+      count: "{count} mockups",
+    },
     client: {
       statusDriveMissing: "Not found in Drive",
       statusPending: "Upload not completed",
@@ -607,6 +623,14 @@ export const mockuplibDe: Widen<typeof mockuplibTr> = {
       copyTitle: "Diese Boxen auf die anderen Mockup-Vorlagen der Bibliothek kopieren",
       saving: "Wird gespeichert...",
       save: "Speichern",
+    },
+    groups: {
+      hint: "Klicke auf eine Gruppe, um ihre Mockups zu öffnen.",
+      by: "Gruppieren nach",
+      byOpt: { model: "Modell", category: "Kategorie", color: "Farbe" },
+      all: { model: "Alle Modelle", category: "Alle Kategorien", color: "Alle Farben" },
+      none: { model: "Ohne Modell", category: "Ohne Kategorie", color: "Ohne Farbe" },
+      count: "{count} Mockups",
     },
     client: {
       statusDriveMissing: "In Drive nicht gefunden",
