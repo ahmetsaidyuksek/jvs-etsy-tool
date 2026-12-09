@@ -21,10 +21,6 @@ import { FeeCard } from "./fee-card";
 import { CostCard } from "./cost-card";
 import { SyncStatusSection } from "@/components/sync/sync-status-list";
 import { getSyncStatus } from "@/lib/sync-ops/status";
-import { StudioCard } from "./studio-card";
-import { isGeminiConfigured } from "@/lib/studio/gemini";
-import { configuredBgProviders } from "@/lib/studio/bg-providers";
-import { getStudioSettings } from "@/lib/studio/service";
 
 /** GOOGLE_REDIRECT_URI origin (Picker API anahtari kisiti ipucu). */
 function googleRedirectOrigin(): string | null {
@@ -49,7 +45,6 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
 
   const [status, defaults, feeConfig, drive, costDefaults, badges] = await Promise.all([getConnectionStatus(), getListingDefaults(), getFeeConfig(), getConnectionInfo(), getCostDefaults(), getMockupBadges()]);
   const featureSettings = await getAllFeatureFolderSettings();
-  const studioSettings = await getStudioSettings();
   const featureFolders = FEATURE_FOLDER_KINDS.map((kind) => ({ kind, custom: featureSettings[kind], defaultName: FEATURE_DEFAULT_NAMES[kind], perCategory: PER_CATEGORY_KINDS.includes(kind) }));
   const usable = status.connected;
 
@@ -157,7 +152,6 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
         />
       ),
     },
-    { id: "yapay-zeka", label: t("studio.settings.tab"), badge: isGeminiConfigured() ? null : "!", badgeTone: "warn", content: <StudioCard initial={studioSettings} geminiOn={isGeminiConfigured()} providers={configuredBgProviders()} /> },
     {
       id: "senkron",
       label: t("st.tabs.sync"),

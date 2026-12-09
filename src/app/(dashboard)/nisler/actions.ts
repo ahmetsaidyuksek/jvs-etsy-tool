@@ -126,7 +126,6 @@ export async function addIdeaAction(keyword: string, seasonKey: string | null): 
     if (r.created) await logActivity({ action: "edit.niche_idea", entityType: "niche", entityId: r.idea.id, label: `Fikirlere eklendi: ${r.idea.keyword}`, details: { season: r.idea.seasonKey ?? "" } });
     revalidatePath("/nisler");
     revalidatePath("/bolumler/takvim");
-    revalidatePath("/studyo/prompt");
     return { ok: true, data: r };
   } catch (err) {
     return fail(err);

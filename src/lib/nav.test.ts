@@ -11,7 +11,7 @@ test("sade menu: grup -> sayfa (alt baslik yok)", () => {
   assert.ok(hrefsOf("designs").includes("/tasarim-yukle"));
   assert.deepEqual(hrefsOf("niche"), ["/bolumler/takvim", "/nisler", "/fikirler"]);
   assert.ok(NAV_GROUPS.every((g) => !g.sections));
-  assert.ok(!NAV_GROUPS.flatMap((g) => g.items).some((i) => i.href === "/mockup" || i.href === "/studyo/fiyatlar"));
+  assert.ok(!NAV_GROUPS.flatMap((g) => g.items).some((i) => i.href === "/mockup" || i.href === "/studyo/fiyatlar" || i.href === "/studyo/prompt"));
 });
 
 test("en belirgin eslesme aktif: takvim acikken Bolumler, kirp acikken Katalog vurgulanmaz", () => {
@@ -24,7 +24,7 @@ test("en belirgin eslesme aktif: takvim acikken Bolumler, kirp acikken Katalog v
 });
 
 test("aktif sayfanin grubu", () => {
-  assert.deepEqual(activeNavKeys("/studyo/sablonlar/abc"), ["studio"]);
+  assert.deepEqual(activeNavKeys("/studyo/setler"), ["studio"]);
   assert.deepEqual(activeNavKeys("/katalog/kirp"), ["designs"]);
   assert.deepEqual(activeNavKeys("/settings"), ["system"]);
   assert.deepEqual(activeNavKeys("/"), ["main"]);

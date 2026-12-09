@@ -23,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { MAX_PRINT_AREAS } from "@/lib/mockups/geometry";
 import { CARE_ITEMS, PALETTES, canvasToPngBlob, diagramKindOf, ratioHeight, renderChart, renderChartWithBoxes, type CareItem, type DesignBox, type ChartData, type ChartOptions, type ChartPalette, type ChartRatio, type ChartUnit, type SwatchShape } from "@/lib/brand-catalog/charts";
-import { GOOGLE_FONTS } from "@/lib/studio/template-core";
+import { GOOGLE_FONTS } from "@/lib/google-fonts";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { CHART_KINDS, MAX_MEDIA_TITLE, MAX_MODEL_MEDIA, type ChartKind, type ModelMediaDTO } from "@/lib/brand-catalog/media-core";
 import { COLOR_ORDERS, sortColors, type ColorOrder } from "@/lib/brand-catalog/model-core";

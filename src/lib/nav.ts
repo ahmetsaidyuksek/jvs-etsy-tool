@@ -1,4 +1,4 @@
-import { CalendarDays, Palette, TrendingUp, Crop, Eraser, FolderTree, History, Images, Layers, LayoutDashboard, Lightbulb, MessageSquareText, PenTool, Package, Plus, Radar, Settings, Shirt, Sparkles, Tags, Trash2, Upload, type LucideIcon } from "lucide-react";
+import { CalendarDays, Palette, TrendingUp, Crop, FolderTree, History, Images, Layers, LayoutDashboard, Lightbulb, Package, Plus, Radar, Settings, Shirt, Tags, Trash2, Upload, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -79,11 +79,7 @@ const GROUPS: GroupDef[] = [
     id: "studio",
     titleKey: "nav.sections.studio",
     items: [
-      { label: "Prompt üretici", labelKey: "nav.items.prompts", href: "/studyo/prompt", icon: MessageSquareText },
-      { label: "Tasarım üret", labelKey: "nav.items.generate", href: "/studyo/uret", icon: Sparkles },
-      { label: "Tasarım temizle", labelKey: "nav.items.clean", href: "/studyo/temizle", icon: Eraser },
       { label: "Set ve kişiselleştirme", labelKey: "nav.items.specs", href: "/studyo/setler", icon: Layers },
-      { label: "Kişiselleştirme şablonları", labelKey: "nav.items.templates", href: "/studyo/sablonlar", icon: PenTool },
     ],
   },
   {

@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Copy, Layers, Lightbulb, Plus, Save, Trash2, X } from "lucide-react";
+import { Copy, Layers, Plus, Save, Trash2, X } from "lucide-react";
 import { deleteSpecAction, saveSpecAction } from "@/app/(dashboard)/studyo/actions";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -15,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { useT } from "@/lib/i18n/client";
-import { PLACEHOLDER_PRESETS, autoSamples, personalizationInstructions, placeholdersOf, type SpecLite, type SpecSample } from "@/lib/studio/prompt-core";
+import { PLACEHOLDER_PRESETS, autoSamples, personalizationInstructions, placeholdersOf, type SpecLite, type SpecSample } from "@/lib/studio/spec-core";
 import type { SpecDTO } from "@/lib/studio/service";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +67,7 @@ export function SpecEditor({ specs }: { specs: SpecDTO[] }) {
               <button key={s.id} type="button" onClick={() => setD(fromSpec(s))} className={cn("rounded-lg px-3 py-2 text-left text-sm", d.id === s.id ? "bg-primary/10 font-medium text-primary" : "hover:bg-muted")}>
                 <span className="block truncate">{s.name}</span>
                 <span className="text-xs text-muted-foreground">
-                  {t(`studio.spec.kind.${s.kind}`)} · {t("studio.spec.promptCount", { count: s.promptCount })}
+                  {t(`studio.spec.kind.${s.kind}`)}
                 </span>
               </button>
             ))}
@@ -237,9 +236,6 @@ export function SpecEditor({ specs }: { specs: SpecDTO[] }) {
             </Button>
             {d.id && (
               <>
-                <Link href={`/studyo/prompt?spec=${d.id}`} className={buttonVariants({ variant: "outline" })}>
-                  <Lightbulb /> {t("studio.spec.toPrompts")}
-                </Link>
                 <Button variant="ghost" className="ml-auto text-destructive" disabled={pending} onClick={remove}>
                   <Trash2 /> {t("ctlg.delete")}
                 </Button>

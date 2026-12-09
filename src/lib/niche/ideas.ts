@@ -11,5 +11,3 @@ export const IDEA_STATUS_DOT: Record<IdeaStatus, string> = {
   dropped: "bg-zinc-400",
 };
 
-/** Fikirlerden prompt uretiminde bir seferde en fazla kac fikir (her fikir ayri bir Gemini cagrisi; sayfa suresi 120 sn). */
-export const MAX_IDEAS_PER_RUN = 12;
