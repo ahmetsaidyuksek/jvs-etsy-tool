@@ -1,4 +1,5 @@
 {
+  "buildCommand": "if [ \"$VERCEL_ENV\" = preview ]; then DATABASE_URL=file:./preview-template.db npm run db:deploy || exit 1; fi; npm run build",
   "crons": [
     { "path": "/api/cron/purge-trash", "schedule": "17 3 * * *" },
     { "path": "/api/cron/backup", "schedule": "0 4 * * 1" }

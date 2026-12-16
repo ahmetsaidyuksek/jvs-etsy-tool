@@ -23,6 +23,8 @@ export async function applyMigrations(client: Client, names: string[]): Promise<
 export type ScratchDb = { url: string; file: string; client: Client; cleanup: () => void };
 
 export async function createScratchDb(opts: { upTo?: string } = {}): Promise<ScratchDb> {
+  // Test istemcisi ve uygulama aynı geçici dosyayı kullanmalı.
+  if (process.env.VERCEL_ENV === "preview") delete process.env.VERCEL_ENV;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etsy-scratch-"));
   const file = path.join(dir, "scratch.db");
   const url = `file:${file.split(path.sep).join("/")}`;

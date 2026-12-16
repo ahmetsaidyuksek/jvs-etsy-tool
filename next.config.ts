@@ -3,7 +3,9 @@ import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  ...(process.env.VERCEL_ENV === "preview"
+    ? { outputFileTracingIncludes: { "/*": ["./preview-template.db"] } }
+    : {}),
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
