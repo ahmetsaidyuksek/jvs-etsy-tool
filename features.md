@@ -1,4 +1,4 @@
-# Özellikler
+# Etsy-Tool özellikleri
 
 Bu uygulama, Etsy mağazası için tişört ve benzeri baskılı ürün ilanlarını hazırlar ve Etsy'ye **taslak** olarak gönderir. Akış kısaca şöyledir: **Liste üret** sihirbazı (Drive'daki tasarımların bölümünü seç ya da sıfırdan tasarım at → mockup üret → otomatik başlık/etiket → Etsy'ye taslak gönder). Sonrasında ilanları yönet.
 

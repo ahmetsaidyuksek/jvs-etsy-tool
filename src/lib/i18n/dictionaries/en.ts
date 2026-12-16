@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-info";
 import type { Dictionary } from "../types";
 import { wizardPartsEn } from "./wizard-parts/en";
 import { catalogPartsEn } from "./catalog-parts/en";
@@ -11,8 +12,8 @@ import { flowPartsEn } from "./flow-parts/en";
 
 export const en: Dictionary = {
   app: {
-    name: "Etsy Listing Tool",
-    title: "Etsy Listing Tool",
+    name: APP_NAME,
+    title: APP_NAME,
   },
   nav: {
     openMenu: "Open menu",
@@ -808,7 +809,7 @@ export const en: Dictionary = {
   },
   login: {
     title: "Log in",
-    description: "Etsy Listing Tool",
+    description: APP_NAME,
     password: "Password",
     showPassword: "Show password",
     hidePassword: "Hide password",

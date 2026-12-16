@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-info";
 import type { Metadata } from "next";
 import { Inter, Fraunces, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
@@ -23,7 +24,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Etsy Listeleme Aracı",
+  title: APP_NAME,
   description: "Etsy ilanlarınızı tek yerden yönetin.",
 };
 

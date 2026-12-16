@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/app-info";
 // Kaynak sozluk (Turkce). Yeni metin once buraya eklenir; en.ts ve de.ts ayni sekle uymak zorundadir.
 import { wizardPartsTr } from "./wizard-parts/tr";
 import { catalogPartsTr } from "./catalog-parts/tr";
@@ -11,8 +12,8 @@ import { flowPartsTr } from "./flow-parts/tr";
 
 export const tr = {
   app: {
-    name: "Etsy Listeleme",
-    title: "Etsy Listeleme Aracı",
+    name: APP_NAME,
+    title: APP_NAME,
   },
   nav: {
     openMenu: "Menüyü aç",
@@ -808,7 +809,7 @@ export const tr = {
   },
   login: {
     title: "Giriş yap",
-    description: "Etsy Listeleme Aracı",
+    description: APP_NAME,
     password: "Şifre",
     showPassword: "Şifreyi göster",
     hidePassword: "Şifreyi gizle",

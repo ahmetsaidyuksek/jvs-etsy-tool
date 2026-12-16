@@ -361,7 +361,7 @@ export async function createResumableUpload(args: {
   parentId: string;
   mimeType: string;
   size: number;
-  /** Uygulamanın origin'i, ör. https://jvs-etsy-tool.vercel.app */
+  /** Uygulamanın origin'i, ör. https://etsy-tool.example.com */
   origin: string;
   /** İzin verilen MIME türleri (varsayılan: PNG/JPEG/WebP görseller). Profil videosu için video türleri verilir. */
   allowedMimeTypes?: readonly string[];

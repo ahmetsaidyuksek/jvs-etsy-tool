@@ -9,6 +9,7 @@ function getKey(): Buffer {
   if (!secret || secret.length < 32) {
     throw new Error("SESSION_SECRET ayarlanmamış veya çok kısa (en az 32 karakter).");
   }
+  // v1 biçiminin sabit tuzu. Değiştirilirse kayıtlı OAuth belirteçleri çözülemez.
   return Buffer.from(hkdfSync("sha256", secret, "etsy-listeleme", "etsy-token-encryption", 32));
 }
 

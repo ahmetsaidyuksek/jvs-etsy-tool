@@ -290,11 +290,12 @@ export async function diagnosePickerAction(): Promise<ActionResult<{ lines: Diag
     clientId: process.env.GOOGLE_CLIENT_ID,
   });
   if (!apiKey) return { ok: true, data: { lines } };
-  let origin = "https://jvs-etsy-tool.vercel.app";
+  let origin: string;
   try {
     origin = new URL(process.env.GOOGLE_REDIRECT_URI ?? "").origin;
   } catch {
-    // varsayilan kalir
+    lines.push({ level: "error", text: "GOOGLE_REDIRECT_URI için geçerli bir dönüş adresi girin." });
+    return { ok: true, data: { lines } };
   }
   try {
     const res = await fetch(

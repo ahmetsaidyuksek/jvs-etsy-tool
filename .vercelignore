@@ -1,0 +1,11 @@
+.env*
+.vercel/
+YOL-HARITASI.md
+.backups/
+*.db
+*.db-*
+*.json.gz.enc
+etsy-yedek-*.json
+*.tsbuildinfo
+src/generated/prisma/
+*.tmp.ts

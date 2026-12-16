@@ -1,3 +1,11 @@
+# Etsy-Tool
+
+- Next.js App Router, TypeScript, Prisma ve npm kullanılır. Uygulama adı src/lib/app-info.ts içindedir.
+- Arayüz metinlerini src/lib/i18n/dictionaries altındaki Türkçe, İngilizce ve Almanca sözlüklerde birlikte güncelle.
+- Yerel SQLite ile üretim Turso verilerini ayrı tut. src/generated/prisma içindeki çıktıları elle değiştirme.
+- Değişiklikleri npm run lint, npm run typecheck, npm test ve npm run build ile doğrula.
+- Etsy yazma ve sahiplik kontrollerini koru. Testlerde gerçek mağazaya yazma.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

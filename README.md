@@ -1,4 +1,4 @@
-# Etsy Listeleme Aracı
+# Etsy-Tool
 
 Etsy mağazanızdaki ilanları tek bir panelden yönetmek için geliştirilmiş bir Next.js uygulaması. Tasarımları Google Drive'a yükler, ürün profilleriyle (beden, renk, fiyat, Etsy ayarları) birleştirip tarayıcıda mockup üretir ve ilanları Etsy'ye **taslak** olarak gönderir.
 
@@ -11,15 +11,32 @@ Teknolojiler: Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui.
 
 ## Kurulum
 
-```bash
-npm install
-cp .env.example .env
-npm run dev
-```
+Node.js 24 ve npm kullanın. İlk kurulumda npm ci çalıştırın. .env dosyası yoksa .env.example dosyasını .env adıyla kopyalayın. APP_PASSWORD ve SESSION_SECRET için ayrı rastgele değerler üretin. Mevcut bir .env dosyasının üzerine yazmayın.
 
-Ardından tarayıcıda [http://localhost:3000](http://localhost:3000) adresini açın.
+~~~powershell
+npm.cmd ci
+npm.cmd run db:deploy
+npm.cmd run dev
+~~~
 
-`.env` dosyasındaki değerleri kendi ortamınıza göre doldurun.
+[Paneli açın](http://localhost:3000) ve APP_PASSWORD ile giriş yapın. Yerel veritabanı boş başlar. Etsy ve Google bağlantıları için aşağıdaki kurulum bölümlerine bakın.
+
+## Vercel dağıtımı
+
+1. etsy-tool adlı Next.js projesini bu klasörün kökünden yapılandırın. Kurulum komutu npm ci, derleme komutu npm run build. Prisma istemcisi otomatik oluşturulur.
+2. Production ortamına DATABASE_URL (libsql), TURSO_AUTH_TOKEN, APP_PASSWORD, SESSION_SECRET ve CRON_SECRET ekleyin. Önizlemeler için ayrı bir test veritabanı ve ayrı anahtarlar kullanın. Yerel .env ve dev.db dosyalarını yüklemeyin.
+3. İlk dağıtımdan önce aşağıdaki Turso kurulumunu tamamlayın. Derleme veritabanına migration uygulamaz. Mevcut şifreli veriler kullanılacaksa aynı SESSION_SECRET gerekir.
+4. Bu belgede etsy-tool.example.com örnektir. Etsy ve Google için gerçek alan adını ve ilgili /api/etsy/callback veya /api/google/callback yolunu hem sağlayıcıya hem Vercel ortam değişkenlerine kaydedin.
+5. Giriş sayfasını, paneli ve bağlantı ayarlarını kontrol edin. vercel.json günlük çöp temizliğini ve haftalık Drive yedeğini tanımlar.
+
+## Geliştirme kontrolleri
+
+~~~powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+~~~
 
 ## Veritabanı
 
@@ -28,9 +45,8 @@ Veritabanı katmanı Prisma ORM ile yazılmıştır. Yerelde SQLite (`file:./dev
 ### Yerel kurulum
 
 ```bash
-npm install            # postinstall ile prisma generate çalışır
-cp .env.example .env   # DATABASE_URL="file:./dev.db" olarak ayarlayın
-npm run db:migrate     # migrasyonları uygular (ilk kurulumda init migrasyonu oluşturur)
+npm run db:deploy      # yerel şemaya mevcut migration dosyalarını uygular
+npm run db:migrate     # şema değişikliği için yeni migration oluşturur
 npm run db:studio      # veritabanını tarayıcıda inceler
 npm run db:reset       # veritabanını sıfırlar, migrasyonları yeniden uygular
 ```
@@ -42,9 +58,9 @@ Yerel veritabanı dosyası proje kökünde `dev.db` olarak oluşur ve git'e ekle
 1. Turso CLI ile veritabanı oluşturun:
 
    ```bash
-   turso db create etsy-listeleme
-   turso db show etsy-listeleme --url          # libsql://... adresini verir
-   turso db tokens create etsy-listeleme       # TURSO_AUTH_TOKEN değeri
+   turso db create etsy-tool
+   turso db show etsy-tool --url          # libsql://... adresini verir
+   turso db tokens create etsy-tool       # TURSO_AUTH_TOKEN değeri
    ```
 
 2. Vercel projesinin ortam değişkenlerine ekleyin:
@@ -204,7 +220,7 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört, Gildan tişört, sweat
 - **Maliyet ve Kâr**: hücre başına satış fiyatı, maliyet, Etsy kesintisi, net kâr ve marj (%15 altı kırmızı, %30 altı sarı).
 - **Kişiselleştirme**: çok tasarımlı SKU'larda "Design" açılır listesi denenir. Etsy reddederse tek bir metin sorusu kullanılır: "Design number" / "Enter the design number (1-N)".
 - **Görseller** (profil kaydedildikten sonra): sabit fotoğraf ve video. **Boş mockup eşleştirme** sekmesi: renk başına kütüphane mockup'ı bağlama (seçici dialog, Otomatik eşleştir, aynı adlı öneri chip'i, ad farklıysa `ProfileMockupLink.colorValue` geçersiz kılma, yukarı/aşağı sıra, eksik renk uyarısı + rozet; sunucu eylemleri `profiles/mockup-link-actions.ts`, saf mantık `lib/mockup-library/matching.ts`). **Bağlı ilanlar** sekmesi: profilden üretilen ilanlar.
-  - **Boş Mockuplar** sayfası (`/bos-mockuplar`) tüm profillerin ortak kütüphanesidir: renk listesi (ad + açık/koyu ton), yükleme satırı (Renk, Tişört türü, Cinsiyet, Tasarım yeri, Görünüm, Açıklama), süzgeçler ve düzenleme. Dosyalar Drive'da `Etsy Tasarımları / Boş Mockuplar` klasöründe, `Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama` adıyla tutulur. Profil ↔ mockup bağlantısı `ProfileMockupLink` tablosundadır; `isPrimary` = "Ana görsel" (profil + etkin renk başına en fazla bir; `setLinkPrimary`). Tişört türü ↔ beden kuralı `lib/mockup-library/garment-match.ts` (saf; `getRenderPlan` içinde uygulanır, atlananlar `garmentNotes`). Mockup sayfası sıralama/filtreleri `lib/mockups/selection.ts`.
+  - **Boş Mockuplar** sayfası (`/bos-mockuplar`) tüm profillerin ortak kütüphanesidir: renk listesi (ad + açık/koyu ton), yükleme satırı (Renk, Tişört türü, Cinsiyet, Tasarım yeri, Görünüm, Açıklama), süzgeçler ve düzenleme. Dosyalar Drive'da `JVS - Listing Tool / Boş Mockuplar` klasöründe, `Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama` adıyla tutulur. Profil ↔ mockup bağlantısı `ProfileMockupLink` tablosundadır; `isPrimary` = "Ana görsel" (profil + etkin renk başına en fazla bir; `setLinkPrimary`). Tişört türü ↔ beden kuralı `lib/mockup-library/garment-match.ts` (saf; `getRenderPlan` içinde uygulanır, atlananlar `garmentNotes`). Mockup sayfası sıralama/filtreleri `lib/mockups/selection.ts`.
   - **Etsy varyasyon görselleri:** gönderimde yeni "Varyasyon görselleri" adımı (`lib/sync/variation-images.ts`): `ListingImage.colorValue` (mockup görselinin etkin profil rengi; mockup üretiminde yazılır) → envanterden okunan `value_id` ile `POST /shops/{shop}/listings/{id}/variation-images` (`req.updateVariationImages`, Etsy operationId `updateVariationImages`; yol sahiplik kilidinden geçer, yalnızca uygulama ilanı). Hata uyarıya dönüşür.
   - Baskı kutuları mockup'a aittir (bağlı tüm profiller paylaşır); her boş mockup'ta ön/arka/cep/omuz/kol/yaka için birden çok **baskı kutusu** olabilir.
   - Kutular taşınır, boyutlandırılır ve döndürülür; 4 köşe perspektif modu (homografi) vardır.
@@ -244,7 +260,7 @@ Bir profil silindiğinde o profille oluşturulmuş ilanlar silinmez; yalnızca p
 
 ## Google Drive
 
-Tasarım görselleri (PNG) bu siteden yüklenir ve **kendi Google Drive hesabınızda** saklanır. Bağlantı bir **kullanıcı OAuth bağlantısıdır** ("Google ile Bağlan"); servis hesabı kullanılmaz (servis hesaplarının kişisel Drive'da depolama kotası yoktur, dosya sahibi olamazlar). İstenen izinler dardır: `https://www.googleapis.com/auth/drive.file` (uygulama yalnızca **kendi oluşturduğu** klasör ve dosyaları görür; Drive'ınızdaki diğer dosyalara erişemez) ile hesabı göstermek için `openid` ve `email`. Bağlanınca Drive'ınızın kökünde **Etsy Tasarımları** klasörü oluşturulur. **Ayarlar → Drive → Ana klasörü seç** ile başka bir ana klasör seçilebilir; istenirse mevcut bölüm klasörleri yeni klasöre taşınır. Aşağıda "Etsy Tasarımları" geçen yerler seçili ana klasör anlamındadır.
+Tasarım görselleri (PNG) bu siteden yüklenir ve **kendi Google Drive hesabınızda** saklanır. Bağlantı bir **kullanıcı OAuth bağlantısıdır** ("Google ile Bağlan"); servis hesabı kullanılmaz (servis hesaplarının kişisel Drive'da depolama kotası yoktur, dosya sahibi olamazlar). İstenen izinler dardır: `https://www.googleapis.com/auth/drive.file` (uygulama yalnızca **kendi oluşturduğu** klasör ve dosyaları görür; Drive'ınızdaki diğer dosyalara erişemez) ile hesabı göstermek için `openid` ve `email`. Bağlanınca Drive'ınızın kökünde **JVS - Listing Tool** klasörü oluşturulur. **Ayarlar → Drive → Ana klasörü seç** ile başka bir ana klasör seçilebilir; istenirse mevcut bölüm klasörleri yeni klasöre taşınır. Aşağıda "JVS - Listing Tool" geçen yerler seçili ana klasör anlamındadır.
 
 Dosyalar tarayıcıdan doğrudan Google'a yüklenir (sunucu yalnızca yükleme oturumunu açar), bu yüzden Vercel'in 4,5 MB istek sınırına takılmaz.
 
@@ -259,7 +275,7 @@ Dosyalar tarayıcıdan doğrudan Google'a yüklenir (sunucu yalnızca yükleme o
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**:
    - **Authorized redirect URIs** olarak **ikisini de** ekleyin:
      - `http://localhost:3000/api/google/callback`
-     - `https://jvs-etsy-tool.vercel.app/api/google/callback`
+     - `https://etsy-tool.example.com/api/google/callback`
    - Oluşan **Client ID** ve **Client secret** değerlerini kopyalayın.
 5. `.env` dosyasına yazın:
 
@@ -269,7 +285,7 @@ Dosyalar tarayıcıdan doğrudan Google'a yüklenir (sunucu yalnızca yükleme o
    GOOGLE_REDIRECT_URI=http://localhost:3000/api/google/callback
    ```
 
-6. Uygulamayı yeniden başlatın, **Ayarlar → Google Drive → Google ile Bağlan**'a tıklayıp hesabınızı seçin ve izni onaylayın. Bağlantı kurulunca kartta hesabınız ve **Etsy Tasarımları** klasörü görünür; **Bağlantıyı test et** klasörü doğrular, **Bağlantıyı kes** erişimi kaldırır (Drive'daki dosyalar silinmez).
+6. Uygulamayı yeniden başlatın, **Ayarlar → Google Drive → Google ile Bağlan**'a tıklayıp hesabınızı seçin ve izni onaylayın. Bağlantı kurulunca kartta hesabınız ve **JVS - Listing Tool** klasörü görünür; **Bağlantıyı test et** klasörü doğrular, **Bağlantıyı kes** erişimi kaldırır (Drive'daki dosyalar silinmez).
 
 > Bağlantı sırasında "yenileme jetonu alınamadı" hatası çıkarsa [myaccount.google.com/permissions](https://myaccount.google.com/permissions) adresinden bu uygulamanın erişimini kaldırıp yeniden bağlanın.
 
@@ -278,7 +294,7 @@ Dosyalar tarayıcıdan doğrudan Google'a yüklenir (sunucu yalnızca yükleme o
 Uygulama yalnızca `drive.file` kapsamını kullandığı için, kendi oluşturmadığı klasör ve dosyalara ancak Google Picker ile siz seçince erişir (ör. **Ayarlar → Drive → Ana klasörü seç**). Bunun için:
 
 1. OAuth istemcisiyle aynı Google Cloud projesinde **Google Picker API**'yi etkinleştirin.
-2. **Credentials → API key** oluşturun; *Websites* (HTTP referrers) kısıtına üretim alan adınızı (`https://jvs-etsy-tool.vercel.app/*`), `http://localhost:3000/*` ve **`https://docs.google.com/*`** adreslerini ekleyin. Seçici penceresi docs.google.com üzerinden çalıştığı için bu adres olmadan Picker "API geliştirici anahtarı geçersiz" hatası verir. *API restrictions* kısmına **Google Picker API** ve **Google Drive API**'yi ekleyin.
+2. **Credentials → API key** oluşturun; *Websites* (HTTP referrers) kısıtına üretim alan adınızı (`https://etsy-tool.example.com/*`), `http://localhost:3000/*` ve **`https://docs.google.com/*`** adreslerini ekleyin. Seçici penceresi docs.google.com üzerinden çalıştığı için bu adres olmadan Picker "API geliştirici anahtarı geçersiz" hatası verir. *API restrictions* kısmına **Google Picker API** ve **Google Drive API**'yi ekleyin.
 3. Cloud console ana sayfasındaki **Project number** değerini alın.
 4. Ortam değişkenleri (yalnızca sunucuda okunur; `NEXT_PUBLIC_` öneki **kullanmayın**, yoksa anahtar sitenin herkese açık JavaScript dosyalarına gömülür). Vercel'de Production + Preview + Development için ekleyip yeniden dağıtın:
 
@@ -293,17 +309,17 @@ Bu değişkenler yoksa Ayarlar'daki **Ana klasörü seç** düğmesi kapalı olu
 
 ### Vercel
 
-**Project → Settings → Environment Variables** (Production) bölümüne `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` ve `GOOGLE_REDIRECT_URI=https://jvs-etsy-tool.vercel.app/api/google/callback` değerlerini ekleyin, ardından yeniden dağıtın (redeploy). Veritabanında yeni tablolar (`GoogleConnection`, `Section`, `Sku`, `SkuFile`) için `npm run db:migrate:turso` çalıştırmayı unutmayın (Niş/Tasarım tabloları kaldırıldı).
+**Project → Settings → Environment Variables** (Production) bölümüne `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` ve `GOOGLE_REDIRECT_URI=https://etsy-tool.example.com/api/google/callback` değerlerini ekleyin, ardından yeniden dağıtın (redeploy). Veritabanında yeni tablolar (`GoogleConnection`, `Section`, `Sku`, `SkuFile`) için `npm run db:migrate:turso` çalıştırmayı unutmayın (Niş/Tasarım tabloları kaldırıldı).
 
 ## Bölümler ve SKU'lar
 
 **Bölüm**, Etsy mağazanızdaki bir *shop section*'dır (ör. Halloween). **SKU** ise bir tasarımdır (ör. `HAL-0001`); ön / arka / kol / diğer baskı dosyalarından oluşabilir. Arayüzde yalnızca "Bölüm" ve "SKU" kelimeleri kullanılır.
 
-- `/bolumler`: bölüm tablosu (ad, kod, SKU sayısı, sıradaki SKU, Etsy ve Drive durumu). **Yeni Bölüm** ad (en fazla 24 karakter, Etsy sınırı) ve kodu (2-6 karakter, `A-Z0-9`; addan otomatik önerilir, ör. Halloween → `HAL`, Dog Mom → `DM`) alır. Bağlıysa Google Drive'da `Etsy Tasarımları/<Bölüm adı>` klasörü de oluşturulur; oluşamazsa bölüm yine kaydedilir ve satırdaki **Klasör oluştur** ile yeniden denenir.
+- `/bolumler`: bölüm tablosu (ad, kod, SKU sayısı, sıradaki SKU, Etsy ve Drive durumu). **Yeni Bölüm** ad (en fazla 24 karakter, Etsy sınırı) ve kodu (2-6 karakter, `A-Z0-9`; addan otomatik önerilir, ör. Halloween → `HAL`, Dog Mom → `DM`) alır. Bağlıysa Google Drive'da `JVS - Listing Tool/<Bölüm adı>` klasörü de oluşturulur; oluşamazsa bölüm yine kaydedilir ve satırdaki **Klasör oluştur** ile yeniden denenir.
 - **Etsy'den eşleştir** / **Bölümler ↔ Etsy** senkronu: mağazanın bölümlerini Etsy'den OKUR ve yerel bölümlerle önce Etsy kimliğine, sonra başlığa (büyük/küçük harf duyarsız) göre eşler. Eşleşmeyen Etsy bölümleri yerel bölüm olarak oluşturulur (içe aktarılmış, salt okunur). Etsy'de karşılığı olmayan yerel bölümler, ilk ilanları Etsy'ye gönderilirken Etsy'de otomatik oluşturulur.
 - **Düzenle / Sil**: yeniden adlandırma Drive klasörünü de günceller. Kod yalnızca ilk SKU oluşturulmadan önce değiştirilebilir. Bölüm silme, içindeki tüm SKU'ları ve uygulama ilanlarını da çöp kutusuna (Silinenler) taşır; içe aktarılmış ilanlar yalnızca bağlantısını kaybeder. Drive klasörü Drive çöpüne taşınır (kalıcı silinmez), Etsy'deki bölüm silinmez.
 - **SKU kodu** `<BÖLÜM KODU>-<4 haneli sayı>` biçimindedir; numara her bölümde 1'den başlar. Silinen SKU'ların bıraktığı boşluklar önce doldurulur, sonra en büyük numaradan devam edilir (ör. 1–10 var ve 7 silinmişse yeni SKU 7, ondan sonraki 11 olur); bölümde hiç SKU kalmazsa 1'e döner. Silinenler'den geri yüklenen SKU'nun numarası bu arada verilmişse SKU bölümün ilk boş numarasıyla geri gelir.
-- Drive düzeni: `Etsy Tasarımları / <Bölüm> / <SKU kodu> / <dosyalar>`.
+- Drive düzeni: `JVS - Listing Tool / <Bölüm> / <SKU kodu> / <dosyalar>`.
 - `/bolumler/[id]`: bölümün SKU kartları (küçük resim, dosya rozetleri Ön/Arka/Kol, mürekkep tonu, satır içi ad düzenleme, listelendiği profiller; mürekkep filtresi ve arama). Dosyası yüklenmemiş SKU'larda **Taslak** rozeti görünür; başarısız/bekleyen dosyalar ayrı rozetle gösterilir. SKU'lar kart üzerindeki seçim kutularıyla toplu silinebilir (**Seçilenleri sil**); silinenler Silinenler'e gider, boşalan numaralar sonraki yeni SKU'lara verilir.
 
 Her SKU'nun bir **mürekkep tonu** vardır (açık / koyu / her ikisi); profil renk uyumluluğu bunu kullanır. SKU durumu `draft` (dosya yok) veya `ready` (en az bir dosya yüklendi) olur.
@@ -321,7 +337,7 @@ Liste üret sihirbazının **Sıfırdan tasarım at** ekranı (`/yeni-urun?step=
 
 ### Drive düzeni ve dosya adları
 
-`Etsy Tasarımları / <Bölüm> / <SKU kodu> /` klasöründe dosya adları otomatik üretilir (uzantı küçük harfle korunur):
+`JVS - Listing Tool / <Bölüm> / <SKU kodu> /` klasöründe dosya adları otomatik üretilir (uzantı küçük harfle korunur):
 
 | Dosya | Ad |
 | --- | --- |
