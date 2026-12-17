@@ -896,9 +896,16 @@ describe("hız sınırı", () => {
 });
 
 describe("kilitler", () => {
-  test("aşama D: yazma ve toplu gönderim açık; yayınlama kapalı", () => {
-    assert.equal(guard.ETSY_WRITES_ENABLED, true);
-    assert.equal(guard.ETSY_BULK_PUSH_ENABLED, true);
+  test("yazma yalnızca production/main ortamında; test ve yayınlama kapalı", () => {
+    assert.equal(guard.permitsShopWrites("production", "main"), true);
+    for (const environment of [undefined, "development", "preview", "production"]) {
+      for (const branch of [undefined, "preview", "feature/x", "main"]) {
+        if (environment === "production" && branch === "main") continue;
+        assert.equal(guard.permitsShopWrites(environment, branch), false);
+      }
+    }
+    assert.equal(guard.ETSY_WRITES_ENABLED, false);
+    assert.equal(guard.ETSY_BULK_PUSH_ENABLED, false);
     assert.equal(guard.ETSY_ALLOW_PUBLISH, false);
   });
 });

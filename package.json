@@ -12,6 +12,7 @@
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force",
     "db:migrate:turso": "node scripts/turso-migrate.mjs",
+    "db:migrate:staging": "node scripts/staging-migrate.mjs",
     "test": "tsx --test --test-concurrency=4 \"src/**/*.test.ts\"",
     "typecheck": "next typegen && tsc --noEmit",
     "db:deploy": "prisma migrate deploy"

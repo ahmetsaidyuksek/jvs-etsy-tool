@@ -4,6 +4,7 @@ Etsy mağazanızdaki ilanları tek bir panelden yönetmek için geliştirilmiş 
 
 - Özellik listesi: [features.md](features.md)
 - Adım adım kullanım: [how-to-use.md](how-to-use.md)
+- [Geliştirme, staging ve sürüm yayınlama](RELEASE.md)
 
 Bu dosya kurulumu ve teknik ayrıntıları anlatır.
 

@@ -181,7 +181,8 @@ export class RealEtsyApi implements EtsyApi {
     private readonly shopId: string | null,
     testOverrides?: EtsyTestOverrides,
   ) {
-    this.testOverrides = process.env.NODE_TEST_CONTEXT ? testOverrides : undefined;
+    this.testOverrides = process.env.NODE_TEST_CONTEXT && testOverrides?.fetch && testOverrides.fetch !== globalThis.fetch
+      ? testOverrides : undefined;
   }
 
   private requireShopId(): string {

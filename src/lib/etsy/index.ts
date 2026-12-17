@@ -1,4 +1,5 @@
 import "server-only";
+import { ETSY_WRITES_ENABLED } from "./write-guard";
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
 import {
@@ -14,7 +15,10 @@ export type { ActiveSearchQuery } from "./client";
 export type { EtsyApi } from "./client";
 
 export const CONNECTION_ID = "default";
-export const ETSY_SCOPES = ["listings_r", "listings_w", "listings_d", "shops_r", "transactions_r", "profile_r"] as const;
+export const ETSY_SCOPES = [
+  "listings_r", ...(ETSY_WRITES_ENABLED ? ["listings_w", "listings_d"] : []),
+  "shops_r", "transactions_r", "profile_r",
+];
 
 export type ConnectionStatus = {
   connected: boolean;
