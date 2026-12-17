@@ -28,18 +28,45 @@ Canlı ilan yayınlama engeli ve sahiplik kontrolleri burada da geçerlidir.
 
 Turso entegrasyonundaki `etsy-tool-preview` kaynağını Preview ortamında yalnızca
 `preview` dalına `PREVIEW_TURSO_DATABASE_URL` ve `PREVIEW_TURSO_AUTH_TOKEN` ile bağlayın.
-Bağlantı yenilenirse dal kapsamını tekrar kontrol edin. Eksik ayarda staging durur.
+İki değişkeni de Vercel'de **Secret** olarak saklayın. Bağlantı yenilenirse
+dal kapsamını ve Secret ayarını tekrar kontrol edin. Eksik ayarda staging durur.
 Diğer geçici önizlemeler yerel bir SQLite kopyası kullanır.
-Yeni şemayı dağıtmadan önce yetkili bir terminalde ayrı staging bağlantısını doğrulayın.
+
+### Staging şema değişiklikleri
+
+Vercel Secret değerlerini yerel ortama indirmeyin. Turso'dan yalnızca
+`etsy-tool-preview` için kısa süreli bir geçiş belirteci alın. Üretim bilgileri
+bulunmayan yeni bir PowerShell oturumunda aşağıdaki komutlarla şemayı inceleyin.
+URL ve belirteç komut geçmişine veya dosyaya yazılmaz.
 
 ```powershell
-vercel.cmd env run --project jvs-etsy-tool -e preview --git-branch preview -- npm.cmd run db:migrate:staging
+try {
+  $url = Read-Host 'Staging libsql URL' -AsSecureString
+  $token = Read-Host 'Staging Turso token' -AsSecureString
+  $env:PREVIEW_TURSO_DATABASE_URL = [Net.NetworkCredential]::new('', $url).Password
+  $env:PREVIEW_TURSO_AUTH_TOKEN = [Net.NetworkCredential]::new('', $token).Password
+  node scripts/staging-migrate.mjs
+} finally {
+  Remove-Item Env:PREVIEW_TURSO_DATABASE_URL, Env:PREVIEW_TURSO_AUTH_TOKEN -ErrorAction SilentlyContinue
+  Remove-Variable url, token -ErrorAction SilentlyContinue
+}
 ```
 
 Komut yalnızca şemayı inceler. Bekleyen değişiklikleri inceledikten ve onay aldıktan
-sonra aynı komutun sonuna ` -- --apply` ekleyin. Hatalı migration sonrasında
+sonra bloktaki Node komutunu `node scripts/staging-migrate.mjs --apply` olarak
+değiştirip bloğu tekrar çalıştırın. Geçici belirteci işlem sonunda iptal edin.
+Hatalı migration sonrasında
 kısmi değişiklikleri incelemeden tekrar çalıştırmayın. Canlı verileri kopyalamayın.
 Girişleri, ayarları, OAuth dönüş adreslerini ve test kayıtlarının kalıcılığını doğrulayın.
+
+### Erişim anahtarı yenileme
+
+Vercel'de yalnızca `etsy-tool-preview` kaynağını açın ve **Rotate Secret** ile
+yenilemeyi başlatın. Secret türüne geçmek eski belirteci iptal etmez.
+Entegrasyon güncellendikten sonra yukarıdaki iki değişkenin hâlâ Secret ve
+yalnızca `preview` dalına bağlı olduğunu doğrulayın. Preview'ı tekrar dağıtın,
+giriş ve veritabanı erişimini kontrol edin. Eski belirtecin geçerlilik süresinin
+bittiğini sağlayıcıdan doğrulayın.
 
 ## Üretim
 
