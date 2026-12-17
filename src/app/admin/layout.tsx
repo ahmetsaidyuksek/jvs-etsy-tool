@@ -1,7 +1,8 @@
+import { PREVIEW_TITLE } from "@/lib/app-info";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Yönetim",
+  title: PREVIEW_TITLE ?? "Yönetim",
   robots: { index: false, follow: false, nocache: true },
 };
 
