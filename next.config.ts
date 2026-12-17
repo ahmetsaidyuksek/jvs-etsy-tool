@@ -1,8 +1,13 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
+import { permitsShopWrites } from "./src/lib/etsy/write-guard";
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_ETSY_WRITE_UI: permitsShopWrites(process.env.VERCEL_ENV, process.env.VERCEL_GIT_COMMIT_REF)
+      ? "enabled" : "disabled",
+  },
   ...(process.env.VERCEL_ENV === "preview"
     ? { outputFileTracingIncludes: { "/*": ["./preview-template.db"] } }
     : {}),

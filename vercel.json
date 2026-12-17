@@ -1,4 +1,7 @@
 {
+  "git": {
+    "deploymentEnabled": { "**": false, "preview": true, "main": true }
+  },
   "buildCommand": "if [ \"$VERCEL_ENV\" = preview ]; then DATABASE_URL=file:./preview-template.db npm run db:deploy || exit 1; fi; npm run build",
   "crons": [
     { "path": "/api/cron/purge-trash", "schedule": "17 3 * * *" },

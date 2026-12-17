@@ -1,14 +1,17 @@
 // Etsy'ye YAZMA kilidi (istemci ve sunucu tarafinda kullanilabilir).
 //
 // Mağazadan içe aktarılan ilanlara yazma her zaman yasaktır (ownership.ts + Listing.origin).
-// Kademeli açılış (aşama D, 2026-11-18): yalnızca uygulamanın oluşturduğu ilanlar, TASLAK olarak,
-// tek tek gönderilebilir. Kapatmak için `false` yapın.
-// Bilerek bir ortam değişkenine bağlanmadı: yanlışlıkla açılamasın, açmak kod değişikliği gerektirsin.
-export const ETSY_WRITES_ENABLED: boolean = true;
+// Tarayıcıya yalnızca düğmelerin durumu aktarılır. Sunucu kendi ortamını denetler.
+export function permitsShopWrites(environment: string | undefined, branch: string | undefined) {
+  return environment === "production" && branch === "main";
+}
 
-// Toplu gönderim (ızgaradan "Seçilenleri Etsy'ye Gönder"). İlk test taslağı (CHR-0008) Etsy'de
-// sorunsuz oluştuktan sonra açıldı (2026-11-18). Kapatmak için `false` yapın.
-export const ETSY_BULK_PUSH_ENABLED: boolean = true;
+export const ETSY_WRITES_ENABLED: boolean = typeof window === "undefined"
+  ? !process.env.NODE_TEST_CONTEXT && permitsShopWrites(process.env.VERCEL_ENV, process.env.VERCEL_GIT_COMMIT_REF)
+  : process.env.NEXT_PUBLIC_ETSY_WRITE_UI === "enabled";
+
+// Toplu gönderim de aynı ortam kısıtına tabidir.
+export const ETSY_BULK_PUSH_ENABLED: boolean = ETSY_WRITES_ENABLED;
 
 export const ETSY_BULK_PUSH_DISABLED_MESSAGE =
   "Toplu gönderim şimdilik kapalı: önce tek bir test taslağı Etsy'de doğrulanacak. İlanları tek tek gönderebilirsiniz.";
