@@ -18,7 +18,7 @@ export const MAX_COLOR_NAME_LENGTH = 20;
 export const MAX_GARMENT_TYPE_LENGTH = 40;
 export const SHADES = ["light", "dark"] as const;
 export type Shade = (typeof SHADES)[number];
-export const SHADE_LABELS: Record<Shade, string> = { light: "açık", dark: "koyu" };
+export const SHADE_LABELS: Record<Shade, string> = { light: "light", dark: "koyu" };
 
 export const asShade = (v: unknown): Shade => (v === "dark" ? "dark" : "light");
 
@@ -107,15 +107,15 @@ const id64 = z.string().min(1).max(64);
 const dimension = z.number().int().min(1).max(100000).optional();
 /** Mockup'in bagli oldugu katalog modelleri (en fazla 20). */
 const modelIdsSchema = z.array(z.string().min(1).max(64)).max(20).optional();
-const garment = z.string().trim().max(MAX_GARMENT_TYPE_LENGTH, `Tişört türü en fazla ${MAX_GARMENT_TYPE_LENGTH} karakter`);
-const note = z.string().trim().max(40, "Açıklama en fazla 40 karakter");
+const garment = z.string().trim().max(MAX_GARMENT_TYPE_LENGTH, `Shirt type must be at most ${MAX_GARMENT_TYPE_LENGTH} characters`);
+const note = z.string().trim().max(40, "Description must be at most 40 characters");
 
 export const prepareLibraryMockupSchema = z
   .object({
     origin: z.string().min(1).max(300),
     name: z.string().min(1).max(255),
     mimeType: z.string().min(1).max(100),
-    size: z.number().int().min(1, "Boş dosya yüklenemez").max(MAX_MEDIA_BYTES, "Dosya çok büyük (en fazla 100 MB)"),
+    size: z.number().int().min(1, "Cannot upload an empty file").max(MAX_MEDIA_BYTES, "File exceeds 100 MB"),
     width: dimension,
     height: dimension,
     colorId: id64,
@@ -123,15 +123,15 @@ export const prepareLibraryMockupSchema = z
     modelIds: modelIdsSchema,
     ageGroup: ageGroupSchema,
     angle: ageGroupSchema,
-    categories: selectionSchema("Kategori"),
-    themes: selectionSchema("Tema"),
-    genders: selectionSchema("Cinsiyet"),
-    placements: selectionSchema("Tasarım yeri"),
-    views: selectionSchema("Görünüm"),
+    categories: selectionSchema("Category"),
+    themes: selectionSchema("Theme"),
+    genders: selectionSchema("Gender"),
+    placements: selectionSchema("Design placement"),
+    views: selectionSchema("Style"),
     viewNote: note.optional(),
   })
   .superRefine((v, ctx) => {
-    if (!(IMAGE_MIME_TYPES as readonly string[]).includes(v.mimeType)) ctx.addIssue({ code: "custom", message: "Görsel PNG, JPEG veya WebP olmalı." });
+    if (!(IMAGE_MIME_TYPES as readonly string[]).includes(v.mimeType)) ctx.addIssue({ code: "custom", message: "Use a PNG, JPEG or WebP image." });
   });
 export type PrepareLibraryMockupInput = z.input<typeof prepareLibraryMockupSchema>;
 
@@ -142,11 +142,11 @@ export const libraryImportFileSchema = z.object({
   modelIds: modelIdsSchema,
   ageGroup: ageGroupSchema,
   angle: ageGroupSchema,
-  categories: selectionSchema("Kategori"),
-  themes: selectionSchema("Tema"),
-  genders: selectionSchema("Cinsiyet"),
-  placements: selectionSchema("Tasarım yeri"),
-  views: selectionSchema("Görünüm"),
+  categories: selectionSchema("Category"),
+  themes: selectionSchema("Theme"),
+  genders: selectionSchema("Gender"),
+  placements: selectionSchema("Design placement"),
+  views: selectionSchema("Style"),
   viewNote: note.optional(),
 });
 export type LibraryImportFile = z.input<typeof libraryImportFileSchema>;
@@ -155,13 +155,13 @@ export const libraryMockupPatchSchema = z.object({
   colorId: id64.optional(),
   ageGroup: ageGroupSchema,
   angle: ageGroupSchema,
-  categories: selectionSchema("Kategori"),
-  themes: selectionSchema("Tema"),
+  categories: selectionSchema("Category"),
+  themes: selectionSchema("Theme"),
   garmentType: garment.optional(),
   modelIds: modelIdsSchema,
-  genders: selectionSchema("Cinsiyet"),
-  placements: selectionSchema("Tasarım yeri"),
-  views: selectionSchema("Görünüm"),
+  genders: selectionSchema("Gender"),
+  placements: selectionSchema("Design placement"),
+  views: selectionSchema("Style"),
   viewNote: note.optional(),
 });
 
@@ -186,5 +186,5 @@ export function filterMockups(list: readonly LibraryMockupDTO[], f: LibraryFilte
   );
 }
 
-/** "Profilden renk al" seçicisi: renk varyasyonu olan profil. */
+/** "Import colors from a profile" seçicisi: renk varyasyonu olan profil. */
 export type ColorProfileOption = { id: string; name: string; colorCount: number };

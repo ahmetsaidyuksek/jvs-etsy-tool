@@ -19,16 +19,16 @@ export type ExtraRole = Exclude<DesignRole, "front">;
 export const EXTRA_ROLES: readonly ExtraRole[] = DESIGN_ROLES.filter((r): r is ExtraRole => r !== "front");
 
 export const DESIGN_ROLE_LABELS: Record<DesignRole, string> = {
-  front: "Ön Yüz",
-  back: "Arka Yüz",
-  sleeve_right_inner: "Sağ Kol İçi",
-  sleeve_left_inner: "Sol Kol İçi",
-  sleeve: "Sağ Kol Dışı",
-  sleeve_left_outer: "Sol Kol Dışı",
-  collar: "Yaka",
-  pocket: "Cep",
-  shoulder_right: "Sağ Omuz",
-  shoulder_left: "Sol Omuz",
+  front: "Front",
+  back: "Back",
+  sleeve_right_inner: "Right inner sleeve",
+  sleeve_left_inner: "Left inner sleeve",
+  sleeve: "Right outer sleeve",
+  sleeve_left_outer: "Left outer sleeve",
+  collar: "Collar",
+  pocket: "Pocket",
+  shoulder_right: "Right shoulder",
+  shoulder_left: "Left Shoulder",
 };
 
 /** Drive dosya adi eki (ASCII, benzersiz). Ön eksiz; "kol" eski kol dosyalari icin korunur (= Sag Kol Disi). */

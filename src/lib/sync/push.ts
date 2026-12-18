@@ -46,16 +46,16 @@ export const STEP_IDS = ["section", "listing", "inventory", "images", "variation
 export type StepId = (typeof STEP_IDS)[number];
 
 export const STEP_TITLES: Record<StepId, string> = {
-  section: "Bölüm",
-  listing: "İlan oluşturma/güncelleme",
-  inventory: "Fiyat, adet ve SKU (envanter)",
-  images: "Görseller",
-  variationImages: "Varyasyon görselleri",
+  section: "Section",
+  listing: "Create or update listing",
+  inventory: "Price, quantity and SKU (inventory)",
+  images: "Images",
+  variationImages: "Variation images",
   video: "Video",
-  personalization: "Kişiselleştirme",
-  properties: "Kategori özellikleri",
-  translations: "Çeviriler",
-  reconcile: "Doğrulama",
+  personalization: "Personalization",
+  properties: "Category attributes",
+  translations: "Translations",
+  reconcile: "Validation",
 };
 
 export type PersonalizationMode = "multi" | "fallback" | "none";
@@ -147,14 +147,14 @@ function realOps(api: EtsyApi): PushOps {
     updateListing: async (id, input) => void (await api.updateListing(n(id), input)),
     updateInventory: async (id, input) => void (await api.updateListingInventory(n(id), input)),
     uploadImage: async (id, f) => {
-      if (!f.data) throw new SyncError("Görsel verisi yok.");
+      if (!f.data) throw new SyncError("Missing image data.");
       return (await api.uploadListingImage(n(id), { data: f.data, filename: f.filename, contentType: f.contentType, rank: f.rank, altText: f.altText })).listing_image_id;
     },
     deleteImage: (id, imageId) => api.deleteListingImage(n(id), n(imageId)),
     setVariationImages: (id, items) =>
       api.updateVariationImages(n(id), { variation_images: items.map((i) => ({ property_id: n(i.property_id), value_id: n(i.value_id), image_id: n(i.image_id) })) }),
     uploadVideo: async (id, f) => {
-      if (!f.data) throw new SyncError("Video verisi yok.");
+      if (!f.data) throw new SyncError("No video data.");
       return (await api.uploadListingVideo(n(id), { data: f.data, filename: f.filename, contentType: f.contentType })).video_id;
     },
     deleteVideo: (id, videoId) => api.deleteListingVideo(n(id), n(videoId)),
@@ -213,8 +213,8 @@ export class PushStepError extends Error {
 export function describeError(err: unknown): string {
   if (err instanceof EtsyApiError) return describeEtsyApiError(err);
   if (err instanceof SyncError || err instanceof EtsyOwnershipError || err instanceof EncodeError || err instanceof DriveError) return err.message;
-  if (err instanceof Error) return `Beklenmeyen hata: ${err.message}`.slice(0, 300);
-  return "Bilinmeyen hata";
+  if (err instanceof Error) return `Unexpected error: ${err.message}`.slice(0, 300);
+  return "Unknown error";
 }
 
 // --- Yurutucu -------------------------------------------------------------------------------------
@@ -240,13 +240,13 @@ function imageFileName(meta: MediaMeta, index: number, ext: string): string {
 async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<PushPlan> {
   const { api, media } = deps;
   const listingMaybe = await getListing(localId);
-  if (!listingMaybe) throw new SyncError("İlan bulunamadı.");
+  if (!listingMaybe) throw new SyncError("Listing not found.");
   const listing: ListingDTO = listingMaybe;
   const rowMaybe = await prisma.listing.findUnique({
     where: { id: localId },
     select: { etsyListingId: true, pushLog: true, lastPushMode: true, etsyVideoId: true, etsyVideoDriveFileId: true },
   });
-  if (!rowMaybe) throw new SyncError("İlan bulunamadı.");
+  if (!rowMaybe) throw new SyncError("Listing not found.");
   const row: NonNullable<typeof rowMaybe> = rowMaybe;
   const defaults = await getListingDefaults();
   const sectionRow = listing.sectionId ? await prisma.section.findUnique({ where: { id: listing.sectionId } }) : null;
@@ -298,10 +298,10 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     plan.errors = baseResolved.errors;
     return plan;
   }
-  if (listing.state !== "draft") plan.warnings.push(`Yerel durum "${listing.state}": uygulama ilanı yayınlamaz; Etsy'de taslak kalır (yayınlamayı Etsy panelinden yapın).`);
+  if (listing.state !== "draft") plan.warnings.push(`Local status: "${listing.state}". The listing remains a draft until you publish it on Etsy.`);
   plan.warnings.push(...baseResolved.warnings);
-  if (row.etsyListingId && listing.styles.length) plan.warnings.push("Stiller Etsy'de yalnızca ilan oluşturulurken gönderilebilir; güncellemede gönderilmez.");
-  if (listing.videoDriveFileId) plan.warnings.push("Video süresi (5–15 sn) uygulamada doğrulanamaz; Etsy yüklemede doğrular.");
+  if (row.etsyListingId && listing.styles.length) plan.warnings.push("Styles can only be sent when creating a listing.");
+  if (listing.videoDriveFileId) plan.warnings.push("Etsy checks the 5–15 second duration on upload.");
 
   // Gorsel/video meta dogrulamasi (yalnizca meta: bayt indirilmez) - hata varsa hicbir yazma yapilmaz
   const locals = [...listing.images].sort((a, b) => a.rank - b.rank);
@@ -312,10 +312,10 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     try {
       const meta = img.driveFileId ? await media.describeDrive(img.driveFileId) : await media.describeUrl(img.url);
       imageMeta.set(img.id, meta);
-      if (!ETSY_IMAGE_MIME[meta.mimeType]) mediaErrors.push(`Görsel ${idx + 1}: "${meta.mimeType}" desteklenmiyor (Etsy yalnızca JPG, PNG, GIF kabul eder; WebP'yi JPG olarak yeniden yükleyin).`);
-      else if (meta.size != null && meta.size > MAX_IMAGE_DOWNLOAD_BYTES) mediaErrors.push(`Görsel ${idx + 1}: ${(meta.size / 1048576).toFixed(1)} MB; en fazla 20 MB olabilir.`);
+      if (!ETSY_IMAGE_MIME[meta.mimeType]) mediaErrors.push(`Image ${idx + 1}: unsupported "${meta.mimeType}". Use JPG, PNG or GIF. Convert WebP to JPG.`);
+      else if (meta.size != null && meta.size > MAX_IMAGE_DOWNLOAD_BYTES) mediaErrors.push(`Image ${idx + 1}: ${(meta.size / 1048576).toFixed(1)} MB exceeds 20 MB.`);
     } catch (err) {
-      mediaErrors.push(`Görsel ${idx + 1}: ${describeError(err)}`);
+      mediaErrors.push(`Image ${idx + 1}: ${describeError(err)}`);
     }
   }
   let videoMeta: MediaMeta | null = null;
@@ -325,8 +325,8 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   if (listing.videoDriveFileId && !videoUpToDate) {
     try {
       videoMeta = await media.describeDrive(listing.videoDriveFileId);
-      if (!(VIDEO_MIME_TYPES as readonly string[]).includes(videoMeta.mimeType)) mediaErrors.push("Video MP4 veya MOV olmalı.");
-      if (videoMeta.size != null && videoMeta.size > VIDEO_MAX_BYTES) mediaErrors.push("Video çok büyük (en fazla 100 MB).");
+      if (!(VIDEO_MIME_TYPES as readonly string[]).includes(videoMeta.mimeType)) mediaErrors.push("The video must be MP4 or MOV.");
+      if (videoMeta.size != null && videoMeta.size > VIDEO_MAX_BYTES) mediaErrors.push("The video is too large (100 MB at most).");
     } catch (err) {
       mediaErrors.push(`Video: ${describeError(err)}`);
     }
@@ -366,7 +366,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   const prev = parsePushLog(row.pushLog);
   if (!dry && prev && prev.steps.some((s) => s.status === "running") && !prev.finishedAt) {
     const age = Date.now() - new Date(prev.steps.find((s) => s.status === "running")!.at).getTime();
-    if (age < STALE_RUNNING_MS) throw new SyncError("Bu ilan şu anda Etsy'ye gönderiliyor; birkaç dakika sonra tekrar deneyin.");
+    if (age < STALE_RUNNING_MS) throw new SyncError("Sending to Etsy. Try again in a few minutes.");
   }
   const completed = new Set<StepId>();
   if (prev && prev.fingerprint === fingerprint && prev.steps.some((s) => s.status === "error")) {
@@ -414,7 +414,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   async function runStep(id: StepId, fn: () => Promise<void>) {
     current = id;
     if (completed.has(id)) {
-      stepOf(id).skipped = "Önceki denemede tamamlandı (aynı içerik); atlanır.";
+      stepOf(id).skipped = "Identical content sent previously. Skipped.";
       logStep(id).status = "skipped";
       return;
     }
@@ -442,14 +442,14 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     // 1) Bolum
     await runStep("section", async () => {
       if (!sectionRow) {
-        stepOf("section").skipped = "İlanın bölümü yok.";
+        stepOf("section").skipped = "Listing has no section.";
         return;
       }
       if (sectionRow.etsySectionId) {
-        stepOf("section").notes.push(`Mevcut Etsy bölümü #${sectionRow.etsySectionId} atanır (${sectionRow.origin === "imported" ? "içe aktarılan: yalnızca atanır, değiştirilmez" : "uygulamanın oluşturduğu bölüm"}).`);
+        stepOf("section").notes.push(`Assign existing Etsy section #${sectionRow.etsySectionId} (${sectionRow.origin === "imported" ? "imported, assign only" : "app-created section"}).`);
         return;
       }
-      if (sectionRow.origin !== "app") throw new SyncError("Bölüm Etsy'ye bağlı değil ve uygulamanın bölümü değil.");
+      if (sectionRow.origin !== "app") throw new SyncError("Section is unlinked and was not created by this app.");
       noteRead(req.getShopSections(shop));
       const remote = await api.getShopSections();
       const title = sectionRow.name.trim().toLowerCase();
@@ -457,7 +457,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
       if (same) {
         // Etsy'de ayni adli bolum zaten var: yenisi olusturulmaz; atanir ve "imported" olarak baglanir (degistirilmez).
         etsySectionId = same.shop_section_id;
-        stepOf("section").notes.push(`Etsy'de "${same.title}" bölümü zaten var (#${same.shop_section_id}); oluşturulmaz, yalnızca atanır ve içe aktarılmış sayılır.`);
+        stepOf("section").notes.push(`Etsy section "${same.title}" already exists (#${same.shop_section_id}). Assign it as an import.`);
         if (!dry) await prisma.section.update({ where: { id: sectionRow.id }, data: { etsySectionId: String(same.shop_section_id), origin: "imported" } });
         return;
       }
@@ -469,7 +469,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
 
     // 2) Ilan (olustur ya da guncelle)
     await runStep("listing", async () => {
-      if (!resolved.create) throw new SyncError("Gönderim yükü oluşturulamadı.");
+      if (!resolved.create) throw new SyncError("Could not prepare listing data.");
       if (etsyId == null) {
         etsyId = await ops.createDraftListing(resolved.create);
         if (!dry) await recordEtsyListingCreated(localId, etsyId); // sonraki adimlar basarisiz olsa da kopya olusmasin
@@ -479,13 +479,13 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     });
     if (etsyId == null) {
       // Ilan adimi onceki denemede tamamlandi ama kimlik yok: olmamali
-      throw new PushStepError("listing", "Etsy ilan kimliği bulunamadı.");
+      throw new PushStepError("listing", "Etsy listing ID missing.");
     }
     const id = etsyId;
 
     // 3) Envanter
     await runStep("inventory", async () => {
-      if (!resolved.inventory) throw new SyncError("Envanter oluşturulamadı.");
+      if (!resolved.inventory) throw new SyncError("Could not build inventory.");
       await ops.updateInventory(id, resolved.inventory);
     });
 
@@ -511,7 +511,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
         let meta = imageMeta.get(img.id);
         if (!meta) meta = img.driveFileId ? await media.describeDrive(img.driveFileId) : await media.describeUrl(img.url);
         const ext = ETSY_IMAGE_MIME[meta.mimeType];
-        if (!ext) throw new SyncError(`Görsel ${idx + 1}: "${meta.mimeType}" desteklenmiyor (yalnızca JPG, PNG, GIF).`);
+        if (!ext) throw new SyncError(`Image ${idx + 1}: unsupported "${meta.mimeType}". Use JPG, PNG or GIF.`);
         let data: Buffer | null = null;
         if (!dry) {
           const blob = img.driveFileId ? await media.downloadDrive(img.driveFileId, MAX_IMAGE_DOWNLOAD_BYTES) : await media.downloadUrl(img.url, MAX_IMAGE_DOWNLOAD_BYTES);
@@ -545,7 +545,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     await runStep("variationImages", async () => {
       const st = stepOf("variationImages");
       if (!locals.some((i) => i.colorValue)) {
-        st.skipped = "Renk bilgisi olan mockup görseli yok.";
+        st.skipped = "No mockups with color data.";
         return;
       }
       const warn = (m: string) => {
@@ -565,12 +565,12 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
           propValues = collectPropertyValues((await api.getListingInventory(Number(id))).products);
         }
         const vplan = planVariationImages(refs, propValues);
-        if (vplan.unmatched.length > 0) warn(`Varyasyon görseli atlandı (renk Etsy envanterinde yok): ${vplan.unmatched.join(", ")}.`);
+        if (vplan.unmatched.length > 0) warn(`Skipped variation image. Color missing from Etsy inventory: ${vplan.unmatched.join(", ")}.`);
         if (vplan.entries.length === 0 || vplan.propertyId == null) {
-          st.skipped = "Envanterdeki renklerle eşleşen mockup görseli yok.";
+          st.skipped = "No mockup matches inventory colors.";
           return;
         }
-        st.notes.push(`Varyasyon görselleri (${vplan.propertyName || `ozellik ${vplan.propertyId}`}): ${describeVariationImages(vplan).join(" · ")}.`);
+        st.notes.push(`Variation images (${vplan.propertyName || `property ${vplan.propertyId}`}): ${describeVariationImages(vplan).join(" · ")}.`);
         if (dry) {
           await ops.setVariationImages(
             id,
@@ -579,11 +579,11 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
           return;
         }
         const { items, skipped } = toVariationImageItems(vplan);
-        if (skipped.length > 0) warn(`Varyasyon görseli atlandı (Etsy değer/görsel kimliği bulunamadı): ${skipped.join(", ")}.`);
+        if (skipped.length > 0) warn(`Skipped variation image. Etsy value or image ID missing: ${skipped.join(", ")}.`);
         if (items.length === 0) return;
         await ops.setVariationImages(id, items);
       } catch (err) {
-        warn(`Varyasyon görselleri gönderilemedi (ilan yine de gönderildi): ${describeError(err)}`);
+        warn(`Listing sent but variation images failed: ${describeError(err)}`);
       }
     });
 
@@ -591,7 +591,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     await runStep("video", async () => {
       const exists = !isPlaceholder(id);
       if (!listing.videoDriveFileId && !row.etsyVideoId) {
-        stepOf("video").skipped = "İlanda video yok.";
+        stepOf("video").skipped = "Listing has no video.";
         return;
       }
       if (exists) noteRead(req.getListingVideos(id));
@@ -602,7 +602,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
         return;
       }
       if (videoUpToDate && remote.some((v) => String(v.video_id) === row.etsyVideoId)) {
-        stepOf("video").skipped = "Video Etsy'de güncel.";
+        stepOf("video").skipped = "Video is current on Etsy.";
         return;
       }
       const meta = videoMeta ?? (await media.describeDrive(listing.videoDriveFileId));
@@ -620,8 +620,8 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
       if (questions.length === 0) {
         if (row.lastPushMode === "multi" || row.lastPushMode === "fallback") {
           await ops.deletePersonalization(id);
-          stepOf("personalization").notes.push("İlanda artık soru yok; Etsy'deki kişiselleştirme silinir.");
-        } else stepOf("personalization").skipped = "Kişiselleştirme yok.";
+          stepOf("personalization").notes.push("No questions left. Remove personalization from Etsy.");
+        } else stepOf("personalization").skipped = "No personalization.";
         personalizationMode = "none";
         return;
       }
@@ -633,9 +633,9 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
           const fb = planOps(shop, { record: (spec, read, note) => stepOf("personalization").alternatives.push({ read, op: spec.op, method: spec.method, path: spec.path, query: spec.query, body: spec.body, note }) });
           await fb.setPersonalization(id, { personalization_questions: fallback.body });
           stepOf("personalization").notes.push(
-            `Etsy çoklu soruyu/açılır listeyi reddederse otomatik olarak yedek istek denenir${fallback.dropped.length ? `; atılacak sorular: ${fallback.dropped.join(", ")}` : ""}.`,
+            `If Etsy rejects multiple questions or a dropdown, retry automatically${fallback.dropped.length ? `. Omitted questions: ${fallback.dropped.join(", ")}` : ""}.`,
           );
-        } else stepOf("personalization").notes.push("Yedek (tek metin sorusu) kurulamıyor: ilanda metin sorusu ya da tasarım listesi yok.");
+        } else stepOf("personalization").notes.push("Single text fallback unavailable. Add a text question or design list.");
         return;
       }
       try {
@@ -644,11 +644,11 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
       } catch (err) {
         const retryable = err instanceof EtsyApiError && err.source === "etsy" && [400, 409, 422].includes(err.status);
         if (!retryable) throw err;
-        if (!fallback) throw new SyncError(`Etsy kişiselleştirme sorularını kabul etmedi ve tek metin sorusuna dönüştürülemiyor. ${describeError(err)}`);
+        if (!fallback) throw new SyncError(`Etsy rejected the questions and single text fallback is unavailable. ${describeError(err)}`);
         await ops.setPersonalization(id, { personalization_questions: fallback.body });
         personalizationMode = "fallback";
         log.warnings.push(
-          `Etsy çoklu kişiselleştirme sorusunu reddetti (${describeError(err)}); tek metin sorusuna düşüldü.${fallback.dropped.length ? ` Atılan sorular: ${fallback.dropped.join(", ")}.` : ""}`,
+          `Etsy rejected multiple questions (${describeError(err)}). Used one text question.${fallback.dropped.length ? ` Omitted questions: ${fallback.dropped.join(", ")}.` : ""}`,
         );
       }
       log.personalizationMode = personalizationMode;
@@ -658,7 +658,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     await runStep("properties", async () => {
       const attrs = listing.attributes.filter((a) => a.valueIds.length > 0);
       if (attrs.length === 0) {
-        stepOf("properties").skipped = "Gönderilecek kategori özelliği yok.";
+        stepOf("properties").skipped = "No category attributes to send.";
         return;
       }
       for (const a of attrs) {
@@ -684,26 +684,26 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
           const source = manual?.source === "manual" ? "manual" : gen ? "profile" : null;
           if (!source) continue;
           if (!isEtsySupportedLanguage(language)) {
-            st.notes.push(`"${language}" dili Etsy tarafından desteklenmiyor; bu çeviri Etsy'ye gönderilmez (yerelde saklanır).`);
+            st.notes.push(`Etsy does not support "${language}". Translation saved locally.`);
             continue;
           }
           const input: TranslationInput = source === "manual" && manual ? { title: manual.title, description: manual.description, tags: manual.tags } : { title: gen!.title, description: gen!.description, tags: gen!.tags };
           const problems = validateTranslation(input);
           if (problems.length) {
-            warn(`Çeviri (${language}) atlandı: ${problems.join(" ")}`);
+            warn(`Skipped translation (${language}): ${problems.join(" ")}`);
             continue;
           }
           items.push({ language, input, source });
         }
         if (items.length === 0) {
-          st.skipped ??= "Gönderilecek çeviri yok (profilde dil şablonu ya da elle çeviri tanımlı değil).";
+          st.skipped ??= "No manual translations or profile language templates.";
           return;
         }
         for (const it of items) {
-          st.notes.push(`Çeviri ${it.language} (${it.source === "manual" ? "elle" : "profil şablonundan"}): PUT; Etsy 404 verirse POST ile oluşturulur.`);
+          st.notes.push(`Translation ${it.language} (${it.source === "manual" ? "manual" : "from profile template"}): PUT, then POST if Etsy returns 404.`);
           if (dry) {
             await ops.upsertTranslation(id, it.language, it.input);
-            st.alternatives.push(...[req.createListingTranslation(shop, id, it.language, it.input)].map((spec) => ({ read: false, op: spec.op, method: spec.method, path: spec.path, query: spec.query, body: spec.body, note: "PUT 404 verirse" })));
+            st.alternatives.push(...[req.createListingTranslation(shop, id, it.language, it.input)].map((spec) => ({ read: false, op: spec.op, method: spec.method, path: spec.path, query: spec.query, body: spec.body, note: "If PUT returns 404" })));
             continue;
           }
           const data = { title: it.input.title, description: it.input.description, tags: JSON.stringify(it.input.tags), source: it.source };
@@ -722,11 +722,11 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
                 update: data,
               })
               .catch(() => undefined);
-            warn(`Çeviri (${it.language}) gönderilemedi (ilan yine de gönderildi): ${describeError(err)}`);
+            warn(`Listing sent but translation (${it.language}) failed: ${describeError(err)}`);
           }
         }
       } catch (err) {
-        warn(`Çeviriler gönderilemedi (ilan yine de gönderildi): ${describeError(err)}`);
+        warn(`Listing sent but translations failed: ${describeError(err)}`);
       }
     });
 
@@ -745,14 +745,14 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
         api.getListingPersonalization(n),
       ]);
       const problems: string[] = [];
-      if (remote.state && remote.state !== "draft") problems.push(`İlan taslak değil (durum: ${remote.state}).`);
+      if (remote.state && remote.state !== "draft") problems.push(`Listing is not a draft (status: ${remote.state}).`);
       const liveProducts = inv.products.filter((p) => !p.is_deleted).length;
-      if (resolved.inventory && liveProducts !== resolved.inventory.products.length) problems.push(`Ürün sayısı farklı (beklenen ${resolved.inventory.products.length}, Etsy ${liveProducts}).`);
-      if (imgs.length !== finalImageCount) problems.push(`Görsel sayısı farklı (beklenen ${finalImageCount}, Etsy ${imgs.length}).`);
+      if (resolved.inventory && liveProducts !== resolved.inventory.products.length) problems.push(`Product count mismatch (expected ${resolved.inventory.products.length}, Etsy ${liveProducts}).`);
+      if (imgs.length !== finalImageCount) problems.push(`Image count mismatch (expected ${finalImageCount}, Etsy ${imgs.length}).`);
       const expectedVideos = listing.videoDriveFileId ? 1 : 0;
-      if (vids.length !== expectedVideos) problems.push(`Video sayısı farklı (beklenen ${expectedVideos}, Etsy ${vids.length}).`);
+      if (vids.length !== expectedVideos) problems.push(`Video count mismatch (expected ${expectedVideos}, Etsy ${vids.length}).`);
       const expectedQ = personalizationMode === "multi" ? questions.length : personalizationMode === "fallback" ? 1 : 0;
-      if (pers.personalization_questions.length !== expectedQ) problems.push(`Kişiselleştirme sorusu sayısı farklı (beklenen ${expectedQ}, Etsy ${pers.personalization_questions.length}).`);
+      if (pers.personalization_questions.length !== expectedQ) problems.push(`Personalization question count mismatch (expected ${expectedQ}, Etsy ${pers.personalization_questions.length}).`);
       if (problems.length) throw new SyncError(problems.join(" "));
     });
   }
@@ -769,7 +769,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     return plan;
   }
 
-  if (inFlight.has(localId)) throw new SyncError("Bu ilan şu anda Etsy'ye gönderiliyor.");
+  if (inFlight.has(localId)) throw new SyncError("Sending this listing to Etsy.");
   inFlight.add(localId);
   try {
     try {

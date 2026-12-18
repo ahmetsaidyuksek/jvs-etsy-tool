@@ -19,12 +19,12 @@ export type DesignImportResult = { added: number; warnings: string[] };
 
 /** Picker ile secilen tasarim dosyalarini SKU'ya baglar: SkuDesign/SkuFile satirlari + ad kurali + (istenirse) SKU klasorune tasima. */
 export async function importDesignFiles(input: DesignImportInput): Promise<DesignImportResult> {
-  if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
+  if (!(await getConnectionInfo())) throw new UploadError("Connect Google Drive in Settings.");
   const sku = await prisma.sku.findUnique({
     where: { id: input.skuId },
     select: { id: true, code: true, designs: { select: { id: true, number: true, files: { select: { id: true, role: true, status: true } } } } },
   });
-  if (!sku) throw new UploadError("SKU bulunamadı.");
+  if (!sku) throw new UploadError("SKU not found.");
 
   const existing = new Map<number, Set<DesignRole>>();
   for (const d of sku.designs) existing.set(d.number, new Set(d.files.filter((f) => f.status === "uploaded").map((f) => f.role as DesignRole)));
@@ -34,18 +34,18 @@ export async function importDesignFiles(input: DesignImportInput): Promise<Desig
   // Once butun Drive dosyalarini dogrula (yarim kayit olmasin)
   const metas = [];
   for (const f of input.files) {
-    if (!DRIVE_ID_RE.test(f.driveFileId)) throw new UploadError("Geçersiz Drive kimliği.");
+    if (!DRIVE_ID_RE.test(f.driveFileId)) throw new UploadError("Invalid Drive ID.");
     let meta;
     try {
       meta = await getFile(f.driveFileId, "id,name,mimeType,size,trashed,parents");
     } catch (err) {
-      if (err instanceof DriveError && err.status === 404) throw new UploadError("Dosya Drive'da bulunamadı veya uygulamanın erişimi yok.");
+      if (err instanceof DriveError && err.status === 404) throw new UploadError("Drive file missing or inaccessible.");
       throw err;
     }
-    if (meta.trashed) throw new UploadError(`"${meta.name}" Drive'da çöpte.`);
-    if (!(IMPORT_IMAGE_MIME_TYPES as readonly string[]).includes(meta.mimeType ?? "")) throw new UploadError(`"${meta.name}" PNG/JPEG/WebP değil.`);
+    if (meta.trashed) throw new UploadError(`"${meta.name}" is in Drive trash.`);
+    if (!(IMPORT_IMAGE_MIME_TYPES as readonly string[]).includes(meta.mimeType ?? "")) throw new UploadError(`"${meta.name}" is not PNG, JPEG or WebP.`);
     if (await prisma.skuFile.findUnique({ where: { driveFileId: meta.id }, select: { id: true } })) {
-      throw new UploadError(`"${meta.name}" zaten bir tasarıma bağlı.`);
+      throw new UploadError(`"${meta.name}" is already linked to a design.`);
     }
     metas.push(meta);
   }
@@ -86,15 +86,15 @@ export async function importDesignFiles(input: DesignImportInput): Promise<Desig
     try {
       if (meta.name !== fileName) await renameFile(meta.id, fileName);
     } catch (err) {
-      warnings.push(`"${meta.name}" Drive'da yeniden adlandırılamadı: ${message(err, "hata")}`);
+      warnings.push(`Could not rename "${meta.name}" in Drive: ${message(err, "error")}`);
     }
     if (folderId && !meta.parents?.includes(folderId)) {
       try {
         const old = meta.parents?.[0];
-        if (!old) throw new UploadError("mevcut klasör bilinmiyor");
+        if (!old) throw new UploadError("unknown current folder");
         await moveFile(meta.id, folderId, old);
       } catch (err) {
-        warnings.push(`"${fileName}" SKU klasörüne taşınamadı: ${message(err, "hata")}`);
+        warnings.push(`Could not move "${fileName}" to the SKU folder: ${message(err, "error")}`);
       }
     }
   }

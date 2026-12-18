@@ -50,7 +50,7 @@ test("planVariationImages: renk -> gorsel; gorseli olmayan renk (Navy) sessizce 
   assert.equal(plan.propertyId, 514);
   assert.deepEqual(plan.unmatched, []);
   assert.deepEqual(plan.entries.map((e) => [e.value, e.valueId, e.imageRef]), [["Black", 21, "901"], ["White", 22, "902"]]);
-  assert.deepEqual(describeVariationImages(plan), ["Black → görsel 1", "White → görsel 4"]);
+  assert.deepEqual(describeVariationImages(plan), ["Black → image 1", "White → image 4"]);
   const { items, skipped } = toVariationImageItems(plan);
   assert.deepEqual(items, [
     { property_id: 514, value_id: 21, image_id: 901 },

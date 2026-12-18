@@ -96,7 +96,7 @@ export async function regenerateListingTranslations(
 /** Elle girilen ceviriyi kaydeder (source = manual). */
 export async function saveManualTranslation(listingId: string, language: TranslationLanguage, input: TranslationInput): Promise<{ errors: string[] }> {
   const listing = await prisma.listing.findUnique({ where: { id: listingId }, select: { origin: true } });
-  if (!listing || listing.origin === "imported") return { errors: ["Bu ilan mağazadan içe aktarıldı; çeviri eklenemez."] };
+  if (!listing || listing.origin === "imported") return { errors: ["Cannot add translations to imported listings."] };
   const errors = input.title.trim() || input.description.trim() || input.tags.length ? validateTranslation(input) : [];
   if (errors.length) return { errors };
   const data = { title: input.title.trim(), description: input.description, tags: JSON.stringify(input.tags), source: "manual", etsySyncedAt: null };

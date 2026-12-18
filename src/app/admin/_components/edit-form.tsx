@@ -74,10 +74,10 @@ function FieldRow({
               })
             }
           >
-            göster
+            Show
           </Button>
           <span className="text-xs text-muted-foreground">
-            (gösterilmezse bu alan değişmez)
+            (This field stays unchanged unless you reveal it.)
           </span>
           {revealErr && (
             <span className="text-xs text-destructive">{revealErr}</span>
@@ -230,16 +230,15 @@ export function EditForm({
         onClick={() => setConfirmOpen(true)}
         disabled={pending}
       >
-        {pending ? "Kaydediliyor…" : "Kaydet"}
+        {pending ? "Saving…" : "Save"}
       </Button>
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Değişiklikleri kaydet</DialogTitle>
+            <DialogTitle>Save changes</DialogTitle>
             <DialogDescription>
-              <span className="font-mono">{model}</span> /{" "}
-              <span className="font-mono break-all">{id}</span> kaydı doğrudan
-              veritabanında güncellenecek.
+              The record <span className="font-mono">{model}</span> /{" "}
+              <span className="font-mono break-all">{id}</span> will be updated directly in the database.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -248,10 +247,10 @@ export function EditForm({
               variant="outline"
               onClick={() => setConfirmOpen(false)}
             >
-              Vazgeç
+              Cancel
             </Button>
             <Button type="submit" form="admin-edit-form">
-              Onayla ve kaydet
+              Confirm and save
             </Button>
           </DialogFooter>
         </DialogContent>

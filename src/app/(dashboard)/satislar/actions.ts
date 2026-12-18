@@ -22,7 +22,7 @@ export async function syncSalesAction(): Promise<SalesResult<{ orders: number; i
   await requireSession();
   try {
     const r = await syncSales();
-    await logActivity({ action: "sync.sales", entityType: "settings", label: `Satışlar Etsy'den okundu (${r.orders} sipariş)`, details: r });
+    await logActivity({ action: "sync.sales", entityType: "settings", label: `Synced sales from Etsy (${r.orders} order${r.orders === 1 ? "" : "s"})`, details: r });
     revalidatePath("/satislar");
     return { ok: true, data: r };
   } catch (err) {
@@ -52,7 +52,7 @@ export async function saveAdsAction(start: string, end: string, text: string): P
   const parsed = parseAdsPaste(text);
   if (parsed.error) return { ok: false, error: parsed.error };
   const r = await saveAdsImport(toDate(p.data.start), toDate(p.data.end), parsed.rows);
-  await logActivity({ action: "sync.ads", entityType: "settings", label: `Etsy Ads tablosu eklendi: ${p.data.start} – ${p.data.end}`, details: { rows: r.rows, matched: r.matched, spendCents: r.spendCents } });
+  await logActivity({ action: "sync.ads", entityType: "settings", label: `Added Etsy Ads report for ${p.data.start} – ${p.data.end}`, details: { rows: r.rows, matched: r.matched, spendCents: r.spendCents } });
   revalidatePath("/satislar");
   return { ok: true, data: r };
 }

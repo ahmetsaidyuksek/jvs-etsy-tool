@@ -133,17 +133,17 @@ test("urun sayisi sinirlari: 3 varyasyon 2500; fiyat tum varyasyonlara bagliysa 
   assert.equal(validateModel(big("all", 7)), null); // 343
 });
 
-test("model dogrulamasi: 1-3 varyasyon, tek renk varyasyonu, benzersizlik, kip, en az bir etkin", () => {
+test("model dogrulamasi: 1-3 varyasyon, tek color variation, benzersizlik, kip, en az bir etkin", () => {
   assert.equal(validateModel({ variations: [], priceMode: null, combos: [] }), null);
-  assert.match(validateModel({ variations: [v("A", ["1"]), v("B", ["1"]), v("C", ["1"]), v("D", ["1"])], priceMode: null, combos: [] }) ?? "", /En fazla 3/);
-  assert.match(validateModel({ variations: [v("A", ["1"], true), v("B", ["1"], true)], priceMode: null, combos: [] }) ?? "", /renk varyasyonu/);
-  assert.match(validateModel({ variations: [v("A", ["1"]), v("a", ["1"])], priceMode: null, combos: [] }) ?? "", /benzersiz/);
-  assert.match(validateModel({ variations: [v("A", ["x", "X"])], priceMode: null, combos: [] }) ?? "", /benzersiz/);
-  assert.match(validateModel({ variations: [v("A", [])], priceMode: null, combos: [] }) ?? "", /en az 1 değer/);
-  assert.match(validateModel({ variations: [v("A", ["1"])], priceMode: "variation:1", combos: [] }) ?? "", /var olmayan/);
+  assert.match(validateModel({ variations: [v("A", ["1"]), v("B", ["1"]), v("C", ["1"]), v("D", ["1"])], priceMode: null, combos: [] }) ?? "", /Add up to 3/);
+  assert.match(validateModel({ variations: [v("A", ["1"], true), v("B", ["1"], true)], priceMode: null, combos: [] }) ?? "", /color variation/);
+  assert.match(validateModel({ variations: [v("A", ["1"]), v("a", ["1"])], priceMode: null, combos: [] }) ?? "", /unique/);
+  assert.match(validateModel({ variations: [v("A", ["x", "X"])], priceMode: null, combos: [] }) ?? "", /unique/);
+  assert.match(validateModel({ variations: [v("A", [])], priceMode: null, combos: [] }) ?? "", /Add a value to variation/);
+  assert.match(validateModel({ variations: [v("A", ["1"])], priceMode: "variation:1", combos: [] }) ?? "", /missing variation/);
   assert.match(
     validateModel({ variations: [v("A", ["1"])], priceMode: null, combos: [{ keys: ["1"], priceCents: null, costCents: null, enabled: false }] }) ?? "",
-    /etkin/,
+    /Enable at least one/,
   );
   assert.equal(validatePriceMode("all", 0)?.length ? true : false, true);
   assert.equal(validatePriceMode("none", 0), null);
@@ -173,7 +173,7 @@ test("kip cikarimi: esit -> none; tek varyasyona bagli -> variation:i; aksi all"
   assert.equal(inferPriceMode([]), "none");
 });
 
-test("murekkep tonu: renk varyasyonu uzerinden suzme; uyan renk yoksa varyasyon cikarilir", () => {
+test("murekkep tonu: color variation uzerinden suzme; uyan renk yoksa varyasyon cikarilir", () => {
   const m: VariationModel = {
     variations: [
       v("Size", ["S", "M"]),
@@ -192,7 +192,7 @@ test("murekkep tonu: renk varyasyonu uzerinden suzme; uyan renk yoksa varyasyon 
   const none = filterByInkTone({ ...m, variations: [m.variations[0], { ...m.variations[1], values: [{ value: "Black", shade: "dark" }] }] }, "dark");
   assert.equal(none.noCompatibleColor, true);
   assert.equal(none.model.variations.length, 1);
-  assert.equal(none.model.priceMode, "none"); // renk varyasyonu cikti: kip onu gosteriyordu
+  assert.equal(none.model.priceMode, "none"); // color variation cikti: kip onu gosteriyordu
   assert.equal(filterByInkTone({ variations: [v("Size", ["S"])], priceMode: null, combos: [] }, "light").colorCount, 0);
   // renk 1. sirada ise cikarinca kip dizini kayar
   const first: VariationModel = { variations: [m.variations[1], m.variations[0]], priceMode: "variation:1", combos: [] };

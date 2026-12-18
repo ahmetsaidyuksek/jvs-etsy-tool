@@ -10,7 +10,7 @@ import { parseScope } from "./scope";
 async function computePlan(scope?: string) {
   await assertDriveConnected();
   const sc = parseScope(scope, ["profile", "sku"]);
-  if (scope && !sc) throw new SyncOpError("Geçersiz kapsam.");
+  if (scope && !sc) throw new SyncOpError("Invalid scope.");
   const where = sc ? (sc.type === "sku" ? { skuId: sc.id } : { profileId: sc.id }) : {};
   const rows = await prisma.generatedMockup.findMany({
     where: { ...where, status: { in: ["uploaded", "trashed"] }, driveFileId: { not: null } },
@@ -41,7 +41,7 @@ async function computePlan(scope?: string) {
     missingIds,
     images.map((i) => ({ driveFileId: i.driveFileId!, listingId: i.listing.id, listingTitle: i.listing.title, origin: i.listing.origin })),
   );
-  return planTrackedFiles({ kind: "generated-mockups", title: "Üretilen mockuplar", files, remote, extraWarnings: warnings });
+  return planTrackedFiles({ kind: "generated-mockups", title: "Generated mockups", files, remote, extraWarnings: warnings });
 }
 
 /** Satiri ve APP ilanlarindaki ayni Drive dosyali gorselleri siler; yayindaki ilanlari "dirty" yapar. Imported ilanlara dokunmaz. */
@@ -74,7 +74,7 @@ async function deleteGenerated(id: string): Promise<string[]> {
         }
         if (syncStatus === "synced") await tx.listing.update({ where: { id: listingId }, data: { syncStatus: "dirty" } });
       }
-      for (const t of importedTitles) warnings.push(`İçe aktarılan ilan "${t}" değiştirilmedi; görseli ilanda kaldı.`);
+      for (const t of importedTitles) warnings.push(`Imported listing "${t}" kept its image.`);
     }
     await tx.generatedMockup.delete({ where: { id } });
   });
@@ -90,7 +90,7 @@ export const generatedMockupsKind = defineSyncKind({
       move: async () => undefined,
       rename: async (id) => {
         const r = await prisma.generatedMockup.findUnique({ where: { id } });
-        if (!r?.driveFileId) throw new Error("Drive dosyası yok.");
+        if (!r?.driveFileId) throw new Error("Missing Drive file.");
         await renameFile(r.driveFileId, r.fileName);
       },
     });

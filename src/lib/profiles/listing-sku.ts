@@ -19,5 +19,5 @@ export function pickFreeListingSku(root: string, taken: ReadonlySet<string>): st
     const candidate = withSuffix(root, n);
     if (!lower.has(candidate.toLowerCase())) return candidate;
   }
-  throw new Error("Benzersiz SKU üretilemedi.");
+  throw new Error("Could not generate a unique SKU.");
 }

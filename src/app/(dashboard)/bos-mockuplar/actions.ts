@@ -27,6 +27,7 @@ import { addMockupOption } from "@/lib/settings";
 import { newBoxId } from "@/lib/mockups/geometry";
 import { COLOR_SORTS, SHADES, libraryImportFileSchema, libraryMockupPatchSchema, prepareLibraryMockupSchema, type LibraryState, type PrepareLibraryMockupInput } from "@/lib/mockup-library/types";
 import { MAX_PRINT_AREAS, type PrintArea } from "@/lib/mockups/geometry";
+import { DEFAULT_MOCKUP_OPTIONS, suggestPlacements } from "@/lib/profile-media/options";
 import { driveIdSchema, printAreaSchema } from "@/lib/profile-media/types";
 import type { ImportResult } from "@/lib/profile-media/import";
 import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
@@ -37,7 +38,7 @@ function fail(err: unknown, fallback: string): { ok: false; error: string } {
   if (err instanceof UploadError) return { ok: false, error: err.message.slice(0, 300) };
   return { ok: false, error: fallback };
 }
-const issue = (e: z.ZodError) => e.issues[0]?.message ?? "Geçersiz değer.";
+const issue = (e: z.ZodError) => e.issues[0]?.message ?? "Invalid value.";
 const id64 = z.string().min(1).max(64);
 
 function refresh() {
@@ -50,7 +51,7 @@ function refresh() {
 
 // --- Renkler ---------------------------------------------------------------------------------
 
-const hexSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Geçersiz renk kodu.");
+const hexSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Invalid color code.");
 
 export async function createColorAction(name: string, shade: "light" | "dark", hex?: string | null): Promise<LibResult> {
   await requireSession();
@@ -58,11 +59,11 @@ export async function createColorAction(name: string, shade: "light" | "dark", h
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
     const data = await createColor(p.data.name, p.data.shade, p.data.hex);
-    await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Mockup şablonu rengi eklendi: ${p.data.name.trim()}` });
+    await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Added mockup template color ${p.data.name.trim()}` });
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Renk eklenemedi.");
+    return fail(err, "Could not add the color.");
   }
 }
 
@@ -72,11 +73,11 @@ export async function createColorsBulkAction(text: string): Promise<LibResult<{ 
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
     const data = await createColorsBulk(p.data);
-    if (data.added.length) await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Toplu renk eklendi (${data.added.length}): ${data.added.slice(0, 20).join(", ")}${data.added.length > 20 ? "…" : ""}` });
+    if (data.added.length) await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Added colors in bulk (${data.added.length}) — ${data.added.slice(0, 20).join(", ")}${data.added.length > 20 ? "…" : ""}` });
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Renkler eklenemedi.");
+    return fail(err, "Could not add the colors.");
   }
 }
 
@@ -89,60 +90,60 @@ export async function updateColorAction(id: string, patch: { name?: string; shad
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Renk güncellenemedi.");
+    return fail(err, "Could not update the color.");
   }
 }
 
 export async function deleteColorAction(id: string): Promise<LibResult> {
   await requireSession();
   const p = id64.safeParse(id);
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     const data = await deleteColor(p.data);
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Renk silinemedi.");
+    return fail(err, "Could not delete the color.");
   }
 }
 
 export async function moveColorAction(id: string, dir: "up" | "down"): Promise<LibResult> {
   await requireSession();
   const p = z.object({ id: id64, dir: z.enum(["up", "down"]) }).safeParse({ id, dir });
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     const data = await moveColor(p.data.id, p.data.dir);
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Sıra değiştirilemedi.");
+    return fail(err, "Could not change the order.");
   }
 }
 
 export async function setColorSortAction(mode: string): Promise<LibResult> {
   await requireSession();
   const p = z.enum(COLOR_SORTS).safeParse(mode);
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     const data = await setColorSort(p.data);
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Sıralama değiştirilemedi.");
+    return fail(err, "Could not change the sort order.");
   }
 }
 
 export async function importProfileColorsAction(profileId: string): Promise<LibResult<{ state: LibraryState; added: number; skipped: number }>> {
   await requireSession();
   const p = id64.safeParse(profileId);
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     const data = await importProfileColors(p.data);
-    if (data.added > 0) await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Profilden ${data.added} boş mockup rengi eklendi` });
+    if (data.added > 0) await logActivity({ action: "settings.mockup_color", entityType: "settings", label: `Added ${data.added} blank mockup color${data.added === 1 ? "" : "s"} from the profile` });
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Renkler eklenemedi.");
+    return fail(err, "Could not add the colors.");
   }
 }
 
@@ -157,7 +158,7 @@ export async function prepareLibraryUploadAction(input: PrepareLibraryMockupInpu
   try {
     return { ok: true, data: await prepareLibraryMockup(input, o.origin) };
   } catch (err) {
-    return fail(err, "Yükleme hazırlanamadı.");
+    return fail(err, "Could not prepare the upload.");
   }
 }
 
@@ -170,7 +171,7 @@ export async function completeLibraryUploadAction(input: { id: string; driveFile
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Dosya doğrulanamadı.");
+    return fail(err, "Could not verify the file.");
   }
 }
 
@@ -185,13 +186,13 @@ export async function failLibraryUploadAction(id: string): Promise<{ ok: boolean
 export async function retryLibraryUploadAction(id: string): Promise<LibResult<{ uploadUrl: string }>> {
   await requireSession();
   const p = id64.safeParse(id);
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   const origin = await requestOrigin();
-  if (!origin) return { ok: false, error: "İstek kaynağı belirlenemedi." };
+  if (!origin) return { ok: false, error: "Could not determine the request origin." };
   try {
     return { ok: true, data: await retryLibraryMockup(p.data, origin) };
   } catch (err) {
-    return fail(err, "Yeniden deneme başlatılamadı.");
+    return fail(err, "Could not start the retry.");
   }
 }
 
@@ -206,7 +207,7 @@ export async function addMockupOptionAction(kind: "categories" | "themes", value
     refresh();
     return { ok: true, data: list };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message.slice(0, 300) : "Eklenemedi." };
+    return { ok: false, error: err instanceof Error ? err.message.slice(0, 300) : "Could not add the option." };
   }
 }
 
@@ -227,12 +228,12 @@ export async function prepareChartMockupAction(input: { origin: string; name: st
   const names = p.data.colorNames.map((n) => n.trim().toLowerCase());
   const colors = await prisma.mockupColor.findMany({ select: { id: true, name: true } });
   const color = names.map((n) => colors.find((c) => c.name.trim().toLowerCase() === n)).find(Boolean);
-  if (!color) return { ok: false, error: "Chart'taki renkler ortak renk listesinde bulunamadı." };
+  if (!color) return { ok: false, error: "None of the chart colors are in the shared color list." };
   try {
-    const data = await prepareLibraryMockup({ origin: o.origin, name: p.data.name, mimeType: "image/png", size: p.data.size, width: p.data.width, height: p.data.height, colorId: color.id, garmentType: "Color Chart", views: ["Color Chart"], placements: ["Ön"] }, o.origin);
+    const data = await prepareLibraryMockup({ origin: o.origin, name: p.data.name, mimeType: "image/png", size: p.data.size, width: p.data.width, height: p.data.height, colorId: color.id, garmentType: "Color Chart", views: ["Color Chart"], placements: suggestPlacements(["front"], DEFAULT_MOCKUP_OPTIONS.placements) }, o.origin);
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Yükleme hazırlanamadı.");
+    return fail(err, "Could not prepare the upload.");
   }
 }
 
@@ -246,11 +247,11 @@ export async function completeChartMockupAction(input: { id: string; driveFileId
     const areas: PrintArea[] = p.data.boxes.map((b) => ({ id: newBoxId(), role: "front", x: b.x, y: b.y, w: b.w, h: b.h, alignH: "center", alignV: "middle" }));
     await updateLibraryMockup(p.data.id, { printAreas: areas });
     const linked = await linkMockupsToProfile(p.data.profileId, [p.data.id]);
-    await logActivity({ action: "upload.chart_mockup", entityType: "profile", entityId: p.data.profileId, label: `Renk chart'ı boş mockup olarak eklendi (${areas.length} kutu)` }).catch(() => undefined);
+    await logActivity({ action: "upload.chart_mockup", entityType: "profile", entityId: p.data.profileId, label: `Added color chart as a blank mockup (${areas.length} box${areas.length === 1 ? "" : "es"})` }).catch(() => undefined);
     refresh();
     return { ok: true, data: { linked } };
   } catch (err) {
-    return fail(err, "Chart mockup'ı kaydedilemedi.");
+    return fail(err, "Could not save the chart mockup.");
   }
 }
 
@@ -262,17 +263,17 @@ export async function updateLibraryMockupAction(id: string, patch: z.input<typeo
   await requireSession();
   const pid = id64.safeParse(id);
   const p = patchSchema.safeParse(patch);
-  if (!pid.success || !p.success) return { ok: false, error: p.success ? "Geçersiz istek." : issue(p.error) };
+  if (!pid.success || !p.success) return { ok: false, error: p.success ? "Invalid request." : issue(p.error) };
   try {
     const data = await updateLibraryMockup(pid.data, p.data as Parameters<typeof updateLibraryMockup>[1]);
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Mockup kaydedilemedi.");
+    return fail(err, "Could not save the mockup.");
   }
 }
 
-/** "Kutuları diğer mockup'lara uygula": kaynak mockup'ın baskı kutuları kütüphanede seçilen hedeflere KOPYALANIR (hedeflerin kutuları değişir). */
+/** "Apply boxes to other mockups": kaynak mockup'ın baskı kutuları kütüphanede seçilen hedeflere KOPYALANIR (hedeflerin kutuları değişir). */
 export async function applyBoxesToLibraryAction(
   sourceId: string,
   areas: z.input<typeof printAreaSchema>[],
@@ -286,7 +287,7 @@ export async function applyBoxesToLibraryAction(
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Kutular uygulanamadı.");
+    return fail(err, "Could not apply the boxes.");
   }
 }
 
@@ -303,7 +304,7 @@ export async function importLibraryMockupsAction(input: { moveIntoFolder: boolea
     refresh();
     return { ok: true, data: { result, state: await getLibraryState() } };
   } catch (err) {
-    return fail(err, "Mockuplar eklenemedi.");
+    return fail(err, "Could not add the mockups.");
   }
 }
 

@@ -47,7 +47,7 @@ export { EtsyApiError };
 
 /** Bagli bir Etsy hesabi yokken firlatilir. */
 export class EtsyNotConnectedError extends Error {
-  constructor(message = "Etsy hesabı bağlı değil. Ayarlar sayfasından Etsy'ye bağlanın.") {
+  constructor(message = "Etsy account is not connected. Connect to Etsy from the Settings page.") {
     super(message);
     this.name = "EtsyNotConnectedError";
   }
@@ -186,7 +186,7 @@ export class RealEtsyApi implements EtsyApi {
   }
 
   private requireShopId(): string {
-    if (!this.shopId) throw new EtsyNotConnectedError("Etsy mağaza bilgisi bulunamadı. Bağlantıyı yeniden kurun.");
+    if (!this.shopId) throw new EtsyNotConnectedError("Etsy shop details missing. Reconnect your account.");
     return this.shopId;
   }
 
@@ -291,7 +291,7 @@ export class RealEtsyApi implements EtsyApi {
       const delay = retryAfterSec ? retryAfterSec * 1000 : 500 * 2 ** (attempt - 1);
       limiter.pauseFor(Math.min(delay, MAX_RETRY_WAIT_MS));
     }
-    throw lastError ?? new EtsyApiError(0, "Bilinmeyen Etsy hatası");
+    throw lastError ?? new EtsyApiError(0, "Unknown Etsy error");
   }
 
   /** Bir istek tanimini (requests.ts) gonderir; govde bicimine gore kodlar. */
@@ -300,7 +300,7 @@ export class RealEtsyApi implements EtsyApi {
     if (spec.body.kind === "json") opts.json = spec.body.json;
     else if (spec.body.kind === "form") opts.urlencoded = toUrlSearchParams(spec.body.fields);
     else if (spec.body.kind === "multipart") {
-      if (!file) throw new Error("Dosya verisi eksik.");
+      if (!file) throw new Error("Missing file data.");
       const form = new FormData();
       for (const [k, v] of Object.entries(spec.body.fields)) form.set(k, v);
       const blob = new Blob([new Uint8Array(file.data)], { type: spec.body.file.contentType });
@@ -530,7 +530,7 @@ async function postToken(params: Record<string, string>): Promise<EtsyTokens> {
   } catch {
     body = undefined;
   }
-  if (!res.ok) throw new EtsyApiError(res.status, extractMessage(body, "Etsy token isteği başarısız"));
+  if (!res.ok) throw new EtsyApiError(res.status, extractMessage(body, "Etsy token request failed"));
   return toTokens(body as TokenResponse);
 }
 

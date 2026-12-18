@@ -29,12 +29,12 @@ export function deriveSkuTone(tones: readonly InkTone[]): InkTone {
 
 /** Kullanıcıya gösterilen ton etiketleri: hangi TİŞÖRT rengi için olduğu açıkça yazılır. */
 export const INK_TONE_LABELS: Record<InkTone, string> = {
-  light: "Koyu tişört için",
-  dark: "Açık tişört için",
-  any: "Her ikisi",
+  light: "For dark t-shirts",
+  dark: "For light t-shirts",
+  any: "Both",
 };
 export const INK_TONE_HINTS: Record<InkTone, string> = {
-  light: "Açık mürekkep; koyu tişörte basılır",
-  dark: "Koyu mürekkep; açık tişörte basılır",
-  any: "Hem açık hem koyu tişört",
+  light: "Light ink; printed on a dark t-shirt",
+  dark: "Dark ink; printed on a light t-shirt",
+  any: "Both light and dark t-shirts",
 };

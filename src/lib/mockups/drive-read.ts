@@ -60,22 +60,22 @@ export function createDriveReader(opts: {
   }
 
   async function fetchBlob(driveFileId: string, signal?: AbortSignal): Promise<Blob> {
-    if (!DRIVE_ID_RE.test(driveFileId)) throw new DriveReadError("Geçersiz Drive kimliği.");
+    if (!DRIVE_ID_RE.test(driveFileId)) throw new DriveReadError("Invalid Drive ID.");
     const url = `${DRIVE_READ_URL}/${encodeURIComponent(driveFileId)}?alt=media&supportsAllDrives=true`;
     let forced = false;
     for (let attempt = 0; ; attempt++) {
-      if (signal?.aborted) throw new DriveReadError("İptal edildi.");
+      if (signal?.aborted) throw new DriveReadError("Canceled.");
       const token = await ensureToken(forced);
       let res: Response;
       try {
         res = await doFetch(url, { headers: { Authorization: `Bearer ${token}` }, signal, cache: "no-store" });
       } catch (err) {
-        if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) throw new DriveReadError("İptal edildi.");
+        if (signal?.aborted || (err instanceof Error && err.name === "AbortError")) throw new DriveReadError("Canceled.");
         if (attempt < 2) {
           await sleep(400 * 2 ** attempt);
           continue;
         }
-        throw new DriveReadError("Google Drive'a ulaşılamadı.");
+        throw new DriveReadError("Could not reach Google Drive.");
       }
       if (res.ok) return res.blob();
       await res.body?.cancel().catch(() => undefined);
@@ -87,11 +87,11 @@ export function createDriveReader(opts: {
         await sleep(400 * 2 ** attempt);
         continue;
       }
-      if (res.status === 404) throw new DriveReadError("Dosya Drive'da bulunamadı (silinmiş veya erişilemiyor).", 404);
+      if (res.status === 404) throw new DriveReadError("Drive file missing or inaccessible.", 404);
       if (res.status === 401 || res.status === 403) {
-        throw new DriveReadError("Drive erişimi reddedildi. Ayarlar'dan Google bağlantısını yenileyin.", res.status);
+        throw new DriveReadError("Drive access denied. Reconnect Google in Settings.", res.status);
       }
-      throw new DriveReadError(`Drive dosyası okunamadı (${res.status}).`, res.status);
+      throw new DriveReadError(`Could not read Drive file (${res.status}).`, res.status);
     }
   }
 

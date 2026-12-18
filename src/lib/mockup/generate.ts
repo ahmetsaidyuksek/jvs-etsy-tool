@@ -53,7 +53,7 @@ function asTone(v: string): InkTone {
 }
 
 async function assertConnected(): Promise<void> {
-  if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
+  if (!(await getConnectionInfo())) throw new UploadError("Connect Google Drive in Settings.");
 }
 
 // --- Plan -----------------------------------------------------------------------------------
@@ -61,7 +61,7 @@ async function assertConnected(): Promise<void> {
 /** Tarayicida cizim icin gereken kayitlar. Yalnizca yuklenmis (Drive'da) dosyalar; SKU hazir degilse hata. */
 export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO> {
   const parsed = renderPlanSchema.safeParse(raw);
-  if (!parsed.success) throw new UploadError("Geçersiz istek.");
+  if (!parsed.success) throw new UploadError("Invalid request.");
   const { skuId, profileId } = parsed.data;
 
   const [sku, profile] = await Promise.all([
@@ -79,9 +79,9 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
       },
     }),
   ]);
-  if (!sku) throw new UploadError("SKU bulunamadı.");
-  if (!profile) throw new UploadError("Profil bulunamadı.");
-  if (sku.status !== "ready") throw new UploadError(`${sku.code} hazır değil (dosyaları yüklenmemiş).`);
+  if (!sku) throw new UploadError("SKU not found.");
+  if (!profile) throw new UploadError("Profile not found.");
+  if (sku.status !== "ready") throw new UploadError(`${sku.code} is missing uploaded files.`);
 
   const designs: PlanDesign[] = sku.designs.map((d) => ({
     id: d.id,
@@ -148,14 +148,14 @@ async function ensureRunFolder(skuId: string, profileId: string): Promise<{ id: 
     prisma.sku.findUnique({ where: { id: skuId }, select: { code: true, section: { select: { name: true } } } }),
     prisma.listingProfile.findUnique({ where: { id: profileId }, select: { name: true } }),
   ]);
-  if (!sku || !profile) throw new UploadError("SKU veya profil bulunamadı.");
+  if (!sku || !profile) throw new UploadError("SKU or profile not found.");
   try {
     const skuFolder = await ensureSkuFolder(skuId);
     const folderName = profileFolderName(profile.name);
     const folder = await ensureFolderPath(skuFolder.driveFolderId, folderName);
     return { id: folder.id, path: `${ROOT_FOLDER_NAME} / ${sku.section.name} / ${sku.code} / ${folderName}` };
   } catch (err) {
-    throw new UploadError(message(err, "Drive klasörü hazırlanamadı."));
+    throw new UploadError(message(err, "Could not prepare Drive folder."));
   }
 }
 
@@ -167,28 +167,28 @@ async function ensureRunFolder(skuId: string, profileId: string): Promise<{ id: 
  */
 export async function prepareRun(raw: PrepareRunInput, origin: string): Promise<PrepareRunResult> {
   const parsed = prepareRunSchema.safeParse(raw);
-  if (!parsed.success) throw new UploadError(parsed.error.issues[0]?.message ?? "Geçersiz istek.");
+  if (!parsed.success) throw new UploadError(parsed.error.issues[0]?.message ?? "Invalid request.");
   const v = parsed.data;
   await assertConnected();
 
   const plan = await getRenderPlan({ skuId: v.skuId, profileId: v.profileId });
   const profile = await prisma.listingProfile.findUnique({ where: { id: v.profileId }, select: { isActive: true } });
-  if (!profile?.isActive) throw new UploadError("Pasif profil kullanılamaz.");
+  if (!profile?.isActive) throw new UploadError("This profile is inactive.");
 
   const valid = new Set(planRenders(plan.designs, plan.mockups, plan.profile.colors).jobs.map((j) => j.key));
   const seen = new Set<string>();
   for (const it of v.items) {
     const key = renderKey(it.designId, it.blankMockupId);
-    if (!valid.has(key)) throw new UploadError("Seçimde bu SKU ve profile uymayan bir görsel var; sayfayı yenileyip tekrar deneyin.");
-    if (seen.has(key)) throw new UploadError("Aynı görsel iki kez seçilmiş.");
+    if (!valid.has(key)) throw new UploadError("An image does not match the SKU and profile. Refresh and try again.");
+    if (seen.has(key)) throw new UploadError("Duplicate image selected.");
     seen.add(key);
   }
 
   const selected = v.items.filter((i) => i.selected);
-  if (selected.length === 0) throw new UploadError("İlana en az bir mockup seçin.");
+  if (selected.length === 0) throw new UploadError("Select at least one mockup.");
   const budget = listingBudget(plan.fixedPhotos.length, selected.length);
   if (budget.over) {
-    throw new UploadError(`Etsy ilan başına en fazla ${budget.limit} görsel kabul eder: ${selected.length} mockup + ${budget.fixed} sabit fotoğraf.`);
+    throw new UploadError(`Etsy allows ${budget.limit} images per listing. Selected ${selected.length} mockups and ${budget.fixed} fixed photos.`);
   }
 
   const folder = await ensureRunFolder(v.skuId, v.profileId);
@@ -253,41 +253,41 @@ export async function prepareRun(raw: PrepareRunInput, origin: string): Promise<
     };
   } catch (err) {
     await prisma.generatedMockup.deleteMany({ where: { runId } });
-    throw new UploadError(message(err, "Yükleme oturumu açılamadı."));
+    throw new UploadError(message(err, "Could not start upload."));
   }
 }
 
 /** Yuklenen dosyayi Drive'dan dogrular (ust klasor + boyut) ve satiri "uploaded" yapar. Tekrar cagrilabilir. */
 export async function completeGenerated(raw: { rowId: string; driveFileId: string }): Promise<void> {
   const parsed = completeFileSchema.safeParse(raw);
-  if (!parsed.success) throw new UploadError(parsed.error.issues[0]?.message ?? "Geçersiz istek.");
+  if (!parsed.success) throw new UploadError(parsed.error.issues[0]?.message ?? "Invalid request.");
   const { rowId, driveFileId } = parsed.data;
   await assertConnected();
 
   const row = await prisma.generatedMockup.findUnique({ where: { id: rowId } });
-  if (!row) throw new UploadError("Dosya kaydı bulunamadı.");
+  if (!row) throw new UploadError("File record not found.");
   if (row.status === "uploaded" && row.driveFileId === driveFileId) return;
-  if (row.status === "trashed") throw new UploadError("Bu kayıt çöpe taşınmış.");
+  if (row.status === "trashed") throw new UploadError("This record is in the trash.");
 
   const fail = async (msg: string): Promise<never> => {
     await prisma.generatedMockup.updateMany({ where: { id: rowId, status: { not: "uploaded" } }, data: { status: "failed" } });
     throw new UploadError(msg);
   };
 
-  const folder = await ensureRunFolder(row.skuId, row.profileId).catch((err: unknown) => fail(message(err, "Drive klasörü bulunamadı.")));
+  const folder = await ensureRunFolder(row.skuId, row.profileId).catch((err: unknown) => fail(message(err, "Drive folder not found.")));
   let meta;
   try {
     meta = await getUploadedFile(driveFileId);
   } catch (err) {
-    return fail(message(err, "Yüklenen dosya doğrulanamadı."));
+    return fail(message(err, "Could not verify uploaded file."));
   }
-  if (!meta.parents?.includes(folder.id)) return fail("Dosya beklenen klasörde değil.");
-  if (Number(meta.size) !== row.sizeBytes) return fail("Dosya boyutu beklenenle eşleşmiyor; yükleme eksik olabilir.");
+  if (!meta.parents?.includes(folder.id)) return fail("The file is in the wrong folder.");
+  if (Number(meta.size) !== row.sizeBytes) return fail("File size mismatch. The upload may be incomplete.");
 
   try {
     await prisma.generatedMockup.update({ where: { id: rowId }, data: { status: "uploaded", driveFileId: meta.id } });
   } catch {
-    return fail("Dosya kaydedilemedi (bu Drive dosyası başka bir kayda bağlı olabilir).");
+    return fail("Could not save file. It may already be linked to another record.");
   }
 }
 
@@ -304,25 +304,25 @@ export async function failGenerated(rowId: string): Promise<void> {
  */
 export async function finalizeRun(raw: { runId: string; trashPrevious: boolean }): Promise<FinalizeRunResult> {
   const parsed = finalizeRunSchema.safeParse(raw);
-  if (!parsed.success) throw new UploadError("Geçersiz istek.");
+  if (!parsed.success) throw new UploadError("Invalid request.");
   const { runId, trashPrevious } = parsed.data;
   await assertConnected();
 
   const rows = await prisma.generatedMockup.findMany({ where: { runId }, orderBy: [{ rank: "asc" }, { designNumber: "asc" }] });
-  if (rows.length === 0) throw new UploadError("Üretim kaydı bulunamadı.");
+  if (rows.length === 0) throw new UploadError("Generation record not found.");
   const { skuId, profileId } = rows[0];
   const warnings: string[] = [];
 
   const selected = rows.filter((r) => r.selected).sort((a, b) => a.rank - b.rank);
   const notUploaded = selected.filter((r) => r.status !== "uploaded" || !r.driveFileId);
-  if (selected.length === 0) throw new UploadError("İlana seçilen mockup yok.");
-  if (notUploaded.length > 0) throw new UploadError(`${notUploaded.length} mockup Drive'a yüklenemedi; ilan güncellenmedi. Tekrar deneyin.`);
+  if (selected.length === 0) throw new UploadError("No mockups selected for this listing.");
+  if (notUploaded.length > 0) throw new UploadError(`Could not upload ${notUploaded.length} mockups to Drive. Listing unchanged. Try again.`);
   const unsavedExtra = rows.filter((r) => !r.selected && r.status !== "uploaded").length;
-  if (unsavedExtra > 0) warnings.push(`${unsavedExtra} seçilmeyen görsel Drive'a kaydedilemedi.`);
+  if (unsavedExtra > 0) warnings.push(`Could not save ${unsavedExtra} unselected images to Drive.`);
 
   const plan = await getRenderPlan({ skuId, profileId });
   const budget = listingBudget(plan.fixedPhotos.length, selected.length);
-  if (budget.over) throw new UploadError(`Etsy ilan başına en fazla ${budget.limit} görsel kabul eder.`);
+  if (budget.over) throw new UploadError(`Etsy allows up to ${budget.limit} images per listing.`);
 
   // Sabit fotograflarin Drive kimlikleri
   const fixedRows = await prisma.profileMedia.findMany({
@@ -346,7 +346,7 @@ export async function finalizeRun(raw: { runId: string; trashPrevious: boolean }
       listing = await prisma.listing.findFirst({ where: { skuId, profileId }, select: { id: true } });
       if (!listing) {
         const reason = outcome.skippedNoColors[0]?.reason ?? outcome.failed[0]?.reason ?? "bilinmeyen neden";
-        throw new UploadError(`Taslak ilan oluşturulamadı: ${reason}`);
+        throw new UploadError(`Could not create draft: ${reason}`);
       }
       listingCreated = outcome.created > 0;
     } catch (err) {
@@ -354,7 +354,7 @@ export async function finalizeRun(raw: { runId: string; trashPrevious: boolean }
       throw err;
     }
   }
-  if (!listing) throw new UploadError("Taslak ilan bulunamadı.");
+  if (!listing) throw new UploadError("Draft listing not found.");
 
   // Mockup gorselinin rengi (etkin profil rengi): Etsy varyasyon gorselleri icin ilan gorseline yazilir.
   const colorOf = new Map(plan.mockups.map((m) => [m.id, m.colorValue]));
@@ -368,7 +368,7 @@ export async function finalizeRun(raw: { runId: string; trashPrevious: boolean }
       : { driveFileId: x.item, source: "fixed" as const },
   );
   const ok = await replaceListingDriveMedia(listing.id, ordered, videoDriveFileId);
-  if (!ok) throw new UploadError("Taslak ilan bulunamadı.");
+  if (!ok) throw new UploadError("Draft listing not found.");
 
   // Onceki calismalarin dosyalari (yalnizca bu ozelligin yukledikleri) cope
   let trashed = 0;
@@ -381,7 +381,7 @@ export async function finalizeRun(raw: { runId: string; trashPrevious: boolean }
         await trashFile(p.driveFileId!);
       } catch (err) {
         if (!(err instanceof DriveError && err.status === 404)) {
-          warnings.push(`${p.fileName} çöpe taşınamadı: ${message(err, "bilinmeyen hata")}`);
+          warnings.push(`Could not move ${p.fileName} to trash: ${message(err, "unknown error")}`);
           continue;
         }
       }

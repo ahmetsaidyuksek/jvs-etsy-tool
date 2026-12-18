@@ -203,8 +203,8 @@ function PickerDialog({
 // --- Bolum -----------------------------------------------------------------------------------------
 
 /**
- * Profil "Boş mockup eşleştirme" sekmesi: renk başına bağlı kütüphane mockup'ları (kaldır, sırala), "Ekle" seçici, aynı adlı öneri
- * ve "Otomatik eşleştir". Bağlantılar anında kaydedilir (formun Kaydet düğmesinden bağımsız). Renk varyasyonu yoksa tek "Tüm ürün" kovası.
+ * Profil "Boş mockup eşleştirme" sekmesi: renk başına bağlı kütüphane mockup'ları (kaldır, sırala), "Add" seçici, aynı adlı öneri
+ * ve "Match automatically". Bağlantılar anında kaydedilir (formun Kaydet düğmesinden bağımsız). Renk varyasyonu yoksa tek "Whole product" kovası.
  */
 export function MockupLinksSection({
   profileId,

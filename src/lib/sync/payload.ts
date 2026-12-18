@@ -37,12 +37,12 @@ export function toEtsyId(value: string | null | undefined): number | undefined {
 
 /** Hem resolveListing hem "Yayina hazirlik" kontrolu ayni metinleri kullanir (tekrarlar elenir). */
 export const RESOLVE_MESSAGES = {
-  descriptionEmpty: "Açıklama boş olamaz.",
-  taxonomy: "Kategori (taxonomy) seçilmemiş. Ayarlar sayfasından varsayılan bir kategori seçin.",
-  shipping: "Kargo profili seçilmemiş. Ayarlar sayfasından varsayılan bir kargo profili seçin.",
-  returns: "İade politikası seçilmemiş. Ayarlar sayfasından varsayılan bir iade politikası seçin.",
-  readinessState: "Hazırlık süresi (processing profile) seçilmemiş. Ayarlar sayfasından birini seçin.",
-  noEnabledProduct: "En az bir ürün seçeneği etkin olmalı.",
+  descriptionEmpty: "Description cannot be empty.",
+  taxonomy: "No category (taxonomy) selected. Choose a default category in Settings.",
+  shipping: "No shipping profile selected. Choose a default shipping profile in Settings.",
+  returns: "No return policy selected. Choose a default return policy in Settings.",
+  readinessState: "No processing profile selected. Choose one in Settings.",
+  noEnabledProduct: "At least one product option must be enabled.",
 } as const;
 
 export type PayloadContext = {
@@ -76,7 +76,7 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
     if (e) errors.push(e);
   };
 
-  if (l.origin === "imported") errors.push("Bu ilan mağazadan içe aktarıldı; Etsy'ye gönderilemez.");
+  if (l.origin === "imported") errors.push("Imported listings cannot be sent to Etsy.");
   const warnings: string[] = [];
   // Sablon kodlari canli cozulur: Etsy'ye giden metin ve sinirlar COZULMUS metin uzerinden dogrulanir.
   const texts = resolveListingTexts(l, { ...ctx.template, skuCode: ctx.template?.skuCode ?? l.sku });
@@ -94,7 +94,7 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
   add(validateMaterials(l.materials));
   add(validateStyles(l.styles));
   for (const a of l.attributes) for (const v of a.values) add(validateAttributeValue(v));
-  for (const a of l.attributes) for (const v of a.values) if (v.includes(",")) errors.push(`Kategori özelliği değerinde virgül olamaz: "${v}"`);
+  for (const a of l.attributes) for (const v of a.values) if (v.includes(",")) errors.push(`Category attribute values cannot contain commas: "${v}"`);
 
   const taxonomyId = l.taxonomyId ?? d.taxonomyId;
   if (!taxonomyId) errors.push(RESOLVE_MESSAGES.taxonomy);
@@ -113,10 +113,10 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
 
   // Varyasyon kurallari
   const names = new Set(l.variations.map((v) => v.propertyName));
-  if (names.size > CUSTOM_PROPERTY_IDS.length) errors.push(`Etsy en fazla ${CUSTOM_PROPERTY_IDS.length} varyasyon özelliğini (ör. Beden, Renk, Stil) destekler.`);
-  for (const n of names) add(validateVariationValue(n, "Varyasyon adı"));
+  if (names.size > CUSTOM_PROPERTY_IDS.length) errors.push(`Etsy accepts up to ${CUSTOM_PROPERTY_IDS.length} variation properties (e.g. size, color, style).`);
+  for (const n of names) add(validateVariationValue(n, "Variation name"));
   for (const v of l.variations) add(validateVariationValue(v.value));
-  for (const v of l.variations) if (v.price != null) add(validatePriceCents(v.price, "Varyasyon fiyatı"));
+  for (const v of l.variations) if (v.price != null) add(validatePriceCents(v.price, "Variation price"));
 
   let inventory: ReturnType<typeof buildInventory> | null = null;
   if (names.size <= CUSTOM_PROPERTY_IDS.length) {
@@ -132,19 +132,19 @@ export function resolveListing(l: ListingDTO, ctx: PayloadContext): ResolvedList
     if (!inventory.products.some((p) => p.offerings.some((o) => o.is_enabled))) errors.push(RESOLVE_MESSAGES.noEnabledProduct);
     for (const p of inventory.products) {
       for (const o of p.offerings) {
-        add(validatePriceCents(Math.round(o.price * 100), "Ürün fiyatı"));
-        add(validateQuantity(o.quantity, "Ürün adedi"));
+        add(validatePriceCents(Math.round(o.price * 100), "Product price"));
+        add(validateQuantity(o.quantity, "Product quantity"));
       }
     }
   }
 
   // Gorsel / video / kisisellestirme / bolum
-  if (l.images.length > IMAGES_MAX) errors.push(`Etsy ilan başına en fazla ${IMAGES_MAX} görsele izin verir (şu an ${l.images.length}).`);
+  if (l.images.length > IMAGES_MAX) errors.push(`Etsy accepts up to ${IMAGES_MAX} images per listing (${l.images.length} selected).`);
   for (const img of l.images) {
     if (img.altText) add(validateAltText(img.altText));
-    if (!img.driveFileId && !/^https?:\/\//i.test(img.url)) errors.push(`Görsel ${img.rank}: Drive dosyası ya da http(s) adresi yok.`);
+    if (!img.driveFileId && !/^https?:\/\//i.test(img.url)) errors.push(`Image ${img.rank}: missing Drive file or HTTP(S) URL.`);
   }
-  if (l.personalization.length > QUESTIONS_MAX) errors.push(`En fazla ${QUESTIONS_MAX} kişiselleştirme sorusu olabilir.`);
+  if (l.personalization.length > QUESTIONS_MAX) errors.push(`Up to ${QUESTIONS_MAX} personalization questions.`);
   for (const q of l.personalization) errors.push(...questionIssues(q));
 
   let create: CreateDraftListingInput | null = null;

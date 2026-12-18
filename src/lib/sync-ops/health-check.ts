@@ -17,7 +17,7 @@ export type HealthDeps = {
 export type HealthCheckResult = { checked: number; issues: number; errors: number; skipped: number; pending: number };
 
 function msg(err: unknown): string {
-  return err instanceof Error ? err.message : "hata";
+  return err instanceof Error ? err.message : "error";
 }
 
 /** Etsy/Drive baglanti durumuna gore turun neden atlandigi (yoksa null). */

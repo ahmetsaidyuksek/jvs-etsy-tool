@@ -50,7 +50,7 @@ const g = globalThis as unknown as { __etsySyncAllRunning?: boolean };
 
 export class SyncAlreadyRunningError extends Error {
   constructor() {
-    super("Senkron zaten çalışıyor. Bitmesini bekleyin.");
+    super("Sync already in progress. Wait for it to finish.");
     this.name = "SyncAlreadyRunningError";
   }
 }

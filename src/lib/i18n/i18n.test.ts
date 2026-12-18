@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DEFAULT_LOCALE, LOCALES, toLocale } from "./config";
+import { DEFAULT_LOCALE, LOCALES, INTL_TAGS } from "./config";
 import { tr } from "./dictionaries/tr";
 import { en } from "./dictionaries/en";
 import { de } from "./dictionaries/de";
 import { createT, interpolate } from "./translate";
-import { getDictionary } from "./dictionaries";
+import { DEFAULT_T } from "./default-t";
 
 function leafKeys(node: unknown, prefix = ""): string[] {
   if (typeof node === "string") return [prefix];
@@ -52,12 +52,10 @@ describe("i18n", () => {
     assert.equal(t("yok.boyle.anahtar" as never), "yok.boyle.anahtar");
   });
 
-  test("toLocale gecersiz degeri varsayilana cevirir", () => {
-    assert.equal(DEFAULT_LOCALE, "tr");
-    assert.deepEqual([...LOCALES], ["tr", "en", "de"]);
-    assert.equal(toLocale("de"), "de");
-    assert.equal(toLocale("fr"), "tr");
-    assert.equal(toLocale(undefined), "tr");
-    assert.equal(getDictionary("en"), en);
+  test("English is the only UI language and the default for helpers", () => {
+    assert.equal(DEFAULT_LOCALE, "en");
+    assert.deepEqual([...LOCALES], ["en"]);
+    assert.equal(INTL_TAGS[DEFAULT_LOCALE], "en-US");
+    assert.equal(DEFAULT_T("nav.items.home"), "Home");
   });
 });

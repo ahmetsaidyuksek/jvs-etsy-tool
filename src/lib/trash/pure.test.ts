@@ -96,8 +96,8 @@ describe("Etsy taslak silme akisi", () => {
     assert.deepEqual(removed, [1]);
     assert.deepEqual(r.deleted.map((d) => d.listingId), ["a", "d"], "Etsy'de zaten olmayan da silinmis sayilir");
     assert.deepEqual(r.skipped.map((d) => d.candidate.listingId), ["b", "c", "e"]);
-    assert.match(r.skipped[0].reason, /durum: active/);
-    assert.match(r.skipped[2].reason, /okunamadı/);
+    assert.match(r.skipped[0].reason, /status: active/);
+    assert.match(r.skipped[2].reason, /Could not read/);
   });
   test("silme hatasi korur; 404 silinmis sayilir; yazma kapaliysa hic cagrilmaz; gecersiz kimlik atlanir", async () => {
     const { p, removed } = port({ 1: "draft", 2: "draft" }, { failRemove: [1], notFoundOnRemove: [2] });
@@ -165,7 +165,7 @@ describe("geri yukleme cakisma cozumu", () => {
     assert.equal(r.snapshot.rows.Listing![0].syncStatus, "local");
     assert.equal(r.snapshot.rows.Listing![0].skuId, null);
     assert.equal(r.snapshot.rows.ListingImage![0].etsyImageId, null);
-    assert.match(r.warnings.join(" "), /bağlantısı/);
+    assert.match(r.warnings.join(" "), /links blank/);
 
     const imp = emptySnapshot();
     addRows(imp, "Listing", [{ id: "l2", origin: "imported", title: "y", etsyListingId: "7" }]);
@@ -186,6 +186,6 @@ describe("geri yukleme cakisma cozumu", () => {
     addRows(sk, "Sku", [{ id: "k", sectionId: "gone", code: "X-0001", number: 1 }]);
     const r = resolveRestore("sku", sk, emptyRestoreState(), new Set());
     assert.equal(r.ok, false);
-    if (!r.ok) assert.match(r.error, /bölümü silinmiş/);
+    if (!r.ok) assert.match(r.error, /Restore the parent section/);
   });
 });

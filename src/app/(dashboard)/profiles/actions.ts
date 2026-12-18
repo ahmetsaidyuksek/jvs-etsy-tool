@@ -32,7 +32,7 @@ function messageOf(err: unknown, fallback: string): string {
 }
 
 function firstIssue(error: z.ZodError): string {
-  return error.issues[0]?.message ?? "Geçersiz değerler";
+  return error.issues[0]?.message ?? "Invalid values";
 }
 
 function revalidateAll(id: string) {
@@ -51,11 +51,11 @@ export async function createProfileAction(input: ProfileInput): Promise<IdResult
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   try {
     const created = await createProfile(input);
-    await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: created.id, label: `Profil oluşturuldu: ${parsed.data.name}` });
+    await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: created.id, label: `Created profile ${parsed.data.name}` });
     revalidatePath("/profiles");
     return { ok: true, id: created.id };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Profil kaydedilemedi.") };
+    return { ok: false, error: messageOf(err, "Could not save the profile.") };
   }
 }
 
@@ -69,26 +69,26 @@ export async function updateProfileAction(
   opts: { propagate?: boolean } = {},
 ): Promise<UpdateProfileResult> {
   await requireSession();
-  if (!validId(id)) return { ok: false, error: "Geçersiz istek." };
+  if (!validId(id)) return { ok: false, error: "Invalid request." };
   const parsed = profileInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   try {
     const updated = await updateProfile(id, input);
-    if (!updated) return { ok: false, error: "Profil bulunamadı." };
+    if (!updated) return { ok: false, error: "Profile not found." };
     let propagated: ApplyResult | undefined;
     if (opts.propagate === true) {
       try {
         propagated = (await applyProfilePropagation(id)) ?? undefined;
       } catch (err) {
         revalidateAll(id);
-        return { ok: false, error: `Profil kaydedildi ancak ilanlar güncellenemedi: ${messageOf(err, "bilinmeyen hata")}` };
+        return { ok: false, error: `Profile saved. Could not update listings (${messageOf(err, "unknown error")}).` };
       }
     }
     await logActivity({
       action: "edit.profile_save",
       entityType: "profile",
       entityId: id,
-      label: propagated ? `Profil kaydedildi, ${propagated.updated} ilana yayıldı: ${parsed.data.name}` : `Profil kaydedildi: ${parsed.data.name}`,
+      label: propagated ? `Saved profile ${parsed.data.name} and updated ${propagated.updated} listing${propagated.updated === 1 ? "" : "s"}` : `Saved profile ${parsed.data.name}`,
       details: propagated
         ? { listings: propagated.updated, skipped: propagated.lockedSkipped, failed: propagated.blocked, updated: propagated.markedDirty }
         : { propagated: false },
@@ -96,7 +96,7 @@ export async function updateProfileAction(
     revalidateAll(id);
     return { ok: true, id, propagated };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Profil kaydedilemedi.") };
+    return { ok: false, error: messageOf(err, "Could not save the profile.") };
   }
 }
 
@@ -108,21 +108,21 @@ export type CopyProfileActionResult = ({ ok: true } & CopyProfileResult) | { ok:
  */
 export async function copyProfileAction(id: string, withMedia: boolean): Promise<CopyProfileActionResult> {
   await requireSession();
-  if (!validId(id) || typeof withMedia !== "boolean") return { ok: false, error: "Geçersiz istek." };
+  if (!validId(id) || typeof withMedia !== "boolean") return { ok: false, error: "Invalid request." };
   try {
     const res = await copyProfile(id, { withMedia });
-    if (!res) return { ok: false, error: "Profil bulunamadı." };
+    if (!res) return { ok: false, error: "Profile not found." };
     await logActivity({
       action: "copy.profile",
       entityType: "profile",
       entityId: res.id,
-      label: `Profil kopyalandı: ${res.name}`,
+      label: `Copied profile ${res.name}`,
       details: { from: id, withMedia, files: res.copiedPhotos + res.copiedVideos + res.copiedMockups },
     });
     revalidatePath("/profiles");
     return { ok: true, ...res };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Profil kopyalanamadı.") };
+    return { ok: false, error: messageOf(err, "Could not copy the profile.") };
   }
 }
 
@@ -154,9 +154,9 @@ export async function previewProfileImportAction(formData: FormData): Promise<Im
   await requireSession();
   try {
     const file = formData.get("file");
-    if (!(file instanceof File)) return { ok: false, error: "Dosya seçilmedi." };
-    if (file.size === 0) return { ok: false, error: "Dosya boş." };
-    if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: "Dosya 5 MB'den büyük olamaz." };
+    if (!(file instanceof File)) return { ok: false, error: "No file selected." };
+    if (file.size === 0) return { ok: false, error: "The file is empty." };
+    if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: "The file must be 5 MB or smaller." };
 
     const parsed = await parseProfilesBuffer(file.name, Buffer.from(await file.arrayBuffer()));
     if (!parsed.ok) return parsed;
@@ -179,7 +179,7 @@ export async function previewProfileImportAction(formData: FormData): Promise<Im
       const conflict = legacyImportConflict(row, byName.get(name));
       if (conflict) errors.push(conflict);
       if (name) {
-        if (seen.has(name.toLowerCase())) errors.push("name: dosyada aynı ada sahip başka bir satır var");
+        if (seen.has(name.toLowerCase())) errors.push("Another row in this file has the same name");
         seen.add(name.toLowerCase());
       }
       const exists = existing.has(name);
@@ -198,7 +198,7 @@ export async function previewProfileImportAction(formData: FormData): Promise<Im
     });
     return { ok: true, rows, inputs, warnings: parsed.warnings, created, updated };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Dosya okunamadı.") };
+    return { ok: false, error: messageOf(err, "Could not read the file.") };
   }
 }
 
@@ -208,24 +208,24 @@ export async function importProfilesAction(
   await requireSession();
   const parsed = z
     .array(profileInputSchema)
-    .min(1, "İçe aktarılacak profil yok")
+    .min(1, "No profiles to import")
     .max(MAX_PROFILE_IMPORT_ROWS)
     .safeParse(inputs);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   const names = parsed.data.map((p) => p.name.toLowerCase());
-  if (new Set(names).size !== names.length) return { ok: false, error: "Aynı ada sahip birden fazla profil var." };
+  if (new Set(names).size !== names.length) return { ok: false, error: "Multiple profiles have the same name." };
   try {
     const res = await upsertProfilesByName(inputs);
     await logActivity({
       action: "bulk.profile_import",
       entityType: "profile",
-      label: `Profiller içe aktarıldı: ${res.created} yeni, ${res.updated} güncellendi`,
+      label: `Imported profiles (${res.created} new, ${res.updated} updated)`,
       details: { count: inputs.length, created: res.created, updated: res.updated },
     });
     revalidatePath("/profiles");
     return { ok: true, ...res };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "İçe aktarma başarısız.") };
+    return { ok: false, error: messageOf(err, "Import failed.") };
   }
 }
 
@@ -238,6 +238,6 @@ export type TaxonomyPropertiesActionResult =
 export async function loadTaxonomyPropertiesAction(taxonomyId: number): Promise<TaxonomyPropertiesActionResult> {
   await requireSession();
   const parsed = z.number().int().positive().safeParse(taxonomyId);
-  if (!parsed.success) return { ok: false, error: "Geçersiz kategori." };
+  if (!parsed.success) return { ok: false, error: "Invalid category." };
   return loadTaxonomyProperties(parsed.data);
 }

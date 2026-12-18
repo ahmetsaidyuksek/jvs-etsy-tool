@@ -122,7 +122,7 @@ export function selectVisible(order: readonly string[], visible: readonly string
   return next;
 }
 
-/** "Temizle": yalnizca gorunen gorselleri secimden cikarir; gizli secimler kalir. */
+/** "Clear": yalnizca gorunen gorselleri secimden cikarir; gizli secimler kalir. */
 export function clearVisible(order: readonly string[], visible: readonly string[]): string[] {
   const v = new Set(visible);
   return order.filter((k) => !v.has(k));

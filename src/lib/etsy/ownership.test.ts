@@ -123,7 +123,7 @@ describe("içe aktarılan ilan: her yazma fetch'ten ÖNCE reddedilir", () => {
 
   test("hata mesajı Türkçe ve açık", async () => {
     await assert.rejects(assertAppOwnedListing(IMPORTED_ID), {
-      message: "Bu ilan mağazanızdan içe aktarıldı; uygulama Etsy'de bu ilanı değiştiremez/silemez.",
+      message: "This listing was imported from your shop. The app cannot edit or delete it on Etsy.",
     });
   });
 
@@ -212,7 +212,7 @@ describe("Etsy ilan silme (Silinenler/taslak silme): DELETE /listings/{id}", () 
     states[Number(IMPORTED_ID)] = "draft";
     const r2 = await deleteEtsyDrafts([{ listingId: "y", etsyListingId: IMPORTED_ID, title: "i" }], port, true);
     assert.equal(r2.deleted.length, 0);
-    assert.match(r2.skipped[0].reason, /içe aktarıldı/);
+    assert.match(r2.skipped[0].reason, /was imported/);
     assert.equal(calls.filter((c) => c.method === "DELETE").length, 0);
   });
 });
@@ -240,7 +240,7 @@ describe("bölümler", () => {
     for (const method of ["PUT", "PATCH", "DELETE", "POST"]) {
       await assert.rejects(
         raw.request(`/shops/9/sections/${IMPORTED_SECTION}`, { method }),
-        (e: unknown) => e instanceof EtsyOwnershipError && /bölümü/.test((e as Error).message),
+        (e: unknown) => e instanceof EtsyOwnershipError && /section was imported/.test((e as Error).message),
         method,
       );
     }
@@ -265,8 +265,8 @@ describe("bölümler", () => {
 describe("servis katmanı: push/delete içe aktarılan ilanı hemen reddeder", () => {
   test("pushListingToEtsy / deleteListingOnEtsy imported -> SyncError, kayıt değişmez", async () => {
     const before = await prisma.listing.findFirstOrThrow({ where: { etsyListingId: IMPORTED_ID } });
-    await assert.rejects(sync.pushListingToEtsy(before.id), { name: "SyncError", message: /içe aktarıldı/ });
-    await assert.rejects(sync.deleteListingOnEtsy(before.id), { name: "SyncError", message: /içe aktarıldı/ });
+    await assert.rejects(sync.pushListingToEtsy(before.id), { name: "SyncError", message: /was imported/ });
+    await assert.rejects(sync.deleteListingOnEtsy(before.id), { name: "SyncError", message: /was imported/ });
     const after = await prisma.listing.findFirstOrThrow({ where: { etsyListingId: IMPORTED_ID } });
     assert.deepEqual(after, before, "hiçbir yerel alan (syncStatus/syncError dahil) değişmemeli");
   });
@@ -345,7 +345,7 @@ describe("içe aktarılan ilan uygulamada da salt okunur", () => {
     if (!res.ok) return;
     const by = new Map(res.results.map((r) => [r.clientKey, r]));
     assert.equal(by.get("a")?.ok, false);
-    assert.match(by.get("a")?.error ?? "", /salt okunur/);
+    assert.match(by.get("a")?.error ?? "", /read-only/);
     assert.equal(by.get("b")?.ok, true);
     assert.equal(by.get("c")?.ok, true);
     const same = await prisma.listing.findUniqueOrThrow({ where: { id: imp.id } });

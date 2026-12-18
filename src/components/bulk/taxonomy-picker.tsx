@@ -49,7 +49,7 @@ export function TaxonomyPicker({
         <div className="flex gap-2">
           <Input
             inputMode="numeric"
-            placeholder="Kategori ID"
+            placeholder="Category ID"
             value={manual}
             onChange={(e) => setManual(e.target.value)}
           />

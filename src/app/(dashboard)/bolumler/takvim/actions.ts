@@ -31,7 +31,7 @@ export async function saveSectionSeasonAction(input: z.input<typeof schema>): Pr
     action: "settings.section-season",
     entityType: "section",
     entityId: section.id,
-    label: `Bölüm sezonu: ${section.name} → ${p.data.season}`,
+    label: `Updated season for ${section.name} → ${p.data.season}`,
     details: { season: p.data.season },
   });
   revalidatePath("/bolumler/takvim");

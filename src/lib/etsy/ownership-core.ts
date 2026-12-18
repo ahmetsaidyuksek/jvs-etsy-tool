@@ -5,10 +5,10 @@
 // (POST /shops/{shop}/listings, POST /shops/{shop}/sections) serbesttir.
 
 export const IMPORTED_LISTING_MESSAGE =
-  "Bu ilan mağazanızdan içe aktarıldı; uygulama Etsy'de bu ilanı değiştiremez/silemez.";
+  "This listing was imported from your shop. The app cannot edit or delete it on Etsy.";
 export const IMPORTED_SECTION_MESSAGE =
-  "Bu bölüm mağazanızdan içe aktarıldı; uygulama Etsy'de bu bölümü değiştiremez/silemez.";
-export const UNKNOWN_WRITE_MESSAGE = "Bu Etsy yazma isteğine izin verilmiyor (hedef doğrulanamadı).";
+  "This section was imported from your shop. The app cannot edit or delete it on Etsy.";
+export const UNKNOWN_WRITE_MESSAGE = "Etsy write blocked. Could not verify the target.";
 
 /** Uygulamanin sahibi olmadigi bir Etsy ilan/bolumune yazma girisimi. */
 export class EtsyOwnershipError extends Error {

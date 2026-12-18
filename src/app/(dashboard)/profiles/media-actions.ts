@@ -33,7 +33,7 @@ function fail(err: unknown, fallback: string): { ok: false; error: string } {
 }
 
 const kindSchema = z.enum(MEDIA_KINDS);
-const issue = (e: z.ZodError) => e.issues[0]?.message ?? "Geçersiz değer.";
+const issue = (e: z.ZodError) => e.issues[0]?.message ?? "Invalid value.";
 
 /** Tek dosya icin satir + Drive yukleme oturumu. Baytlar tarayicidan dogrudan Google'a gider. */
 export async function prepareMediaUploadAction(
@@ -47,7 +47,7 @@ export async function prepareMediaUploadAction(
   try {
     return { ok: true, data: await prepareMedia(input, o.origin) };
   } catch (err) {
-    return fail(err, "Yükleme hazırlanamadı.");
+    return fail(err, "Could not prepare the upload.");
   }
 }
 
@@ -58,7 +58,7 @@ export async function completeMediaUploadAction(input: { kind: MediaKind; id: st
   try {
     return { ok: true, data: await completeMedia(parsed.data.kind, parsed.data.id, parsed.data.driveFileId) };
   } catch (err) {
-    return fail(err, "Dosya doğrulanamadı.");
+    return fail(err, "Could not verify the file.");
   }
 }
 
@@ -75,11 +75,11 @@ export async function retryMediaUploadAction(kind: MediaKind, id: string): Promi
   const parsed = z.object({ kind: kindSchema, id: mediaIdSchema }).safeParse({ kind, id });
   if (!parsed.success) return { ok: false, error: issue(parsed.error) };
   const origin = await requestOrigin();
-  if (!origin) return { ok: false, error: "İstek kaynağı belirlenemedi." };
+  if (!origin) return { ok: false, error: "Could not determine the request origin." };
   try {
     return { ok: true, data: await retryMedia(parsed.data.kind, parsed.data.id, origin) };
   } catch (err) {
-    return fail(err, "Yeniden deneme başlatılamadı.");
+    return fail(err, "Could not start the retry.");
   }
 }
 
@@ -90,7 +90,7 @@ export async function moveMediaAction(kind: "photo", id: string, dir: "up" | "do
   try {
     return { ok: true, data: await moveMedia(parsed.data.kind, parsed.data.id, parsed.data.dir) };
   } catch (err) {
-    return fail(err, "Sıra değiştirilemedi.");
+    return fail(err, "Could not change the order.");
   }
 }
 
@@ -101,7 +101,7 @@ export async function setFixedPhotosPositionAction(profileId: string, position: 
   try {
     return { ok: true, data: await setFixedPhotosPosition(parsed.data.profileId, parsed.data.position) };
   } catch (err) {
-    return fail(err, "Ayar kaydedilemedi.");
+    return fail(err, "Could not save the setting.");
   }
 }
 
@@ -118,6 +118,6 @@ export async function importProfileMediaAction(input: { profileId: string; moveI
     const result = await importProfileMedia(parsed.data);
     return { ok: true, data: { result, state: (await getProfileMediaState(parsed.data.profileId))! } };
   } catch (err) {
-    return fail(err, "Dosyalar eklenemedi.");
+    return fail(err, "Could not add files.");
   }
 }

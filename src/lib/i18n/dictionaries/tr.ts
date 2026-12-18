@@ -67,7 +67,6 @@ export const tr = {
     themeDark: "Koyu",
     themeSunset: "Gün batımı",
     themeSystem: "Sistem",
-    language: "Dil",
   },
   palette: {
     title: "Genel arama",

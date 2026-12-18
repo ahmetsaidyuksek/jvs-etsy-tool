@@ -29,7 +29,7 @@ export function defineSyncKind(def: {
       const res: SyncResult =
         items.length > 0 ? await def.applyItems(scope, items) : { applied: 0, failed: [], warnings: [] };
       if (stale.length > 0) {
-        res.warnings.push(`${stale.length} öğe artık geçerli olmadığı için atlandı (durum değişmiş olabilir).`);
+        res.warnings.push(`Skipped ${stale.length} outdated items.`);
       }
       return res;
     },

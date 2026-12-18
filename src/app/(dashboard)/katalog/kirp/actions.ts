@@ -24,7 +24,7 @@ const id64 = z.string().trim().min(1).max(64);
 export async function listTrimSkusAction(sectionId: string): Promise<Result<TrimSkuOption[]>> {
   await requireSession();
   const parsed = id64.safeParse(sectionId);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
     const cards = await listSkuCards(parsed.data);
     const data = cards
@@ -38,7 +38,7 @@ export async function listTrimSkusAction(sectionId: string): Promise<Result<Trim
       .filter((c) => c.files.length > 0);
     return { ok: true, data };
   } catch {
-    return { ok: false, error: "SKU listesi alınamadı." };
+    return { ok: false, error: "Could not load the SKU list." };
   }
 }
 
@@ -65,18 +65,18 @@ export type TrimUploadSlot = { name: string; uploadUrl: string };
 export async function prepareTrimUploadAction(input: z.input<typeof prepareSchema>): Promise<Result<TrimUploadSlot[]>> {
   await requireSession();
   const parsed = prepareSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
   const o = await verifiedOrigin(parsed.data.origin);
   if (!o.ok) return o;
   try {
-    if (!(await getConnectionInfo())) return { ok: false, error: "Google Drive bağlı değil. Ayarlar'dan bağlanın." };
+    if (!(await getConnectionInfo())) return { ok: false, error: "Connect Google Drive in Settings to continue." };
     const sku = await prisma.sku.findUnique({ where: { id: parsed.data.skuId }, select: { id: true, code: true } });
-    if (!sku) return { ok: false, error: "SKU bulunamadı." };
+    if (!sku) return { ok: false, error: "SKU not found." };
     const skuFolder = await ensureSkuFolder(sku.id);
     const folder = await ensureFolderPath(skuFolder.driveFolderId, TRIM_FOLDER);
     const slots: TrimUploadSlot[] = [];
     for (const f of parsed.data.files) {
-      if (!/_kirp( \(\d+\))?\.png$/.test(f.name)) return { ok: false, error: "Geçersiz dosya adı." };
+      if (!/_kirp( \(\d+\))?\.png$/.test(f.name)) return { ok: false, error: "Invalid file name." };
       const { uploadUrl } = await createResumableUpload({ name: f.name, parentId: folder.id, mimeType: TRIM_MIME, size: f.size, origin: o.origin, allowedMimeTypes: [TRIM_MIME] });
       slots.push({ name: f.name, uploadUrl });
     }
@@ -84,12 +84,12 @@ export async function prepareTrimUploadAction(input: z.input<typeof prepareSchem
       action: "upload.trim",
       entityType: "sku",
       entityId: sku.id,
-      label: `${sku.code}: kırpılmış tasarım Drive'a yüklendi (${parsed.data.files[0].name})`,
+      label: `Uploaded cropped design for ${sku.code} to Drive (${parsed.data.files[0].name})`,
       details: { files: parsed.data.files.map((f) => f.name).join(", ") },
     });
     return { ok: true, data: slots };
   } catch (err) {
     if (err instanceof DriveError) return { ok: false, error: err.message.slice(0, 300) };
-    return { ok: false, error: "Yükleme hazırlanamadı." };
+    return { ok: false, error: "Could not prepare the upload." };
   }
 }

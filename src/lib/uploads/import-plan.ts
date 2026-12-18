@@ -56,26 +56,26 @@ export function resolveNumbering(
   rows: readonly Pick<ImportRow, "designNumber" | "role">[],
   existing: ReadonlyMap<number, ReadonlySet<DesignRole>>,
 ): NumberingResult {
-  if (rows.length === 0) return { ok: false, error: "Dosya seçilmedi." };
+  if (rows.length === 0) return { ok: false, error: "No file selected." };
   const seen = new Set<string>();
   for (const r of rows) {
     if (r.designNumber === null || !Number.isInteger(r.designNumber) || r.designNumber < 1) {
-      return { ok: false, error: "Her dosya için tasarım numarası atanmalı." };
+      return { ok: false, error: "Assign a design number to each file." };
     }
     const k = `${r.designNumber}:${r.role}`;
-    if (seen.has(k)) return { ok: false, error: `Tasarım ${r.designNumber} için aynı rolde birden fazla dosya seçildi.` };
+    if (seen.has(k)) return { ok: false, error: `Design ${r.designNumber} has multiple files for one role.` };
     seen.add(k);
     if (existing.get(r.designNumber)?.has(r.role)) {
-      return { ok: false, error: `Tasarım ${r.designNumber} için bu rolde zaten yüklenmiş bir dosya var.` };
+      return { ok: false, error: `Design ${r.designNumber} already has a file in this role.` };
     }
   }
   const requestedNew = [...new Set(rows.map((r) => r.designNumber!).filter((n) => !existing.has(n)))].sort((a, b) => a - b);
   const max = Math.max(0, ...existing.keys());
-  if (max + requestedNew.length > MAX_DESIGNS_PER_SKU) return { ok: false, error: `Bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} tasarım olabilir.` };
+  if (max + requestedNew.length > MAX_DESIGNS_PER_SKU) return { ok: false, error: `Up to ${MAX_DESIGNS_PER_SKU} designs per SKU.` };
   const remap = new Map(requestedNew.map((n, i) => [n, max + 1 + i]));
   for (const n of requestedNew) {
     if (!rows.some((r) => r.designNumber === n && r.role === "front")) {
-      return { ok: false, error: `Yeni tasarım (${n}) için Ön dosya seçilmeli.` };
+      return { ok: false, error: `Select a front file for the new design (${n}).` };
     }
   }
   return { ok: true, finalNumbers: rows.map((r) => remap.get(r.designNumber!) ?? r.designNumber!), newNumbers: [...remap.values()] };

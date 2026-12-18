@@ -46,11 +46,11 @@ async function computePlan() {
       status: m.status,
       expectedName: names.get(m.id),
       expectedParentId: await expectedFor(parseIdList(m.modelIds)),
-      moveNote: `Drive klasörü: profil klasöründen "${LIBRARY_FOLDER_NAME}" klasörüne taşınacak.`,
+      moveNote: `Move the Drive file from the profile folder to "${LIBRARY_FOLDER_NAME}".`,
     });
   }
   const remote = await lookupFiles(files.map((f) => f.driveFileId));
-  return planTrackedFiles({ kind: "profile-blank-mockups", title: "Boş mockuplar (kütüphane)", files, remote });
+  return planTrackedFiles({ kind: "profile-blank-mockups", title: "Blank mockups (library)", files, remote });
 }
 
 export const profileBlankMockupsKind = defineSyncKind({
@@ -62,16 +62,16 @@ export const profileBlankMockupsKind = defineSyncKind({
         void (await prisma.libraryMockup.updateMany({ where: { id, status: "failed", driveFileId: { not: null } }, data: { status: "uploaded" } })),
       rename: async (id) => {
         const m = await prisma.libraryMockup.findUnique({ where: { id } });
-        if (!m?.driveFileId) throw new Error("Drive dosyası yok.");
+        if (!m?.driveFileId) throw new Error("Missing Drive file.");
         const all = await prisma.libraryMockup.findMany({ include: { color: { select: { name: true } } } });
         const to = planMockupNames(all.map(nameRow)).get(id);
-        if (!to) throw new Error("Hedef ad hesaplanamadı.");
+        if (!to) throw new Error("Cannot determine target name.");
         await renameFile(m.driveFileId, to);
         if (to !== m.fileName) await prisma.libraryMockup.update({ where: { id }, data: { fileName: to } });
       },
       move: async (id) => {
         const m = await prisma.libraryMockup.findUnique({ where: { id } });
-        if (!m?.driveFileId) throw new Error("Drive dosyası yok.");
+        if (!m?.driveFileId) throw new Error("Missing Drive file.");
         const folder = await ensureLibraryFolder(parseIdList(m.modelIds));
         await moveBackTo(m.driveFileId, folder);
       },

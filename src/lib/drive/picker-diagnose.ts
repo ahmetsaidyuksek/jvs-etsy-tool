@@ -13,33 +13,33 @@ export function checkPickerShape(input: {
   const num = input.projectNumber?.trim() ?? "";
   const clientId = input.clientId?.trim() ?? "";
 
-  if (!key) out.push({ level: "error", text: "GOOGLE_PICKER_API_KEY tanımlı değil." });
+  if (!key) out.push({ level: "error", text: "GOOGLE_PICKER_API_KEY is missing." });
   else if (key.endsWith(".apps.googleusercontent.com"))
-    out.push({ level: "error", text: "GOOGLE_PICKER_API_KEY'e OAuth Client ID yazılmış. Credentials → API Keys altındaki anahtarı (AIza...) kullanın." });
+    out.push({ level: "error", text: "Replace the OAuth client ID with an API key from Credentials → API Keys." });
   else if (key.startsWith("GOCSPX-"))
-    out.push({ level: "error", text: "GOOGLE_PICKER_API_KEY'e OAuth client secret yazılmış. Credentials → API Keys altındaki anahtarı (AIza...) kullanın." });
+    out.push({ level: "error", text: "Replace the OAuth secret with an API key from Credentials → API Keys." });
   else if (!key.startsWith("AIza") || key.length !== 39)
     out.push({
       level: "error",
-      text: `GOOGLE_PICKER_API_KEY bir Google API anahtarına benzemiyor (AIza ile başlayan 39 karakter olmalı; şu an ${key.length} karakter${key.startsWith("AIza") ? "" : ", AIza ile başlamıyor"}).`,
+      text: `Expected a 39-character Google API key starting with AIza. Found ${key.length} characters${key.startsWith("AIza") ? "" : ", missing AIza prefix"}.`,
     });
-  else out.push({ level: "ok", text: "API anahtarının biçimi doğru (AIza…, 39 karakter)." });
+  else out.push({ level: "ok", text: "Valid API key format (AIza…, 39 characters)." });
 
-  if (!num) out.push({ level: "error", text: "GOOGLE_CLOUD_PROJECT_NUMBER tanımlı değil." });
+  if (!num) out.push({ level: "error", text: "GOOGLE_CLOUD_PROJECT_NUMBER is missing." });
   else if (!/^\d+$/.test(num))
     out.push({
       level: "error",
-      text: "GOOGLE_CLOUD_PROJECT_NUMBER yalnızca rakam olmalı. Proje kimliği (ör. my-project-123) değil, Cloud ana sayfasındaki \"Project number\" yazılmalı.",
+      text: "Use the numeric Google Cloud project number.",
     });
-  else out.push({ level: "ok", text: "Proje numarası yalnızca rakamlardan oluşuyor." });
+  else out.push({ level: "ok", text: "The project number is numeric." });
 
   const clientNum = clientId.match(/^(\d+)-/)?.[1];
   if (clientNum && /^\d+$/.test(num)) {
-    if (clientNum === num) out.push({ level: "ok", text: "Proje numarası, Drive OAuth istemcisinin projesiyle aynı." });
+    if (clientNum === num) out.push({ level: "ok", text: "The project number matches the Drive OAuth client." });
     else
       out.push({
         level: "error",
-        text: `Proje numarası OAuth istemcisinin projesiyle uyuşmuyor. GOOGLE_CLIENT_ID'ye göre doğru numara: ${clientNum}. API anahtarı da bu projede oluşturulmalı.`,
+        text: `OAuth project mismatch. Use project ${clientNum} for both the project number and API key.`,
       });
   }
   return out;
@@ -73,25 +73,25 @@ export function classifyKeyProbe(status: number, body: unknown, origin: string):
   switch (reason) {
     case "API_KEY_INVALID":
     case "keyInvalid":
-      return { level: "error", text: "Google bu anahtarı tanımıyor (API_KEY_INVALID). Anahtar yanlış kopyalanmış ya da silinmiş; Credentials → API Keys'ten yeniden kopyalayın." };
+      return { level: "error", text: "Google rejected this key (API_KEY_INVALID). Copy the key again from Credentials → API Keys." };
     case "API_KEY_HTTP_REFERRER_BLOCKED":
       return {
         level: "error",
-        text: `Anahtar bu siteden gelen isteklere kapalı (API_KEY_HTTP_REFERRER_BLOCKED). Application restrictions → Websites altına "${origin}/*" ekleyin.`,
+        text: `Site blocked (API_KEY_HTTP_REFERRER_BLOCKED). Add ${origin}/* under Application restrictions → Websites.`,
       };
     case "API_KEY_IP_ADDRESS_BLOCKED":
     case "API_KEY_ANDROID_APP_BLOCKED":
     case "API_KEY_IOS_APP_BLOCKED":
-      return { level: "error", text: `Anahtar yanlış türde kısıtlanmış (${reason}). Application restrictions → "Websites" seçilmeli.` };
+      return { level: "error", text: `Incorrect key restriction (${reason}). Select Websites.` };
     case "API_KEY_SERVICE_BLOCKED":
-      return { level: "ok", text: "Anahtar geçerli ve site adresi kabul ediliyor (Drive bu anahtarda kapalı; Picker için sorun değil)." };
+      return { level: "ok", text: "Key and site accepted. Drive is disabled on this key, which is fine for Picker." };
     case "SERVICE_DISABLED":
     case "accessNotConfigured":
-      return { level: "ok", text: "Anahtar geçerli ve site adresi kabul ediliyor." };
+      return { level: "ok", text: "Key and site accepted." };
     default:
       if (status === 401 || status === 403 || status === 200)
-        return { level: "ok", text: "Anahtar geçerli ve site adresi kabul ediliyor." };
-      return { level: "warn", text: `Google beklenmeyen bir yanıt verdi (HTTP ${status}${reason ? `, ${reason}` : ""}).` };
+        return { level: "ok", text: "Key and site accepted." };
+      return { level: "warn", text: `Unexpected Google response (HTTP ${status}${reason ? `, ${reason}` : ""}).` };
   }
 }
 
@@ -113,10 +113,10 @@ export function keyConsumerProject(body: unknown): string | null {
 export function compareKeyProject(keyProject: string | null, projectNumber: string | undefined): DiagnoseLine {
   const num = projectNumber?.trim() ?? "";
   if (!keyProject)
-    return { level: "warn", text: "Anahtarın hangi projeye ait olduğu Google yanıtından okunamadı." };
-  if (keyProject === num) return { level: "ok", text: `Anahtar, proje numarasıyla aynı projede (${keyProject}).` };
+    return { level: "warn", text: "Google did not identify the project for this key." };
+  if (keyProject === num) return { level: "ok", text: `Key matches project ${keyProject}.` };
   return {
     level: "error",
-    text: `Anahtar BAŞKA bir projeye ait: anahtarın projesi ${keyProject}, GOOGLE_CLOUD_PROJECT_NUMBER ise ${num || "boş"}. Picker bu yüzden "geliştirici anahtarı geçersiz" der. Anahtarı ${num || "OAuth istemcisinin"} projesinde oluşturun (veya o projenin anahtarını kullanın).`,
+    text: `Key project ${keyProject} differs from GOOGLE_CLOUD_PROJECT_NUMBER ${num || "empty"}. Use a key from project ${num || "OAuth istemcisinin"}.`,
   };
 }

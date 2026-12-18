@@ -22,7 +22,7 @@ export function getPickerConfig(env: {
 }
 
 export const PICKER_NOT_CONFIGURED_HINT =
-  "Google Picker ayarlı değil (Ayarlar → Drive bölümündeki adımlara bakın)";
+  "Set up Google Picker in Settings → Drive.";
 
 type RawDoc = {
   id?: unknown;

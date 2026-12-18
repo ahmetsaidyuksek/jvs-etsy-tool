@@ -22,7 +22,7 @@ export type NavGroup = {
   id: "main" | "list" | "designs" | "product" | "niche" | "studio" | "system";
   /** Baslik yoksa grup basliksiz ve kapanmaz cizilir. */
   titleKey?: TranslationKey;
-  /** Kenar cubugunun altina sabitlenir; sol altta yukari acilan "Hesap" menusu olarak cizilir. */
+  /** Kenar cubugunun altina sabitlenir; sol altta yukari acilan "Account" menusu olarak cizilir. */
   pinnedBottom?: boolean;
   /** Alt basliklar; varsa `items` bunlarin duz birlesimidir. */
   sections?: NavSection[];
@@ -35,51 +35,51 @@ type GroupDef = Omit<NavGroup, "items"> & { items?: NavItem[] };
 const GROUPS: GroupDef[] = [
   {
     id: "main",
-    items: [{ label: "Ana sayfa", labelKey: "nav.items.home", href: "/", icon: LayoutDashboard }],
+    items: [{ label: "Home", labelKey: "nav.items.home", href: "/", icon: LayoutDashboard }],
   },
   // Sade menu: grup -> sayfa (alt baslik yok)
   {
     id: "list",
     titleKey: "nav.groups.list",
     items: [
-      { label: "Liste üret", labelKey: "nav.items.newProduct", href: "/yeni-urun", icon: Plus, primary: true },
-      { label: "İlanlar", labelKey: "nav.items.listings", href: "/listings", icon: Package },
-      { label: "Satışlar", labelKey: "nav.items.sales", href: "/satislar", icon: TrendingUp },
+      { label: "Create listings", labelKey: "nav.items.newProduct", href: "/yeni-urun", icon: Plus, primary: true },
+      { label: "Listings", labelKey: "nav.items.listings", href: "/listings", icon: Package },
+      { label: "Sales", labelKey: "nav.items.sales", href: "/satislar", icon: TrendingUp },
     ],
   },
   {
     id: "designs",
     titleKey: "nav.sections.designs",
     items: [
-      { label: "Bölümler", labelKey: "nav.items.sections", href: "/bolumler", icon: FolderTree },
-      { label: "Tasarım yükleme", labelKey: "nav.items.upload", href: "/tasarim-yukle", icon: Upload },
-      { label: "Boşluk kırp", labelKey: "nav.items.imgtrim", href: "/katalog/kirp", icon: Crop },
+      { label: "Sections", labelKey: "nav.items.sections", href: "/bolumler", icon: FolderTree },
+      { label: "Upload designs", labelKey: "nav.items.upload", href: "/tasarim-yukle", icon: Upload },
+      { label: "Trim whitespace", labelKey: "nav.items.imgtrim", href: "/katalog/kirp", icon: Crop },
     ],
   },
   {
     id: "product",
     titleKey: "nav.sections.product",
     items: [
-      { label: "Profiller", labelKey: "nav.items.profiles", href: "/profiles", icon: Shirt },
-      { label: "Renkler", labelKey: "nav.items.colors", href: "/renkler", icon: Palette },
-      { label: "Katalog", labelKey: "nav.items.brands", href: "/katalog", icon: Tags },
-      { label: "Mockup şablonları", labelKey: "nav.items.blankMockups", href: "/bos-mockuplar", icon: Images },
+      { label: "Profiles", labelKey: "nav.items.profiles", href: "/profiles", icon: Shirt },
+      { label: "Colors", labelKey: "nav.items.colors", href: "/renkler", icon: Palette },
+      { label: "Catalog", labelKey: "nav.items.brands", href: "/katalog", icon: Tags },
+      { label: "Mockup templates", labelKey: "nav.items.blankMockups", href: "/bos-mockuplar", icon: Images },
     ],
   },
   {
     id: "niche",
     titleKey: "nav.sections.niche",
     items: [
-      { label: "Niş takvimi", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
-      { label: "Niş bulucu", labelKey: "nav.items.niche", href: "/nisler", icon: Radar },
-      { label: "Fikirler", labelKey: "nav.items.ideas", href: "/fikirler", icon: Lightbulb },
+      { label: "Niche calendar", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
+      { label: "Niche finder", labelKey: "nav.items.niche", href: "/nisler", icon: Radar },
+      { label: "Ideas", labelKey: "nav.items.ideas", href: "/fikirler", icon: Lightbulb },
     ],
   },
   {
     id: "studio",
     titleKey: "nav.sections.studio",
     items: [
-      { label: "Set ve kişiselleştirme", labelKey: "nav.items.specs", href: "/studyo/setler", icon: Layers },
+      { label: "Sets & personalization", labelKey: "nav.items.specs", href: "/studyo/setler", icon: Layers },
     ],
   },
   {
@@ -87,9 +87,9 @@ const GROUPS: GroupDef[] = [
     titleKey: "nav.groups.account",
     pinnedBottom: true,
     items: [
-      { label: "Silinenler", labelKey: "nav.items.trash", href: "/silinenler", icon: Trash2 },
-      { label: "Günlük", labelKey: "nav.items.log", href: "/gunluk", icon: History },
-      { label: "Ayarlar", labelKey: "nav.items.settings", href: "/settings", icon: Settings },
+      { label: "Trash", labelKey: "nav.items.trash", href: "/silinenler", icon: Trash2 },
+      { label: "Activity log", labelKey: "nav.items.log", href: "/gunluk", icon: History },
+      { label: "Settings", labelKey: "nav.items.settings", href: "/settings", icon: Settings },
     ],
   },
 ];

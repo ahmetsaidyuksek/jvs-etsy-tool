@@ -1,7 +1,7 @@
 "use client";
 
 // Genel varyasyon fiyat/maliyet/kombinasyon paneli: kip seçici + baz değerler + (kipe göre) değer tablosu + kombinasyon tablosu.
-// Kombinasyon tablosu: satırlar = 1. varyasyon, sütunlar = 2. varyasyon, 3. varyasyon varsa sekmeler (+ "Tümü").
+// Kombinasyon tablosu: satırlar = 1. varyasyon, sütunlar = 2. varyasyon, 3. varyasyon varsa sekmeler (+ "All").
 // Saf sunum: durum yukarıda (VarForm), sunucu çağrısı yok.
 import { useCallback, useEffect, useMemo, useRef, useState, memo } from "react";
 import { Info } from "lucide-react";

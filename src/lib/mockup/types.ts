@@ -15,17 +15,17 @@ export const createDraftsSchema = z
   .object({
     skuIds: z
       .array(idSchema)
-      .min(1, "En az bir tasarım (SKU) seçin")
-      .max(MAX_SKUS_PER_CALL, `En fazla ${MAX_SKUS_PER_CALL} tasarım seçilebilir`)
-      .refine(unique, "Tasarım seçimi tekrar içeriyor"),
+      .min(1, "Select at least one design (SKU)")
+      .max(MAX_SKUS_PER_CALL, `Select up to ${MAX_SKUS_PER_CALL} designs`)
+      .refine(unique, "Duplicate design selected"),
     profileIds: z
       .array(idSchema)
-      .min(1, "En az bir profil seçin")
-      .max(MAX_PROFILES_PER_CALL, `En fazla ${MAX_PROFILES_PER_CALL} profil seçilebilir`)
-      .refine(unique, "Profil seçimi tekrar içeriyor"),
+      .min(1, "Select at least one profile")
+      .max(MAX_PROFILES_PER_CALL, `Select up to ${MAX_PROFILES_PER_CALL} profiles`)
+      .refine(unique, "Duplicate profile selected"),
   })
   .refine((v) => v.skuIds.length * v.profileIds.length <= MAX_COMBINATIONS_PER_CALL, {
-    message: `Bir seferde en fazla ${MAX_COMBINATIONS_PER_CALL} kombinasyon oluşturulabilir`,
+    message: `Create up to ${MAX_COMBINATIONS_PER_CALL} combinations at once`,
     path: ["profileIds"],
   });
 

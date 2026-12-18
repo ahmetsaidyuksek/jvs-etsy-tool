@@ -1,4 +1,4 @@
-// Cop kutusu ("Silinenler") modelinin SAF (veritabanisiz) kismi: tur listesi, FK sirasi, snapshot bicimi,
+// Cop kutusu ("Trash") modelinin SAF (veritabanisiz) kismi: tur listesi, FK sirasi, snapshot bicimi,
 // serilestirme ve ozet sayimlari. "server-only" icermez; testlenebilir.
 
 export const TRASH_RETENTION_DAYS = 30;
@@ -8,14 +8,14 @@ export const TRASH_KINDS = ["section", "sku", "design", "listing", "generatedMoc
 export type TrashKind = (typeof TRASH_KINDS)[number];
 
 export const KIND_LABELS: Record<TrashKind, string> = {
-  section: "Bölüm",
+  section: "Section",
   sku: "SKU",
-  design: "Tasarım",
-  listing: "İlan",
-  generatedMockup: "Üretilen mockup",
-  profile: "Profil",
-  profileMedia: "Profil görseli/videosu",
-  blankMockup: "Boş mockup",
+  design: "Design",
+  listing: "Listing",
+  generatedMockup: "Generated mockup",
+  profile: "the profile",
+  profileMedia: "Profile image/video",
+  blankMockup: "Blank mockup",
 };
 
 /** Ekleme (geri yukleme) sirasi: ebeveyn once. Silme bunun TERSI sirayla yapilir. */
@@ -106,7 +106,7 @@ export function serializeSnapshot(s: Snapshot): string {
 /** JSON'u okur; tarih alanlari Date'e doner. Bozuk/uyumsuz veri icin hata firlatir. */
 export function parseSnapshot(json: string): Snapshot {
   const raw = JSON.parse(json) as Snapshot;
-  if (!raw || raw.version !== 1 || typeof raw.rows !== "object") throw new Error("Çöp kutusu kaydı okunamadı.");
+  if (!raw || raw.version !== 1 || typeof raw.rows !== "object") throw new Error("Cannot read trash record.");
   const rows: Snapshot["rows"] = {};
   for (const table of TABLE_ORDER) {
     const list = raw.rows[table];
@@ -179,16 +179,16 @@ export function countsOf(s: Snapshot): Counts {
 }
 
 export const COUNT_LABELS: [keyof Counts, string][] = [
-  ["sections", "bölüm"],
+  ["sections", "section(s)"],
   ["skus", "SKU"],
-  ["designs", "tasarım"],
-  ["files", "tasarım dosyası"],
-  ["generatedMockups", "üretilen mockup"],
-  ["listings", "uygulama ilanı"],
-  ["importedRemoved", "içe aktarılmış ilan (yalnızca uygulamadan kaldırılır)"],
-  ["unlinkedListings", "ilanın bağlantısı kopar (ilan silinmez)"],
-  ["listingImages", "ilan görseli"],
+  ["designs", "design(s)"],
+  ["files", "design file(s)"],
+  ["generatedMockups", "generated mockup(s)"],
+  ["listings", "app listing(s)"],
+  ["importedRemoved", "imported listing(s) (only removed from the app)"],
+  ["unlinkedListings", "listing(s) will be unlinked (the listing is not deleted)"],
+  ["listingImages", "listing image(s)"],
   ["profiles", "profil"],
-  ["media", "profil görseli/videosu"],
-  ["blankMockups", "boş mockup"],
+  ["media", "profile image(s)/video(s)"],
+  ["blankMockups", "blank mockup"],
 ];

@@ -28,13 +28,13 @@ export async function serveDriveThumbnail(driveFileId: string, mimeType: string,
         headers: { "Content-Type": file.contentType, "Cache-Control": CACHE },
       });
     }
-    return thumbError("Küçük resim yok.", 404);
+    return thumbError("No thumbnail.", 404);
   } catch (e) {
     if (e instanceof DriveError) {
       // Bagli degil / yapilandirilmamis: 503; bulunamadi: 404
       if (e.status === null) return thumbError(e.message, 503);
       return thumbError(e.message, e.status === 404 ? 404 : e.status === 429 ? 429 : 502);
     }
-    return thumbError("Küçük resim alınamadı.", 500);
+    return thumbError("Could not load thumbnail.", 500);
   }
 }

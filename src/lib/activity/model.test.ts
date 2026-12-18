@@ -49,14 +49,14 @@ describe("detay temizleme", () => {
     assert.deepEqual(parseDetails("{bozuk"), {});
     assert.deepEqual(parseDetails(null), {});
   });
-  test("formatDetails: etiketler Turkce, bos degerler atilir, boolean Evet/Hayir", () => {
+  test("formatDetails: etiketler Turkce, bos degerler atilir, boolean Yes/Hayir", () => {
     const rows = formatDetails({ succeeded: 4, failed: 0, error: null, withMedia: true, empty: "" });
     assert.deepEqual(
       rows.map((r) => [r.label, r.value]),
       [
-        ["Başarılı", "4"],
-        ["Başarısız", "0"],
-        ["Medya ile", "Evet"],
+        ["Succeeded", "4"],
+        ["Failed", "0"],
+        ["With media", "Yes"],
       ],
     );
   });
@@ -107,9 +107,9 @@ describe("gun gruplama (Europe/Istanbul)", () => {
   });
   test("dayLabel: Bugun/Dun/uzun tarih", () => {
     const now = new Date("2026-11-19T12:00:00Z");
-    assert.equal(dayLabel("2026-11-19", now), "Bugün");
-    assert.equal(dayLabel("2026-11-18", now), "Dün");
-    assert.match(dayLabel("2026-11-10", now), /10 Kasım 2026/);
+    assert.equal(dayLabel("2026-11-19", now), "Today");
+    assert.equal(dayLabel("2026-11-18", now), "Yesterday");
+    assert.match(dayLabel("2026-11-10", now), /November 10, 2026/);
   });
 });
 

@@ -38,7 +38,7 @@ export { UploadError };
 type MediaRow = Awaited<ReturnType<typeof prisma.profileMedia.findFirstOrThrow>>;
 
 async function assertConnected(): Promise<void> {
-  if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
+  if (!(await getConnectionInfo())) throw new UploadError("Connect Google Drive in Settings.");
 }
 
 // --- DTO -----------------------------------------------------------------------------
@@ -85,13 +85,13 @@ export async function getProfileMediaState(profileId: string): Promise<ProfileMe
 
 /** Drive klasor adi: profil adi, yasak karakterlerden arindirilmis. */
 export function profileFolderName(name: string): string {
-  return sanitizeName(name, 120) || "Profil";
+  return sanitizeName(name, 120) || "the profile";
 }
 
 /** `JVS - Listing Tool/Profiles/<Profil adı>` klasorunu bulur/olusturur ve profile yazar. */
 export async function ensureProfileFolder(profileId: string): Promise<string> {
   const profile = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { id: true, name: true, driveFolderId: true, catalogStyle: true, catalogModels: true } });
-  if (!profile) throw new UploadError("Profil bulunamadı.");
+  if (!profile) throw new UploadError("Profile not found.");
   try {
     if (profile.driveFolderId) {
       try {
@@ -107,7 +107,7 @@ export async function ensureProfileFolder(profileId: string): Promise<string> {
     await prisma.listingProfile.update({ where: { id: profile.id }, data: { driveFolderId: folder.id } });
     return folder.id;
   } catch (err) {
-    throw new UploadError(message(err, "Profil klasörü hazırlanamadı."));
+    throw new UploadError(message(err, "Could not prepare profile folder."));
   }
 }
 
@@ -116,7 +116,7 @@ async function ensureSubfolder(profileId: string, which: keyof typeof MEDIA_FOLD
   try {
     return (await ensureFolderPath(parent, MEDIA_FOLDER_NAMES[which])).id;
   } catch (err) {
-    throw new UploadError(message(err, "Alt klasör hazırlanamadı."));
+    throw new UploadError(message(err, "Could not prepare subfolder."));
   }
 }
 
@@ -150,12 +150,12 @@ export type PreparedMedia = { id: string; kind: MediaKind; fileName: string; upl
  */
 export async function prepareMedia(raw: PrepareMediaInput, origin: string): Promise<PreparedMedia> {
   const parsed = prepareMediaSchema.safeParse(raw);
-  if (!parsed.success) throw new UploadError(parsed.error.issues[0]?.message ?? "Geçersiz dosya.");
+  if (!parsed.success) throw new UploadError(parsed.error.issues[0]?.message ?? "Invalid file.");
   const v = parsed.data;
   await assertConnected();
 
   const profile = await prisma.listingProfile.findUnique({ where: { id: v.profileId }, select: { id: true } });
-  if (!profile) throw new UploadError("Profil bulunamadı.");
+  if (!profile) throw new UploadError("Profile not found.");
 
   const isVideo = v.kind === "video";
   let fileName: string;
@@ -165,12 +165,12 @@ export async function prepareMedia(raw: PrepareMediaInput, origin: string): Prom
   {
     const existing = await prisma.profileMedia.findMany({ where: { profileId: profile.id }, select: { kind: true, fileName: true, rank: true } });
     if (isVideo) {
-      if (existing.some((e) => e.kind === "video")) throw new UploadError("Profilde zaten bir video var; önce onu silin (Etsy tek video kabul eder).");
+      if (existing.some((e) => e.kind === "video")) throw new UploadError("Remove the existing video first. Etsy accepts one video.");
       fileName = videoFileName(v.mimeType);
     } else {
       const photos = existing.filter((e) => e.kind === "photo");
       if (photos.length >= MAX_FIXED_PHOTOS) {
-        throw new UploadError(`En fazla ${MAX_FIXED_PHOTOS} sabit fotoğraf eklenebilir (Etsy ilan başına 20 görsel; en az 1 mockup'a yer kalmalı).`);
+        throw new UploadError(`Up to ${MAX_FIXED_PHOTOS} fixed photos. Reserve at least one of the 20 Etsy image slots for a mockup.`);
       }
       const seq = nextSeq(photos.map((e) => e.fileName), (n) => photoFileName(n, v.mimeType));
       fileName = photoFileName(seq, v.mimeType);
@@ -197,7 +197,7 @@ export async function prepareMedia(raw: PrepareMediaInput, origin: string): Prom
     return { id: row.id, kind: v.kind, fileName, uploadUrl };
   } catch (err) {
     await deleteRowOnly(v.kind, row.id);
-    throw new UploadError(message(err, "Yükleme oturumu açılamadı."));
+    throw new UploadError(message(err, "Could not start upload."));
   }
 }
 
@@ -217,7 +217,7 @@ type Loaded = {
 
 async function load(kind: MediaKind, id: string): Promise<Loaded> {
   const row = await prisma.profileMedia.findUnique({ where: { id } });
-  if (!row || row.kind !== kind) throw new UploadError("Dosya kaydı bulunamadı.");
+  if (!row || row.kind !== kind) throw new UploadError("File record not found.");
   return row;
 }
 
@@ -241,21 +241,21 @@ export async function completeMedia(kind: MediaKind, id: string, driveFileId: st
   try {
     folderId = await ensureSubfolder(row.profileId, "fixed");
   } catch (err) {
-    return fail(message(err, "Profil klasörü bulunamadı."));
+    return fail(message(err, "Profile folder not found."));
   }
   let meta;
   try {
     meta = await getUploadedFile(driveFileId);
   } catch (err) {
-    return fail(message(err, "Yüklenen dosya doğrulanamadı."));
+    return fail(message(err, "Could not verify uploaded file."));
   }
-  if (!meta.parents?.includes(folderId)) return fail("Dosya beklenen klasörde değil.");
-  if (Number(meta.size) !== row.sizeBytes) return fail("Dosya boyutu beklenenle eşleşmiyor; yükleme eksik olabilir.");
+  if (!meta.parents?.includes(folderId)) return fail("The file is in the wrong folder.");
+  if (Number(meta.size) !== row.sizeBytes) return fail("File size mismatch. The upload may be incomplete.");
 
   try {
     await prisma.profileMedia.update({ where: { id }, data: { status: "uploaded", driveFileId: meta.id } });
   } catch {
-    return fail("Dosya kaydedilemedi (bu Drive dosyası başka bir kayda bağlı olabilir).");
+    return fail("Could not save file. It may already be linked to another record.");
   }
   return (await getProfileMediaState(row.profileId))!;
 }
@@ -268,7 +268,7 @@ export async function failMedia(kind: MediaKind, id: string): Promise<void> {
 export async function retryMedia(kind: MediaKind, id: string, origin: string): Promise<{ uploadUrl: string }> {
   await assertConnected();
   const row = await load(kind, id);
-  if (row.status === "uploaded") throw new UploadError("Bu dosya zaten yüklenmiş.");
+  if (row.status === "uploaded") throw new UploadError("File already uploaded.");
   const folderId = await ensureSubfolder(row.profileId, "fixed");
   try {
     const { uploadUrl } = await createResumableUpload({
@@ -282,7 +282,7 @@ export async function retryMedia(kind: MediaKind, id: string, origin: string): P
     await setStatus(kind, id, { status: "pending" });
     return { uploadUrl };
   } catch (err) {
-    throw new UploadError(message(err, "Yükleme oturumu açılamadı."));
+    throw new UploadError(message(err, "Could not start upload."));
   }
 }
 
@@ -296,7 +296,7 @@ export async function deleteMedia(kind: MediaKind, id: string): Promise<ProfileM
       await trashFile(row.driveFileId);
     } catch (err) {
       if (!(err instanceof DriveError && err.status === 404)) {
-        throw new UploadError(`Drive dosyası çöpe taşınamadı: ${message(err, "bilinmeyen hata")}`);
+        throw new UploadError(`Could not move Drive file to trash: ${message(err, "unknown error")}`);
       }
     }
   }
@@ -327,9 +327,9 @@ export function reorder(ids: string[], id: string, dir: "up" | "down"): string[]
 }
 
 export async function setFixedPhotosPosition(profileId: string, position: FixedPhotosPosition): Promise<ProfileMediaState> {
-  if (!FIXED_PHOTO_POSITIONS.includes(position)) throw new UploadError("Geçersiz konum.");
+  if (!FIXED_PHOTO_POSITIONS.includes(position)) throw new UploadError("Invalid location.");
   const res = await prisma.listingProfile.updateMany({ where: { id: profileId }, data: { fixedPhotosPosition: position } });
-  if (res.count === 0) throw new UploadError("Profil bulunamadı.");
+  if (res.count === 0) throw new UploadError("Profile not found.");
   return (await getProfileMediaState(profileId))!;
 }
 

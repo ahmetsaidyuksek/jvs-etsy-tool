@@ -26,7 +26,7 @@ export async function proxy(request: NextRequest) {
   if (authed) return NextResponse.next();
 
   if (pathname.startsWith("/api/")) {
-    return NextResponse.json({ error: "Yetkisiz" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const url = new URL("/login", request.url);

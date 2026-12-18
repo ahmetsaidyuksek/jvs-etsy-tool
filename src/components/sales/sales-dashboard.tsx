@@ -280,7 +280,7 @@ export function SalesDashboard({ data, range, preset }: { data: SalesPageData; r
         <div className="flex flex-col items-end gap-1">
           {/* Tarih tarayicinin saat diliminde yazilir; sunucu farkli dilimde oldugu icin hydration uyarisi bastirilir. */}
           <span className="text-xs text-muted-foreground" suppressHydrationWarning>
-            {data.lastSync ? t("sales2.lastSync", { at: new Date(data.lastSync).toLocaleString() }) : t("sales2.neverSynced")}
+            {data.lastSync ? t("sales2.lastSync", { at: new Date(data.lastSync).toLocaleString("en-US") }) : t("sales2.neverSynced")}
           </span>
         </div>
       </div>

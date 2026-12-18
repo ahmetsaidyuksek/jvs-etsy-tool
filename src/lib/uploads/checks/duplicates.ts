@@ -27,7 +27,7 @@ export type KnownDuplicate = {
 const ROLE_TR: Record<FileRole, string> = Object.fromEntries(FILE_ROLES.map((r) => [r, FILE_ROLE_LABELS[r].toLocaleLowerCase("tr-TR")])) as Record<FileRole, string>;
 
 export function describeKnownDuplicate(d: KnownDuplicate): string {
-  return `${d.skuCode} – Tasarım ${d.designNumber} (${ROLE_TR[d.role]}) · ${d.sectionName}`;
+  return `${d.skuCode} – Design ${d.designNumber} (${ROLE_TR[d.role]}) · ${d.sectionName}`;
 }
 
 export const HASH_RE = /^[0-9a-f]{64}$/;

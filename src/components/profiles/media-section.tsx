@@ -36,10 +36,10 @@ import { DriveImportMedia } from "./drive-import";
 import { ProfileModelMediaList, type ProfileModelMedia } from "@/components/catalog/profile-models-sync";
 import { ProfileChartBuilder, type ProfileChartModel } from "./profile-chart";
 
-type Upload = { key: string; name: string; pct: number; phase: "hazırlanıyor" | "yükleniyor" | "doğrulanıyor" | "hata"; error?: string; canRetry?: boolean };
+type Upload = { key: string; name: string; pct: number; phase: "Preparing" | "Uploading" | "Verifying" | "error"; error?: string; canRetry?: boolean };
 
 /** Dahili asama degeri (Turkce sabit) -> gorunen metin anahtari. */
-const PHASE_KEYS = { "hazırlanıyor": "pmedia.phasePreparing", "yükleniyor": "pmedia.phaseUploading", "doğrulanıyor": "pmedia.phaseVerifying" } as const;
+const PHASE_KEYS = { "Preparing": "pmedia.phasePreparing", "Uploading": "pmedia.phaseUploading", "Verifying": "pmedia.phaseVerifying" } as const;
 
 let seq = 0;
 
@@ -53,7 +53,7 @@ function StatusBadge({ status, driveMissing, t }: { status: string; driveMissing
 }
 
 /**
- * Profil "Görseller" bolumu: sabit fotograflar, tek video .
+ * Profil "Images" bolumu: sabit fotograflar, tek video .
  * Dosyalar tarayicidan dogrudan Google Drive'a yuklenir (sunucudan gecmez); degisiklikler aninda kaydedilir
  * (formun Kaydet dugmesinden bagimsiz).
  */
@@ -102,7 +102,7 @@ export function MediaSection({
   async function uploadOne(kind: MediaKind, file: File, key: string): Promise<string | null> {
     if (!profileId) return t("pmedia.prepFirst");
     const fail = (msg: string) => {
-      patchUpload(key, { phase: "hata", error: msg, canRetry: false });
+      patchUpload(key, { phase: "error", error: msg, canRetry: false });
       return msg;
     };
     const problem = checkFile(file, kind === "video" ? "video" : "image");
@@ -145,13 +145,13 @@ export function MediaSection({
 
   async function finishUpload(kind: MediaKind, id: string, uploadUrl: string, file: File, mime: string, key: string): Promise<string | null> {
     retryFiles.current.set(key, { file, kind, id });
-    patchUpload(key, { phase: "yükleniyor", pct: 0, error: undefined, canRetry: false });
+    patchUpload(key, { phase: "Uploading", pct: 0, error: undefined, canRetry: false });
     try {
       const { id: driveFileId } = await putFile(uploadUrl, file, mime, (loaded, total) => patchUpload(key, { pct: Math.round((loaded / total) * 100) }));
-      patchUpload(key, { phase: "doğrulanıyor", pct: 100 });
+      patchUpload(key, { phase: "Verifying", pct: 100 });
       const res = await completeMediaUploadAction({ kind, id, driveFileId });
       if (!res.ok) {
-        patchUpload(key, { phase: "hata", error: res.error, canRetry: true });
+        patchUpload(key, { phase: "error", error: res.error, canRetry: true });
         return res.error;
       }
       onChange(res.data);
@@ -161,7 +161,7 @@ export function MediaSection({
     } catch (err) {
       const msg = err instanceof Error ? err.message : t("pmedia.uploadFailed");
       await failMediaUploadAction(kind, id).catch(() => undefined);
-      patchUpload(key, { phase: "hata", error: msg, canRetry: true });
+      patchUpload(key, { phase: "error", error: msg, canRetry: true });
       return msg;
     }
   }
@@ -169,10 +169,10 @@ export function MediaSection({
   async function retry(key: string) {
     const r = retryFiles.current.get(key);
     if (!r) return;
-    patchUpload(key, { phase: "hazırlanıyor", error: undefined });
+    patchUpload(key, { phase: "Preparing", error: undefined });
     const res = await retryMediaUploadAction(r.kind, r.id);
     if (!res.ok) {
-      patchUpload(key, { phase: "hata", error: res.error });
+      patchUpload(key, { phase: "error", error: res.error });
       return;
     }
     await finishUpload(r.kind, r.id, res.data.uploadUrl, r.file, guessMime(r.file), key);
@@ -185,7 +185,7 @@ export function MediaSection({
     // Sirayla: dosya adi numaralari ve sira numaralari cakismasin.
     for (const file of files) {
       const key = `u${++seq}`;
-      setUploads((u) => [...u, { key, name: file.name, pct: 0, phase: "hazırlanıyor" }]);
+      setUploads((u) => [...u, { key, name: file.name, pct: 0, phase: "Preparing" }]);
       const err = await uploadOne(kind, file, key);
       if (err) {
         failed++;
@@ -201,7 +201,7 @@ export function MediaSection({
   async function uploadChart(blob: Blob, title: string): Promise<boolean> {
     const file = new File([blob], `${title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "chart"}.png`, { type: "image/png" });
     const key = `u${++seq}`;
-    setUploads((u) => [...u, { key, name: file.name, pct: 0, phase: "hazırlanıyor" }]);
+    setUploads((u) => [...u, { key, name: file.name, pct: 0, phase: "Preparing" }]);
     setBusy(true);
     const err = await uploadOne("photo", file, key);
     setBusy(false);
@@ -256,7 +256,7 @@ export function MediaSection({
   }
 
   const uploadedPhotos = state.photos.filter((p) => p.status === "uploaded").length;
-  const pendingUploads = uploads.filter((u) => u.phase !== "hata").length;
+  const pendingUploads = uploads.filter((u) => u.phase !== "error").length;
 
   return (
     <Section
@@ -417,7 +417,7 @@ export function MediaSection({
           {uploads.map((u) => (
             <li key={u.key} className="flex flex-wrap items-center gap-2 text-xs">
               <span className="max-w-60 truncate font-medium">{u.name}</span>
-              {u.phase === "hata" ? (
+              {u.phase === "error" ? (
                 <>
                   <span className="text-destructive">{u.error}</span>
                   {u.canRetry && (
@@ -434,7 +434,7 @@ export function MediaSection({
                   <Loader2 className="size-3.5 animate-spin" />
                   <span className="text-muted-foreground">
                     {t(PHASE_KEYS[u.phase])}
-                    {u.phase === "yükleniyor" ? ` %${u.pct}` : ""}
+                    {u.phase === "Uploading" ? ` %${u.pct}` : ""}
                   </span>
                 </>
               )}

@@ -27,7 +27,7 @@ export type RenderOutcome = {
   cancelled: boolean;
 };
 
-const errText = (e: unknown): string => (e instanceof Error && e.message ? e.message : "Bilinmeyen hata");
+const errText = (e: unknown): string => (e instanceof Error && e.message ? e.message : "Unknown error");
 
 /**
  * Isleri (tasarim, sonra mockup sirasinda) `concurrency` (varsayilan 2) eszamanlilikla cizer.
@@ -79,7 +79,7 @@ export async function renderPlan(opts: {
   async function runJob(job: RenderJob): Promise<void> {
     const mockup = opts.mockups.get(job.mockupId);
     if (!mockup) {
-      failed.push({ job, error: "Boş mockup bulunamadı." });
+      failed.push({ job, error: "Blank mockup not found." });
       done++;
       opts.onProgress?.(done, jobs.length);
       return;
@@ -89,7 +89,7 @@ export async function renderPlan(opts: {
       const blank = await get(mockup.driveFileId);
       const designFiles = new Map<string, Blob>();
       for (const id of ids) if (id !== mockup.driveFileId) designFiles.set(id, await get(id));
-      if (signal.aborted) throw new Error("İptal edildi.");
+      if (signal.aborted) throw new Error("Canceled.");
       const out = await opts.render({ job, mockup, blank, designFiles });
       const img: RenderedImage = {
         key: job.key,
@@ -159,9 +159,9 @@ export async function runUploads(opts: {
       while (next < opts.targets.length) {
         const t = opts.targets[next++];
         try {
-          if (opts.signal?.aborted) throw new Error("İptal edildi.");
+          if (opts.signal?.aborted) throw new Error("Canceled.");
           const blob = opts.blobFor(t.key);
-          if (!blob) throw new Error("Görsel belleğte yok.");
+          if (!blob) throw new Error("Image missing from memory.");
           const { id } = await opts.put(t.uploadUrl, blob);
           const res = await opts.complete(t.rowId, id);
           if (!res.ok) throw new Error(res.error);

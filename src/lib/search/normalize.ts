@@ -86,12 +86,12 @@ export function matchStatic(query: string, entries: readonly StaticEntry[], limi
 }
 
 export const GROUP_LABELS: Record<SearchGroup, string> = {
-  action: "Hızlı işlemler",
-  page: "Sayfalar",
-  sku: "Tasarımlar (SKU)",
-  listing: "İlanlar",
-  section: "Bölümler",
-  profile: "Profiller",
+  action: "Quick actions",
+  page: "Pages",
+  sku: "Designs (SKU)",
+  listing: "Listings",
+  section: "Sections",
+  profile: "Profiles",
 };
 
 export const GROUP_ORDER: SearchGroup[] = ["action", "page", "section", "sku", "listing", "profile"];

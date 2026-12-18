@@ -24,7 +24,7 @@ function runtimeModels(): RuntimeModels {
   const rdm = (prisma as unknown as {
     _runtimeDataModel?: { models?: RuntimeModels };
   })._runtimeDataModel;
-  if (!rdm?.models) throw new Error("Prisma veri modeli okunamadi");
+  if (!rdm?.models) throw new Error("Could not read the Prisma data model");
   return rdm.models;
 }
 
@@ -64,7 +64,7 @@ function delegate(model: ModelMeta): Delegate {
   const d = (prisma as unknown as Record<string, Delegate | undefined>)[
     lowerFirst(model.name)
   ];
-  if (!d) throw new Error(`Delege bulunamadi: ${model.name}`);
+  if (!d) throw new Error(`Database delegate not found: ${model.name}`);
   return d;
 }
 
@@ -121,12 +121,12 @@ export async function updateRow(
   id: string,
   data: Record<string, unknown>,
 ) {
-  if (!model.pk) throw new Error("Birincil anahtar yok");
+  if (!model.pk) throw new Error("No primary key");
   return delegate(model).update({ where: pkWhere(model, id), data });
 }
 
 export async function deleteRow(model: ModelMeta, id: string) {
-  if (!model.pk) throw new Error("Birincil anahtar yok");
+  if (!model.pk) throw new Error("No primary key");
   return delegate(model).delete({ where: pkWhere(model, id) });
 }
 

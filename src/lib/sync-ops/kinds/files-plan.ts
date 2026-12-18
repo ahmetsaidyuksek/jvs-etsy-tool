@@ -12,7 +12,7 @@ export type TrackedFile = {
   expectedName?: string;
   /** Verilirse dosya bu klasorde olmali; null/undefined: klasor denetlenmez */
   expectedParentId?: string | null;
-  /** Tasima aciklamasi (varsayilan: "Beklenen klasörde değil; geri taşınır.") */
+  /** Tasima aciklamasi (varsayilan: "Move back to expected folder.") */
   moveNote?: string;
   /** Silinecekse ayrintiyi aciklar (ornek: tum tasarim silinir). Verilmezse "kayit veritabanindan silinir." */
   deleteNote?: string;
@@ -42,7 +42,7 @@ export function planTrackedFiles(input: FilesPlanInput): SyncPlan {
         id: `${f.dbId}:check`,
         action: "mark-missing",
         label: f.label,
-        detail: `Dosya denetlenemedi${r && typeof r === "object" && "error" in r ? ` (${r.error})` : ""}; değiştirilmez.`,
+        detail: `Cannot inspect file${r && typeof r === "object" && "error" in r ? ` (${r.error})` : ""}. No changes.`,
         informational: true,
       });
       continue;
@@ -50,12 +50,12 @@ export function planTrackedFiles(input: FilesPlanInput): SyncPlan {
     if (r === "missing" || r.trashed) {
       const already = f.status === "failed" || f.status === "trashed";
       missing++;
-      const where = r === "missing" ? "bulunamıyor" : "çöpte";
+      const where = r === "missing" ? "missing" : "in trash";
       items.push({
         id: `${f.dbId}:delete`,
         action: "delete",
         label: f.label,
-        detail: `Drive'da ${where}${already ? " (daha önce eksik işaretlenmişti)" : ""}; ${f.deleteNote ?? "kayıt veritabanından silinir."}`,
+        detail: `Drive: ${where}${already ? " (previously marked missing)" : ""}. ${f.deleteNote ?? "delete the database record."}`,
         payload: { ...base, ops: "delete" },
       });
       continue;
@@ -64,20 +64,20 @@ export function planTrackedFiles(input: FilesPlanInput): SyncPlan {
     const details: string[] = [];
     if (f.status === "failed") {
       ops.push("restore");
-      details.push("Drive'da yeniden bulundu; yüklendi olarak işaretlenir.");
+      details.push("Found in Drive again. Mark as uploaded.");
     }
     const nameBad = f.expectedName !== undefined && r.name.trim() !== f.expectedName.trim();
     if (nameBad) {
       ops.push("rename");
-      details.push(`Drive adı "${r.name}" → "${f.expectedName}".`);
+      details.push(`Drive name: "${r.name}" → "${f.expectedName}".`);
     }
     const parentBad = Boolean(f.expectedParentId) && Array.isArray(r.parents) && r.parents.length > 0 && !r.parents.includes(f.expectedParentId!);
     if (parentBad) {
       ops.push("move");
-      details.push(f.moveNote ?? "Beklenen klasörde değil; geri taşınır.");
+      details.push(f.moveNote ?? "Move back to expected folder.");
     }
     if (ops.length === 0) {
-      items.push({ id: `${f.dbId}:ok`, action: "unchanged", label: f.label, detail: "Dosya yerinde ve doğru." });
+      items.push({ id: `${f.dbId}:ok`, action: "unchanged", label: f.label, detail: "File is in the correct location." });
       continue;
     }
     items.push({
@@ -88,7 +88,7 @@ export function planTrackedFiles(input: FilesPlanInput): SyncPlan {
       payload: { ...base, ops: ops.join(",") },
     });
   }
-  if (missing > 0) warnings.push(`${missing} dosya Drive'da yok veya çöpte; ilgili kayıtlar veritabanından silinir (Drive'de bir şey silinmez). İstemediklerinizin işaretini kaldırın.`);
+  if (missing > 0) warnings.push(`${missing} files missing or in Drive trash. Selected database records will be removed. Drive files will remain untouched.`);
   return buildPlan(input.kind, input.title, items, warnings);
 }
 
@@ -107,8 +107,8 @@ export function affectedListingWarnings(
   }
   return [...byListing.values()].map((e) =>
     e.imported
-      ? `İçe aktarılan ilan "${e.title}" değiştirilmez; ${e.n} görseli Drive'da yok ama ilanda kalır.`
-      : `İlan "${e.title}" ilanının ${e.n} görseli de ilandan çıkarılır (Etsy'de yayındaysa "değişti" olarak işaretlenir).`,
+      ? `Imported listing "${e.title}" will keep ${e.n} missing images.`
+      : `Listing "${e.title}" will lose ${e.n} images and be marked modified if live on Etsy.`,
   );
 }
 

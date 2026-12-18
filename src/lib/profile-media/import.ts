@@ -20,13 +20,13 @@ export type PickedMeta = {
 };
 
 export async function readPicked(driveFileId: string): Promise<PickedMeta> {
-  if (!driveIdSchema.safeParse(driveFileId).success) throw new UploadError("Geçersiz Drive kimliği.");
+  if (!driveIdSchema.safeParse(driveFileId).success) throw new UploadError("Invalid Drive ID.");
   try {
     const f = (await getFile(driveFileId, FIELDS)) as unknown as PickedMeta;
-    if (f.trashed) throw new UploadError(`"${f.name}" Drive'da çöpte.`);
+    if (f.trashed) throw new UploadError(`"${f.name}" is in Drive trash.`);
     return f;
   } catch (err) {
-    if (err instanceof DriveError && err.status === 404) throw new UploadError("Dosya Drive'da bulunamadı veya uygulamanın erişimi yok.");
+    if (err instanceof DriveError && err.status === 404) throw new UploadError("Drive file missing or inaccessible.");
     throw err;
   }
 }
@@ -44,15 +44,15 @@ export async function tidy(meta: PickedMeta, newName: string, folderId: string |
   try {
     if (meta.name !== newName) await renameFile(meta.id, newName);
   } catch (err) {
-    warnings.push(`"${meta.name}" Drive'da yeniden adlandırılamadı: ${message(err, "hata")}`);
+    warnings.push(`Could not rename "${meta.name}" in Drive: ${message(err, "error")}`);
   }
   if (folderId && !meta.parents?.includes(folderId)) {
     try {
       const old = meta.parents?.[0];
-      if (!old) throw new UploadError("mevcut klasör bilinmiyor");
+      if (!old) throw new UploadError("unknown current folder");
       await moveFile(meta.id, folderId, old);
     } catch (err) {
-      warnings.push(`"${newName}" klasöre taşınamadı: ${message(err, "hata")}`);
+      warnings.push(`Could not move "${newName}" to folder: ${message(err, "error")}`);
     }
   }
 }
@@ -61,9 +61,9 @@ export type ImportResult = { added: number; warnings: string[]; errors: string[]
 
 /** Picker ile secilen foto/videoyu profilin sabit medyasi olarak kaydeder (limitler: foto <= 19, tek video 5-15 sn). */
 export async function importProfileMedia(input: { profileId: string; driveFileIds: string[]; moveIntoFolder: boolean }): Promise<ImportResult> {
-  if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
+  if (!(await getConnectionInfo())) throw new UploadError("Connect Google Drive in Settings.");
   const profile = await prisma.listingProfile.findUnique({ where: { id: input.profileId }, select: { id: true } });
-  if (!profile) throw new UploadError("Profil bulunamadı.");
+  if (!profile) throw new UploadError("Profile not found.");
   const existing = await prisma.profileMedia.findMany({ where: { profileId: profile.id }, select: { kind: true, fileName: true, rank: true } });
   const out: ImportResult = { added: 0, warnings: [], errors: [] };
 
@@ -72,12 +72,12 @@ export async function importProfileMedia(input: { profileId: string; driveFileId
     try {
       const meta = await readPicked(id);
       const cls = classifyPicked(meta.mimeType, meta.size ? Number(meta.size) : undefined);
-      if (cls.kind === "rejected") throw new UploadError(cls.reason ?? "Desteklenmeyen dosya.");
-      if (cls.kind === "image") throw new UploadError(`"${meta.name}" WebP; sabit fotoğraf için JPEG/PNG seçin.`);
-      if (await alreadyLinked(meta.id)) throw new UploadError(`"${meta.name}" zaten bir kayda bağlı.`);
+      if (cls.kind === "rejected") throw new UploadError(cls.reason ?? "Unsupported file.");
+      if (cls.kind === "image") throw new UploadError(`"${meta.name}" is WebP. Select a JPEG or PNG for fixed photos.`);
+      if (await alreadyLinked(meta.id)) throw new UploadError(`"${meta.name}" is already linked to a record.`);
       metas.push({ meta, kind: cls.kind === "video" ? "video" : "photo" });
     } catch (err) {
-      out.errors.push(message(err, "Dosya okunamadı."));
+      out.errors.push(message(err, "The file could not be read."));
     }
   }
   const limit = checkMediaLimits(
@@ -97,7 +97,7 @@ export async function importProfileMedia(input: { profileId: string; driveFileId
         durationSec = Number.isFinite(ms) && ms > 0 ? ms / 1000 : null;
         const d = checkPickedVideoDuration(durationSec);
         if (d.error) throw new UploadError(`"${meta.name}": ${d.error}`);
-        if (d.unknown) out.warnings.push(`"${meta.name}" süresi Drive'dan okunamadı; Etsy 5–15 sn şartını kendiniz doğrulayın.`);
+        if (d.unknown) out.warnings.push(`Drive did not report the duration of "${meta.name}". Verify it is 5–15 seconds.`);
       }
       let fileName: string;
       let rank: number;
@@ -130,7 +130,7 @@ export async function importProfileMedia(input: { profileId: string; driveFileId
       out.added++;
       await tidy(meta, fileName, folderId, out.warnings);
     } catch (err) {
-      out.errors.push(message(err, "Dosya eklenemedi."));
+      out.errors.push(message(err, "Could not add file."));
     }
   }
   return out;

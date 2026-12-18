@@ -36,7 +36,7 @@ const none: EtsyRequestBody = { kind: "none" };
 
 /** `state` hicbir yazma govdesinde gonderilmez (uygulama ilani yayinlamaz). */
 function assertNoState(input: object): void {
-  if ("state" in input) throw new Error("Etsy gövdesine 'state' eklenemez: uygulama ilanları yalnızca taslak olarak gönderir.");
+  if ("state" in input) throw new Error("Cannot include state in the Etsy request. Only drafts are allowed.");
 }
 
 export const req = {

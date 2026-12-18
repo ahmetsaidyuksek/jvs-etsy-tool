@@ -38,9 +38,9 @@ const fileSchema = z
     role: z.enum(ROLES3),
     ext: z.enum(UPLOAD_EXTENSIONS),
     mimeType: z.enum(UPLOAD_MIME_TYPES),
-    size: z.number().int().min(1, "Boş dosya yüklenemez").max(MAX_FILE_BYTES, "Dosya çok büyük (en fazla 100 MB)"),
+    size: z.number().int().min(1, "Cannot upload an empty file").max(MAX_FILE_BYTES, "File exceeds 100 MB"),
   })
-  .refine((f) => EXT_MIME[f.ext] === f.mimeType, "Dosya uzantısı ve türü uyuşmuyor");
+  .refine((f) => EXT_MIME[f.ext] === f.mimeType, "File extension and type differ");
 
 const designSchema = z
   .object({
@@ -53,15 +53,15 @@ const designSchema = z
   .superRefine((d, ctx) => {
     for (const role of ROLES3) {
       if (d.files.filter((f) => f.role === role).length > 1) {
-        ctx.addIssue({ code: "custom", message: `Bir tasarımda en fazla bir ${FILE_ROLE_LABELS[role]} dosyası olabilir` });
+        ctx.addIssue({ code: "custom", message: `Only one ${FILE_ROLE_LABELS[role]} file per design` });
       }
     }
     if (!d.files.some((f) => f.role === "front")) {
-      ctx.addIssue({ code: "custom", message: "Her tasarımda bir Ön dosya olmalı" });
+      ctx.addIssue({ code: "custom", message: "Each design needs a front file" });
     }
   });
 
-const designsSchema = z.array(designSchema).min(1, "En az bir tasarım olmalı").max(MAX_DESIGNS_PER_SKU, `Bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} tasarım olabilir`);
+const designsSchema = z.array(designSchema).min(1, "Add at least one design").max(MAX_DESIGNS_PER_SKU, `Up to ${MAX_DESIGNS_PER_SKU} designs per SKU`);
 
 export const prepareUploadSchema = z
   .object({
@@ -70,15 +70,15 @@ export const prepareUploadSchema = z
       .array(
         z.object({
           clientKey: key,
-          sectionId: z.string().min(1, "Bölüm seçilmeli").max(64),
+          sectionId: z.string().min(1, "Select a section").max(64),
           designs: designsSchema,
         }),
       )
       .min(1)
-      .max(MAX_SKUS_PER_CALL, `Bir seferde en fazla ${MAX_SKUS_PER_CALL} SKU hazırlanabilir`),
+      .max(MAX_SKUS_PER_CALL, `Prepare up to ${MAX_SKUS_PER_CALL} SKUs at once`),
   })
   .refine((v) => v.skus.reduce((n, s) => n + s.designs.reduce((m, d) => m + d.files.length, 0), 0) <= MAX_FILES_PER_CALL, {
-    message: `Bir seferde en fazla ${MAX_FILES_PER_CALL} dosya hazırlanabilir`,
+    message: `Prepare up to ${MAX_FILES_PER_CALL} files at once`,
   });
 export type PrepareUploadInput = z.infer<typeof prepareUploadSchema>;
 
@@ -90,7 +90,7 @@ export const addDesignsSchema = z
     designs: designsSchema,
   })
   .refine((v) => v.designs.reduce((m, d) => m + d.files.length, 0) <= MAX_FILES_PER_CALL, {
-    message: `Bir seferde en fazla ${MAX_FILES_PER_CALL} dosya hazırlanabilir`,
+    message: `Prepare up to ${MAX_FILES_PER_CALL} files at once`,
   });
 export type AddDesignsInput = z.infer<typeof addDesignsSchema>;
 

@@ -12,11 +12,11 @@ export async function GET() {
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
         "Content-Type": XLSX_TYPE,
-        "Content-Disposition": 'attachment; filename="profil-sablonu.xlsx"',
+        "Content-Disposition": 'attachment; filename="profile-template.xlsx"',
         "Cache-Control": "no-store",
       },
     });
   } catch {
-    return NextResponse.json({ error: "Şablon oluşturulamadı." }, { status: 500 });
+    return NextResponse.json({ error: "Could not create the template." }, { status: 500 });
   }
 }

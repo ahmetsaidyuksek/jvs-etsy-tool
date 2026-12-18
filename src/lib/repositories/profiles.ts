@@ -105,7 +105,7 @@ function variationColumns(p: ParsedProfileInput, existing?: ListingProfile): Var
   } else {
     // Eski (2 eksenli) form 3. varyasyonu gosteremez; sessizce silmek yerine reddet.
     if (existing && isLegacyLossy(rowToModel(existing))) {
-      throw new ProfileError("Bu profilde 3 varyasyon var; eski form düzenleyemez. Varyasyonlar yeni düzenleyiciden değiştirilmeli.");
+      throw new ProfileError("Use the new editor for profiles with three variations.");
     }
     const prevLegacy: LegacyVariations | null = existing ? rowToLegacyView(existing) : null;
     const legacy: LegacyVariations = {
@@ -218,7 +218,7 @@ export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
   try {
     return toDTO(await prisma.listingProfile.create({ data: toData(parsed) }));
   } catch (err) {
-    if (isUniqueViolation(err)) throw new ProfileError("Bu isimde bir profil zaten var.");
+    if (isUniqueViolation(err)) throw new ProfileError("A profile with this name already exists.");
     throw err;
   }
 }
@@ -232,7 +232,7 @@ export async function updateProfile(id: string, input: ProfileInput): Promise<Pr
     if (before?.driveFolderId && before.name !== row.name) await renameProfileFolder(before.driveFolderId, row.name);
     return toDTO(row);
   } catch (err) {
-    if (isUniqueViolation(err)) throw new ProfileError("Bu isimde bir profil zaten var.");
+    if (isUniqueViolation(err)) throw new ProfileError("A profile with this name already exists.");
     if (typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2025") return null;
     throw err;
   }
@@ -289,7 +289,7 @@ export async function setProfileVariations(id: string, variations: ProfileInput[
   const before = await prisma.listingProfile.findUnique({ where: { id } });
   if (!before || !variations) return null;
   const parsed = variationsInputSchema.safeParse(variations);
-  if (!parsed.success) throw new ProfileError(parsed.error.issues[0]?.message ?? "Geçersiz varyasyonlar.");
+  if (!parsed.success) throw new ProfileError(parsed.error.issues[0]?.message ?? "Invalid variations.");
   const model = inputToModel(parsed.data);
   const row = await prisma.listingProfile.update({
     where: { id },

@@ -16,11 +16,11 @@ export async function GET() {
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
         "Content-Type": XLSX_TYPE,
-        "Content-Disposition": `attachment; filename="etsy-profiller-${date}.xlsx"`,
+        "Content-Disposition": `attachment; filename="etsy-profiles-${date}.xlsx"`,
         "Cache-Control": "no-store",
       },
     });
   } catch {
-    return NextResponse.json({ error: "Dışa aktarma başarısız oldu." }, { status: 500 });
+    return NextResponse.json({ error: "Export failed." }, { status: 500 });
   }
 }

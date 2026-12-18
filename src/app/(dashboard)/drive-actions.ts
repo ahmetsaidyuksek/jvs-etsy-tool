@@ -18,7 +18,7 @@ export async function getDriveReadTokenAction(): Promise<
     return { ok: true, data: { token, expiresAt: expiresAt.getTime() } };
   } catch (err) {
     if (err instanceof DriveError) return { ok: false, error: err.message.slice(0, 300) };
-    return { ok: false, error: "Google Drive erişim jetonu alınamadı." };
+    return { ok: false, error: "Could not get a Google Drive access token." };
   }
 }
 
@@ -42,12 +42,12 @@ export async function getPickerSessionAction(): Promise<
 /** Uygulama ici Drive gezgini: klasor icerigi / arama (drive.file kapsaminda gorunen dosyalar). */
 export async function browseDriveAction(input: { folderId?: string | null; query?: string; mode: "folder" | "files"; mimeTypes?: string[]; scope?: "my" | "shared" | "app" }): Promise<{ ok: true; data: import("@/lib/drive/browse").BrowseResult } | { ok: false; error: string }> {
   await requireSession();
-  if (input.folderId && !/^[A-Za-z0-9_-]{4,200}$/.test(input.folderId)) return { ok: false, error: "Geçersiz klasör." };
+  if (input.folderId && !/^[A-Za-z0-9_-]{4,200}$/.test(input.folderId)) return { ok: false, error: "Invalid folder." };
   try {
     const { browseDrive } = await import("@/lib/drive/browse");
     return { ok: true, data: await browseDrive({ folderId: input.folderId, query: input.query, mode: input.mode === "folder" ? "folder" : "files", mimeTypes: input.mimeTypes?.slice(0, 20), scope: input.scope === "shared" || input.scope === "app" ? input.scope : "my" }) };
   } catch (err) {
     if (err instanceof DriveError) return { ok: false, error: err.message.slice(0, 300) };
-    return { ok: false, error: "Drive klasörü okunamadı." };
+    return { ok: false, error: "Could not read the Drive folder." };
   }
 }

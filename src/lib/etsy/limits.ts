@@ -188,7 +188,7 @@ export function validateSku(raw: string, t: TFunction = DEFAULT_T): string | nul
   return null;
 }
 
-/** Fiyat DOLAR cinsinden. `label` ornegin "Fiyat" / "Hücre fiyatı" (verilmezse cevrilmis "Fiyat"). */
+/** Fiyat DOLAR cinsinden. `label` ornegin "Price" / "Cell price" (verilmezse cevrilmis "Price"). */
 export function validatePriceUsd(price: number | null | undefined, label?: string, t: TFunction = DEFAULT_T): string | null {
   const lb = label ?? t("lim.label.price");
   if (price == null || !Number.isFinite(price)) return t("lim.priceNumber", { label: lb });

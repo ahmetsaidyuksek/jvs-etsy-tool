@@ -16,7 +16,7 @@ export function isInvalidMoney(field: UTField, text: string): boolean {
   if (text.trim() === "") return false;
   const c = centsOf(text);
   if (c == null) return true;
-  return field === "price" ? validatePriceCents(c, "Fiyat") != null : c < 0;
+  return field === "price" ? validatePriceCents(c, "Price") != null : c < 0;
 }
 
 const INPUT_CLASS =

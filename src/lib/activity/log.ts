@@ -30,6 +30,6 @@ export async function logActivity(input: ActivityInput): Promise<void> {
       },
     });
   } catch (err) {
-    console.error("[activity] günlük yazılamadı:", err instanceof Error ? err.name : "hata");
+    console.error("[activity] Could not write log:", err instanceof Error ? err.name : "error");
   }
 }

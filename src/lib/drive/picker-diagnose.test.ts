@@ -11,8 +11,8 @@ test("checkPickerShape: dogru degerler", () => {
 });
 
 test("checkPickerShape: client id / secret / kisa anahtar", () => {
-  assert.match(checkPickerShape({ apiKey: "1-a.apps.googleusercontent.com", projectNumber: "1" })[0].text, /Client ID/);
-  assert.match(checkPickerShape({ apiKey: "GOCSPX-abc", projectNumber: "1" })[0].text, /client secret/);
+  assert.match(checkPickerShape({ apiKey: "1-a.apps.googleusercontent.com", projectNumber: "1" })[0].text, /client ID/);
+  assert.match(checkPickerShape({ apiKey: "GOCSPX-abc", projectNumber: "1" })[0].text, /OAuth secret/);
   assert.equal(checkPickerShape({ apiKey: "AIzaShort", projectNumber: "1" })[0].level, "error");
 });
 

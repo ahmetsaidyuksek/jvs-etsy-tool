@@ -14,7 +14,7 @@ scope.addEventListener("message", (e) => {
       if (req.type === "analyze") scope.postMessage({ id: req.id, type: "analyze", result: await analyzeImage(req.file) });
       else scope.postMessage({ id: req.id, type: "finalize", result: await finalizeImage(req.file, req.trim) });
     } catch (err) {
-      scope.postMessage({ id: req.id, type: "error", error: err instanceof Error ? err.message : "Bilinmeyen hata" });
+      scope.postMessage({ id: req.id, type: "error", error: err instanceof Error ? err.message : "Unknown error" });
     }
   })();
 });

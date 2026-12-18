@@ -46,7 +46,7 @@ async function pathTo(folderId: string, stopAt: string | null): Promise<{ id: st
 /** Bir klasorun icerigi, paylasilanlar ya da (query verilirse) ad aramasi. Klasorler once, sonra dosyalar; ada gore. */
 export async function browseDrive(opts: { folderId?: string | null; query?: string; mode: "folder" | "files"; mimeTypes?: string[]; scope?: BrowseScope }): Promise<BrowseResult> {
   const conn = await getConnectionInfo();
-  if (!conn) throw new DriveError("Google Drive bağlı değil. Ayarlar → Google Drive.", null);
+  if (!conn) throw new DriveError("Connect Google Drive in Settings.", null);
   const full = hasFullDrive(conn.scopes);
   const rootId = conn.rootFolderId ?? null;
   const scope: BrowseScope = !full ? "app" : (opts.scope ?? "my");

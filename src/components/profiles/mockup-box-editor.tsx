@@ -783,7 +783,7 @@ function loadPixels(url: string): Promise<{ data: Uint8ClampedArray; w: number; 
     const img = new Image();
     img.onload = () => {
       const long = Math.max(img.naturalWidth, img.naturalHeight);
-      if (long <= 0) return reject(new Error("Görsel boyutu okunamadı."));
+      if (long <= 0) return reject(new Error("Could not read image dimensions."));
       const s = Math.min(1, DETECT_MAX_SIDE / long);
       const w = Math.max(1, Math.round(img.naturalWidth * s));
       const h = Math.max(1, Math.round(img.naturalHeight * s));
@@ -791,11 +791,11 @@ function loadPixels(url: string): Promise<{ data: Uint8ClampedArray; w: number; 
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx) return reject(new Error("Canvas kullanılamıyor."));
+      if (!ctx) return reject(new Error("Canvas is unavailable."));
       ctx.drawImage(img, 0, 0, w, h);
       resolve({ data: ctx.getImageData(0, 0, w, h).data, w, h });
     };
-    img.onerror = () => reject(new Error("Görsel yüklenemedi."));
+    img.onerror = () => reject(new Error("Could not load image."));
     img.src = url;
   });
 }

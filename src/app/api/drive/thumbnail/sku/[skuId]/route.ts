@@ -7,8 +7,8 @@ import { getSkuThumbnailFile } from "@/lib/repositories/skus";
 export async function GET(request: NextRequest, ctx: { params: Promise<{ skuId: string }> }) {
   await requireSession();
   const { skuId } = await ctx.params;
-  if (!skuId || skuId.length > 64) return thumbError("Geçersiz istek.", 400);
+  if (!skuId || skuId.length > 64) return thumbError("Invalid request.", 400);
   const file = await getSkuThumbnailFile(skuId);
-  if (!file?.driveFileId) return thumbError("Bu SKU için yüklenmiş dosya yok.", 404);
+  if (!file?.driveFileId) return thumbError("No file has been uploaded for this SKU.", 404);
   return serveDriveThumbnail(file.driveFileId, file.mimeType, thumbSize(request));
 }

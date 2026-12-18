@@ -231,8 +231,8 @@ export function regroupByFolder<F>(
   for (const g of groupByFolder(sorted, (d) => folderOf(d) ?? "", o.perFolder)) {
     const parts = chunk(g.items, o.maxPerSku);
     if (parts.length > 1) {
-      const label = g.folder ? `"${g.folder.split("/").pop()}" klasörü` : "Klasör";
-      notices.push(`${label} ${g.items.length} tasarım içeriyor; SKU başına en fazla ${o.maxPerSku} olabildiği için ${parts.length} SKU'ya bölündü.`);
+      const label = g.folder ? `Folder "${g.folder.split("/").pop()}"` : "Folder";
+      notices.push(`${label} contains ${g.items.length} designs. The limit is ${o.maxPerSku} per SKU, so it was split into ${parts.length} SKUs.`);
     }
     for (const designs of parts) {
       created.push({ id: o.newId("s"), sectionId: template.sectionId, sectionTouched: template.sectionTouched, designs });

@@ -7,8 +7,8 @@ import { getSkuFileDriveInfo } from "@/lib/repositories/skus";
 export async function GET(request: NextRequest, ctx: { params: Promise<{ fileId: string }> }) {
   await requireSession();
   const { fileId } = await ctx.params;
-  if (!fileId || fileId.length > 64) return thumbError("Geçersiz istek.", 400);
+  if (!fileId || fileId.length > 64) return thumbError("Invalid request.", 400);
   const file = await getSkuFileDriveInfo(fileId);
-  if (!file || !file.driveFileId) return thumbError("Dosya bulunamadı.", 404);
+  if (!file || !file.driveFileId) return thumbError("File not found.", 404);
   return serveDriveThumbnail(file.driveFileId, file.mimeType, thumbSize(request));
 }

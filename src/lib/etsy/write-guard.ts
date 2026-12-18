@@ -14,10 +14,10 @@ export const ETSY_WRITES_ENABLED: boolean = typeof window === "undefined"
 export const ETSY_BULK_PUSH_ENABLED: boolean = ETSY_WRITES_ENABLED;
 
 export const ETSY_BULK_PUSH_DISABLED_MESSAGE =
-  "Toplu gönderim şimdilik kapalı: önce tek bir test taslağı Etsy'de doğrulanacak. İlanları tek tek gönderebilirsiniz.";
+  "Bulk sending is disabled. Send listings individually.";
 
 export const ETSY_WRITES_DISABLED_MESSAGE =
-  "Etsy'ye gönderim şu an kapalı: uygulama mağazadan yalnızca veri okuyor, ilanlarınıza dokunmuyor.";
+  "Etsy is read-only. Sending listings is disabled.";
 
 // Yayinlama (state: "active") kilidi. Yeni ilanlar Etsy'ye YALNIZCA taslak olarak gider; aktif etmek
 // (yayinlamak, $0,20 ilan ucreti) Etsy panelinden yapilir. Gelecekte bilerek acilana kadar `false` kalmali;
@@ -25,4 +25,4 @@ export const ETSY_WRITES_DISABLED_MESSAGE =
 export const ETSY_ALLOW_PUBLISH = false as const;
 
 export const ETSY_PUBLISH_BLOCKED_MESSAGE =
-  "Etsy'de ilan yayınlama (state: active) kapalı: yeni ilanlar yalnızca taslak olarak gönderilir.";
+  "Publishing active Etsy listings is disabled. New listings are sent as drafts only.";

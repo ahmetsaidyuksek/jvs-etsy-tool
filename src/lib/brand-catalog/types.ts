@@ -55,7 +55,7 @@ export type CatalogStyle = {
 export type CatalogColor = { id?: string; name: string; hex: string | null; shade: CatalogShade };
 
 /** Model turu onerileri (datalist) */
-export const KIND_SUGGESTIONS = ["Kısa kollu tişört", "Uzun kollu tişört", "Sweatshirt", "Hoodie", "Baby tee", "V yaka", "Atlet", "Color Blast", "Sweat şort", "Eşofman altı", "Bebek zıbın", "Kupa", "Termos bardak", "Bez çanta", "Kanvas tablo", "Poster", "Şapka", "Paspas", "Süs", "Tabela", "Gang sheet"] as const;
+export const KIND_SUGGESTIONS = ["Short-sleeve T-shirt", "Long-sleeve T-shirt", "Sweatshirt", "Hoodie", "Baby tee", "V-neck", "Tank top", "Color Blast", "Sweat shorts", "Sweatpants", "Baby bodysuit", "Mug", "Tumbler", "Tote bag", "Canvas print", "Poster", "Hat", "Doormat", "Ornament", "Sign", "Gang sheet"] as const;
 /** Kime onerileri (datalist) */
 export const AGE_GROUPS = ["adult", "youth", "baby"] as const;
 export type AgeGroup = (typeof AGE_GROUPS)[number];

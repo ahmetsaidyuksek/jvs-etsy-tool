@@ -8,7 +8,7 @@ export class DriveError extends Error {
   }
 }
 
-export const NOT_CONNECTED = "Google Drive bağlı değil. Ayarlar'dan 'Google ile Bağlan'.";
-export const INVALID_GRANT = "Google bağlantısı geçersiz, yeniden bağlanın.";
+export const NOT_CONNECTED = "Connect Google Drive in Settings.";
+export const INVALID_GRANT = "Reconnect your Google account.";
 export const NOT_CONFIGURED =
-  "Google Drive yapılandırılmamış. GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET ve GOOGLE_REDIRECT_URI ortam değişkenlerini ayarlayın.";
+  "Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI to enable Google Drive.";

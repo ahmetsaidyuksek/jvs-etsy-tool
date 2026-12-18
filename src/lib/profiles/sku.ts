@@ -11,7 +11,7 @@ export { asciiFold } from "@/lib/text/ascii-fold";
 import { asciiFold } from "@/lib/text/ascii-fold";
 
 /**
- * Profil adindan kisa kod. Birden cok kelime -> bas harfler ("Comfort Colors Tişört" -> "CCT").
+ * Profil adindan kisa kod. Birden cok kelime -> bas harfler ("Comfort Colors T-shirt" -> "CCT").
  * Tek kelime -> ilk 3 harf ("Hoodie" -> "HOO"). Bos kalirsa "P".
  */
 export function profileCode(name: string): string {

@@ -50,5 +50,5 @@ export function splitByGarmentType<T extends { garmentType: string }>(
 
 /** Mockup sayfasi notu: "Long Sleeve mockup'ı bu profilde Long Sleeve bedeni olmadığı için atlandı". */
 export function garmentSkipNote(type: string): string {
-  return `${type} mockup'ı bu profilde ${type} bedeni olmadığı için atlandı.`;
+  return `Skipped mockup ${type} because this profile has no size ${type}.`;
 }

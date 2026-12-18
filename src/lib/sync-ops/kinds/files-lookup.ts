@@ -6,7 +6,7 @@ import type { RemoteFileState } from "./files-plan";
 const CONCURRENCY = 6;
 
 export async function assertDriveConnected(): Promise<void> {
-  if (!(await getConnectionInfo())) throw new SyncOpError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
+  if (!(await getConnectionInfo())) throw new SyncOpError("Connect Google Drive in Settings.");
 }
 
 /** Dosya durumlarini 6 es zamanli GET ile okur (yalnizca okuma). */
@@ -20,7 +20,7 @@ export async function lookupFiles(ids: string[]): Promise<Record<string, RemoteF
         out[id] = { name: f.name, trashed: Boolean(f.trashed), parents: f.parents };
       } catch (err) {
         if (err instanceof DriveError && err.status === 404) out[id] = "missing";
-        else out[id] = { error: err instanceof Error ? err.message.slice(0, 100) : "hata" };
+        else out[id] = { error: err instanceof Error ? err.message.slice(0, 100) : "error" };
       }
     }
   }

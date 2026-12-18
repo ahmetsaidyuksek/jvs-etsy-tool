@@ -63,7 +63,7 @@ export function checkListingReadiness(l: ListingDTO, ctx: ReadinessContext): Rea
   if (l.images.length === 0) err("images_none", T("rd.imagesNone"), edit(T("rd.fixAddImage")));
 
   // titleProblem: Turkce kaynak metin (tekrar eleme icin); gosterilen metin T ile yeniden uretilir.
-  const titleProblem = !l.title.trim() ? "Başlık gerekli" : (resolved.errors.find((e) => e.startsWith("Başlık")) ?? validateTitle(resolved.title));
+  const titleProblem = !l.title.trim() ? "Title is required" : (resolved.errors.find((e) => e.startsWith("Title")) ?? validateTitle(resolved.title));
   if (titleProblem) {
     const shown = !l.title.trim() ? T("lim.titleRequired") : titleProblem.includes("{title}") ? T("lim.titleCode") : (validateTitle(resolved.title, T) ?? titleProblem);
     err("title", shown, edit(T("rd.fixEditTitle")));
@@ -71,7 +71,7 @@ export function checkListingReadiness(l: ListingDTO, ctx: ReadinessContext): Rea
 
   if (!l.description.trim()) err("description", T("rd.descEmpty"), edit(T("rd.fixWriteDesc")));
   else {
-    const d = resolved.errors.find((e) => e.startsWith("Açıklama"));
+    const d = resolved.errors.find((e) => e.startsWith("Description"));
     if (d) err("description", validateDescription(resolved.description, T) ?? d, edit(T("rd.fixEditDesc")));
   }
 
@@ -116,7 +116,7 @@ export function checkListingReadiness(l: ListingDTO, ctx: ReadinessContext): Rea
   let other = 0;
   for (const e of resolved.errors) {
     if (specific.has(e) || personalizationMessages.has(e)) continue;
-    if (e.startsWith("Başlık") || e.startsWith("Açıklama")) continue; // yukarida basliga/aciklamaya ozel raporlandi
+    if (e.startsWith("Title") || e.startsWith("Description")) continue; // yukarida basliga/aciklamaya ozel raporlandi
     other += 1;
     err(`etsy_${other}`, e, edit(T("rd.fixEditListing")));
   }

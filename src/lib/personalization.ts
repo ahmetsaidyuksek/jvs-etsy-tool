@@ -28,10 +28,10 @@ export const PERSONALIZATION_QUESTION_TYPES = ["text_input", "dropdown", "unlabe
 export type PersonalizationQuestionType = (typeof PERSONALIZATION_QUESTION_TYPES)[number];
 
 export const QUESTION_TYPE_LABELS: Record<PersonalizationQuestionType, string> = {
-  text_input: "Metin kutusu",
-  dropdown: "Açılır liste",
-  unlabeled_upload: "Dosya yükleme",
-  labeled_upload: "Etiketli dosya yükleme",
+  text_input: "Text box",
+  dropdown: "Dropdown",
+  unlabeled_upload: "File upload",
+  labeled_upload: "Labeled file upload",
 };
 
 /** Etsy: ilan basina en fazla 5 soru. */
@@ -95,7 +95,7 @@ export function emptyQuestion(type: PersonalizationQuestionType = "text_input"):
 // Yapisal sema: yalnizca sekil. Veritabanindan okurken kullanilir ki Etsy kurallarina uymayan eski veri
 // sessizce silinmesin; kurallar asagidaki siki semalarda ve formda gosterilir.
 const questionShape = z.object({
-  type: z.enum(PERSONALIZATION_QUESTION_TYPES, "Geçersiz soru tipi"),
+  type: z.enum(PERSONALIZATION_QUESTION_TYPES, "Invalid question type"),
   text: z.string().trim(),
   instructions: z.string().trim().default(""),
   required: z.boolean().default(false),
@@ -114,23 +114,23 @@ export function questionIssues(q: PersonalizationQuestion): string[] {
   push(validateQuestionText(q.text));
   push(validateInstructions(q.instructions));
   if (q.type === "text_input") {
-    if (q.maxChars == null) out.push(`${who}karakter sınırı gerekli`);
+    if (q.maxChars == null) out.push(`${who}character limit required`);
     else push(validateTextCharLimit(q.maxChars));
   }
   if (q.type === "dropdown") {
-    if (q.instructions) out.push(`${who}açılır liste sorularında yönerge olamaz (Etsy)`);
+    if (q.instructions) out.push(`${who}Etsy dropdown questions cannot include instructions`);
     push(validateDropdownOptions(q.options));
   }
   if (q.type === "unlabeled_upload") {
-    if (q.maxFiles == null) out.push(`${who}dosya sayısı gerekli`);
-    else if (q.maxFiles < 1 || q.maxFiles > MAX_UPLOAD_FILES) out.push(`${who}dosya sayısı en fazla ${MAX_UPLOAD_FILES}`);
+    if (q.maxFiles == null) out.push(`${who}file count required`);
+    else if (q.maxFiles < 1 || q.maxFiles > MAX_UPLOAD_FILES) out.push(`${who}maximum file count: ${MAX_UPLOAD_FILES}`);
   }
   if (q.type === "labeled_upload") {
-    if (q.options.length < 2) out.push(`${who}etiketli yüklemede en az 2 etiket olmalı`);
-    if (q.maxFiles !== q.options.length) out.push(`${who}dosya sayısı etiket sayısına eşit olmalı`);
-    if (q.options.some((o) => !o.trim())) out.push(`${who}etiket boş olamaz`);
+    if (q.options.length < 2) out.push(`${who}use at least two upload labels`);
+    if (q.maxFiles !== q.options.length) out.push(`${who}the file count must match the label count`);
+    if (q.options.some((o) => !o.trim())) out.push(`${who}label required`);
     if (q.options.some((o) => charCount(o) > UPLOAD_LABEL_MAX)) out.push(`${who}etiket en fazla ${UPLOAD_LABEL_MAX} karakter`);
-    if (new Set(q.options.map((o) => o.trim().toLowerCase())).size !== q.options.length) out.push(`${who}etiketler benzersiz olmalı`);
+    if (new Set(q.options.map((o) => o.trim().toLowerCase())).size !== q.options.length) out.push(`${who}labels must be unique`);
   }
   return out;
 }
@@ -160,9 +160,9 @@ export function configIssues(c: { enabled: boolean; instructions: string; charLi
   const lim = validateTextCharLimit(c.charLimit);
   if (lim) out.push(lim);
   if (c.questions.length > MAX_EXTRA_QUESTIONS) {
-    out.push(`En fazla ${MAX_EXTRA_QUESTIONS} ek soru (ana kutu ve tasarım listesi için yer ayrılır; Etsy sınırı ${MAX_PERSONALIZATION_QUESTIONS})`);
+    out.push(`Up to ${MAX_EXTRA_QUESTIONS} additional questions. Space is reserved for the main field and design list. Etsy limit: ${MAX_PERSONALIZATION_QUESTIONS}`);
   }
-  if (uploadCount(c.questions) > 1) out.push("Etsy: ilanda en fazla bir dosya yükleme sorusu olabilir");
+  if (uploadCount(c.questions) > 1) out.push("Etsy allows one file upload question per listing");
   return out;
 }
 
@@ -196,8 +196,8 @@ export type ListingQuestion = PersonalizationQuestion;
 
 export const listingQuestionsSchema = z
   .array(personalizationQuestionSchema)
-  .max(MAX_PERSONALIZATION_QUESTIONS, `Etsy en fazla ${MAX_PERSONALIZATION_QUESTIONS} kişiselleştirme sorusuna izin verir`)
-  .refine((qs) => uploadCount(qs) <= 1, "Etsy: ilanda en fazla bir dosya yükleme sorusu olabilir");
+  .max(MAX_PERSONALIZATION_QUESTIONS, `Etsy allows up to ${MAX_PERSONALIZATION_QUESTIONS} personalization questions`)
+  .refine((qs) => uploadCount(qs) <= 1, "Etsy allows one file upload question per listing");
 
 /** Veritabanindan okur (yalnizca sekil kontrolu; kurallar formda dogrulanir). */
 export function parseListingQuestions(json: string | null | undefined): ListingQuestion[] {
@@ -302,6 +302,6 @@ export function toLegacyPersonalization(questions: PersonalizationQuestion[]): L
 
 /** Profil/ilan icin kisa Turkce ozet (listelerde gosterilir). */
 export function describeQuestions(questions: PersonalizationQuestion[]): string {
-  if (questions.length === 0) return "Yok";
+  if (questions.length === 0) return "None";
   return questions.map((q) => `${q.text} (${QUESTION_TYPE_LABELS[q.type]})`).join(", ");
 }

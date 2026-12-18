@@ -51,7 +51,7 @@ function isNotFound(err: unknown): boolean {
 }
 
 function describe(err: unknown): string {
-  return err instanceof Error && err.message ? err.message.slice(0, 200) : "bilinmeyen hata";
+  return err instanceof Error && err.message ? err.message.slice(0, 200) : "unknown error";
 }
 
 export function realPorts(): Ports {
@@ -132,7 +132,7 @@ export function previewFromPlan(plan: Plan, itemCount: number): DeletePreview {
     becomesSku: plan.becomesSku,
     warnings: [
       ...plan.warnings,
-      ...(plan.becomesSku ? ["Bu SKU'nun son tasarımı; SKU'nun tamamı silinecek."] : []),
+      ...(plan.becomesSku ? ["Deleting the last design will delete this SKU."] : []),
     ],
     confirm: confirmationRequirement({ kind: effectiveKind, itemCount, sectionName }),
     sectionName,
@@ -224,7 +224,7 @@ export async function deleteToTrash(
   // Drive: klasorler ve dosyalar COPE tasinir (kalici silme yok). Hatalar uyari olarak doner.
   if (plan.driveFolderIds.length + plan.driveFileIds.length > 0) {
     if (!(await ports.drive.connected())) {
-      warnings.push("Google Drive bağlı değil; Drive'daki dosyalar çöpe taşınmadı.");
+      warnings.push("Drive disconnected. Files remain in Drive.");
     } else {
       const ids = [...plan.driveFolderIds, ...plan.driveFileIds];
       let failed = 0;
@@ -235,7 +235,7 @@ export async function deleteToTrash(
           failed++;
         }
       });
-      if (failed > 0) warnings.push(`${failed} Drive öğesi çöpe taşınamadı (silme yine de tamamlandı).`);
+      if (failed > 0) warnings.push(`Deletion complete. Could not trash ${failed} Drive items.`);
     }
   }
 
@@ -250,14 +250,14 @@ export async function deleteToTrash(
       warnings.push(...(await applyNumbering(r.skuCode, remaining)));
       await refreshSku(r.skuId);
     } catch (err) {
-      warnings.push(`Kalan tasarımlar Drive'da yeniden adlandırılamadı: ${describe(err)}`);
+      warnings.push(`Could not rename remaining designs in Drive: ${describe(err)}`);
     }
     for (const m of plan.exec.mockupRenames) {
       if (!m.driveFileId) continue;
       try {
         await ports.drive.rename(m.driveFileId, m.fileName);
       } catch {
-        warnings.push(`"${m.fileName}" Drive'da yeniden adlandırılamadı.`);
+        warnings.push(`Could not rename "${m.fileName}" in Drive.`);
       }
     }
   }
@@ -275,7 +275,7 @@ export async function deleteToTrash(
     action: "trash.delete",
     entityType: "trash",
     entityId: entry.id,
-    label: `Silindi (Silinenler'e taşındı): ${plan.label}`,
+    label: `Moved to trash: ${plan.label}`,
     details: { kind: plan.kind, ...outcome.counts, etsyDrafts: outcome.etsyDeleted, skipped: outcome.skipped.length },
     level: outcome.skipped.length > 0 || warnings.length > 0 ? "warn" : "info",
   });
@@ -327,7 +327,7 @@ function safeObject(json: string): object {
 export async function purgeExpired(now: Date = new Date()): Promise<number> {
   const res = await prisma.trashEntry.deleteMany({ where: { expiresAt: { lte: now } } });
   if (res.count > 0) {
-    await logActivity({ action: "trash.purge", entityType: "trash", label: `Süresi dolan ${res.count} kayıt kalıcı silindi`, details: { count: res.count, kind: "expired" } });
+    await logActivity({ action: "trash.purge", entityType: "trash", label: `Permanently deleted ${res.count} expired records`, details: { count: res.count, kind: "expired" } });
   }
   return res.count;
 }
@@ -336,7 +336,7 @@ export async function purgeEntry(id: string): Promise<boolean> {
   const entry = await prisma.trashEntry.findUnique({ where: { id }, select: { label: true, kind: true } });
   const res = await prisma.trashEntry.deleteMany({ where: { id } });
   if (res.count > 0) {
-    await logActivity({ action: "trash.purge", entityType: "trash", entityId: id, label: `Kalıcı silindi: ${entry?.label ?? "kayıt"}`, details: { count: 1, kind: entry?.kind ?? null } });
+    await logActivity({ action: "trash.purge", entityType: "trash", entityId: id, label: `Permanently deleted: ${entry?.label ?? "records"}`, details: { count: 1, kind: entry?.kind ?? null } });
   }
   return res.count > 0;
 }
@@ -344,7 +344,7 @@ export async function purgeEntry(id: string): Promise<boolean> {
 export async function emptyTrash(): Promise<number> {
   const res = await prisma.trashEntry.deleteMany({});
   if (res.count > 0) {
-    await logActivity({ action: "trash.purge", entityType: "trash", label: `Çöp kutusu boşaltıldı (${res.count} kayıt kalıcı silindi)`, details: { count: res.count, kind: "empty" } });
+    await logActivity({ action: "trash.purge", entityType: "trash", label: `Trash emptied (${res.count} records permanently deleted)`, details: { count: res.count, kind: "empty" } });
   }
   return res.count;
 }
@@ -530,13 +530,13 @@ export type RestoreOutcome = { label: string; kind: TrashKind; warnings: string[
 
 export async function restoreEntry(id: string, ports: Ports = realPorts()): Promise<RestoreOutcome> {
   const entry = await prisma.trashEntry.findUnique({ where: { id } });
-  if (!entry) throw new TrashError("Kayıt bulunamadı (süresi dolmuş veya zaten geri yüklenmiş olabilir).");
+  if (!entry) throw new TrashError("Record missing. It may have expired or already been restored.");
   const kind = entry.kind as TrashKind;
   let snapshot: Snapshot;
   try {
     snapshot = parseSnapshot(entry.snapshot);
   } catch {
-    throw new TrashError("Çöp kutusu kaydı okunamadı; geri yüklenemez.");
+    throw new TrashError("Unreadable trash record. Cannot restore.");
   }
   const etsyDeleted = new Set(parseJsonList<{ listingId: string }>(entry.etsyDraftsDeleted).map((d) => d.listingId));
   const warnings: string[] = [];
@@ -549,9 +549,9 @@ export async function restoreEntry(id: string, ports: Ports = realPorts()): Prom
       if (kind === "design") {
         const skuId = snap.meta.designSkuId;
         const sku = skuId ? await tx.sku.findUnique({ where: { id: skuId }, include: { designs: { select: { number: true } } } }) : null;
-        if (!sku) throw new TrashError("Tasarımın SKU'su silinmiş; önce SKU'yu Silinenler'den geri yükleyin.");
+        if (!sku) throw new TrashError("Restore the SKU from trash first.");
         const next = sku.designs.reduce((m, d) => Math.max(m, d.number), 0) + 1;
-        if (sku.designs.length >= MAX_DESIGNS_PER_SKU) throw new TrashError(`Bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} tasarım olabilir.`);
+        if (sku.designs.length >= MAX_DESIGNS_PER_SKU) throw new TrashError(`Up to ${MAX_DESIGNS_PER_SKU} designs per SKU.`);
         const before = new Map<string, string>();
         for (const t of ["SkuFile", "GeneratedMockup"] as const) for (const r of rowsOf(snap, t)) before.set(`${t}:${s(r.id)}`, s(r.fileName));
         snap = remapDesignSnapshot(snap, next, sku.code);
@@ -600,7 +600,7 @@ export async function restoreEntry(id: string, ports: Ports = realPorts()): Prom
   const fileIds = parseJsonList<string>(entry.driveFileIds);
   if (folderIds.length + fileIds.length > 0) {
     if (!(await ports.drive.connected())) {
-      warnings.push("Google Drive bağlı değil; Drive'daki dosyalar çöpten geri alınamadı. Drive çöp kutusundan elle geri alabilirsiniz.");
+      warnings.push("Drive disconnected. Restore files manually from Drive trash.");
     } else {
       let failed = 0;
       for (const f of folderIds) {
@@ -617,7 +617,7 @@ export async function restoreEntry(id: string, ports: Ports = realPorts()): Prom
           failed++;
         }
       });
-      if (failed > 0) warnings.push(`${failed} Drive öğesi çöpten geri alınamadı; Drive çöp kutusundan elle geri alın.`);
+      if (failed > 0) warnings.push(`Restore ${failed} items manually from Drive trash.`);
     }
   }
   if (renames.length > 0) {
@@ -625,7 +625,7 @@ export async function restoreEntry(id: string, ports: Ports = realPorts()): Prom
       try {
         await ports.drive.rename(r.driveFileId, r.name);
       } catch {
-        warnings.push(`"${r.name}" Drive'da yeniden adlandırılamadı.`);
+        warnings.push(`Could not rename "${r.name}" in Drive.`);
       }
     }
   }
@@ -640,7 +640,7 @@ export async function restoreEntry(id: string, ports: Ports = realPorts()): Prom
     action: "trash.restore",
     entityType: "trash",
     entityId: id,
-    label: `Geri yüklendi: ${entry.label}`,
+    label: `Restored: ${entry.label}`,
     details: { kind, warnings: warnings.length },
     level: warnings.length > 0 ? "warn" : "info",
   });

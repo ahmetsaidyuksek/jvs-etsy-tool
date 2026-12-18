@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { personsFor } from "@/lib/mockups/persons";
 import { MockupFields, type MockupFieldsValue, type MockupFormOptions } from "./mockup-fields";
 
-/** "Kutuları diğer mockup'lara uygula": kütüphanede seçilen mockup'ların kutuları, düzenlenen kutularla DEĞİŞTİRİLİR (onaylı). */
+/** "Apply boxes to other mockups": kütüphanede seçilen mockup'ların kutuları, düzenlenen kutularla DEĞİŞTİRİLİR (onaylı). */
 function ApplyBoxesDialog({
   source,
   areas,

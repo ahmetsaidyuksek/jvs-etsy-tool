@@ -7,7 +7,7 @@ import type { ReadinessResult } from "@/lib/readiness/check";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/client";
 
-/** Ilan detay sayfasi: "Yayına hazırlık" karti (kayitli hal uzerinden). */
+/** Ilan detay sayfasi: "Ready to publish" karti (kayitli hal uzerinden). */
 export function ListingReadinessCard({ result }: { result: ReadinessResult }) {
   const t = useT();
   if (!result.applicable) return null;

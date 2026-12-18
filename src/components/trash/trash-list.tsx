@@ -15,7 +15,7 @@ import type { TrashItemDTO } from "@/lib/trash/service";
 import { useLocale, useT } from "@/lib/i18n/client";
 import type { TFunction } from "@/lib/i18n/translate";
 
-const INTL_LOCALES = { tr: "tr-TR", en: "en-GB", de: "de-DE" } as const;
+const INTL_LOCALES = { en: "en-US" } as const;
 
 function summary(item: TrashItemDTO, t: TFunction): string {
   const parts = COUNT_LABELS.filter(([k]) => item.counts[k] > 0 && k !== "unlinkedListings" && k !== "importedRemoved")

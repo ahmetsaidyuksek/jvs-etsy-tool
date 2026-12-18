@@ -49,14 +49,14 @@ describe("toplu duzenleme: 3 varyasyon", () => {
   });
 
   it("3. varyasyon dogrulamasi: ad/deger/benzersizlik", () => {
-    assert.match(errs({ variation_3_values: "A" }).variation_3_name ?? "", /ad/i);
-    assert.match(errs({ variation_3_name: "Style" }).variation_3_values ?? "", /gerekli/);
+    assert.match(errs({ variation_3_values: "A" }).variation_3_name ?? "", /name/i);
+    assert.match(errs({ variation_3_name: "Style" }).variation_3_values ?? "", /required/);
     assert.match(errs({ variation_3_name: "x".repeat(21), variation_3_values: "A" }).variation_3_name ?? "", /20/);
-    assert.match(errs({ variation_3_name: "Style", variation_3_values: "A (B)" }).variation_3_values ?? "", /parantez/);
-    assert.match(errs({ variation_3_name: "Style", variation_3_values: "A, A" }).variation_3_values ?? "", /benzersiz/);
+    assert.match(errs({ variation_3_name: "Style", variation_3_values: "A (B)" }).variation_3_values ?? "", /parentheses/);
+    assert.match(errs({ variation_3_name: "Style", variation_3_values: "A, A" }).variation_3_values ?? "", /unique/);
     assert.match(
       errs({ variation_1_name: "Size", variation_1_values: "S", variation_3_name: "size", variation_3_values: "A" }).variation_3_name ?? "",
-      /farklı/,
+      /different/,
     );
   });
 

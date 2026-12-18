@@ -47,7 +47,7 @@ export async function collectBackup(now: Date = new Date()): Promise<BackupFile>
   const tables: Record<string, { fields: { name: string; type: string }[]; rows: Record<string, unknown>[] }> = {};
   for (const [name, meta] of models) {
     const d = (prisma as unknown as Record<string, Delegate | undefined>)[lowerFirst(name)];
-    if (!d) throw new Error(`Delege bulunamadi: ${name}`);
+    if (!d) throw new Error(`Database delegate not found: ${name}`);
     tables[name] = {
       fields: meta.fields.map((f) => ({ name: f.name, type: f.type })),
       rows: await d.findMany(),
@@ -64,21 +64,21 @@ function countRows(b: BackupFile): number {
   return Object.values(b.tables).reduce((n, t) => n + t.rows.length, 0);
 }
 
-/** Yedegi gzip + AES-256-GCM ile Drive'daki "Yedekler" klasorune yukler; son 8'i tutar. Asla atmaz. */
+/** Yedegi gzip + AES-256-GCM ile Drive'daki "Backups" klasorune yukler; son 8'i tutar. Asla atmaz. */
 export async function runDriveBackup(trigger: "cron" | "manual"): Promise<DriveBackupResult> {
   const finish = async (r: DriveBackupResult): Promise<DriveBackupResult> => {
     if (r.ok) {
       await logActivity({
         action: "backup.drive",
         entityType: "backup",
-        label: `Drive yedeği alındı: ${r.fileName}`,
+        label: `Backed up to Drive: ${r.fileName}`,
         details: { trigger, bytes: r.bytes, tables: r.tables, rows: r.rows, trashed: r.trashed },
       });
     } else {
       await logActivity({
         action: "backup.drive",
         entityType: "backup",
-        label: `Drive yedeği alınamadı: ${r.message}`,
+        label: `Drive backup failed: ${r.message}`,
         details: { trigger, reason: r.reason },
         level: r.reason === "error" ? "error" : "warn",
       });
@@ -90,10 +90,10 @@ export async function runDriveBackup(trigger: "cron" | "manual"): Promise<DriveB
   try {
     const secret = process.env.SESSION_SECRET;
     if (!secret || secret.length < 32) {
-      return finish({ ok: false, reason: "no-secret", message: "SESSION_SECRET tanımlı değil." });
+      return finish({ ok: false, reason: "no-secret", message: "SESSION_SECRET is missing." });
     }
     if (!(await getConnectionInfo())) {
-      return finish({ ok: false, reason: "not-connected", message: "Google Drive bağlı değil; yedek atlandı." });
+      return finish({ ok: false, reason: "not-connected", message: "Backup skipped. Google Drive is disconnected." });
     }
     const now = new Date();
     const backup = await collectBackup(now);
@@ -122,8 +122,8 @@ export async function runDriveBackup(trigger: "cron" | "manual"): Promise<DriveB
       trashed,
     });
   } catch (err) {
-    const message = err instanceof DriveError ? err.message : "Yedek alınamadı.";
-    console.error("[backup] hata:", err instanceof Error ? err.name : "hata");
+    const message = err instanceof DriveError ? err.message : "Backup failed.";
+    console.error("[backup] error:", err instanceof Error ? err.name : "error");
     return finish({ ok: false, reason: "error", message });
   }
 }

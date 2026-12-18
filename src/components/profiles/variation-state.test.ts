@@ -62,7 +62,7 @@ test("üretim profili: model -> form -> girdi -> model aynı etkin hücreleri ve
   }
 });
 
-test("form -> girdi: grup alanı yok, renk tonu yalnız renk varyasyonuna", () => {
+test("form -> girdi: grup alanı yok, renk tonu yalnız color variationna", () => {
   const model = rowToModel(productionRow("both"));
   const input = formToInput(formFromModel(model, "all"));
   assert.equal("groups" in input.variations[0], false);
@@ -113,7 +113,7 @@ test("varyasyon silme: kip uyarlanır, kombinasyon ayarları temizlenir; ekleme 
   assert.equal(addVariation({ ...form, vars: form.vars.slice(0, 2) }).vars.length, 3);
 });
 
-test("en fazla bir renk varyasyonu", () => {
+test("en fazla bir color variation", () => {
   const form = threeVars();
   assert.equal(setIsColor(form, 0, true).vars[0].isColor, false);
   const off = setIsColor(form, 1, false);
@@ -122,8 +122,8 @@ test("en fazla bir renk varyasyonu", () => {
 
 test("addValuesTo: doğrulama, tekrar ve sınır; '/' düz metindir", () => {
   const v = emptyVariation("Size");
-  assert.match(addValuesTo(v, ["Bad (x)"]).error ?? "", /parantez/);
-  assert.match(addValuesTo(v, ["An extra long size name"]).error ?? "", /en fazla 20/);
+  assert.match(addValuesTo(v, ["Bad (x)"]).error ?? "", /parentheses/);
+  assert.match(addValuesTo(v, ["An extra long size name"]).error ?? "", /at most 20/);
   const ok = addValuesTo(v, ["S", "M"]);
   assert.deepEqual(ok.v.rows.map((r) => r.value), ["S", "M"]);
   const dup = addValuesTo(ok.v, ["m", "L"]);
@@ -131,7 +131,7 @@ test("addValuesTo: doğrulama, tekrar ve sınır; '/' düz metindir", () => {
   assert.deepEqual(dup.skipped, ["m"]);
   assert.deepEqual(addValuesTo(emptyVariation("Size"), ["Short Sleeve / S"]).v.rows.map((r) => r.value), ["Short Sleeve / S"]);
   const many = Array.from({ length: MAX_VALUES + 1 }, (_, i) => `V${i}`);
-  assert.match(addValuesTo(v, many).error ?? "", /en fazla 70/);
+  assert.match(addValuesTo(v, many).error ?? "", /70/);
 });
 
 test("değer yeniden adlandırma anahtarı korur; taşıma sırayı değiştirir", () => {
@@ -187,7 +187,7 @@ test("ürün sınırı: 3 varyasyonda 2500, fiyat 'all' ise 400; 2 varyasyonda 4
   const all = comboStats({ ...form, mode: "all" });
   assert.equal(all.total, 1200);
   assert.equal(all.cap, 400);
-  assert.match(all.limitError ?? "", /en fazla 400/);
+  assert.match(all.limitError ?? "", /Maximum 400/);
   const one = comboStats({ ...form, mode: "variation:0" });
   assert.equal(one.cap, 2500);
   assert.equal(one.limitError, null);

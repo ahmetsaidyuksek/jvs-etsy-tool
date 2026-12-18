@@ -202,34 +202,34 @@ export { parsePersonalizationConfig, parsePriceVaryOn };
 // --- Dogrulama ---------------------------------------------------------------
 
 const sizeInputSchema = z.object({
-  value: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Beden adı"))),
+  value: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Size name"))),
   /** Dolar; bos ise baz fiyat */
-  price: usdPrice("Beden fiyatı").nullable().optional(),
+  price: usdPrice("Size price").nullable().optional(),
   /** Dolar; bos ise baz maliyet */
-  cost: z.number("Beden maliyeti sayı olmalı").min(0, "Maliyet negatif olamaz").max(100000).nullable().optional(),
+  cost: z.number("Size cost must be numeric").min(0, "Cost cannot be negative").max(100000).nullable().optional(),
 });
 
 const colorInputSchema = z.object({
-  value: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Renk adı"))),
-  shade: z.enum(SHADES, "Ton açık veya koyu olmalı"),
+  value: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Color name"))),
+  shade: z.enum(SHADES, "Tone must be light or dark"),
   /** Dolar; renge gore fiyat kipinde. Bos ise baz fiyat */
-  price: usdPrice("Renk fiyatı").nullable().optional(),
+  price: usdPrice("Color price").nullable().optional(),
   /** Dolar; renge gore fiyat kipinde. Bos ise baz maliyet */
-  cost: z.number("Renk maliyeti sayı olmalı").min(0, "Maliyet negatif olamaz").max(100000).nullable().optional(),
+  cost: z.number("Color cost must be numeric").min(0, "Cost cannot be negative").max(100000).nullable().optional(),
 });
 
 const cellInputSchema = z.object({
   size: z.string().trim().min(1),
   color: z.string().trim().min(1),
   /** Dolar; bos ise beden/baz fiyat */
-  price: usdPrice("Hücre fiyatı").nullable().optional(),
+  price: usdPrice("Cell price").nullable().optional(),
   /** Dolar; bos ise beden/baz maliyet */
-  cost: z.number("Hücre maliyeti sayı olmalı").min(0, "Maliyet negatif olamaz").max(100000).nullable().optional(),
+  cost: z.number("Cell cost must be numeric").min(0, "Cost cannot be negative").max(100000).nullable().optional(),
   /** false = bu kombinasyon sunulmaz; yoksa etkin */
   enabled: z.boolean().optional(),
 });
 
-const optionalPositive = z.number("Sayı olmalı").positive("Sıfırdan büyük olmalı").max(1_000_000).nullable().optional();
+const optionalPositive = z.number("Enter a number").positive("Must be positive").max(1_000_000).nullable().optional();
 
 function hasDuplicates(values: string[]): boolean {
   return new Set(values.map((v) => v.trim().toLowerCase())).size !== values.length;
@@ -237,31 +237,31 @@ function hasDuplicates(values: string[]): boolean {
 
 export const profileInputSchema = z
   .object({
-    name: z.string().trim().min(1, "Profil adı gerekli").max(80, "Profil adı en fazla 80 karakter"),
+    name: z.string().trim().min(1, "Profile name required").max(80, "Profile name cannot exceed 80 characters"),
     isActive: z.boolean().default(true),
-    description: z.string().trim().min(1, "Açıklama gerekli").max(13000, "Açıklama en fazla 13000 karakter"),
-    price: usdPrice("Baz fiyat"),
+    description: z.string().trim().min(1, "Description is required").max(13000, "Description cannot exceed 13,000 characters"),
+    price: usdPrice("Base price"),
     quantity: quantityNumber().default(QUANTITY_MAX),
-    sizeName: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Beden özelliği adı"))).default("Size"),
+    sizeName: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Size property name"))).default("Size"),
     sizes: z
       .array(sizeInputSchema)
       .max(MAX_SIZES, `En fazla ${MAX_SIZES} beden eklenebilir`)
-      .refine((rows) => !hasDuplicates(rows.map((r) => r.value)), "Beden adları benzersiz olmalı")
+      .refine((rows) => !hasDuplicates(rows.map((r) => r.value)), "Size names must be unique")
       .default([]),
-    colorName: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Renk özelliği adı"))).default("Color"),
+    colorName: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Color property name"))).default("Color"),
     colors: z
       .array(colorInputSchema)
       .max(MAX_COLORS, `En fazla ${MAX_COLORS} renk eklenebilir`)
-      .refine((rows) => !hasDuplicates(rows.map((r) => r.value)), "Renk adları benzersiz olmalı")
+      .refine((rows) => !hasDuplicates(rows.map((r) => r.value)), "Color names must be unique")
       .default([]),
-    taxonomyId: z.number().int().positive("Kategori ID pozitif tam sayı olmalı").nullable().optional(),
+    taxonomyId: z.number().int().positive("Category ID must be a positive whole number").nullable().optional(),
     shippingProfileId: z.string().trim().min(1).nullable().optional(),
     returnPolicyId: z.string().trim().min(1).nullable().optional(),
     readinessStateId: z.string().trim().min(1).nullable().optional(),
     productionPartnerIds: z.array(z.string().trim().min(1)).max(20).default([]),
     materials: materialsSchema.default([]),
-    whoMade: z.enum(WHO_MADE, "Geçersiz 'kim yaptı' değeri").default("i_did"),
-    whenMade: z.enum(WHEN_MADE, "Geçersiz 'ne zaman yapıldı' değeri").default("made_to_order"),
+    whoMade: z.enum(WHO_MADE, "Invalid maker").default("i_did"),
+    whenMade: z.enum(WHEN_MADE, "Invalid production date").default("made_to_order"),
     isDigital: z.boolean().default(false),
     isSupply: z.boolean().default(false),
     tags: tagsSchema.default([]),
@@ -274,7 +274,7 @@ export const profileInputSchema = z
     itemDimensionsUnit: z.enum(DIMENSION_UNITS).nullable().optional(),
     shouldAutoRenew: z.boolean().default(true),
     isTaxable: z.boolean().default(true),
-    attributes: z.array(attributeInputSchema).max(60, "En fazla 60 kategori özelliği").default([]),
+    attributes: z.array(attributeInputSchema).max(60, "Up to 60 category attributes").default([]),
     personalization: personalizationConfigSchema.default({
       enabled: false,
       required: false,
@@ -284,33 +284,33 @@ export const profileInputSchema = z
     }),
     cells: z.array(cellInputSchema).max(MAX_PRODUCTS).default([]),
     /** Fiyat kipi; verilmezse (undefined) mevcut deger korunur, null = eski davranis */
-    priceVaryOn: z.enum(PRICE_VARY_ON, "Geçersiz fiyat kipi").nullable().optional(),
+    priceVaryOn: z.enum(PRICE_VARY_ON, "Invalid pricing mode").nullable().optional(),
     /**
      * GENEL varyasyonlar (dolar). Verilirse eski sizes/colors/cells/priceVaryOn alanlari YOK SAYILIR.
      * Verilmezse eski alanlar genel modele cevrilir (variations/legacy.ts).
      */
     variations: variationsInputSchema.optional(),
-    baseCost: z.number("Baz maliyet sayı olmalı").min(0, "Baz maliyet negatif olamaz").max(100000).nullable().optional(),
+    baseCost: z.number("Base cost must be numeric").min(0, "Base cost cannot be negative").max(100000).nullable().optional(),
     buyerShipping: z
-      .number("Kargo ücreti sayı olmalı")
-      .min(0, "Kargo ücreti negatif olamaz")
+      .number("Shipping must be numeric")
+      .min(0, "Shipping cannot be negative")
       .max(100000)
       .nullable()
       .optional(),
     notes: z.string().trim().max(2000, "Not en fazla 2000 karakter").nullable().optional(),
     /** Marka katalogu modeli; verilmezse (undefined) mevcut deger korunur, null = temizle */
-    catalogStyle: z.string().trim().refine(isCatalogStyleKey, "Geçersiz katalog modeli").nullable().optional(),
+    catalogStyle: z.string().trim().refine(isCatalogStyleKey, "Invalid catalog model").nullable().optional(),
   })
   .refine((p) => p.itemWeight == null || p.itemWeightUnit != null, {
-    message: "Ağırlık için birim seçin",
+    message: "Select a weight unit",
     path: ["itemWeightUnit"],
   })
   .refine(
     (p) => [p.itemLength, p.itemWidth, p.itemHeight].every((d) => d == null) || p.itemDimensionsUnit != null,
-    { message: "Boyutlar için birim seçin", path: ["itemDimensionsUnit"] },
+    { message: "Select a dimension unit", path: ["itemDimensionsUnit"] },
   )
   .refine((p) => p.sizes.length === 0 || p.colors.length === 0 || p.sizes.length * p.colors.length <= MAX_PRODUCTS, {
-    message: `Beden × renk sayısı en fazla ${MAX_PRODUCTS} olabilir (Etsy sınırı)`,
+    message: `Size × color count cannot exceed ${MAX_PRODUCTS} (Etsy limit)`,
     path: ["colors"],
   })
   .refine(
@@ -324,7 +324,7 @@ export const profileInputSchema = z
         return sizes.includes(s) && colors.includes(c);
       }).length;
     },
-    { message: "En az bir beden/renk kombinasyonu etkin olmalı", path: ["cells"] },
+    { message: "Enable at least one size and color combination", path: ["cells"] },
   );
 
 /** Dolar cinsinden ham girdi (varsayilanlar uygulanmadan). */

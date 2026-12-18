@@ -38,11 +38,11 @@ export function planSectionsEtsy(input: {
           id: `title:${linked.id}`,
           action: "update",
           label: linked.name,
-          detail: `Etsy'deki ad "${title}". Ad farkı yalnızca bilgi: Etsy'de bölüm adı değiştirilmez, yerel ad korunur.`,
+          detail: `Etsy name: "${title}". Both names will remain unchanged.`,
           informational: true,
         });
       } else {
-        items.push({ id: `ok:${linked.id}`, action: "unchanged", label: linked.name, detail: "Etsy ile eşli." });
+        items.push({ id: `ok:${linked.id}`, action: "unchanged", label: linked.name, detail: "Linked to Etsy." });
       }
       continue;
     }
@@ -55,7 +55,7 @@ export function planSectionsEtsy(input: {
         id: `link:${match.id}:${r.id}`,
         action: "link",
         label: match.name,
-        detail: `Etsy bölümü "${title}" ile bağlanır. Bölüm "içe aktarılan" sayılır: Etsy'de değiştirilemez.`,
+        detail: `Link to Etsy section "${title}" as a read-only import.`,
         payload: { sectionId: match.id, etsySectionId: r.id },
       });
       continue;
@@ -64,7 +64,7 @@ export function planSectionsEtsy(input: {
       id: `create-local:${r.id}`,
       action: "create",
       label: title,
-      detail: "Etsy'de var, uygulamada yok: yerel bölüm oluşturulur (Etsy'ye yazılmaz).",
+      detail: "Create a local section for this Etsy section.",
       payload: { etsySectionId: r.id, title },
     });
   }
@@ -81,7 +81,7 @@ export function planSectionsEtsy(input: {
           id: `missing:${s.id}`,
           action: "mark-missing",
           label: s.name,
-          detail: `Etsy bölümü #${s.etsySectionId} mağazada bulunamadı. Uygulama hiçbir şeyi değiştirmez.`,
+          detail: `Section #${s.etsySectionId} not found on Etsy. No changes.`,
           informational: true,
         });
       }
@@ -92,7 +92,7 @@ export function planSectionsEtsy(input: {
         id: `missing:${s.id}`,
         action: "mark-missing",
         label: s.name,
-        detail: "İçe aktarılan bölüm Etsy'de bulunamadı; Etsy'ye hiçbir zaman yazılmaz.",
+        detail: "Imported section missing on Etsy. Writes are blocked.",
         informational: true,
       });
       continue;
@@ -103,7 +103,7 @@ export function planSectionsEtsy(input: {
       continue;
     }
     if (createdTitles.has(norm(s.name))) {
-      warnings.push(`"${s.name}" aynı adlı başka bir bölümle çakışıyor; Etsy'de yinelenmemesi için atlandı.`);
+      warnings.push(`Skipped duplicate section "${s.name}".`);
       continue;
     }
     createdTitles.add(norm(s.name));
@@ -111,13 +111,13 @@ export function planSectionsEtsy(input: {
       id: `create-etsy:${s.id}`,
       action: "create",
       label: s.name,
-      detail: "Uygulamada var, Etsy'de yok: Etsy'de yeni bölüm oluşturulur.",
+      detail: "Create this local section on Etsy.",
       payload: { sectionId: s.id, target: "etsy" },
     });
   }
   if (blockedByWrites > 0) {
-    warnings.push(`${blockedByWrites} yerel bölüm Etsy'de oluşturulabilirdi ancak Etsy'ye yazma şu an kapalı; atlandı.`);
+    warnings.push(`Skipped ${blockedByWrites} local sections because Etsy writes are disabled.`);
   }
 
-  return buildPlan("sections-etsy", "Bölümler ↔ Etsy", items, warnings);
+  return buildPlan("sections-etsy", "Sections ↔ Etsy", items, warnings);
 }

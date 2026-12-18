@@ -126,7 +126,7 @@ function enabledMap(entries: readonly PriceMatrixEntry[]): Map<string, boolean> 
 }
 
 /** Fiyat kipi gosterimi (null = otomatik/eski). */
-const modeLabel = (m: PriceVaryOn | null): string => (m ? PRICE_VARY_LABELS[m] : "Otomatik");
+const modeLabel = (m: PriceVaryOn | null): string => (m ? PRICE_VARY_LABELS[m] : "Auto");
 
 // --- Elle duzenleme tespiti ----------------------------------------------------------------
 
@@ -237,7 +237,7 @@ export function diffPricing(profile: PricingProfile, listing: PropagationListing
   if (added.length > 0 || removed.length > 0) {
     lines.push([...added.map((v) => `+${v.value}`), ...removed.map((v) => `−${v.value}`)].join(", "));
   }
-  if (orderDiffers) lines.push("Beden/renk sırası değişiyor");
+  if (orderDiffers) lines.push("Size or color order will change");
 
   // Fiyatlar
   const storedMatrix = matrixMap(listing.priceMatrix);
@@ -265,7 +265,7 @@ export function diffPricing(profile: PricingProfile, listing: PropagationListing
   const fromMode = listing.priceVaryOn ?? null;
   const toMode = desired.priceVaryOn ?? null;
   const modeChanged = fromMode !== toMode;
-  if (modeChanged) lines.push(`Fiyat kipi: ${modeLabel(fromMode)} → ${modeLabel(toMode)}`);
+  if (modeChanged) lines.push(`Pricing mode: ${modeLabel(fromMode)} → ${modeLabel(toMode)}`);
 
   // Etkin / devre disi kombinasyonlar (yalnizca iki tarafta da bulunan kombinasyonlar karsilastirilir)
   const storedEnabled = enabledMap(listing.priceMatrix);
@@ -281,23 +281,23 @@ export function diffPricing(profile: PricingProfile, listing: PropagationListing
     const toOn = [...desiredEnabled.values()].filter(Boolean).length;
     lines.push(
       fromOn !== toOn
-        ? `Etkin kombinasyon ${fromOn} → ${toOn}`
-        : `${enabledDiffCount} kombinasyonun etkin durumu değişiyor`,
+        ? `Active combinations ${fromOn} → ${toOn}`
+        : `Availability changes for ${enabledDiffCount} combinations`,
     );
   }
   const priceChanged =
     listingPriceChanged || cellChanges.length > 0 || matrixShapeDiffers || variationPriceChanged || modeChanged || enabledChanged;
 
-  if (listingPriceChanged) lines.push(`Fiyat ${money(listing.price)} → ${money(desired.priceCents)}`);
+  if (listingPriceChanged) lines.push(`Price ${money(listing.price)} → ${money(desired.priceCents)}`);
   for (const c of cellChanges.slice(0, MAX_CELL_LINES)) lines.push(`${keyLabel(c.keys)} ${money(c.from)} → ${money(c.to)}`);
-  if (cellChanges.length > MAX_CELL_LINES) lines.push(`… ve ${cellChanges.length - MAX_CELL_LINES} hücre daha`);
-  if (lines.length === 0 && (matrixShapeDiffers || variationPriceChanged)) lines.push("Fiyat tablosu yeniden oluşturulacak");
+  if (cellChanges.length > MAX_CELL_LINES) lines.push(`… and ${cellChanges.length - MAX_CELL_LINES} more cells`);
+  if (lines.length === 0 && (matrixShapeDiffers || variationPriceChanged)) lines.push("Pricing table will be rebuilt");
 
   const blockedReason =
     desired.noCompatibleColor
-      ? "SKU mürekkebine uyan renk kalmadı"
+      ? "No colors match the SKU ink"
       : desired.priceMatrix.length > 0 && !desired.priceMatrix.some((e) => e.enabled !== false)
-        ? "Etkin beden/renk kombinasyonu kalmadı"
+        ? "No active size and color combinations"
         : null;
 
   return {
@@ -373,13 +373,13 @@ export function diffMedia(media: PropagationMedia, listing: PropagationListing):
   const videoChanged = curVideo !== media.videoDriveFileId;
 
   const lines: string[] = [];
-  if (addedCount > 0) lines.push(`+${addedCount} sabit görsel`);
-  if (removed.length > 0) lines.push(`−${removed.length} sabit görsel`);
-  if (orderDiffers) lines.push(media.position === "before" ? "Fixed Images mockup'lardan öne alınacak" : "Fixed Images mockup'lardan sonraya alınacak");
-  if (videoChanged) lines.push(curVideo === null ? "Video eklenecek" : media.videoDriveFileId === null ? "Video kaldırılacak" : "Video değişecek");
+  if (addedCount > 0) lines.push(`+${addedCount} fixed images`);
+  if (removed.length > 0) lines.push(`−${removed.length} fixed images`);
+  if (orderDiffers) lines.push(media.position === "before" ? "Fixed images will appear before mockups" : "Fixed images will appear after mockups");
+  if (videoChanged) lines.push(curVideo === null ? "Video will be added" : media.videoDriveFileId === null ? "Video will be removed" : "Video will change");
 
   const blockedReason =
-    photosChanged && desiredImages.length > MAX_IMAGES ? `Etsy ${MAX_IMAGES} görsel sınırını aşar (${desiredImages.length})` : null;
+    photosChanged && desiredImages.length > MAX_IMAGES ? `Exceeds the Etsy limit of ${MAX_IMAGES} images (${desiredImages.length})` : null;
 
   return {
     changed: photosChanged || videoChanged,
@@ -425,8 +425,8 @@ export function planListing(profile: PricingProfile, media: PropagationMedia, li
   const blockedReasons: string[] = [];
   const pBlocked = pDiff.changed && pDiff.blockedReason !== null && !pLocked;
   const mBlocked = mDiff.changed && mDiff.blockedReason !== null && !mLocked;
-  if (pBlocked) blockedReasons.push(`Fiyat/varyasyon: ${pDiff.blockedReason}`);
-  if (mBlocked) blockedReasons.push(`Görseller: ${mDiff.blockedReason}`);
+  if (pBlocked) blockedReasons.push(`Price/variation: ${pDiff.blockedReason}`);
+  if (mBlocked) blockedReasons.push(`Images: ${mDiff.blockedReason}`);
   const pricing: GroupPlan<PricingDiff> = {
     locked: pLocked,
     diff: pDiff,

@@ -2,7 +2,7 @@
 
 Bu rehber, tasarım dosyasından Etsy'deki taslak ilana kadar olan yolu adım adım anlatır. Her özelliğin ne yaptığı için bkz. [features.md](features.md); kurulum ve ortam değişkenleri için [README.md](README.md).
 
-Yerelde http://localhost:3000 adresini veya Vercel projenin adresini aç. Giriş tek şifrelidir (`APP_PASSWORD`). Üst çubuktaki **TR / EN / DE** düğmesiyle dili, tema düğmesiyle açık/koyu modu değiştirebilirsin.
+Yerelde http://localhost:3000 adresini veya Vercel projenin adresini aç. Giriş tek şifrelidir (`APP_PASSWORD`). Arayüz İngilizcedir. Üst çubuktaki tema düğmesiyle açık/koyu modu değiştirebilirsin.
 
 Sol kenar çubuğu: **Ana sayfa**, **Liste üret**, **İlanlar**; **Araçlar** (Bölümler, Niş takvimi, Niş bulucu, Profiller, Katalog, Mockup şablonları, Mockup üret, Boşluk kırp); **Sistem** (Sağlık ve senkron, Silinenler, Günlük, Ayarlar, Çıkış yap). Üst çubukta **zil**: Kurulum ve Bildirimler. **Ctrl+K** ile her şeyi arayabilirsin.
 

@@ -171,7 +171,7 @@ export async function importDesignFilesAction(input: z.input<typeof importDesign
       action: "upload.import",
       entityType: "sku",
       entityId: parsed.data.skuId,
-      label: `Drive'dan ${r.added} tasarım dosyası eklendi`,
+      label: `Added ${r.added} design file${r.added === 1 ? "" : "s"} from Drive`,
       details: { files: r.added },
     });
     revalidateSku();
@@ -183,7 +183,7 @@ export async function importDesignFilesAction(input: z.input<typeof importDesign
 
 export async function updateSkuNotesAction(skuId: string, notes: string): Promise<ActionResult> {
   await requireSession();
-  const parsed = z.object({ skuId: idSchema, notes: z.string().max(2000, "Not en fazla 2000 karakter olabilir.") }).safeParse({ skuId, notes });
+  const parsed = z.object({ skuId: idSchema, notes: z.string().max(2000, "Notes cannot exceed 2,000 characters.") }).safeParse({ skuId, notes });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? (await tr("srv.invalidValue")) };
   try {
     await updateSkuNotes(parsed.data.skuId, parsed.data.notes);
@@ -233,7 +233,7 @@ export async function moveSkuAction(skuId: string, targetSectionId: string): Pro
       action: "edit.sku_move",
       entityType: "sku",
       entityId: parsed.data.skuId,
-      label: `SKU taşındı: ${r.oldCode} → ${r.newCode}`,
+      label: `Moved SKU ${r.oldCode} → ${r.newCode}`,
       details: { from: r.oldCode, to: r.newCode, sectionId: r.sectionId, warnings: r.warnings.length },
       level: r.warnings.length ? "warn" : "info",
     });

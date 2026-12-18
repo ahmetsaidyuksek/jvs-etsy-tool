@@ -716,7 +716,7 @@ export function ProfileForm({
                     />
                     <FieldError message={errors.notes} />
                   </div>
-                  {/* Fiyat yalnizca "Varyasyon ve fiyat" adiminda duzenlenir. */}
+                  {/* Fiyat yalnizca "Variations & price" adiminda duzenlenir. */}
                   <div className="space-y-1.5">
                     <Label htmlFor="quantity">{t("profiles.editor.product.quantity", { min: QUANTITY_MIN, max: QUANTITY_MAX })}</Label>
                     <Input

@@ -65,7 +65,7 @@ export async function saveNicheIdeaAction(input: z.input<typeof ideaSchema>): Pr
   if (!p.success) return fail(new NicheError("niche.err.empty"));
   try {
     const idea = await upsertIdea(p.data);
-    await logActivity({ action: "edit.niche_idea", entityType: "niche", entityId: idea.id, label: `Niş takibe alındı: ${idea.keyword}`, details: { season: idea.seasonKey ?? "", status: idea.status } });
+    await logActivity({ action: "edit.niche_idea", entityType: "niche", entityId: idea.id, label: `Started tracking niche ${idea.keyword}`, details: { season: idea.seasonKey ?? "", status: idea.status } });
     revalidatePath("/nisler");
     revalidatePath("/bolumler/takvim");
     revalidatePath("/");
@@ -90,7 +90,7 @@ export async function updateNicheIdeaAction(id: string, patch: z.input<typeof pa
   try {
     const idea = await updateIdea(pid.data, p.data);
     if (!idea) return fail(new Error("not-found"));
-    await logActivity({ action: "edit.niche_idea", entityType: "niche", entityId: idea.id, label: `Niş güncellendi: ${idea.keyword}`, details: { ...p.data, notes: p.data.notes !== undefined ? "…" : undefined } });
+    await logActivity({ action: "edit.niche_idea", entityType: "niche", entityId: idea.id, label: `Updated niche ${idea.keyword}`, details: { ...p.data, notes: p.data.notes !== undefined ? "…" : undefined } });
     revalidatePath("/nisler");
     revalidatePath("/bolumler/takvim");
     revalidatePath("/");
@@ -106,7 +106,7 @@ export async function deleteNicheIdeaAction(id: string): Promise<NicheActionResu
   if (!pid.success) return fail(new NicheError("niche.err.empty"));
   try {
     const removed = await deleteIdea(pid.data);
-    if (removed) await logActivity({ action: "edit.niche_idea_remove", entityType: "niche", entityId: pid.data, label: `Niş takipten çıkarıldı: ${removed.keyword}` });
+    if (removed) await logActivity({ action: "edit.niche_idea_remove", entityType: "niche", entityId: pid.data, label: `Stopped tracking niche ${removed.keyword}` });
     revalidatePath("/nisler");
     revalidatePath("/bolumler/takvim");
     revalidatePath("/");
@@ -116,14 +116,14 @@ export async function deleteNicheIdeaAction(id: string): Promise<NicheActionResu
   }
 }
 
-/** Fikirlere ekle (takvimdeki +, Prompt uretici): varsa dokunmaz, yoksa "Fikir" durumunda ekler. */
+/** Fikirlere ekle (takvimdeki +, Prompt uretici): varsa dokunmaz, yoksa "Idea" durumunda ekler. */
 export async function addIdeaAction(keyword: string, seasonKey: string | null): Promise<NicheActionResult<{ idea: NicheIdeaDTO; created: boolean }>> {
   await requireSession();
   const p = z.object({ keyword: z.string().min(2).max(200), seasonKey: seasonSchema }).safeParse({ keyword, seasonKey });
   if (!p.success) return fail(new NicheError("niche.err.empty"));
   try {
     const r = await addIdea(p.data.keyword, p.data.seasonKey);
-    if (r.created) await logActivity({ action: "edit.niche_idea", entityType: "niche", entityId: r.idea.id, label: `Fikirlere eklendi: ${r.idea.keyword}`, details: { season: r.idea.seasonKey ?? "" } });
+    if (r.created) await logActivity({ action: "edit.niche_idea", entityType: "niche", entityId: r.idea.id, label: `Added ${r.idea.keyword} to Ideas`, details: { season: r.idea.seasonKey ?? "" } });
     revalidatePath("/nisler");
     revalidatePath("/bolumler/takvim");
     return { ok: true, data: r };

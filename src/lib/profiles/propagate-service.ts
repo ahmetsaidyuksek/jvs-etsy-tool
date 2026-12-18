@@ -117,7 +117,7 @@ export type PropagationPreview = {
   items: PreviewItem[];
 };
 
-const GROUP_TITLES: Record<LockGroup, string> = { pricing: "Fiyat / beden-renk", media: "Görseller" };
+const GROUP_TITLES: Record<LockGroup, string> = { pricing: "Fiyat / beden-renk", media: "Images" };
 
 function groupLines(plan: ListingPlan, kind: "apply" | "locked"): PreviewGroupLines[] {
   const out: PreviewGroupLines[] = [];
@@ -202,7 +202,7 @@ export type ApplyResult = {
   lockedSkipped: number;
   /** Uygulanamayan ilan sayisi */
   blocked: number;
-  /** Etsy'ye gonderilmis olup "Değişti" durumuna gecen ilan sayisi */
+  /** Etsy'ye gonderilmis olup "Changed" durumuna gecen ilan sayisi */
   markedDirty: number;
 };
 

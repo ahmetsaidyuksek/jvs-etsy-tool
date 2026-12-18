@@ -52,10 +52,10 @@ describe("renkler", () => {
   test("benzersiz (buyuk/kucuk harf ve bosluk duyarsiz), gecersiz karakter reddedilir, sira", async () => {
     await svc.createColor("Black", "dark");
     await svc.createColor("  Heather   Dust ", "light");
-    await assert.rejects(svc.createColor("black", "dark"), /zaten var/);
-    await assert.rejects(svc.createColor("heather dust", "dark"), /zaten var/);
-    await assert.rejects(svc.createColor("a/b", "dark"), /karakter/);
-    await assert.rejects(svc.createColor("  ", "dark"), /boş/);
+    await assert.rejects(svc.createColor("black", "dark"), /already exists/);
+    await assert.rejects(svc.createColor("heather dust", "dark"), /already exists/);
+    await assert.rejects(svc.createColor("a/b", "dark"), /character/);
+    await assert.rejects(svc.createColor("  ", "dark"), /empty/);
     let st = await svc.getLibraryState();
     assert.deepEqual(st.colors.map((c) => [c.name, c.shade, c.rank]), [["Black", "dark", 1], ["Heather Dust", "light", 2]]);
     st = await svc.moveColor(st.colors[1].id, "up");
@@ -66,7 +66,7 @@ describe("renkler", () => {
     const st = await svc.createColor("Black", "dark");
     const c = st.colors[0];
     await mk(c.id);
-    await assert.rejects(svc.deleteColor(c.id), /1 boş mockup kullanıyor/);
+    await assert.rejects(svc.deleteColor(c.id), /used by 1 blank mockup/);
     await prisma.libraryMockup.deleteMany({});
     const after = await svc.deleteColor(c.id);
     assert.equal(after.colors.length, 0);
@@ -81,7 +81,7 @@ describe("renkler", () => {
     const p2 = await profile("P2");
     await prisma.profileMockupLink.create({ data: { profileId: p2.id, libraryMockupId: m.id, colorValue: "Siyah", rank: 1 } });
     await svc.createColor("Jet", "dark");
-    await assert.rejects(svc.updateColor(c.id, { name: "jet" }), /zaten var/);
+    await assert.rejects(svc.updateColor(c.id, { name: "jet" }), /already exists/);
     const after = await svc.updateColor(c.id, { name: "Jet Black", shade: "light" });
     assert.deepEqual([after.colors.find((x) => x.id === c.id)!.name, after.colors.find((x) => x.id === c.id)!.shade], ["Jet Black", "light"]);
     assert.equal(after.mockups[0].fileName, "Jet Black - Hoodie - Kadın.png");
@@ -107,7 +107,7 @@ describe("mockup guncelleme ve kutular", () => {
     assert.equal(row.fileName, "White - Short Sleeve (2).png"); // cakisma eki
     const st2 = await svc.updateLibraryMockup(m1.id, { garmentType: "Hoodie", genders: ["Kadın", "Erkek"], placements: ["Ön"], views: ["Model"], viewNote: "plaj" });
     assert.equal(st2.mockups.find((x) => x.id === m1.id)!.fileName, "White - Hoodie - Kadın + Erkek - Ön - Model - plaj.png");
-    await assert.rejects(svc.updateLibraryMockup(m1.id, { viewNote: "x".repeat(41) }), /40 karakter/);
+    await assert.rejects(svc.updateLibraryMockup(m1.id, { viewNote: "x".repeat(41) }), /40 characters/);
   });
 
   test("kutular kutuphanedeki hedeflere uygulanir (profil siniri yok); kaynak etkilenmez", async () => {
@@ -124,7 +124,7 @@ describe("mockup guncelleme ve kutular", () => {
       assert.equal(areas[0].rotation, 10);
       assert.notEqual(areas[0].id, "b1");
     }
-    await assert.rejects(svc.applyBoxesToLibraryMockups(src.id, [], ["missing"]), /Geçerli hedef/);
+    await assert.rejects(svc.applyBoxesToLibraryMockups(src.id, [], ["missing"]), /valid target/);
   });
 });
 
@@ -221,7 +221,7 @@ describe("ana görsel (profil + etkin renk başına en fazla bir)", () => {
 
     await svc.setLinkPrimary(p.id, w1.id, false);
     assert.equal((await svc.getProfileLinks(p.id)).find((l) => l.mockupId === w1.id)!.isPrimary, false);
-    await assert.rejects(svc.setLinkPrimary(p.id, "yok", true), /Bağlantı bulunamadı/);
+    await assert.rejects(svc.setLinkPrimary(p.id, "yok", true), /Link not found/);
 
     const resolved = await svc.getLinkedMockupsForGeneration(p.id);
     const r1 = resolved.find((r) => r.id === b1.id)!;

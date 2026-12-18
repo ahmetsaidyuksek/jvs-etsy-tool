@@ -53,7 +53,7 @@ test("fiyat kipi: tek varyasyon -> [id]; all -> uç kimlik; 'variation:2' -> [51
 });
 
 test("fiyat kipi tutarsızsa SyncError (variation:2 iken fiyat başka varyasyona bağlı)", () => {
-  assert.throws(() => buildInventory(listing({ mode: "variation:2", price: (k) => (k[0] === "S" ? 2000 : 2500) }), 77), /tutarsız/);
+  assert.throws(() => buildInventory(listing({ mode: "variation:2", price: (k) => (k[0] === "S" ? 2000 : 2500) }), 77), /Inconsistent prices/);
 });
 
 test("kip yokken (eski) çıkarım: fiyat 2 özelliğe bağlıysa Etsy 2'yi reddeder -> TÜM özellikler", () => {
@@ -110,12 +110,12 @@ test("resolveListing: 3 varyasyon kabul; 2500 (kip tek varyasyon) ve 400 (kip al
   assert.equal(ok.inventory?.products.length, 2197);
   assert.ok(!ok.errors.some((e) => /ürün sayısı/.test(e)), ok.errors.join("|"));
   const over = resolveListing(bigListing(14, "none"), { defaults }); // 2744
-  assert.ok(over.errors.some((e) => /en fazla 2500/.test(e)));
+  assert.ok(over.errors.some((e) => /at most 2500/.test(e)));
   const all = resolveListing(bigListing(8, "both"), { defaults }); // 512, fiyat tümüne bağlı
-  assert.ok(all.errors.some((e) => /en fazla 400/.test(e)));
+  assert.ok(all.errors.some((e) => /at most 400/.test(e)));
   const four = bigListing(2, "none");
   four.variations.push({ id: "x", propertyName: "D", value: "d", price: null, quantity: null, sku: null, isEnabled: true } as never);
-  assert.ok(resolveListing(four, { defaults }).errors.some((e) => /en fazla 3 varyasyon/.test(e)));
+  assert.ok(resolveListing(four, { defaults }).errors.some((e) => /up to 3 variation properties/.test(e)));
 });
 
 test("istek: 3 varyasyonlu envanter max_variations_supported=3 ile; <=2 varyasyonda parametre YOK; yol/sahiplik sınıflaması aynı", () => {

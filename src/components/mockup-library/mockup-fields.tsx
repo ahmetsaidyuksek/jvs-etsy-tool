@@ -26,7 +26,7 @@ const CONTROL = "w-44";
 /**
  * Bos mockup alanlari: Renk (tek, kutuphane renk listesi) · Tişört türü (tek) · Cinsiyet · Tasarım yeri · Görünüm (coklu) · Açıklama.
  * Yukleme satirinda, duzenleme penceresinde ve Drive ice aktarmada ayni bilesen kullanilir (ayni gorunum).
- * `onNewColor` verilirse "Yeni renk ekle" satir ici formu acilir; basariyla eklenen rengin kimligini donmelidir.
+ * `onNewColor` verilirse "Add new color" satir ici formu acilir; basariyla eklenen rengin kimligini donmelidir.
  */
 /** Coklu secim + listeye yeni deger ekleme (Ayarlar listesine kaydedilir, yeni deger secilir). */
 function OptionPick({ id, label, kind, value, onChange, base, onAdded }: { id: string; label: string; kind: "categories" | "themes"; value: string[]; onChange: (v: string[]) => void; base: string[]; onAdded: (list: string[]) => void }) {
@@ -87,7 +87,7 @@ export function MockupFields({
   idPrefix: string;
   /** Mevcut mockup duzenlenirken: listede artik olmayan degerler kaybolmasin */
   keep?: Partial<Pick<MockupFieldsValue, "garmentType" | "genders" | "placements" | "views" | "categories" | "themes">>;
-  /** "Tasarım yeri" etiketinin yaninda ek (ör. "Kutulardan öner") */
+  /** "Design placement" etiketinin yaninda ek (ör. "Suggest from boxes") */
   placementExtra?: ReactNode;
   onNewColor?: (name: string, shade: Shade) => Promise<string | null>;
   disabled?: boolean;

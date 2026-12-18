@@ -21,13 +21,13 @@ export async function requestOrigin(): Promise<string | null> {
 /** İstemcinin bildirdiği origin gerçek istek kaynağıyla eşleşmeli. */
 export async function verifiedOrigin(claimedRaw: string): Promise<{ ok: true; origin: string } | { ok: false; error: string }> {
   const origin = await requestOrigin();
-  if (!origin) return { ok: false, error: "İstek kaynağı belirlenemedi." };
+  if (!origin) return { ok: false, error: "Could not determine request origin." };
   let claimed: string;
   try {
     claimed = new URL(claimedRaw).origin;
   } catch {
-    return { ok: false, error: "Geçersiz istek kaynağı." };
+    return { ok: false, error: "Invalid request origin." };
   }
-  if (claimed !== origin) return { ok: false, error: "İstek kaynağı eşleşmiyor." };
+  if (claimed !== origin) return { ok: false, error: "Request origin mismatch." };
   return { ok: true, origin };
 }

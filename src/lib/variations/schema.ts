@@ -6,26 +6,26 @@ import { parsePriceMode, sanitizeModel } from "./model";
 import { validateModel } from "./limits";
 
 const cost = (label: string) =>
-  z.number(`${label} sayı olmalı`).min(0, "Maliyet negatif olamaz").max(100000).nullable().optional();
+  z.number(`${label} must be numeric`).min(0, "Cost cannot be negative").max(100000).nullable().optional();
 
 const valueInput = z.object({
-  value: z.string().trim().min(1, "Değer boş olamaz"),
+  value: z.string().trim().min(1, "Value required"),
   /** Yalnizca renk varyasyonunda */
-  shade: z.enum(SHADES, "Ton açık veya koyu olmalı").optional(),
-  price: usdPrice("Değer fiyatı").nullable().optional(),
-  cost: cost("Değer maliyeti"),
+  shade: z.enum(SHADES, "Tone must be light or dark").optional(),
+  price: usdPrice("Value price").nullable().optional(),
+  cost: cost("Value cost"),
 });
 
 const variationInput = z.object({
-  name: z.string().trim().min(1, "Varyasyon adı boş olamaz"),
+  name: z.string().trim().min(1, "Variation name required"),
   isColor: z.boolean().default(false),
   values: z.array(valueInput),
 });
 
 const comboInput = z.object({
   keys: z.array(z.string().trim().min(1)).min(1).max(MAX_VARIATIONS),
-  price: usdPrice("Kombinasyon fiyatı").nullable().optional(),
-  cost: cost("Kombinasyon maliyeti"),
+  price: usdPrice("Combination price").nullable().optional(),
+  cost: cost("Combination cost"),
   enabled: z.boolean().optional(),
 });
 
@@ -38,7 +38,7 @@ export const variationsInputSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.priceMode != null && parsePriceMode(v.priceMode) === null) {
-      ctx.addIssue({ code: "custom", message: "Geçersiz fiyat kipi", path: ["priceMode"] });
+      ctx.addIssue({ code: "custom", message: "Invalid pricing mode", path: ["priceMode"] });
       return;
     }
     const err = validateModel(inputToModel(v));

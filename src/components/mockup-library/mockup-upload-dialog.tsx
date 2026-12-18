@@ -15,7 +15,7 @@ const ACCEPT = ["image/png", "image/jpeg", "image/webp"];
 let seq = 0;
 
 /**
- * "Mockup yükle" penceresi: dosyalari sec / surukle, onizle, ayrintilari sec, "Yükle".
+ * "Upload mockup" penceresi: dosyalari sec / surukle, onizle, ayrintilari sec, "Upload".
  * Pencere hemen kapanir; asil Drive yuklemesi ust bilesende arka planda surer (onSubmit).
  */
 export function MockupUploadDialog({

@@ -30,11 +30,11 @@ async function EditBody({ params }: Props) {
     const sensitive = isSensitiveField(f.name, row);
     const init = initialFormValue(f, row[f.name]);
     const reason = f.isId
-      ? "Birincil anahtar (salt okunur)"
+      ? "Primary key (read-only)"
       : f.isUpdatedAt
-        ? "@updatedAt: otomatik güncellenir"
+        ? "@updatedAt updates automatically"
         : kind === "readonly"
-          ? "Bu tür genel düzenleyicide desteklenmiyor"
+          ? "The general editor does not support this type"
           : "";
     return {
       name: f.name,

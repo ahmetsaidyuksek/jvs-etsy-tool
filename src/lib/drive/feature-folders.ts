@@ -158,7 +158,7 @@ async function moveInto(id: string, targetId: string): Promise<"moved" | "skippe
  */
 export async function setFeatureFolder(kind: FeatureFolderKind, folderId: string, opts: { move: boolean }): Promise<SetFeatureFolderResult> {
   const f = await getFile(folderId, "id,name,mimeType,trashed");
-  if (f.mimeType !== FOLDER_MIME || f.trashed) throw new DriveError("Seçilen öğe kullanılabilir bir klasör değil.", 400);
+  if (f.mimeType !== FOLDER_MIME || f.trashed) throw new DriveError("Choose a valid folder.", 400);
   let moved = 0;
   let failed = 0;
   if (opts.move) {

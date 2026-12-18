@@ -31,7 +31,7 @@ function asInkTone(v: string): InkTone {
 }
 
 function noColorsReason(inkTone: InkTone): string {
-  return inkTone === "light" ? "açık mürekkepli tasarım, profilde koyu renk yok" : "koyu mürekkepli tasarım, profilde açık renk yok";
+  return inkTone === "light" ? "light-ink design, the profile has no dark colors" : "dark-ink design, the profile has no light colors";
 }
 
 /**
@@ -42,7 +42,7 @@ function noColorsReason(inkTone: InkTone): string {
  */
 export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraftsOutcome> {
   const parsed = createDraftsSchema.safeParse(input);
-  if (!parsed.success) throw new DraftError(parsed.error.issues[0]?.message ?? "Geçersiz istek.");
+  if (!parsed.success) throw new DraftError(parsed.error.issues[0]?.message ?? "Invalid request.");
   const { skuIds, profileIds } = parsed.data;
 
   const [skuRows, profileRows] = await Promise.all([
@@ -50,23 +50,23 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
     prisma.listingProfile.findMany({ where: { id: { in: profileIds } }, select: { id: true, isActive: true, name: true } }),
   ]);
 
-  if (skuRows.length !== skuIds.length) throw new DraftError("Bazı tasarımlar bulunamadı. Sayfayı yenileyin.");
-  if (profileRows.length !== profileIds.length) throw new DraftError("Bazı profiller bulunamadı. Sayfayı yenileyin.");
+  if (skuRows.length !== skuIds.length) throw new DraftError("Some designs were not found. Refresh the page.");
+  if (profileRows.length !== profileIds.length) throw new DraftError("Some profiles were not found. Refresh the page.");
 
   const notReady = skuRows.filter((s) => s.status !== "ready");
   if (notReady.length > 0) {
-    throw new DraftError(`Dosyası yüklenmemiş tasarımlar seçilemez: ${notReady.map((s) => s.code).join(", ")}`);
+    throw new DraftError(`Upload the files for these designs first: ${notReady.map((s) => s.code).join(", ")}`);
   }
   const inactive = profileRows.filter((p) => !p.isActive);
   if (inactive.length > 0) {
-    throw new DraftError(`Pasif profiller kullanılamaz: ${inactive.map((p) => p.name).join(", ")}`);
+    throw new DraftError(`Inactive profiles cannot be used: ${inactive.map((p) => p.name).join(", ")}`);
   }
 
   const skus = skuIds.map((id) => skuRows.find((s) => s.id === id)!);
   const profiles: ProfileDTO[] = [];
   for (const id of profileIds) {
     const p = await getProfile(id);
-    if (!p) throw new DraftError("Bazı profiller bulunamadı. Sayfayı yenileyin.");
+    if (!p) throw new DraftError("Some profiles were not found. Refresh the page.");
     profiles.push(p);
   }
 
@@ -126,7 +126,7 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
         }
         const issues = (err as { issues?: { message?: string }[] } | null)?.issues;
         const message =
-          issues?.[0]?.message ?? (err instanceof Error && err.message ? err.message.slice(0, 200) : "Bilinmeyen hata");
+          issues?.[0]?.message ?? (err instanceof Error && err.message ? err.message.slice(0, 200) : "Unknown error");
         outcome.failed.push({ ...pair, reason: message });
       }
     }

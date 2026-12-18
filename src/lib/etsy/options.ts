@@ -8,33 +8,33 @@ export type Option = { value: string; label: string };
 export type TaxonomyOption = { id: number; path: string };
 
 export const WHO_MADE_LABELS: Record<WhoMade, string> = {
-  i_did: "Ben yaptım",
-  someone_else: "Başka bir şirket veya kişi (üretim ortağı)",
-  collective: "Ortak çalıştığım ekip",
+  i_did: "I did",
+  someone_else: "A member of my shop / another company or person (production partner)",
+  collective: "A collective I work with",
 };
 
 export const LISTING_STATE_LABELS: Record<ListingState, string> = {
-  draft: "Taslak",
-  active: "Aktif",
-  inactive: "Pasif",
-  sold_out: "Tükendi",
-  expired: "Süresi doldu",
+  draft: "Draft",
+  active: "Active",
+  inactive: "Inactive",
+  sold_out: "Sold out",
+  expired: "Expired",
 };
 
 export const SYNC_STATUS_LABELS: Record<SyncStatus, string> = {
-  local: "Yerel",
-  synced: "Senkron",
-  dirty: "Değişti",
-  error: "Hata",
+  local: "Local",
+  synced: "Synced",
+  dirty: "Changed",
+  error: "Error",
 };
 
 export function whenMadeLabel(v: WhenMade | string): string {
-  if (v === "made_to_order") return "Siparişe göre üretilir";
-  if (v === "before_2007") return "2007 öncesi";
-  if (v === "before_1700") return "1700 öncesi";
+  if (v === "made_to_order") return "Made to order";
+  if (v === "before_2007") return "Before 2007";
+  if (v === "before_1700") return "Before 1700";
   // Etsy'nin kaldırdığı eski değerler (veri düzeltme migration'ı bunları taşır; görünürse elle düzeltilmeli)
-  if (v === "before_2000") return "2000 öncesi (Etsy'de kaldırıldı)";
-  if (v === "2000_2009") return "2000–2009 (Etsy'de kaldırıldı)";
+  if (v === "before_2000") return "Before 2000 (removed by Etsy)";
+  if (v === "2000_2009") return "2000–2009 (removed by Etsy)";
   if (/^\d{4}_\d{4}$/.test(v)) return v.replace("_", "–");
   return v.replace("_", " ");
 }

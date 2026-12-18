@@ -1,6 +1,6 @@
 "use client";
 
-// "Varyasyonlar ve kombinasyonlar" kartı: genel (1-3) varyasyon panelleri + fiyat/maliyet/kombinasyon paneli.
+// "Variations and combinations" kartı: genel (1-3) varyasyon panelleri + fiyat/maliyet/kombinasyon paneli.
 import type { ReactNode } from "react";
 import { Info, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";

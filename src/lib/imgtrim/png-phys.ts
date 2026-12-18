@@ -40,8 +40,8 @@ function buildPhysChunk(ppm: number): Uint8Array {
 
 /** PNG baytlarina (veya var olan pHYs'in yerine) `ppm` piksel/metre yazar. Gecersiz PNG icin hata atar. */
 export function setPngPhys(png: Uint8Array, ppm: number = PPM_300): Uint8Array {
-  if (!Number.isInteger(ppm) || ppm <= 0) throw new Error("Geçersiz çözünürlük.");
-  if (png.length < 8 + 12 || PNG_SIGNATURE.some((b, i) => png[i] !== b)) throw new Error("Geçerli bir PNG değil.");
+  if (!Number.isInteger(ppm) || ppm <= 0) throw new Error("Invalid resolution.");
+  if (png.length < 8 + 12 || PNG_SIGNATURE.some((b, i) => png[i] !== b)) throw new Error("Invalid PNG.");
   const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
   const parts: Uint8Array[] = [png.subarray(0, 8)];
   let pos = 8;
@@ -51,9 +51,9 @@ export function setPngPhys(png: Uint8Array, ppm: number = PPM_300): Uint8Array {
   while (pos + 12 <= png.length) {
     const len = u32(view, pos);
     const end = pos + 12 + len;
-    if (end > png.length) throw new Error("PNG bozuk (parça taşıyor).");
+    if (end > png.length) throw new Error("Corrupt PNG chunk.");
     const type = String.fromCharCode(png[pos + 4], png[pos + 5], png[pos + 6], png[pos + 7]);
-    if (first && type !== "IHDR") throw new Error("PNG bozuk (IHDR yok).");
+    if (first && type !== "IHDR") throw new Error("Invalid PNG. Missing IHDR.");
     first = false;
     if (type === "pHYs") {
       pos = end; // eskisi atilir

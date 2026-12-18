@@ -188,10 +188,10 @@ export function resolvePriceMode(model: VariationModel, base: BasePrice): PriceM
 /** Kip bu varyasyon sayisiyla gecerli mi; degilse Turkce hata. */
 export function validatePriceMode(mode: PriceMode | null, variationCount: number): string | null {
   if (mode === null || mode === "none") return null;
-  if (variationCount === 0) return "Varyasyon yokken fiyat kipi 'Değişmesin' olmalı";
+  if (variationCount === 0) return "Choose No change for listings without variations";
   if (mode === "all") return null;
   const i = priceModeIndex(mode);
-  if (i === null || i >= Math.min(variationCount, MAX_VARIATIONS)) return "Fiyat kipi var olmayan bir varyasyonu gösteriyor";
+  if (i === null || i >= Math.min(variationCount, MAX_VARIATIONS)) return "Pricing refers to a missing variation";
   return null;
 }
 

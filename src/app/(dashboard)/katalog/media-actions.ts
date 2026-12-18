@@ -39,28 +39,28 @@ const prepareSchema = z.object({
 export async function prepareModelMediaAction(input: z.input<typeof prepareSchema>): Promise<MediaResult<{ id: string; fileName: string; uploadUrl: string }>> {
   await requireSession();
   const p = prepareSchema.safeParse(input);
-  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Geçersiz dosya." };
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid file." };
   const o = await verifiedOrigin(p.data.origin);
   if (!o.ok) return o;
   try {
     return { ok: true, data: await prepareModelMedia(p.data, o.origin) };
   } catch (err) {
-    return fail(err, "Yükleme hazırlanamadı.");
+    return fail(err, "Could not prepare the upload.");
   }
 }
 
 export async function completeModelMediaAction(id: string, driveFileId: string): Promise<MediaResult> {
   await requireSession();
   const p = z.object({ id: id64, driveFileId: z.string().regex(/^[A-Za-z0-9_-]{5,200}$/) }).safeParse({ id, driveFileId });
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     const data = await completeModelMedia(p.data.id, p.data.driveFileId);
     const row = data.find((m) => m.id === p.data.id);
-    await logActivity({ action: "edit.catalog", entityType: "settings", label: `Model sabit görseli eklendi: ${row?.title ?? ""}`, details: { file: row?.fileName ?? "" } });
+    await logActivity({ action: "edit.catalog", entityType: "settings", label: `Added static model image ${row?.title ?? ""}`, details: { file: row?.fileName ?? "" } });
     refresh();
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Dosya doğrulanamadı.");
+    return fail(err, "Could not verify the file.");
   }
 }
 
@@ -82,18 +82,18 @@ async function run(fn: () => Promise<ModelMediaDTO[]>, fallback: string): Promis
 
 export async function renameModelMediaAction(id: string, title: string): Promise<MediaResult> {
   const p = z.object({ id: id64, title: z.string().min(1).max(MAX_MEDIA_TITLE + 20) }).safeParse({ id, title });
-  if (!p.success) return { ok: false, error: "Geçersiz ad." };
-  return run(() => renameModelMedia(p.data.id, p.data.title), "Ad değiştirilemedi.");
+  if (!p.success) return { ok: false, error: "Invalid name." };
+  return run(() => renameModelMedia(p.data.id, p.data.title), "Could not rename this item.");
 }
 export async function setModelMediaIncludeAction(id: string, include: boolean): Promise<MediaResult> {
-  if (!id64.safeParse(id).success) return { ok: false, error: "Geçersiz istek." };
-  return run(() => setModelMediaInclude(id, include), "Kaydedilemedi.");
+  if (!id64.safeParse(id).success) return { ok: false, error: "Invalid request." };
+  return run(() => setModelMediaInclude(id, include), "Could not save changes.");
 }
 export async function moveModelMediaAction(id: string, dir: "up" | "down"): Promise<MediaResult> {
-  if (!id64.safeParse(id).success || (dir !== "up" && dir !== "down")) return { ok: false, error: "Geçersiz istek." };
-  return run(() => moveModelMedia(id, dir), "Taşınamadı.");
+  if (!id64.safeParse(id).success || (dir !== "up" && dir !== "down")) return { ok: false, error: "Invalid request." };
+  return run(() => moveModelMedia(id, dir), "Could not move this item.");
 }
 export async function deleteModelMediaAction(id: string): Promise<MediaResult> {
-  if (!id64.safeParse(id).success) return { ok: false, error: "Geçersiz istek." };
-  return run(() => deleteModelMedia(id), "Silinemedi.");
+  if (!id64.safeParse(id).success) return { ok: false, error: "Invalid request." };
+  return run(() => deleteModelMedia(id), "Could not delete this item.");
 }

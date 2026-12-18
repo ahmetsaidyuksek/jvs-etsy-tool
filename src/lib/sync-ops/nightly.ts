@@ -17,6 +17,6 @@ export async function runNightlySyncCheck(opts: { budgetMs?: number } = {}): Pro
     await purgeOldSyncRuns().catch(() => 0);
     return result;
   } catch (err) {
-    return { error: err instanceof Error ? err.name : "hata" };
+    return { error: err instanceof Error ? err.name : "error" };
   }
 }

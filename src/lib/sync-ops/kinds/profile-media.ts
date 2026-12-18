@@ -25,7 +25,7 @@ async function computePlan(scope?: string) {
     }
   }
   const remote = await lookupFiles(files.map((f) => f.driveFileId));
-  return planTrackedFiles({ kind: "profile-media", title: "Sabit fotoğraf / video", files, remote });
+  return planTrackedFiles({ kind: "profile-media", title: "Fixed photo / video", files, remote });
 }
 
 export const profileMediaKind = defineSyncKind({
@@ -38,7 +38,7 @@ export const profileMediaKind = defineSyncKind({
       move: async (id) => {
         const m = await prisma.profileMedia.findUnique({ where: { id }, include: { profile: { select: { driveFolderId: true } } } });
         const folder = await subfolderId(m?.profile.driveFolderId ?? null, MEDIA_FOLDER_NAMES.fixed);
-        if (!m?.driveFileId || !folder) throw new Error("Hedef klasör bulunamadı.");
+        if (!m?.driveFileId || !folder) throw new Error("Target folder not found.");
         await moveBackTo(m.driveFileId, folder);
       },
     });

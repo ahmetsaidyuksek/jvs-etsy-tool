@@ -2,7 +2,7 @@
 import { buildPlan, type SyncPlan, type SyncPlanItem } from "../types";
 
 export type RefKind = "shipping" | "return" | "readiness";
-const REF_LABELS: Record<RefKind, string> = { shipping: "Kargo profili", return: "İade politikası", readiness: "Hazırlık durumu" };
+const REF_LABELS: Record<RefKind, string> = { shipping: "Shipping profile", return: "Return policy", readiness: "Processing status" };
 
 export type EtsyRefsInput = {
   /** Etsy'de bulunan kimlikler (null: bu liste okunamadi, eksik denetimi yapilmaz) */
@@ -35,8 +35,8 @@ export function planEtsyRefs(input: EtsyRefsInput): SyncPlan {
     {
       id: "refresh",
       action: "unchanged",
-      label: "Etsy seçenek listeleri okundu",
-      detail: `Etsy'de bulunan: ${input.shipping?.length ?? "?"} kargo profili, ${input.returns?.length ?? "?"} iade politikası, ${input.readiness?.length ?? "?"} hazırlık durumu. Sayfalardaki seçim menüleri bunları canlı okur; yapılacak bir şey yok.`,
+      label: "Etsy options loaded",
+      detail: `Etsy returned ${input.shipping?.length ?? "?"} shipping profiles, ${input.returns?.length ?? "?"} return policies and ${input.readiness?.length ?? "?"} processing statuses. Menus refresh automatically.`,
     },
   ];
 
@@ -65,17 +65,17 @@ export function planEtsyRefs(input: EtsyRefsInput): SyncPlan {
     for (const [id, e] of missing) {
       const parts: string[] = [];
       if (e.profiles.length) parts.push(`profil: ${e.profiles.join(", ")}`);
-      if (e.listingCount) parts.push(`${e.listingCount} ilan`);
-      if (e.isDefault) parts.push("Ayarlar varsayılanı");
+      if (e.listingCount) parts.push(`${e.listingCount} listings`);
+      if (e.isDefault) parts.push("Settings default");
       items.push({
         id: `missing:${kind}:${id}`,
         action: "mark-missing",
-        label: `${REF_LABELS[kind]} #${id} Etsy'de yok`,
-        detail: `Başvuranlar: ${parts.join("; ")}. Hiçbir şey değiştirilmez; yeni bir seçim yapmanız gerekebilir.`,
+        label: `${REF_LABELS[kind]} #${id} not found on Etsy`,
+        detail: `Used by ${parts.join("; ")}. Nothing will change. You may need to select a replacement.`,
         informational: true,
       });
     }
   }
 
-  return buildPlan("etsy-refs", "Etsy kargo / iade / hazırlık", items, input.warnings ?? []);
+  return buildPlan("etsy-refs", "Etsy shipping / returns / processing", items, input.warnings ?? []);
 }

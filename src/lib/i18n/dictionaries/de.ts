@@ -67,7 +67,6 @@ export const de: Dictionary = {
     themeDark: "Dunkel",
     themeSunset: "Sonnenuntergang",
     themeSystem: "System",
-    language: "Sprache",
   },
   palette: {
     title: "Globale Suche",

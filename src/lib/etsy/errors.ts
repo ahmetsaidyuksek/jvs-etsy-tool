@@ -68,15 +68,15 @@ export function parseEtsyErrorBody(text: string, fallback = ""): { message: stri
 
 /** HTTP durumuna gore kisa Turkce on ek. */
 export function etsyStatusLabel(status: number): string {
-  if (status === 400) return "Etsy isteği reddetti (400)";
-  if (status === 401) return "Etsy oturumu geçersiz (401); Ayarlar sayfasından Etsy bağlantısını yenileyin";
-  if (status === 403) return "Etsy bu işleme izin vermedi (403)";
-  if (status === 404) return "Etsy'de bulunamadı (404)";
-  if (status === 409) return "Etsy çakışma bildirdi (409); biraz sonra tekrar deneyin";
-  if (status === 422) return "Etsy veriyi işleyemedi (422)";
-  if (status === 429) return "Etsy istek sınırına ulaşıldı (429); biraz sonra tekrar deneyin";
-  if (status >= 500) return `Etsy geçici olarak hata verdi (${status}); tekrar deneyin`;
-  return `Etsy hatası (${status})`;
+  if (status === 400) return "Etsy rejected the request (400)";
+  if (status === 401) return "Reconnect Etsy in Settings (401)";
+  if (status === 403) return "Etsy denied this action (403)";
+  if (status === 404) return "Not found on Etsy (404)";
+  if (status === 409) return "Etsy reported a conflict (409). Try again later";
+  if (status === 422) return "Etsy could not process the data (422)";
+  if (status === 429) return "Etsy rate limit reached (429). Try again later";
+  if (status >= 500) return `Temporary Etsy error (${status}). Try again`;
+  return `Etsy error (${status})`;
 }
 
 /** Kullaniciya gosterilecek tek satirlik Turkce metin (alan duzeyi ayrintilar dahil). */

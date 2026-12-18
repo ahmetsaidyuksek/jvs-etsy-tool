@@ -607,7 +607,7 @@ export function UploadClient({
   /**
    * Yüklemeden önce: (1) her dosyanın yüklenecek son baytlarını üretir (kırpma açıksa tam çözünürlükte kırpar),
    * (2) SHA-256 özetlerini hesaplar, (3) aynı yüklemedeki ve daha önce yüklenmiş tekrarları arar.
-   * Karar bekleyen tekrar varsa false döner (kullanıcı "Yine de yükle" / "Atla" der, sonra tekrar yükler).
+   * Karar bekleyen tekrar varsa false döner (kullanıcı "Upload anyway" / "Skip" der, sonra tekrar yükler).
    */
   async function prepareFinals(): Promise<boolean> {
     const items = fileInfos;
@@ -908,7 +908,7 @@ export function UploadClient({
           <p className="text-sm text-muted-foreground">
             {t("upload.dropHint", { max: MAX_FILES_PER_BATCH })} {adding ? t("upload.dropHintAdd") : t("upload.dropHintNew")}{" "}
             {t("upload.dropHintNaming")} (<span className="font-mono">cat.png</span>, <span className="font-mono">cat_back.png</span>,{" "}
-            <span className="font-mono">cat_sleeve.png</span>; <span className="font-mono">front/ön/f</span>,{" "}
+            <span className="font-mono">cat_sleeve.png</span>; <span className="font-mono">front/f</span>,{" "}
             <span className="font-mono">back/arka/b</span>, <span className="font-mono">sleeve/kol/sagkol</span>,{" "}
             <span className="font-mono">solkol</span>, <span className="font-mono">sagkolic</span>, <span className="font-mono">solkolic</span>,{" "}
             <span className="font-mono">yaka/collar</span>).

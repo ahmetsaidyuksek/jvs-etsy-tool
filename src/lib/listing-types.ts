@@ -129,11 +129,11 @@ export type ListingAttribute = {
 export const PRICE_VARY_ON = ["none", "size", "color", "both", "variation:2"] as const;
 export type PriceVaryOn = (typeof PRICE_VARY_ON)[number];
 export const PRICE_VARY_LABELS: Record<PriceVaryOn, string> = {
-  none: "Değişmesin",
-  size: "Bedene göre",
-  color: "Renge göre",
-  both: "Beden ve renge göre",
-  "variation:2": "3. varyasyona göre",
+  none: "No change",
+  size: "By size",
+  color: "By color",
+  both: "By size and color",
+  "variation:2": "By third variation",
 };
 
 /** Veritabani degeri -> kip; gecersiz/bos ise null (= mevcut fiyatlardan cikar). */
@@ -190,7 +190,7 @@ export function inferListingPriceVaryOn(
   return priceModeToVaryOn(inferPriceMode(rows)) ?? "none";
 }
 
-export const NO_ENABLED_COMBINATION_MESSAGE = "En az bir beden/renk kombinasyonu etkin olmalı.";
+export const NO_ENABLED_COMBINATION_MESSAGE = "Enable at least one size and color combination.";
 
 /** Kullaniciya gosterilebilecek dogrulama hatasi (Turkce). */
 export class ListingValidationError extends Error {
@@ -294,7 +294,7 @@ export type ListingVariationDTO = {
 /** app = uygulamada olusturuldu; imported = magazadan iceri aktarildi (Etsy'ye karsi kalici salt okunur) */
 export const LISTING_ORIGINS = ["app", "imported"] as const;
 export type ListingOrigin = (typeof LISTING_ORIGINS)[number];
-export const LISTING_ORIGIN_LABELS: Record<ListingOrigin, string> = { app: "Uygulama", imported: "İçe aktarılan" };
+export const LISTING_ORIGIN_LABELS: Record<ListingOrigin, string> = { app: "App", imported: "Imported" };
 
 export type ListingDTO = {
   id: string;
@@ -371,7 +371,7 @@ const tagSchema = z.string().trim().toLowerCase().superRefine(refineWith(validat
 export const tagsSchema = z
   .array(tagSchema)
   .max(MAX_TAGS, `En fazla ${MAX_TAGS} etiket eklenebilir`)
-  .refine((tags) => new Set(tags).size === tags.length, "Etiketler benzersiz olmalı");
+  .refine((tags) => new Set(tags).size === tags.length, "Tags must be unique");
 
 export const materialsSchema = z
   .array(z.string().trim().superRefine(refineWith(validateMaterial)))
@@ -379,23 +379,23 @@ export const materialsSchema = z
 
 /** Dolar cinsinden Etsy fiyat araligi (0.20 - 50,000). */
 export function usdPrice(label: string) {
-  return z.number(`${label} geçerli bir sayı olmalı`).superRefine(refineWith((v: number) => validatePriceUsd(v, label)));
+  return z.number(`${label} must be a valid number`).superRefine(refineWith((v: number) => validatePriceUsd(v, label)));
 }
 
 /** Etsy adet araligi (1 - 999). */
 export function quantityNumber() {
   return z
     .number()
-    .int("Adet tam sayı olmalı")
-    .min(QUANTITY_MIN, `Adet ${QUANTITY_MIN} ile ${QUANTITY_MAX} arasında olmalı`)
-    .max(QUANTITY_MAX, `Adet ${QUANTITY_MIN} ile ${QUANTITY_MAX} arasında olmalı`);
+    .int("Quantity must be an integer")
+    .min(QUANTITY_MIN, `Quantity must be between ${QUANTITY_MIN} and ${QUANTITY_MAX}`)
+    .max(QUANTITY_MAX, `Quantity must be between ${QUANTITY_MIN} and ${QUANTITY_MAX}`);
 }
 
 export const listingVariationInputSchema = z.object({
-  propertyName: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Varyasyon adı"))),
+  propertyName: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v, "Variation name"))),
   value: z.string().trim().superRefine(refineWith((v) => validateVariationValue(v))),
   /** Dolar cinsinden; null/undefined ise ilan fiyati kullanilir */
-  price: usdPrice("Varyasyon fiyatı").nullable().optional(),
+  price: usdPrice("Variation price").nullable().optional(),
   quantity: quantityNumber().nullable().optional(),
   sku: z.string().trim().max(SKU_MAX, `SKU en fazla ${SKU_MAX} karakter olabilir`).nullable().optional(),
   isEnabled: z.boolean().optional(),
@@ -420,13 +420,13 @@ export const priceMatrixInputSchema = z
       priceCents: z
         .number()
         .int()
-        .min(usdToCents(PRICE_MIN_USD), `Fiyat en az $${PRICE_MIN_USD.toFixed(2)} olmalı (Etsy)`)
+        .min(usdToCents(PRICE_MIN_USD), `Etsy requires a minimum price of $${PRICE_MIN_USD.toFixed(2)}`)
         .max(usdToCents(PRICE_MAX_USD), `Fiyat en fazla $${PRICE_MAX_USD.toLocaleString("en-US")} olabilir (Etsy)`),
       /** false = bu kombinasyon sunulmaz; yoksa etkin */
       enabled: z.boolean().optional(),
     }),
   )
-  .max(MAX_PRODUCTS_THREE_VARIATIONS, `En fazla ${MAX_PRODUCTS_THREE_VARIATIONS} kombinasyon fiyatı olabilir`);
+  .max(MAX_PRODUCTS_THREE_VARIATIONS, `Up to ${MAX_PRODUCTS_THREE_VARIATIONS} combination prices allowed`);
 
 export const stylesSchema = z
   .array(z.string().trim().superRefine(refineWith(validateStyle)))
@@ -443,7 +443,7 @@ export const isListingImageThumbUrl = (v: string): boolean =>
 export const MAX_LISTING_IMAGE_COUNT = IMAGES_MAX;
 
 export const listingImageInputSchema = z.object({
-  url: z.string().refine((v) => isListingImageThumbUrl(v) || z.url().safeParse(v).success, { message: "Geçersiz URL" }),
+  url: z.string().refine((v) => isListingImageThumbUrl(v) || z.url().safeParse(v).success, { message: "Invalid URL" }),
   altText: z.string().trim().max(ALT_TEXT_MAX, `Alt metin en fazla ${ALT_TEXT_MAX} karakter olabilir`).nullable().optional(),
   rank: z.number().int().min(1).optional(),
 });
@@ -456,8 +456,8 @@ export const listingInputSchema = z.object({
   // etsyListingId BILEREK yok: Etsy kimligi yalnizca sunucuda, Etsy'de ilan olusturulurken yazilir
   // (recordEtsyListingCreated). Istemciden gelen etsyListingId zod tarafindan sessizce atilir.
   title: z.string().trim().superRefine(refineWith(validateTitle)),
-  description: z.string().trim().min(1, "Açıklama gerekli").max(13000),
-  price: usdPrice("Fiyat"),
+  description: z.string().trim().min(1, "Description is required").max(13000),
+  price: usdPrice("Price"),
   currencyCode: z.string().trim().length(3).optional(),
   quantity: quantityNumber().optional(),
   sku: z.string().trim().max(SKU_MAX, `SKU en fazla ${SKU_MAX} karakter olabilir`).nullable().optional(),
@@ -484,30 +484,30 @@ export const listingInputSchema = z.object({
   isTaxable: z.boolean().nullable().optional(),
   attributes: z.array(attributeInputSchema).max(60).optional(),
   priceMatrix: priceMatrixInputSchema.optional(),
-  priceVaryOn: z.enum(PRICE_VARY_ON, "Geçersiz fiyat kipi").nullable().optional(),
+  priceVaryOn: z.enum(PRICE_VARY_ON, "Invalid pricing mode").nullable().optional(),
   profileId: z.string().trim().min(1).nullable().optional(),
   sectionId: z.string().trim().min(1).nullable().optional(),
   skuId: z.string().trim().min(1).nullable().optional(),
   state: z.enum(LISTING_STATES).optional(),
   variations: z
     .array(listingVariationInputSchema)
-    .max(VARIATION_OPTIONS_MAX * 2, `En fazla ${VARIATION_OPTIONS_MAX * 2} varyasyon satırı olabilir`)
+    .max(VARIATION_OPTIONS_MAX * 2, `Up to ${VARIATION_OPTIONS_MAX * 2} variation rows allowed`)
     .refine(
       (rows) => new Set(rows.map((r) => r.propertyName)).size <= MAX_VARIATION_PROPERTIES,
-      `En fazla ${MAX_VARIATION_PROPERTIES} varyasyon özelliği (ör. Beden, Renk, Stil) kullanılabilir`,
+      `Use up to ${MAX_VARIATION_PROPERTIES} variation properties (e.g. size, color, style)`,
     )
     .refine((rows) => {
       const counts = new Map<string, number>();
       for (const r of rows) counts.set(r.propertyName, (counts.get(r.propertyName) ?? 0) + 1);
       return [...counts.values()].every((n) => n <= VARIATION_OPTIONS_MAX);
-    }, `Bir varyasyonda en fazla ${VARIATION_OPTIONS_MAX} seçenek olabilir`)
+    }, `Up to ${VARIATION_OPTIONS_MAX} options per variation`)
     .refine((rows) => {
       const counts = new Map<string, number>();
       for (const r of rows) counts.set(r.propertyName, (counts.get(r.propertyName) ?? 0) + 1);
       const sizes = [...counts.values()];
       // 3 varyasyonda 2500'e kadar (kesin sinir fiyat kipine gore: variations/limits.ts); en fazla 2 varyasyonda 400.
       return sizes.reduce((a, n) => a * n, 1) <= (sizes.length >= 3 ? MAX_PRODUCTS_THREE_VARIATIONS : MAX_PRODUCTS);
-    }, `Toplam ürün sayısı en fazla ${MAX_PRODUCTS} (3 varyasyonda ${MAX_PRODUCTS_THREE_VARIATIONS}) olabilir`)
+    }, `Up to ${MAX_PRODUCTS} products (${MAX_PRODUCTS_THREE_VARIATIONS} with three variations)`)
     .optional(),
   images: z.array(listingImageInputSchema).max(MAX_LISTING_IMAGE_COUNT).optional(),
 });

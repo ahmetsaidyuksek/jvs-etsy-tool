@@ -18,7 +18,7 @@ const FILTERS: { value: "all" | InkTone; key: TranslationKey }[] = [
   { value: "any", key: "skus.grid.filterAny" },
 ];
 
-/** Seçim modu: verilirse kartlarda seçim kutusu ve "Tümünü seç" / "Seçimi temizle" gösterilir. */
+/** Seçim modu: verilirse kartlarda seçim kutusu ve "Select all" / "Clear selection" gösterilir. */
 export type SkuSelection = {
   selectedIds: ReadonlySet<string>;
   onChange: (next: Set<string>) => void;

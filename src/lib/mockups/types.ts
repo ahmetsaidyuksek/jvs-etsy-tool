@@ -46,11 +46,11 @@ export const prepareRunSchema = z.object({
       z.object({
         designId: id64,
         blankMockupId: id64,
-        size: z.number().int().min(1, "Boş görsel yüklenemez").max(MAX_GENERATED_BYTES, "Görsel çok büyük"),
+        size: z.number().int().min(1, "Cannot upload an empty image").max(MAX_GENERATED_BYTES, "Image too large"),
         selected: z.boolean(),
       }),
     )
-    .min(1, "En az bir görsel seçin")
+    .min(1, "Select at least one image")
     .max(MAX_RENDERS_PER_PAIR),
 });
 export type PrepareRunInput = z.input<typeof prepareRunSchema>;

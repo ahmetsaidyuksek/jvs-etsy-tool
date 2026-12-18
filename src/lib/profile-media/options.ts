@@ -7,12 +7,12 @@ export type MockupOptionKind = (typeof MOCKUP_OPTION_KINDS)[number];
 export type MockupOptionLists = Record<MockupOptionKind, string[]>;
 
 export const MOCKUP_OPTION_LABELS: Record<MockupOptionKind, string> = {
-  garmentTypes: "Tişört türü",
-  genders: "Cinsiyet",
-  placements: "Tasarım yeri",
-  views: "Görünüm",
-  categories: "Kategori",
-  themes: "Tema",
+  garmentTypes: "T-shirt type",
+  genders: "Gender",
+  placements: "Design placement",
+  views: "Style",
+  categories: "Category",
+  themes: "Theme",
 };
 export const MOCKUP_OPTION_KEYS: Record<MockupOptionKind, string> = {
   garmentTypes: "mockup_garment_types",
@@ -24,16 +24,18 @@ export const MOCKUP_OPTION_KEYS: Record<MockupOptionKind, string> = {
 };
 export const DEFAULT_MOCKUP_OPTIONS: Record<MockupOptionKind, readonly string[]> = {
   garmentTypes: ["Short Sleeve", "Long Sleeve", "Sweatshirt", "Hoodie", "Tank Top", "Youth Short Sleeve"],
-  genders: ["Kadın", "Erkek", "Unisex", "Erkek Çocuk", "Kız Çocuk"],
-  placements: ["Ön", "Arka", "Cep", "Sağ Omuz", "Sol Omuz", "Sağ Kol İç", "Sağ Kol Dış", "Sol Kol İç", "Sol Kol Dış", "Yaka"],
-  views: ["Ön", "Arka", "Yan", "Model", "Flat Lay", "Katlı", "Askıda", "Detay"],
-  categories: ["Tek kişi", "Aile", "Çift", "Bridesmaids", "Grup", "Crew", "Anne & Çocuk", "Baba & Çocuk", "Arkadaşlar"],
+  genders: ["Woman", "Man", "Unisex", "Boys", "Girls"],
+  placements: ["Front", "Back", "Pocket", "Right shoulder", "Left Shoulder", "Right Sleeve Inner", "Right Sleeve Outer", "Left Sleeve Inner", "Left Sleeve Outer", "Collar"],
+  views: ["Front", "Back", "Side", "Model", "Flat Lay", "Folded", "Hanging", "Detail"],
+  categories: ["One person", "Family", "Couple", "Bridesmaids", "Group", "Crew", "Mother & child", "Father & child", "Friends"],
   themes: ["Christmas", "Thanksgiving", "Halloween", "Valentine's Day", "Mother's Day", "Father's Day", "Easter", "4th of July", "St. Patrick's Day", "Birthday", "Wedding", "Bachelorette", "Family Reunion", "Back to School", "Graduation"],
 };
 /** Onceki surumlerin varsayilanlari: kayitli liste TAM OLARAK bunlardan biriyse yeni varsayilan sayilir (ozellestirilmis listeler korunur). */
 export const LEGACY_DEFAULT_MOCKUP_OPTIONS: Partial<Record<MockupOptionKind, readonly (readonly string[])[]>> = {
-  genders: [["Kadın", "Erkek", "Unisex", "Çocuk"]],
-  placements: [["Ön", "Arka", "Sağ Kol", "Sol Kol", "Yaka"]],
+  genders: [["Kadın", "Erkek", "Unisex", "Erkek Çocuk", "Kız Çocuk"], ["Kadın", "Erkek", "Unisex", "Çocuk"]],
+  placements: [["Ön", "Arka", "Cep", "Sağ Omuz", "Sol Omuz", "Sağ Kol İç", "Sağ Kol Dış", "Sol Kol İç", "Sol Kol Dış", "Yaka"], ["Ön", "Arka", "Sağ Kol", "Sol Kol", "Yaka"]],
+  views: [["Ön", "Arka", "Yan", "Model", "Flat Lay", "Katlı", "Askıda", "Detay"]],
+  categories: [["Tek kişi", "Aile", "Çift", "Bridesmaids", "Grup", "Crew", "Anne & Çocuk", "Baba & Çocuk", "Arkadaşlar"]],
 };
 export const defaultMockupOptionLists = (): MockupOptionLists => ({
   garmentTypes: [...DEFAULT_MOCKUP_OPTIONS.garmentTypes],
@@ -61,7 +63,7 @@ export function optionError(v: string, t: TFunction = DEFAULT_T): string | null 
 export type OptionListResult = { ok: true; list: string[] } | { ok: false; error: string };
 
 /** Listeyi kirpar ve dogrular: 1-30 oge, benzersiz (buyuk/kucuk harf duyarsiz). */
-export function validateOptionList(input: readonly string[], label = "Liste", t: TFunction = DEFAULT_T): OptionListResult {
+export function validateOptionList(input: readonly string[], label = "List", t: TFunction = DEFAULT_T): OptionListResult {
   const list = input.map((v) => v.trim());
   if (list.length === 0) return { ok: false, error: t("opt.minOne", { label }) };
   if (list.length > MAX_OPTIONS) return { ok: false, error: t("opt.maxOpts", { label, max: MAX_OPTIONS }) };
@@ -133,16 +135,16 @@ export function optionsWith(list: readonly string[], current: readonly string[] 
 
 /** Baski kutusu rolu -> "Tasarim yeri" adaylari (ilk bulunan listedeki kullanilir; eski listeler icin geri donus adaylari var). */
 const ROLE_PLACEMENT: Record<DesignRole, readonly string[]> = {
-  front: ["Ön"],
-  back: ["Arka"],
-  sleeve: ["Sağ Kol Dış", "Sağ Kol"],
-  sleeve_right_inner: ["Sağ Kol İç", "Sağ Kol"],
-  sleeve_left_outer: ["Sol Kol Dış", "Sol Kol"],
-  sleeve_left_inner: ["Sol Kol İç", "Sol Kol"],
-  collar: ["Yaka"],
-  pocket: ["Cep"],
-  shoulder_right: ["Sağ Omuz"],
-  shoulder_left: ["Sol Omuz"],
+  front: ["Front","Ön"],
+  back: ["Back","Arka"],
+  sleeve: ["Right Sleeve Outer","Right sleeve","Sağ Kol Dış","Sağ Kol"],
+  sleeve_right_inner: ["Right Sleeve Inner","Right sleeve","Sağ Kol İç","Sağ Kol"],
+  sleeve_left_outer: ["Left Sleeve Outer","Left sleeve","Sol Kol Dış","Sol Kol"],
+  sleeve_left_inner: ["Left Sleeve Inner","Left sleeve","Sol Kol İç","Sol Kol"],
+  collar: ["Collar","Yaka"],
+  pocket: ["Pocket","Cep"],
+  shoulder_right: ["Right shoulder","Sağ Omuz"],
+  shoulder_left: ["Left Shoulder","Sol Omuz"],
 };
 export function suggestPlacements(roles: readonly DesignRole[], list: readonly string[]): string[] {
   const want = new Set<string>();

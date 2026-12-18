@@ -20,7 +20,7 @@ async function respond(ids: string[] | undefined) {
       },
     });
   } catch {
-    return NextResponse.json({ error: "Dışa aktarma başarısız oldu." }, { status: 500 });
+    return NextResponse.json({ error: "Export failed." }, { status: 500 });
   }
 }
 
@@ -41,6 +41,6 @@ export async function POST(request: Request) {
   await requireSession();
   const body: unknown = await request.json().catch(() => null);
   const parsed = z.object({ ids: z.array(z.string().max(64)).max(5000) }).safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: "Geçersiz istek." }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   return respond(cleanIds(parsed.data.ids));
 }

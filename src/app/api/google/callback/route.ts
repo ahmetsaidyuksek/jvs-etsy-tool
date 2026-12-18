@@ -72,6 +72,6 @@ export async function GET(request: NextRequest) {
   } catch {
     return fail("folder");
   }
-  await logActivity({ action: "settings.google_connect", entityType: "settings", label: "Google Drive bağlandı" });
+  await logActivity({ action: "settings.google_connect", entityType: "settings", label: "Connected Google Drive" });
   return done("gconnected=1");
 }

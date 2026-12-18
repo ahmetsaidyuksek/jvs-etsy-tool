@@ -9,7 +9,7 @@ export async function decodeImage(blob: Blob): Promise<RgbaImage> {
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) throw new Error("Tuval oluşturulamadı.");
+    if (!ctx) throw new Error("Could not create canvas.");
     ctx.drawImage(bitmap, 0, 0);
     const d = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
     return { width: d.width, height: d.height, data: d.data };
@@ -23,7 +23,7 @@ function toCanvas(img: RgbaImage): HTMLCanvasElement {
   canvas.width = img.width;
   canvas.height = img.height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Tuval oluşturulamadı.");
+  if (!ctx) throw new Error("Could not create canvas.");
   ctx.putImageData(new ImageData(img.data as Uint8ClampedArray<ArrayBuffer>, img.width, img.height), 0, 0);
   return canvas;
 }
@@ -32,7 +32,7 @@ function toCanvas(img: RgbaImage): HTMLCanvasElement {
 export async function encodePng(img: RgbaImage): Promise<Blob> {
   const canvas = toCanvas(img);
   const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
-  if (!blob) throw new Error("PNG oluşturulamadı.");
+  if (!blob) throw new Error("Could not create PNG.");
   const bytes = setPngPhys(new Uint8Array(await blob.arrayBuffer()));
   return new Blob([bytes as BlobPart], { type: "image/png" });
 }

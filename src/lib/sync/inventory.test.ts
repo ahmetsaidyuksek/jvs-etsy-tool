@@ -71,18 +71,18 @@ test("açık kip fiyat farkı olmasa bile uygulanır (size)", () => {
 test("tutarsızlık: kip none iken farklı fiyat -> Türkçe SyncError, ilk çakışma", () => {
   assert.throws(
     () => buildInventory(listing({ mode: "none", price: bySize }), 77),
-    (e: unknown) => e instanceof SyncError && /Değişmesin/.test(e.message) && /S \/ White/.test(e.message) && /M \/ White/.test(e.message),
+    (e: unknown) => e instanceof SyncError && /No change/.test(e.message) && /S \/ White/.test(e.message) && /M \/ White/.test(e.message),
   );
 });
 
 test("tutarsızlık: kip size iken renge göre fark; kip color iken bedene göre fark", () => {
   assert.throws(
     () => buildInventory(listing({ mode: "size", price: byColor }), 77),
-    (e: unknown) => e instanceof SyncError && /Bedene göre/.test(e.message) && /\$20\.00/.test(e.message) && /\$23\.00/.test(e.message),
+    (e: unknown) => e instanceof SyncError && /By size/.test(e.message) && /\$20\.00/.test(e.message) && /\$23\.00/.test(e.message),
   );
   assert.throws(
     () => buildInventory(listing({ mode: "color", price: bySize }), 77),
-    (e: unknown) => e instanceof SyncError && /Renge göre/.test(e.message),
+    (e: unknown) => e instanceof SyncError && /By color/.test(e.message),
   );
 });
 

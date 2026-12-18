@@ -7,7 +7,7 @@ import { collectBackup } from "@/lib/backup/service";
 // Yonetici icin tam yedek indirme (duz JSON). Dosya Etsy/Google jetonlarini icerir: yalnizca admin cerezi ile.
 export async function GET() {
   if (!isAdminConfigured() || !(await isAdminAuthed())) {
-    return NextResponse.json({ error: "Yetkisiz" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
   try {
     const now = new Date();
@@ -21,6 +21,6 @@ export async function GET() {
       },
     });
   } catch {
-    return NextResponse.json({ error: "Yedek oluşturulamadı." }, { status: 500, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ error: "Could not create the backup." }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
 }

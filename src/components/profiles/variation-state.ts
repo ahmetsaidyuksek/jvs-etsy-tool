@@ -270,7 +270,7 @@ export type OpResult = { v: VState; error: string | null; skipped?: string[]; ad
 export function addValuesTo(v: VState, labels: readonly string[], shade: Shade = "light", t?: TFunction): OpResult {
   const clean = labels.map((l) => l.trim()).filter(Boolean);
   for (const l of clean) {
-    const bad = validateVariationValue(l, `"${v.name || "Varyasyon"}" değeri`);
+    const bad = validateVariationValue(l, `Value for "${v.name || "Variation"}"`);
     if (bad) return { v, error: bad };
   }
   const taken = new Set(v.rows.map((r) => r.value.trim().toLowerCase()));
@@ -284,10 +284,10 @@ export function addValuesTo(v: VState, labels: readonly string[], shade: Shade =
     taken.add(l.toLowerCase());
     fresh.push(l);
   }
-  if (v.rows.length + fresh.length > MAX_VALUES) return { v, error: t ? t("pvv.tooMany", { max: MAX_VALUES }) : `Bir varyasyonda en fazla ${MAX_VALUES} değer olabilir.` };
+  if (v.rows.length + fresh.length > MAX_VALUES) return { v, error: t ? t("pvv.tooMany", { max: MAX_VALUES }) : `Each variation can have at most ${MAX_VALUES} values.` };
   return {
     v: { ...v, rows: [...v.rows, ...fresh.map((value) => ({ key: newVKey(), value, shade, price: "", cost: "" }))] },
-    error: skipped.length ? (t ? t("pvv.duplicate", { list: skipped.join(", ") }) : `Zaten var, atlandı: ${skipped.join(", ")}`) : null,
+    error: skipped.length ? (t ? t("pvv.duplicate", { list: skipped.join(", ") }) : `Skipped duplicates: ${skipped.join(", ")}`) : null,
     skipped,
     added: fresh.length,
   };

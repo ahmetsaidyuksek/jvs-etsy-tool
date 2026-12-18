@@ -125,7 +125,7 @@ function Header({ label, open, onToggle, small, desktop }: { label: string; open
   );
 }
 
-/** Sol alttaki "Hesap" dugmesi: Saglik ve senkron, Silinenler, Gunluk, Ayarlar ve Cikis yap YUKARI acilan menude. */
+/** Sol alttaki "Account" dugmesi: Saglik ve senkron, Silinenler, Gunluk, Ayarlar ve Cikis yap YUKARI acilan menude. */
 function AccountMenu({ group, pathname, onNavigate, desktop }: { group: NavGroup; pathname: string; onNavigate?: () => void; desktop: boolean }) {
   const t = useT();
   const router = useRouter();

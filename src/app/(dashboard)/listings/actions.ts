@@ -97,7 +97,7 @@ export async function copyListingAction(id: string, skuId: string, profileId: st
       action: "copy.listing",
       entityType: "listing",
       entityId: res.id,
-      label: `İlan kopyalandı: ${res.sku}`,
+      label: `Copied listing for ${res.sku}`,
       details: { code: res.sku, images: res.imagesCopied, from: parsed.data.id },
     });
     return { ok: true, ...res };
@@ -140,7 +140,7 @@ export async function pushListingAction(id: string): Promise<SimpleResult> {
 
 export type PlanResult = { ok: true; plan: PushPlan } | { ok: false; error: string };
 
-/** "Deneme": Etsy'ye ne gidecegini hesaplar (yazma yok; yalniz okuma ve Drive meta). Yazma kilidi acik olmasa da calisir. */
+/** "Dry run": Etsy'ye ne gidecegini hesaplar (yazma yok; yalniz okuma ve Drive meta). Yazma kilidi acik olmasa da calisir. */
 export async function previewPushPlanAction(id: string): Promise<PlanResult> {
   await requireSession();
   const parsed = z.string().min(1).max(64).safeParse(id);
@@ -176,7 +176,7 @@ export async function relinkListingsAction(
     await logActivity({
       action: "bulk.relink",
       entityType: "listing",
-      label: `${res.unlocked} ilan profile geri bağlandı`,
+      label: `Relinked ${res.unlocked} listing${res.unlocked === 1 ? "" : "s"} to the profile`,
       details: { count: parsed.data.ids.length, updated: res.unlocked, applied: res.applied ? res.applied.updated : null },
     });
     revalidatePath("/listings");
@@ -214,7 +214,7 @@ export async function syncAllListingsAction(): Promise<SyncAllResult> {
     await logActivity({
       action: "sync.listings",
       entityType: "listing",
-      label: `Tüm listeler Etsy'den senkronlandı (${summary.created} yeni, ${summary.updated} güncel)`,
+      label: `Synced all listings from Etsy (${summary.created} new, ${summary.updated} updated)`,
       details: { created: summary.created, updated: summary.updated, unchanged: summary.unchanged, missing: summary.missing },
       level: summary.missing > 0 ? "warn" : "info",
     });

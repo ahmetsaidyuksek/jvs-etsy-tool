@@ -9,11 +9,11 @@ export const PROFILE_NAME_MAX = 80;
 export function copyProfileName(sourceName: string, taken: ReadonlySet<string>, max: number = PROFILE_NAME_MAX): string {
   const lower = new Set([...taken].map((n) => n.toLowerCase()));
   for (let n = 1; n < 1000; n++) {
-    const suffix = n === 1 ? " (kopya)" : ` (kopya ${n})`;
+    const suffix = n === 1 ? " (copy)" : ` (copy ${n})`;
     const name = `${sourceName.trim().slice(0, Math.max(1, max - suffix.length)).trimEnd()}${suffix}`;
     if (!lower.has(name.toLowerCase())) return name;
   }
-  throw new Error("Kopya adı üretilemedi.");
+  throw new Error("Could not generate a name for the copy.");
 }
 
 /** Kopyalanabilir medya satirlari: yuklenmis ve Drive dosyasi olan; digerleri atlanir (sayilir). */

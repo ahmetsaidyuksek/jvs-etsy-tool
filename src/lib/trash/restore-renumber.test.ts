@@ -34,7 +34,7 @@ test("numarası yeni bir SKU'ya verilmiş SKU, bölümün ilk boş numarasıyla 
   const listings = rowsOf(r.snapshot, "Listing");
   assert.equal(listings.find((l) => l.id === "l1")?.sku, "CHR-0012-CC1");
   assert.equal(listings.find((l) => l.id === "l2")?.sku, "CHR-0007-OLD"); // içe aktarılan ilan değişmez
-  assert.match(r.warnings.join(" "), /CHR-0012 olarak geri yüklendi/);
+  assert.match(r.warnings.join(" "), /Restored as CHR-0012/);
 });
 
 test("numara boşsa SKU aynı numara ve kodla geri yüklenir", () => {

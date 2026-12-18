@@ -56,7 +56,7 @@ describe("sections-etsy plan", () => {
     });
     assert.equal(plan.items.length, 0);
     assert.equal(plan.warnings.length, 1);
-    assert.match(plan.warnings[0], /kapalı/);
+    assert.match(plan.warnings[0], /disabled/);
   });
 
   test("bagli bolumde baslik farki yalnizca bilgi (update, informational)", () => {

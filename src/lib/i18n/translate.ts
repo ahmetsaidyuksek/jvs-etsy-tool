@@ -1,6 +1,3 @@
-// Saf (sunucu/istemci ortak) ceviri mantigi: tip-guvenli noktali yol + {ad} yer tutucu.
-// Sozluk ICERMEZ: istemci paketine yalnizca kullanilan dil girsin diye sozlukler cagiran taraftan verilir
-// (sunucu: ./dictionaries/index, istemci: TR paket icinde, EN/DE sunucudan).
 import type { Dictionary, TranslationKey } from "./types";
 
 export type TranslateVars = Record<string, string | number>;

@@ -33,7 +33,7 @@ describe("tasarim silme karari", () => {
 
   test("aciklama metni", () => {
     const o = planDesignDeletion({ designs: [d("a", 1)], missingFileIds: new Set(["a-front"]), listingCount: 0 });
-    assert.match(designDeleteNote("front", o, 1), /SKU da silinir/);
-    assert.match(designDeleteNote("back", o, 1), /tasarımın kalanı korunur/);
+    assert.match(designDeleteNote("front", o, 1), /SKU will also be deleted/);
+    assert.match(designDeleteNote("back", o, 1), /remaining design files will stay/);
   });
 });
