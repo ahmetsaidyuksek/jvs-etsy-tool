@@ -41,7 +41,7 @@ export const tr = {
       sales: "Satışlar",
       upload: "Tasarım yükleme",
       specs: "Set ve kişiselleştirme",
-      home: "Ana sayfa",
+      home: "Kontrol paneli",
       newProduct: "Liste üret",
       listings: "İlanlar",
       seasons: "Niş takvimi",

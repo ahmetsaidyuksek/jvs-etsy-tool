@@ -41,7 +41,7 @@ export const de: Dictionary = {
       sales: "Verkäufe",
       upload: "Designs hochladen",
       specs: "Sets & Personalisierung",
-      home: "Startseite",
+      home: "Dashboard",
       newProduct: "Angebote erstellen",
       listings: "Inserate",
       seasons: "Nischenkalender",

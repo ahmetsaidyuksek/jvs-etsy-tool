@@ -2,7 +2,6 @@ import { CalendarDays, Palette, TrendingUp, Crop, FolderTree, History, Images, L
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
-  /** Turkce etiket (kaynak dil); gorunen metin icin `labelKey` cevrilir. */
   label: string;
   labelKey: TranslationKey;
   href: string;
@@ -11,36 +10,20 @@ export type NavItem = {
   primary?: boolean;
 };
 
-/** Grup icinde acilir-kapanir alt baslik. */
-export type NavSection = {
-  id: string;
-  titleKey: TranslationKey;
-  items: NavItem[];
-};
-
 export type NavGroup = {
   id: "main" | "list" | "designs" | "product" | "niche" | "studio" | "system";
-  /** Baslik yoksa grup basliksiz ve kapanmaz cizilir. */
   titleKey?: TranslationKey;
-  /** Kenar cubugunun altina sabitlenir; sol altta yukari acilan "Account" menusu olarak cizilir. */
   pinnedBottom?: boolean;
-  /** Alt basliklar; varsa `items` bunlarin duz birlesimidir. */
-  sections?: NavSection[];
-  /** Gruptaki tum ogeler (alt basliklar dahil, sirasiyla). */
   items: NavItem[];
 };
 
-type GroupDef = Omit<NavGroup, "items"> & { items?: NavItem[] };
-
-const GROUPS: GroupDef[] = [
+export const NAV_GROUPS: NavGroup[] = [
   {
     id: "main",
-    items: [{ label: "Home", labelKey: "nav.items.home", href: "/", icon: LayoutDashboard }],
+    items: [{ label: "Dashboard", labelKey: "nav.items.home", href: "/", icon: LayoutDashboard }],
   },
-  // Sade menu: grup -> sayfa (alt baslik yok)
   {
     id: "list",
-    titleKey: "nav.groups.list",
     items: [
       { label: "Create listings", labelKey: "nav.items.newProduct", href: "/yeni-urun", icon: Plus, primary: true },
       { label: "Listings", labelKey: "nav.items.listings", href: "/listings", icon: Package },
@@ -94,10 +77,7 @@ const GROUPS: GroupDef[] = [
   },
 ];
 
-export const NAV_GROUPS: NavGroup[] = GROUPS.map((g) => ({ ...g, items: g.sections ? g.sections.flatMap((s) => s.items) : (g.items ?? []) }));
-
-/** Tum ogeler duz liste (komut paleti vb.). */
-export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
+export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
 
 const matches = (pathname: string, href: string): boolean => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
@@ -105,16 +85,4 @@ const matches = (pathname: string, href: string): boolean => (href === "/" ? pat
 export function isNavActive(pathname: string, href: string): boolean {
   if (!matches(pathname, href)) return false;
   return !NAV_ITEMS.some((i) => i.href.length > href.length && matches(pathname, i.href));
-}
-
-/** Acik/kapali durum anahtari: grup `studio`, alt baslik `studio/niche`. */
-export const navKey = (groupId: string, sectionId?: string): string => (sectionId ? `${groupId}/${sectionId}` : groupId);
-
-/** Sayfanin bulundugu grup ve alt baslik anahtarlari (o sayfaya gelince acilir). */
-export function activeNavKeys(pathname: string): string[] {
-  for (const g of NAV_GROUPS) {
-    for (const s of g.sections ?? []) if (s.items.some((i) => isNavActive(pathname, i.href))) return [navKey(g.id), navKey(g.id, s.id)];
-    if (g.items.some((i) => isNavActive(pathname, i.href))) return [navKey(g.id)];
-  }
-  return [];
 }
