@@ -144,7 +144,7 @@ describe("bolum: sil -> cop kutusu -> geri yukle", () => {
     assert.equal(preview.etsyLinked, 2);
     assert.equal(preview.confirm.required, true);
     assert.equal(preview.confirm.phrase, "Halloween");
-    assert.match(preview.warnings.join(" "), /Etsy'deki mağaza bölümü silinmez/);
+    assert.match(preview.warnings.join(" "), /Etsy section will remain/);
 
     const out = await svc.deleteToTrash({ kind: "section", ids: [s.section.id] }, { deleteEtsyDrafts: false }, ports());
     assert.equal(out.counts.skus, 2);
@@ -187,7 +187,7 @@ describe("bolum: sil -> cop kutusu -> geri yukle", () => {
     assert.deepEqual(fake.etsyRemoved, [111], "yalnizca taslak silinir; aktif ilana dokunulmaz");
     assert.equal(out.etsyDeleted, 1);
     assert.equal(out.skipped.length, 1);
-    assert.match(out.skipped[0].reason, /taslak değil/);
+    assert.match(out.skipped[0].reason, /Not a draft/);
     // Aktif ilan yerelde kaldi (baglari kopmus), taslak ilan silindi
     const l2 = await prisma.listing.findUnique({ where: { id: s.l2.id } });
     assert.ok(l2);
@@ -224,7 +224,7 @@ describe("bolum: sil -> cop kutusu -> geri yukle", () => {
     const s = await seed();
     const out = await svc.deleteToTrash({ kind: "section", ids: [s.section.id] }, { deleteEtsyDrafts: false }, ports());
     await prisma.section.create({ data: { name: "Other", code: "HAL" } });
-    await assert.rejects(svc.restoreEntry(out.entryId, ports()), /"HAL" kodlu başka bir bölüm/);
+    await assert.rejects(svc.restoreEntry(out.entryId, ports()), /Another section uses code "HAL"/);
     assert.equal(await prisma.sku.count(), 0);
     assert.equal(await prisma.trashEntry.count(), 1, "kayit cop kutusunda kalir");
     assert.equal(await prisma.section.count(), 1);
@@ -235,9 +235,9 @@ describe("bolum: sil -> cop kutusu -> geri yukle", () => {
     const out = await svc.deleteToTrash({ kind: "section", ids: [s.section.id] }, { deleteEtsyDrafts: false }, ports());
     await prisma.section.create({ data: { name: "Halloween", code: "HLW" } });
     const r = await svc.restoreEntry(out.entryId, ports());
-    assert.match(r.warnings.join(" "), /geri yüklendi/);
+    assert.match(r.warnings.join(" "), /Restored as/);
     const sec = await prisma.section.findUniqueOrThrow({ where: { id: s.section.id } });
-    assert.match(sec.name, /^Hallowe\w* \(geri yüklendi\)$/);
+    assert.match(sec.name, /^Hallowe\w* \(restored\)$/);
     assert.ok(sec.name.length <= 24, "Etsy bolum basligi siniri (24)");
   });
 
@@ -246,7 +246,7 @@ describe("bolum: sil -> cop kutusu -> geri yukle", () => {
     const out = await svc.deleteToTrash({ kind: "listing", ids: [s.l1.id] }, { deleteEtsyDrafts: false }, ports());
     await prisma.listing.create({ data: { title: "Reimport", description: "d", price: 1, origin: "imported", etsyListingId: "111" } });
     const r = await svc.restoreEntry(out.entryId, ports());
-    assert.match(r.warnings.join(" "), /gönderilmemiş sayıldı/);
+    assert.match(r.warnings.join(" "), /Marked as unsent/);
     const l1 = await prisma.listing.findUniqueOrThrow({ where: { id: s.l1.id } });
     assert.equal(l1.etsyListingId, null);
   });
@@ -261,7 +261,7 @@ describe("ice aktarilan ilan", () => {
     assert.equal(out.counts.importedRemoved, 1);
     assert.equal(await prisma.listing.findUnique({ where: { id: s.li.id } }), null);
     await prisma.listing.create({ data: { title: "again", description: "d", price: 1, origin: "imported", etsyListingId: "999" } });
-    await assert.rejects(svc.restoreEntry(out.entryId, ports()), /yeniden içe aktarılmış/);
+    await assert.rejects(svc.restoreEntry(out.entryId, ports()), /reimported/);
   });
 });
 
@@ -353,7 +353,7 @@ describe("diger silmeler", () => {
     assert.deepEqual(fake.trashed, ["drv-profile"]);
     await prisma.listingProfile.create({ data: { name: "Comfort Colors", description: "x", price: 1 } });
     const r = await svc.restoreEntry(out.entryId, ports());
-    assert.match(r.warnings.join(" "), /geri yüklendi/);
+    assert.match(r.warnings.join(" "), /Restored as/);
     assert.equal((await prisma.listing.findUniqueOrThrow({ where: { id: s.l1.id } })).profileId, s.profile.id);
     assert.equal(await prisma.generatedMockup.count(), 3);
     assert.equal(await prisma.profileMedia.count(), 1);
@@ -379,14 +379,14 @@ describe("diger silmeler", () => {
     const s = await seed();
     const blank = await prisma.libraryMockup.findFirstOrThrow();
     const preview = await svc.previewDelete({ kind: "blankMockup", ids: [blank.id] });
-    assert.match(preview.warnings.join(" "), /1 profilin bağlantısı/);
+    assert.match(preview.warnings.join(" "), /1 profiles will be unlinked/);
     const a = await svc.deleteToTrash({ kind: "blankMockup", ids: [blank.id] }, { deleteEtsyDrafts: false }, ports());
     assert.equal(await prisma.libraryMockup.count(), 0);
     assert.equal(await prisma.profileMockupLink.count(), 0);
     // renk silindi -> restore renk + mockup + baglanti
     await prisma.mockupColor.deleteMany({});
     const r1 = await svc.restoreEntry(a.entryId, ports());
-    assert.match(r1.warnings.join(" "), /yeniden oluşturuldu/);
+    assert.match(r1.warnings.join(" "), /Recreated/);
     assert.equal(await prisma.mockupColor.count(), 1);
     assert.equal(await prisma.profileMockupLink.count(), 1);
     // ikinci tur: ayni adli (farkli kimlikli) renk var -> ona baglanir
@@ -414,7 +414,7 @@ describe("diger silmeler", () => {
     const s = await seed();
     const skuOut = await svc.deleteToTrash({ kind: "sku", ids: [s.skuB.id] }, { deleteEtsyDrafts: false }, ports());
     await svc.deleteToTrash({ kind: "section", ids: [s.section.id] }, { deleteEtsyDrafts: false }, ports());
-    await assert.rejects(svc.restoreEntry(skuOut.entryId, ports()), /bölümü silinmiş/);
+    await assert.rejects(svc.restoreEntry(skuOut.entryId, ports()), /Restore the parent section/);
   });
 });
 
@@ -439,7 +439,7 @@ describe("cop kutusu temizligi", () => {
     assert.ok(list[0].daysLeft >= 29);
     assert.equal(await svc.emptyTrash(), 1);
     // Silinen kaydi geri yuklemek artik mumkun degil
-    await assert.rejects(svc.restoreEntry(a.entryId, ports()), /Kayıt bulunamadı/);
+    await assert.rejects(svc.restoreEntry(a.entryId, ports()), /Record missing/);
     // Kalici silinen listing geri gelmez
     assert.equal(await prisma.listing.findUnique({ where: { id: s.l1.id } }), null);
   });

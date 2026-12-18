@@ -9,6 +9,6 @@ import { serveDriveThumbnail, thumbError, thumbSize } from "@/lib/drive/thumbnai
 export async function GET(request: NextRequest, ctx: { params: Promise<{ driveFileId: string }> }) {
   await requireSession();
   const { driveFileId } = await ctx.params;
-  if (!driveFileId || !/^[A-Za-z0-9_-]{10,200}$/.test(driveFileId)) return thumbError("Geçersiz istek.", 400);
+  if (!driveFileId || !/^[A-Za-z0-9_-]{10,200}$/.test(driveFileId)) return thumbError("Invalid request.", 400);
   return serveDriveThumbnail(driveFileId, "image/*", thumbSize(request));
 }

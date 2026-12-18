@@ -55,7 +55,7 @@ export function coerceValue(
   const label = field.name;
   if (isNull) {
     if (field.isRequired) {
-      return { ok: false, error: `${label}: zorunlu alan NULL olamaz.` };
+      return { ok: false, error: `${label}: a required field cannot be null.` };
     }
     return { ok: true, value: null };
   }
@@ -66,23 +66,23 @@ export function coerceValue(
     case "checkbox":
       if (text === "true") return { ok: true, value: true };
       if (text === "false") return { ok: true, value: false };
-      return { ok: false, error: `${label}: geçersiz mantıksal değer.` };
+      return { ok: false, error: `${label}: invalid boolean value.` };
     case "number": {
       const t = text.trim();
       if (t === "") {
         return field.isRequired
-          ? { ok: false, error: `${label}: sayı boş olamaz.` }
+          ? { ok: false, error: `${label}: enter a number.` }
           : { ok: true, value: null };
       }
       if (field.type === "Int") {
         if (!/^-?\d+$/.test(t) || !Number.isSafeInteger(Number(t))) {
-          return { ok: false, error: `${label}: geçerli bir tam sayı girin.` };
+          return { ok: false, error: `${label}: enter a valid integer.` };
         }
         return { ok: true, value: Number(t) };
       }
       const n = Number(t);
       if (!Number.isFinite(n)) {
-        return { ok: false, error: `${label}: geçerli bir sayı girin.` };
+        return { ok: false, error: `${label}: enter a valid number.` };
       }
       return { ok: true, value: n };
     }
@@ -90,14 +90,14 @@ export function coerceValue(
       const t = text.trim();
       if (t === "") {
         return field.isRequired
-          ? { ok: false, error: `${label}: tarih boş olamaz.` }
+          ? { ok: false, error: `${label}: enter a date.` }
           : { ok: true, value: null };
       }
       const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2})(?:\.\d+)?)?$/.exec(t);
-      if (!m) return { ok: false, error: `${label}: geçersiz tarih/saat.` };
+      if (!m) return { ok: false, error: `${label}: invalid date or time.` };
       const d = new Date(`${m[1]}T${m[2]}:${m[3] ?? "00"}Z`); // UTC
       if (Number.isNaN(d.getTime())) {
-        return { ok: false, error: `${label}: geçersiz tarih/saat.` };
+        return { ok: false, error: `${label}: invalid date or time.` };
       }
       return { ok: true, value: d };
     }
@@ -105,11 +105,11 @@ export function coerceValue(
       try {
         return { ok: true, value: JSON.parse(text) };
       } catch {
-        return { ok: false, error: `${label}: geçerli bir JSON değil.` };
+        return { ok: false, error: `${label}: invalid JSON.` };
       }
     }
     default:
-      return { ok: false, error: `${label}: bu alan düzenlenemez.` };
+      return { ok: false, error: `${label}: this field is read-only.` };
   }
 }
 
@@ -170,30 +170,30 @@ export function describePrismaError(err: unknown): string {
   const code = typeof e?.code === "string" ? e.code : "";
   switch (code) {
     case "P2003":
-      return "Bu kayıt başka kayıtlarla ilişkili olduğu için işlem yapılamadı (yabancı anahtar kısıtı). Önce bağlı kayıtları silin veya değiştirin.";
+      return "Delete or change the linked records first.";
     case "P2002":
-      return "Benzersizlik kısıtı ihlal edildi: aynı değere sahip başka bir kayıt var.";
+      return "Another record already has this value.";
     case "P2025":
-      return "Kayıt bulunamadı (başka biri silmiş olabilir).";
+      return "Record not found. It may have been deleted.";
     case "P2000":
-      return "Girilen değer sütun için çok uzun.";
+      return "The value is too long for this column.";
     case "P2011":
-      return "Zorunlu bir alan NULL bırakılamaz.";
+      return "A required field cannot be null.";
     case "P2014":
-      return "İşlem, kayıtlar arasındaki zorunlu bir ilişkiyi bozacağı için yapılamadı.";
+      return "This action would break a required relationship between records.";
   }
-  const msg = typeof e?.message === "string" ? e.message : "Bilinmeyen hata";
+  const msg = typeof e?.message === "string" ? e.message : "Unknown error";
   if (/FOREIGN KEY constraint/i.test(msg)) {
-    return "Bu kayıt başka kayıtlarla ilişkili olduğu için işlem yapılamadı (yabancı anahtar kısıtı).";
+    return "This record is linked to other records.";
   }
   if (/UNIQUE constraint/i.test(msg)) {
-    return "Benzersizlik kısıtı ihlal edildi: aynı değere sahip başka bir kayıt var.";
+    return "Another record already has this value.";
   }
   if (/NOT NULL constraint/i.test(msg)) {
-    return "Zorunlu bir alan NULL bırakılamaz.";
+    return "A required field cannot be null.";
   }
   const last = msg.trim().split("\n").pop() ?? msg;
-  return `Veritabanı hatası${code ? ` (${code})` : ""}: ${last.slice(0, 300)}`;
+  return `Database error${code ? ` (${code})` : ""}${last.slice(0, 300)}`;
 }
 
 /** Duzenleme formundaki ilk deger (metin) ve NULL durumu; sunucu degismeyen alanlari atlamak icin de kullanir. */

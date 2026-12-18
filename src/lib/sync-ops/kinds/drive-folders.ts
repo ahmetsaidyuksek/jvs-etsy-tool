@@ -19,7 +19,7 @@ async function lookup(folderIds: string[]): Promise<Record<string, DriveRemoteSt
         out[id] = { name: f.name, trashed: Boolean(f.trashed) };
       } catch (err) {
         if (err instanceof DriveError && err.status === 404) out[id] = "missing";
-        else out[id] = { error: err instanceof Error ? err.message.slice(0, 100) : "hata" };
+        else out[id] = { error: err instanceof Error ? err.message.slice(0, 100) : "error" };
       }
     }
   }
@@ -29,7 +29,7 @@ async function lookup(folderIds: string[]): Promise<Record<string, DriveRemoteSt
 
 async function computePlan(scope?: string) {
   const info = await getConnectionInfo();
-  if (!info) throw new SyncOpError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
+  if (!info) throw new SyncOpError("Connect Google Drive in Settings.");
 
   const entries: DriveFolderEntry[] = [];
   if (!scope) {
@@ -47,7 +47,7 @@ async function computePlan(scope?: string) {
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     include: { skus: { orderBy: { number: "asc" }, select: { id: true, code: true, driveFolderId: true } } },
   });
-  if (scope && sections.length === 0) throw new SyncOpError("Bölüm bulunamadı.");
+  if (scope && sections.length === 0) throw new SyncOpError("Section not found.");
   for (const s of sections) {
     entries.push({ kind: "section", dbId: s.id, label: s.name, folderId: s.driveFolderId, expectedName: s.name.trim(), required: true });
   }
@@ -74,7 +74,7 @@ async function applyOne(kind: string, dbId: string, action: string): Promise<voi
   if (kind === "section") {
     if (action === "rename") {
       const s = await prisma.section.findUnique({ where: { id: dbId } });
-      if (!s?.driveFolderId) throw new Error("Bölümün Drive klasörü yok.");
+      if (!s?.driveFolderId) throw new Error("Section has no Drive folder.");
       await renameFile(s.driveFolderId, s.name.trim());
     } else {
       await ensureSectionFolder(dbId); // kok + <ad> klasorunu bulur/olusturur, DB'ye yazar
@@ -83,9 +83,9 @@ async function applyOne(kind: string, dbId: string, action: string): Promise<voi
   }
   if (kind === "profile") {
     const p = await prisma.listingProfile.findUnique({ where: { id: dbId }, select: { name: true, driveFolderId: true } });
-    if (!p) throw new Error("Profil bulunamadı.");
+    if (!p) throw new Error("Profile not found.");
     if (action === "rename") {
-      if (!p.driveFolderId) throw new Error("Profilin Drive klasörü yok.");
+      if (!p.driveFolderId) throw new Error("Profile has no Drive folder.");
       await renameFile(p.driveFolderId, profileFolderName(p.name));
     } else {
       await ensureProfileFolder(dbId); // yoksa/copteyse Profiles altinda yeniden olusturur
@@ -94,25 +94,25 @@ async function applyOne(kind: string, dbId: string, action: string): Promise<voi
   }
   if (kind === "sku") {
     const sku = await prisma.sku.findUnique({ where: { id: dbId }, include: { section: true } });
-    if (!sku) throw new Error("SKU bulunamadı.");
+    if (!sku) throw new Error("SKU not found.");
     if (action === "rename") {
-      if (!sku.driveFolderId) throw new Error("SKU'nun Drive klasörü yok.");
+      if (!sku.driveFolderId) throw new Error("SKU has no Drive folder.");
       await renameFile(sku.driveFolderId, sku.code);
       return;
     }
     const parentId = sku.section.driveFolderId ?? (await ensureSectionFolder(sku.sectionId)).driveFolderId;
     try {
       const parent = await getFile(parentId, "id,trashed");
-      if (parent.trashed) throw new Error("Bölüm klasörü çöpte; önce bölüm klasörünü yeniden oluşturun.");
+      if (parent.trashed) throw new Error("Section folder is in trash. Recreate it first.");
     } catch (err) {
-      if (err instanceof DriveError && err.status === 404) throw new Error("Bölüm klasörü bulunamıyor; önce bölüm klasörünü yeniden oluşturun.");
+      if (err instanceof DriveError && err.status === 404) throw new Error("Section folder missing. Recreate it first.");
       throw err;
     }
     const folder = await ensureFolderPath(parentId, sku.code);
     await prisma.sku.update({ where: { id: sku.id }, data: { driveFolderId: folder.id } });
     return;
   }
-  throw new Error("Bilinmeyen klasör türü.");
+  throw new Error("Unknown folder type.");
 }
 
 const KIND_ORDER: Record<string, number> = { root: 0, section: 1, profile: 2, sku: 3 };
@@ -128,7 +128,7 @@ export const driveFoldersKind = defineSyncKind({
         await applyOne(it.payload?.kind ?? "", it.payload?.dbId ?? "", it.action);
         res.applied++;
       } catch (err) {
-        res.failed.push({ label: it.label, error: err instanceof Error ? err.message.slice(0, 300) : "Bilinmeyen hata" });
+        res.failed.push({ label: it.label, error: err instanceof Error ? err.message.slice(0, 300) : "Unknown error" });
       }
     }
     return res;

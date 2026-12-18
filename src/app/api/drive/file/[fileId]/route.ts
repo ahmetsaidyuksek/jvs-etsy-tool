@@ -13,9 +13,9 @@ export async function GET(_request: NextRequest, ctx: { params: Promise<{ fileId
   await requireSession();
   const { fileId } = await ctx.params;
   const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
-  if (!fileId || fileId.length > 64) return fail("Geçersiz istek.", 400);
+  if (!fileId || fileId.length > 64) return fail("Invalid request.", 400);
   const file = await getSkuFileDriveInfo(fileId);
-  if (!file || !file.driveFileId || file.status !== "uploaded") return fail("Dosya bulunamadı.", 404);
+  if (!file || !file.driveFileId || file.status !== "uploaded") return fail("File not found.", 404);
   try {
     const { body, contentType } = await downloadFile(file.driveFileId, MAX_BYTES);
     return new NextResponse(new Uint8Array(body), {
@@ -23,6 +23,6 @@ export async function GET(_request: NextRequest, ctx: { params: Promise<{ fileId
     });
   } catch (e) {
     if (e instanceof DriveError) return fail(e.message, e.status === null ? 503 : e.status === 404 ? 404 : e.status === 429 ? 429 : 502);
-    return fail("Dosya alınamadı.", 500);
+    return fail("Could not retrieve the file.", 500);
   }
 }

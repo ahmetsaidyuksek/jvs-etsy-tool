@@ -8,9 +8,9 @@ type OpItem = { label: string; payload?: Record<string, string | null> };
 /** Prisma yabanci anahtar (Restrict) hatalarini Turkce acikla; digerlerini kisalt. */
 export function opErrorMessage(err: unknown): string {
   const code = typeof err === "object" && err !== null && "code" in err ? String((err as { code: unknown }).code) : "";
-  if (code === "P2003" || code === "P2014") return "Bu kayda bağlı başka kayıtlar olduğu için silinemedi.";
-  if (code === "P2025") return "Kayıt zaten yok.";
-  return err instanceof Error ? err.message.slice(0, 300) : "Bilinmeyen hata";
+  if (code === "P2003" || code === "P2014") return "Linked records prevent deletion.";
+  if (code === "P2025") return "Record already gone.";
+  return err instanceof Error ? err.message.slice(0, 300) : "Unknown error";
 }
 
 /** Plan ogelerindeki islemleri (delete/restore/rename/move) sirayla uygular; hata ogeyi basarisiz sayar. */
@@ -50,11 +50,11 @@ export async function applyFileOps(
 export async function moveBackTo(driveFileId: string, folderId: string): Promise<void> {
   const f = await getFile(driveFileId, "id,parents");
   const old = f.parents?.[0];
-  if (!old) throw new Error("Dosyanın mevcut klasörü bilinmiyor; taşınamadı.");
+  if (!old) throw new Error("Cannot move file. Current folder unknown.");
   try {
     await moveFile(driveFileId, folderId, old);
   } catch (err) {
-    throw new Error(err instanceof DriveError ? err.message : "Dosya taşınamadı.");
+    throw new Error(err instanceof DriveError ? err.message : "Could not move file.");
   }
 }
 

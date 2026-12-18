@@ -156,7 +156,7 @@ describe("repository gidiş-dönüşü (eski 2 varyasyonlu form ↔ genel model)
     assert.equal(created.priceVaryOn, "size");
     const reloaded = (await repo.getProfile(created.id))!;
     assert.deepEqual(reloaded.variationModel, created.variationModel);
-    await assert.rejects(repo.updateProfile(created.id, legacyInput(reloaded)), /3 varyasyon/);
+    await assert.rejects(repo.updateProfile(created.id, legacyInput(reloaded)), /three variations/);
     // genel girdiyle güncelleme çalışır
     const upd = (await repo.updateProfile(created.id, { name: "Üç varyasyon", description: "d", price: 20, variations: { variations: [{ name: "Size", values: [{ value: "S" }] }], priceMode: "none" } } as ProfileInput))!;
     assert.equal(upd.variationModel.variations.length, 1);

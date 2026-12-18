@@ -57,7 +57,7 @@ export async function addStyleColorsAction(key: string, ids: string[]): Promise<
   if (!p.success) return invalid();
   try {
     const r = await addStyleColors(p.data.key, p.data.ids);
-    if (r.added > 0) await logActivity({ action: "edit.catalog_colors", entityType: "settings", label: `Katalog modeline renk eklendi: ${p.data.key}`, details: r });
+    if (r.added > 0) await logActivity({ action: "edit.catalog_colors", entityType: "settings", label: `Added color to catalog model (${p.data.key})`, details: r });
     refresh();
     return { ok: true, data: r };
   } catch (err) {
@@ -71,7 +71,7 @@ export async function removeStyleColorsAction(key: string, ids: string[]): Promi
   if (!p.success) return invalid();
   try {
     const removed = await removeStyleColors(p.data.key, p.data.ids);
-    if (removed > 0) await logActivity({ action: "edit.catalog_colors", entityType: "settings", label: `Katalog modelinden renk çıkarıldı: ${p.data.key}`, details: { removed } });
+    if (removed > 0) await logActivity({ action: "edit.catalog_colors", entityType: "settings", label: `Removed color from catalog model (${p.data.key})`, details: { removed } });
     refresh();
     return { ok: true, data: { removed } };
   } catch (err) {
@@ -125,7 +125,7 @@ export async function createCategoryAction(n: string): Promise<CatalogResult<str
     const id = await createCategory(p.data);
     if (await getConnectionInfo()) await ensureCategoryTree(id).catch(() => undefined);
     return id;
-  }, `Katalog ana türü eklendi: ${p.data}`);
+  }, `Added catalog product type ${p.data}`);
 }
 export async function renameCategoryAction(id: string, n: string): Promise<CatalogResult<void>> {
   const p = z.object({ id: id64, n: name }).safeParse({ id, n });
@@ -134,58 +134,58 @@ export async function renameCategoryAction(id: string, n: string): Promise<Catal
     const old = await prisma.catalogCategory.findUnique({ where: { id: p.data.id }, select: { name: true } });
     await renameCategory(p.data.id, p.data.n);
     if (old && (await getConnectionInfo())) await renameCategoryFolder(old.name, p.data.n).catch(() => undefined);
-  }, `Katalog ana türü yeniden adlandırıldı: ${p.data.n}`);
+  }, `Renamed catalog product type to ${p.data.n}`);
 }
 export async function deleteCategoryAction(id: string): Promise<CatalogResult<void>> {
   const p = id64.safeParse(id);
   if (!p.success) return invalid();
-  return run(() => deleteCategory(p.data), "Katalog ana türü silindi");
+  return run(() => deleteCategory(p.data), "Deleted catalog product type");
 }
 export async function createBrandAction(categoryId: string, n: string): Promise<CatalogResult<string>> {
   const p = z.object({ categoryId: id64, n: name }).safeParse({ categoryId, n });
   if (!p.success) return invalid();
-  return run(() => createBrand(p.data.categoryId, p.data.n), `Katalog markası eklendi: ${p.data.n}`);
+  return run(() => createBrand(p.data.categoryId, p.data.n), `Added catalog brand ${p.data.n}`);
 }
 export async function renameBrandAction(id: string, n: string): Promise<CatalogResult<void>> {
   const p = z.object({ id: id64, n: name }).safeParse({ id, n });
   if (!p.success) return invalid();
-  return run(() => renameBrand(p.data.id, p.data.n), `Katalog markası yeniden adlandırıldı: ${p.data.n}`);
+  return run(() => renameBrand(p.data.id, p.data.n), `Renamed catalog brand to ${p.data.n}`);
 }
 export async function deleteBrandAction(id: string): Promise<CatalogResult<void>> {
   const p = id64.safeParse(id);
   if (!p.success) return invalid();
-  return run(() => deleteBrand(p.data), "Katalog markası silindi");
+  return run(() => deleteBrand(p.data), "Deleted catalog brand");
 }
 export async function createModelAction(brandId: string, input: ModelInput): Promise<CatalogResult<string>> {
   const p = z.object({ brandId: id64, input: modelSchema }).safeParse({ brandId, input });
   if (!p.success) return invalid();
-  return run(() => createModel(p.data.brandId, p.data.input), `Katalog modeli eklendi: ${p.data.input.name}`);
+  return run(() => createModel(p.data.brandId, p.data.input), `Added catalog model ${p.data.input.name}`);
 }
 export async function updateModelAction(id: string, input: ModelInput): Promise<CatalogResult<void>> {
   const p = z.object({ id: id64, input: modelSchema }).safeParse({ id, input });
   if (!p.success) return invalid();
-  return run(() => updateModel(p.data.id, p.data.input), `Katalog modeli güncellendi: ${p.data.input.name}`);
+  return run(() => updateModel(p.data.id, p.data.input), `Updated catalog model ${p.data.input.name}`);
 }
 export async function deleteModelAction(id: string): Promise<CatalogResult<void>> {
   const p = id64.safeParse(id);
   if (!p.success) return invalid();
-  return run(() => deleteModel(p.data), "Katalog modeli silindi");
+  return run(() => deleteModel(p.data), "Deleted catalog model");
 }
 
 export async function setCategoryTaxonomyAction(id: string, taxonomyId: number | null): Promise<CatalogResult<void>> {
   const p = z.object({ id: id64, taxonomyId: z.number().int().positive().nullable() }).safeParse({ id, taxonomyId });
   if (!p.success) return invalid();
-  return run(() => setCategoryTaxonomy(p.data.id, p.data.taxonomyId), `Ana türün Etsy kategorisi: ${p.data.taxonomyId ?? "yok"}`);
+  return run(() => setCategoryTaxonomy(p.data.id, p.data.taxonomyId), `Etsy category for product type → ${p.data.taxonomyId ?? "none"}`);
 }
 export async function setModelUnavailableAction(id: string, list: string[]): Promise<CatalogResult<string[]>> {
   const p = z.object({ id: id64, list: z.array(z.string().max(120)).max(5000) }).safeParse({ id, list });
   if (!p.success) return invalid();
-  return run(() => setModelUnavailable(p.data.id, p.data.list), `Model beden-renk kombinasyonları güncellendi (${p.data.list.length} kapalı)`);
+  return run(() => setModelUnavailable(p.data.id, p.data.list), `Updated model size and color combinations (${p.data.list.length} disabled)`);
 }
 export async function setModelCostsAction(id: string, costs: Record<string, number>): Promise<CatalogResult<void>> {
   const p = z.object({ id: id64, costs: z.record(z.string().max(40), z.number().min(0).max(1000)) }).safeParse({ id, costs });
   if (!p.success) return invalid();
-  return run(() => setModelCosts(p.data.id, p.data.costs), "Model maliyetleri güncellendi");
+  return run(() => setModelCosts(p.data.id, p.data.costs), "Updated model costs");
 }
 
 /** Etsy kategori listesi (yalnizca okuma; model/ana tur kategori seciminde istenince yuklenir). */
@@ -196,7 +196,7 @@ export async function loadTaxonomyAction(): Promise<TaxonomyOption[]> {
 export async function setModelTaxonomyAction(id: string, taxonomyId: number | null): Promise<CatalogResult<void>> {
   const p = z.object({ id: id64, taxonomyId: z.number().int().positive().nullable() }).safeParse({ id, taxonomyId });
   if (!p.success) return invalid();
-  return run(() => setModelTaxonomy(p.data.id, p.data.taxonomyId), "Modelin Etsy kategorisi güncellendi");
+  return run(() => setModelTaxonomy(p.data.id, p.data.taxonomyId), "Updated the model's Etsy category");
 }
 
 // --- Cok modelli profil ----------------------------------------------------------------------------
@@ -223,7 +223,7 @@ export async function createProfileFromModelsAction(entries: ProfileModelEntry[]
   if (!p.success) return invalid();
   try {
     const r = await createProfileFromModels(p.data.entries, p.data.name, { maxSize: p.data.maxSize, layout: p.data.layout });
-    await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: r.id, label: `Profil katalog modellerinden oluşturuldu: ${r.name}`, details: { models: p.data.entries.length } });
+    await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: r.id, label: `Created profile ${r.name} from catalog models`, details: { models: p.data.entries.length } });
     revalidatePath("/profiles");
     return { ok: true, data: r };
   } catch (err) {
@@ -246,7 +246,7 @@ export async function applyProfileSyncAction(profileId: string): Promise<Catalog
   if (!id64.safeParse(profileId).success) return invalid();
   try {
     const r = await applyProfileSync(profileId);
-    await logActivity({ action: "edit.profile", entityType: "profile", entityId: profileId, label: "Profil varyasyonları katalog modellerinden güncellendi", details: { changes: r.changes.join("; ").slice(0, 500) } });
+    await logActivity({ action: "edit.profile", entityType: "profile", entityId: profileId, label: "Updated profile variations from catalog models", details: { changes: r.changes.join("; ").slice(0, 500) } });
     revalidatePath("/profiles", "layout");
     return { ok: true, data: r };
   } catch (err) {

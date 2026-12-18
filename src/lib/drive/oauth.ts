@@ -59,7 +59,7 @@ export class OAuthError extends Error {
     public readonly code: string,
     public readonly status: number,
   ) {
-    super(`Google OAuth hatası: ${code}`);
+    super(`Google OAuth error: ${code}`);
     this.name = "OAuthError";
   }
 }

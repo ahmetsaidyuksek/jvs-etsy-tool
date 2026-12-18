@@ -61,9 +61,9 @@ export async function deleteListingOnEtsy(localId: string): Promise<void> {
   await assertNotImported(localId);
   if (!ETSY_WRITES_ENABLED) throw new SyncError(ETSY_WRITES_DISABLED_MESSAGE);
   const listing = await prisma.listing.findUnique({ where: { id: localId } });
-  if (!listing) throw new SyncError("İlan bulunamadı.");
+  if (!listing) throw new SyncError("Listing not found.");
   const etsyId = toEtsyId(listing.etsyListingId);
-  if (!etsyId) throw new SyncError("Bu ilan Etsy'ye gönderilmemiş.");
+  if (!etsyId) throw new SyncError("This listing has not been sent to Etsy.");
   try {
     const api = await getEtsy();
     try {

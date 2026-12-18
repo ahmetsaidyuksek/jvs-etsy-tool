@@ -34,11 +34,11 @@ export async function uploadDesignFile(args: {
   const { file, role } = args;
   const step = args.onStep ?? (() => undefined);
   const mime = mimeFor(file);
-  if (!mime) return { ok: false, error: "Yalnızca PNG, JPG veya WEBP yüklenebilir (uzantı ve tür uyuşmalı)." };
-  if (file.size === 0) return { ok: false, error: "Dosya boş." };
-  if (file.size > MAX_FILE_BYTES) return { ok: false, error: "Dosya 100 MB sınırını aşıyor." };
+  if (!mime) return { ok: false, error: "Use PNG, JPG or WebP. File type and extension must match." };
+  if (file.size === 0) return { ok: false, error: "Empty file." };
+  if (file.size > MAX_FILE_BYTES) return { ok: false, error: "File exceeds 100 MB." };
 
-  step("Kontrol ediliyor…");
+  step("Checking…");
   const a = await analyzeFile(file);
   const check: FileCheckState = a.ok ? { state: "done", a } : { state: "error", error: a.error };
   const issues = fileIssues(role, mime, file.size, check);
@@ -48,30 +48,30 @@ export async function uploadDesignFile(args: {
   }
   if (counts.warn > 0) {
     const text = issues.map((i) => `• ${i.message}`).join("\n");
-    if (!args.confirm(`${FILE_ROLE_LABELS[role]} dosyası için uyarılar:\n${text}\n\nYine de yüklensin mi?`)) return { ok: false, error: "İptal edildi.", cancelled: true };
+    if (!args.confirm(`Warnings for ${FILE_ROLE_LABELS[role]}:\n${text}\n\nUpload anyway?`)) return { ok: false, error: "Canceled.", cancelled: true };
   }
   let trim = trimOffer(mime, check);
-  if (trim && !args.confirm(`Görselin çevresindeki boş şeffaf kenarlar kırpılsın mı? (${trim.width}×${trim.height} piksele)`)) trim = null;
+  if (trim && !args.confirm(`Trim transparent edges to ${trim.width}×${trim.height} pixels?`)) trim = null;
 
-  step("Hazırlanıyor…");
+  step("Preparing…");
   let fin;
   try {
     fin = await finalizeFile(file, trim);
   } catch {
-    return { ok: false, error: "Dosya yüklemeye hazırlanamadı." };
+    return { ok: false, error: "Could not prepare file for upload." };
   }
-  if (fin.size > MAX_FILE_BYTES) return { ok: false, error: "Dosya kırpıldıktan sonra 100 MB sınırını aşıyor." };
+  if (fin.size > MAX_FILE_BYTES) return { ok: false, error: "Cropped file exceeds 100 MB." };
   const blob = fin.blob ?? file;
 
   if (fin.hash) {
     const dup = await findDuplicateHashesAction([fin.hash]).catch(() => null);
     if (dup?.ok && dup.data.matches.length > 0) {
       const text = describeKnownDuplicate(dup.data.matches[0]);
-      if (!args.confirm(`Bu dosya daha önce yüklenmiş: ${text}\n\nYine de yüklensin mi?`)) return { ok: false, error: "İptal edildi.", cancelled: true };
+      if (!args.confirm(`File already uploaded: ${text}\n\nUpload anyway?`)) return { ok: false, error: "Canceled.", cancelled: true };
     }
   }
 
-  step("Drive'a yükleniyor…");
+  step("Uploading to Drive…");
   const prep = await prepareDesignFileAction({ designId: args.designId, role, mode: args.mode, mimeType: mime, size: fin.size, origin: window.location.origin });
   if (!prep.ok) return { ok: false, error: prep.error };
   const { skuFileId, uploadUrl } = prep.data;
@@ -86,6 +86,6 @@ export async function uploadDesignFile(args: {
     return { ok: true, warning: null };
   } catch (err) {
     if (args.mode === "add") await removeDesignFileAction(skuFileId).catch(() => undefined); // yarim kalan satiri temizle
-    return { ok: false, error: err instanceof Error ? err.message : "Yükleme başarısız." };
+    return { ok: false, error: err instanceof Error ? err.message : "Upload failed." };
   }
 }

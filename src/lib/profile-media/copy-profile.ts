@@ -61,7 +61,7 @@ export async function copyProfile(sourceId: string, opts: { withMedia: boolean }
       names.add(name); // yaris: ayni anda baska kopya olustu; siradaki adi dene
     }
   }
-  if (!created) throw new UploadError("Kopya adı üretilemedi.");
+  if (!created) throw new UploadError("Could not generate a name for the copy.");
 
   const result: CopyProfileResult = {
     id: created.id,
@@ -82,7 +82,7 @@ export async function copyProfile(sourceId: string, opts: { withMedia: boolean }
   if (!opts.withMedia || media.length === 0) return result;
 
   if (!(await getConnectionInfo())) {
-    result.warnings.push("Google Drive bağlı değil; sabit medya kopyalanmadı.");
+    result.warnings.push("Drive disconnected. Fixed media not copied.");
     return result;
   }
 
@@ -94,7 +94,7 @@ export async function copyProfile(sourceId: string, opts: { withMedia: boolean }
     try {
       folderId = await ensureMediaSubfolder(created.id, "fixed");
     } catch (err) {
-      result.warnings.push(`Sabit medya klasörü hazırlanamadı: ${message(err, "hata")}`);
+      result.warnings.push(`Could not prepare fixed media folder: ${message(err, "error")}`);
     }
     if (folderId) {
       const target = folderId;
@@ -120,12 +120,12 @@ export async function copyProfile(sourceId: string, opts: { withMedia: boolean }
           if (m.kind === "video") result.copiedVideos++;
           else result.copiedPhotos++;
         } catch (err) {
-          result.warnings.push(`"${m.fileName}" kopyalanamadı: ${message(err, "hata")}`);
+          result.warnings.push(`Could not copy "${m.fileName}": ${message(err, "error")}`);
         }
       });
     }
   }
 
-  if (result.skippedRows > 0) result.warnings.push(`${result.skippedRows} dosya yüklenmemiş/hatalı olduğu için kopyalanmadı.`);
+  if (result.skippedRows > 0) result.warnings.push(`Skipped ${result.skippedRows} missing or invalid files.`);
   return result;
 }

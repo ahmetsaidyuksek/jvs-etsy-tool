@@ -45,7 +45,7 @@ export async function disconnectAction(): Promise<ActionResult> {
   await requireSession();
   try {
     await deleteConnection();
-    await logActivity({ action: "settings.etsy_disconnect", entityType: "settings", label: "Etsy bağlantısı kesildi" });
+    await logActivity({ action: "settings.etsy_disconnect", entityType: "settings", label: "Disconnected Etsy" });
     revalidatePath("/settings");
     revalidatePath("/bos-mockuplar");
     return { ok: true };
@@ -64,7 +64,7 @@ export async function testConnectionAction(): Promise<ActionResult<{ userId: num
   }
 }
 
-const numericId = z.string().regex(/^\d+$/, "Geçersiz kimlik");
+const numericId = z.string().regex(/^\d+$/, "Invalid ID");
 const feeSchema = (m: { listing: string; transaction: string; payment: string; fixed: string; offsite: string }) =>
   z.object({
     listingFee: z.number(m.listing).min(0).max(100),
@@ -89,7 +89,7 @@ export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDr
   await requireSession();
   const parsed = defaultsSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değerler." };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid values." };
   }
   try {
     await saveListingDefaults(parsed.data);
@@ -98,7 +98,7 @@ export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDr
     await logActivity({
       action: "settings.defaults",
       entityType: "settings",
-      label: applied ? `Varsayılan ilan ayarları kaydedildi ve eşitlendi (${applied.listings} taslak, ${applied.profiles} profil)` : "Varsayılan ilan ayarları kaydedildi",
+      label: applied ? `Saved and synced default listing settings (${applied.listings} draft${applied.listings === 1 ? "" : "s"}, ${applied.profiles} profile${applied.profiles === 1 ? "" : "s"})` : "Saved default listing settings",
       details: applied ?? undefined,
     });
     revalidatePath("/settings");
@@ -125,7 +125,7 @@ export async function saveFeeConfigAction(input: FeeInput): Promise<ActionResult
     offsite: await tr("srv.settings.feeOffsite"),
   }).safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değerler." };
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid values." };
   }
   const v = parsed.data;
   try {
@@ -136,7 +136,7 @@ export async function saveFeeConfigAction(input: FeeInput): Promise<ActionResult
       paymentFixedCents: Math.round(v.paymentFixed * 100),
       offsiteAdsRate: Math.round(v.offsiteAdsPct * 1000) / 100000,
     });
-    await logActivity({ action: "settings.fees", entityType: "settings", label: "Ücret ayarları kaydedildi" });
+    await logActivity({ action: "settings.fees", entityType: "settings", label: "Saved fee settings" });
     revalidatePath("/settings");
     revalidatePath("/bos-mockuplar");
     revalidatePath("/profiles");
@@ -150,7 +150,7 @@ export async function resetFeeConfigAction(): Promise<ActionResult> {
   await requireSession();
   try {
     await resetFeeConfig();
-    await logActivity({ action: "settings.fees", entityType: "settings", label: "Ücret ayarları varsayılana sıfırlandı" });
+    await logActivity({ action: "settings.fees", entityType: "settings", label: "Reset fee settings to defaults" });
     revalidatePath("/settings");
     revalidatePath("/bos-mockuplar");
     revalidatePath("/profiles");
@@ -184,7 +184,7 @@ export async function disconnectDriveAction(): Promise<ActionResult> {
   await requireSession();
   try {
     await disconnectGoogle();
-    await logActivity({ action: "settings.google_disconnect", entityType: "settings", label: "Google Drive bağlantısı kesildi" });
+    await logActivity({ action: "settings.google_disconnect", entityType: "settings", label: "Disconnected Google Drive" });
     revalidatePath("/settings");
     revalidatePath("/bos-mockuplar");
     return { ok: true };
@@ -265,7 +265,7 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
     await logActivity({
       action: "settings.drive_root",
       entityType: "settings",
-      label: `Drive ana klasörü değiştirildi: ${target.name}`,
+      label: `Changed the Drive root folder to ${target.name}`,
       details: { moved: result.moved.length, skipped: result.skipped.length, failed: result.failed.length, withMedia: opts.move },
       level: result.failed.length > 0 ? "warn" : "info",
     });
@@ -294,7 +294,7 @@ export async function diagnosePickerAction(): Promise<ActionResult<{ lines: Diag
   try {
     origin = new URL(process.env.GOOGLE_REDIRECT_URI ?? "").origin;
   } catch {
-    lines.push({ level: "error", text: "GOOGLE_REDIRECT_URI için geçerli bir dönüş adresi girin." });
+    lines.push({ level: "error", text: "Enter a valid callback URL for GOOGLE_REDIRECT_URI." });
     return { ok: true, data: { lines } };
   }
   try {
@@ -317,13 +317,13 @@ export async function diagnosePickerAction(): Promise<ActionResult<{ lines: Diag
       codes.push(`Translate: HTTP ${res2.status}${googleErrorReason(body2) ? ` ${googleErrorReason(body2)}` : ""}`);
     }
     lines.push(compareKeyProject(keyProject, process.env.GOOGLE_CLOUD_PROJECT_NUMBER));
-    lines.push({ level: "warn", text: `Google yanıt kodları (teşhis için): ${codes.join(" · ")}` });
+    lines.push({ level: "warn", text: `Google response codes for troubleshooting — ${codes.join(" · ")}` });
   } catch {
-    lines.push({ level: "warn", text: "Google'a deneme isteği atılamadı (ağ hatası)." });
+    lines.push({ level: "warn", text: "A network error prevented the test request to Google." });
   }
   lines.push({
     level: "warn",
-    text: "Bu test Google Picker API'nin etkin olup olmadığını göremez: anahtarın projesinde APIs & Services → Library → Google Picker API → Enable olduğundan emin olun. API restrictions kullanıyorsanız listede Google Picker API işaretli olmalı.",
+    text: "This test cannot verify whether the Google Picker API is enabled. In the project that owns the key, go to APIs & Services → Library → Google Picker API and select Enable. If you use API restrictions, include the Google Picker API in the list.",
   });
   return { ok: true, data: { lines } };
 }
@@ -339,7 +339,7 @@ export async function setFeatureFolderAction(kind: string, folderId: string, opt
     await logActivity({
       action: "settings.drive_root",
       entityType: "settings",
-      label: `Drive klasörü değiştirildi (${kind}): ${r.name}`,
+      label: `Changed the Drive folder for ${kind} to ${r.name}`,
       details: { kind, moved: r.moved, failed: r.failed },
       level: r.failed > 0 ? "warn" : "info",
     });
@@ -356,7 +356,7 @@ export async function clearFeatureFolderAction(kind: string): Promise<ActionResu
   if (!isFeatureFolderKind(kind)) return { ok: false, error: await tr("srv.settings.folderVerifyFailed") };
   try {
     await clearFeatureFolder(kind);
-    await logActivity({ action: "settings.drive_root", entityType: "settings", label: `Drive klasörü varsayılana döndü (${kind})`, details: { kind } });
+    await logActivity({ action: "settings.drive_root", entityType: "settings", label: `Restored the default Drive folder for ${kind}`, details: { kind } });
     revalidatePath("/settings");
     return { ok: true };
   } catch (err) {
@@ -369,9 +369,9 @@ export async function saveCostDefaultsAction(input: CostDefaults): Promise<Actio
   await requireSession();
   const n = z.number().min(0).max(1000);
   const p = z.object({ print: n, packaging: n, shipping: n, other: n }).safeParse(input);
-  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Geçersiz değer." };
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid value." };
   await saveCostDefaults(p.data);
-  await logActivity({ action: "settings.costs", entityType: "settings", label: "Genel ürün maliyetleri güncellendi", details: p.data });
+  await logActivity({ action: "settings.costs", entityType: "settings", label: "Updated general product costs", details: p.data });
   revalidatePath("/settings");
   return { ok: true };
 }
@@ -381,7 +381,7 @@ export async function saveMockupBadgesAction(input: unknown): Promise<{ ok: true
   await requireSession();
   try {
     const data = await saveMockupBadges(input);
-    await logActivity({ action: "settings.mockup_badges", entityType: "settings", label: data.enabled ? "Mockup etiketleri açıldı" : "Mockup etiketleri kapalı" }).catch(() => undefined);
+    await logActivity({ action: "settings.mockup_badges", entityType: "settings", label: data.enabled ? "Enabled mockup badges" : "Disabled mockup badges" }).catch(() => undefined);
     revalidatePath("/settings");
     return { ok: true, data };
   } catch {

@@ -22,8 +22,8 @@ import {
   updateListing,
 } from "@/lib/repositories/listings";
 
-export const IMPORTED_ROW_MESSAGE = "Mağazadan içe aktarılan ilan salt okunurdur; kaydedilmedi.";
-const IMPORTED_SKU_MESSAGE = "Bu SKU mağazadan içe aktarılan (salt okunur) bir ilanda kullanılıyor; kaydedilmedi.";
+export const IMPORTED_ROW_MESSAGE = "Imported listings are read-only. Changes were not saved.";
+const IMPORTED_SKU_MESSAGE = "This SKU belongs to a read-only imported listing. Changes were not saved.";
 
 function messageOf(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message.slice(0, 300) : fallback;
@@ -72,7 +72,7 @@ export type SaveBulkResult = { ok: true; results: SaveRowResult[] } | { ok: fals
  */
 export async function saveBulkRows(items: SaveRowItem[]): Promise<SaveBulkResult> {
   const parsedItems = saveItemsSchema.safeParse(items);
-  if (!parsedItems.success) return { ok: false, error: "Geçersiz istek (bir seferde en fazla 100 satır)." };
+  if (!parsedItems.success) return { ok: false, error: "Invalid request. Submit up to 100 rows at a time." };
 
   try {
     const list = parsedItems.data.map((i) => ({ ...i, row: normalizeRow(i.row) }));
@@ -97,7 +97,7 @@ export async function saveBulkRows(items: SaveRowItem[]): Promise<SaveBulkResult
       if (!parsed.success) {
         const issue = parsed.error.issues[0];
         const where = issue?.path.length ? ` (${issue.path.join(".")})` : "";
-        results.push({ clientKey: item.clientKey, ok: false, error: `${issue?.message ?? "Geçersiz değerler"}${where}` });
+        results.push({ clientKey: item.clientKey, ok: false, error: `${issue?.message ?? "Invalid values"}${where}` });
         continue;
       }
 
@@ -112,7 +112,7 @@ export async function saveBulkRows(items: SaveRowItem[]): Promise<SaveBulkResult
         if (targetId) {
           const other = sameSku.find((x) => x !== targetId && !batchIds.has(x));
           if (other) {
-            results.push({ clientKey: item.clientKey, ok: false, error: "Bu SKU başka bir ilanda kullanılıyor." });
+            results.push({ clientKey: item.clientKey, ok: false, error: "Another listing uses this SKU." });
             continue;
           }
         } else {
@@ -149,7 +149,7 @@ export async function saveBulkRows(items: SaveRowItem[]): Promise<SaveBulkResult
             continue;
           }
           if (item.id) {
-            results.push({ clientKey: item.clientKey, ok: false, error: "İlan bulunamadı (başka yerde silinmiş olabilir)." });
+            results.push({ clientKey: item.clientKey, ok: false, error: "Listing not found. It may have been deleted." });
             continue;
           }
           // SKU eşleşmesi arada silinmişse yeni ilan olarak oluştur
@@ -172,7 +172,7 @@ export async function saveBulkRows(items: SaveRowItem[]): Promise<SaveBulkResult
           created: true,
         });
       } catch (err) {
-        results.push({ clientKey: item.clientKey, ok: false, error: messageOf(err, "Kaydedilemedi.") });
+        results.push({ clientKey: item.clientKey, ok: false, error: messageOf(err, "Could not save.") });
       }
     }
     // "Yayina hazirlik": kaydedilen ilanlar icin tek toplu hesap
@@ -182,7 +182,7 @@ export async function saveBulkRows(items: SaveRowItem[]): Promise<SaveBulkResult
     }
     return { ok: true, results };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Kaydedilemedi.") };
+    return { ok: false, error: messageOf(err, "Could not save.") };
   }
 }
 

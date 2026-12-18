@@ -117,7 +117,7 @@ export function extrasErrors(s: ListingVarState): Record<string, string> {
       const x = s.extras[r.key];
       if (!x) continue;
       if (x.quantity.trim() !== "") {
-        const q = validateQuantity(toNum(x.quantity), "Stok");
+        const q = validateQuantity(toNum(x.quantity), "Stock");
         if (q) out[r.key] = `${v.name.trim()} / ${r.value.trim()}: ${q}`;
       }
       if (!out[r.key] && charCount(x.sku.trim()) > SKU_MAX) out[r.key] = `${v.name.trim()} / ${r.value.trim()}: SKU en fazla ${SKU_MAX} karakter olabilir`;

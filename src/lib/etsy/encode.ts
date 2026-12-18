@@ -20,7 +20,7 @@ export class EncodeError extends Error {
 function encodeScalar(key: string, v: string | number | boolean): string {
   if (typeof v === "boolean") return v ? "true" : "false";
   if (typeof v === "number") {
-    if (!Number.isFinite(v)) throw new EncodeError(`"${key}" geçerli bir sayı değil.`);
+    if (!Number.isFinite(v)) throw new EncodeError(`"${key}" is not a valid number.`);
     return String(v);
   }
   return v;
@@ -36,7 +36,7 @@ export function encodeFormFields(input: Record<string, FormValue>): Record<strin
       const parts = (value as readonly (string | number)[]).map((el) => encodeScalar(key, el));
       const bad = parts.find((p) => p.includes(","));
       if (bad !== undefined) {
-        throw new EncodeError(`"${key}" değerinde virgül olamaz (Etsy diziyi virgülle ayırır): "${bad}"`);
+        throw new EncodeError(`"${key}" cannot contain commas because Etsy uses them as separators: "${bad}"`);
       }
       out[key] = parts.join(",");
     } else {

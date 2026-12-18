@@ -17,7 +17,7 @@ export function fileIssues(role: FileRole, mime: string, bytes: number, c: FileC
   if (c.state === "error") {
     return [
       ...evaluateQuality({ role, mime, width: 1e6, height: 1e6, bytes, transparentShare: 1, empty: false }),
-      { code: "analysis-failed", level: "warn", message: `Görsel çözülemedi; kontroller yapılamadı (${c.error}).` },
+      { code: "analysis-failed", level: "warn", message: `Cannot check image. Decoding failed (${c.error}).` },
     ];
   }
   return evaluateQuality({ role, mime, width: c.a.width, height: c.a.height, bytes, transparentShare: c.a.transparentShare, empty: c.a.empty });

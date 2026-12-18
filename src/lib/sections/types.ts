@@ -17,7 +17,7 @@ export const sectionCodeSchema = z
   .string()
   .trim()
   .toUpperCase()
-  .regex(SECTION_CODE_RE, "Kod 2-6 karakter olmalı (A-Z, 0-9)");
+  .regex(SECTION_CODE_RE, "Use 2–6 characters (A–Z, 0–9)");
 
 export type SectionListItem = {
   id: string;

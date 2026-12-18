@@ -23,8 +23,8 @@ test("countStatuses sayar", () => {
 });
 
 test("progressLabel / overallPercent", () => {
-  assert.equal(progressLabel(3, 12, 5, 8), "Çift 3/12 · dosya 5/8");
-  assert.equal(progressLabel(1, 2, 0, 0), "Çift 1/2");
+  assert.equal(progressLabel(3, 12, 5, 8), "Pair 3/12 · file 5/8");
+  assert.equal(progressLabel(1, 2, 0, 0), "Pair 1/2");
   assert.equal(overallPercent(0, 4, 2, 4), 13);
   assert.equal(overallPercent(3, 4, 4, 4), 100);
   assert.equal(overallPercent(0, 0, 0, 0), 0);

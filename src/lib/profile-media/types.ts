@@ -27,8 +27,8 @@ export type MediaStatus = (typeof MEDIA_STATUSES)[number];
 export const FIXED_PHOTO_POSITIONS = ["after", "before"] as const;
 export type FixedPhotosPosition = (typeof FIXED_PHOTO_POSITIONS)[number];
 export const FIXED_PHOTO_POSITION_LABELS: Record<FixedPhotosPosition, string> = {
-  after: "Mockup'lardan sonra",
-  before: "Mockup'lardan önce",
+  after: "After the mockups",
+  before: "Before the mockups",
 };
 
 export const MEDIA_FOLDER_NAMES = { fixed: "Fixed Images" } as const;
@@ -83,7 +83,7 @@ const joinMulti = (values: readonly string[]): string =>
 
 /** `Renk - Tişört türü - Cinsiyet - Tasarım yeri - Görünüm - Açıklama.ext`; çoklu değerler " + " ile, boş parçalar tamamen atlanır (çakışma eki YOK). */
 export function mockupFileName(p: MockupNameParts, mime: string): string {
-  const parts = [sanitizeName(p.colorValue) || "Renk", sanitizeName(p.garmentType), joinMulti(p.genders), joinMulti(p.placements), joinMulti(p.views), sanitizeName(p.viewNote)].filter(Boolean);
+  const parts = [sanitizeName(p.colorValue) || "Color", sanitizeName(p.garmentType), joinMulti(p.genders), joinMulti(p.placements), joinMulti(p.views), sanitizeName(p.viewNote)].filter(Boolean);
   return `${parts.join(" - ")}.${mimeExtension(mime)}`;
 }
 
@@ -204,11 +204,11 @@ export const EMPTY_MEDIA_STATE: ProfileMediaState = { fixedPhotosPosition: "afte
 // --- Dogrulama semalari ---------------------------------------------------------------
 
 const id64 = z.string().min(1).max(64);
-export const driveIdSchema = z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, "Geçersiz Drive kimliği.");
+export const driveIdSchema = z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, "Invalid Drive ID.");
 
 /** Cok secimli alan (cinsiyet / tasarim yeri / gorunum): <= 10 oge, her biri 1-40 karakter. */
 export const selectionSchema = (label: string) =>
-  z.array(z.string().trim().min(1).max(40, `${label} değeri en fazla 40 karakter`)).max(10, `${label} en fazla 10 değer olabilir`).optional();
+  z.array(z.string().trim().min(1).max(40, `${label} must be at most 40 characters`)).max(10, `${label} supports up to 10 values`).optional();
 
 const dimension = z.number().int().min(1).max(100000).optional();
 
@@ -219,7 +219,7 @@ export const prepareMediaSchema = z
     kind: z.enum(MEDIA_KINDS),
     name: z.string().min(1).max(255),
     mimeType: z.string().min(1).max(100),
-    size: z.number().int().min(1, "Boş dosya yüklenemez").max(MAX_MEDIA_BYTES, "Dosya çok büyük (en fazla 100 MB)"),
+    size: z.number().int().min(1, "Cannot upload an empty file").max(MAX_MEDIA_BYTES, "File exceeds 100 MB"),
     width: dimension,
     height: dimension,
     durationSec: z.number().min(0).max(100000).optional(),
@@ -230,11 +230,11 @@ export const prepareMediaSchema = z
     if (!allowed.includes(v.mimeType)) {
       ctx.addIssue({
         code: "custom",
-        message: isVideo ? "Video MP4 veya MOV olmalı." : "Görsel PNG, JPEG veya WebP olmalı.",
+        message: isVideo ? "The video must be MP4 or MOV." : "Use a PNG, JPEG or WebP image.",
       });
     }
     if (isVideo && !isVideoDurationOk(v.durationSec)) {
-      ctx.addIssue({ code: "custom", message: `Video süresi ${VIDEO_MIN_SEC}–${VIDEO_MAX_SEC} saniye arasında olmalı (Etsy kuralı).` });
+      ctx.addIssue({ code: "custom", message: `Etsy requires videos to be ${VIDEO_MIN_SEC}–${VIDEO_MAX_SEC} seconds long.` });
     }
   });
 export type PrepareMediaInput = z.input<typeof prepareMediaSchema>;

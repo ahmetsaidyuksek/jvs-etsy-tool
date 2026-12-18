@@ -244,7 +244,7 @@ export function moveItem<T>(arr: readonly T[], index: number, dir: -1 | 1): T[] 
  * ile cakisirsa ` - 2`, ` - 3`... eklenir. Secilen ad `taken`e eklenir.
  */
 export function generatedFileName(sku: string, designNumber: number, color: string, view: string, taken: Set<string>): string {
-  const base = `${sanitizeName(sku, 40) || "SKU"} - ${designNumber} - ${sanitizeName(color) || "Renk"} - ${sanitizeName(view) || "Görünüm"}`;
+  const base = `${sanitizeName(sku, 40) || "SKU"} - ${designNumber} - ${sanitizeName(color) || "Color"} - ${sanitizeName(view) || "Style"}`;
   let name = `${base}.jpg`;
   for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} - ${n}.jpg`;
   taken.add(name.toLowerCase());

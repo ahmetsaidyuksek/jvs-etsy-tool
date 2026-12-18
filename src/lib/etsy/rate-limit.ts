@@ -4,7 +4,7 @@
 
 export class DailyLimitError extends Error {
   constructor() {
-    super("Etsy günlük istek sınırı doldu (x-remaining-today = 0). Daha sonra tekrar deneyin.");
+    super("Daily Etsy request limit reached (x-remaining-today = 0). Try again later.");
     this.name = "DailyLimitError";
   }
 }

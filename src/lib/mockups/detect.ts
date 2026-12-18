@@ -232,7 +232,7 @@ function fillHoles(mask: Uint8Array, w: number, h: number): void {
  * gercek ortam fotografi (manken, oda, sokak) -> renk modu (gogusten tisort rengini buyutur).
  */
 export function detectPrintArea(rgba: Uint8ClampedArray, width: number, height: number): DetectResult {
-  if (!(width > 1) || !(height > 1) || rgba.length < width * height * 4) return fail("Görsel okunamadı.");
+  if (!(width > 1) || !(height > 1) || rgba.length < width * height * 4) return fail("Could not read the image.");
   const img = downscaleRgba(rgba, width, height, DETECT_MAX_SIDE);
   // Duz zeminde siluet guvenilirdir (egik serme dahil); ortam fotografinda renk modu.
   if (isPlainBackground(img)) return detectOnPlain(img);
@@ -354,7 +354,7 @@ function findNeck({ data, w, h }: Img, sx: number, sy: number): { line: number; 
 function detectOnPhoto(img: Img): DetectResult {
   const { data, w, h } = img;
   const seed = pickSeed(img);
-  if (!seed) return fail("Göğüs bölgesinde düz bir tişört rengi bulunamadı.");
+  if (!seed) return fail("No uniform shirt color detected in the chest area.");
   const dist = new Float32Array(w * h);
   for (let p = 0; p < w * h; p++) {
     const i = p * 4;
@@ -372,7 +372,7 @@ function detectOnPhoto(img: Img): DetectResult {
   const stack = new Int32Array(w * h);
   let sp = 0;
   const start = seed.y * w + seed.x;
-  if (dist[start] > tol) return fail("Tişört rengi ayrışmadı.");
+  if (dist[start] > tol) return fail("Could not isolate the shirt color.");
   mask[start] = 1;
   stack[sp++] = start;
   while (sp > 0) {
@@ -392,7 +392,7 @@ function detectOnPhoto(img: Img): DetectResult {
   const r = Math.max(1, Math.round(Math.max(w, h) / 120));
   mask = morph(morph(mask, w, h, r, true), w, h, r, false);
   const comp = largestComponent(mask, w, h);
-  if (!comp) return fail("Tişört bulunamadı.");
+  if (!comp) return fail("Shirt not found.");
   fillHoles(comp, w, h);
 
   let area = 0;
@@ -410,7 +410,7 @@ function detectOnPhoto(img: Img): DetectResult {
         if (x > maxX) maxX = x;
       }
   const areaFrac = area / (w * h);
-  if (areaFrac < 0.02) return fail("Tişört çok küçük ya da ayrışmadı.");
+  if (areaFrac < 0.02) return fail("Shirt too small or indistinct.");
   const H = maxY - minY + 1;
 
   // Satirda tohum sutununu iceren kesintisiz parca (govde)
@@ -445,7 +445,7 @@ function detectOnPhoto(img: Img): DetectResult {
     const run = runAt(y, col) ?? runAt(y, seed.x);
     if (run) widths.push({ a: run[0], b: run[1] });
   }
-  if (widths.length < 3 && !neckInfo) return fail("Gövde ölçülemedi.");
+  if (widths.length < 3 && !neckInfo) return fail("Could not measure torso.");
   const sorted = [...widths].sort((p, q) => p.b - p.a - (q.b - q.a));
   const pick = sorted[Math.floor(sorted.length * 0.3)];
   let torsoW = pick ? pick.b - pick.a + 1 : 0;
@@ -471,19 +471,19 @@ function detectOnPhoto(img: Img): DetectResult {
   const tw = torsoW / w;
   if (tw < 0.12 || tw > 0.95) {
     confidence *= 0.4;
-    reasons.push("gövde genişliği beklenmedik");
+    reasons.push("unexpected torso width");
   }
   if (areaFrac > 0.85) {
     confidence *= 0.2;
-    reasons.push("tişört zeminden ayrışmadı");
+    reasons.push("shirt blends into background");
   }
   if (neck <= 1) {
     confidence *= 0.6;
-    reasons.push("yaka bulunamadı");
+    reasons.push("collar not found");
   }
   if (bh < bw) {
     confidence *= 0.8;
-    reasons.push("tişört görselin altında kesiliyor");
+    reasons.push("shirt cut off at the bottom");
   }
   confidence = Math.round(Math.max(0, Math.min(1, confidence)) * 100) / 100;
   return {
@@ -492,7 +492,7 @@ function detectOnPhoto(img: Img): DetectResult {
     rotationDeg: 0,
     box,
     garmentBounds: clampRect({ x: minX / w, y: minY / h, w: (maxX - minX + 1) / w, h: H / h }),
-    reason: confidence < LOW_CONFIDENCE ? reasons.join(", ") || "düşük güven" : undefined,
+    reason: confidence < LOW_CONFIDENCE ? reasons.join(", ") || "low confidence" : undefined,
   };
 }
 
@@ -526,7 +526,7 @@ function detectOnPlain({ data, w, h }: Img): DetectResult {
       hist[Math.min(442, Math.round(d))]++;
       if (d > maxD) maxD = d;
     }
-    if (maxD < MIN_DISTANCE_THRESHOLD) return fail("Arka plandan ayrışan bir ürün bulunamadı.");
+    if (maxD < MIN_DISTANCE_THRESHOLD) return fail("Could not distinguish the product from the background.");
     const t = Math.min(MAX_DISTANCE_THRESHOLD, Math.max(MIN_DISTANCE_THRESHOLD, otsu(hist, w * h)));
     for (let p = 0; p < w * h; p++) mask[p] = dist[p] > t ? 1 : 0;
     // Seffaf pikseller (kismi) arka plandir
@@ -540,7 +540,7 @@ function detectOnPlain({ data, w, h }: Img): DetectResult {
 
   // 3) En buyuk bilesen + delik doldurma
   const comp: Uint8Array | null = largestComponent(mask, w, h);
-  if (!comp) return fail("Arka plandan ayrışan bir ürün bulunamadı.");
+  if (!comp) return fail("Could not distinguish the product from the background.");
   fillHoles(comp, w, h);
 
   // 4) Istatistikler
@@ -563,7 +563,7 @@ function detectOnPlain({ data, w, h }: Img): DetectResult {
       if (y > maxY) maxY = y;
     }
   }
-  if (area < 20) return fail("Ürün çok küçük.");
+  if (area < 20) return fail("Product too small.");
   const cx = sx / area;
   const cy = sy / area;
   let cxx = 0;
@@ -622,7 +622,7 @@ function detectOnPlain({ data, w, h }: Img): DetectResult {
   }
   const W = maxU - minU;
   const H = maxV - minV;
-  if (!(W > 4) || !(H > 4)) return fail("Ürün çok küçük.");
+  if (!(W > 4) || !(H > 4)) return fail("Product too small.");
 
   // Govde genisligi: yuksekligin %45'indeki dar bantta
   const v0 = minV + TORSO_ROW_FRACTION * H;
@@ -662,29 +662,29 @@ function detectOnPlain({ data, w, h }: Img): DetectResult {
   const reasons: string[] = [];
   if (borderFrac > 0.1) {
     confidence *= Math.max(0.1, 1 - 2 * borderFrac);
-    reasons.push("ürün görselin kenarına dayanıyor");
+    reasons.push("product touches the edge");
   }
   if (areaFrac < 0.1) {
     confidence *= 0.2;
-    reasons.push("ürün çok küçük");
+    reasons.push("product too small");
   } else if (areaFrac > 0.9) {
     confidence *= 0.1;
-    reasons.push("arka plan ayrışmadı");
+    reasons.push("background indistinct");
   } else if (areaFrac < 0.2 || areaFrac > 0.8) {
     confidence *= 0.7;
   }
   const ratio = H / W;
   if (ratio < 0.45 || ratio > 2.5) {
     confidence *= 0.5;
-    reasons.push("beklenmedik şekil oranı");
+    reasons.push("unexpected aspect ratio");
   }
   if (Math.abs(rawTilt) > MAX_TILT_DEG) {
     confidence *= 0.6;
-    reasons.push("çok eğik");
+    reasons.push("excessive tilt");
   }
   if (torsoW / W < 0.3) {
     confidence *= 0.6;
-    reasons.push("gövde belirsiz");
+    reasons.push("unclear torso");
   }
   confidence = Math.round(Math.max(0, Math.min(1, confidence)) * 100) / 100;
 
@@ -694,6 +694,6 @@ function detectOnPlain({ data, w, h }: Img): DetectResult {
     rotationDeg: Math.round(tilt * 10) / 10,
     box,
     garmentBounds: clampRect({ x: minX / w, y: minY / h, w: (maxX - minX + 1) / w, h: (maxY - minY + 1) / h }),
-    reason: confidence < LOW_CONFIDENCE ? reasons.join(", ") || "düşük güven" : undefined,
+    reason: confidence < LOW_CONFIDENCE ? reasons.join(", ") || "low confidence" : undefined,
   };
 }

@@ -1,6 +1,5 @@
 import { NAV_ITEMS } from "@/lib/nav";
-import { createT, type TFunction } from "@/lib/i18n/translate";
-import { tr } from "@/lib/i18n/dictionaries/tr";
+import { DEFAULT_T, type TFunction } from "@/lib/i18n/default-t";
 import type { StaticEntry } from "./normalize";
 
 /** Sayfa girdileri: gezinme ogelerinin cevrilmis adlari (Turkce etiket de aranabilir). */
@@ -22,5 +21,5 @@ export function buildActionEntries(t: TFunction): StaticEntry[] {
   ];
 }
 
-/** Sunucu tarafi arama icin Turkce (kaynak dil) girdiler; istemci kendi dilindeki girdileri ayrica eslestirir. */
-export const STATIC_ENTRIES: StaticEntry[] = [...buildActionEntries(createT(tr)), ...buildPageEntries(createT(tr))];
+// Use the same English labels for server and client search.
+export const STATIC_ENTRIES: StaticEntry[] = [...buildActionEntries(DEFAULT_T), ...buildPageEntries(DEFAULT_T)];

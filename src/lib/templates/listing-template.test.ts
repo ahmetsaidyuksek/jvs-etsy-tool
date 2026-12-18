@@ -86,7 +86,7 @@ describe("şablon kodları", () => {
     assert.deepEqual(r.empty, ["{section}", "{designs}"]);
   });
   test("{title} başlıkta reddedilir; başka kodlar serbest", () => {
-    assert.equal(validateTitleTemplate("Hello {Title}"), "Başlıkta {title} kullanılamaz");
+    assert.equal(validateTitleTemplate("Hello {Title}"), "{title} cannot be used in the title");
     assert.equal(validateTitleTemplate("Hello {sku}"), null);
   });
   test("resolveListingTexts: açıklamadaki {title} çözülmüş başlığı verir", () => {
@@ -94,6 +94,6 @@ describe("şablon kodları", () => {
     assert.equal(r.title, "Tee CHR-0005");
     assert.equal(r.description, "About Tee CHR-0005");
     const bad = resolveListingTexts({ ...data, title: "Tee {title}", description: "x" }, extra);
-    assert.equal(bad.titleError, "Başlıkta {title} kullanılamaz");
+    assert.equal(bad.titleError, "{title} cannot be used in the title");
   });
 });

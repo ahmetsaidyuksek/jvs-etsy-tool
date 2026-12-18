@@ -22,7 +22,7 @@ export async function isAdminAuthed(): Promise<boolean> {
 
 export async function createAdminSession(): Promise<void> {
   const token = signAdminToken();
-  if (!token) throw new Error("Admin yapilandirmasi eksik");
+  if (!token) throw new Error("Admin configuration missing");
   const store = await cookies();
   store.set(ADMIN_COOKIE, token, {
     httpOnly: true,

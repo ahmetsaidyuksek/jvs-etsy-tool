@@ -29,7 +29,7 @@ describe("izlenen dosya plani", () => {
       const p = plan([f({ status })], { D1: "missing" });
       assert.equal(p.items[0].action, "delete");
       assert.ok(isSelectableItem(p.items[0]));
-      assert.match(p.items[0].detail ?? "", /daha önce eksik/);
+      assert.match(p.items[0].detail ?? "", /previously marked missing/);
     }
   });
 
@@ -88,12 +88,12 @@ describe("izlenen dosya plani", () => {
       { driveFileId: "D9", listingId: "L2", listingTitle: "Diger" },
     ]);
     assert.equal(w.length, 1);
-    assert.match(w[0], /"Hoodie".*2 görseli de ilandan çıkarılır/);
+    assert.match(w[0], /"Hoodie".*lose 2 images/);
   });
 
   test("imported ilanin gorseli degistirilmez uyarisi", () => {
     const w = affectedListingWarnings(["D1"], [{ driveFileId: "D1", listingId: "L1", listingTitle: "Eski", origin: "imported" }]);
-    assert.match(w[0], /değiştirilmez/);
+    assert.match(w[0], /will keep/);
   });
 });
 
@@ -114,6 +114,6 @@ describe("apply yeniden dogrulama (dosya turleri)", () => {
     const res = await run(undefined, first.items.map((i) => i.id));
     assert.equal(res.applied, 0);
     assert.deepEqual(applied, []);
-    assert.match(res.warnings[0], /atlandı/);
+    assert.match(res.warnings[0], /Skipped/);
   });
 });

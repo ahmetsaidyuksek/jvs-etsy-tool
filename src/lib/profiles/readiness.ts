@@ -74,20 +74,20 @@ export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefau
   const personalization = personalizationConfigSchema.safeParse(input.personalization);
 
   const items: ReadinessItem[] = [
-    { key: "description", label: "Açıklama yazılmış", ok: input.description.trim().length > 0, hint: "Açıklama alanını doldurun." },
+    { key: "description", label: "Description written", ok: input.description.trim().length > 0, hint: "Fill in the description." },
     {
       key: "taxonomy",
-      label: "Kategori seçilmiş",
+      label: "Category selected",
       ok: Boolean(taxonomy),
-      hint: "Etsy Ayarları'ndan kategori seçin veya Ayarlar'da varsayılan belirleyin.",
+      hint: "Select a category in Etsy settings or set a default in Settings.",
     },
     ...(generic
       ? [
           {
             key: "variations",
-            label: "En az 1 varyasyon, her birinde en az 1 değer",
+            label: "At least 1 variation, each with at least 1 value",
             ok: generic.length >= 1 && generic.every((c) => c >= 1),
-            hint: "Varyasyonlar bölümüne en az bir varyasyon ve değer ekleyin.",
+            hint: "Add at least one variation with a value.",
           },
         ]
       : [
@@ -95,31 +95,31 @@ export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefau
             key: "sizes",
             label: "En az 1 beden",
             ok: input.sizeCount >= 1,
-            hint: "Bedenler bölümüne en az bir beden ekleyin.",
+            hint: "Add at least one size.",
           },
           {
             key: "colors",
             label: "En az 1 renk",
             ok: input.colorCount >= 1,
-            hint: "Renkler bölümüne en az bir renk ekleyin.",
+            hint: "Add at least one color.",
           },
         ]),
     {
       key: "limit",
-      label: `${generic ? "Varyasyon kombinasyonları" : "Beden × renk"} ≤ ${cap} (${count} ürün)`,
+      label: `${generic ? "Variation combinations" : "Size × color"} ≤ ${cap} (${count} products)`,
       ok: count <= cap,
       vars: { count, cap, note: generic && generic.length >= 3 && cap === MAX_PRODUCTS ? 1 : 0 },
-      hint: `Etsy bu ilanda en fazla ${cap} ürüne izin verir; varyasyon değerlerini azaltın.${generic && generic.length >= 3 && cap === MAX_PRODUCTS ? " (Fiyat tüm varyasyonlara göre değişiyorsa sınır 400'dür; tek varyasyona göre değişirse 2500.)" : ""}`,
+      hint: `Etsy allows up to ${cap} products for this listing. Reduce variation values.${generic && generic.length >= 3 && cap === MAX_PRODUCTS ? " (The limit is 400 for all variations or 2500 for one.)" : ""}`,
     },
     {
       key: "prices",
-      label: "Tüm fiyatlar $0.20 – $50,000 aralığında",
+      label: "All prices between $0.20 and $50,000",
       ok: validatePriceCents(input.basePriceCents) == null && input.cellPricesCents.every((p) => validatePriceCents(p) == null),
-      hint: "Baz fiyatı ve hücre fiyatlarını kontrol edin (Etsy: en az $0.20, en fazla $50,000).",
+      hint: "Check the base price and cell prices (Etsy: at least $0.20, at most $50,000).",
     },
     {
       key: "personalization",
-      label: "Kişiselleştirme geçerli",
+      label: "Personalization is valid",
       ok: personalization.success,
       hint: personalization.success ? undefined : personalization.error.issues[0]?.message,
     },
@@ -129,32 +129,32 @@ export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefau
     items.push(
       {
         key: "shipping",
-        label: "Kargo profili seçilmiş",
+        label: "Shipping profile selected",
         ok: Boolean(shipping),
-        hint: "Kargo profili seçin veya Ayarlar'da varsayılan belirleyin.",
+        hint: "Choose a shipping profile or set a default in Settings.",
       },
       {
         key: "returns",
-        label: "İade politikası seçilmiş",
+        label: "Return policy selected",
         ok: Boolean(returns),
-        hint: "İade politikası seçin veya Ayarlar'da varsayılan belirleyin.",
+        hint: "Choose a return policy or set a default in Settings.",
       },
       {
         key: "processing",
-        label: "Hazırlık süresi seçilmiş",
+        label: "Processing time selected",
         ok: Boolean(processing),
-        hint: "Hazırlık süresi (processing profile) seçin veya Ayarlar'da varsayılan belirleyin.",
+        hint: "Choose a processing time (processing profile) or set a default in Settings.",
       },
     );
   }
 
   items.push({
     key: "tags",
-    label: input.tagCount > 0 ? `${input.tagCount} varsayılan etiket` : "Varsayılan etiket (isteğe bağlı)",
+    label: input.tagCount > 0 ? `${input.tagCount} default tags` : "Default tags (optional)",
     ok: input.tagCount > 0,
     optional: true,
     vars: { count: input.tagCount },
-    hint: "Etiketler sonradan yapay zekâ etiketleriyle birleştirilir; boş bırakılabilir.",
+    hint: "Tags are later merged with AI tags; you can leave this empty.",
   });
 
   if (input.media) items.push(...mediaReadiness(input.media));
@@ -162,10 +162,10 @@ export function computeReadiness(input: ReadinessInput, defaults: ReadinessDefau
   if (input.missingRequiredAttributes && input.missingRequiredAttributes.length > 0) {
     items.push({
       key: "attributes",
-      label: `Zorunlu kategori özellikleri eksik: ${input.missingRequiredAttributes.join(", ")}`,
+      label: `Missing required category attributes: ${input.missingRequiredAttributes.join(", ")}`,
       ok: false,
       vars: { names: input.missingRequiredAttributes.join(", ") },
-      hint: "Kategori özellikleri bölümünden seçin.",
+      hint: "Choose them under Category attributes.",
     });
   }
   return items;
@@ -176,44 +176,44 @@ function mediaReadiness(m: ReadinessMedia): ReadinessItem[] {
   const covered = new Set(m.mockups.map((x) => x.colorValue));
   const missing = m.colors.filter((c) => !covered.has(c));
   if (m.colors.length > 0 && missing.length === 0) {
-    items.push({ key: "mockups", label: "Her renk için en az 1 boş mockup", ok: true });
+    items.push({ key: "mockups", label: "At least one blank mockup per color", ok: true });
   } else if (m.colors.length === 0) {
-    items.push({ key: "mockups", label: "Her renk için en az 1 boş mockup", ok: false, hint: "Bir varyasyonu \"renk varyasyonu\" olarak işaretleyip renk ekleyin, sonra her renk için boş mockup yükleyin." });
+    items.push({ key: "mockups", label: "At least one blank mockup per color", ok: false, hint: "Mark a color variation, add colors and upload a blank mockup for each color." });
   } else {
     for (const c of missing) {
       items.push({
         key: `mockup-${c}`,
-        label: `"${c}" için boş mockup yok`,
+        label: `No blank mockup for "${c}"`,
         ok: false,
         vars: { color: c },
-        hint: "Görseller bölümünden bu renge ait boş bir mockup yükleyin.",
+        hint: "Upload a blank mockup for this color in Images.",
       });
     }
   }
   const noBoxes = m.mockups.filter((x) => x.printAreaCount === 0).length;
   items.push({
     key: "print-areas",
-    label: m.mockups.length === 0 ? "Boş mockup'larda baskı kutusu var" : noBoxes === 0 ? "Boş mockup'larda baskı kutusu var" : `${noBoxes} boş mockup'ta baskı kutusu yok`,
+    label: m.mockups.length === 0 ? "Blank mockups have print areas" : noBoxes === 0 ? "Blank mockups have print areas" : `${noBoxes} blank mockups lack print areas`,
     ok: m.mockups.length > 0 && noBoxes === 0,
     vars: { count: noBoxes, empty: m.mockups.length === 0 ? 1 : 0 },
-    hint: m.mockups.length === 0 ? "Mockup yükleyip baskı alanı kutularını çizin." : "Mockup'a tıklayıp baskı alanı kutusu çizin.",
+    hint: m.mockups.length === 0 ? "Upload a mockup and draw the print-area boxes." : "Click the mockup and draw a print-area box.",
   });
   items.push({
     key: "image-total",
-    label: `Görsel toplamı ≤ ${MAX_LISTING_IMAGES} (${m.photoCount} sabit fotoğraf + en az 1 mockup)`,
+    label: `Total images ≤ ${MAX_LISTING_IMAGES} (${m.photoCount} fixed photos plus at least one mockup)`,
     ok: m.photoCount + 1 <= MAX_LISTING_IMAGES && m.mockups.length >= 1,
     vars: { photos: m.photoCount, max: MAX_LISTING_IMAGES, empty: m.mockups.length === 0 ? 1 : 0 },
     hint:
       m.mockups.length === 0
-        ? "En az 1 boş mockup yükleyin."
-        : `Etsy ilan başına ${MAX_LISTING_IMAGES} görsele izin verir; sabit fotoğrafları azaltın.`,
+        ? "Upload at least one blank mockup."
+        : `Etsy allows ${MAX_LISTING_IMAGES} images per listing. Remove some fixed photos.`,
   });
   items.push({
     key: "video",
-    label: !m.hasVideo ? "Video yok (isteğe bağlı; Etsy 5–15 sn ister)" : "Video 5–15 sn",
+    label: !m.hasVideo ? "No video (optional; Etsy wants 5–15 s)" : "Video 5–15 s",
     ok: !m.hasVideo || isVideoDurationOk(m.videoDurationSec),
     optional: !m.hasVideo,
-    hint: "Videoyu 5–15 saniye arasında olacak şekilde yeniden yükleyin.",
+    hint: "Re-upload the video so that it is between 5 and 15 seconds long.",
   });
   return items;
 }

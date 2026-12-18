@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n/client";
 import type { SkuCardDTO } from "@/lib/sections/types";
 import { SkuGrid } from "./sku-grid";
 
-/** Bölüm sayfasındaki SKU kartları: seçim kutuları + "Seçilenleri sil" (Silinenler'e taşır). */
+/** Bölüm sayfasındaki SKU kartları: seçim kutuları + "Delete selected" (Silinenler'e taşır). */
 export function SectionSkuGrid({ skus, sectionId }: { skus: SkuCardDTO[]; sectionId: string }) {
   const t = useT();
   const [selected, setSelected] = useState<Set<string>>(new Set());

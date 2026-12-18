@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Coklu deger girisi: TABLO. Her deger ayri bir satirdir (yerinde duzenlenir, siralanir, silinir); yeni deger alttaki
- * metin kutusuna yazilip "Ekle" / Enter ile TEK TEK eklenir. Virgulle bolme YOK (virgul degerin parcasidir).
+ * metin kutusuna yazilip "Add" / Enter ile TEK TEK eklenir. Virgulle bolme YOK (virgul degerin parcasidir).
  * `check`: yeni deger icin hata metni (null = gecerli). `normalize`: eklenirken (ve duzenlemede) uygulanir.
  */
 export function ListTable({

@@ -4,7 +4,7 @@ import { parseNumber } from "@/lib/bulk/columns";
 import { DIMENSION_UNITS, WEIGHT_UNITS, WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { PROFILE_EXPORT_COLUMNS, type ProfileRow } from "./columns";
 
-const SHEET_NAME = "Profiller";
+const SHEET_NAME = "Profiles";
 const NUMERIC_KEYS = new Set<string>(PROFILE_EXPORT_COLUMNS.filter((c) => "numeric" in c && c.numeric).map((c) => c.key));
 const TEMPLATE_ROWS = 200;
 
@@ -32,7 +32,7 @@ export async function buildProfilesWorkbook(rows: ProfileRow[]): Promise<Buffer>
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
-/** Baslik satiri + bos veri satirlari + "Rehber" sayfasi + acilir liste dogrulamalari. Ornek veri icermez. */
+/** Baslik satiri + bos veri satirlari + "Guide" sayfasi + acilir liste dogrulamalari. Ornek veri icermez. */
 export async function buildProfilesTemplate(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.created = new Date();
@@ -47,8 +47,8 @@ export async function buildProfilesTemplate(): Promise<Buffer> {
         allowBlank: true,
         formulae: [formula],
         showErrorMessage: true,
-        errorTitle: "Geçersiz değer",
-        error: "Listeden bir değer seçin.",
+        errorTitle: "Invalid value",
+        error: "Choose a value from the list.",
       };
     }
   };
@@ -60,18 +60,18 @@ export async function buildProfilesTemplate(): Promise<Buffer> {
   list("item_weight_unit", `"${WEIGHT_UNITS.join(",")}"`);
   list("item_dimensions_unit", `"${DIMENSION_UNITS.join(",")}"`);
 
-  const guide = wb.addWorksheet("Rehber");
+  const guide = wb.addWorksheet("Guide");
   guide.columns = [
-    { header: "Sütun", key: "key", width: 26 },
-    { header: "Zorunlu", key: "required", width: 10 },
-    { header: "Açıklama", key: "description", width: 90 },
-    { header: "Örnek", key: "example", width: 36 },
+    { header: "Column", key: "key", width: 26 },
+    { header: "Required", key: "required", width: 10 },
+    { header: "Description", key: "description", width: 90 },
+    { header: "Example", key: "example", width: 36 },
   ];
   guide.getRow(1).font = { bold: true };
   for (const c of PROFILE_EXPORT_COLUMNS) {
     const row = guide.addRow({
       key: c.key,
-      required: c.required ? "Evet" : "Hayır",
+      required: c.required ? "Yes" : "No",
       description: c.description,
       example: c.example,
     });
@@ -84,24 +84,24 @@ export async function buildProfilesTemplate(): Promise<Buffer> {
     r.getCell("description").alignment = { wrapText: true, vertical: "top" };
   };
   note(
-    "Genel kurallar",
-    "Her satır bir profildir. Aynı adlı profil güncellenir, yeni ad eklenir. Listeler virgülle ayrılır. Fiyatlar dolar cinsindendir (nokta ondalık ayracı). Başlık satırını değiştirmeyin; sütun sırası önemli değildir.",
+    "General rules",
+    "One profile per row. Existing names are updated. Separate list items with commas. Enter USD amounts with decimal points. Keep the headers in any order.",
   );
   note(
-    "Varyasyonlar",
-    "En fazla 3 varyasyon: variation_1_*, variation_2_*, variation_3_* sütunları (sırayla doldurun). Her varyasyonun adı, değerleri ve isteğe bağlı olarak renk işareti, tonları, değer fiyat ve maliyetleri vardır. Varyasyonsuz profil için üçünü de boş bırakın.",
+    "Variations",
+    "Fill variation_1_* through variation_3_* in order. Enter names and values. Color, tones, prices and costs are optional. Leave all blank for no variations.",
   );
   note(
-    "Fiyat kipi",
-    "price_vary_on: none = tek fiyat; variation:1, variation:2, variation:3 = fiyat yalnızca o sıradaki varyasyonun değerine göre değişir (variation_N_value_prices / variation_N_value_costs); all = her kombinasyon ayrı (combo_prices). auto = mevcut fiyatlardan çıkar. 3 varyasyonda 'all' ürün sınırını 400'e düşürür; diğer kiplerde sınır 2500'dür (2 varyasyonda 400).",
+    "Pricing mode",
+    "price_vary_on: none for a fixed price, variation:1 through variation:3 for individual prices, all for combo_prices, auto to infer. With three variations the limit is 400 for all or 2500 otherwise. Two variations allow 400 products.",
   );
   note(
-    "Kombinasyonlar",
-    "combo_prices, combo_costs ve disabled_combos: kombinasyon = her varyasyondan bir değer, varyasyon sırasıyla \"|\" ile birleştirilir. Örn. 3 varyasyonda: Short Sleeve / M|Black|Tee=26.99. disabled_combos kapalı (Etsy'de sunulmayan) kombinasyonları listeler.",
+    "Combinations",
+    "For combo_prices, combo_costs and disabled_combos join values in order with |. Example: Short Sleeve / M|Black|Tee=26.99. Disabled combinations are unavailable on Etsy.",
   );
   note(
-    "Eski dosyalar",
-    "Eski biçimdeki dosyalar (size_name, sizes, size_prices, light_colors, dark_colors, cell_prices ... ve price_vary_on = size/color/both) aynen içe aktarılır: 1. varyasyon beden, 2. varyasyon renk olur. Yeni dışa aktarmalar yalnızca yeni sütunları yazar. Bir dosyada hem eski hem yeni varyasyon sütunları doluysa hata verilir.",
+    "Legacy files",
+    "Legacy files import size first and color second. New exports use variation columns. Never fill both formats in one file.",
   );
 
   return Buffer.from(await wb.xlsx.writeBuffer());

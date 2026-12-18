@@ -35,9 +35,9 @@ export function planDesignDeletion(input: DesignDeleteInput): DesignDeleteOutcom
 
 /** Plan onizlemesi icin tek dosyaya ait aciklama. */
 export function designDeleteNote(role: string, outcome: DesignDeleteOutcome, designNumber: number): string {
-  if (role !== "front") return "bu dosya kaydı veritabanından silinir (tasarımın kalanı korunur).";
-  const base = `ön dosya eksik: tasarım ${designNumber} ve dosyaları veritabanından silinir, kalan tasarımlar yeniden numaralanır.`;
-  if (outcome.deleteSku) return `${base} Bu SKU'nun son tasarımı; SKU da silinir.`;
-  if (outcome.keepSkuDraft) return `${base} SKU'nun son tasarımı ama ilanı var; SKU taslak olarak kalır.`;
+  if (role !== "front") return "this file record will be deleted. The remaining design files will stay.";
+  const base = `Front file missing. Design ${designNumber} and its files will be deleted and the remaining designs renumbered.`;
+  if (outcome.deleteSku) return `${base} Last design. The SKU will also be deleted.`;
+  if (outcome.keepSkuDraft) return `${base} Last design. The linked listing keeps the SKU as a draft.`;
   return base;
 }

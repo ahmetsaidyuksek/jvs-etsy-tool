@@ -43,7 +43,7 @@ export async function syncDriveFileNames(skuId: string): Promise<{ renamed: numb
       await renameFile(f.driveFileId!, f.fileName);
       renamed++;
     } catch (err) {
-      warnings.push(`${f.fileName}: ${err instanceof DriveError ? err.message : "yeniden adlandırılamadı"}`);
+      warnings.push(`${f.fileName}: ${err instanceof DriveError ? err.message : "could not rename"}`);
     }
   }
   return { renamed, warnings };
@@ -52,14 +52,14 @@ export async function syncDriveFileNames(skuId: string): Promise<{ renamed: numb
 /** Tasarimin kisisini kaydeder (aile/cift/gelin/grup mockup'lari kutulari kisiye gore doldurur). */
 export async function setDesignPerson(designId: string, person: string): Promise<{ skuId: string }> {
   const d = await prisma.skuDesign.findUnique({ where: { id: designId }, select: { skuId: true } });
-  if (!d) throw new UploadError("Tasarım bulunamadı.");
+  if (!d) throw new UploadError("Design not found.");
   await prisma.skuDesign.update({ where: { id: designId }, data: { person: isPerson(person) ? person : "" } });
   return { skuId: d.skuId };
 }
 
 export async function setDesignTone(designId: string, tone: InkTone): Promise<{ skuId: string }> {
   const d = await prisma.skuDesign.findUnique({ where: { id: designId }, select: { skuId: true } });
-  if (!d) throw new UploadError("Tasarım bulunamadı.");
+  if (!d) throw new UploadError("Design not found.");
   await prisma.skuDesign.update({ where: { id: designId }, data: { inkTone: tone } });
   await refreshSku(d.skuId);
   return { skuId: d.skuId };
@@ -105,7 +105,7 @@ export async function applyNumbering(skuCode: string, ordered: NumberedDesign[])
       await renameFile(r.driveFileId, r.tmp);
       return true;
     } catch (err) {
-      warnings.push(`"${r.to}" Drive'da yeniden adlandırılamadı: ${errorMessage(err, "bilinmeyen hata")}`);
+      warnings.push(`Could not rename "${r.to}" in Drive: ${errorMessage(err, "unknown error")}`);
       return false;
     }
   });
@@ -116,7 +116,7 @@ export async function applyNumbering(skuCode: string, ordered: NumberedDesign[])
       try {
         await renameFile(r.driveFileId, r.to);
       } catch (err) {
-        warnings.push(`"${r.to}" Drive'da son adına taşınamadı (geçici adda kaldı): ${errorMessage(err, "bilinmeyen hata")}`);
+        warnings.push(`"${r.to}" still has its temporary name in Drive: ${errorMessage(err, "unknown error")}`);
       }
     },
   );
@@ -131,7 +131,7 @@ async function loadDesigns(skuId: string) {
       designs: { orderBy: { number: "asc" }, include: { files: { select: { id: true, role: true, fileName: true, driveFileId: true } } } },
     },
   });
-  if (!sku) throw new UploadError("SKU bulunamadı.");
+  if (!sku) throw new UploadError("SKU not found.");
   return sku;
 }
 
@@ -140,7 +140,7 @@ export async function reorderDesigns(skuId: string, orderedIds: string[]): Promi
   const sku = await loadDesigns(skuId);
   const known = new Set(sku.designs.map((d) => d.id));
   if (orderedIds.length !== known.size || new Set(orderedIds).size !== orderedIds.length || !orderedIds.every((id) => known.has(id))) {
-    throw new UploadError("Tasarım listesi güncel değil; sayfayı yenileyin.");
+    throw new UploadError("Design list out of date. Refresh the page.");
   }
   const byId = new Map(sku.designs.map((d) => [d.id, d]));
   const warnings = await applyNumbering(sku.code, orderedIds.map((id) => byId.get(id)!));
@@ -150,12 +150,12 @@ export async function reorderDesigns(skuId: string, orderedIds: string[]): Promi
 /** Tasarımı siler: Drive dosyaları çöpe taşınır, kalanlar 1..N yeniden numaralanır ve adlandırılır. */
 export async function deleteDesign(designId: string): Promise<{ skuId: string; warnings: string[] }> {
   const found = await prisma.skuDesign.findUnique({ where: { id: designId }, select: { skuId: true } });
-  if (!found) throw new UploadError("Tasarım bulunamadı.");
+  if (!found) throw new UploadError("Design not found.");
   const sku = await loadDesigns(found.skuId);
-  if (sku._count.listings > 0) throw new UploadError("Bu SKU'nun ilanı var; tasarım silinemez.");
-  if (sku.designs.length <= 1) throw new UploadError("SKU'nun son tasarımı silinemez; SKU'yu silin.");
+  if (sku._count.listings > 0) throw new UploadError("Cannot delete a design with a linked listing.");
+  if (sku.designs.length <= 1) throw new UploadError("Delete the SKU to remove its last design.");
   const target = sku.designs.find((d) => d.id === designId);
-  if (!target) throw new UploadError("Tasarım bulunamadı.");
+  if (!target) throw new UploadError("Design not found.");
 
   for (const f of target.files) {
     if (!f.driveFileId) continue;
@@ -163,7 +163,7 @@ export async function deleteDesign(designId: string): Promise<{ skuId: string; w
       await trashFile(f.driveFileId);
     } catch (err) {
       if (!(err instanceof DriveError && err.status === 404)) {
-        throw new UploadError(`Drive dosyası çöpe taşınamadı: ${errorMessage(err, "bilinmeyen hata")}`);
+        throw new UploadError(`Could not trash Drive file: ${errorMessage(err, "unknown error")}`);
       }
     }
   }

@@ -57,7 +57,7 @@ export type SingleOption = { value: string; label: string };
 
 /**
  * Tek secimli acilir liste: MultiSelect ile AYNI tetik (outline dugme, ayni yukseklik/stil). Bos deger "" = secilmedi.
- * `clearLabel` verilirse listenin basinda bu etiketle "temizle" secenegi cikar (ör. "Hepsi" / "Seçilmedi").
+ * `clearLabel` verilirse listenin basinda bu etiketle "temizle" secenegi cikar (ör. "All" / "Not selected").
  */
 export function SingleSelect({
   id,

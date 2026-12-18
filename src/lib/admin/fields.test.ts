@@ -125,11 +125,11 @@ test("displayValue / truncate", () => {
 });
 
 test("describePrismaError", () => {
-  assert.match(describePrismaError({ code: "P2003" }), /ilişkili/);
-  assert.match(describePrismaError({ code: "P2002" }), /Benzersizlik/);
+  assert.match(describePrismaError({ code: "P2003" }), /linked.*records/);
+  assert.match(describePrismaError({ code: "P2002" }), /already has this value/);
   assert.match(
     describePrismaError(new Error("FOREIGN KEY constraint failed")),
-    /ilişkili/,
+    /linked.*records/,
   );
   assert.match(describePrismaError(new Error("boom")), /boom/);
 });

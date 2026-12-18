@@ -143,8 +143,8 @@ export function buildInventory(l: ListingDTO, readinessStateId: number | null, o
       if (comboPrices[first] !== comboPrices[ci]) {
         const label = (c: ListingVariationDTO[]) => c.map((v) => v.value).join(" / ");
         throw new SyncError(
-          `Fiyat kipi "${PRICE_VARY_LABELS[l.priceVaryOn]}" ile fiyatlar tutarsız: "${label(combos[first])}" (${usd(comboPrices[first])}) ` +
-            `ve "${label(combos[ci])}" (${usd(comboPrices[ci])}) aynı fiyatta olmalı.`,
+          `Inconsistent prices for "${PRICE_VARY_LABELS[l.priceVaryOn]}". "${label(combos[first])}" (${usd(comboPrices[first])}) ` +
+            `and "${label(combos[ci])}" (${usd(comboPrices[ci])}) must have the same price.`,
         );
       }
     }

@@ -76,12 +76,12 @@ async function seedListing(s: Awaited<ReturnType<typeof seed>>) {
 }
 
 describe("copyProfile", () => {
-  test("tum alanlar kopyalanir, ad (kopya), aktiflik ayni, ilan kopyalanmaz; ikinci kopya (kopya 2)", async () => {
+  test("tum alanlar kopyalanir, ad (copy), aktiflik ayni, ilan kopyalanmaz; ikinci kopya (copy 2)", async () => {
     const s = await seed();
     await seedListing(s);
     const a = await copyProfile(s.p1.id, { withMedia: false });
     assert.ok(a);
-    assert.equal(a.name, "Comfort Colors Tee (kopya)");
+    assert.equal(a.name, "Comfort Colors Tee (copy)");
     assert.equal(a.isActive, false);
     const row = await prisma.listingProfile.findUniqueOrThrow({ where: { id: a.id } });
     assert.equal(row.price, 2500);
@@ -90,7 +90,7 @@ describe("copyProfile", () => {
     assert.equal(row.driveFolderId, null);
     assert.equal(await prisma.listing.count({ where: { profileId: a.id } }), 0);
     const b = await copyProfile(s.p1.id, { withMedia: false });
-    assert.equal(b?.name, "Comfort Colors Tee (kopya 2)");
+    assert.equal(b?.name, "Comfort Colors Tee (copy 2)");
     assert.equal(await copyProfile("missing", { withMedia: true }), null);
   });
 
@@ -105,7 +105,7 @@ describe("copyProfile", () => {
     const r = await copyProfile(s.p1.id, { withMedia: true });
     assert.ok(r);
     assert.equal(r.copiedMockups, 1);
-    assert.ok(r.warnings.some((w) => /Drive bağlı değil/.test(w)));
+    assert.ok(r.warnings.some((w) => /Drive disconnected/.test(w)));
     assert.equal(await prisma.profileMedia.count({ where: { profileId: r.id } }), 0);
     const links = await prisma.profileMockupLink.findMany({ where: { profileId: r.id } });
     assert.equal(links.length, 1);
@@ -148,7 +148,7 @@ describe("copyListingToTarget", () => {
   test("ayni SKU x profil cifti engellenir; farkli SKU'da gorsel kopyalanmaz, baslik yeni koda doner, SKU kurali", async () => {
     const s = await seed();
     const src = await seedListing(s);
-    await assert.rejects(listingCopy.copyListingToTarget(src.id, { skuId: s.skuA.id, profileId: s.p1.id }), /zaten bir ilan/);
+    await assert.rejects(listingCopy.copyListingToTarget(src.id, { skuId: s.skuA.id, profileId: s.p1.id }), /listing already exists/);
     const res = await listingCopy.copyListingToTarget(src.id, { skuId: s.skuB.id, profileId: s.p1.id });
     assert.equal(res.imagesCopied, 0);
     assert.equal(res.sku, "CHR-0001-CCT");
@@ -158,7 +158,7 @@ describe("copyListingToTarget", () => {
     assert.equal(copy.sectionId, s.secB.id);
     assert.deepEqual(JSON.parse(copy.tags), ["gift", "tee", "christmas", "spooky"]);
     // Ayni hedefe ikinci kopya engellenir
-    await assert.rejects(listingCopy.copyListingToTarget(src.id, { skuId: s.skuB.id, profileId: s.p1.id }), /zaten bir ilan/);
+    await assert.rejects(listingCopy.copyListingToTarget(src.id, { skuId: s.skuB.id, profileId: s.p1.id }), /listing already exists/);
   });
 
   test("ilan SKU'su cakisirsa -2 eklenir", async () => {
@@ -206,8 +206,8 @@ describe("etiket kutuphanesi", () => {
 
   test("setSectionTags: dogrular ve kaydeder", async () => {
     const s = await seed();
-    await assert.rejects(setSectionTags(s.secA.id, ["x".repeat(21)]), /20 karakter/);
-    await assert.rejects(setSectionTags(s.secA.id, ["a", "A"]), /benzersiz/);
+    await assert.rejects(setSectionTags(s.secA.id, ["x".repeat(21)]), /20 characters/);
+    await assert.rejects(setSectionTags(s.secA.id, ["a", "A"]), /unique/);
     assert.equal(await setSectionTags(s.secA.id, [" Retro ", "Gift"]), true);
     assert.equal((await prisma.section.findUniqueOrThrow({ where: { id: s.secA.id } })).tags, JSON.stringify(["retro", "gift"]));
     assert.equal(await setSectionTags("missing", []), false);

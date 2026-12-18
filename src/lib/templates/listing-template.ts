@@ -9,22 +9,22 @@ import { identifyAxes, type InventoryOpts } from "@/lib/sync/inventory";
 export type TemplateCode = "title" | "sku" | "design" | "section" | "designs" | "colors" | "sizes" | "variations" | "price" | "min_price" | "size_chart" | "fabric" | "brand" | "care" | "models" | "availability";
 
 export const TEMPLATE_CODES: { code: TemplateCode; description: string; example: string }[] = [
-  { code: "title", description: "İlanın güncel başlığı (başlıkta kullanılamaz)", example: "Retro Sunset Graphic Tee" },
-  { code: "sku", description: "SKU kodu", example: "CHR-0005" },
-  { code: "design", description: "{sku} ile aynı (eski kod)", example: "CHR-0005" },
-  { code: "section", description: "Bölüm adı", example: "Halloween" },
-  { code: "designs", description: "SKU'daki tasarım sayısı", example: "3" },
-  { code: "colors", description: "Açık renkler (virgülle ayrılmış)", example: "Black, White, Navy" },
-  { code: "sizes", description: "Açık bedenler (virgülle ayrılmış)", example: "S, M, L, XL" },
-  { code: "variations", description: "Tüm açık varyasyonlar (1-3): ad ve değerler", example: "Size: S, M, L; Color: Black, White" },
-  { code: "price", description: "İlanın taban fiyatı", example: "$29.98" },
-  { code: "min_price", description: "Açık kombinasyonlar arasındaki en düşük fiyat", example: "$29.98" },
-  { code: "size_chart", description: "Beden ölçü tablosu (profilin boş ürün modeli; yalnızca sunulan bedenler)", example: "SIZE CHART (inches / cm) ..." },
-  { code: "fabric", description: "Kumaş satırı (boş ürün modeli)", example: "6.1 oz/yd2, 100% ring spun US cotton" },
-  { code: "brand", description: "Marka ve model (boş ürün modeli)", example: "Comfort Colors 1717" },
-  { code: "care", description: "Kısa bakım metni (boş ürün modeli)", example: "Machine wash cold inside out, tumble dry low." },
-  { code: "models", description: "Model listesi: marka, kod, ad, kumaş, kalıp (boş ürün modeli)", example: "Comfort Colors 1717 Heavyweight Tee — 6.1 oz, 100% cotton · Relaxed Fit" },
-  { code: "availability", description: "Olmayan beden-renk kombinasyonları (modeldeki tablo; yalnızca sunulan bedenler)", example: "Pepper: not available in 3XL" },
+  { code: "title", description: "Current listing title (cannot be used in the title)", example: "Retro Sunset Graphic Tee" },
+  { code: "sku", description: "SKU code", example: "CHR-0005" },
+  { code: "design", description: "Same as {sku} (legacy code)", example: "CHR-0005" },
+  { code: "section", description: "Section name", example: "Halloween" },
+  { code: "designs", description: "Number of designs in the SKU", example: "3" },
+  { code: "colors", description: "Active colors (comma-separated)", example: "Black, White, Navy" },
+  { code: "sizes", description: "Active sizes (comma-separated)", example: "S, M, L, XL" },
+  { code: "variations", description: "All active variations (1-3): name and values", example: "Size: S, M, L; Color: Black, White" },
+  { code: "price", description: "Base price of the listing", example: "$29.98" },
+  { code: "min_price", description: "Lowest price among the active combinations", example: "$29.98" },
+  { code: "size_chart", description: "Size chart (the profile's blank model; only the sizes offered)", example: "SIZE CHART (inches / cm) ..." },
+  { code: "fabric", description: "Fabric details (blank product)", example: "6.1 oz/yd2, 100% ring spun US cotton" },
+  { code: "brand", description: "Brand and model (blank product)", example: "Comfort Colors 1717" },
+  { code: "care", description: "Short care instructions (blank product)", example: "Machine wash cold inside out, tumble dry low." },
+  { code: "models", description: "Model list: brand, code, name, fabric, fit (blank model)", example: "Comfort Colors 1717 Heavyweight Tee — 6.1 oz, 100% cotton · Relaxed Fit" },
+  { code: "availability", description: "Unavailable size and color combinations for offered sizes only", example: "Pepper: not available in 3XL" },
 ];
 
 const KNOWN = new Set<string>(TEMPLATE_CODES.map((c) => c.code));

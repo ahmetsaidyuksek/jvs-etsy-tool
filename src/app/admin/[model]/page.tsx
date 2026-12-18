@@ -64,20 +64,20 @@ async function ModelBody({ params, searchParams }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <Link href="/admin" className="text-sm text-muted-foreground hover:underline">
-            ← Tablolar
+            ← Tables
           </Link>
           <h1 className="font-mono text-xl font-semibold">{model.name}</h1>
           <p className="text-sm text-muted-foreground">
-            {total} satır{q ? ` (arama: "${q}")` : ""}
-            {!model.pk && " — birincil anahtar yok, düzenleme/silme kapalı"}
+            {total} {total === 1 ? "row" : "rows"}{q ? ` (search for "${q}")` : ""}
+            {!model.pk && " — Editing and deleting are disabled because this table has no primary key."}
           </p>
         </div>
         <form method="get" action={base} className="flex gap-2">
           {sort && <input type="hidden" name="sort" value={sort} />}
           {sort && <input type="hidden" name="dir" value={dir} />}
-          <Input name="q" defaultValue={q} placeholder="Metin sütunlarında ara" className="w-64" />
+          <Input name="q" defaultValue={q} placeholder="Search text columns" className="w-64" />
           <Button type="submit" variant="outline">
-            Ara
+            Search
           </Button>
         </form>
       </div>
@@ -112,7 +112,7 @@ async function ModelBody({ params, searchParams }: Props) {
           {rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={model.fields.length + 1} className="text-center text-muted-foreground">
-                Kayıt yok.
+                No records found.
               </TableCell>
             </TableRow>
           )}
@@ -130,7 +130,7 @@ async function ModelBody({ params, searchParams }: Props) {
                         nativeButton={false}
                         render={<Link href={`${base}/${encodeURIComponent(id)}`} />}
                       >
-                        Düzenle
+                        Edit
                       </Button>
                       <DeleteRowButton model={model.name} id={id} />
                     </div>
@@ -174,17 +174,17 @@ async function ModelBody({ params, searchParams }: Props) {
 
       <div className="flex items-center justify-between text-sm">
         <span>
-          Sayfa {page} / {pages}
+          Page {page} of {pages}
         </span>
         <div className="flex gap-2">
           {page > 1 && (
             <Button variant="outline" size="sm" nativeButton={false} render={<Link href={href({ page: page - 1 })} />}>
-              Önceki
+              Previous
             </Button>
           )}
           {page < pages && (
             <Button variant="outline" size="sm" nativeButton={false} render={<Link href={href({ page: page + 1 })} />}>
-              Sonraki
+              Next
             </Button>
           )}
         </div>

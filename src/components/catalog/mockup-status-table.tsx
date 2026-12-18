@@ -28,7 +28,7 @@ function StateIcon({ state }: { state: MockupColorState }) {
 export function MockupStatusTable({ rows, hex = {}, compact = false }: { rows: MockupColorRow[]; hex?: Record<string, string | null>; compact?: boolean }) {
   const t = useT();
   const count = (s: MockupColorState) => rows.filter((r) => r.state === s).length;
-  // Her zaman "Hepsi" acik gelir; eksikler ust sekmelerden suzulur
+  // Her zaman "All" acik gelir; eksikler ust sekmelerden suzulur
   const [tab, setTab] = useState<MockupColorState | "all">("all");
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">{t("ctlg.mock.noColors")}</p>;
   const shown = (tab === "all" ? rows : rows.filter((r) => r.state === tab)).sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || a.colorName.localeCompare(b.colorName));

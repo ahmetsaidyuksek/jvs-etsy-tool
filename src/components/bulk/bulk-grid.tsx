@@ -618,7 +618,7 @@ export function BulkGrid({
         r._id === id
           ? outcome.ok
             ? { ...r, _sync: "synced" as const, _syncError: null }
-            : { ...r, _sync: "error" as const, _syncError: outcome.error ?? "Gönderilemedi" }
+            : { ...r, _sync: "error" as const, _syncError: outcome.error ?? "Could not send" }
           : r,
       ),
     );

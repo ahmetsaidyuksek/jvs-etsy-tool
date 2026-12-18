@@ -13,13 +13,13 @@ import {
   validBoxCopyTargets,
 } from "./plan";
 
-test("copyProfileName: (kopya), (kopya 2), uzunluk siniri", () => {
-  assert.equal(copyProfileName("Comfort Colors", new Set(["Comfort Colors"])), "Comfort Colors (kopya)");
-  assert.equal(copyProfileName("Comfort Colors", new Set(["Comfort Colors (kopya)"])), "Comfort Colors (kopya 2)");
-  assert.equal(copyProfileName("A", new Set(["a (KOPYA)", "A (kopya 2)"])), "A (kopya 3)");
+test("copyProfileName: (copy), (copy 2), uzunluk siniri", () => {
+  assert.equal(copyProfileName("Comfort Colors", new Set(["Comfort Colors"])), "Comfort Colors (copy)");
+  assert.equal(copyProfileName("Comfort Colors", new Set(["Comfort Colors (copy)"])), "Comfort Colors (copy 2)");
+  assert.equal(copyProfileName("A", new Set(["a (COPY)", "A (copy 2)"])), "A (copy 3)");
   const long = copyProfileName("x".repeat(80), new Set());
   assert.equal(long.length, 80);
-  assert.ok(long.endsWith(" (kopya)"));
+  assert.ok(long.endsWith(" (copy)"));
 });
 
 test("partitionCopyable: yalniz yuklenmis + Drive dosyali", () => {
@@ -39,7 +39,7 @@ test("targetPairConflict: ayni SKU x profil cifti engellenir", () => {
     { skuId: "s1", profileId: "p1" },
     { skuId: "s2", profileId: null },
   ];
-  assert.match(targetPairConflict({ skuId: "s1", profileId: "p1" }, existing) ?? "", /zaten bir ilan/);
+  assert.match(targetPairConflict({ skuId: "s1", profileId: "p1" }, existing) ?? "", /listing already exists/);
   assert.equal(targetPairConflict({ skuId: "s1", profileId: "p2" }, existing), null);
   assert.equal(targetPairConflict({ skuId: "s3", profileId: "p1" }, existing), null);
 });

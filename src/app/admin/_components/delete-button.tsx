@@ -38,17 +38,15 @@ export function DeleteRowButton({
           setOpen(true);
         }}
       >
-        Sil
+        Delete
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Kaydı sil</DialogTitle>
+            <DialogTitle>Delete record</DialogTitle>
             <DialogDescription>
-              <span className="font-mono">{model}</span> tablosundan{" "}
-              <span className="font-mono break-all">{id}</span> kimlikli kayıt
-              silinecek. Şemadaki cascade kuralları bağlı kayıtları da
-              etkileyebilir. Bu işlem geri alınamaz.
+              The record in <span className="font-mono">{model}</span> with ID{" "}
+              <span className="font-mono break-all">{id}</span> will be deleted. Cascade rules may also affect related records. You cannot undo this action.
             </DialogDescription>
           </DialogHeader>
           {error && (
@@ -62,7 +60,7 @@ export function DeleteRowButton({
               variant="outline"
               onClick={() => setOpen(false)}
             >
-              Vazgeç
+              Cancel
             </Button>
             <Button
               type="button"
@@ -81,7 +79,7 @@ export function DeleteRowButton({
                 })
               }
             >
-              {pending ? "Siliniyor…" : "Evet, sil"}
+              {pending ? "Deleting…" : "Yes, delete"}
             </Button>
           </DialogFooter>
         </DialogContent>

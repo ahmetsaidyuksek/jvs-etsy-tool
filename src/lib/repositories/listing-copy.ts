@@ -60,7 +60,7 @@ export async function copyListingToTarget(sourceId: string, target: { skuId: str
       skuRef: { select: { code: true, inkTone: true } },
     },
   });
-  if (!src) throw new ListingCopyError("İlan bulunamadı.");
+  if (!src) throw new ListingCopyError("Listing not found.");
 
   const [sku, profile] = await Promise.all([
     prisma.sku.findUnique({
@@ -69,8 +69,8 @@ export async function copyListingToTarget(sourceId: string, target: { skuId: str
     }),
     prisma.listingProfile.findUnique({ where: { id: target.profileId }, select: { id: true, name: true, tags: true } }),
   ]);
-  if (!sku) throw new ListingCopyError("Hedef tasarım (SKU) bulunamadı.");
-  if (!profile) throw new ListingCopyError("Hedef profil bulunamadı.");
+  if (!sku) throw new ListingCopyError("Target design (SKU) not found.");
+  if (!profile) throw new ListingCopyError("Target profile not found.");
 
   const existing = await prisma.listing.findMany({ where: { skuId: sku.id, profileId: profile.id }, select: { skuId: true, profileId: true } });
   const conflict = targetPairConflict({ skuId: sku.id, profileId: profile.id }, existing);
@@ -83,9 +83,9 @@ export async function copyListingToTarget(sourceId: string, target: { skuId: str
   const sameSku = copiesImages(src.skuId, sku.id);
   const images = sameSku ? src.images : [];
   const warnings: string[] = [];
-  if (!sameSku) warnings.push("Görseller kopyalanmadı (farklı tasarım); mockup oluşturup görselleri ekleyin.");
+  if (!sameSku) warnings.push("Different design. Generate mockups and add images separately.");
   if (src.skuRef && src.skuRef.inkTone !== sku.inkTone) {
-    warnings.push("Hedef tasarımın mürekkep tonu farklı; renk varyasyonlarını ve fiyat tablosunu kontrol edin.");
+    warnings.push("The target design uses different ink. Review colors and prices.");
   }
 
   // Etiketler: kaynagin etiketleri korunur, hedef bolum + profil kutuphanesi (13'e kadar) eklenir.
@@ -173,7 +173,7 @@ export async function copyListingToTarget(sourceId: string, target: { skuId: str
     return { id: copy.id, sku: listingSku, imagesCopied: images.length, warnings };
   } catch (err) {
     if (typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002") {
-      throw new ListingCopyError("Seçilen tasarım ve profil için zaten bir ilan var; her tasarım × profil çiftinin tek ilanı olabilir.");
+      throw new ListingCopyError("A listing already exists for the selected design and profile; each design × profile pair can have only one listing.");
     }
     throw err;
   }

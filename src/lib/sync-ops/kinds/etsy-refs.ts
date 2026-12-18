@@ -16,14 +16,14 @@ export const etsyRefsKind = defineSyncKind({
       try {
         return await fn();
       } catch (err) {
-        warnings.push(`${label} okunamadı (${err instanceof Error ? err.message.slice(0, 120) : "hata"}); bu liste için eksik denetimi yapılmadı.`);
+        warnings.push(`Cannot read ${label} (${err instanceof Error ? err.message.slice(0, 120) : "error"}). Missing items were not checked.`);
         return null;
       }
     };
     const [shipping, returns, readiness] = await Promise.all([
-      safe("Kargo profilleri", () => api.getShippingProfiles()),
-      safe("İade politikaları", () => api.getReturnPolicies()),
-      safe("Hazırlık durumları", () => api.getReadinessStateDefinitions()),
+      safe("Shipping profiles", () => api.getShippingProfiles()),
+      safe("Return policies", () => api.getReturnPolicies()),
+      safe("Processing statuses", () => api.getReadinessStateDefinitions()),
     ]);
     const [profiles, listings, defaults] = await Promise.all([
       prisma.listingProfile.findMany({ select: { name: true, shippingProfileId: true, returnPolicyId: true, readinessStateId: true } }),

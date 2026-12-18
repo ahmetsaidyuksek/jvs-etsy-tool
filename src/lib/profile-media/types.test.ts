@@ -13,7 +13,7 @@ test("dosya adlari", () => {
   assert.equal(mockupFileName({ ...P, colorValue: "Blossom", genders: ["Kadın"], placements: ["Ön", "Arka"], views: ["Model"], viewNote: "plaj" }, "image/jpeg"), "Blossom - Kadın - Ön + Arka - Model - plaj.jpg");
   assert.equal(mockupFileName({ ...P, colorValue: "Blossom", genders: ["Kadın", "Erkek"], viewNote: "  " }, "image/webp"), "Blossom - Kadın + Erkek.webp");
   assert.equal(mockupFileName({ ...P, colorValue: "A/B:C", views: ["x*y?"], viewNote: "n/o" }, "image/png"), "A B C - x y - n o.png");
-  assert.equal(mockupFileName({ ...P, colorValue: "" }, "image/png"), "Renk.png");
+  assert.equal(mockupFileName({ ...P, colorValue: "" }, "image/png"), "Color.png");
   // Yeni kural: Renk - Tisort turu - Cinsiyet - Tasarim yeri - Gorunum - Aciklama (bos parcalar atlanir)
   assert.equal(
     mockupFileName({ colorValue: "Black", garmentType: "Short Sleeve", genders: ["Kadın", "Erkek"], placements: ["Ön", "Arka"], views: ["Model"], viewNote: "plaj" }, "image/jpeg"),

@@ -30,12 +30,12 @@ export function meetsResolution(role: FileRole, width: number, height: number): 
 export function evaluateQuality(i: QualityInput): CheckIssue[] {
   const out: CheckIssue[] = [];
   if (i.bytes > CHECK_CONFIG.blockBytes) {
-    out.push({ code: "too-large", level: "block", message: `Dosya çok büyük (${mb(i.bytes)}; en fazla ${mb(CHECK_CONFIG.blockBytes)}).` });
+    out.push({ code: "too-large", level: "block", message: `File too large (${mb(i.bytes)}, limit ${mb(CHECK_CONFIG.blockBytes)}).` });
   } else if (i.bytes > CHECK_CONFIG.warnBytes) {
-    out.push({ code: "large", level: "warn", message: `Çok büyük dosya (${mb(i.bytes)}); yükleme uzun sürebilir.` });
+    out.push({ code: "large", level: "warn", message: `Large file (${mb(i.bytes)}). Upload may take a while.` });
   }
   if (i.empty) {
-    out.push({ code: "empty", level: "block", message: "Görsel boş (tamamen şeffaf)." });
+    out.push({ code: "empty", level: "block", message: "Image is fully transparent." });
     return out;
   }
   if (!meetsResolution(i.role, i.width, i.height)) {
@@ -43,13 +43,13 @@ export function evaluateQuality(i: QualityInput): CheckIssue[] {
     out.push({
       code: "resolution",
       level: "warn",
-      message: `Çözünürlük düşük: ${i.width}×${i.height} px (en az ${min.short}×${min.long} px önerilir).`,
+      message: `Low resolution: ${i.width}×${i.height} px. Recommended minimum: ${min.short}×${min.long} px.`,
     });
   }
   if (i.mime === "image/jpeg") {
-    out.push({ code: "jpeg", level: "warn", message: "JPEG şeffaflık desteklemez; arka plan baskıda görünebilir." });
+    out.push({ code: "jpeg", level: "warn", message: "JPEG has no transparency. The background may print." });
   } else if (i.transparentShare < CHECK_CONFIG.minTransparentShare) {
-    out.push({ code: "no-alpha", level: "warn", message: "Arka plan şeffaf değil." });
+    out.push({ code: "no-alpha", level: "warn", message: "Background is not transparent." });
   }
   return out;
 }

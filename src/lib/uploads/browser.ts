@@ -19,9 +19,9 @@ export function putFile(
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(e.loaded, e.total);
     };
-    xhr.onerror = () => reject(new Error("Ağ hatası: dosya Drive'a gönderilemedi."));
-    xhr.ontimeout = () => reject(new Error("Yükleme zaman aşımına uğradı."));
-    xhr.onabort = () => reject(new Error("Yükleme iptal edildi."));
+    xhr.onerror = () => reject(new Error("Network error. Drive upload failed."));
+    xhr.ontimeout = () => reject(new Error("Upload timed out."));
+    xhr.onabort = () => reject(new Error("Upload canceled."));
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
         try {
@@ -33,10 +33,10 @@ export function putFile(
         } catch {
           // Aşağıdaki hata döner.
         }
-        reject(new Error("Drive yanıtı beklenmedik biçimde."));
+        reject(new Error("Unexpected response from Drive."));
         return;
       }
-      reject(new Error(xhr.status === 404 || xhr.status === 410 ? "Yükleme oturumu süresi doldu; tekrar deneyin." : `Drive yüklemeyi reddetti (${xhr.status}).`));
+      reject(new Error(xhr.status === 404 || xhr.status === 410 ? "Upload session expired. Try again." : `Drive rejected the upload (${xhr.status}).`));
     };
     xhr.send(file);
   });

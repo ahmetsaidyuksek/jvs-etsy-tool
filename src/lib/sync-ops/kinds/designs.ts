@@ -14,7 +14,7 @@ import { parseScope } from "./scope";
 async function computePlan(scope?: string) {
   await assertDriveConnected();
   const sc = parseScope(scope, ["section", "sku"]);
-  if (scope && !sc) throw new SyncOpError("Geçersiz kapsam.");
+  if (scope && !sc) throw new SyncOpError("Invalid scope.");
   const where = sc ? (sc.type === "sku" ? { id: sc.id } : { sectionId: sc.id }) : undefined;
   const skus = await prisma.sku.findMany({
     where,
@@ -27,7 +27,7 @@ async function computePlan(scope?: string) {
       files: { where: { driveFileId: { not: null }, status: { in: ["uploaded", "failed"] } }, include: { design: { select: { number: true } } } },
     },
   });
-  if (sc && skus.length === 0) throw new SyncOpError("Kapsam bulunamadı.");
+  if (sc && skus.length === 0) throw new SyncOpError("Scope not found.");
   const files: TrackedFile[] = skus.flatMap((s) =>
     s.files.map((f) => ({
       dbId: f.id,
@@ -54,11 +54,11 @@ async function computePlan(scope?: string) {
     for (const f of s.files) {
       if (missingFileIds.has(f.id)) byDbId.get(f.id)!.deleteNote = designDeleteNote(f.role, outcome, f.design.number);
     }
-    if (outcome.keepSkuDraft) warnings.push(`${s.code}: son tasarım silinecek ama SKU'nun ilanı var; SKU silinmez, taslak kalır.`);
-    else if (outcome.deleteSku) warnings.push(`${s.code}: tüm tasarımları eksik; SKU de silinecek (boşalan numara sonraki yeni SKU'ya verilir).`);
-    else if (outcome.designIds.length > 0 && s._count.listings > 0) warnings.push(`${s.code}: ilanı olan SKU'nun tasarım numaraları değişecek.`);
+    if (outcome.keepSkuDraft) warnings.push(`${s.code}: the last design will be deleted. The SKU has listings and will remain a draft.`);
+    else if (outcome.deleteSku) warnings.push(`${s.code}: all designs missing. The SKU will be deleted and its number reused.`);
+    else if (outcome.designIds.length > 0 && s._count.listings > 0) warnings.push(`${s.code}: design numbers will change for a listed SKU.`);
   }
-  return planTrackedFiles({ kind: "designs", title: "Tasarım dosyaları", files, remote, extraWarnings: warnings });
+  return planTrackedFiles({ kind: "designs", title: "Design files", files, remote, extraWarnings: warnings });
 }
 
 /** Bir SKU'nun onayli eksik dosyalarini siler (tek islemde), kalan tasarimlari 1..N yeniden numaralar. */
@@ -76,7 +76,7 @@ async function deleteMissingForSku(skuId: string, missingFileIds: ReadonlySet<st
   const doomed = new Set(outcome.designIds);
   for (const d of sku.designs) {
     if (!doomed.has(d.id)) continue;
-    for (const f of d.files) if (f.driveFileId && !missingFileIds.has(f.id)) warnings.push(`${f.fileName}: Drive'da duruyor (ön dosyası eksik tasarımın parçası); Drive'dan silinmedi.`);
+    for (const f of d.files) if (f.driveFileId && !missingFileIds.has(f.id)) warnings.push(`${f.fileName}: left in Drive because its design lacks a front file.`);
   }
   await prisma.$transaction(async (tx) => {
     if (outcome.fileIds.length > 0) await tx.skuFile.deleteMany({ where: { id: { in: outcome.fileIds } } });
@@ -84,7 +84,7 @@ async function deleteMissingForSku(skuId: string, missingFileIds: ReadonlySet<st
     if (outcome.deleteSku) await tx.sku.delete({ where: { id: skuId } });
   });
   if (outcome.deleteSku) {
-    warnings.push(`${sku.code}: SKU silindi; Drive klasörü olduğu gibi bırakıldı.`);
+    warnings.push(`${sku.code}: SKU deleted. Drive folder unchanged.`);
     return warnings;
   }
   if (outcome.designIds.length > 0) {
@@ -92,7 +92,7 @@ async function deleteMissingForSku(skuId: string, missingFileIds: ReadonlySet<st
     warnings.push(...(await applyNumbering(sku.code, remaining)));
   }
   await refreshSku(skuId);
-  if (outcome.keepSkuDraft) warnings.push(`${sku.code}: ilanı olduğu için SKU silinmedi; taslak durumda.`);
+  if (outcome.keepSkuDraft) warnings.push(`${sku.code}: kept as a draft because the SKU has a listing.`);
   return warnings;
 }
 
@@ -102,7 +102,7 @@ export const designsKind = defineSyncKind({
     const touched = new Set<string>();
     const load = async (id: string) => {
       const f = await prisma.skuFile.findUnique({ where: { id }, include: { sku: true, design: true } });
-      if (!f) throw new Error("Dosya kaydı bulunamadı.");
+      if (!f) throw new Error("File record not found.");
       touched.add(f.skuId);
       return f;
     };
@@ -115,14 +115,14 @@ export const designsKind = defineSyncKind({
       },
       rename: async (id) => {
         const f = await load(id);
-        if (!f.driveFileId) throw new Error("Drive dosyası yok.");
+        if (!f.driveFileId) throw new Error("Missing Drive file.");
         const to = designFileName(f.sku.code, f.design.number, f.role as DesignRole, extensionOf(f.fileName));
         await renameFile(f.driveFileId, to);
         if (to !== f.fileName) await prisma.skuFile.update({ where: { id: f.id }, data: { fileName: to } });
       },
       move: async (id) => {
         const f = await load(id);
-        if (!f.driveFileId || !f.sku.driveFolderId) throw new Error("Hedef klasör bulunamadı.");
+        if (!f.driveFileId || !f.sku.driveFolderId) throw new Error("Target folder not found.");
         await moveBackTo(f.driveFileId, f.sku.driveFolderId);
       },
     });

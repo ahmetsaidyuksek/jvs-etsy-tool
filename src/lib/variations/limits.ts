@@ -34,7 +34,7 @@ export function isPriceOnAll(mode: PriceMode | null, variationCount: number): bo
 
 /** Urun sayisi siniri asildiysa Turkce hata. */
 export function checkProductLimit(count: number, cap: number): string | null {
-  return count > cap ? `Toplam ürün sayısı en fazla ${cap} olabilir (şu an ${count})` : null;
+  return count > cap ? `Maximum ${cap} products (${count} currently)` : null;
 }
 
 export function modelLimitError(model: Pick<VariationModel, "variations" | "priceMode">): string | null {
@@ -46,21 +46,21 @@ const norm = (s: string) => s.trim().toLowerCase();
 /** Modelin tum dogrulamasi (ilk hatayi doner). Bos model (varyasyon yok) gecerlidir. */
 export function validateModel(model: VariationModel): string | null {
   const vars = model.variations;
-  if (vars.length > MAX_VARIATIONS) return `En fazla ${MAX_VARIATIONS} varyasyon özelliği eklenebilir`;
-  if (vars.filter((v) => v.isColor).length > 1) return "Yalnızca bir varyasyon renk varyasyonu olabilir";
+  if (vars.length > MAX_VARIATIONS) return `Add up to ${MAX_VARIATIONS} variation properties`;
+  if (vars.filter((v) => v.isColor).length > 1) return "Only one color variation allowed";
   const names = new Set<string>();
   for (const v of vars) {
-    const nameErr = validateVariationValue(v.name, "Varyasyon adı");
+    const nameErr = validateVariationValue(v.name, "Variation name");
     if (nameErr) return nameErr;
-    if (names.has(norm(v.name))) return `Varyasyon adları benzersiz olmalı: "${v.name}"`;
+    if (names.has(norm(v.name))) return `Variation names must be unique: "${v.name}"`;
     names.add(norm(v.name));
-    if (v.values.length === 0) return `"${v.name}" varyasyonunda en az 1 değer olmalı`;
-    if (v.values.length > VARIATION_OPTIONS_MAX) return `Bir varyasyonda en fazla ${VARIATION_OPTIONS_MAX} seçenek olabilir (şu an ${v.values.length})`;
+    if (v.values.length === 0) return `Add a value to variation "${v.name}"`;
+    if (v.values.length > VARIATION_OPTIONS_MAX) return `Up to ${VARIATION_OPTIONS_MAX} options per variation (${v.values.length} currently)`;
     const seen = new Set<string>();
     for (const x of v.values) {
-      const e = validateVariationValue(x.value, `"${v.name}" değeri`);
+      const e = validateVariationValue(x.value, `"${v.name}" value`);
       if (e) return e;
-      if (seen.has(norm(x.value))) return `"${v.name}" değerleri benzersiz olmalı: "${x.value}"`;
+      if (seen.has(norm(x.value))) return `Values for "${v.name}" must be unique: "${x.value}"`;
       seen.add(norm(x.value));
     }
   }
@@ -68,6 +68,6 @@ export function validateModel(model: VariationModel): string | null {
   if (modeErr) return modeErr;
   const limit = modelLimitError(model);
   if (limit) return limit;
-  if (vars.length > 0 && enabledCount(model) === 0) return "En az bir varyasyon kombinasyonu etkin olmalı";
+  if (vars.length > 0 && enabledCount(model) === 0) return "Enable at least one combination";
   return null;
 }

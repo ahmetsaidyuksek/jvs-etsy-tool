@@ -298,7 +298,7 @@ test("genel biçim: hatalar Türkçe ve sütun adlı", () => {
     assert.ok(bad.errors.some((e) => e.startsWith("variation_2_shades")));
     assert.ok(bad.errors.some((e) => e.startsWith("variation_1_group_prices")));
     assert.ok(bad.errors.some((e) => e.startsWith("combo_prices")));
-    assert.ok(bad.errors.some((e) => e.includes("en fazla bir varyasyon renk")));
+    assert.ok(bad.errors.some((e) => e.includes("only one color variation")));
     assert.ok(bad.errors.some((e) => e.startsWith("variation_1_value_prices")));
   }
   const gap = parseProfileRow({ ...row, variation_2_name: "", variation_2_values: "" });
@@ -309,7 +309,7 @@ test("hem eski hem yeni sütun dolu: hata", () => {
   const row = { ...rowFromProfile(gBase), sizes: "S, M" };
   const res = parseProfileRow(row);
   assert.ok(!res.ok);
-  if (!res.ok) assert.ok(res.errors.some((e) => e.includes("eski")));
+  if (!res.ok) assert.ok(res.errors.some((e) => e.includes("legacy")));
 });
 
 test("varyasyonsuz genel satır varyasyonları temizler", () => {
@@ -335,7 +335,7 @@ test("eski biçim dosya: 1. varyasyon beden, 2. renk (genel modele aynı sonuçl
 test("eski biçim dosya 3 varyasyonlu profili bozacaksa uyarılır", () => {
   const legacy = legacyRowFromProfile(base);
   assert.equal(legacyImportConflict(legacy, base), null);
-  assert.match(legacyImportConflict(legacy, gBase) ?? "", /3 varyasyon/);
+  assert.match(legacyImportConflict(legacy, gBase) ?? "", /3 variations/);
   assert.equal(legacyImportConflict(rowFromProfile(gBase), gBase), null);
 });
 

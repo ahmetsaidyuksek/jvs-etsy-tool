@@ -69,7 +69,7 @@ export function sizeEconomics(
   profile: EconomicsProfile,
   fees?: Partial<EtsyFeeConfig>,
 ): { label: string; priceCents: number; costCents: number | null; result: ProfitResult | null }[] {
-  const rows = profile.sizes.length > 0 ? profile.sizes : [{ value: "Baz fiyat", priceCents: null, costCents: null }];
+  const rows = profile.sizes.length > 0 ? profile.sizes : [{ value: "Base price", priceCents: null, costCents: null }];
   return rows.map((s) => {
     const priceCents = s.priceCents ?? profile.price;
     const costCents = s.costCents ?? profile.baseCostCents;

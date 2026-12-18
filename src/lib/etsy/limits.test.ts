@@ -52,46 +52,46 @@ const bad = (e: string | null, re?: RegExp) => {
   if (re) assert.match(e as string, re);
 };
 
-test("baslik: 1-140 karakter", () => {
+test("baslik: 1-140 characters", () => {
   ok(validateTitle("Retro Sunset Graphic Tee"));
   ok(validateTitle("a".repeat(140)));
-  assert.equal(validateTitle(""), "Başlık gerekli");
-  assert.equal(validateTitle("   "), "Başlık gerekli");
-  bad(validateTitle("a".repeat(141)), /en fazla 140 karakter/);
+  assert.equal(validateTitle(""), "Title is required");
+  assert.equal(validateTitle("   "), "Title is required");
+  bad(validateTitle("a".repeat(141)), /at most 140 characters/);
 });
 
 test("baslik: izinli karakterler (harf, rakam, noktalama, matematik, bosluk, ™©®) ve emoji yok", () => {
   ok(validateTitle("Café Ünïcode Ğüşiöç – Tee, 100 (Soft) 5-10 = ok ™ © ®"));
   ok(validateTitle("Sum + total"));
-  bad(validateTitle("Cool shirt 😀"), /desteklenmeyen karakter/);
-  bad(validateTitle("Star ★ tee"), /desteklenmeyen karakter/);
-  bad(validateTitle("Line\nbreak"), /desteklenmeyen karakter/);
+  bad(validateTitle("Cool shirt 😀"), /unsupported character/);
+  bad(validateTitle("Star ★ tee"), /unsupported character/);
+  bad(validateTitle("Line\nbreak"), /unsupported character/);
 });
 
 test("baslik: % : & + en fazla bir kez", () => {
   ok(validateTitle("Rock & Roll Tee"));
   ok(validateTitle("100% Cotton: Soft"));
-  bad(validateTitle("Rock & Roll & Blues"), /"&" karakteri en fazla bir kez/);
-  bad(validateTitle("50% off 20% more"), /"%" karakteri en fazla bir kez/);
-  bad(validateTitle("A: B: C"), /":" karakteri en fazla bir kez/);
-  bad(validateTitle("1 + 1 + 1"), /"\+" karakteri en fazla bir kez/);
+  bad(validateTitle("Rock & Roll & Blues"), /"&" can be used at most once/);
+  bad(validateTitle("50% off 20% more"), /"%" can be used at most once/);
+  bad(validateTitle("A: B: C"), /":" can be used at most once/);
+  bad(validateTitle("1 + 1 + 1"), /"\+" can be used at most once/);
 });
 
 test("etiket: 1-20, harf/rakam/bosluk/tire/kesme/™©®", () => {
   ok(validateTag("funny shirt"));
   ok(validateTag("mom's day-gift ™"));
   ok(validateTag("a".repeat(20)));
-  bad(validateTag("a".repeat(21)), /en fazla 20 karakter/);
-  bad(validateTag(""), /boş olamaz/);
-  bad(validateTag("fun!"), /yalnızca harf, rakam/);
-  bad(validateTag("hello😀"), /yalnızca harf, rakam/);
-  bad(validateTag("a/b"), /yalnızca harf, rakam/);
+  bad(validateTag("a".repeat(21)), /at most 20 characters/);
+  bad(validateTag(""), /cannot be empty/);
+  bad(validateTag("fun!"), /only contain letters, digits/);
+  bad(validateTag("hello😀"), /only contain letters, digits/);
+  bad(validateTag("a/b"), /only contain letters, digits/);
 });
 
 test("etiketler: en fazla 13, benzersiz, kirpilir ve kucuk harfe cevrilir", () => {
   ok(validateTags(Array.from({ length: 13 }, (_, i) => `tag ${i}`)));
-  bad(validateTags(Array.from({ length: 14 }, (_, i) => `tag ${i}`)), /En fazla 13 etiket/);
-  assert.equal(validateTags(["Gift", "gift"]), "Etiketler benzersiz olmalı");
+  bad(validateTags(Array.from({ length: 14 }, (_, i) => `tag ${i}`)), /At most 13 tags/);
+  assert.equal(validateTags(["Gift", "gift"]), "Tags must be unique");
   const parsed = tagsSchema.parse(["  Funny Shirt  ", "Gift"]);
   assert.deepEqual(parsed, ["funny shirt", "gift"]);
   assert.equal(tagsSchema.safeParse(["a", "A"]).success, false);
@@ -101,59 +101,59 @@ test("etiketler: en fazla 13, benzersiz, kirpilir ve kucuk harfe cevrilir", () =
 test("malzeme: <=13, <=45, yalnizca harf/rakam/bosluk; '100% cotton' reddedilir ve 'cotton' onerilir", () => {
   ok(validateMaterial("organic cotton"));
   ok(validateMaterial("a".repeat(45)));
-  bad(validateMaterial("a".repeat(46)), /en fazla 45/);
+  bad(validateMaterial("a".repeat(46)), /at most 45/);
   const e = validateMaterial("100% cotton");
-  bad(e, /yalnızca harf, rakam ve boşluk/);
-  assert.match(e as string, /"cotton" yazın/);
-  bad(validateMaterial("cotton-blend"), /yalnızca harf/);
-  bad(validateMaterials(Array.from({ length: 14 }, (_, i) => `m${i}`)), /En fazla 13 malzeme/);
+  bad(e, /only contain letters, digits and spaces/);
+  assert.match(e as string, /Try "cotton"/);
+  bad(validateMaterial("cotton-blend"), /only contain letters/);
+  bad(validateMaterials(Array.from({ length: 14 }, (_, i) => `m${i}`)), /At most 13 materials/);
   assert.equal(materialsSchema.safeParse(["100% cotton"]).success, false);
   assert.equal(materialsSchema.safeParse(["cotton", "ink"]).success, true);
 });
 
 test("stil: <=2, her biri <=45, harf/rakam/bosluk", () => {
   ok(validateStyles(["Casual", "Vintage"]));
-  bad(validateStyles(["a", "b", "c"]), /En fazla 2 stil/);
-  bad(validateStyle("a".repeat(46)), /en fazla 45/);
-  bad(validateStyle("Boho!"), /yalnızca harf/);
+  bad(validateStyles(["a", "b", "c"]), /At most 2 styles/);
+  bad(validateStyle("a".repeat(46)), /at most 45/);
+  bad(validateStyle("Boho!"), /only contain letters/);
   assert.equal(stylesSchema.safeParse(["x", "y", "z"]).success, false);
 });
 
 test("SKU: en fazla 32", () => {
   ok(validateSku("a".repeat(32)));
-  bad(validateSku("a".repeat(33)), /en fazla 32/);
-  assert.equal(validateSku(""), "SKU gerekli");
+  bad(validateSku("a".repeat(33)), /at most 32/);
+  assert.equal(validateSku(""), "SKU is required");
 });
 
 test("fiyat: 0.20 - 50,000", () => {
   ok(validatePriceUsd(0.2));
   ok(validatePriceUsd(50000));
   ok(validatePriceUsd(24.99));
-  bad(validatePriceUsd(0.19), /en az \$0\.20/);
-  bad(validatePriceUsd(0), /en az \$0\.20/);
-  bad(validatePriceUsd(50000.01), /en fazla \$50,000/);
-  bad(validatePriceUsd(Number.NaN), /geçerli bir sayı/);
-  bad(validatePriceUsd(null, "Hücre fiyatı"), /Hücre fiyatı geçerli/);
+  bad(validatePriceUsd(0.19), /at least \$0\.20/);
+  bad(validatePriceUsd(0), /at least \$0\.20/);
+  bad(validatePriceUsd(50000.01), /at most \$50,000/);
+  bad(validatePriceUsd(Number.NaN), /valid number/);
+  bad(validatePriceUsd(null, "Hücre fiyatı"), /Hücre fiyatı must be a valid/);
 });
 
 test("adet: 1 - 999 (0 reddedilir)", () => {
   ok(validateQuantity(1));
   ok(validateQuantity(999));
-  bad(validateQuantity(0), /1 ile 999/);
-  bad(validateQuantity(1000), /1 ile 999/);
-  bad(validateQuantity(2.5), /tam sayı/);
+  bad(validateQuantity(0), /1 and 999/);
+  bad(validateQuantity(1000), /1 and 999/);
+  bad(validateQuantity(2.5), /whole number/);
 });
 
 test("varyasyon adi/degeri: <=20, parantez yok, secenek <=70, toplam urun <=400", () => {
   assert.equal(VARIATION_VALUE_MAX, 20);
   ok(validateVariationValue("a".repeat(20)));
-  bad(validateVariationValue("a".repeat(21)), /en fazla 20/);
-  bad(validateVariationValue("Large (XL)"), /parantez/);
-  bad(validateVariationValue(" "), /boş olamaz/);
+  bad(validateVariationValue("a".repeat(21)), /at most 20/);
+  bad(validateVariationValue("Large (XL)"), /parentheses/);
+  bad(validateVariationValue(" "), /cannot be empty/);
   ok(validateVariationOptions(Array.from({ length: 70 }, (_, i) => `v${i}`)));
-  bad(validateVariationOptions(Array.from({ length: 71 }, (_, i) => `v${i}`)), /en fazla 70 seçenek/);
+  bad(validateVariationOptions(Array.from({ length: 71 }, (_, i) => `v${i}`)), /at most 70 options/);
   ok(validateProductCount(400));
-  bad(validateProductCount(401), /en fazla 400/);
+  bad(validateProductCount(401), /at most 400/);
   assert.equal(VARIATION_OPTIONS_MAX, 70);
   assert.equal(MAX_PRODUCTS, 400);
   assert.equal(PROFILE_MAX_PRODUCTS, 400);
@@ -162,8 +162,8 @@ test("varyasyon adi/degeri: <=20, parantez yok, secenek <=70, toplam urun <=400"
 test("bolum basligi: en fazla 24", () => {
   assert.equal(SECTION_TITLE_MAX, 24);
   ok(validateSectionTitle("a".repeat(24)));
-  bad(validateSectionTitle("a".repeat(25)), /en fazla 24/);
-  assert.equal(validateSectionTitle(""), "Bölüm adı boş olamaz");
+  bad(validateSectionTitle("a".repeat(25)), /at most 24/);
+  assert.equal(validateSectionTitle(""), "Section name cannot be empty");
   assert.equal(sectionNameSchema.safeParse("a".repeat(25)).success, false);
   assert.equal(sectionNameSchema.safeParse("Halloween").success, true);
 });
@@ -171,17 +171,17 @@ test("bolum basligi: en fazla 24", () => {
 test("kisisellestirme: soru metni 1-45, yonerge <=120, harf/rakamla baslar, en fazla bir BUYUK kelime", () => {
   ok(validateQuestionText("Font"));
   ok(validateQuestionText("a".repeat(45)));
-  bad(validateQuestionText("a".repeat(46)), /en fazla 45/);
-  bad(validateQuestionText(""), /boş olamaz/);
-  bad(validateQuestionText("- Name"), /harf veya rakamla başlamalı/);
-  bad(validateQuestionText("ENTER YOUR NAME"), /BÜYÜK HARF/);
+  bad(validateQuestionText("a".repeat(46)), /at most 45/);
+  bad(validateQuestionText(""), /cannot be empty/);
+  bad(validateQuestionText("- Name"), /start with a letter or digit/);
+  bad(validateQuestionText("ENTER YOUR NAME"), /ALL CAPS/);
   ok(validateQuestionText("Enter NAME here"));
   ok(validateQuestionText("2 names"));
   ok(validateInstructions(""));
   ok(validateInstructions("a".repeat(120)));
-  bad(validateInstructions("a".repeat(121)), /en fazla 120/);
-  bad(validateInstructions("(note) text"), /harf veya rakamla başlamalı/);
-  bad(validateInstructions("Type NAME and DATE"), /BÜYÜK HARF/);
+  bad(validateInstructions("a".repeat(121)), /at most 120/);
+  bad(validateInstructions("(note) text"), /start with a letter or digit/);
+  bad(validateInstructions("Type NAME and DATE"), /ALL CAPS/);
   assert.equal(countShoutingWords("ABC DEF Ghi AB"), 2);
   assert.equal(countShoutingWords("ABCdef"), 1);
 });
@@ -190,14 +190,14 @@ test("acilir liste: 1-30 secenek, etiket 1-20, benzersiz", () => {
   assert.equal(DROPDOWN_OPTIONS_MAX, 30);
   ok(validateDropdownOptions(["A"]));
   ok(validateDropdownOptions(Array.from({ length: 30 }, (_, i) => `Design ${i + 1}`)));
-  bad(validateDropdownOptions(Array.from({ length: 31 }, (_, i) => `D${i}`)), /en fazla 30/);
-  bad(validateDropdownOptions([]), /en az 1/);
-  bad(validateDropdownOptions(["a".repeat(21)]), /en fazla 20/);
-  bad(validateDropdownOptions(["A", "a"]), /benzersiz/);
-  bad(validateDropdownOptions(["A", ""]), /boş olamaz/);
+  bad(validateDropdownOptions(Array.from({ length: 31 }, (_, i) => `D${i}`)), /at most 30/);
+  bad(validateDropdownOptions([]), /at least 1/);
+  bad(validateDropdownOptions(["a".repeat(21)]), /at most 20/);
+  bad(validateDropdownOptions(["A", "a"]), /unique/);
+  bad(validateDropdownOptions(["A", ""]), /cannot be empty/);
   ok(validateTextCharLimit(1024));
-  bad(validateTextCharLimit(0), /1 ile 1024/);
-  bad(validateTextCharLimit(1025), /1 ile 1024/);
+  bad(validateTextCharLimit(0), /1 and 1024/);
+  bad(validateTextCharLimit(1025), /1 and 1024/);
 });
 
 test("kisisellestirme semalari: soru, ayar, 5 soru / 1 yukleme", () => {
@@ -257,7 +257,7 @@ test("SKU basina en fazla 30 tasarim", () => {
   assert.equal(prepareUploadSchema.safeParse(make(30)).success, true);
   const r = prepareUploadSchema.safeParse(make(31));
   assert.equal(r.success, false);
-  assert.match(JSON.stringify(r.error?.issues), /en fazla 30 tasarım/);
+  assert.match(JSON.stringify(r.error?.issues), /Up to 30 designs/);
 });
 
 test("gorsel ve video: 20 gorsel, alt metin 250, mp4/mov 5-15 sn, <=100 MB", () => {
@@ -265,14 +265,14 @@ test("gorsel ve video: 20 gorsel, alt metin 250, mp4/mov 5-15 sn, <=100 MB", () 
   assert.equal(MAX_LISTING_IMAGES, 20);
   assert.equal(ALT_TEXT_MAX, 250);
   ok(validateAltText("a".repeat(250)));
-  bad(validateAltText("a".repeat(251)), /en fazla 250/);
+  bad(validateAltText("a".repeat(251)), /at most 250/);
   assert.deepEqual([...VIDEO_MIME_TYPES], ["video/mp4", "video/quicktime"]);
   ok(validateVideo({ mimeType: "video/mp4", size: 1000, durationSec: 5 }));
   ok(validateVideo({ mimeType: "video/quicktime", size: 100 * 1024 * 1024, durationSec: 15 }));
-  bad(validateVideo({ mimeType: "video/webm", size: 1000, durationSec: 10 }), /MP4 veya MOV/);
+  bad(validateVideo({ mimeType: "video/webm", size: 1000, durationSec: 10 }), /MP4 or MOV/);
   bad(validateVideo({ mimeType: "video/mp4", size: 100 * 1024 * 1024 + 1, durationSec: 10 }), /100 MB/);
-  bad(validateVideo({ mimeType: "video/mp4", size: 1000, durationSec: 4.9 }), /5–15 saniye/);
-  bad(validateVideo({ mimeType: "video/mp4", size: 1000, durationSec: 15.1 }), /5–15 saniye/);
+  bad(validateVideo({ mimeType: "video/mp4", size: 1000, durationSec: 4.9 }), /5 and 15 seconds/);
+  bad(validateVideo({ mimeType: "video/mp4", size: 1000, durationSec: 15.1 }), /5 and 15 seconds/);
   const base = { profileId: "p", origin: "http://localhost:3000", name: "v", size: 10 };
   assert.equal(prepareMediaSchema.safeParse({ ...base, kind: "video", mimeType: "video/webm", durationSec: 10 }).success, false);
   assert.equal(prepareMediaSchema.safeParse({ ...base, kind: "video", mimeType: "video/quicktime", durationSec: 10 }).success, true);
@@ -282,7 +282,7 @@ test("gorsel ve video: 20 gorsel, alt metin 250, mp4/mov 5-15 sn, <=100 MB", () 
 
 test("kategori ozelligi degeri: parantez yok", () => {
   ok(validateAttributeValue("Birthday"));
-  bad(validateAttributeValue("Black (Matte)"), /parantez/);
+  bad(validateAttributeValue("Black (Matte)"), /parentheses/);
 });
 
 test("when_made: Etsy'nin guncel listesi, eski degerler yok, Turkce etiketler", () => {
@@ -292,10 +292,10 @@ test("when_made: Etsy'nin guncel listesi, eski degerler yok, Turkce etiketler", 
   ]);
   assert.equal((WHEN_MADE as readonly string[]).includes("2000_2009"), false);
   assert.equal((WHEN_MADE as readonly string[]).includes("before_2000"), false);
-  assert.equal(whenMadeLabel("before_2007"), "2007 öncesi");
+  assert.equal(whenMadeLabel("before_2007"), "Before 2007");
   assert.equal(whenMadeLabel("2000_2006"), "2000–2006");
   assert.equal(whenMadeLabel("2007_2009"), "2007–2009");
-  assert.equal(whenMadeLabel("made_to_order"), "Siparişe göre üretilir");
+  assert.equal(whenMadeLabel("made_to_order"), "Made to order");
 });
 
 // --- Semalar -----------------------------------------------------------------------------------
@@ -401,24 +401,24 @@ test("toplu duzenleme: gecerli satir hatasiz", () => {
 });
 
 test("toplu duzenleme: baslik/sku/fiyat/adet/etiket/malzeme/varyasyon", () => {
-  assert.match(errs(row({ title: "Hi 😀" })).title ?? "", /desteklenmeyen karakter/);
+  assert.match(errs(row({ title: "Hi 😀" })).title ?? "", /unsupported character/);
   assert.match(errs(row({ title: "a".repeat(141) })).title ?? "", /140/);
-  assert.match(errs(row({ title: "A & B & C" })).title ?? "", /bir kez/);
+  assert.match(errs(row({ title: "A & B & C" })).title ?? "", /at most once/);
   assert.match(errs(row({ sku: "x".repeat(33) })).sku ?? "", /32/);
   assert.match(errs(row({ price: "0.19" })).price ?? "", /\$0\.20/);
   assert.match(errs(row({ price: "50000.5" })).price ?? "", /50,000/);
   assert.equal(errs(row({ price: "0.20" })).price, undefined);
-  assert.match(errs(row({ quantity: "0" })).quantity ?? "", /1 ile 999/);
+  assert.match(errs(row({ quantity: "0" })).quantity ?? "", /1 and 999/);
   assert.equal(errs(row({ quantity: "999" })).quantity, undefined);
-  assert.match(errs(row({ tags: "good, bad!" })).tags ?? "", /yalnızca harf/);
+  assert.match(errs(row({ tags: "good, bad!" })).tags ?? "", /only contain letters/);
   assert.match(errs(row({ tags: Array.from({ length: 14 }, (_, i) => `t${i}`).join(", ") })).tags ?? "", /13/);
-  assert.match(errs(row({ materials: "100% cotton" })).materials ?? "", /"cotton" yazın/);
-  assert.match(errs(row({ variation_1_name: "Size", variation_1_values: "S, M (L)" })).variation_1_values ?? "", /parantez/);
+  assert.match(errs(row({ materials: "100% cotton" })).materials ?? "", /Try "cotton"/);
+  assert.match(errs(row({ variation_1_name: "Size", variation_1_values: "S, M (L)" })).variation_1_values ?? "", /parentheses/);
   assert.match(errs(row({ variation_1_name: "Size", variation_1_values: "x".repeat(21) })).variation_1_values ?? "", /20/);
   assert.match(errs(row({ variation_1_name: "x".repeat(21), variation_1_values: "S" })).variation_1_name ?? "", /20/);
-  assert.match(errs(row({ variation_2_name: "Color", variation_2_values: "Red (1)" })).variation_2_values ?? "", /parantez/);
+  assert.match(errs(row({ variation_2_name: "Color", variation_2_values: "Red (1)" })).variation_2_values ?? "", /parentheses/);
   assert.match(errs(row({ variation_1_name: "Size", variation_1_values: "S, M", variation_1_prices: "0.1, 5" })).variation_1_prices ?? "", /\$0\.20/);
-  assert.match(errs(row({ when_made: "2000_2009" })).when_made ?? "", /Geçersiz değer/);
+  assert.match(errs(row({ when_made: "2000_2009" })).when_made ?? "", /Invalid value/);
   assert.equal(errs(row({ when_made: "2000_2006" })).when_made, undefined);
 });
 

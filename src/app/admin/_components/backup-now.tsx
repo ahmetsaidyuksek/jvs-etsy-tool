@@ -11,7 +11,7 @@ export function BackupNowButton() {
     <form action={action} className="space-y-2">
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}
-        Şimdi Drive&apos;a yedekle
+        Back up to Drive now
       </Button>
       {state?.error && (
         <p role="alert" className="text-sm text-destructive">

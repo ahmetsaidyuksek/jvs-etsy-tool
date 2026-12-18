@@ -12,7 +12,7 @@ export async function logListingPush(id: string, error?: string): Promise<void> 
       action: "etsy.push",
       entityType: "listing",
       entityId: id,
-      label: error ? `Etsy'ye gönderilemedi: ${name}` : `Etsy'ye gönderildi: ${name}`,
+      label: error ? `Could not send to Etsy: ${name}` : `Sent to Etsy: ${name}`,
       details: { code: l?.sku ?? null, etsyListingId: l?.etsyListingId ?? null, error: error ?? null },
       level: error ? "error" : "info",
     });

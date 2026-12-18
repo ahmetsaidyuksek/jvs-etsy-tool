@@ -393,5 +393,5 @@ export function ModelDialog({
 }
 
 /** Hazir baski yerleri ve mockup gorunumleri (modelde secilir; mockup formunda yalnizca bunlar cikar). */
-const MOCKUP_VIEW_PRESETS = ["Model", "Flat lay", "Askıda", "Katlanmış", "Yakın çekim", "Ön", "Arka"];
+const MOCKUP_VIEW_PRESETS = ["Model", "Flat lay", "Hanging", "Folded", "Close-up", "Front", "Back"];
 

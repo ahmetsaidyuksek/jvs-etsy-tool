@@ -19,7 +19,7 @@ import type { DesignRole } from "@/lib/uploads/naming";
 
 const ROLES: readonly DesignRole[] = DESIGN_ROLES;
 
-/** SKU'ya "Drive'dan tasarım ekle": Picker -> ad cozumleme -> (gerekirse) numara/rol atama -> kaydet. */
+/** SKU'ya "Add design from Drive": Picker -> ad cozumleme -> (gerekirse) numara/rol atama -> kaydet. */
 export function DriveImportDesigns({
   skuId,
   skuCode,

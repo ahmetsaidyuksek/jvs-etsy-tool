@@ -32,22 +32,22 @@ export const sectionsEtsyKind = defineSyncKind({
         if (it.action === "link") {
           // Baglanan bolum "imported" olur: Etsy'ye yazma yok.
           if (await linkSectionToEtsy(p.sectionId!, p.etsySectionId!)) res.applied++;
-          else res.failed.push({ label: it.label, error: "Bölüm artık bağlanabilir durumda değil." });
+          else res.failed.push({ label: it.label, error: "Section can no longer be linked." });
         } else if (it.action === "create" && p.etsySectionId) {
           const r = await createImportedSectionFromEtsy(p.etsySectionId, p.title ?? it.label);
           res.applied++;
           if (r.warning) res.warnings.push(`${it.label}: ${r.warning}`);
         } else if (it.action === "create" && p.target === "etsy") {
-          if (!ETSY_WRITES_ENABLED) throw new Error("Etsy'ye yazma kapalı.");
+          if (!ETSY_WRITES_ENABLED) throw new Error("Etsy writes disabled.");
           const sec = await prisma.section.findUnique({ where: { id: p.sectionId! } });
           // Sahiplik: yalnizca uygulamanin kendi, henuz bagsiz bolumu (istemci katmani da create'i bu yolla gecirir).
-          if (!sec || sec.origin !== "app" || sec.etsySectionId) throw new Error("Bölüm Etsy'de oluşturulabilir durumda değil.");
+          if (!sec || sec.origin !== "app" || sec.etsySectionId) throw new Error("Section cannot be created on Etsy.");
           const created = await api.createShopSection(sec.name.trim());
           await recordEtsySectionCreated(sec.id, created.shop_section_id);
           res.applied++;
         }
       } catch (err) {
-        res.failed.push({ label: it.label, error: err instanceof Error ? err.message.slice(0, 300) : "Bilinmeyen hata" });
+        res.failed.push({ label: it.label, error: err instanceof Error ? err.message.slice(0, 300) : "Unknown error" });
       }
     }
     return res;

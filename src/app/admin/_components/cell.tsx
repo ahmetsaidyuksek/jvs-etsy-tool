@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { revealValueAction } from "../actions";
 import { MASK } from "@/lib/admin/fields";
 
-/** Uzun metni kisaltir; "daha fazla" ile acilir. null ayri gosterilir. */
+/** Truncates long text and displays null values separately. */
 export function TextCell({
   text,
   cut,
@@ -27,7 +27,7 @@ export function TextCell({
           className="ml-1 text-primary underline"
           onClick={() => setOpen((v) => !v)}
         >
-          {open ? "daha az" : "daha fazla"}
+          {open ? "Show less" : "Show more"}
         </button>
       )}
     </span>
@@ -61,7 +61,7 @@ export function SecretCell({
           className="text-primary underline"
           onClick={() => setValue(undefined)}
         >
-          gizle
+          Hide
         </button>
       </span>
     );
@@ -81,7 +81,7 @@ export function SecretCell({
           })
         }
       >
-        göster
+        Show
       </button>
       {err && <span className="ml-1 text-destructive">{err}</span>}
     </span>

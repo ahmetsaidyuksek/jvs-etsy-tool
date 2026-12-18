@@ -9,7 +9,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 ## Görünüm, dil ve gezinme
 
 - **Atölye teması:** sıcak tonlu, sade bir arayüz; açık ve koyu mod (üstteki tema düğmesi, tercih hatırlanır).
-- **Dil değiştirici (TR / EN / DE):** üst çubukta. Arayüz Türkçe, İngilizce ve Almanca çalışır; tercih çerezde saklanır. Almanca terimler: *Inserat* (ilan), *Abschnitt* (bölüm), *Papierkorb* (silinenler). Gizli `/admin` paneli ve veritabanına yazılmış eski günlük kayıtları Türkçe kalır.
+- **Arayüz dili** İngilizcedir. Etsy ilan çevirileri ayrı yönetilir.
 - **Kenar çubuğu:** açılır-kapanır gruplar ve alt başlıklar; açık/kapalı durum bu tarayıcıda hatırlanır, bir sayfaya gidince o sayfanın grubu ve alt başlığı kendiliğinden açılır. Sol üstteki düğmeyle **daraltılır** (yalnızca ikonlar, üzerine gelince ad görünür; tercih hatırlanır). Mobil menü aynı yapıdadır.
   - **Ana sayfa** (Yapılacaklar).
   - **Liste:** Liste üret, İlanlar.

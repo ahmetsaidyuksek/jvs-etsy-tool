@@ -1,8 +1,7 @@
+import { Suspense } from "react";
 import { APP_NAME, PREVIEW_TITLE } from "@/lib/app-info";
 import type { Metadata } from "next";
 import { Inter, Fraunces, Geist_Mono } from "next/font/google";
-import { Suspense } from "react";
-import { LocaleProvider } from "@/lib/i18n/locale-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -25,7 +24,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: PREVIEW_TITLE ?? APP_NAME,
-  description: "Etsy ilanlarınızı tek yerden yönetin.",
+  description: "Manage your Etsy listings in one place.",
 };
 
 export default function RootLayout({
@@ -35,7 +34,7 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="tr"
+      lang="en"
       suppressHydrationWarning
       className={`${inter.variable} ${fraunces.variable} ${geistMono.variable} h-full antialiased`}
     >
@@ -50,10 +49,7 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {/* Dil çerezi okumak dinamiktir (cacheComponents): sağlayıcı Suspense içinde. <html lang> istemcide güncellenir. */}
-          <Suspense fallback={null}>
-            <LocaleProvider>{children}</LocaleProvider>
-          </Suspense>
+          <Suspense fallback={null}>{children}</Suspense>
           <Toaster />
         </ThemeProvider>
       </body>

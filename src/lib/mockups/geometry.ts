@@ -14,8 +14,8 @@ export const ALIGN_H = ["left", "center", "right"] as const;
 export const ALIGN_V = ["top", "middle", "bottom"] as const;
 export type AlignH = (typeof ALIGN_H)[number];
 export type AlignV = (typeof ALIGN_V)[number];
-export const ALIGN_H_LABELS: Record<AlignH, string> = { left: "Sola hizala", center: "Yatay ortala", right: "Sağa hizala" };
-export const ALIGN_V_LABELS: Record<AlignV, string> = { top: "Üste hizala", middle: "Dikey ortala", bottom: "Alta hizala" };
+export const ALIGN_H_LABELS: Record<AlignH, string> = { left: "Align left", center: "Center horizontally", right: "Align right" };
+export const ALIGN_V_LABELS: Record<AlignV, string> = { top: "Align top", middle: "Center vertically", bottom: "Align bottom" };
 
 /** full: tasarim kutuya sigar; mini: kutunun `miniScale` kadar (genislik/yukseklik) alt kutusuna sigar. */
 export const PRINT_SIZES = ["full", "mini"] as const;

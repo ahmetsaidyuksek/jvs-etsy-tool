@@ -64,12 +64,12 @@ export function emptyRestoreState(): RestoreState {
 
 export type RestoreResult = { ok: true; snapshot: Snapshot; warnings: string[] } | { ok: false; error: string };
 
-export const RESTORED_SUFFIX = " (geri yüklendi)";
+export const RESTORED_SUFFIX = " (restored)";
 const SECTION_NAME_MAX = 24;
 
 function suffixed(name: string, taken: Set<string>, max: number | null): string {
   for (let n = 1; n < 100; n++) {
-    const tag = n === 1 ? RESTORED_SUFFIX : ` (geri yüklendi ${n})`;
+    const tag = n === 1 ? RESTORED_SUFFIX : ` (restored ${n})`;
     const base = max ? name.slice(0, Math.max(1, max - tag.length)) : name;
     const candidate = `${base}${tag}`;
     if (!taken.has(candidate)) return candidate;
@@ -113,7 +113,7 @@ export function resolveRestore(
   // 0) Kimlik cakismasi (ayni kayit zaten var)
   for (const t of TABLE_ORDER) {
     const existing = state.existingIds[t];
-    if (existing && existing.size > 0) return fail("Bu kayıt zaten mevcut; geri yüklenemez.");
+    if (existing && existing.size > 0) return fail("Cannot restore an existing record.");
   }
 
   const snapSectionIds = new Set(rowsOf(out, "Section").map((r) => str(r.id)));
@@ -128,17 +128,17 @@ export function resolveRestore(
   for (const s of rowsOf(out, "Section")) {
     if (state.sectionCodes.has(str(s.code))) {
       return fail(
-        `"${str(s.code)}" kodlu başka bir bölüm artık var; SKU kodları çakışacağı için geri yüklenemez. Önce o bölümün kodunu değiştirin veya silin.`,
+        `Another section uses code "${str(s.code)}". Change that code or remove the other section before restoring.`,
       );
     }
     if (sectionNames.has(str(s.name))) {
       const name = suffixed(str(s.name), sectionNames, SECTION_NAME_MAX);
-      warnings.push(`"${str(s.name)}" adlı bölüm zaten var; geri yüklenen bölüm "${name}" adıyla eklendi.`);
+      warnings.push(`Section "${str(s.name)}" already exists. Restored as "${name}".`);
       s.name = name;
     }
     sectionNames.add(str(s.name));
     if (s.etsySectionId != null && state.sectionEtsyIds.has(str(s.etsySectionId))) {
-      warnings.push(`"${str(s.name)}": Etsy bölüm bağlantısı başka bir bölümde kullanıldığı için kaldırıldı.`);
+      warnings.push(`"${str(s.name)}": removed the Etsy link because another section uses it.`);
       s.etsySectionId = null;
     }
   }
@@ -148,7 +148,7 @@ export function resolveRestore(
   for (const p of rowsOf(out, "ListingProfile")) {
     if (profileNames.has(str(p.name))) {
       const name = suffixed(str(p.name), profileNames, null);
-      warnings.push(`"${str(p.name)}" adlı profil zaten var; geri yüklenen profil "${name}" adıyla eklendi.`);
+      warnings.push(`Profile "${str(p.name)}" already exists. Restored as "${name}".`);
       p.name = name;
     }
     profileNames.add(str(p.name));
@@ -170,7 +170,7 @@ export function resolveRestore(
   const renamed = new Map<string, { from: string; to: string }>(); // skuId -> kod degisimi
   for (const s of rowsOf(out, "Sku")) {
     const sectionId = str(s.sectionId);
-    if (!sectionExists(sectionId)) return fail("Bu SKU'nun bölümü silinmiş; önce bölümü Silinenler'den geri yükleyin.");
+    if (!sectionExists(sectionId)) return fail("Restore the parent section from trash first.");
     const used = usedIn(sectionId);
     const number = Number(s.number);
     const taken = state.skuCodes.has(str(s.code)) || state.skuNumberKeys.has(`${sectionId}:${str(s.number)}`) || used.has(number);
@@ -179,7 +179,7 @@ export function resolveRestore(
       continue;
     }
     const sectionCode = snapSectionCode.get(sectionId) ?? state.sectionCodeById[sectionId];
-    if (!sectionCode) return fail(`"${str(s.code)}" için bölüm kodu bulunamadı; geri yüklenemez.`);
+    if (!sectionCode) return fail(`Missing section code for "${str(s.code)}". Cannot restore.`);
     const next = pickFreeSkuNumbers(used, 1)[0];
     const from = str(s.code);
     const to = formatSkuCode(sectionCode, next);
@@ -189,7 +189,7 @@ export function resolveRestore(
     if (str(s.displayName) === from) s.displayName = to;
     renamed.set(str(s.id), { from, to });
     warnings.push(
-      `${from} numarası artık başka bir SKU'da; SKU ${to} olarak geri yüklendi. Drive'daki klasör/dosya adları için Ayarlar → Hepsini senkron et'i çalıştırın.`,
+      `SKU number ${from} is taken. Restored as ${to}. Run Sync all in Settings to update Drive names.`,
     );
   }
   if (renamed.size > 0) {
@@ -205,28 +205,28 @@ export function resolveRestore(
     }
   }
   for (const d of rowsOf(out, "SkuDesign")) {
-    if (!skuExists(str(d.skuId))) return fail("Bu tasarımın SKU'su silinmiş; önce SKU'yu Silinenler'den geri yükleyin.");
+    if (!skuExists(str(d.skuId))) return fail("Restore the parent SKU from trash before restoring this design.");
   }
   for (const f of rowsOf(out, "SkuFile")) {
-    if (!skuExists(str(f.skuId))) return fail("Dosyanın SKU'su silinmiş; önce SKU'yu geri yükleyin.");
+    if (!skuExists(str(f.skuId))) return fail("Restore the parent SKU before restoring this file.");
   }
   const keptMockups: Row[] = [];
   for (const m of rowsOf(out, "GeneratedMockup")) {
     if (!skuExists(str(m.skuId))) {
       // Profil silinirken alinan mockup kayitlari: SKU artik yoksa bu kayitlar atlanir (profil yine de geri yuklenir).
       if (kind === "profile") continue;
-      return fail("Mockup'ın SKU'su silinmiş; önce SKU'yu geri yükleyin.");
+      return fail("Restore the parent SKU before restoring this mockup.");
     }
-    if (!profileExists(str(m.profileId))) return fail("Mockup'ın profili silinmiş; önce profili geri yükleyin.");
+    if (!profileExists(str(m.profileId))) return fail("Restore the profile before restoring this mockup.");
     keptMockups.push(m);
   }
   if (kind === "profile" && keptMockups.length !== rowsOf(out, "GeneratedMockup").length) {
-    warnings.push(`${rowsOf(out, "GeneratedMockup").length - keptMockups.length} üretilmiş mockup kaydı, SKU'su silindiği için geri eklenmedi.`);
+    warnings.push(`Skipped ${rowsOf(out, "GeneratedMockup").length - keptMockups.length} generated mockups because their SKUs were deleted.`);
     out.rows.GeneratedMockup = keptMockups;
   }
   for (const t of ["ProfileMedia", "BlankMockup"] as const) {
     for (const r of rowsOf(out, t)) {
-      if (!profileExists(str(r.profileId))) return fail("Dosyanın profili silinmiş; önce profili Silinenler'den geri yükleyin.");
+      if (!profileExists(str(r.profileId))) return fail("Restore the profile from trash first.");
     }
   }
 
@@ -240,16 +240,16 @@ export function resolveRestore(
       const cid = str(m.colorId);
       if (state.mockupColorIds.has(cid) || create.has(cid)) continue;
       const mc = metaColors.get(cid);
-      if (!mc) return fail("Mockup'ın rengi kayıtta bulunamadı; geri yüklenemez.");
+      if (!mc) return fail("Cannot restore mockup without a color.");
       const sameName = byName.get(mc.name.toLocaleLowerCase("tr"));
       if (sameName) {
         m.colorId = sameName;
-        warnings.push(`"${mc.name}" rengi artık yok ya da değişmiş; mockup aynı adlı renge bağlandı.`);
+        warnings.push(`Color "${mc.name}" changed. Linked the mockup to the matching color name.`);
         continue;
       }
       create.set(cid, mc);
       byName.set(mc.name.toLocaleLowerCase("tr"), cid);
-      warnings.push(`"${mc.name}" rengi yeniden oluşturuldu.`);
+      warnings.push(`Recreated color "${mc.name}".`);
     }
     if (create.size > 0) out.meta = { ...out.meta, createColors: [...create.values()] };
   }
@@ -257,7 +257,7 @@ export function resolveRestore(
   if (linkRows.length > 0) {
     const snapLibIds = new Set(libRows.map((r) => str(r.id)));
     const keptLinks = linkRows.filter((l) => profileExists(str(l.profileId)) && (snapLibIds.has(str(l.libraryMockupId)) || state.libraryMockupIds.has(str(l.libraryMockupId))));
-    if (keptLinks.length !== linkRows.length) warnings.push(`${linkRows.length - keptLinks.length} profil-mockup bağlantısı, profil ya da mockup artık olmadığı için geri eklenmedi.`);
+    if (keptLinks.length !== linkRows.length) warnings.push(`Skipped ${linkRows.length - keptLinks.length} links to missing profiles or mockups.`);
     out.rows.ProfileMockupLink = keptLinks;
   }
 
@@ -265,7 +265,7 @@ export function resolveRestore(
   for (const t of ["SkuFile", "GeneratedMockup", "ProfileMedia", "BlankMockup", "LibraryMockup"] as const) {
     for (const r of rowsOf(out, t)) {
       if (r.driveFileId && state.driveFileIdsTaken.has(str(r.driveFileId))) {
-        return fail(`"${str(r.fileName)}" Drive dosyası artık başka bir kayda bağlı; geri yüklenemez.`);
+        return fail(`Drive file "${str(r.fileName)}" is linked to another record. Cannot restore.`);
       }
     }
   }
@@ -283,11 +283,11 @@ export function resolveRestore(
       unsentIds.add(id);
     } else if (row.etsyListingId && state.listingEtsyIds.has(str(row.etsyListingId))) {
       if (row.origin === "imported") {
-        return fail(`"${str(row.title)}" ilanı Etsy'den yeniden içe aktarılmış; geri yüklenemez.`);
+        return fail(`Listing "${str(row.title)}" was reimported from Etsy. Cannot restore.`);
       }
       row = markNeverSent(row);
       unsentIds.add(id);
-      warnings.push(`"${str(row.title)}": Etsy ilan kimliği başka bir kayıtta kullanıldığı için ilan Etsy'ye gönderilmemiş sayıldı.`);
+      warnings.push(`"${str(row.title)}": Etsy ID already in use. Marked as unsent.`);
     }
     if (row.sectionId && !sectionExists(str(row.sectionId))) {
       row.sectionId = null;
@@ -304,13 +304,13 @@ export function resolveRestore(
     if (row.skuId && row.profileId) {
       const key = `${str(row.skuId)}:${str(row.profileId)}`;
       if (skuProfileKeys.has(key)) {
-        return fail(`"${str(row.title)}" ilanının SKU + profil çiftiyle başka bir ilan artık var; geri yüklenemez.`);
+        return fail(`Another listing uses the same SKU and profile as "${str(row.title)}". Cannot restore.`);
       }
       skuProfileKeys.add(key);
     }
     listings[i] = row;
   }
-  if (dangling > 0) warnings.push(`${dangling} ilan bağlantısı (SKU/bölüm/profil) artık mevcut olmadığı için boş bırakıldı.`);
+  if (dangling > 0) warnings.push(`Left ${dangling} missing SKU, section or profile links blank.`);
 
   // 6) Ilan gorselleri
   const replaceImages = kind === "design" || kind === "generatedMockup";
@@ -332,7 +332,7 @@ export function resolveRestore(
     }
   }
   if (sorted.length > 0) out.rows.ListingImage = images;
-  if (droppedImages > 0) warnings.push(`${droppedImages} ilan görseli, ilan artık olmadığı için geri eklenmedi.`);
+  if (droppedImages > 0) warnings.push(`Skipped ${droppedImages} images for missing listings.`);
 
   return { ok: true, snapshot: out, warnings };
 }

@@ -12,7 +12,7 @@ export function AdminLoginForm() {
   return (
     <form action={action} className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="password">Admin şifresi</Label>
+        <Label htmlFor="password">Admin password</Label>
         <Input
           id="password"
           name="password"
@@ -30,7 +30,7 @@ export function AdminLoginForm() {
       </div>
       <Button type="submit" className="w-full" disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}
-        Giriş
+        Sign in
       </Button>
     </form>
   );

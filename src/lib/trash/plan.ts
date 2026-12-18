@@ -138,7 +138,7 @@ const uniq = <T,>(a: T[]): T[] => [...new Set(a)];
 
 async function planListings(db: Db, ids: string[], keep: ReadonlySet<string>): Promise<Plan> {
   const rows = await db.listing.findMany({ where: { id: { in: ids } } });
-  if (rows.length === 0) throw new TrashError("İlan bulunamadı.");
+  if (rows.length === 0) throw new TrashError("Listing not found.");
   const { del, imported, kept } = splitListings(rows, keep);
   const snap = emptySnapshot();
   // Listing turunde "imported" ilanlar da yerelden kaldirilir (cop kutusuna gider); korunan app ilanlari yerinde kalir.
@@ -192,7 +192,7 @@ async function collectSkus(
 
 async function planSkus(db: Db, ids: string[], keep: ReadonlySet<string>, becomesSku = false): Promise<Plan> {
   const skus = await db.sku.findMany({ where: { id: { in: ids } } });
-  if (skus.length === 0) throw new TrashError("SKU bulunamadı.");
+  if (skus.length === 0) throw new TrashError("SKU not found.");
   const snap = emptySnapshot();
   addRows(snap, "Sku", asRows(skus));
   const g = await collectSkus(db, snap, skus.map((s) => s.id), null, keep, { sectionIds: null });
@@ -226,7 +226,7 @@ async function planSkus(db: Db, ids: string[], keep: ReadonlySet<string>, become
 
 async function planSections(db: Db, ids: string[], keep: ReadonlySet<string>): Promise<Plan> {
   const sections = await db.section.findMany({ where: { id: { in: ids } } });
-  if (sections.length === 0) throw new TrashError("Bölüm bulunamadı.");
+  if (sections.length === 0) throw new TrashError("Section not found.");
   const snap = emptySnapshot();
   addRows(snap, "Section", asRows(sections));
   const skus = await db.sku.findMany({ where: { sectionId: { in: sections.map((s) => s.id) } } });
@@ -252,7 +252,7 @@ async function planSections(db: Db, ids: string[], keep: ReadonlySet<string>): P
     }
   }
   const warnings: string[] = [];
-  if (sections.some((s) => s.etsySectionId)) warnings.push("Etsy'deki mağaza bölümü silinmez; yalnızca uygulamadaki kayıt silinir.");
+  if (sections.some((s) => s.etsySectionId)) warnings.push("Only the local record will be deleted. The Etsy section will remain.");
   return {
     kind: "section",
     label: labelFor("section", sections.map((s) => s.name)),
@@ -294,12 +294,12 @@ async function imagesUsingFiles(db: Db, snap: Snapshot, exec: Exec, fileIds: str
   addRows(snap, "ListingImage", remove);
   exec.rerankListingIds.push(...touched.keys());
   exec.dirtyListingIds.push(...[...touched].filter(([, s]) => s === "synced").map(([id]) => id));
-  for (const t of importedTitles) warnings.push(`İçe aktarılan ilan "${t}" değiştirilmedi; görseli ilanda kaldı.`);
+  for (const t of importedTitles) warnings.push(`Imported listing "${t}" kept its image.`);
 }
 
 async function planGeneratedMockups(db: Db, ids: string[]): Promise<Plan> {
   const gms = await db.generatedMockup.findMany({ where: { id: { in: ids } } });
-  if (gms.length === 0) throw new TrashError("Mockup bulunamadı.");
+  if (gms.length === 0) throw new TrashError("Mockup not found.");
   const snap = emptySnapshot();
   addRows(snap, "GeneratedMockup", asRows(gms));
   const exec = emptyExec();
@@ -327,7 +327,7 @@ async function planGeneratedMockups(db: Db, ids: string[]): Promise<Plan> {
 
 async function planDesign(db: Db, designId: string, keep: ReadonlySet<string>): Promise<Plan> {
   const design = await db.skuDesign.findUnique({ where: { id: designId } });
-  if (!design) throw new TrashError("Tasarım bulunamadı.");
+  if (!design) throw new TrashError("Design not found.");
   const siblings = await db.skuDesign.findMany({ where: { skuId: design.skuId }, orderBy: { number: "asc" }, include: { files: true } });
   if (siblings.length <= 1) return planSkus(db, [design.skuId], keep, true);
 
@@ -377,12 +377,12 @@ async function planDesign(db: Db, designId: string, keep: ReadonlySet<string>): 
   for (const l of affected.values()) if (l.syncStatus === "synced") exec.dirtyListingIds.push(l.id);
   exec.dirtyListingIds = uniq(exec.dirtyListingIds);
   exec.rerankListingIds = uniq(exec.rerankListingIds);
-  if (imported.length > 0) warnings.push(`${imported.length} içe aktarılmış ilan değiştirilmez.`);
+  if (imported.length > 0) warnings.push(`${imported.length} imported listings will remain unchanged.`);
 
   return {
     kind: "design",
-    label: `${sku.code} - Tasarım ${design.number}`,
-    items: [{ id: design.id, label: `${sku.code} - Tasarım ${design.number}` }],
+    label: `${sku.code} - Design ${design.number}`,
+    items: [{ id: design.id, label: `${sku.code} - Design ${design.number}` }],
     snapshot: snap,
     driveFileIds: uniq([...uploadedDriveIds(files), ...mockupFiles]),
     driveFolderIds: [],
@@ -399,7 +399,7 @@ async function planDesign(db: Db, designId: string, keep: ReadonlySet<string>): 
 
 async function planProfiles(db: Db, ids: string[]): Promise<Plan> {
   const profiles = await db.listingProfile.findMany({ where: { id: { in: ids } } });
-  if (profiles.length === 0) throw new TrashError("Profil bulunamadı.");
+  if (profiles.length === 0) throw new TrashError("Profile not found.");
   const pids = profiles.map((p) => p.id);
   const snap = emptySnapshot();
   addRows(snap, "ListingProfile", asRows(profiles));
@@ -420,7 +420,7 @@ async function planProfiles(db: Db, ids: string[]): Promise<Plan> {
     importedListings: [],
     keptListings: listings.map((l) => brief(l)),
     becomesSku: false,
-    warnings: listings.length > 0 ? [`${listings.length} ilan silinmez; yalnızca profil bağlantısı kaldırılır.`] : [],
+    warnings: listings.length > 0 ? [`${listings.length} listings will be unlinked from the profile and kept.`] : [],
     exec: emptyExec(),
   };
 }
@@ -430,7 +430,7 @@ async function planMedia(db: Db, kind: "profileMedia" | "blankMockup", ids: stri
     kind === "profileMedia"
       ? await db.profileMedia.findMany({ where: { id: { in: ids } } })
       : await db.libraryMockup.findMany({ where: { id: { in: ids } }, include: { color: true } });
-  if (rows.length === 0) throw new TrashError("Dosya kaydı bulunamadı.");
+  if (rows.length === 0) throw new TrashError("File record not found.");
   const snap = emptySnapshot();
   const warnings: string[] = [];
   if (kind === "profileMedia") {
@@ -444,7 +444,7 @@ async function planMedia(db: Db, kind: "profileMedia" | "blankMockup", ids: stri
     for (const r of lib) if (r.color) colorMap.set(r.color.id, { id: r.color.id, name: r.color.name, shade: r.color.shade, rank: r.color.rank });
     snap.meta.mockupColors = [...colorMap.values()];
     const profiles = new Set(links.map((l) => l.profileId)).size;
-    if (links.length > 0) warnings.push(`${profiles} profilin bağlantısı kaldırılır (geri yüklenince bağlantılar da geri gelir).`);
+    if (links.length > 0) warnings.push(`${profiles} profiles will be unlinked until restored.`);
   }
   const driveFileIds = uploadedDriveIds(rows.map((r) => ({ driveFileId: r.driveFileId })));
   return {
@@ -469,8 +469,8 @@ export const MAX_DELETE_IDS = 500;
 /** Silme istegi icin plan (veritabanina yazmaz). `keep`: Etsy'de taslak olmadigi icin korunacak yerel ilanlar. */
 export async function buildPlan(db: Db, req: DeleteRequest, keep: ReadonlySet<string> = new Set()): Promise<Plan> {
   const ids = uniq(req.ids);
-  if (ids.length === 0) throw new TrashError("Silinecek öğe seçilmedi.");
-  if (ids.length > MAX_DELETE_IDS) throw new TrashError(`Bir seferde en fazla ${MAX_DELETE_IDS} öğe silinebilir.`);
+  if (ids.length === 0) throw new TrashError("Select items to delete.");
+  if (ids.length > MAX_DELETE_IDS) throw new TrashError(`Delete up to ${MAX_DELETE_IDS} items at once.`);
   switch (req.kind) {
     case "listing":
       return planListings(db, ids, keep);
@@ -479,7 +479,7 @@ export async function buildPlan(db: Db, req: DeleteRequest, keep: ReadonlySet<st
     case "section":
       return planSections(db, ids, keep);
     case "design":
-      if (ids.length !== 1) throw new TrashError("Tasarımlar tek tek silinir.");
+      if (ids.length !== 1) throw new TrashError("Delete designs individually.");
       return planDesign(db, ids[0], keep);
     case "generatedMockup":
       return planGeneratedMockups(db, ids);

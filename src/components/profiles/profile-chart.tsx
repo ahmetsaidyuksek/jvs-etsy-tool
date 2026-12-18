@@ -29,7 +29,7 @@ function chartMockupSaver(profileId: string): ChartMockupSave {
       return true;
     } catch (err) {
       await failLibraryUploadAction(prep.data.id);
-      toast.error(err instanceof Error ? err.message : "Yükleme başarısız.");
+      toast.error(err instanceof Error ? err.message : "Upload failed.");
       return false;
     }
   };

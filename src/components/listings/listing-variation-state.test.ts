@@ -176,7 +176,7 @@ describe("ilan form durumu", () => {
     let s = initialVarState(base());
     s = updateVarForm(s, (f) => addVariation(f));
     assert.equal(s.form.vars.length, 3);
-    assert.match(varStateProblem(s) ?? "", /en az 1 değer/);
+    assert.match(varStateProblem(s) ?? "", /Add a value to variation/);
     s = updateVarForm(s, (f) => updateVariation(f, 2, (v) => addValuesTo(v, ["Tee", "Hoodie"]).v));
     assert.equal(varStateProblem(s), null);
     s = updateVarForm(s, (f) => ({ ...f, mode: "variation:2" }));

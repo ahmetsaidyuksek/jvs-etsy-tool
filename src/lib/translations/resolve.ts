@@ -47,12 +47,12 @@ export type TranslationInput = { title: string; description: string; tags: strin
 /** Etsy'ye gonderilebilir mi? Hata metinleri dondurur (bos = gecerli). */
 export function validateTranslation(tr: TranslationInput): string[] {
   const errors: string[] = [];
-  if (!tr.title.trim()) errors.push("Çeviri başlığı boş olamaz.");
+  if (!tr.title.trim()) errors.push("Translation title required.");
   else {
     const e = validateTitle(tr.title);
     if (e) errors.push(e);
   }
-  if (!tr.description.trim()) errors.push("Çeviri açıklaması boş olamaz.");
+  if (!tr.description.trim()) errors.push("Translation description required.");
   else {
     const e = validateDescription(tr.description);
     if (e) errors.push(e);

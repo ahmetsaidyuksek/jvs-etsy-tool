@@ -28,9 +28,9 @@ export async function parseImportFileAction(formData: FormData): Promise<ParseIm
   await requireSession();
   try {
     const file = formData.get("file");
-    if (!(file instanceof File)) return { ok: false, error: "Dosya seçilmedi." };
-    if (file.size === 0) return { ok: false, error: "Dosya boş." };
-    if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: "Dosya 5 MB'den büyük olamaz." };
+    if (!(file instanceof File)) return { ok: false, error: "No file selected." };
+    if (file.size === 0) return { ok: false, error: "The file is empty." };
+    if (file.size > MAX_IMPORT_BYTES) return { ok: false, error: "The file must be 5 MB or smaller." };
 
     const parsed = await parseImportBuffer(file.name, Buffer.from(await file.arrayBuffer()));
     if (!parsed.ok) return parsed;
@@ -39,7 +39,7 @@ export async function parseImportFileAction(formData: FormData): Promise<ParseIm
     const matches = await findListingIdsBySkus(skus);
     return { ok: true, rows: parsed.rows, warnings: parsed.warnings, existingSkus: [...matches.keys()] };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Dosya okunamadı.") };
+    return { ok: false, error: messageOf(err, "Could not read the file.") };
   }
 }
 
@@ -59,7 +59,7 @@ export async function saveBulkRowsAction(items: SaveRowItem[]): Promise<SaveBulk
       await logActivity({
         action: "bulk.save",
         entityType: "listing",
-        label: `Toplu Düzenle: ${updated} güncellendi, ${created} oluşturuldu${failed ? `, ${failed} hatalı` : ""}`,
+        label: `Bulk edit completed with ${updated} updated, ${created} created${failed ? `, ${failed} failed` : ""}`,
         details: { count: items.length, updated, created, failed },
         level: failed > 0 ? "warn" : "info",
       });
@@ -74,20 +74,20 @@ export async function saveBulkRowsAction(items: SaveRowItem[]): Promise<SaveBulk
 export async function setBulkAdsAction(ids: string[], enabled: boolean): Promise<{ ok: true; updated: number } | { ok: false; error: string }> {
   await requireSession();
   const parsed = idsSchema.safeParse(ids);
-  if (!parsed.success || typeof enabled !== "boolean") return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success || typeof enabled !== "boolean") return { ok: false, error: "Invalid request." };
   try {
     let updated = 0;
     for (const id of parsed.data) if (await setListingAdsEnabled(id, enabled)) updated++;
     await logActivity({
       action: "bulk.ads",
       entityType: "listing",
-      label: `Etsy Ads ${enabled ? "açıldı" : "kapatıldı"}: ${updated} ilan`,
+      label: `${enabled ? "Enabled" : "Disabled"} Etsy Ads tracking for ${updated} listing${updated === 1 ? "" : "s"}`,
       details: { count: parsed.data.length, updated },
     });
     revalidatePath("/listings");
     return { ok: true, updated };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Ads güncellenemedi.") };
+    return { ok: false, error: messageOf(err, "Could not update Etsy Ads.") };
   }
 }
 
@@ -97,12 +97,12 @@ export async function setBulkAdsAction(ids: string[], enabled: boolean): Promise
 export async function getBulkLibraryTagsAction(ids: string[]): Promise<{ ok: true; tags: Record<string, string[]> } | { ok: false; error: string }> {
   await requireSession();
   const parsed = z.array(z.string().min(1).max(64)).min(1).max(1000).safeParse(ids);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
     const map = await libraryTagsForListings(parsed.data);
     return { ok: true, tags: Object.fromEntries(map) };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "Etiket kütüphanesi okunamadı.") };
+    return { ok: false, error: messageOf(err, "Could not read the tag library.") };
   }
 }
 
@@ -119,17 +119,17 @@ export async function deleteBulkListingsAction(
 ): Promise<{ ok: true; deleted: number } | { ok: false; error: string }> {
   await requireSession();
   const parsed = idsSchema.safeParse(ids);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
     const request = { kind: "listing" as const, ids: parsed.data };
     const preview = await previewDelete(request);
-    if (!isConfirmed(preview.confirm, confirmText ?? "")) return { ok: false, error: "Onay metni eşleşmiyor; silinmedi." };
+    if (!isConfirmed(preview.confirm, confirmText ?? "")) return { ok: false, error: "The confirmation text did not match. Nothing was deleted." };
     const out = await deleteToTrash(request, { deleteEtsyDrafts: false });
     revalidatePath("/listings");
     revalidatePath("/silinenler");
     return { ok: true, deleted: out.counts.listings + out.counts.importedRemoved };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "İlanlar silinemedi.") };
+    return { ok: false, error: messageOf(err, "Could not delete the listings.") };
   }
 }
 
@@ -151,7 +151,7 @@ export async function loadBulkRowsAction(
 ): Promise<{ ok: true; rows: LoadedBulkRow[] } | { ok: false; error: string }> {
   await requireSession();
   const parsed = z.array(z.string().min(1).max(64)).min(1).max(1000).safeParse(ids);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
     const listings = await listListingsFull({ ids: parsed.data, take: 1000 });
     return {
@@ -167,7 +167,7 @@ export async function loadBulkRowsAction(
       })),
     };
   } catch (err) {
-    return { ok: false, error: messageOf(err, "İlanlar okunamadı.") };
+    return { ok: false, error: messageOf(err, "Could not read the listings.") };
   }
 }
 

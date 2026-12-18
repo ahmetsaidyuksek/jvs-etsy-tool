@@ -94,7 +94,7 @@ describe("searchAll", () => {
     assert.ok((await ids("sirin")).includes(`sku:${sku.id}`));
     assert.ok((await ids("998877")).includes(`listing:${listing.id}`));
     assert.ok((await ids("comfort")).includes(`profile:${profile.id}`));
-    assert.ok((await ids("günlük")).includes("page:/gunluk"));
+    assert.ok((await ids("Activity log")).includes("page:/gunluk"));
     assert.deepEqual(await search.searchAll("c"), []);
     const hit = (await search.searchAll("cad-0001")).find((h) => h.id === `sku:${sku.id}`);
     assert.equal(hit?.href, `/bolumler/${section.id}/sku/${sku.id}`);

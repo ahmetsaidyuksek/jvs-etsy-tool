@@ -13,15 +13,15 @@ export type ActivityCategory = { id: ActivityCategoryId; label: string; prefixes
 
 /** `action` degerleri "<onek>.<islem>" biciminde; kategori onekten bulunur. */
 export const ACTIVITY_CATEGORIES: ActivityCategory[] = [
-  { id: "delete", label: "Silme", prefixes: ["trash"] },
+  { id: "delete", label: "Deletion", prefixes: ["trash"] },
   { id: "etsy", label: "Etsy", prefixes: ["etsy"] },
-  { id: "sync", label: "Senkron", prefixes: ["sync"] },
-  { id: "bulk", label: "Toplu", prefixes: ["bulk"] },
-  { id: "upload", label: "Yükleme", prefixes: ["upload"] },
-  { id: "copy", label: "Kopyalama", prefixes: ["copy"] },
-  { id: "edit", label: "Düzenleme", prefixes: ["edit"] },
-  { id: "settings", label: "Ayarlar", prefixes: ["settings"] },
-  { id: "backup", label: "Yedek", prefixes: ["backup"] },
+  { id: "sync", label: "Sync", prefixes: ["sync"] },
+  { id: "bulk", label: "Bulk", prefixes: ["bulk"] },
+  { id: "upload", label: "Upload", prefixes: ["upload"] },
+  { id: "copy", label: "Copy", prefixes: ["copy"] },
+  { id: "edit", label: "Edit", prefixes: ["edit"] },
+  { id: "settings", label: "Settings", prefixes: ["settings"] },
+  { id: "backup", label: "Backup", prefixes: ["backup"] },
 ];
 
 export function categoryOf(action: string): ActivityCategory | null {
@@ -95,28 +95,28 @@ export function parseDetails(json: string | null | undefined): Details {
 export type DetailRow = { key: string; label: string; value: string };
 
 const DETAIL_LABELS: Record<string, string> = {
-  count: "Adet",
-  succeeded: "Başarılı",
-  failed: "Başarısız",
-  skipped: "Atlanan",
-  created: "Oluşturulan",
-  updated: "Güncellenen",
-  applied: "Uygulanan",
-  unchanged: "Değişmeyen",
-  missing: "Etsy'de bulunamayan",
+  count: "Units",
+  succeeded: "Successful",
+  failed: "Failed",
+  skipped: "Skipped",
+  created: "Created",
+  updated: "Updated",
+  applied: "Applied",
+  unchanged: "Unchanged",
+  missing: "Not found on Etsy",
   skus: "SKU",
-  files: "Dosya",
-  listings: "İlan",
-  designs: "Tasarım",
-  images: "Görsel",
-  kind: "Tür",
-  error: "Hata",
-  code: "Kod",
-  etsyListingId: "Etsy ilan no",
-  moved: "Taşınan",
-  withMedia: "Medya ile",
-  etsyDrafts: "Etsy taslağı silindi",
-  sectionId: "Bölüm kimliği",
+  files: "Files",
+  listings: "Listing",
+  designs: "Design",
+  images: "Image",
+  kind: "Type",
+  error: "Error",
+  code: "Code",
+  etsyListingId: "Etsy listing no",
+  moved: "Moved",
+  withMedia: "With media",
+  etsyDrafts: "Etsy draft deleted",
+  sectionId: "Section ID",
 };
 
 export function formatDetails(details: Details, t: TFunction = DEFAULT_T): DetailRow[] {
@@ -169,11 +169,11 @@ export function dayKey(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: LOG_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
 }
 
-export function formatTime(date: Date, intl = "tr-TR"): string {
+export function formatTime(date: Date, intl = "en-US"): string {
   return new Intl.DateTimeFormat(intl, { timeZone: LOG_TIME_ZONE, hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(date);
 }
 
-export function dayLabel(key: string, now: Date, t: TFunction = DEFAULT_T, intl = "tr-TR"): string {
+export function dayLabel(key: string, now: Date, t: TFunction = DEFAULT_T, intl = "en-US"): string {
   if (key === dayKey(now)) return t("log.today");
   if (key === dayKey(new Date(now.getTime() - 24 * 60 * 60 * 1000))) return t("log.yesterday");
   const [y, m, d] = key.split("-").map(Number);

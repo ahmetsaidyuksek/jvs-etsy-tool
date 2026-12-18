@@ -83,7 +83,7 @@ test("diger parcalar (IDAT) bayt bayt korunur; iki kez uygulamak ayni sonucu ver
 
 test("gecersiz girdi hata verir", () => {
   assert.throws(() => setPngPhys(new Uint8Array(40)), /PNG/);
-  assert.throws(() => setPngPhys(makePng(), 0), /çözünürlük/);
+  assert.throws(() => setPngPhys(makePng(), 0), /resolution/);
   const cut = makePng().subarray(0, 40);
   assert.throws(() => setPngPhys(cut));
 });

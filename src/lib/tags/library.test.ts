@@ -46,10 +46,10 @@ test("appendLibraryTags: dolu listeye ekleme yapmaz", () => {
 
 test("validateTagSet: Etsy kurallari", () => {
   assert.equal(validateTagSet(["ok tag", "another"]), null);
-  assert.match(validateTagSet(["x".repeat(21)]) ?? "", /20 karakter/);
-  assert.match(validateTagSet(["a", "A"]) ?? "", /benzersiz/);
+  assert.match(validateTagSet(["x".repeat(21)]) ?? "", /20 characters/);
+  assert.match(validateTagSet(["a", "A"]) ?? "", /unique/);
   assert.match(validateTagSet(Array.from({ length: 14 }, (_, i) => `t${i}`)) ?? "", /13/);
-  assert.match(validateTagSet(["bad!"]) ?? "", /yalnızca/);
+  assert.match(validateTagSet(["bad!"]) ?? "", /only/i);
 });
 
 test("parseTagSet: bozuk JSON bos doner", () => {

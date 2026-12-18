@@ -23,7 +23,7 @@ import { resolveTemplate } from "@/lib/templates/listing-template";
 import type { WizardListingRow } from "@/lib/wizard/listings";
 import { WIZARD_PATH, stepHref, type WizardState } from "@/lib/wizard/state";
 
-/** 4. adim: yayina hazirlik ozeti, "Deneme" ve Etsy'ye taslak olarak gonderim (mevcut toplu gonderim penceresi). */
+/** 4. adim: yayina hazirlik ozeti, "Dry run" ve Etsy'ye taslak olarak gonderim (mevcut toplu gonderim penceresi). */
 export function WizardReview({ rows, state, connected }: { rows: WizardListingRow[]; state: WizardState; connected: boolean }) {
   const t = useT();
   const router = useRouter();

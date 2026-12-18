@@ -12,7 +12,7 @@ export function readinessTitle(r: ReadinessSummary, t: TFunction): string {
   return r.items.map((i) => `${i.level === "error" ? t("listings.readiness.error") : t("listings.readiness.warning")}: ${i.message}`).join("\n");
 }
 
-/** "Hazır" / "N sorun" / "N uyarı" rozeti. Magazadan iceri aktarilan ilanlarda hicbir sey gosterilmez. */
+/** "Ready" / "N sorun" / "N uyarı" rozeti. Magazadan iceri aktarilan ilanlarda hicbir sey gosterilmez. */
 export function ReadinessBadge({ result }: { result: ReadinessSummary | undefined }) {
   const t = useT();
   if (!result || !result.applicable) return null;

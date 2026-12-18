@@ -14,7 +14,7 @@ import {
 } from "./columns";
 
 export const MAX_PROFILE_IMPORT_ROWS = 200;
-const SHEET_NAME = "Profiller";
+const SHEET_NAME = "Profiles";
 
 export type ProfileParseResult =
   | { ok: true; rows: ProfileRow[]; warnings: string[] }
@@ -36,7 +36,7 @@ function buildRows(headers: string[], records: string[][]): ProfileParseResult {
   if (missing.length > 0) {
     return {
       ok: false,
-      error: `Zorunlu sütunlar bulunamadı: ${missing.join(", ")}. Başlık satırı şablondakiyle aynı olmalı.`,
+      error: `Missing required columns: ${missing.join(", ")}. Use the template headers.`,
     };
   }
 
@@ -54,8 +54,8 @@ function buildRows(headers: string[], records: string[][]): ProfileParseResult {
     return { ok: false, error: `Dosyada en fazla ${MAX_PROFILE_IMPORT_ROWS} profil olabilir (${rows.length} bulundu).` };
   }
   const warnings: string[] = [];
-  if (unknown.length > 0) warnings.push(`Tanınmayan sütunlar yok sayıldı: ${unknown.join(", ")}`);
-  if (rows.length === 0) warnings.push("Dosyada veri satırı bulunamadı.");
+  if (unknown.length > 0) warnings.push(`Ignored unknown columns: ${unknown.join(", ")}`);
+  if (rows.length === 0) warnings.push("No data rows found.");
   return { ok: true, rows, warnings };
 }
 
@@ -64,11 +64,11 @@ export async function parseProfilesXlsx(buffer: Buffer | ArrayBuffer): Promise<P
   try {
     await wb.xlsx.load(buffer as ArrayBuffer);
   } catch {
-    return { ok: false, error: "Excel dosyası okunamadı. Dosyanın geçerli bir .xlsx olduğundan emin olun." };
+    return { ok: false, error: "Could not read Excel file. Select a valid .xlsx file." };
   }
   const sheet =
     wb.worksheets.find((s) => s.name.trim().toLowerCase() === SHEET_NAME.toLowerCase()) ?? wb.worksheets[0];
-  if (!sheet) return { ok: false, error: "Excel dosyasında sayfa bulunamadı." };
+  if (!sheet) return { ok: false, error: "No worksheets found." };
 
   const columnCount = sheet.columnCount;
   const headerRow = sheet.getRow(1);
@@ -90,7 +90,7 @@ export function parseProfilesCsv(input: Buffer | string): ProfileParseResult {
   text = text.replace(/^﻿/, "");
   const parsed = Papa.parse<string[]>(text, { delimiter: detectDelimiter(text), skipEmptyLines: "greedy" });
   const data = parsed.data;
-  if (data.length === 0) return { ok: false, error: "CSV dosyası boş." };
+  if (data.length === 0) return { ok: false, error: "Empty CSV file." };
   return buildRows(data[0].map(normalizeHeader), data.slice(1));
 }
 
@@ -98,5 +98,5 @@ export async function parseProfilesBuffer(fileName: string, buffer: Buffer): Pro
   const lower = fileName.toLowerCase();
   if (lower.endsWith(".xlsx")) return parseProfilesXlsx(buffer);
   if (lower.endsWith(".csv")) return parseProfilesCsv(buffer);
-  return { ok: false, error: "Yalnızca .xlsx veya .csv dosyaları desteklenir." };
+  return { ok: false, error: "Only .xlsx and .csv files are supported." };
 }

@@ -48,7 +48,7 @@ test("splitByGarmentType: ayirir, elenen turler benzersiz ve not metni", () => {
   assert.deepEqual(r.allowed.map((i) => i.id), [2, 5]);
   assert.deepEqual(r.excluded.map((i) => i.id), [1, 3, 4]);
   assert.deepEqual(r.excludedTypes, ["Long Sleeve", "Hoodie"]);
-  assert.equal(garmentSkipNote("Long Sleeve"), "Long Sleeve mockup'ı bu profilde Long Sleeve bedeni olmadığı için atlandı.");
+  assert.equal(garmentSkipNote("Long Sleeve"), "Skipped mockup Long Sleeve because this profile has no size Long Sleeve.");
   const none = splitByGarmentType(items, ["S", "M"], KNOWN);
   assert.equal(none.excluded.length, 0);
 });

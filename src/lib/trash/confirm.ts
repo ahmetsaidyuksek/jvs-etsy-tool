@@ -13,12 +13,12 @@ export function confirmationRequirement(input: {
 }): ConfirmRequirement {
   if (input.kind === "section") {
     if (input.itemCount === 1 && input.sectionName) {
-      return { required: true, phrase: input.sectionName, reason: "Bölüm silme büyük bir işlemdir" };
+      return { required: true, phrase: input.sectionName, reason: "Deleting a section affects multiple records" };
     }
-    return { required: true, phrase: CONFIRM_WORD, reason: "Bölüm silme büyük bir işlemdir" };
+    return { required: true, phrase: CONFIRM_WORD, reason: "Deleting a section affects multiple records" };
   }
   if (input.itemCount >= BIG_DELETE_ITEM_THRESHOLD) {
-    return { required: true, phrase: CONFIRM_WORD, reason: `${input.itemCount} öge siliniyor` };
+    return { required: true, phrase: CONFIRM_WORD, reason: `Deleting ${input.itemCount} items` };
   }
   return { required: false, phrase: null, reason: null };
 }

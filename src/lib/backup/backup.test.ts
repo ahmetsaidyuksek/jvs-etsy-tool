@@ -45,7 +45,7 @@ test("sifreleme gidis-donus ve hatalar", () => {
   const plain = gzipSync(Buffer.from('{"a":1}'));
   const enc = encryptBackup(plain, secret);
   assert.deepEqual(decryptBackup(enc, secret), plain);
-  assert.throws(() => decryptBackup(enc, "baska"), /çözülemedi/);
+  assert.throws(() => decryptBackup(enc, "baska"), /Decryption failed/);
   const bad = Buffer.from(enc);
   bad[bad.length - 1] ^= 1;
   assert.throws(() => decryptBackup(bad, secret));

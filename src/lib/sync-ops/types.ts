@@ -9,14 +9,14 @@ export type SyncAction = "create" | "recreate" | "rename" | "link" | "mark-missi
 export const SYNC_ACTION_ORDER: SyncAction[] = ["create", "recreate", "rename", "link", "update", "delete", "mark-missing", "unchanged"];
 
 export const SYNC_ACTION_LABELS: Record<SyncAction, string> = {
-  create: "Oluşturulacak",
-  recreate: "Yeniden oluşturulacak",
-  rename: "Yeniden adlandırılacak",
-  link: "Bağlanacak",
-  update: "Güncellenecek",
-  "mark-missing": "Eksik (dikkat)",
-  delete: "Veritabanından silinecek",
-  unchanged: "Değişmeyecek",
+  create: "Will be created",
+  recreate: "Will be recreated",
+  rename: "Will be renamed",
+  link: "Will be linked",
+  update: "Will be updated",
+  "mark-missing": "Missing (attention)",
+  delete: "Will be deleted from the database",
+  unchanged: "Unchanged",
 };
 
 export type SyncPlanItem = {

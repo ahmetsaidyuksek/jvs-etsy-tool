@@ -90,7 +90,7 @@ export function FileChecks({
   );
 }
 
-/** "Otomatik" ton önerisi etiketi. */
+/** "Auto" ton önerisi etiketi. */
 export function AutoToneBadge({ confidence }: { confidence: "high" | "low" }) {
   const t = useT();
   return (

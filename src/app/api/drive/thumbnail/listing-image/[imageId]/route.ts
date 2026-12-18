@@ -7,8 +7,8 @@ import { getListingImageDriveFileId } from "@/lib/repositories/listings";
 export async function GET(request: NextRequest, ctx: { params: Promise<{ imageId: string }> }) {
   await requireSession();
   const { imageId } = await ctx.params;
-  if (!imageId || imageId.length > 64) return thumbError("Geçersiz istek.", 400);
+  if (!imageId || imageId.length > 64) return thumbError("Invalid request.", 400);
   const driveFileId = await getListingImageDriveFileId(imageId);
-  if (!driveFileId) return thumbError("Dosya bulunamadı.", 404);
+  if (!driveFileId) return thumbError("File not found.", 404);
   return serveDriveThumbnail(driveFileId, "image/jpeg", thumbSize(request));
 }

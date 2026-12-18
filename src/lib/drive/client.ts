@@ -24,21 +24,21 @@ export function isDriveConfigured(): boolean {
 function errorFor(status: number): DriveError {
   if (status === 404) {
     return new DriveError(
-      "Klasör veya dosya bulunamadı. Uygulama yalnızca kendi oluşturduğu dosyalara erişebilir.",
+      "File or folder not found. The app can only access files it created.",
       404,
     );
   }
   if (status === 403) {
     return new DriveError(
-      "Erişim reddedildi. Google Drive API'nin etkin olduğundan ve bağlantı izinlerinin verildiğinden emin olun.",
+      "Access denied. Enable the Google Drive API and grant access.",
       403,
     );
   }
   if (status === 401) {
-    return new DriveError("Google Drive kimlik doğrulaması reddedildi. Yeniden bağlanmayı deneyin.", 401);
+    return new DriveError("Google Drive authentication failed. Reconnect your account.", 401);
   }
-  if (status === 429) return new DriveError("Google Drive istek sınırına ulaşıldı. Biraz sonra tekrar deneyin.", 429);
-  return new DriveError(`Google Drive hatası (${status}).`, status);
+  if (status === 429) return new DriveError("Google Drive rate limit reached. Try again later.", 429);
+  return new DriveError(`Google Drive error (${status}).`, status);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -79,7 +79,7 @@ async function request(url: URL, opts: RequestOptions = {}): Promise<Response> {
         await sleep(400 * 2 ** attempt);
         continue;
       }
-      throw new DriveError("Google Drive'e ulaşılamadı. İnternet bağlantınızı kontrol edin.");
+      throw new DriveError("Could not reach Google Drive. Check your connection.");
     }
     if (res.ok) return res;
     await res.body?.cancel().catch(() => undefined);
@@ -130,7 +130,7 @@ function esc(value: string): string {
 
 const DRIVE_ID_RE = /^[A-Za-z0-9_-]{10,200}$/;
 function assertId(id: string): string {
-  if (!DRIVE_ID_RE.test(id)) throw new DriveError("Geçersiz Drive kimliği.", 400);
+  if (!DRIVE_ID_RE.test(id)) throw new DriveError("Invalid Drive ID.", 400);
   return id;
 }
 
@@ -211,7 +211,7 @@ export async function downloadFile(
   maxBytes: number = MAX_DOWNLOAD_BYTES,
 ): Promise<{ body: Buffer; contentType: string }> {
   const limit = Math.min(maxBytes, MAX_VIDEO_DOWNLOAD_BYTES);
-  const tooBig = () => new DriveError(`Dosya çok büyük (en fazla ${Math.round((limit / 1024 / 1024) * 10) / 10} MB).`);
+  const tooBig = () => new DriveError(`File exceeds ${Math.round((limit / 1024 / 1024) * 10) / 10} MB.`);
   const res = await driveFetch(`/files/${encodeURIComponent(assertId(fileId))}`, { alt: "media", supportsAllDrives: true });
   const declared = Number(res.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > limit) {
@@ -219,7 +219,7 @@ export async function downloadFile(
     throw tooBig();
   }
   const reader = res.body?.getReader();
-  if (!reader) throw new DriveError("Dosya indirilemedi.");
+  if (!reader) throw new DriveError("Could not download file.");
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -239,7 +239,7 @@ export async function downloadFile(
 
 export async function createFolder(name: string, parentId?: string): Promise<DriveFile> {
   const clean = name.trim();
-  if (!clean || clean.length > 255) throw new DriveError("Klasör adı 1-255 karakter olmalı.", 400);
+  if (!clean || clean.length > 255) throw new DriveError("Folder name must be 1–255 characters.", 400);
   return driveJson<DriveFile>(
     "/files",
     { fields: "id,name,webViewLink", supportsAllDrives: true },
@@ -252,7 +252,7 @@ export async function createFolder(name: string, parentId?: string): Promise<Dri
 
 export async function renameFile(id: string, name: string): Promise<DriveFile> {
   const clean = name.trim();
-  if (!clean || clean.length > 255) throw new DriveError("Ad 1-255 karakter olmalı.", 400);
+  if (!clean || clean.length > 255) throw new DriveError("Name must be 1–255 characters.", 400);
   return driveJson<DriveFile>(
     `/files/${encodeURIComponent(assertId(id))}`,
     { fields: "id,name", supportsAllDrives: true },
@@ -280,7 +280,7 @@ export async function moveFile(id: string, newParentId: string, oldParentId: str
  */
 export async function copyFile(id: string, name: string, parentId: string): Promise<DriveFile> {
   const clean = name.trim();
-  if (!clean || clean.length > 255) throw new DriveError("Ad 1-255 karakter olmalı.", 400);
+  if (!clean || clean.length > 255) throw new DriveError("Name must be 1–255 characters.", 400);
   return driveJson<DriveFile>(
     `/files/${encodeURIComponent(assertId(id))}/copy`,
     { fields: "id,name,mimeType,size,parents", supportsAllDrives: true },
@@ -367,21 +367,21 @@ export async function createResumableUpload(args: {
   allowedMimeTypes?: readonly string[];
 }): Promise<{ uploadUrl: string }> {
   const name = args.name.trim();
-  if (!name || name.length > 255) throw new DriveError("Dosya adı 1-255 karakter olmalı.", 400);
+  if (!name || name.length > 255) throw new DriveError("File name must be 1–255 characters.", 400);
   const allowed: readonly string[] = args.allowedMimeTypes ?? UPLOAD_MIME_TYPES;
   if (!allowed.includes(args.mimeType)) {
     throw new DriveError(
-      args.allowedMimeTypes ? "Bu dosya türü yüklenemez." : "Yalnızca PNG, JPEG veya WebP görseller yüklenebilir.",
+      args.allowedMimeTypes ? "Unsupported file type." : "Upload PNG, JPEG or WebP images only.",
       400,
     );
   }
-  if (!Number.isInteger(args.size) || args.size <= 0) throw new DriveError("Dosya boş olamaz.", 400);
-  if (args.size > MAX_UPLOAD_BYTES) throw new DriveError("Dosya çok büyük (en fazla 100 MB).", 400);
+  if (!Number.isInteger(args.size) || args.size <= 0) throw new DriveError("The file is empty.", 400);
+  if (args.size > MAX_UPLOAD_BYTES) throw new DriveError("File exceeds 100 MB.", 400);
   let origin: string;
   try {
     origin = new URL(args.origin).origin;
   } catch {
-    throw new DriveError("Geçersiz istek kaynağı.", 400);
+    throw new DriveError("Invalid request origin.", 400);
   }
 
   const url = new URL(UPLOAD_API);
@@ -399,14 +399,14 @@ export async function createResumableUpload(args: {
   });
   await res.body?.cancel().catch(() => undefined);
   const uploadUrl = res.headers.get("location");
-  if (!uploadUrl) throw new DriveError("Google yükleme adresi vermedi.", 502);
+  if (!uploadUrl) throw new DriveError("Google did not return an upload URL.", 502);
   return { uploadUrl };
 }
 
 /** Yükleme sonrası doğrulama: dosyanın var olduğunu ve çöpte olmadığını kontrol edip meta verisini döndürür. */
 export async function getUploadedFile(fileId: string): Promise<DriveFile> {
   const f = await getFile(fileId, "id,name,mimeType,size,thumbnailLink,trashed,parents");
-  if (f.trashed) throw new DriveError("Dosya Drive'da çöpe taşınmış.", 404);
+  if (f.trashed) throw new DriveError("This file is in Drive trash.", 404);
   return f;
 }
 
@@ -421,8 +421,8 @@ export async function uploadSmallFile(args: {
   data: Uint8Array;
 }): Promise<DriveFile> {
   const name = args.name.trim();
-  if (!name || name.length > 255) throw new DriveError("Dosya adı 1-255 karakter olmalı.", 400);
-  if (args.data.byteLength > 10 * 1024 * 1024) throw new DriveError("Dosya çok büyük (en fazla 10 MB).", 400);
+  if (!name || name.length > 255) throw new DriveError("File name must be 1–255 characters.", 400);
+  if (args.data.byteLength > 10 * 1024 * 1024) throw new DriveError("File exceeds 10 MB.", 400);
   const boundary = `bkp${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
   const meta = JSON.stringify({ name, parents: [assertId(args.parentId)] });
   const CRLF = String.fromCharCode(13, 10);
@@ -447,7 +447,7 @@ export async function uploadSmallFile(args: {
         cache: "no-store",
       });
     } catch {
-      throw new DriveError("Google Drive'e ulaşılamadı. İnternet bağlantınızı kontrol edin.");
+      throw new DriveError("Could not reach Google Drive. Check your connection.");
     }
     if (res.ok) return (await res.json()) as DriveFile;
     await res.body?.cancel().catch(() => undefined);
@@ -467,8 +467,8 @@ export async function uploadServerFile(args: { name: string; parentId: string; m
   if (args.data.byteLength <= 5 * 1024 * 1024) return { id: (await uploadSmallFile(args)).id };
   const { uploadUrl } = await createResumableUpload({ name: args.name, parentId: args.parentId, mimeType: args.mimeType, size: args.data.byteLength, origin: "http://localhost" });
   const res = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": args.mimeType }, body: Buffer.from(args.data) });
-  if (!res.ok) throw new DriveError(`Drive yüklemeyi reddetti (${res.status}).`, res.status);
+  if (!res.ok) throw new DriveError(`Drive rejected the upload (${res.status}).`, res.status);
   const body = (await res.json().catch(() => ({}))) as { id?: string };
-  if (!body.id) throw new DriveError("Drive yanıtı beklenmedik biçimde.", 502);
+  if (!body.id) throw new DriveError("Unexpected response from Drive.", 502);
   return { id: body.id };
 }

@@ -69,7 +69,7 @@ function buildRows(
   if (missing.length > 0) {
     return {
       ok: false,
-      error: `Zorunlu sütunlar bulunamadı: ${missing.join(", ")}. Başlık satırı şablondakiyle aynı olmalı.`,
+      error: `Missing required columns: ${missing.join(", ")}. Use the template headers.`,
     };
   }
 
@@ -80,12 +80,12 @@ function buildRows(
     if (!isRowEmpty(row)) rows.push(row);
   }
   if (rows.length > MAX_IMPORT_ROWS) {
-    return { ok: false, error: `Dosyada en fazla ${MAX_IMPORT_ROWS} satır olabilir (${rows.length} bulundu).` };
+    return { ok: false, error: `The file contains more than ${MAX_IMPORT_ROWS} rows (${rows.length} found).` };
   }
 
   const warnings: string[] = [];
-  if (unknown.length > 0) warnings.push(`Tanınmayan sütunlar yok sayıldı: ${unknown.join(", ")}`);
-  if (rows.length === 0) warnings.push("Dosyada veri satırı bulunamadı.");
+  if (unknown.length > 0) warnings.push(`Ignored unknown columns: ${unknown.join(", ")}`);
+  if (rows.length === 0) warnings.push("No data rows found.");
   return { ok: true, rows, warnings };
 }
 
@@ -94,11 +94,11 @@ export async function parseXlsx(buffer: Buffer | ArrayBuffer): Promise<ParseResu
   try {
     await wb.xlsx.load(buffer as ArrayBuffer);
   } catch {
-    return { ok: false, error: "Excel dosyası okunamadı. Dosyanın geçerli bir .xlsx olduğundan emin olun." };
+    return { ok: false, error: "Could not read Excel file. Select a valid .xlsx file." };
   }
   const sheet =
     wb.worksheets.find((s) => s.name.trim().toLowerCase() === SHEET_NAME.toLowerCase()) ?? wb.worksheets[0];
-  if (!sheet) return { ok: false, error: "Excel dosyasında sayfa bulunamadı." };
+  if (!sheet) return { ok: false, error: "No worksheets found." };
 
   const columnCount = sheet.columnCount;
   const headerRow = sheet.getRow(1);
@@ -139,7 +139,7 @@ export function parseCsv(input: Buffer | string): ParseResult {
   text = text.replace(/^﻿/, "");
   const parsed = Papa.parse<string[]>(text, { delimiter: detectDelimiter(text), skipEmptyLines: "greedy" });
   const data = parsed.data;
-  if (data.length === 0) return { ok: false, error: "CSV dosyası boş." };
+  if (data.length === 0) return { ok: false, error: "Empty CSV file." };
   const headers = data[0].map(normalizeHeader);
   return buildRows(headers, data.slice(1));
 }
@@ -148,7 +148,7 @@ export async function parseImportBuffer(fileName: string, buffer: Buffer): Promi
   const lower = fileName.toLowerCase();
   if (lower.endsWith(".xlsx")) return parseXlsx(buffer);
   if (lower.endsWith(".csv")) return parseCsv(buffer);
-  return { ok: false, error: "Yalnızca .xlsx veya .csv dosyaları desteklenir." };
+  return { ok: false, error: "Only .xlsx and .csv files are supported." };
 }
 
 export { COLUMN_BY_KEY };

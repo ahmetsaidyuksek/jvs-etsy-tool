@@ -52,14 +52,14 @@ function makeCanvas(width: number, height: number): { canvas: AnyCanvas; ctx: Ct
     canvas.height = height;
   }
   const ctx = canvas.getContext("2d", { willReadFrequently: true }) as Ctx2D | null;
-  if (!ctx) throw new Error("Tuval bağlamı alınamadı.");
+  if (!ctx) throw new Error("Cannot access canvas.");
   return { canvas, ctx };
 }
 
 async function canvasToPng(canvas: AnyCanvas): Promise<Blob> {
   if ("convertToBlob" in canvas) return canvas.convertToBlob({ type: "image/png" });
   return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG üretilemedi."))), "image/png");
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG creation failed."))), "image/png");
   });
 }
 
@@ -71,7 +71,7 @@ export async function analyzeImage(file: Blob): Promise<AnalyzeResult> {
   try {
     bitmap = await createImageBitmap(file);
     const { width, height } = bitmap;
-    if (width === 0 || height === 0) return { ok: false, error: "Görsel çözülemedi." };
+    if (width === 0 || height === 0) return { ok: false, error: "Cannot decode image." };
 
     // 1) Tam çözünürlükte alfa taraması (şeffaflık oranı + sınır kutusu), şerit şerit.
     const full = makeCanvas(width, height);
@@ -106,7 +106,7 @@ export async function analyzeImage(file: Blob): Promise<AnalyzeResult> {
       trimRect: trimRectOf(scan),
     };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Görsel çözülemedi." };
+    return { ok: false, error: err instanceof Error ? err.message : "Cannot decode image." };
   } finally {
     bitmap?.close();
   }

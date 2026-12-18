@@ -226,10 +226,10 @@ export type DiagramKind = "tee" | "long" | "sweat" | "hoodie" | "shorts";
 /** Modelin turu/adindan cizim turu. */
 export function diagramKindOf(kind: string, name = ""): DiagramKind {
   const s = `${kind} ${name}`.toLowerCase();
-  if (/\bshorts?\b|şort|jogger|pant|pantolon/.test(s) && !/short sleeve/.test(s)) return "shorts";
+  if (/\bshorts?\b|şort|jogger|pant|pantolon/.test(s) && !/short[ -]sleeve/.test(s)) return "shorts";
   if (/hood|kapüşon/.test(s)) return "hoodie";
   if (/sweat|crewneck|crew neck/.test(s)) return "sweat";
-  if (/long sleeve|longsleeve|uzun kol/.test(s)) return "long";
+  if (/long[ -]sleeve|longsleeve|uzun kol/.test(s)) return "long";
   return "tee";
 }
 

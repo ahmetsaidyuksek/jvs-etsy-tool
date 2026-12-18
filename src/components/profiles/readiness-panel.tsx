@@ -56,7 +56,7 @@ export function readinessText(t: TFunction, item: ReadinessItem): { label: strin
 }
 
 /**
- * "Etsy'ye hazırlık" yan paneli: yeşil = tamam, kırmızı = eksik, gri = öneri.
+ * "Ready for Etsy" yan paneli: yeşil = tamam, kırmızı = eksik, gri = öneri.
  * Geniş ekranda sağ sütunda sabit durur; dar ekranda üstte özet çubuğudur ve açılıp kapanır.
  * Eksik maddeye tıklanınca ilgili adıma/alana gidilir.
  */

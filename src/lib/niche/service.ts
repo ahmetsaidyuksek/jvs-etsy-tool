@@ -241,7 +241,7 @@ export async function listIdeasLite(): Promise<IdeaLite[]> {
   return ideas.map((i) => ({ ...toIdeaDTO(i), promptCount: by.get(i.id) ?? 0 }));
 }
 
-/** Bir fikirden prompt uretilince: durumu "Fikir" ise "Tasarlaniyor" olur (diger durumlara dokunulmaz). */
+/** Bir fikirden prompt uretilince: durumu "Idea" ise "Tasarlaniyor" olur (diger durumlara dokunulmaz). */
 export async function markIdeasDesigning(ids: readonly string[]): Promise<number> {
   if (ids.length === 0) return 0;
   return (await prisma.nicheIdea.updateMany({ where: { id: { in: [...ids] }, status: "idea" }, data: { status: "designing" } })).count;

@@ -36,7 +36,7 @@ function fail(err: unknown, fallback: string): { ok: false; error: string } {
 export async function planSyncAction(kind: string, scope?: string): Promise<SyncActionResult<SyncPlan>> {
   await requireSession();
   const parsed = inputSchema.safeParse({ kind, scope: scope || undefined });
-  if (!parsed.success) return { ok: false, error: "Geçersiz senkron türü." };
+  if (!parsed.success) return { ok: false, error: "Invalid sync type." };
   const startedAt = new Date();
   // Yalnizca kapsamsiz (genel) kontroller Senkron merkezine kaydedilir; kapsamli (baglamsal) kontroller durumu ezmez.
   const record = !parsed.data.scope;
@@ -49,7 +49,7 @@ export async function planSyncAction(kind: string, scope?: string): Promise<Sync
     }
     return { ok: true, data: plan };
   } catch (err) {
-    const res = fail(err, "Senkron planı hazırlanamadı.");
+    const res = fail(err, "Could not prepare sync plan.");
     if (record) await recordPlanError(parsed.data.kind, startedAt, res.error);
     return res;
   }
@@ -59,7 +59,7 @@ export async function planSyncAction(kind: string, scope?: string): Promise<Sync
 export async function applySyncAction(kind: string, scope: string | undefined, itemIds: string[]): Promise<SyncActionResult<SyncResult>> {
   await requireSession();
   const parsed = applySchema.safeParse({ kind, scope: scope || undefined, itemIds });
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
   const startedAt = new Date();
   const record = !parsed.data.scope;
   try {
@@ -68,14 +68,14 @@ export async function applySyncAction(kind: string, scope: string | undefined, i
     await logActivity({
       action: "sync.apply",
       entityType: "sync",
-      label: `Senkron uygulandı: ${parsed.data.kind}`,
+      label: `Synced: ${parsed.data.kind}`,
       details: { kind: parsed.data.kind, applied: data.applied, failed: data.failed.length },
       level: data.failed.length > 0 ? "warn" : "info",
     });
     revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (err) {
-    const res = fail(err, "Senkron uygulanamadı.");
+    const res = fail(err, "Sync failed.");
     if (record) await recordApplyError(parsed.data.kind, startedAt, res.error);
     return res;
   }
@@ -93,13 +93,13 @@ export async function planAllSyncAction(): Promise<SyncActionResult<AllPlan>> {
     const data = await planAllSync();
     for (const o of data.outcomes) {
       if (o.plan) await recordPlanRun(o.kind, startedAt, o.plan);
-      else await recordPlanError(o.kind, startedAt, o.error ?? "hata");
+      else await recordPlanError(o.kind, startedAt, o.error ?? "error");
     }
     revalidatePath("/settings");
     revalidatePath("/");
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Senkron planı hazırlanamadı.");
+    return fail(err, "Could not prepare sync plan.");
   }
 }
 
@@ -107,25 +107,25 @@ export async function planAllSyncAction(): Promise<SyncActionResult<AllPlan>> {
 export async function applyAllSyncAction(selections: { kind: string; ids: string[] }[]): Promise<SyncActionResult<AllResult>> {
   await requireSession();
   const parsed = applyAllSchema.safeParse({ selections });
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
     const startedAt = new Date();
     const data = await applyAllSync(parsed.data.selections);
     for (const o of data.outcomes) {
       if (o.result) await recordApplyRun(o.kind, startedAt, o.result);
-      else await recordApplyError(o.kind, startedAt, o.error ?? "hata");
+      else await recordApplyError(o.kind, startedAt, o.error ?? "error");
     }
     await logActivity({
       action: "sync.all",
       entityType: "sync",
-      label: `Hepsini senkron et: ${data.applied} uygulandı, ${data.failed} başarısız`,
+      label: `Sync all: ${data.applied} applied, ${data.failed} failed`,
       details: { applied: data.applied, failed: data.failed, kind: data.outcomes.map((o) => o.kind) },
       level: data.failed > 0 ? "warn" : "info",
     });
     revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Senkron uygulanamadı.");
+    return fail(err, "Sync failed.");
   }
 }
 

@@ -2,7 +2,7 @@
 // uygulamanin kendi olusturdugu ilan Etsy'den silinir. Aktif/diger durumdakiler silinmez ve yerel ilan da korunur.
 
 export type EtsyDraftPort = {
-  /** Etsy'deki ilan durumu; ilan Etsy'de yoksa (404) null */
+  /** Etsy'deki ilan durumu; ilan not found on Etsysa (404) null */
   getState(etsyListingId: number): Promise<string | null>;
   remove(etsyListingId: number): Promise<void>;
 };
@@ -12,7 +12,7 @@ export type DraftSkip = { candidate: DraftCandidate; reason: string };
 export type DraftOutcome = { deleted: DraftCandidate[]; skipped: DraftSkip[] };
 
 function msg(err: unknown): string {
-  return err instanceof Error && err.message ? err.message.slice(0, 200) : "bilinmeyen hata";
+  return err instanceof Error && err.message ? err.message.slice(0, 200) : "unknown error";
 }
 
 function isNotFound(err: unknown): boolean {
@@ -28,18 +28,18 @@ export async function deleteEtsyDrafts(
   for (const c of candidates) {
     const id = Number(c.etsyListingId);
     if (!Number.isInteger(id) || id <= 0) {
-      out.skipped.push({ candidate: c, reason: "Etsy ilan kimliği geçersiz." });
+      out.skipped.push({ candidate: c, reason: "Invalid Etsy listing ID." });
       continue;
     }
     if (!writesEnabled) {
-      out.skipped.push({ candidate: c, reason: "Etsy'ye yazma şu an kapalı." });
+      out.skipped.push({ candidate: c, reason: "Etsy writes disabled." });
       continue;
     }
     let state: string | null;
     try {
       state = await port.getState(id);
     } catch (err) {
-      out.skipped.push({ candidate: c, reason: `Etsy durumu okunamadı: ${msg(err)}` });
+      out.skipped.push({ candidate: c, reason: `Could not read Etsy status: ${msg(err)}` });
       continue;
     }
     if (state === null) {
@@ -47,7 +47,7 @@ export async function deleteEtsyDrafts(
       continue;
     }
     if (state !== "draft") {
-      out.skipped.push({ candidate: c, reason: `Etsy'de taslak değil (durum: ${state}); Etsy'den silinmedi.` });
+      out.skipped.push({ candidate: c, reason: `Not a draft (status: ${state}). Kept on Etsy.` });
       continue;
     }
     try {
@@ -55,7 +55,7 @@ export async function deleteEtsyDrafts(
       out.deleted.push(c);
     } catch (err) {
       if (isNotFound(err)) out.deleted.push(c);
-      else out.skipped.push({ candidate: c, reason: `Etsy'den silinemedi: ${msg(err)}` });
+      else out.skipped.push({ candidate: c, reason: `Could not delete from Etsy: ${msg(err)}` });
     }
   }
   return out;

@@ -1,4 +1,4 @@
-// "Hepsini senkron et": saf orkestrasyon (planlayici/uygulayici enjekte edilir; test edilebilir).
+// "Sync everything": saf orkestrasyon (planlayici/uygulayici enjekte edilir; test edilebilir).
 import type { SyncKind, SyncPlan, SyncResult } from "./types";
 
 /** Guvenli sira: bolumler -> Drive klasorleri -> dosya turleri -> Etsy referanslari. Plan ve uygulama ayni sirayi kullanir. */
@@ -19,7 +19,7 @@ export type KindApplyOutcome = { kind: SyncKind; result: SyncResult | null; erro
 export type AllResult = { outcomes: KindApplyOutcome[]; applied: number; failed: number };
 
 function msg(err: unknown): string {
-  return err instanceof Error ? err.message.slice(0, 300) : "Bilinmeyen hata";
+  return err instanceof Error ? err.message.slice(0, 300) : "Unknown error";
 }
 
 /** Turleri sirayla planlar; bir planlayicinin hatasi digerlerini engellemez. */

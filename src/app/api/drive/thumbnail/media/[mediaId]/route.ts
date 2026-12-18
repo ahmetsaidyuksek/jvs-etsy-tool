@@ -7,8 +7,8 @@ import { getMediaDriveInfo } from "@/lib/profile-media/service";
 export async function GET(request: NextRequest, ctx: { params: Promise<{ mediaId: string }> }) {
   await requireSession();
   const { mediaId } = await ctx.params;
-  if (!mediaId || mediaId.length > 64) return thumbError("Geçersiz istek.", 400);
+  if (!mediaId || mediaId.length > 64) return thumbError("Invalid request.", 400);
   const file = await getMediaDriveInfo(mediaId);
-  if (!file) return thumbError("Dosya bulunamadı.", 404);
+  if (!file) return thumbError("File not found.", 404);
   return serveDriveThumbnail(file.driveFileId, file.mimeType, thumbSize(request));
 }

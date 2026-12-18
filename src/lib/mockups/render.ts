@@ -38,7 +38,7 @@ function makeCanvas(width: number, height: number): AnyCanvas {
  */
 function getCtx(canvas: AnyCanvas, readback = false): Ctx2D {
   const ctx = canvas.getContext("2d", { willReadFrequently: readback }) as Ctx2D | null;
-  if (!ctx) throw new Error("Canvas kullanılamıyor.");
+  if (!ctx) throw new Error("Canvas is unavailable.");
   return ctx;
 }
 
@@ -52,7 +52,7 @@ function canvasToJpeg(canvas: AnyCanvas, quality: number): Promise<Blob> {
     return canvas.convertToBlob({ type: "image/jpeg", quality });
   }
   return new Promise((resolve, reject) => {
-    (canvas as HTMLCanvasElement).toBlob((b) => (b ? resolve(b) : reject(new Error("JPEG oluşturulamadı."))), "image/jpeg", quality);
+    (canvas as HTMLCanvasElement).toBlob((b) => (b ? resolve(b) : reject(new Error("Could not create JPEG."))), "image/jpeg", quality);
   });
 }
 
@@ -255,7 +255,7 @@ async function decode(blob: Blob): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(blob);
   } catch {
-    throw new Error("Görsel çözümlenemedi (dosya bozuk ya da desteklenmeyen biçim).");
+    throw new Error("Could not decode image. File damaged or unsupported.");
   }
 }
 
@@ -274,7 +274,7 @@ export async function renderJobInBrowser(args: {
     const items: { area: PrintArea; image: DrawableImage }[] = [];
     for (const it of args.job.items) {
       const file = args.designFiles.get(it.driveFileId);
-      if (!file) throw new Error("Tasarım dosyası eksik.");
+      if (!file) throw new Error("Missing design file.");
       const bmp = await decode(file);
       bitmaps.push(bmp);
       items.push({ area: it.area, image: { source: bmp, width: bmp.width, height: bmp.height } });

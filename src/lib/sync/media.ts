@@ -46,13 +46,13 @@ async function assertPublicUrl(raw: string): Promise<URL> {
   try {
     url = new URL(raw);
   } catch {
-    throw new SyncError("Görsel adresi geçersiz.");
+    throw new SyncError("Invalid image URL.");
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new SyncError("Görsel adresi yalnızca http/https olabilir.");
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new SyncError("Use HTTP or HTTPS for image URLs.");
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const addrs = isIP(host) ? [{ address: host }] : await lookup(host, { all: true }).catch(() => []);
   if (addrs.length === 0 || addrs.some((a) => isPrivateAddress(a.address))) {
-    throw new SyncError("Görsel adresine erişilemiyor (özel veya çözümlenemeyen adres).");
+    throw new SyncError("Image URL is private or cannot be resolved.");
   }
   return url;
 }
@@ -70,7 +70,7 @@ async function openUrl(rawUrl: string): Promise<Response> {
     }
     break;
   }
-  if (!res || !res.ok) throw new SyncError(`Görsel indirilemedi (HTTP ${res?.status ?? "?"}).`);
+  if (!res || !res.ok) throw new SyncError(`Image download failed (HTTP ${res?.status ?? "?"}).`);
   return res;
 }
 
@@ -81,7 +81,7 @@ function typeOf(res: Response): string {
 export const realMediaSource: MediaSource = {
   async describeDrive(fileId) {
     const f = await getFile(fileId, "id,name,mimeType,size,trashed");
-    if (f.trashed) throw new SyncError("Drive dosyası çöp kutusunda.");
+    if (f.trashed) throw new SyncError("Drive file is in trash.");
     return { name: f.name, mimeType: f.mimeType ?? "application/octet-stream", size: f.size ? Number(f.size) : null };
   },
   async downloadDrive(fileId, maxBytes) {
@@ -97,11 +97,11 @@ export const realMediaSource: MediaSource = {
   async downloadUrl(url, maxBytes) {
     const res = await openUrl(url);
     const contentType = typeOf(res);
-    if (!contentType.startsWith("image/")) throw new SyncError("Adres bir görsel döndürmedi (image/* bekleniyor).");
+    if (!contentType.startsWith("image/")) throw new SyncError("URL did not return an image (expected image/*).");
     const declared = Number(res.headers.get("content-length"));
-    if (declared > maxBytes) throw new SyncError("Görsel boyut sınırını aşıyor.");
+    if (declared > maxBytes) throw new SyncError("Image exceeds size limit.");
     const reader = res.body?.getReader();
-    if (!reader) throw new SyncError("Görsel gövdesi okunamadı.");
+    if (!reader) throw new SyncError("Could not read image data.");
     const chunks: Uint8Array[] = [];
     let total = 0;
     for (;;) {
@@ -110,7 +110,7 @@ export const realMediaSource: MediaSource = {
       total += value.byteLength;
       if (total > maxBytes) {
         await reader.cancel();
-        throw new SyncError("Görsel boyut sınırını aşıyor.");
+        throw new SyncError("Image exceeds size limit.");
       }
       chunks.push(value);
     }

@@ -12,9 +12,9 @@ import { asAngle } from "@/lib/mockups/placements";
 
 /** Picker ile secilen gorselleri kutuphaneye bos mockup olarak ekler (dosya yeniden adlandirilir; istenirse Blank Mockups klasorune TASINIR). */
 export async function importLibraryMockups(input: { files: LibraryImportFile[]; moveIntoFolder: boolean }): Promise<ImportResult> {
-  if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
+  if (!(await getConnectionInfo())) throw new UploadError("Connect Google Drive in Settings.");
   const existing = await prisma.libraryMockup.findMany({ select: { fileName: true, rank: true, colorId: true } });
-  if (existing.length + input.files.length > MAX_LIBRARY_MOCKUPS) throw new UploadError(`Kütüphanede en fazla ${MAX_LIBRARY_MOCKUPS} boş mockup olabilir.`);
+  if (existing.length + input.files.length > MAX_LIBRARY_MOCKUPS) throw new UploadError(`The library supports up to ${MAX_LIBRARY_MOCKUPS} blank mockups.`);
   const colors = new Map((await prisma.mockupColor.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]));
 
   const out: ImportResult = { added: 0, warnings: [], errors: [] };
@@ -25,16 +25,16 @@ export async function importLibraryMockups(input: { files: LibraryImportFile[]; 
   for (const f of input.files) {
     try {
       const colorName = colors.get(f.colorId);
-      if (!colorName) throw new UploadError("Renk bulunamadı; kütüphane renk listesinden seçin.");
+      if (!colorName) throw new UploadError("Select a color from the library.");
       const sel = { genders: cleanSelection(f.genders ?? []), placements: cleanSelection(f.placements ?? []), views: cleanSelection(f.views ?? []) };
-      if (Object.values(sel).some((l) => l.length > 10 || l.some((x) => x.length > MAX_VIEW_LENGTH))) throw new UploadError("Seçimler en fazla 10 değer ve 40 karakter olabilir.");
+      if (Object.values(sel).some((l) => l.length > 10 || l.some((x) => x.length > MAX_VIEW_LENGTH))) throw new UploadError("Select up to 10 values of up to 40 characters each.");
       const note = (f.viewNote ?? "").trim();
       const garmentType = (f.garmentType ?? "").trim();
-      if (note.length > MAX_VIEW_LENGTH || garmentType.length > MAX_VIEW_LENGTH) throw new UploadError(`Açıklama ve tişört türü en fazla ${MAX_VIEW_LENGTH} karakter olmalı.`);
+      if (note.length > MAX_VIEW_LENGTH || garmentType.length > MAX_VIEW_LENGTH) throw new UploadError(`Description and shirt type must be at most ${MAX_VIEW_LENGTH} characters.`);
       const meta = await readPicked(f.driveFileId);
       const cls = classifyPicked(meta.mimeType, meta.size ? Number(meta.size) : undefined);
-      if (cls.kind !== "photo" && cls.kind !== "image") throw new UploadError(cls.reason ?? `"${meta.name}" görsel değil.`);
-      if (await alreadyLinked(meta.id)) throw new UploadError(`"${meta.name}" zaten bir kayda bağlı.`);
+      if (cls.kind !== "photo" && cls.kind !== "image") throw new UploadError(cls.reason ?? `"${meta.name}" is not an image.`);
+      if (await alreadyLinked(meta.id)) throw new UploadError(`"${meta.name}" is already linked to a record.`);
       const fileName = uniqueFileName(mockupFileName({ colorValue: colorName, garmentType, ...sel, viewNote: note }, meta.mimeType), names);
       const rank = (ranks.get(f.colorId) ?? 0) + 1;
       await prisma.libraryMockup.create({
@@ -69,7 +69,7 @@ export async function importLibraryMockups(input: { files: LibraryImportFile[]; 
       const folderId = input.moveIntoFolder ? await ensureLibraryFolder(f.modelIds ?? []) : null;
       await tidy(meta, fileName, folderId, out.warnings);
     } catch (err) {
-      out.errors.push(message(err, "Dosya eklenemedi."));
+      out.errors.push(message(err, "Could not add file."));
     }
   }
   return out;

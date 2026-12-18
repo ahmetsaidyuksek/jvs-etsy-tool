@@ -27,13 +27,13 @@ import { verifiedOrigin } from "@/lib/uploads/origin";
 export async function createDraftsAction(input: CreateDraftsInput): Promise<CreateDraftsResult> {
   await requireSession();
   const parsed = createDraftsSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid request." };
   try {
     const outcome = await createDrafts(parsed.data);
     await logActivity({
       action: "bulk.drafts",
       entityType: "listing",
-      label: `Taslak ilanlar oluşturuldu (${parsed.data.skuIds.length} SKU)`,
+      label: `Created draft listings for ${parsed.data.skuIds.length} SKU${parsed.data.skuIds.length === 1 ? "" : "s"}`,
       details: { skus: parsed.data.skuIds.length },
     });
     const sections = await prisma.sku.findMany({
@@ -47,7 +47,7 @@ export async function createDraftsAction(input: CreateDraftsInput): Promise<Crea
     return { ok: true, ...outcome };
   } catch (err) {
     if (err instanceof DraftError) return { ok: false, error: err.message };
-    return { ok: false, error: "Taslaklar oluşturulamadı." };
+    return { ok: false, error: "Could not create drafts." };
   }
 }
 
@@ -60,43 +60,43 @@ function failure(err: unknown, fallback: string): { ok: false; error: string } {
 export async function getRenderPlanAction(input: RenderPlanInput): Promise<ActionResult<RenderPlanDTO>> {
   await requireSession();
   const parsed = renderPlanSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
     return { ok: true, data: await getRenderPlan(parsed.data) };
   } catch (err) {
-    return failure(err, "Mockup planı alınamadı.");
+    return failure(err, "Could not load the mockup plan.");
   }
 }
 
 export async function prepareMockupRunAction(input: PrepareRunInput): Promise<ActionResult<PrepareRunResult>> {
   await requireSession();
   const parsed = prepareRunSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid request." };
   const o = await verifiedOrigin(parsed.data.origin);
   if (!o.ok) return o;
   try {
     return { ok: true, data: await prepareRun(parsed.data, o.origin) };
   } catch (err) {
-    return failure(err, "Yükleme hazırlanamadı.");
+    return failure(err, "Could not prepare the upload.");
   }
 }
 
 export async function completeMockupFileAction(input: { rowId: string; driveFileId: string }): Promise<ActionResult> {
   await requireSession();
   const parsed = completeFileSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid request." };
   try {
     await completeGenerated(parsed.data);
     return { ok: true };
   } catch (err) {
-    return failure(err, "Dosya doğrulanamadı.");
+    return failure(err, "Could not verify the file.");
   }
 }
 
 export async function failMockupFileAction(input: { rowId: string }): Promise<ActionResult> {
   await requireSession();
   const parsed = failFileSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
     await failGenerated(parsed.data.rowId);
   } catch {
@@ -109,14 +109,14 @@ export async function failMockupFileAction(input: { rowId: string }): Promise<Ac
 export async function finalizeMockupRunAction(input: { runId: string; trashPrevious: boolean }): Promise<ActionResult<FinalizeRunResult>> {
   await requireSession();
   const parsed = finalizeRunSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Geçersiz istek." };
+  if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
     const data = await finalizeRun(parsed.data);
     await logActivity({
       action: "upload.mockups",
       entityType: "listing",
       entityId: data.listingId,
-      label: `Mockup'lar Drive'a yüklendi (${data.imageCount} görsel, ${data.listingCreated ? "yeni taslak" : "taslak güncellendi"})`,
+      label: `Uploaded mockups to Drive (${data.imageCount} image${data.imageCount === 1 ? "" : "s"}, ${data.listingCreated ? "draft created" : "draft updated"})`,
       details: { images: data.imageCount, created: data.listingCreated, listings: 1 },
       level: data.warnings.length > 0 ? "warn" : "info",
     });
@@ -125,6 +125,6 @@ export async function finalizeMockupRunAction(input: { runId: string; trashPrevi
     revalidatePath(`/listings/${data.listingId}`);
     return { ok: true, data };
   } catch (err) {
-    return failure(err, "Taslak ilan oluşturulamadı.");
+    return failure(err, "Could not create the draft listing.");
   }
 }

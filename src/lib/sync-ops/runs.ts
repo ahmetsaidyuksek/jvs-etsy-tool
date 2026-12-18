@@ -54,7 +54,7 @@ export function skippedSummary(reason: SkipReason): SyncRunSummary {
   return { ...EMPTY, skipped: reason };
 }
 
-/** Planda uygulanabilir (secilebilir) oge sayisi: "Kontrol et" sonrasi bildirimler icin. */
+/** Planda uygulanabilir (secilebilir) oge sayisi: "Check" sonrasi bildirimler icin. */
 export function selectableCount(plan: SyncPlan): number {
   return plan.items.filter(isSelectableItem).length;
 }

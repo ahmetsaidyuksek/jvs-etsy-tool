@@ -20,7 +20,7 @@ function isUniqueViolation(err: unknown): boolean {
 }
 
 function driveMessage(err: unknown): string {
-  return err instanceof DriveError ? err.message : "Google Drive işlemi başarısız oldu.";
+  return err instanceof DriveError ? err.message : "Google Drive operation failed.";
 }
 
 async function driveConnected(): Promise<boolean> {
@@ -29,21 +29,21 @@ async function driveConnected(): Promise<boolean> {
 
 function parseName(name: string): string {
   const r = sectionNameSchema.safeParse(name);
-  if (!r.success) throw new SectionError(r.error.issues[0]?.message ?? "Geçersiz bölüm adı.");
+  if (!r.success) throw new SectionError(r.error.issues[0]?.message ?? "Invalid section name.");
   return r.data;
 }
 
 function parseCode(code: string): string {
   const r = sectionCodeSchema.safeParse(code);
-  if (!r.success) throw new SectionError(r.error.issues[0]?.message ?? "Geçersiz kod.");
+  if (!r.success) throw new SectionError(r.error.issues[0]?.message ?? "Invalid code.");
   return r.data;
 }
 
 /** "JVS - Listing Tool/<Ana tür>/Designs/<Bölüm adı>" klasörünü bulur/oluşturur ve kimliğini bölüme yazar. Hata fırlatabilir. */
 export async function ensureSectionFolder(sectionId: string): Promise<{ driveFolderId: string }> {
   const section = await prisma.section.findUnique({ where: { id: sectionId } });
-  if (!section) throw new SectionError("Bölüm bulunamadı.");
-  if (!(await driveConnected())) throw new SectionError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
+  if (!section) throw new SectionError("Section not found.");
+  if (!(await driveConnected())) throw new SectionError("Connect Google Drive in Settings.");
   try {
     const designs = await ensureDesignsFolder(section.categoryId);
     const folder = await ensureFolderPath(designs, section.name);
@@ -58,13 +58,13 @@ export async function ensureSectionFolder(sectionId: string): Promise<{ driveFol
 /** Bağlıysa Drive klasörünü oluşturur; başarısızlıkta uyarı metni döndürür (bölüm korunur). */
 async function tryCreateFolder(sectionId: string): Promise<string | null> {
   if (!(await driveConnected())) {
-    return "Google Drive bağlı değil; klasör oluşturulmadı. Bağlandıktan sonra 'Klasör oluştur' ile ekleyebilirsiniz.";
+    return "Drive is disconnected. Select Create folder after connecting.";
   }
   try {
     await ensureSectionFolder(sectionId);
     return null;
   } catch (err) {
-    return `Drive klasörü oluşturulamadı: ${err instanceof Error ? err.message : driveMessage(err)}`;
+    return `Could not create Drive folder: ${err instanceof Error ? err.message : driveMessage(err)}`;
   }
 }
 
@@ -82,14 +82,14 @@ export async function createSection(input: { name: string; code?: string; catego
       existing.map((s) => s.code),
     );
   }
-  if (!SECTION_CODE_RE.test(code)) throw new SectionError("Kod 2-6 karakter olmalı (A-Z, 0-9).");
+  if (!SECTION_CODE_RE.test(code)) throw new SectionError("Use 2–6 characters (A–Z, 0–9).");
 
   const clash = await prisma.section.findFirst({
     where: { OR: [{ name }, { code }] },
     select: { name: true, code: true },
   });
   if (clash) {
-    throw new SectionError(clash.code === code ? `"${code}" kodu zaten kullanılıyor.` : `"${name}" adlı bölüm zaten var.`);
+    throw new SectionError(clash.code === code ? `Code "${code}" is in use.` : `Section "${name}" already exists.`);
   }
 
   let created;
@@ -97,7 +97,7 @@ export async function createSection(input: { name: string; code?: string; catego
     const last = await prisma.section.aggregate({ _max: { sortOrder: true } });
     created = await prisma.section.create({ data: { name, code, categoryId: input.categoryId || null, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
   } catch (err) {
-    if (isUniqueViolation(err)) throw new SectionError("Bu ad veya kod zaten kullanılıyor.");
+    if (isUniqueViolation(err)) throw new SectionError("Name or code already taken.");
     throw err;
   }
   const warning = await tryCreateFolder(created.id);
@@ -107,18 +107,18 @@ export async function createSection(input: { name: string; code?: string; catego
 /** Bölümü yeniden adlandırır (Drive klasörü en iyi çabayla). Kod yalnızca ilk SKU'dan önce değişebilir. */
 export async function renameSection(id: string, name: string, code?: string): Promise<{ warning: string | null }> {
   const section = await prisma.section.findUnique({ where: { id } });
-  if (!section) throw new SectionError("Bölüm bulunamadı.");
+  if (!section) throw new SectionError("Section not found.");
   const newName = parseName(name);
   let newCode = section.code;
   if (code !== undefined && code.trim() && parseCode(code) !== section.code) {
     const skuCount = await prisma.sku.count({ where: { sectionId: id } });
-    if (skuCount > 0) throw new SectionError("Kod yalnızca bölümde SKU yokken değiştirilebilir.");
+    if (skuCount > 0) throw new SectionError("Codes can change only in sections without SKUs.");
     newCode = parseCode(code);
   }
   try {
     await prisma.section.update({ where: { id }, data: { name: newName, code: newCode } });
   } catch (err) {
-    if (isUniqueViolation(err)) throw new SectionError("Bu ad veya kod başka bir bölümde kullanılıyor.");
+    if (isUniqueViolation(err)) throw new SectionError("Another section uses that name or code.");
     throw err;
   }
   let warning: string | null = null;
@@ -126,7 +126,7 @@ export async function renameSection(id: string, name: string, code?: string): Pr
     try {
       await renameFile(section.driveFolderId, newName);
     } catch (err) {
-      warning = `Bölüm yeniden adlandırıldı ancak Drive klasörü güncellenemedi: ${driveMessage(err)}`;
+      warning = `Section renamed but Drive folder update failed: ${driveMessage(err)}`;
     }
   }
   return { warning };
@@ -135,15 +135,15 @@ export async function renameSection(id: string, name: string, code?: string): Pr
 /** Yalnızca SKU'su olmayan bölüm silinir; Drive klasörü çöpe taşınır (kalıcı silme yok). */
 export async function deleteSection(id: string): Promise<{ warning: string | null }> {
   const section = await prisma.section.findUnique({ where: { id }, include: { _count: { select: { skus: true } } } });
-  if (!section) throw new SectionError("Bölüm bulunamadı.");
-  if (section._count.skus > 0) throw new SectionError("Bölümde tasarım (SKU) var; bölüm silinemez.");
+  if (!section) throw new SectionError("Section not found.");
+  if (section._count.skus > 0) throw new SectionError("Remove the SKUs before deleting this section.");
   await prisma.section.delete({ where: { id } });
   let warning: string | null = null;
   if (section.driveFolderId) {
     try {
       await trashFile(section.driveFolderId);
     } catch (err) {
-      warning = `Bölüm silindi ancak Drive klasörü çöpe taşınamadı: ${driveMessage(err)}`;
+      warning = `Section deleted but Drive folder could not be trashed: ${driveMessage(err)}`;
     }
   }
   return { warning };
@@ -206,7 +206,7 @@ export async function syncSectionsFromEtsyWith(api: EtsyApi): Promise<SyncSectio
       const warning = await tryCreateFolder(created.id);
       if (warning) result.warnings.push(`${name}: ${warning}`);
     } catch (err) {
-      if (isUniqueViolation(err)) result.warnings.push(`"${name}" oluşturulamadı: ad veya kod çakışıyor.`);
+      if (isUniqueViolation(err)) result.warnings.push(`Cannot create "${name}". Name or code conflict.`);
       else throw err;
     }
   }
@@ -242,7 +242,7 @@ export async function createImportedSectionFromEtsy(
     });
     return { id: created.id, warning: await tryCreateFolder(created.id) };
   } catch (err) {
-    if (isUniqueViolation(err)) throw new SectionError(`"${name}" oluşturulamadı: ad veya kod çakışıyor.`);
+    if (isUniqueViolation(err)) throw new SectionError(`Cannot create "${name}". Name or code conflict.`);
     throw err;
   }
 }
@@ -252,7 +252,7 @@ type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 /** Bölümün kodu ve şu an kullanılan SKU numaraları (işlem içinde). */
 async function sectionNumbers(tx: Tx, sectionId: string): Promise<{ code: string; used: number[] }> {
   const section = await tx.section.findUnique({ where: { id: sectionId }, select: { code: true } });
-  if (!section) throw new SectionError("Bölüm bulunamadı.");
+  if (!section) throw new SectionError("Section not found.");
   const rows = await tx.sku.findMany({ where: { sectionId }, select: { number: true } });
   return { code: section.code, used: rows.map((r) => r.number) };
 }
@@ -275,7 +275,7 @@ async function withNumberRetry<T>(fn: () => Promise<T>): Promise<T> {
  * Bölüm + numara benzersizdir; eş zamanlı çakışmada işlem yeniden denenir.
  */
 export async function reserveSkus(sectionId: string, count: number): Promise<ReservedSku[]> {
-  if (!Number.isInteger(count) || count < 1 || count > 500) throw new SectionError("Bir seferde 1-500 SKU ayrılabilir.");
+  if (!Number.isInteger(count) || count < 1 || count > 500) throw new SectionError("Reserve 1–500 SKUs at once.");
   return withNumberRetry(() =>
     prisma.$transaction(async (tx) => {
       const { code: sectionCode, used } = await sectionNumbers(tx, sectionId);
@@ -297,7 +297,7 @@ export async function reserveSkus(sectionId: string, count: number): Promise<Res
 /** `<bölüm klasörü>/<SKU kodu>` klasörünü bulur/oluşturur ve SKU'ya yazar. */
 export async function ensureSkuFolder(skuId: string): Promise<{ driveFolderId: string }> {
   const sku = await prisma.sku.findUnique({ where: { id: skuId }, include: { section: true } });
-  if (!sku) throw new SectionError("SKU bulunamadı.");
+  if (!sku) throw new SectionError("SKU not found.");
   if (sku.driveFolderId) return { driveFolderId: sku.driveFolderId };
   const sectionFolderId = sku.section.driveFolderId ?? (await ensureSectionFolder(sku.sectionId)).driveFolderId;
   try {

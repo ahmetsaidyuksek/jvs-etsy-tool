@@ -208,7 +208,7 @@ test("en az bir etkin kombinasyon: ilan", () => {
     { keys: ["M", "A"], priceCents: 2000, enabled: false },
   ];
   assert.equal(countEnabledCombos(vars, offAll), 0);
-  assert.throws(() => assertAtLeastOneEnabled(vars, offAll), (e: unknown) => e instanceof ListingValidationError && /etkin/.test((e as Error).message));
+  assert.throws(() => assertAtLeastOneEnabled(vars, offAll), (e: unknown) => e instanceof ListingValidationError && /Enable at least one/.test((e as Error).message));
   assert.throws(() => assertAtLeastOneEnabled(vars.map((v) => ({ ...v, isEnabled: false })), []), ListingValidationError);
   assert.doesNotThrow(() => assertAtLeastOneEnabled(vars, offAll.slice(1)));
   assert.doesNotThrow(() => assertAtLeastOneEnabled([], []));
@@ -230,7 +230,7 @@ test("en az bir etkin kombinasyon: profil şeması", () => {
   ];
   const r = profileInputSchema.safeParse({ ...baseInput, cells: allOff });
   assert.equal(r.success, false);
-  if (!r.success) assert.match(r.error.issues[0].message, /etkin/);
+  if (!r.success) assert.match(r.error.issues[0].message, /Enable at least one/);
   assert.equal(profileInputSchema.safeParse({ ...baseInput, cells: allOff.slice(1) }).success, true);
   // Var olmayan beden/renge ait devre dışı satırlar sayılmaz
   assert.equal(profileInputSchema.safeParse({ ...baseInput, cells: [{ size: "Z", color: "A", enabled: false }] }).success, true);

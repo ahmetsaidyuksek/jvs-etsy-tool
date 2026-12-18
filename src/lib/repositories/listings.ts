@@ -348,7 +348,7 @@ export type UpdateSource = "manual" | "system";
 
 /** Magazadan iceri aktarilan ilan uygulamada da salt okunurdur; duzenleme/kaydetme reddedilir. */
 export class ImportedListingReadOnlyError extends Error {
-  constructor(message = "Bu ilan mağazadan içe aktarıldı ve salt okunurdur; değiştirilemez.") {
+  constructor(message = "Imported listings are read-only.") {
     super(message);
     this.name = "ImportedListingReadOnlyError";
   }
@@ -481,13 +481,13 @@ export async function updateListing(
  */
 export async function recordEtsyListingCreated(listingId: string, etsyListingId: string | number): Promise<void> {
   const etsyId = String(etsyListingId).trim();
-  if (!/^[1-9][0-9]{0,18}$/.test(etsyId)) throw new Error("Geçersiz Etsy ilan kimliği.");
+  if (!/^[1-9][0-9]{0,18}$/.test(etsyId)) throw new Error("Invalid Etsy listing ID.");
   const res = await prisma.listing.updateMany({
     where: { id: listingId, origin: "app", etsyListingId: null },
     data: { etsyListingId: etsyId, etsyCreatedAt: new Date() },
   });
   if (res.count !== 1) {
-    throw new Error("Etsy ilan kimliği yazılamadı: ilan yok, içe aktarılmış ya da zaten bir Etsy ilanına bağlı.");
+    throw new Error("Cannot save the Etsy ID. Listing missing, imported or already linked.");
   }
 }
 

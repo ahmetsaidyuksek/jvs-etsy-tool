@@ -23,7 +23,7 @@ export function parseFolderId(input: string): string | null {
   return null;
 }
 
-const LIGHT_FOLDERS = new Set(["light", "açık", "acik", "white ink"]);
+const LIGHT_FOLDERS = new Set(["light", "light", "acik", "white ink"]);
 const DARK_FOLDERS = new Set(["dark", "koyu", "black ink"]);
 
 /** Alt klasor adindan murekkep tonu; ilgisiz klasor icin null. */

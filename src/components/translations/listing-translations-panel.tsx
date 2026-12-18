@@ -61,7 +61,7 @@ export function ListingTranslationsPanel({ listingId, hasProfile, languages }: {
   }
 
   const source = lang.stored?.source ?? null;
-  const dateText = lang.stored?.etsySyncedAt ? new Date(lang.stored.etsySyncedAt).toLocaleString() : null;
+  const dateText = lang.stored?.etsySyncedAt ? new Date(lang.stored.etsySyncedAt).toLocaleString("en-US") : null;
 
   return (
     <Card data-testid="listing-translations">

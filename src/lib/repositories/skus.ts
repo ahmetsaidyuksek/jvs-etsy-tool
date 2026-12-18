@@ -46,7 +46,7 @@ function toCard(s: SkuWithRelations): SkuCardDTO {
   const listedProfileIds = new Set<string>();
   for (const l of s.listings) {
     if (l.profileId) listedProfileIds.add(l.profileId);
-    const name = l.profile?.name ?? "Profilsiz";
+    const name = l.profile?.name ?? "No profile";
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   const designs = toDesignDTOs(s.designs);

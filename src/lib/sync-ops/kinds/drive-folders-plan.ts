@@ -19,7 +19,7 @@ export type DriveFolderEntry = {
 /** Drive'da klasorun durumu; kimlik anahtar. "missing": 404 (uygulama goremiyor / silinmis). */
 export type DriveRemoteState = { name: string; trashed: boolean } | "missing" | { error: string };
 
-const KIND_LABEL: Record<DriveEntryKind, string> = { root: "Kök klasör", section: "Bölüm", sku: "SKU", profile: "Profil" };
+const KIND_LABEL: Record<DriveEntryKind, string> = { root: "Root folder", section: "Section", sku: "SKU", profile: "the profile" };
 
 export function planDriveFolders(input: { entries: DriveFolderEntry[]; remote: Record<string, DriveRemoteState> }): SyncPlan {
   const items: SyncPlanItem[] = [];
@@ -35,7 +35,7 @@ export function planDriveFolders(input: { entries: DriveFolderEntry[]; remote: R
           id: `${e.kind}:${e.dbId}:create`,
           action: "create",
           label,
-          detail: `Drive klasörü yok; "${e.expectedName}" oluşturulur.`,
+          detail: `No Drive folder. Create "${e.expectedName}".`,
           payload: base,
         });
       }
@@ -47,7 +47,7 @@ export function planDriveFolders(input: { entries: DriveFolderEntry[]; remote: R
         id: `${e.kind}:${e.dbId}:check`,
         action: "mark-missing",
         label,
-        detail: `Klasör denetlenemedi${r && typeof r === "object" && "error" in r ? ` (${r.error})` : ""}; değiştirilmez.`,
+        detail: `Cannot inspect folder${r && typeof r === "object" && "error" in r ? ` (${r.error})` : ""}. No changes.`,
         informational: true,
       });
       continue;
@@ -58,7 +58,7 @@ export function planDriveFolders(input: { entries: DriveFolderEntry[]; remote: R
         id: `${e.kind}:${e.dbId}:recreate`,
         action: "recreate",
         label,
-        detail: `Drive'da ${r === "missing" ? "bulunamıyor" : "çöpte"}; "${e.expectedName}" yeniden oluşturulur.`,
+        detail: `${r === "missing" ? "missing" : "in trash"} in Drive. Recreate "${e.expectedName}".`,
         payload: base,
       });
       continue;
@@ -68,18 +68,18 @@ export function planDriveFolders(input: { entries: DriveFolderEntry[]; remote: R
         id: `${e.kind}:${e.dbId}:rename`,
         action: "rename",
         label,
-        detail: `Drive adı "${r.name}" → "${e.expectedName}" olarak değiştirilir.`,
+        detail: `Rename Drive folder from "${r.name}" to "${e.expectedName}".`,
         payload: base,
       });
       continue;
     }
-    items.push({ id: `${e.kind}:${e.dbId}:ok`, action: "unchanged", label, detail: "Klasör yerinde ve adı doğru." });
+    items.push({ id: `${e.kind}:${e.dbId}:ok`, action: "unchanged", label, detail: "Folder location and name are correct." });
   }
 
   if (recreates > 0) {
     warnings.push(
-      "Çöpteki/kayıp klasörlerin içindeki dosyalar geri yüklenmez: yeni boş klasör oluşturulur. Eski dosyaları Drive çöpünden kendiniz geri alabilirsiniz.",
+      "New folders will be empty. Restore missing files from Drive trash manually.",
     );
   }
-  return buildPlan("drive-folders", "Drive klasörleri", items, warnings);
+  return buildPlan("drive-folders", "Drive folders", items, warnings);
 }

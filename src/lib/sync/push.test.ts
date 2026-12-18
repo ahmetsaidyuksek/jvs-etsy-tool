@@ -301,7 +301,7 @@ describe("form kodlayıcı", () => {
     assert.equal(encode.toUrlSearchParams(out).toString().includes("tags=a%2Cb+c"), true);
   });
   test("virgül içeren dizi elemanı reddedilir", () => {
-    assert.throws(() => encode.encodeFormFields({ tags: ["a,b"] }), /virgül/);
+    assert.throws(() => encode.encodeFormFields({ tags: ["a,b"] }), /commas/);
   });
 });
 
@@ -373,11 +373,11 @@ describe("gönderim hattı", () => {
   test("yayına hazırlık: görselsiz ilan gönderilmez (hiçbir Etsy yazması yok), deneme de hatayı gösterir", async () => {
     const id = await mkListing({ images: 0 });
     const f = newFake();
-    await assert.rejects(() => push.runPush(id, depsOf(f)), /görsel/i);
+    await assert.rejects(() => push.runPush(id, depsOf(f)), /image/i);
     assert.equal(f.writes().length, 0);
     const plan = await push.buildPushPlan(id, depsOf(newFake()));
     assert.equal(plan.ok, false);
-    assert.ok(plan.errors.some((e) => /görsel/i.test(e)));
+    assert.ok(plan.errors.some((e) => /image/i.test(e)));
   });
 
   test("yeni ilan: taslak, doğru sıra, hiçbir istekte state yok, ilan kimliği hemen kaydedilir", async () => {
@@ -470,10 +470,10 @@ describe("gönderim hattı", () => {
     const id = await mkListing({ images: 3 });
     const f = newFake();
     f.failures.push({ match: (r) => r.method === "POST" && r.path.endsWith("/images") && r.multipart!.fields.rank === "2", status: 500, body: { error: "boom" }, times: 1 });
-    await assert.rejects(push.runPush(id, depsOf(f)), /Görseller: .*500/);
+    await assert.rejects(push.runPush(id, depsOf(f)), /Images: .*500/);
     let row = await prisma.listing.findUnique({ where: { id }, include: { images: { orderBy: { rank: "asc" } } } });
     assert.equal(row!.syncStatus, "error");
-    assert.match(row!.syncError!, /Görseller/);
+    assert.match(row!.syncError!, /Images/);
     assert.deepEqual(row!.images.map((i) => i.etsyImageId), ["9000", null, null]);
     const creates1 = f.calls.filter((c) => c.method === "POST" && c.path === "/shops/9/listings").length;
     assert.equal(creates1, 1);
@@ -523,7 +523,7 @@ describe("gönderim hattı", () => {
   test("içe aktarılan ilan reddedilir; hiçbir istek yok", async () => {
     const id = await mkListing({ origin: "imported" });
     const f = newFake();
-    await assert.rejects(push.runPush(id, depsOf(f)), /içe aktarıldı/);
+    await assert.rejects(push.runPush(id, depsOf(f)), /was imported/);
     assert.equal(f.calls.length, 0);
   });
 
@@ -545,7 +545,7 @@ describe("gönderim hattı", () => {
     const id = await mkListing({});
     const f = newFake();
     f.failures.push({ match: (r) => r.method === "POST" && r.path === "/shops/9/listings", status: 400, body: { error: "Invalid title", errors: { title: ["too long"] } }, times: 1 });
-    await assert.rejects(push.runPush(id, depsOf(f)), /İlan oluşturma\/güncelleme: Etsy isteği reddetti \(400\): Invalid title \| title: too long/);
+    await assert.rejects(push.runPush(id, depsOf(f)), /Create or update listing: Etsy rejected the request \(400\): Invalid title \| title: too long/);
   });
 });
 
@@ -585,14 +585,14 @@ describe("şablon kodları (canlı çözümleme)", () => {
     const id = await mkListing({ description: "Hello {foo} world" });
     const plan = await push.buildPushPlan(id, depsOf(newFake()));
     assert.equal(plan.ok, true, plan.errors.join("; "));
-    assert.ok(plan.warnings.some((w) => w.includes("Bilinmeyen kod: {foo}")));
+    assert.ok(plan.warnings.some((w) => w.includes("Unknown code: {foo}")));
     assert.equal(createBody(plan).description, "Hello {foo} world");
   });
 
-  test("başlıkta {title} engellenir; çözülmüş başlık 140 karakteri aşarsa engellenir", async () => {
+  test("başlıkta {title} engellenir; çözülmüş başlık 140 charactersi aşarsa engellenir", async () => {
     const a = await push.buildPushPlan(await mkListing({ title: "Hi {title}" }), depsOf(newFake()));
     assert.equal(a.ok, false);
-    assert.ok(a.errors.some((e) => e.includes("Başlıkta {title} kullanılamaz")));
+    assert.ok(a.errors.some((e) => e.includes("{title} cannot be used in the title")));
     const { sec, sku } = await mkSku("LONGSKU-0001", 1);
     const long = "x".repeat(135);
     const b = await push.buildPushPlan(await mkListing({ title: `${long}{sku}`, sectionId: sec.id, skuId: sku.id }), depsOf(newFake()));
@@ -650,8 +650,8 @@ describe("deneme (dry run)", () => {
     await prisma.listing.update({ where: { id }, data: { shippingProfileId: null } });
     const plan = await push.buildPushPlan(id, depsOf(newFake()));
     assert.equal(plan.ok, false);
-    assert.ok(plan.errors.some((e) => /Kargo profili/.test(e)));
-    assert.ok(plan.errors.some((e) => /20 görsel/.test(e)));
+    assert.ok(plan.errors.some((e) => /No shipping profile selected/.test(e)));
+    assert.ok(plan.errors.some((e) => /20 images/.test(e)));
   });
 });
 
@@ -726,7 +726,7 @@ describe("varyasyon görselleri (renk -> mockup görseli)", () => {
     const row = (await prisma.listing.findUnique({ where: { id } }))!;
     assert.equal(row.syncStatus, "synced");
     const log = push.parsePushLog(row.pushLog)!;
-    assert.ok(log.warnings.some((w) => /Varyasyon görselleri gönderilemedi/.test(w)));
+    assert.ok(log.warnings.some((w) => /variation images failed/.test(w)));
   });
 
   test("deneme planı: istek ve 'renk → görsel' notu görünür, hiçbir şey yazılmaz", async () => {
@@ -741,7 +741,7 @@ describe("varyasyon görselleri (renk -> mockup görseli)", () => {
     assert.equal(w[0].op, "updateVariationImages");
     assert.equal(w[0].method, "POST");
     assert.match(w[0].path, /\/variation-images$/);
-    assert.ok(step.notes.some((n) => /Black → görsel 1/.test(n) && /White → görsel 3/.test(n)));
+    assert.ok(step.notes.some((n) => /Black → image 1/.test(n) && /White → image 3/.test(n)));
   });
 
   test("içe aktarılan ilan: hiçbir zaman variation-images isteği gitmez", async () => {
@@ -818,7 +818,7 @@ describe("ilan çevirileri (Etsy listing translations)", () => {
     await push.runPush(id, depsOf(f));
     const row = (await prisma.listing.findUnique({ where: { id } }))!;
     assert.equal(row.syncStatus, "synced");
-    assert.ok(push.parsePushLog(row.pushLog)!.warnings.some((w) => /Çeviri \(de\) gönderilemedi/.test(w)));
+    assert.ok(push.parsePushLog(row.pushLog)!.warnings.some((w) => /translation \(de\) failed/.test(w)));
     assert.equal((await prisma.listingTranslation.findFirst({ where: { listingId: id } }))!.etsySyncedAt, null);
   });
 
@@ -842,7 +842,7 @@ describe("ilan çevirileri (Etsy listing translations)", () => {
     const step = plan.steps.find((s) => s.id === "translations")!;
     assert.deepEqual(step.requests.filter((r) => !r.read).map((r) => `${r.method} ${r.path}`), ["PUT /shops/9/listings/{listing_id}/translations/de"]);
     assert.deepEqual(step.alternatives.map((r) => r.method), ["POST"]);
-    assert.ok(step.notes.some((n) => /"tr" dili Etsy tarafından desteklenmiyor/.test(n)));
+    assert.ok(step.notes.some((n) => /Etsy does not support "tr"/.test(n)));
     assert.equal(await prisma.listingTranslation.count({ where: { listingId: id } }), 0);
   });
 
@@ -891,7 +891,7 @@ describe("hız sınırı", () => {
     await l.acquire();
     assert.ok(sleeps.some((s) => s >= 1000 - 1));
     l.noteResponse({ get: (n: string) => (n === "x-remaining-today" ? "0" : null) });
-    await assert.rejects(l.acquire(), /günlük/i);
+    await assert.rejects(l.acquire(), /daily/i);
   });
 });
 

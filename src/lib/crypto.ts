@@ -7,7 +7,7 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:cr
 function getKey(): Buffer {
   const secret = process.env.SESSION_SECRET;
   if (!secret || secret.length < 32) {
-    throw new Error("SESSION_SECRET ayarlanmamış veya çok kısa (en az 32 karakter).");
+    throw new Error("SESSION_SECRET must contain at least 32 characters.");
   }
   // v1 biçiminin sabit tuzu. Değiştirilirse kayıtlı OAuth belirteçleri çözülemez.
   return Buffer.from(hkdfSync("sha256", secret, "etsy-listeleme", "etsy-token-encryption", 32));
@@ -23,7 +23,7 @@ export function encrypt(text: string): string {
 
 export function decrypt(payload: string): string {
   const [version, iv, tag, data] = payload.split(".");
-  if (version !== "v1" || !iv || !tag || !data) throw new Error("Geçersiz şifreli veri.");
+  if (version !== "v1" || !iv || !tag || !data) throw new Error("Invalid encrypted data.");
   const decipher = createDecipheriv("aes-256-gcm", getKey(), Buffer.from(iv, "base64url"));
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([decipher.update(Buffer.from(data, "base64url")), decipher.final()]).toString("utf8");

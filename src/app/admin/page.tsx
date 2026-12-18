@@ -31,12 +31,12 @@ async function AdminBody() {
     return (
       <Card className="mx-auto mt-16 w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Yönetim</CardTitle>
+          <CardTitle>Administration</CardTitle>
         </CardHeader>
         <CardContent>
           <p role="alert" className="text-sm text-destructive">
-            Admin yapılandırması eksik: ADMIN_PASSWORD (en az 12 karakter) ve
-            SESSION_SECRET (en az 32 karakter) ayarlanmalı.
+            Admin setup is incomplete. Set ADMIN_PASSWORD (at least 12 characters) and
+            SESSION_SECRET (at least 32 characters).
           </p>
         </CardContent>
       </Card>
@@ -46,8 +46,8 @@ async function AdminBody() {
     return (
       <Card className="mx-auto mt-16 w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">Yönetim girişi</CardTitle>
-          <CardDescription>Veritabanı yöneticisi</CardDescription>
+          <CardTitle className="text-xl">Admin sign-in</CardTitle>
+          <CardDescription>Database manager</CardDescription>
         </CardHeader>
         <CardContent>
           <AdminLoginForm />
@@ -63,19 +63,19 @@ async function AdminBody() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Veritabanı tabloları</h1>
+        <h1 className="text-xl font-semibold">Database tables</h1>
         <form action={adminLogoutAction}>
           <Button type="submit" variant="outline" size="sm">
-            Çıkış
+            Sign out
           </Button>
         </form>
       </div>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Yedek</CardTitle>
+          <CardTitle className="text-base">Backup</CardTitle>
           <CardDescription>
-            Yedek dosyası Etsy ve Google jetonlarını içerir; gizli tutun, paylaşmayın. Drive&apos;a haftalık
-            otomatik yedek şifrelenir (SESSION_SECRET ile), son 8 yedek saklanır.
+            The backup contains Etsy and Google tokens. Keep it private and do not share it.
+            Weekly Drive backups are encrypted with SESSION_SECRET. The eight most recent backups are kept.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -86,15 +86,15 @@ async function AdminBody() {
               href="/admin/backup"
               className="inline-flex h-8 items-center rounded-md border px-3 text-sm hover:bg-muted"
             >
-              Yedeği indir (JSON)
+              Download backup (JSON)
             </a>
             <BackupNowButton />
           </div>
           <p className="text-sm text-muted-foreground">
-            Son Drive yedeği:{" "}
+            Last Drive backup —{" "}
             {last ? (
               <span className={last.ok ? undefined : "text-destructive"}>
-                {new Intl.DateTimeFormat("tr-TR", {
+                {new Intl.DateTimeFormat("en-US", {
                   timeZone: "Europe/Istanbul",
                   dateStyle: "medium",
                   timeStyle: "short",
@@ -102,7 +102,7 @@ async function AdminBody() {
                 — {last.label}
               </span>
             ) : (
-              "henüz yok"
+              "None yet"
             )}
           </p>
         </CardContent>
@@ -110,9 +110,9 @@ async function AdminBody() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Tablo</TableHead>
-            <TableHead className="text-right">Satır</TableHead>
-            <TableHead className="text-right">Sütun</TableHead>
+            <TableHead>Table</TableHead>
+            <TableHead className="text-right">Rows</TableHead>
+            <TableHead className="text-right">Columns</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

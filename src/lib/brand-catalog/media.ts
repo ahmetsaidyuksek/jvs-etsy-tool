@@ -33,12 +33,12 @@ export async function listModelMedia(modelId: string): Promise<ModelMediaDTO[]> 
 
 async function modelInfo(modelId: string) {
   const m = await prisma.catalogModel.findUnique({ where: { id: modelId }, select: { id: true, code: true, name: true, brand: { select: { name: true } } } });
-  if (!m) throw new UploadError("Model bulunamadı.");
+  if (!m) throw new UploadError("Model not found.");
   return { ...m, prefix: [m.brand.name, m.code || m.name].join(" "), folder: `${m.brand.name} ${m.code || m.name}`.trim().slice(0, 100) };
 }
 
 async function modelFolder(modelId: string): Promise<string> {
-  if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar → Google Drive.");
+  if (!(await getConnectionInfo())) throw new UploadError("Connect Google Drive in Settings.");
   const m = await modelInfo(modelId);
   const root = await ensureFeatureFolder("catalog", await categoryIdOfModels([modelId]));
   return (await ensureFolderPath(root, m.folder)).id;
@@ -48,13 +48,13 @@ export type PrepareModelMediaInput = { modelId: string; title: string; mimeType:
 
 /** Satir (pending) + Drive resumable oturumu. Dosya baytlari sunucudan gecmez. */
 export async function prepareModelMedia(v: PrepareModelMediaInput, origin: string): Promise<{ id: string; fileName: string; uploadUrl: string }> {
-  if (!(MODEL_MEDIA_MIME as readonly string[]).includes(v.mimeType)) throw new UploadError("Yalnızca PNG, JPG ya da WEBP.");
-  if (v.size <= 0 || v.size > MAX_MODEL_MEDIA_BYTES) throw new UploadError("Dosya en fazla 20 MB olabilir.");
+  if (!(MODEL_MEDIA_MIME as readonly string[]).includes(v.mimeType)) throw new UploadError("Only PNG, JPG or WebP files are supported.");
+  if (v.size <= 0 || v.size > MAX_MODEL_MEDIA_BYTES) throw new UploadError("Maximum file size is 20 MB.");
   const title = cleanTitle(v.title);
-  if (!title) throw new UploadError("Görsele bir ad ver (ör. Size Chart).");
+  if (!title) throw new UploadError("Name the image (e.g. Size Chart).");
   const m = await modelInfo(v.modelId);
   const existing = await prisma.modelMedia.findMany({ where: { modelId: m.id }, select: { fileName: true, rank: true } });
-  if (existing.length >= MAX_MODEL_MEDIA) throw new UploadError(`Bir modelde en fazla ${MAX_MODEL_MEDIA} sabit görsel olabilir.`);
+  if (existing.length >= MAX_MODEL_MEDIA) throw new UploadError(`A model can have up to ${MAX_MODEL_MEDIA} fixed images.`);
   const folderId = await modelFolder(m.id);
   const fileName = mediaFileName(m.prefix, title, v.mimeType, existing.map((e) => e.fileName));
   const row = await prisma.modelMedia.create({
@@ -76,14 +76,14 @@ export async function prepareModelMedia(v: PrepareModelMediaInput, origin: strin
     return { id: row.id, fileName, uploadUrl };
   } catch (err) {
     await prisma.modelMedia.deleteMany({ where: { id: row.id } });
-    throw new UploadError(message(err, "Yükleme oturumu açılamadı."));
+    throw new UploadError(message(err, "Could not start upload."));
   }
 }
 
 /** Yuklenen dosyayi Drive'dan dogrular (klasor + boyut) ve satiri "uploaded" yapar. */
 export async function completeModelMedia(id: string, driveFileId: string): Promise<ModelMediaDTO[]> {
   const row = await prisma.modelMedia.findUnique({ where: { id } });
-  if (!row) throw new UploadError("Görsel kaydı bulunamadı.");
+  if (!row) throw new UploadError("Image record not found.");
   const fail = async (msg: string): Promise<never> => {
     await prisma.modelMedia.updateMany({ where: { id, status: { not: "uploaded" } }, data: { status: "failed" } });
     throw new UploadError(msg);
@@ -93,15 +93,15 @@ export async function completeModelMedia(id: string, driveFileId: string): Promi
     try {
       meta = await getUploadedFile(driveFileId);
     } catch (err) {
-      return fail(message(err, "Yüklenen dosya doğrulanamadı."));
+      return fail(message(err, "Could not verify uploaded file."));
     }
     const folderId = await modelFolder(row.modelId);
-    if (!meta.parents?.includes(folderId)) return fail("Dosya beklenen klasörde değil.");
-    if (Number(meta.size) !== row.sizeBytes) return fail("Dosya boyutu beklenenle eşleşmiyor; yükleme eksik olabilir.");
+    if (!meta.parents?.includes(folderId)) return fail("The file is in the wrong folder.");
+    if (Number(meta.size) !== row.sizeBytes) return fail("File size mismatch. The upload may be incomplete.");
     try {
       await prisma.modelMedia.update({ where: { id }, data: { status: "uploaded", driveFileId: meta.id } });
     } catch {
-      return fail("Dosya kaydedilemedi.");
+      return fail("Could not save file.");
     }
   }
   return listModelMedia(row.modelId);
@@ -114,9 +114,9 @@ export async function failModelMedia(id: string): Promise<void> {
 /** Ad degistirir; dosya adi da yenilenir (Drive'da en iyi caba). */
 export async function renameModelMedia(id: string, rawTitle: string): Promise<ModelMediaDTO[]> {
   const row = await prisma.modelMedia.findUnique({ where: { id } });
-  if (!row) throw new UploadError("Görsel kaydı bulunamadı.");
+  if (!row) throw new UploadError("Image record not found.");
   const title = cleanTitle(rawTitle);
-  if (!title) throw new UploadError("Ad boş olamaz.");
+  if (!title) throw new UploadError("Name is required.");
   const m = await modelInfo(row.modelId);
   const others = await prisma.modelMedia.findMany({ where: { modelId: row.modelId, id: { not: id } }, select: { fileName: true } });
   const fileName = mediaFileName(m.prefix, title, row.mimeType, others.map((o) => o.fileName));
@@ -138,7 +138,7 @@ export async function setModelMediaInclude(id: string, include: boolean): Promis
 
 export async function moveModelMedia(id: string, dir: "up" | "down"): Promise<ModelMediaDTO[]> {
   const row = await prisma.modelMedia.findUnique({ where: { id } });
-  if (!row) throw new UploadError("Görsel kaydı bulunamadı.");
+  if (!row) throw new UploadError("Image record not found.");
   const ids = (await listModelMedia(row.modelId)).map((m) => m.id);
   const i = ids.indexOf(id);
   const j = dir === "up" ? i - 1 : i + 1;
@@ -152,12 +152,12 @@ export async function moveModelMedia(id: string, dir: "up" | "down"): Promise<Mo
 /** Siler: Drive dosyasi COPE tasinir (kalici silme yok), satir silinir. */
 export async function deleteModelMedia(id: string): Promise<ModelMediaDTO[]> {
   const row = await prisma.modelMedia.findUnique({ where: { id } });
-  if (!row) throw new UploadError("Görsel kaydı bulunamadı.");
+  if (!row) throw new UploadError("Image record not found.");
   if (row.driveFileId) {
     try {
       await trashFile(row.driveFileId);
     } catch (err) {
-      if (!(err instanceof DriveError && err.status === 404)) throw new UploadError(`Drive dosyası çöpe taşınamadı: ${message(err, "bilinmeyen hata")}`);
+      if (!(err instanceof DriveError && err.status === 404)) throw new UploadError(`Could not move Drive file to trash: ${message(err, "unknown error")}`);
     }
   }
   await prisma.modelMedia.delete({ where: { id } });

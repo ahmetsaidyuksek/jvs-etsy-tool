@@ -29,10 +29,10 @@ export function checkFile(file: File, kind: "image" | "video"): string | null {
   const mime = guessMime(file);
   const allowed: readonly string[] = kind === "video" ? VIDEO_MIME_TYPES : IMAGE_MIME_TYPES;
   if (!allowed.includes(mime)) {
-    return kind === "video" ? `${file.name}: video MP4 veya MOV olmalı.` : `${file.name}: görsel PNG, JPEG veya WebP olmalı.`;
+    return kind === "video" ? `${file.name}: select an MP4 or MOV video.` : `${file.name}: select a PNG, JPEG or WebP image.`;
   }
-  if (file.size <= 0) return `${file.name}: dosya boş.`;
-  if (file.size > MAX_MEDIA_BYTES) return `${file.name}: dosya 100 MB'den büyük.`;
+  if (file.size <= 0) return `${file.name}: empty file.`;
+  if (file.size > MAX_MEDIA_BYTES) return `${file.name}: file exceeds 100 MB.`;
   return null;
 }
 
@@ -46,7 +46,7 @@ export function readImageSize(file: File): Promise<{ width: number; height: numb
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error(`${file.name}: görsel okunamadı.`));
+      reject(new Error(`${file.name}: unreadable image.`));
     };
     img.src = url;
   });
@@ -67,12 +67,12 @@ export function readVideoMeta(file: File): Promise<{ durationSec: number; width:
     video.onloadedmetadata = () => {
       const meta = { durationSec: video.duration, width: video.videoWidth, height: video.videoHeight };
       done();
-      if (!Number.isFinite(meta.durationSec)) reject(new Error(`${file.name}: video süresi okunamadı.`));
+      if (!Number.isFinite(meta.durationSec)) reject(new Error(`${file.name}: unknown video duration.`));
       else resolve(meta);
     };
     video.onerror = () => {
       done();
-      reject(new Error(`${file.name}: video okunamadı (tarayıcı bu biçimi çözemiyor olabilir).`));
+      reject(new Error(`${file.name}: video unreadable or unsupported by this browser.`));
     };
     video.src = url;
   });
@@ -81,7 +81,7 @@ export function readVideoMeta(file: File): Promise<{ durationSec: number; width:
 export function checkVideoDuration(sec: number): string | null {
   return isVideoDurationOk(sec)
     ? null
-    : `Video süresi ${Math.round(sec * 10) / 10} sn; Etsy ${VIDEO_MIN_SEC}–${VIDEO_MAX_SEC} saniye arası kabul eder.`;
+    : `Video length: ${Math.round(sec * 10) / 10} seconds. Etsy accepts ${VIDEO_MIN_SEC}–${VIDEO_MAX_SEC} seconds.`;
 }
 
 export function formatBytes(n: number): string {
@@ -101,20 +101,20 @@ export async function convertWebpToJpeg(file: File): Promise<File> {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error(`${file.name}: görsel okunamadı.`));
+      el.onerror = () => reject(new Error(`${file.name}: unreadable image.`));
       el.src = url;
     });
     const canvas = document.createElement("canvas");
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error(`${file.name}: JPEG'e dönüştürülemedi.`);
+    if (!ctx) throw new Error(`${file.name}: JPEG conversion failed.`);
     // JPEG saydamlik tasimaz: beyaz zemin
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
-    if (!blob) throw new Error(`${file.name}: JPEG'e dönüştürülemedi.`);
+    if (!blob) throw new Error(`${file.name}: JPEG conversion failed.`);
     return new File([blob], file.name.replace(/\.webp$/i, "") + ".jpg", { type: "image/jpeg", lastModified: file.lastModified });
   } finally {
     URL.revokeObjectURL(url);

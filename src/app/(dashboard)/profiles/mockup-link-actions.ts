@@ -36,41 +36,41 @@ async function done(profileId: string, added?: number): Promise<LinkResult> {
   return { ok: true, data: { links: await getProfileLinks(profileId), added } };
 }
 
-/** Mockup'lari profilin bir rengine baglar (color = null: renk varyasyonu olmayan profil, "Tüm ürün"). */
+/** Mockup'lari profilin bir rengine baglar (color = null: renk varyasyonu olmayan profil, "Whole product"). */
 export async function linkMockupsAction(profileId: string, color: string | null, mockupIds: string[]): Promise<LinkResult> {
   await requireSession();
   const p = z.object({ profileId: id64, color: colorValue.nullable(), mockupIds: z.array(id64).min(1).max(500) }).safeParse({ profileId, color, mockupIds });
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     const added = await linkMockupsToProfile(p.data.profileId, p.data.mockupIds, p.data.color);
     return await done(p.data.profileId, added);
   } catch (err) {
-    return fail(err, "Mockup'lar bağlanamadı.");
+    return fail(err, "Could not link the mockups.");
   }
 }
 
-/** "Otomatik eşleştir": adı profil rengiyle aynı olan (büyük/küçük harf duyarsız) bağlı olmayan mockup'ları bağlar. */
+/** "Match automatically": adı profil rengiyle aynı olan (büyük/küçük harf duyarsız) bağlı olmayan mockup'ları bağlar. */
 export async function autoMatchAction(profileId: string, colors: string[]): Promise<LinkResult> {
   await requireSession();
   const p = z.object({ profileId: id64, colors: z.array(colorValue).max(200) }).safeParse({ profileId, colors });
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     const added = await autoMatchProfile(p.data.profileId, p.data.colors);
     return await done(p.data.profileId, added);
   } catch (err) {
-    return fail(err, "Otomatik eşleştirme başarısız.");
+    return fail(err, "Automatic matching failed.");
   }
 }
 
 export async function unlinkMockupAction(profileId: string, mockupId: string): Promise<LinkResult> {
   await requireSession();
   const p = z.object({ profileId: id64, mockupId: id64 }).safeParse({ profileId, mockupId });
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     await unlinkMockupFromProfile(p.data.profileId, p.data.mockupId);
     return await done(p.data.profileId);
   } catch (err) {
-    return fail(err, "Bağlantı kaldırılamadı.");
+    return fail(err, "Could not remove the link.");
   }
 }
 
@@ -78,36 +78,36 @@ export async function unlinkMockupAction(profileId: string, mockupId: string): P
 export async function setLinkColorAction(profileId: string, mockupId: string, color: string | null): Promise<LinkResult> {
   await requireSession();
   const p = z.object({ profileId: id64, mockupId: id64, color: colorValue.nullable() }).safeParse({ profileId, mockupId, color });
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     await setLinkColorValue(p.data.profileId, p.data.mockupId, p.data.color);
     return await done(p.data.profileId);
   } catch (err) {
-    return fail(err, "Renk atanamadı.");
+    return fail(err, "Could not assign a color.");
   }
 }
 
 export async function moveLinkAction(profileId: string, mockupId: string, dir: "up" | "down"): Promise<LinkResult> {
   await requireSession();
   const p = z.object({ profileId: id64, mockupId: id64, dir: z.enum(["up", "down"]) }).safeParse({ profileId, mockupId, dir });
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     await moveProfileLink(p.data.profileId, p.data.mockupId, p.data.dir);
     return await done(p.data.profileId);
   } catch (err) {
-    return fail(err, "Sıra değiştirilemedi.");
+    return fail(err, "Could not change the order.");
   }
 }
 
-/** "Ana görsel" işareti (profil + renk başına en fazla bir tane; yeni ana, aynı renkteki eskisini kaldırır). */
+/** "Primary image" işareti (profil + renk başına en fazla bir tane; yeni ana, aynı renkteki eskisini kaldırır). */
 export async function setLinkPrimaryAction(profileId: string, mockupId: string, primary: boolean): Promise<LinkResult> {
   await requireSession();
   const p = z.object({ profileId: id64, mockupId: id64, primary: z.boolean() }).safeParse({ profileId, mockupId, primary });
-  if (!p.success) return { ok: false, error: "Geçersiz istek." };
+  if (!p.success) return { ok: false, error: "Invalid request." };
   try {
     await setLinkPrimary(p.data.profileId, p.data.mockupId, p.data.primary);
     return await done(p.data.profileId);
   } catch (err) {
-    return fail(err, "Ana görsel işareti değiştirilemedi.");
+    return fail(err, "Could not change the primary image.");
   }
 }

@@ -48,8 +48,8 @@ export function countStatuses(statuses: readonly PairStatus[]): StatusCounts {
 
 /** "Cift 3/12 · dosya 5/8" */
 export function progressLabel(pairIndex: number, pairTotal: number, fileDone: number, fileTotal: number): string {
-  const base = `Çift ${Math.min(pairIndex, pairTotal)}/${pairTotal}`;
-  return fileTotal > 0 ? `${base} · dosya ${fileDone}/${fileTotal}` : base;
+  const base = `Pair ${Math.min(pairIndex, pairTotal)}/${pairTotal}`;
+  return fileTotal > 0 ? `${base} · file ${fileDone}/${fileTotal}` : base;
 }
 
 /** Genel ilerleme yuzdesi (0..100): tamamlanan ciftler + mevcut ciftin dosya orani. */
@@ -98,7 +98,7 @@ export async function runQueue(opts: {
     try {
       outcome = await opts.run(key, i);
     } catch (err) {
-      outcome = { ok: false, error: err instanceof Error && err.message ? err.message : "Yükleme başarısız oldu." };
+      outcome = { ok: false, error: err instanceof Error && err.message ? err.message : "Upload failed." };
     }
     if (outcome.ok) result.done.push(key);
     else result.failed.push({ key, error: outcome.error });

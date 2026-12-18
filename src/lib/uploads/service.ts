@@ -20,7 +20,7 @@ import { MAX_DESIGNS_PER_SKU } from "./types";
 export { UploadError };
 
 async function assertConnected(): Promise<void> {
-  if (!(await getConnectionInfo())) throw new UploadError("Google Drive bağlı değil. Ayarlar'dan bağlanın.");
+  if (!(await getConnectionInfo())) throw new UploadError("Connect Google Drive in Settings.");
 }
 
 async function openSession(
@@ -38,7 +38,7 @@ async function openSession(
     });
     return { skuFileId: skuFile.id, uploadUrl };
   } catch (err) {
-    const error = message(err, "Yükleme oturumu açılamadı.");
+    const error = message(err, "Could not start upload.");
     await prisma.skuFile.update({ where: { id: skuFile.id }, data: { status: "failed" } });
     return { skuFileId: skuFile.id, uploadUrl: null, error };
   }
@@ -102,7 +102,7 @@ export async function prepareUpload(input: PrepareUploadInput, origin: string): 
 
   const sectionIds = [...new Set(input.skus.map((g) => g.sectionId))];
   const sections = await prisma.section.findMany({ where: { id: { in: sectionIds } }, select: { id: true } });
-  if (sections.length !== sectionIds.length) throw new UploadError("Seçilen bölümlerden biri bulunamadı.");
+  if (sections.length !== sectionIds.length) throw new UploadError("Selected section missing.");
 
   const result = new Map<string, PreparedSku>();
   const reserved = new Map<string, { skuId: string; code: string }>();
@@ -114,7 +114,7 @@ export async function prepareUpload(input: PrepareUploadInput, origin: string): 
       const skus = await reserveSkus(sectionId, group.length);
       group.forEach((g, i) => reserved.set(g.clientKey, { skuId: skus[i].id, code: skus[i].code }));
     } catch (err) {
-      const error = message(err, "SKU kodları ayrılamadı.");
+      const error = message(err, "Could not reserve SKU codes.");
       for (const g of group) {
         result.set(g.clientKey, { clientKey: g.clientKey, skuId: null, code: null, sectionId, designs: [], error });
       }
@@ -131,7 +131,7 @@ export async function prepareUpload(input: PrepareUploadInput, origin: string): 
       base.designs = await createDesigns({ id: skuId, code }, folder.driveFolderId, 1, g.designs, origin);
     } catch (err) {
       // SKU taslak olarak bölümde kalır; kullanıcı oradan silebilir.
-      base.error = message(err, "Tasarım klasörü hazırlanamadı.");
+      base.error = message(err, "Could not prepare design folder.");
     }
     result.set(g.clientKey, base);
   });
@@ -143,18 +143,18 @@ export async function prepareUpload(input: PrepareUploadInput, origin: string): 
 export async function addDesigns(input: AddDesignsInput, origin: string): Promise<{ sku: PreparedSku }> {
   await assertConnected();
   const sku = await prisma.sku.findUnique({ where: { id: input.skuId }, select: { id: true, code: true, sectionId: true } });
-  if (!sku) throw new UploadError("SKU bulunamadı.");
+  if (!sku) throw new UploadError("SKU not found.");
   const folder = await ensureSkuFolder(sku.id).catch((err) => {
-    throw new UploadError(message(err, "Tasarım klasörü hazırlanamadı."));
+    throw new UploadError(message(err, "Could not prepare design folder."));
   });
   const max = await prisma.skuDesign.aggregate({ where: { skuId: sku.id }, _max: { number: true } });
   const start = (max._max.number ?? 0) + 1;
-  if (start - 1 + input.designs.length > MAX_DESIGNS_PER_SKU) throw new UploadError(`Bir SKU'da en fazla ${MAX_DESIGNS_PER_SKU} tasarım olabilir.`);
+  if (start - 1 + input.designs.length > MAX_DESIGNS_PER_SKU) throw new UploadError(`Up to ${MAX_DESIGNS_PER_SKU} designs per SKU.`);
   let designs: PreparedDesign[];
   try {
     designs = await createDesigns(sku, folder.driveFolderId, start, input.designs, origin);
   } catch (err) {
-    throw new UploadError(message(err, "Tasarımlar hazırlanamadı (aynı anda başka bir ekleme yapılmış olabilir)."));
+    throw new UploadError(message(err, "Could not prepare designs. Another upload may be in progress."));
   }
   return { sku: { clientKey: sku.id, skuId: sku.id, code: sku.code, sectionId: sku.sectionId, designs } };
 }
@@ -163,7 +163,7 @@ export async function addDesigns(input: AddDesignsInput, origin: string): Promis
 export async function completeFile(skuFileId: string, driveFileId: string, contentHash?: string | null): Promise<{ skuId: string }> {
   await assertConnected();
   const row = await prisma.skuFile.findUnique({ where: { id: skuFileId }, include: { sku: true } });
-  if (!row) throw new UploadError("Dosya kaydı bulunamadı.");
+  if (!row) throw new UploadError("File record not found.");
   if (row.status === "uploaded" && row.driveFileId === driveFileId) return { skuId: row.skuId };
   const folderId = row.sku.driveFolderId;
 
@@ -171,22 +171,22 @@ export async function completeFile(skuFileId: string, driveFileId: string, conte
     await prisma.skuFile.updateMany({ where: { id: row.id, status: { not: "uploaded" } }, data: { status: "failed" } });
     throw new UploadError(msg);
   };
-  if (!folderId) return fail("SKU klasörü bulunamadı.");
+  if (!folderId) return fail("SKU folder not found.");
 
   let meta;
   try {
     meta = await getUploadedFile(driveFileId);
   } catch (err) {
-    return fail(message(err, "Yüklenen dosya doğrulanamadı."));
+    return fail(message(err, "Could not verify uploaded file."));
   }
-  if (!meta.parents?.includes(folderId)) return fail("Dosya beklenen klasörde değil.");
-  if (Number(meta.size) !== row.sizeBytes) return fail("Dosya boyutu beklenenle eşleşmiyor; yükleme eksik olabilir.");
+  if (!meta.parents?.includes(folderId)) return fail("The file is in the wrong folder.");
+  if (Number(meta.size) !== row.sizeBytes) return fail("File size mismatch. The upload may be incomplete.");
 
   try {
     await prisma.skuFile.update({ where: { id: row.id }, data: { status: "uploaded", driveFileId: meta.id, ...(contentHash ? { contentHash } : {}) },
     });
   } catch {
-    return fail("Dosya kaydedilemedi (bu Drive dosyası başka bir kayda bağlı olabilir).");
+    return fail("Could not save file. It may already be linked to another record.");
   }
   // SKU, her tasarımın ön dosyası yüklenince "ready" olur.
   await refreshSku(row.skuId);
@@ -222,8 +222,8 @@ export async function failFile(skuFileId: string): Promise<void> {
 export async function retryFile(skuFileId: string, origin: string): Promise<{ uploadUrl: string }> {
   await assertConnected();
   const row = await prisma.skuFile.findUnique({ where: { id: skuFileId }, include: { sku: true } });
-  if (!row) throw new UploadError("Dosya kaydı bulunamadı.");
-  if (row.status === "uploaded") throw new UploadError("Bu dosya zaten yüklenmiş.");
+  if (!row) throw new UploadError("File record not found.");
+  if (row.status === "uploaded") throw new UploadError("File already uploaded.");
   const folderId = row.sku.driveFolderId ?? (await ensureSkuFolder(row.skuId)).driveFolderId;
   try {
     const { uploadUrl } = await createResumableUpload({
@@ -236,7 +236,7 @@ export async function retryFile(skuFileId: string, origin: string): Promise<{ up
     await prisma.skuFile.update({ where: { id: row.id }, data: { status: "pending" } });
     return { uploadUrl };
   } catch (err) {
-    throw new UploadError(message(err, "Yükleme oturumu açılamadı."));
+    throw new UploadError(message(err, "Could not start upload."));
   }
 }
 
@@ -246,14 +246,14 @@ export async function retryFile(skuFileId: string, origin: string): Promise<{ up
  */
 export async function deleteSku(skuId: string): Promise<{ sectionId: string }> {
   const sku = await prisma.sku.findUnique({ where: { id: skuId }, include: { _count: { select: { listings: true } } } });
-  if (!sku) throw new UploadError("Tasarım bulunamadı.");
-  if (sku._count.listings > 0) throw new UploadError("Bu tasarımın ilanı var; silinemez.");
+  if (!sku) throw new UploadError("Design not found.");
+  if (sku._count.listings > 0) throw new UploadError("Cannot delete a design linked to a listing.");
   if (sku.driveFolderId) {
     try {
       await trashFile(sku.driveFolderId);
     } catch (err) {
       if (!(err instanceof DriveError && err.status === 404)) {
-        throw new UploadError(`Drive klasörü çöpe taşınamadı: ${message(err, "bilinmeyen hata")}`);
+        throw new UploadError(`Could not trash Drive folder: ${message(err, "unknown error")}`);
       }
     }
   }

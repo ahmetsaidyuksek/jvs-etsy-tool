@@ -21,7 +21,7 @@ function useSel(): Ctx {
   return c;
 }
 
-/** Sunucuda cizilen profil kartlarina onay kutusu + "Seçilenleri sil" cubugu ekler (yalnizca profiller icin; metinler profiles.* anahtarlarindan). */
+/** Sunucuda cizilen profil kartlarina onay kutusu + "Delete selected" cubugu ekler (yalnizca profiller icin; metinler profiles.* anahtarlarindan). */
 export function SelectionProvider({ kind, children }: { kind: TrashKind; children: ReactNode }) {
   const t = useT();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());

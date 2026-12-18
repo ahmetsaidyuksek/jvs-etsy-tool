@@ -10,8 +10,8 @@ export type GarmentShape = "short" | "long" | "bottom";
 /** Modelin turu/adindan giysi bicimi: uzun kol (long sleeve, sweatshirt, hoodie), alt giyim (sort, pantolon) ya da kisa kol. */
 export function garmentShape(kind: string, name = ""): GarmentShape {
   const s = `${kind} ${name}`.toLowerCase();
-  if (/\bshorts?\b|şort|jogger|pant|pantolon|legging/.test(s) && !/short sleeve/.test(s)) return "bottom";
-  if (/long sleeve|longsleeve|uzun kol|sweat|hood|crewneck|crew neck|jacket|ceket|kapüşon/.test(s)) return "long";
+  if (/\bshorts?\b|şort|jogger|pant|pantolon|legging/.test(s) && !/short[ -]sleeve/.test(s)) return "bottom";
+  if (/long[ -]sleeve|longsleeve|uzun kol|sweat|hood|crewneck|crew neck|jacket|ceket|kapüşon/.test(s)) return "long";
   return "short";
 }
 

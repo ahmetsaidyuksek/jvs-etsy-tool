@@ -76,7 +76,7 @@ test("fiyat degisimi: etkilenen hucreler ve ilan fiyati", () => {
   assert.equal(d.variationsChanged, false);
   assert.equal(d.desired.priceCents, 2699);
   assert.ok(d.desired.priceMatrix.every((e) => e.priceCents === 2699));
-  assert.ok(d.lines.includes("Fiyat $24.99 → $26.99"));
+  assert.ok(d.lines.includes("Price $24.99 → $26.99"));
   assert.ok(d.lines.some((x) => x.startsWith("S/White $24.99 → $26.99")));
 });
 
@@ -162,7 +162,7 @@ test("sabit gorseller sonra: mockup sirasi korunur", () => {
     ["m1", "m2", "new:f1", "new:f2"],
   );
   assert.deepEqual(d.desiredImages.map((x) => x.rank), [1, 2, 3, 4]);
-  assert.deepEqual(d.lines, ["+2 sabit görsel"]);
+  assert.deepEqual(d.lines, ["+2 fixed images"]);
 });
 
 test("sabit gorseller once: onde yer alir, mockup sirasi korunur, eski sabit degisir", () => {
@@ -180,7 +180,7 @@ test("sabit gorseller once: onde yer alir, mockup sirasi korunur, eski sabit deg
     ["x2", "new:new1", "m1", "m2"],
   );
   assert.deepEqual(d.removeIds, ["x1"]);
-  assert.deepEqual(d.lines, ["+1 sabit görsel", "−1 sabit görsel"]);
+  assert.deepEqual(d.lines, ["+1 fixed images", "−1 fixed images"]);
 });
 
 test("ayni sabit gorseller ama konum degisti: yalnizca yeniden siralama", () => {
@@ -198,11 +198,11 @@ test("ayni sabit gorseller ama konum degisti: yalnizca yeniden siralama", () => 
 
 test("video eklenir / degisir / silinir", () => {
   const l = listingFor(profile());
-  assert.deepEqual(diffMedia(media({ videoDriveFileId: "v1" }), l).lines, ["Video eklenecek"]);
+  assert.deepEqual(diffMedia(media({ videoDriveFileId: "v1" }), l).lines, ["Video will be added"]);
   const withVideo = listingFor(profile(), "any", { videoDriveFileId: "v1" });
-  assert.deepEqual(diffMedia(media({ videoDriveFileId: "v2" }), withVideo).lines, ["Video değişecek"]);
+  assert.deepEqual(diffMedia(media({ videoDriveFileId: "v2" }), withVideo).lines, ["Video will change"]);
   const cleared = diffMedia(media({ videoDriveFileId: null }), withVideo);
-  assert.deepEqual(cleared.lines, ["Video kaldırılacak"]);
+  assert.deepEqual(cleared.lines, ["Video will be removed"]);
   assert.equal(cleared.desiredVideo, null);
   assert.equal(cleared.videoChanged, true);
   assert.equal(cleared.photosChanged, false);
@@ -307,10 +307,10 @@ test("yayilim: kip degisimi Turkce satirla bildirilir ve kilitsiz ilana uygulani
   assert.equal(d.modeChanged, true);
   assert.equal(d.changed, true);
   assert.equal(d.priceChanged, true);
-  assert.ok(d.lines.includes("Fiyat kipi: Otomatik → Değişmesin"));
+  assert.ok(d.lines.includes("Pricing mode: Auto → No change"));
   const l2 = listingFor(profile({ priceVaryOn: "none" }), "any", { priceVaryOn: "none" });
   const d2 = diffPricing(profile({ priceVaryOn: "size" }), l2);
-  assert.ok(d2.lines.includes("Fiyat kipi: Değişmesin → Bedene göre"));
+  assert.ok(d2.lines.includes("Pricing mode: No change → By size"));
   assert.equal(planListing(profile({ priceVaryOn: "size" }), media(), l2).pricing.apply, true);
 });
 
@@ -320,12 +320,12 @@ test("yayilim: etkin/devre disi sayisi degisimi bildirilir", () => {
   const d = diffPricing(profile({ cellOverrides: [off] }), l);
   assert.equal(d.enabledChanged, true);
   assert.equal(d.priceChanged, true);
-  assert.ok(d.lines.includes("Etkin kombinasyon 6 → 5"));
+  assert.ok(d.lines.includes("Active combinations 6 → 5"));
   assert.equal(d.desired.priceMatrix.filter((e) => e.enabled === false).length, 1);
   // Ayni sayida ama farkli kombinasyon
   const l2 = listingFor(profile({ cellOverrides: [off] }));
   const d2 = diffPricing(profile({ cellOverrides: [{ ...off, size: "M" }] }), l2);
-  assert.ok(d2.lines.includes("2 kombinasyonun etkin durumu değişiyor"));
+  assert.ok(d2.lines.includes("Availability changes for 2 combinations"));
   // Hicbiri etkin degilse engellenir
   const all = profile().sizes.flatMap((s) => profile().colors.map((c) => ({ size: s.value, color: c.value, priceCents: null, costCents: null, enabled: false })));
   const blocked = planListing(profile({ cellOverrides: all }), media(), l);

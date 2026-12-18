@@ -30,7 +30,7 @@ function fail(err: unknown, fallback: string): { ok: false; error: string } {
 export async function prepareUploadAction(input: PrepareUploadInput): Promise<UploadActionResult<PrepareUploadResult>> {
   await requireSession();
   const parsed = prepareUploadSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid value." };
   const o = await verifiedOrigin(parsed.data.origin);
   if (!o.ok) return o;
   try {
@@ -42,7 +42,7 @@ export async function prepareUploadAction(input: PrepareUploadInput): Promise<Up
       action: "upload.designs",
       entityType: "sku",
       entityId: okSkus.length === 1 ? okSkus[0].skuId : null,
-      label: `Tasarım yükleme: ${okSkus.length} SKU, ${files} dosya`,
+      label: `Prepared ${files} design file${files === 1 ? "" : "s"} for upload across ${okSkus.length} SKU${okSkus.length === 1 ? "" : "s"}`,
       details: { skus: okSkus.length, files, failed: failedSkus, sectionId: okSkus.length === 1 ? okSkus[0].sectionId : null },
       level: failedSkus > 0 ? "warn" : "info",
     });
@@ -50,7 +50,7 @@ export async function prepareUploadAction(input: PrepareUploadInput): Promise<Up
     revalidatePath("/tasarim-yukle");
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Yükleme hazırlanamadı.");
+    return fail(err, "Could not prepare the upload.");
   }
 }
 
@@ -58,7 +58,7 @@ export async function prepareUploadAction(input: PrepareUploadInput): Promise<Up
 export async function prepareAddDesignsAction(input: AddDesignsInput): Promise<UploadActionResult<{ sku: PreparedSku }>> {
   await requireSession();
   const parsed = addDesignsSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid value." };
   const o = await verifiedOrigin(parsed.data.origin);
   if (!o.ok) return o;
   try {
@@ -67,29 +67,29 @@ export async function prepareAddDesignsAction(input: AddDesignsInput): Promise<U
       action: "upload.designs",
       entityType: "sku",
       entityId: data.sku.skuId,
-      label: `Tasarım eklendi${data.sku.code ? `: ${data.sku.code}` : ""}`,
+      label: `Added design${data.sku.code ? ` for ${data.sku.code}` : ""}`,
       details: { skus: 1, designs: data.sku.designs.length, files: data.sku.designs.reduce((m, d) => m + d.files.length, 0), sectionId: data.sku.sectionId, code: data.sku.code },
     });
     revalidatePath("/bolumler", "layout");
     revalidatePath("/mockup");
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Tasarımlar eklenemedi.");
+    return fail(err, "Could not add designs.");
   }
 }
 
 const idSchema = z.string().min(1).max(64);
-const driveIdSchema = z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, "Geçersiz Drive kimliği.");
+const driveIdSchema = z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, "Invalid Drive ID.");
 
 export async function completeFileAction(input: { skuFileId: string; driveFileId: string; contentHash?: string | null }): Promise<UploadActionResult> {
   await requireSession();
   const parsed = z.object({ skuFileId: idSchema, driveFileId: driveIdSchema, contentHash: z.string().regex(HASH_RE).nullish() }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid value." };
   try {
     await completeFile(parsed.data.skuFileId, parsed.data.driveFileId, parsed.data.contentHash);
     return { ok: true };
   } catch (err) {
-    return fail(err, "Dosya doğrulanamadı.");
+    return fail(err, "Could not verify the file.");
   }
 }
 
@@ -97,26 +97,26 @@ export async function failFileAction(skuFileId: string, message?: string): Promi
   await requireSession();
   void message; // Mesaj yalnızca istemcide gösterilir; veritabanında saklanmaz.
   const parsed = idSchema.safeParse(skuFileId);
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: "Invalid value." };
   try {
     await failFile(parsed.data);
     return { ok: true };
   } catch (err) {
-    return fail(err, "Durum kaydedilemedi.");
+    return fail(err, "Could not save the status.");
   }
 }
 
 export async function retryFileAction(skuFileId: string): Promise<UploadActionResult<{ uploadUrl: string }>> {
   await requireSession();
   const parsed = idSchema.safeParse(skuFileId);
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: "Invalid value." };
   const origin = await requestOrigin();
-  if (!origin) return { ok: false, error: "İstek kaynağı belirlenemedi." };
+  if (!origin) return { ok: false, error: "Could not determine the request origin." };
   try {
     const data = await retryFile(parsed.data, origin);
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Yeniden deneme başlatılamadı.");
+    return fail(err, "Could not start the retry.");
   }
 }
 
@@ -124,12 +124,12 @@ export async function retryFileAction(skuFileId: string): Promise<UploadActionRe
 export async function findDuplicateHashesAction(hashes: string[]): Promise<UploadActionResult<{ matches: KnownDuplicate[] }>> {
   await requireSession();
   const parsed = z.array(z.string().regex(HASH_RE)).max(1000).safeParse(hashes);
-  if (!parsed.success) return { ok: false, error: "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: "Invalid value." };
   try {
     const matches = await findDuplicateHashes([...new Set(parsed.data)]);
     return { ok: true, data: { matches } };
   } catch (err) {
-    return fail(err, "Tekrar kontrolü yapılamadı.");
+    return fail(err, "Could not check for duplicates.");
   }
 }
 
@@ -138,7 +138,7 @@ const replaceSchema = z.object({
   role: z.enum(DESIGN_ROLES),
   mode: z.enum(["replace", "add"]),
   mimeType: z.enum(UPLOAD_MIME_TYPES),
-  size: z.number().int().min(1, "Boş dosya yüklenemez").max(MAX_FILE_BYTES, "Dosya çok büyük (en fazla 100 MB)"),
+  size: z.number().int().min(1, "Cannot upload an empty file").max(MAX_FILE_BYTES, "The file exceeds the 100 MB limit"),
   origin: z.string().min(1).max(300),
 });
 
@@ -146,14 +146,14 @@ const replaceSchema = z.object({
 export async function prepareDesignFileAction(input: z.input<typeof replaceSchema>): Promise<UploadActionResult<PreparedDesignFile>> {
   await requireSession();
   const parsed = replaceSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid value." };
   const o = await verifiedOrigin(parsed.data.origin);
   if (!o.ok) return o;
   try {
     const data = await prepareDesignFile({ ...parsed.data, origin: o.origin });
     return { ok: true, data };
   } catch (err) {
-    return fail(err, "Yükleme hazırlanamadı.");
+    return fail(err, "Could not prepare the upload.");
   }
 }
 
@@ -168,13 +168,13 @@ export async function completeReplaceAction(input: {
   const parsed = z
     .object({ skuFileId: idSchema, driveFileId: driveIdSchema, contentHash: z.string().regex(HASH_RE).nullish(), originalName: z.string().max(255).nullish() })
     .safeParse(input);
-  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz değer." };
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid value." };
   try {
     const r = await completeReplace(parsed.data);
     revalidatePath("/bolumler", "layout");
     revalidatePath("/mockup");
     return { ok: true, data: { warning: r.warnings.length ? r.warnings.join(" · ") : null } };
   } catch (err) {
-    return fail(err, "Dosya değiştirilemedi.");
+    return fail(err, "Could not replace the file.");
   }
 }

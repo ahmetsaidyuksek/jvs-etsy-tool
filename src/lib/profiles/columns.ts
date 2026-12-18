@@ -29,8 +29,8 @@ export type ProfileColumn = {
 /** ESKİ dosyalar için: grup fiyat/maliyet sütunları (içe aktarmada okunur, fiyatlar değerlere indirilir; dışa aktarmada yoktur). */
 function legacyGroupColumns<const I extends 1 | 2 | 3>(i: I) {
   return [
-    { key: `variation_${i}_group_prices`, legacy: true, required: false, width: 34, description: `ESKİ biçim: ${i}. varyasyonun grup fiyatları (dolar): grup=fiyat, noktalı virgülle ayrılır. Grup özelliği kaldırıldı; içe aktarmada fiyat, grubun fiyatı boş olan değerlerine yazılır (yalnızca fiyat kipi bu varyasyona/tümüne göreyse).`, example: "" },
-    { key: `variation_${i}_group_costs`, legacy: true, required: false, width: 34, description: `ESKİ biçim: ${i}. varyasyonun grup üretim maliyetleri (dolar): grup=maliyet; fiyatlarla aynı şekilde değerlere indirilir.`, example: "" },
+    { key: `variation_${i}_group_prices`, legacy: true, required: false, width: 34, description: `Legacy variation ${i} group prices in USD. Separate group=price pairs with semicolons. Applies to unpriced values when pricing varies by this variation or all variations.`, example: "" },
+    { key: `variation_${i}_group_costs`, legacy: true, required: false, width: 34, description: `Legacy variation ${i} group costs in USD. Use group=cost pairs as for prices.`, example: "" },
   ] as const;
 }
 
@@ -38,74 +38,74 @@ function legacyGroupColumns<const I extends 1 | 2 | 3>(i: I) {
 function variationColumns<const I extends 1 | 2 | 3>(i: I) {
   const ord = `${i}.`;
   return [
-    { key: `variation_${i}_name`, required: false, width: 16, description: `${ord} varyasyonun adı (Etsy özellik adı, en fazla 20 karakter), ör. Size, Color, Style.${i === 1 ? " Varyasyonsuz profil için üç varyasyonu da boş bırakın." : ""}`, example: i === 1 ? "Size" : i === 2 ? "Color" : "Style" },
-    { key: `variation_${i}_values`, required: false, width: 34, description: `${ord} varyasyonun değerleri, virgülle ve sırayla (en fazla 70; her biri en fazla 20 karakter, parantez yok).`, example: i === 1 ? "S, M, L, XL, 2XL" : i === 2 ? "Black, White, Navy" : "Tee, Hoodie" },
-    { key: `variation_${i}_is_color`, required: false, width: 14, description: `${ord} varyasyon renk mi? TRUE veya FALSE (boşsa FALSE). En fazla bir varyasyon renk olabilir; renk değerlerinin tonu (açık/koyu) mürekkep uyumunu belirler.`, example: i === 2 ? "TRUE" : "FALSE" },
-    { key: `variation_${i}_shades`, required: false, width: 24, description: `Yalnızca renk varyasyonunda: ${ord} varyasyonun değerlerine sırayla karşılık gelen tonlar (light = açık kıyafet, dark = koyu kıyafet). Boş = light.`, example: i === 2 ? "dark, light, dark" : "" },
-    { key: `variation_${i}_value_prices`, required: false, width: 30, description: `${ord} varyasyonun değerlerine sırayla karşılık gelen satış fiyatları (dolar, boş girdiye izin verilir: "24.99, , 27.99"). Boş değer baz fiyatı kullanır.`, example: i === 1 ? "24.99, 24.99, 27.99" : "" },
-    { key: `variation_${i}_value_costs`, required: false, width: 30, description: `${ord} varyasyonun değerlerine sırayla karşılık gelen üretim maliyetleri (dolar; boş girdiye izin verilir).`, example: i === 1 ? "11.50, 11.50, 13.00" : "" },
+    { key: `variation_${i}_name`, required: false, width: 16, description: `Variation ${ord} name, e.g. Size, Color or Style (max 20 characters).${i === 1 ? " Leave all three blank for a profile without variations." : ""}`, example: i === 1 ? "Size" : i === 2 ? "Color" : "Style" },
+    { key: `variation_${i}_values`, required: false, width: 34, description: `Variation ${ord} values in order, comma-separated. Up to 70 values, 20 characters each, no parentheses.`, example: i === 1 ? "S, M, L, XL, 2XL" : i === 2 ? "Black, White, Navy" : "Tee, Hoodie" },
+    { key: `variation_${i}_is_color`, required: false, width: 14, description: `Is variation ${ord} a color? TRUE or FALSE (default FALSE). Only one color variation is allowed. Tone determines ink compatibility.`, example: i === 2 ? "TRUE" : "FALSE" },
+    { key: `variation_${i}_shades`, required: false, width: 24, description: `Variation ${ord} tones in order: light or dark garment. Defaults to light.`, example: i === 2 ? "dark, light, dark" : "" },
+    { key: `variation_${i}_value_prices`, required: false, width: 30, description: `Variation ${ord} prices in order (USD), e.g. 24.99, , 27.99. Blanks use base price.`, example: i === 1 ? "24.99, 24.99, 27.99" : "" },
+    { key: `variation_${i}_value_costs`, required: false, width: 30, description: `Variation ${ord} costs in order (USD). Blanks allowed.`, example: i === 1 ? "11.50, 11.50, 13.00" : "" },
   ] as const;
 }
 
 export const PROFILE_COLUMNS = [
-  { key: "name", required: true, width: 28, description: "Profilin benzersiz adı. Aynı adla bir profil varsa güncellenir, yoksa yenisi oluşturulur.", example: "Comfort Colors Tişört" },
-  { key: "description", required: true, width: 50, description: "Ürün açıklaması (İngilizce). Şablon kodları kullanılabilir ({sku}, {title}, {section}, {designs}, {colors}, {sizes}, {price}, {min_price}); Etsy'ye gönderilirken ilanın verisiyle değişir. En fazla 13000 karakter.", example: "Soft garment-dyed tee featuring the {sku} design." },
-  { key: "price", required: true, width: 10, numeric: true, description: "Baz satış fiyatı (dolar, 0.20 - 50,000). Bedenin kendi fiyatı yoksa bu kullanılır.", example: "24.99" },
-  { key: "quantity", required: false, width: 10, numeric: true, description: "Stok adedi (1-999). Boşsa 999.", example: "999" },
+  { key: "name", required: true, width: 28, description: "Unique profile name. An existing name updates the profile. A new name creates one.", example: "Comfort Colors T-shirt" },
+  { key: "description", required: true, width: 50, description: "English description (max 13,000 characters). Etsy drafts replace {sku}, {title}, {section}, {designs}, {colors}, {sizes}, {price} and {min_price} with listing values.", example: "Soft garment-dyed tee featuring the {sku} design." },
+  { key: "price", required: true, width: 10, numeric: true, description: "Base price (USD 0.20–50,000). Used when a size has no price.", example: "24.99" },
+  { key: "quantity", required: false, width: 10, numeric: true, description: "Quantity (1–999). Defaults to 999.", example: "999" },
   ...variationColumns(1),
   ...variationColumns(2),
   ...variationColumns(3),
   ...legacyGroupColumns(1),
   ...legacyGroupColumns(2),
   ...legacyGroupColumns(3),
-  { key: "size_name", legacy: true, required: false, width: 14, description: "Beden varyasyonunun adı. Boşsa Size.", example: "Size" },
-  { key: "sizes", legacy: true, required: false, width: 30, description: "Virgülle ayrılmış beden listesi, sırayla (en fazla 30; her biri en fazla 20 karakter, parantez yok).", example: "S, M, L, XL, 2XL" },
-  { key: "size_prices", legacy: true, required: false, width: 30, description: "Bedenlere sırayla karşılık gelen fiyatlar (dolar). Boş bırakılan beden baz fiyatı kullanır. Ondalık için nokta kullanın.", example: "24.99, 24.99, 24.99, 24.99, 27.99" },
-  { key: "size_costs", legacy: true, required: false, width: 30, description: "Bedenlere sırayla karşılık gelen üretim maliyetleri (dolar). Boş bırakılan beden base_cost kullanır.", example: "11.50, 11.50, 11.50, 11.50, 13.00" },
-  { key: "color_name", legacy: true, required: false, width: 14, description: "Renk varyasyonunun adı. Boşsa Color.", example: "Color" },
-  { key: "light_colors", legacy: true, required: false, width: 40, description: "Virgülle ayrılmış AÇIK renkli kıyafetler (her biri en fazla 20 karakter, parantez yok). Koyu mürekkepli tasarımlar yalnızca bunlara basılır.", example: "White, Ivory, Butter" },
-  { key: "dark_colors", legacy: true, required: false, width: 40, description: "Virgülle ayrılmış KOYU renkli kıyafetler (her biri en fazla 20 karakter, parantez yok). Açık mürekkepli tasarımlar yalnızca bunlara basılır.", example: "Black, Navy, Forest Green" },
-  { key: "taxonomy_id", required: false, width: 12, numeric: true, description: "Etsy kategori (taxonomy) ID'si. Boşsa Ayarlar'daki varsayılan kullanılır.", example: "1063" },
-  { key: "shipping_profile_id", required: false, width: 18, description: "Etsy kargo profili ID'si. Boşsa Ayarlar'daki varsayılan kullanılır.", example: "123456789" },
-  { key: "return_policy_id", required: false, width: 18, description: "Etsy iade politikası ID'si. Boşsa Ayarlar'daki varsayılan kullanılır.", example: "987654321" },
-  { key: "readiness_state_id", required: false, width: 18, description: "Etsy hazırlık süresi (processing profile) ID'si. Boşsa Ayarlar'daki varsayılan kullanılır.", example: "555555555" },
-  { key: "production_partner_ids", required: false, width: 22, description: "Virgülle ayrılmış Etsy üretim ortağı ID'leri.", example: "111, 222" },
-  { key: "materials", required: false, width: 24, description: "Virgülle ayrılmış malzemeler (en fazla 13, her biri en fazla 45 karakter; yalnızca harf, rakam, boşluk — '100% cotton' yerine 'cotton').", example: "cotton, ink" },
-  { key: "who_made", required: false, width: 14, description: `Kim yaptı. Boşsa i_did. Seçenekler: ${WHO_MADE.join(", ")}.`, example: "i_did" },
-  { key: "when_made", required: false, width: 16, description: "Ne zaman yapıldı. Boşsa made_to_order. Seçenekler: made_to_order, 2020_2026, 2010_2019, 2007_2009, before_2007, 2000_2006, 1990s, ... before_1700.", example: "made_to_order" },
-  { key: "is_digital", required: false, width: 12, description: "Dijital ürün mü? TRUE veya FALSE. Boşsa FALSE.", example: "FALSE" },
-  { key: "tags", required: false, width: 30, description: "Virgülle ayrılmış profil etiket kütüphanesi (en fazla 13, her biri en fazla 20 karakter; harf, rakam, boşluk, tire ve kesme işareti). Yeni taslak ilanlara bölüm etiketlerinden sonra eklenir.", example: "t-shirt, gift, funny" },
-  { key: "styles", required: false, width: 20, description: "Virgülle ayrılmış stiller (en fazla 2, her biri en fazla 45 karakter; yalnızca harf, rakam, boşluk).", example: "Casual, Vintage" },
-  { key: "is_supply", required: false, width: 12, description: "Malzeme/ekipman mi (supply)? TRUE veya FALSE. Boşsa FALSE.", example: "FALSE" },
-  { key: "item_weight", required: false, width: 12, numeric: true, description: "Ürün ağırlığı. item_weight_unit ile birlikte girilir.", example: "6" },
-  { key: "item_weight_unit", required: false, width: 14, description: `Ağırlık birimi. Seçenekler: ${WEIGHT_UNITS.join(", ")}.`, example: "oz" },
-  { key: "item_length", required: false, width: 12, numeric: true, description: "Ürün uzunluğu. item_dimensions_unit ile birlikte girilir.", example: "28" },
-  { key: "item_width", required: false, width: 12, numeric: true, description: "Ürün genişliği.", example: "20" },
-  { key: "item_height", required: false, width: 12, numeric: true, description: "Ürün yüksekliği.", example: "1" },
-  { key: "item_dimensions_unit", required: false, width: 16, description: `Boyut birimi. Seçenekler: ${DIMENSION_UNITS.join(", ")}.`, example: "in" },
-  { key: "should_auto_renew", required: false, width: 14, description: "Süresi dolunca otomatik yenilensin mi? TRUE veya FALSE. Boşsa TRUE.", example: "TRUE" },
-  { key: "is_taxable", required: false, width: 12, description: "Mağaza vergi oranları uygulansın mı? TRUE veya FALSE. Boşsa TRUE.", example: "TRUE" },
-  { key: "personalization_enabled", required: false, width: 16, description: "Kişiselleştirme açık mı? TRUE veya FALSE. Boşsa FALSE.", example: "TRUE" },
-  { key: "personalization_required", required: false, width: 16, description: "Ana metin kutusu zorunlu mu? TRUE veya FALSE.", example: "FALSE" },
-  { key: "personalization_instructions", required: false, width: 36, description: "Alıcıya yönerge (en fazla 120 karakter).", example: "Enter the name to print" },
-  { key: "personalization_char_limit", required: false, width: 14, numeric: true, description: "Ana metin kutusu karakter sınırı (1-1024). Boşsa 256.", example: "256" },
+  { key: "size_name", legacy: true, required: false, width: 14, description: "Size variation name. Defaults to Size.", example: "Size" },
+  { key: "sizes", legacy: true, required: false, width: 30, description: "Up to 30 comma-separated sizes in order, 20 characters each, no parentheses.", example: "S, M, L, XL, 2XL" },
+  { key: "size_prices", legacy: true, required: false, width: 30, description: "Size prices in order (USD). Use a decimal point. Blanks use base price.", example: "24.99, 24.99, 24.99, 24.99, 27.99" },
+  { key: "size_costs", legacy: true, required: false, width: 30, description: "Size costs in order (USD). Blanks use base_cost.", example: "11.50, 11.50, 11.50, 11.50, 13.00" },
+  { key: "color_name", legacy: true, required: false, width: 14, description: "Color variation name. Defaults to Color.", example: "Color" },
+  { key: "light_colors", legacy: true, required: false, width: 40, description: "Light garment colors for dark ink. Comma-separated, 20 characters each, no parentheses.", example: "White, Ivory, Butter" },
+  { key: "dark_colors", legacy: true, required: false, width: 40, description: "Dark garment colors for light ink. Comma-separated, 20 characters each, no parentheses.", example: "Black, Navy, Forest Green" },
+  { key: "taxonomy_id", required: false, width: 12, numeric: true, description: "Etsy category ID. Blank uses Settings default.", example: "1063" },
+  { key: "shipping_profile_id", required: false, width: 18, description: "Etsy shipping profile ID. Blank uses Settings default.", example: "123456789" },
+  { key: "return_policy_id", required: false, width: 18, description: "Etsy return policy ID. Blank uses Settings default.", example: "987654321" },
+  { key: "readiness_state_id", required: false, width: 18, description: "Etsy processing profile ID. Blank uses Settings default.", example: "555555555" },
+  { key: "production_partner_ids", required: false, width: 22, description: "Comma-separated Etsy production partner IDs.", example: "111, 222" },
+  { key: "materials", required: false, width: 24, description: "Up to 13 comma-separated materials, 45 characters each. Letters, digits and spaces only. Use cotton instead of 100% cotton.", example: "cotton, ink" },
+  { key: "who_made", required: false, width: 14, description: `Who made it. Defaults to i_did. Options: ${WHO_MADE.join(", ")}.`, example: "i_did" },
+  { key: "when_made", required: false, width: 16, description: "When made. Defaults to made_to_order. Options include 2020_2026, 2010_2019, 2007_2009, before_2007, 2000_2006, 1990s through before_1700.", example: "made_to_order" },
+  { key: "is_digital", required: false, width: 12, description: "Digital item? TRUE or FALSE. Defaults to FALSE.", example: "FALSE" },
+  { key: "tags", required: false, width: 30, description: "Up to 13 comma-separated profile tags, 20 characters each. Letters, numbers, spaces, hyphens and apostrophes allowed. Appended after section tags in drafts.", example: "t-shirt, gift, funny" },
+  { key: "styles", required: false, width: 20, description: "Up to 2 comma-separated styles, 45 characters each. Letters, numbers and spaces only.", example: "Casual, Vintage" },
+  { key: "is_supply", required: false, width: 12, description: "Supply? TRUE or FALSE. Defaults to FALSE.", example: "FALSE" },
+  { key: "item_weight", required: false, width: 12, numeric: true, description: "Item weight. Include item_weight_unit.", example: "6" },
+  { key: "item_weight_unit", required: false, width: 14, description: `Weight unit. Options: ${WEIGHT_UNITS.join(", ")}.`, example: "oz" },
+  { key: "item_length", required: false, width: 12, numeric: true, description: "Item length. Include item_dimensions_unit.", example: "28" },
+  { key: "item_width", required: false, width: 12, numeric: true, description: "Item width.", example: "20" },
+  { key: "item_height", required: false, width: 12, numeric: true, description: "Item height.", example: "1" },
+  { key: "item_dimensions_unit", required: false, width: 16, description: `Dimension unit. Options: ${DIMENSION_UNITS.join(", ")}.`, example: "in" },
+  { key: "should_auto_renew", required: false, width: 14, description: "Auto-renew? TRUE or FALSE. Defaults to TRUE.", example: "TRUE" },
+  { key: "is_taxable", required: false, width: 12, description: "Apply shop tax rates? TRUE or FALSE. Defaults to TRUE.", example: "TRUE" },
+  { key: "personalization_enabled", required: false, width: 16, description: "Personalization enabled? TRUE or FALSE. Defaults to FALSE.", example: "TRUE" },
+  { key: "personalization_required", required: false, width: 16, description: "Main text required? TRUE or FALSE.", example: "FALSE" },
+  { key: "personalization_instructions", required: false, width: 36, description: "Buyer instructions (max 120 characters).", example: "Enter the name to print" },
+  { key: "personalization_char_limit", required: false, width: 14, numeric: true, description: "Main text limit (1–1024). Defaults to 256.", example: "256" },
   { key: "personalization_questions", required: false, width: 40, description: 'Ek sorular (en fazla 3) JSON dizisi: [{"type":"dropdown","text":"Font","options":["Arial","Times"],"required":true}]. type: text_input, dropdown, unlabeled_upload, labeled_upload.', example: "[]" },
-  { key: "attributes", required: false, width: 40, description: 'Kategori özellikleri JSON dizisi (formdan dışa aktarılan değeri kullanın): [{"propertyId":1,"name":"Occasion","valueIds":[2],"values":["Birthday"],"scaleId":null}]', example: "[]" },
-  { key: "cell_overrides", legacy: true, required: false, width: 40, description: 'ESKİ biçim (isteğe bağlı): hücre fiyat/maliyet JSON dizisi (dolar): [{"size":"2XL","color":"Black","price":29.99,"cost":13.5}]. Yeni dosyalarda cell_prices, cell_costs ve disabled_combos kullanın; dışa aktarma bu sütunu boş yazar.', example: "[]" },
-  { key: "price_vary_on", required: false, width: 16, description: "Fiyat neye göre değişir: none (tek fiyat), variation:1 / variation:2 / variation:3 (yalnızca o sıradaki varyasyonun değerine/grubuna göre), all (her kombinasyon ayrı; combo_prices kullanılır), auto (mevcut fiyatlardan çıkar, eski davranış). Boşsa auto. ESKİ dosyalarda (size_name/sizes sütunları) none, size, color, both kullanılır.", example: "variation:1" },
-  { key: "group_prices", legacy: true, required: false, width: 36, description: "ESKİ biçim: beden grubu fiyatları (dolar): grup=fiyat, noktalı virgülle ayrılır (grup = beden adında \" / \" öncesi). Grup özelliği kaldırıldı; içe aktarmada fiyat, kendi fiyatı boş olan bedenlere yazılır (yalnızca price_vary_on = size veya both ise).", example: "" },
-  { key: "group_costs", legacy: true, required: false, width: 36, description: "ESKİ biçim: beden grubu üretim maliyetleri (dolar): grup=maliyet; fiyatlarla aynı şekilde bedenlere indirilir.", example: "" },
-  { key: "color_prices", legacy: true, required: false, width: 36, description: "Renge göre satış fiyatları (dolar): renk=fiyat; noktalı virgülle ayrılır. Sütun yoksa mevcut renk fiyatları korunur.", example: "Black=26.99; White=24.99" },
-  { key: "color_costs", legacy: true, required: false, width: 36, description: "Renge göre üretim maliyetleri (dolar): renk=maliyet; noktalı virgülle ayrılır.", example: "Black=12.50" },
-  { key: "cell_prices", legacy: true, required: false, width: 44, description: "Beden x renk hücre fiyatları (dolar): beden|renk=fiyat; noktalı virgülle ayrılır. Hücre fiyatı yalnızca price_vary_on = both iken (ya da eski davranışta) kullanılır.", example: "Short Sleeve / M|Black=26.99; Youth / S|White=19.99" },
-  { key: "cell_costs", legacy: true, required: false, width: 44, description: "Beden x renk hücre maliyetleri (dolar): beden|renk=maliyet; noktalı virgülle ayrılır.", example: "Short Sleeve / M|Black=12.00" },
-  { key: "combo_prices", required: false, width: 44, description: "Kombinasyon fiyatları (dolar): değer1|değer2|değer3=fiyat; noktalı virgülle ayrılır. Değerler varyasyon sırasıyla (1., 2., 3.) yazılır; kombinasyon fiyatı yalnızca price_vary_on = all iken kullanılır.", example: "Short Sleeve / M|Black=26.99; Long Sleeve / S|White=29.99" },
-  { key: "combo_costs", required: false, width: 44, description: "Kombinasyon üretim maliyetleri (dolar): değer1|değer2|değer3=maliyet; noktalı virgülle ayrılır.", example: "Short Sleeve / M|Black=12.00" },
-  { key: "disabled_combos", required: false, width: 44, description: "Sunulmayan (kapalı) kombinasyonlar: değer1|değer2|değer3; noktalı virgülle ayrılır (varyasyon sırasıyla; eski dosyalarda beden|renk). Etsy'de is_enabled:false olarak gönderilir.", example: "Youth / XS|Black; Youth / XS|Navy" },
-  { key: "base_cost", required: false, width: 12, numeric: true, description: "Baz üretim maliyeti (dolar). Kâr hesabında, kendi maliyeti olmayan bedenler için kullanılır.", example: "11.50" },
-  { key: "buyer_shipping", required: false, width: 14, numeric: true, description: "Alıcının ödediği kargo ücreti (dolar). Yalnızca Etsy ücret/kâr hesabında kullanılır.", example: "0" },
-  { key: "catalog_style", required: false, width: 16, description: "Boş ürün modeli: Katalog model kimliği (Katalog sayfasında modeli açınca adresteki ?style=… değeri). Boşsa model yok. Sütun hiç yoksa mevcut değer korunur. Açıklamadaki {size_chart} {fabric} {brand} {care} kodları bu modelden dolar.", example: "cc-1717" },
-  { key: "notes", required: false, width: 30, description: "Kendi notlarınız (Etsy'ye gönderilmez).", example: "Sadece yaz sezonu" },
+  { key: "attributes", required: false, width: 40, description: 'Category attributes as a JSON array. Use the value exported from the form.', example: "[]" },
+  { key: "cell_overrides", legacy: true, required: false, width: 40, description: 'Legacy USD cell price and cost JSON array. Use cell_prices, cell_costs and disabled_combos for new files. This column is blank on export.', example: "[]" },
+  { key: "price_vary_on", required: false, width: 16, description: "Pricing: none (fixed), variation:1, variation:2, variation:3 (by one variation), all (combo_prices), auto (infer from prices, default). Legacy files support none, size, color and both.", example: "variation:1" },
+  { key: "group_prices", legacy: true, required: false, width: 36, description: "Legacy USD group prices. Separate group=price pairs with semicolons. Group is the text before / in the size. Applies to unpriced sizes for size or both pricing.", example: "" },
+  { key: "group_costs", legacy: true, required: false, width: 36, description: "Legacy size group costs in USD. Use group=cost pairs as for prices.", example: "" },
+  { key: "color_prices", legacy: true, required: false, width: 36, description: "USD color prices. Separate color=price pairs with semicolons. Omit column to keep existing prices.", example: "Black=26.99; White=24.99" },
+  { key: "color_costs", legacy: true, required: false, width: 36, description: "USD color costs. Separate color=cost pairs with semicolons.", example: "Black=12.50" },
+  { key: "cell_prices", legacy: true, required: false, width: 44, description: "USD cell prices. Separate size|color=price pairs with semicolons. Used with both or legacy pricing.", example: "Short Sleeve / M|Black=26.99; Youth / S|White=19.99" },
+  { key: "cell_costs", legacy: true, required: false, width: 44, description: "USD cell costs. Separate size|color=cost pairs with semicolons.", example: "Short Sleeve / M|Black=12.00" },
+  { key: "combo_prices", required: false, width: 44, description: "USD combination prices for all pricing. Use variation order and separate value1|value2|value3=price entries with semicolons.", example: "Short Sleeve / M|Black=26.99; Long Sleeve / S|White=29.99" },
+  { key: "combo_costs", required: false, width: 44, description: "USD combination costs. Separate value1|value2|value3=cost entries with semicolons.", example: "Short Sleeve / M|Black=12.00" },
+  { key: "disabled_combos", required: false, width: 44, description: "Disabled combinations in variation order. Separate value1|value2|value3 entries with semicolons (legacy size|color). Sent to Etsy with is_enabled:false.", example: "Youth / XS|Black; Youth / XS|Navy" },
+  { key: "base_cost", required: false, width: 12, numeric: true, description: "Base cost in USD for profit calculations when size cost is missing.", example: "11.50" },
+  { key: "buyer_shipping", required: false, width: 14, numeric: true, description: "Shipping paid by buyer (USD). Used for Etsy fees and profit calculations only.", example: "0" },
+  { key: "catalog_style", required: false, width: 16, description: "Catalog style ID from ?style=… in the catalog URL. Blank removes the model. Omit column to keep it. Supplies {size_chart}, {fabric}, {brand} and {care}.", example: "cc-1717" },
+  { key: "notes", required: false, width: 30, description: "Private notes. Never sent to Etsy.", example: "Summer only" },
 ] as const satisfies readonly ProfileColumn[];
 
 /** Dışa aktarma / şablon / Rehber sütunları (eski biçim sütunları hariç). */
@@ -191,12 +191,12 @@ function parseKv(raw: string, col: string, errors: string[]): { key: string; val
     if (!t) continue;
     const i = t.lastIndexOf("=");
     if (i <= 0) {
-      errors.push(`${col}: "${t}" için "ad=değer" biçimi gerekli`);
+      errors.push(`${col}: use name=value for "${t}"`);
       continue;
     }
     const n = parseNumber(t.slice(i + 1).trim());
     if (n == null || n < 0) {
-      errors.push(`${col}: geçerli bir tutar olmalı ("${t}")`);
+      errors.push(`${col}: invalid amount ("${t}")`);
       continue;
     }
     out.push({ key: t.slice(0, i).trim(), value: n });
@@ -211,7 +211,7 @@ function parsePairs(raw: string, col: string, errors: string[]): { size: string;
     const t = part.trim();
     if (!t) continue;
     const pair = splitPair(t);
-    if (!pair) errors.push(`${col}: "${t}" için "beden|renk" biçimi gerekli`);
+    if (!pair) errors.push(`${col}: use size|color for "${t}"`);
     else out.push(pair);
   }
   return out;
@@ -234,7 +234,7 @@ function parseGroupAmounts(values: readonly string[], cols: { price: ProfileColu
   for (const [col, field] of [[cols.price, "price"], [cols.cost, "cost"]] as const) {
     for (const { key, value } of parseKv(row[col], col, errors)) {
       if (!known.has(key)) {
-        errors.push(`${col}: "${key}" değerlerde yok (eski grup = değerde " / " öncesi)`);
+        errors.push(`${col}: "${key}" is missing from the values. Legacy groups precede / in the value.`);
         continue;
       }
       const g = out.get(key) ?? { price: null, cost: null };
@@ -302,37 +302,37 @@ function parseGenericVariations(row: ProfileRow, errors: string[]): GenericInput
     const any = row[vk(i, "name")].trim() || values.length > 0;
     if (!any) {
       for (const f of ["is_color", "shades", "value_prices", "value_costs", "group_prices", "group_costs"] as const) {
-        if (row[vk(i, f)].trim() && !(f === "is_color" && parseBool(row[vk(i, f)]) !== true)) errors.push(`${vk(i, f)}: ${i}. varyasyonun adı ve değerleri boş`);
+        if (row[vk(i, f)].trim() && !(f === "is_color" && parseBool(row[vk(i, f)]) !== true)) errors.push(`${vk(i, f)}: variation ${i} has no name or values`);
       }
       continue;
     }
-    if (!name) errors.push(`${vk(i, "name")}: varyasyon adı gerekli`);
-    if (values.length === 0) errors.push(`${vk(i, "values")}: varyasyon değerleri gerekli`);
-    if (new Set(values).size !== values.length) errors.push(`${vk(i, "values")}: değerler benzersiz olmalı`);
+    if (!name) errors.push(`${vk(i, "name")}: variation name required`);
+    if (values.length === 0) errors.push(`${vk(i, "values")}: variation values required`);
+    if (new Set(values).size !== values.length) errors.push(`${vk(i, "values")}: values must be unique`);
     const colorFlag = parseBool(row[vk(i, "is_color")]);
-    if (colorFlag === null) errors.push(`${vk(i, "is_color")}: TRUE veya FALSE olmalı`);
+    if (colorFlag === null) errors.push(`${vk(i, "is_color")}: enter TRUE or FALSE`);
     const isColor = colorFlag === true;
     if (isColor) colorCount++;
 
     const shades = splitAligned(row[vk(i, "shades")]);
-    if (shades.length > values.length) errors.push(`${vk(i, "shades")}: ton sayısı (${shades.length}) değer sayısından (${values.length}) fazla`);
+    if (shades.length > values.length) errors.push(`${vk(i, "shades")}: more tones (${shades.length}) than values (${values.length})`);
     const prices = splitAligned(row[vk(i, "value_prices")]);
     const costs = splitAligned(row[vk(i, "value_costs")]);
-    if (prices.length > values.length) errors.push(`${vk(i, "value_prices")}: fiyat sayısı (${prices.length}) değer sayısından (${values.length}) fazla`);
-    if (costs.length > values.length) errors.push(`${vk(i, "value_costs")}: maliyet sayısı (${costs.length}) değer sayısından (${values.length}) fazla`);
+    if (prices.length > values.length) errors.push(`${vk(i, "value_prices")}: more prices (${prices.length}) than values (${values.length})`);
+    if (costs.length > values.length) errors.push(`${vk(i, "value_costs")}: more costs (${costs.length}) than values (${values.length})`);
     const cellNum = (cells: string[], j: number, col: ProfileColumnKey): number | null => {
       const raw = cells[j];
       if (!raw) return null;
       const n = parseNumber(raw);
       if (n == null) {
-        errors.push(`${col}: geçerli bir sayı olmalı ("${raw}")`);
+        errors.push(`${col}: invalid number ("${raw}")`);
         return null;
       }
       return n;
     };
     const vals = values.map((value, j) => {
       const sh = (shades[j] ?? "").toLowerCase();
-      if (sh && sh !== "light" && sh !== "dark") errors.push(`${vk(i, "shades")}: "${shades[j]}" geçersiz (light veya dark)`);
+      if (sh && sh !== "light" && sh !== "dark") errors.push(`${vk(i, "shades")}: expected light or dark, received "${shades[j]}"`);
       return {
         value,
         ...(isColor ? { shade: sh === "dark" ? ("dark" as const) : ("light" as const) } : {}),
@@ -345,13 +345,13 @@ function parseGenericVariations(row: ProfileRow, errors: string[]): GenericInput
     vars.push({ name, isColor, values: vals });
     entries.push({ name, values });
   }
-  if (colorCount > 1) errors.push("variation_*_is_color: en fazla bir varyasyon renk olabilir");
+  if (colorCount > 1) errors.push("variation_*_is_color: only one color variation allowed");
   // Bos birakilan bir varyasyondan sonra baskasi doluysa sira anlamsiz olur
   for (let i = 1; i < VAR_COUNT; i++) {
     const empty = !row[vk(i, "name")].trim() && parseList(row[vk(i, "values")]).length === 0;
     const laterFilled = Array.from({ length: VAR_COUNT - i }, (_, k) => i + 1 + k).some((j) => row[vk(j, "name")].trim() || parseList(row[vk(j, "values")]).length > 0);
     if (empty && laterFilled) {
-      errors.push(`variation_${i}_name: ${i}. varyasyon boş ama sonrakiler dolu; varyasyonları sırayla doldurun`);
+      errors.push(`variation_${i}_name: variation ${i} is empty. Fill variations in order.`);
       break;
     }
   }
@@ -364,7 +364,7 @@ function parseGenericVariations(row: ProfileRow, errors: string[]): GenericInput
     else {
       const m = /^variation:(\d+)$/.exec(vary);
       if (m && Number(m[1]) >= 1 && Number(m[1]) <= vars.length) priceMode = `variation:${Number(m[1]) - 1}`;
-      else errors.push(`price_vary_on: geçersiz değer ("${vary}"). Seçenekler: none, variation:1 … variation:${Math.max(vars.length, 1)}, all, auto`);
+      else errors.push(`price_vary_on: invalid value "${vary}". Use none, variation:1 … variation:${Math.max(vars.length, 1)}, all or auto.`);
     }
   }
 
@@ -373,7 +373,7 @@ function parseGenericVariations(row: ProfileRow, errors: string[]): GenericInput
   const touch = (raw: string, col: string) => {
     const keys = raw.split("|").map((k) => k.trim());
     if (keys.length !== vars.length || keys.some((k, i) => !entries[i].values.includes(k))) {
-      errors.push(`${col}: "${raw}" varyasyon değerleriyle eşleşmiyor (${vars.length} değer, "|" ile, varyasyon sırasıyla)`);
+      errors.push(`${col}: "${raw}" does not match the variations. Separate ${vars.length} values in order with |.`);
       return null;
     }
     const id = keys.join("\u0001");
@@ -415,7 +415,7 @@ export function isGenericRow(row: ProfileRow): boolean {
 export function legacyImportConflict(row: ProfileRow, existing: ProfileDTO | undefined): string | null {
   if (!existing || isGenericRow(row)) return null;
   return existing.variationModel.variations.length > 2
-    ? `"${existing.name}" profilinin ${existing.variationModel.variations.length} varyasyonu var; eski biçimli (size/color) dosya fazlasını silerdi. Profili yeniden dışa aktarıp yeni sütunlarla içe aktarın.`
+    ? `Profile "${existing.name}" has ${existing.variationModel.variations.length} variations. Export it again and use the new columns to preserve all variations.`
     : null;
 }
 
@@ -423,7 +423,7 @@ export function legacyImportConflict(row: ProfileRow, existing: ProfileDTO | und
 export function profileRowSummary(row: ProfileRow): string {
   const generic = [1, 2, 3].map((i) => ({ n: row[vk(i, "name")].trim(), c: parseList(row[vk(i, "values")]).length })).filter((v) => v.n || v.c > 0);
   const price = row.price ? `$${row.price}` : "—";
-  if (generic.length > 0) return `${price} · ${generic.map((v) => `${v.c} ${v.n || "değer"}`).join(" × ")}`;
+  if (generic.length > 0) return `${price} · ${generic.map((v) => `${v.c} ${v.n || "value"}`).join(" × ")}`;
   const countList = (t: string) => parseList(t).length;
   return `${price} · ${countList(row.sizes)} beden · ${countList(row.light_colors) + countList(row.dark_colors)} renk`;
 }
@@ -483,7 +483,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     if (!raw) return undefined;
     const n = parseNumber(raw);
     if (n == null) {
-      errors.push(`${key}: geçerli bir sayı olmalı ("${raw}")`);
+      errors.push(`${key}: invalid number ("${raw}")`);
       return undefined;
     }
     return n;
@@ -502,7 +502,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
 
   const generic = isGenericRow(row);
   if (generic && OLD_FORMAT_KEYS.some((k) => row[k].trim()) && [1, 2, 3].some((i) => row[vk(i, "name")].trim() || row[vk(i, "values")].trim())) {
-    errors.push("Hem eski (sizes, light_colors, ... ) hem yeni (variation_N_*) varyasyon sütunları dolu; birini boşaltın");
+    errors.push("Use either legacy size/color columns or variation_N_* columns. Clear the other set.");
   }
   const genericVariations = generic ? parseGenericVariations(row, errors) : undefined;
 
@@ -510,17 +510,17 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
   const priceCells = splitAligned(row.size_prices);
   const costCells = splitAligned(row.size_costs);
   if (priceCells.length > sizeValues.length) {
-    errors.push(`size_prices: fiyat sayısı (${priceCells.length}) beden sayısından (${sizeValues.length}) fazla`);
+    errors.push(`size_prices: more prices (${priceCells.length}) than sizes (${sizeValues.length})`);
   }
   if (costCells.length > sizeValues.length) {
-    errors.push(`size_costs: maliyet sayısı (${costCells.length}) beden sayısından (${sizeValues.length}) fazla`);
+    errors.push(`size_costs: more costs (${costCells.length}) than sizes (${sizeValues.length})`);
   }
   const cell = (cells: string[], i: number, key: string): number | null => {
     const raw = cells[i];
     if (!raw) return null;
     const n = parseNumber(raw);
     if (n == null) {
-      errors.push(`${key}: geçerli bir sayı olmalı ("${raw}")`);
+      errors.push(`${key}: invalid number ("${raw}")`);
       return null;
     }
     return n;
@@ -540,31 +540,31 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
 
   const who = row.who_made.trim().toLowerCase();
   if (who && !(WHO_MADE as readonly string[]).includes(who)) {
-    errors.push(`who_made: geçersiz değer. Seçenekler: ${WHO_MADE.join(", ")}`);
+    errors.push(`who_made: choose from ${WHO_MADE.join(", ")}`);
   }
   const when = row.when_made.trim().toLowerCase();
   if (when && !(WHEN_MADE as readonly string[]).includes(when)) {
-    errors.push(`when_made: geçersiz değer ("${when}")`);
+    errors.push(`when_made: invalid value ("${when}")`);
   }
   const digital = parseBool(row.is_digital);
-  if (digital === null) errors.push("is_digital: TRUE veya FALSE olmalı");
+  if (digital === null) errors.push("is_digital: enter TRUE or FALSE");
   if (taxonomy != null && (!Number.isInteger(taxonomy) || taxonomy <= 0)) {
-    errors.push("taxonomy_id: pozitif tam sayı olmalı");
+    errors.push("taxonomy_id: enter a positive integer");
   }
-  if (quantity != null && !Number.isInteger(quantity)) errors.push("quantity: tam sayı olmalı");
+  if (quantity != null && !Number.isInteger(quantity)) errors.push("quantity: enter an integer");
 
   const weightUnit = row.item_weight_unit.trim().toLowerCase();
   if (weightUnit && !(WEIGHT_UNITS as readonly string[]).includes(weightUnit)) {
-    errors.push(`item_weight_unit: geçersiz değer. Seçenekler: ${WEIGHT_UNITS.join(", ")}`);
+    errors.push(`item_weight_unit: choose from ${WEIGHT_UNITS.join(", ")}`);
   }
   const dimUnit = row.item_dimensions_unit.trim().toLowerCase();
   if (dimUnit && !(DIMENSION_UNITS as readonly string[]).includes(dimUnit)) {
-    errors.push(`item_dimensions_unit: geçersiz değer. Seçenekler: ${DIMENSION_UNITS.join(", ")}`);
+    errors.push(`item_dimensions_unit: choose from ${DIMENSION_UNITS.join(", ")}`);
   }
   const bool = (key: ProfileColumnKey, fallback: boolean): boolean => {
     const v = parseBool(row[key]);
     if (v === null) {
-      errors.push(`${key}: TRUE veya FALSE olmalı`);
+      errors.push(`${key}: enter TRUE or FALSE`);
       return fallback;
     }
     return v ?? fallback;
@@ -584,13 +584,13 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     } catch {
       /* asagida hata eklenir */
     }
-    errors.push(`${key}: geçerli bir JSON dizisi olmalı`);
+    errors.push(`${key}: enter a valid JSON array`);
     return [];
   };
   const questions = json("personalization_questions").flatMap((q, i) => {
     const parsedQ = personalizationQuestionSchema.safeParse(q);
     if (!parsedQ.success) {
-      errors.push(`personalization_questions[${i + 1}]: ${parsedQ.error.issues[0]?.message ?? "geçersiz soru"}`);
+      errors.push(`personalization_questions[${i + 1}]: ${parsedQ.error.issues[0]?.message ?? "invalid question"}`);
       return [];
     }
     return [parsedQ.data];
@@ -600,7 +600,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
   (generic ? [] : json("cell_overrides")).forEach((c, i) => {
     const o = c && typeof c === "object" ? (c as Record<string, unknown>) : null;
     if (!o || typeof o.size !== "string" || typeof o.color !== "string") {
-      errors.push(`cell_overrides[${i + 1}]: size ve color gerekli`);
+      errors.push(`cell_overrides[${i + 1}]: size and color required`);
       return;
     }
     cells.push({
@@ -617,7 +617,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
   if (varyRaw === "auto" || varyRaw === "legacy") priceVaryOn = null;
   else if (varyRaw) {
     if ((PRICE_VARY_ON as readonly string[]).includes(varyRaw)) priceVaryOn = varyRaw as ProfileInput["priceVaryOn"];
-    else errors.push(`price_vary_on: geçersiz değer. Seçenekler: ${PRICE_VARY_ON.join(", ")}, auto`);
+    else errors.push(`price_vary_on: choose from ${PRICE_VARY_ON.join(", ")}, auto`);
   }
 
   // Eski group_prices/group_costs: yalniz kip size/both ise gecerliydi; bedenlerin bos fiyat/maliyetine indirilir
@@ -630,7 +630,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     for (const { key, value } of parseKv(row[col], col, errors)) {
       const target = colorsWithPrices.find((c) => c.value === key);
       if (!target) {
-        errors.push(`${col}: "${key}" renkler arasında yok`);
+        errors.push(`${col}: color "${key}" not found`);
         continue;
       }
       target[field] = value;
@@ -640,7 +640,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
   const cellMap = new Map(cells.map((c) => [pairKey(c.size, c.color), c]));
   const touchCell = (size: string, color: string, col: string) => {
     if (!sizeNames.has(size) || !colorNames.has(color)) {
-      errors.push(`${col}: "${size}|${color}" beden/renk listesinde yok`);
+      errors.push(`${col}: "${size}|${color}" is missing from the size and color list`);
       return null;
     }
     const k = pairKey(size, color);
@@ -656,7 +656,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
     for (const { key, value } of parseKv(row[col], col, errors)) {
       const pair = splitPair(key);
       if (!pair) {
-        errors.push(`${col}: "${key}" için "beden|renk=değer" biçimi gerekli`);
+        errors.push(`${col}: use size|color=value for "${key}"`);
         continue;
       }
       const c = touchCell(pair.size, pair.color, col);
