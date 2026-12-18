@@ -42,7 +42,7 @@ export const tr = {
       upload: "Tasarım yükleme",
       specs: "Set ve kişiselleştirme",
       home: "Kontrol paneli",
-      newProduct: "Liste üret",
+      newProduct: "İlan oluştur",
       listings: "İlanlar",
       seasons: "Niş takvimi",
       sections: "Bölümler",
@@ -204,7 +204,7 @@ export const tr = {
   listings: {
     title: "İlanlar",
     subtitle: "İlanlarını listele, filtrele, düzenle ve Etsy'ye taslak olarak gönder.",
-    newProduct: "Liste üret",
+    newProduct: "İlan oluştur",
     moreActions: "Diğer işlemler",
     view: { label: "Görünüm", list: "Liste", table: "Tablo" },
     menu: {

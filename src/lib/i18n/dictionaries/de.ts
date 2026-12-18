@@ -42,7 +42,7 @@ export const de: Dictionary = {
       upload: "Designs hochladen",
       specs: "Sets & Personalisierung",
       home: "Dashboard",
-      newProduct: "Angebote erstellen",
+      newProduct: "Angebot erstellen",
       listings: "Inserate",
       seasons: "Nischenkalender",
       sections: "Abschnitte",
@@ -204,7 +204,7 @@ export const de: Dictionary = {
   listings: {
     title: "Inserate",
     subtitle: "Inserate ansehen, filtern, bearbeiten und als Entwurf an Etsy senden.",
-    newProduct: "Angebote erstellen",
+    newProduct: "Angebot erstellen",
     moreActions: "Weitere Aktionen",
     view: { label: "Ansicht", list: "Liste", table: "Tabelle" },
     menu: {

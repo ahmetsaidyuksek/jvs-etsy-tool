@@ -25,7 +25,6 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "list",
     items: [
-      { label: "Create listings", labelKey: "nav.items.newProduct", href: "/yeni-urun", icon: Plus, primary: true },
       { label: "Listings", labelKey: "nav.items.listings", href: "/listings", icon: Package },
       { label: "Sales", labelKey: "nav.items.sales", href: "/satislar", icon: TrendingUp },
     ],
@@ -77,7 +76,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
-export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items);
+export const NAV_ITEMS: NavItem[] = [
+  ...NAV_GROUPS.flatMap((group) => group.items),
+  { label: "Generate Listing", labelKey: "nav.items.newProduct", href: "/yeni-urun", icon: Plus },
+];
 
 const matches = (pathname: string, href: string): boolean => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
