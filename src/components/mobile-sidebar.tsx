@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import * as React from "react";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,7 +32,9 @@ export function MobileSidebar() {
       </SheetTrigger>
       <SheetContent side="left" className="w-68 p-0">
         <SheetHeader className="border-b px-4 py-3">
-          <SheetTitle>{t("app.name")}</SheetTitle>
+          <SheetTitle>
+            <Link href="/" onClick={() => setOpen(false)}>{t("app.name")}</Link>
+          </SheetTitle>
           <SheetDescription className="sr-only">{t("nav.menuDescription")}</SheetDescription>
         </SheetHeader>
         <SidebarNav onNavigate={() => setOpen(false)} />

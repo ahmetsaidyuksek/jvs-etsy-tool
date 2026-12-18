@@ -47,7 +47,7 @@ describe("i18n", () => {
 
   test("createT noktali yolu cozer, eksik anahtarda anahtari dondurur", () => {
     const t = createT(en);
-    assert.equal(t("nav.items.home"), "Home");
+    assert.equal(t("nav.items.home"), "Dashboard");
     assert.equal(createT(de)("nav.items.listings"), "Inserate");
     assert.equal(t("yok.boyle.anahtar" as never), "yok.boyle.anahtar");
   });
@@ -56,6 +56,6 @@ describe("i18n", () => {
     assert.equal(DEFAULT_LOCALE, "en");
     assert.deepEqual([...LOCALES], ["en"]);
     assert.equal(INTL_TAGS[DEFAULT_LOCALE], "en-US");
-    assert.equal(DEFAULT_T("nav.items.home"), "Home");
+    assert.equal(DEFAULT_T("nav.items.home"), "Dashboard");
   });
 });
