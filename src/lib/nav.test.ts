@@ -7,7 +7,7 @@ const hrefsOf = (id: string) => NAV_GROUPS.find((g) => g.id === id)!.items.map((
 
 test("sade menu: grup -> sayfa (alt baslik yok)", () => {
   assert.deepEqual(NAV_GROUPS.map((g) => g.id), ["main", "list", "designs", "product", "niche", "studio", "system"]);
-  assert.deepEqual(hrefsOf("list"), ["/yeni-urun", "/listings", "/satislar"]);
+  assert.deepEqual(hrefsOf("list"), ["/listings", "/satislar"]);
   assert.ok(hrefsOf("designs").includes("/tasarim-yukle"));
   assert.deepEqual(hrefsOf("niche"), ["/bolumler/takvim", "/nisler", "/fikirler"]);
   assert.equal(NAV_GROUPS.find((g) => g.id === "list")?.titleKey, undefined);

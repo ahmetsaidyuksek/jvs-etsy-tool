@@ -22,7 +22,7 @@ export const en: Dictionary = {
     expand: "Expand menu",
     sections: {
       designs: "Designs",
-      product: "Product setup",
+      product: "Product Settings",
       niche: "Niches",
       studio: "Design studio",
       personal: "Personalization",
@@ -42,7 +42,7 @@ export const en: Dictionary = {
       upload: "Upload designs",
       specs: "Sets & personalization",
       home: "Dashboard",
-      newProduct: "Create listings",
+      newProduct: "Generate Listing",
       listings: "Listings",
       seasons: "Niche calendar",
       sections: "Sections",
@@ -204,7 +204,7 @@ export const en: Dictionary = {
   listings: {
     title: "Listings",
     subtitle: "Browse, filter and edit your listings, and send them to Etsy as drafts.",
-    newProduct: "Create listings",
+    newProduct: "Generate Listing",
     moreActions: "More actions",
     view: { label: "View", list: "List", table: "Table" },
     menu: {

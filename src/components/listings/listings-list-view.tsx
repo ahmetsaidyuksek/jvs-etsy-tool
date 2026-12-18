@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ImageIcon, Lock, Upload } from "lucide-react";
+import { ImageIcon, Lock, Plus, Upload } from "lucide-react";
 import { etsyImageSize } from "@/lib/etsy/image-url";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -47,7 +47,7 @@ export function ListingsListView({ t, listings, readiness, seo, sectionNames, to
             <p className="text-sm text-muted-foreground">{t("listings.list.emptyHint")}</p>
             <div className="flex flex-wrap justify-center gap-2">
               <Link href="/yeni-urun" className={buttonVariants()}>
-                {t("listings.newProduct")}
+                <Plus /> {t("listings.newProduct")}
               </Link>
               <Link href={`${buildListingsHref({}, { view: "table" })}&import=1`} className={buttonVariants({ variant: "outline" })}>
                 <Upload /> {t("listings.menu.import")}
