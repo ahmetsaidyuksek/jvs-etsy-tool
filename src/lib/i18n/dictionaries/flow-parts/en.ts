@@ -424,6 +424,18 @@ export const flowPartsEn: FlowParts = {
       previous: "Previous page",
       next: "Next page",
     },
+    modelTaxonomy: {
+      category: "Category",
+      subcategory: "Subcategory",
+      pickCategory: "Choose Etsy category",
+      search: "Search subcategory or API ID",
+      categoryOnly: "Use category only / choose subcategory",
+      noSubcategories: "No subcategories",
+      hint: "Choose from the complete Etsy seller API hierarchy. The deepest selected ID is used for new model-based profiles.",
+      unknown: "Saved category #{id} is not in the current API tree. It stays unchanged until you select another.",
+      save: "Save category",
+      saved: "Model category saved.",
+    },
     tax: {
       title: "Etsy category",
       none: "Not selected",

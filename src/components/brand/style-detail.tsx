@@ -11,9 +11,9 @@ import { ModelMedia } from "@/components/catalog/model-media";
 import type { ModelMediaDTO } from "@/lib/brand-catalog/media-core";
 import type { ModelMockupStatus } from "@/lib/brand-catalog/mockup-match";
 import { MockupStatusTable } from "@/components/catalog/mockup-status-table";
-import { TaxonomyField } from "@/components/catalog/taxonomy-field";
+import { ModelTaxonomyEditor } from "@/components/catalog/model-taxonomy-field";
 import { Crumbs } from "@/components/catalog/catalog-cards";
-import { deleteModelAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
+import { deleteModelAction } from "@/app/(dashboard)/katalog/actions";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { Badge } from "@/components/ui/badge";
@@ -142,20 +142,7 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
           )}
         </dl>
         {editOpen && <ModelDialog mode={{ kind: "edit", model: style }} open onOpenChange={setEditOpen} colors={all} categoryTaxonomyId={style.categoryTaxonomyId ?? null} />}
-        <div className="max-w-4xl rounded-lg border p-3" data-testid="model-taxonomy">
-          <p className="mb-1.5 text-sm font-medium">{t("ctlg.tax.title")}</p>
-          <TaxonomyField
-            value={style.ownTaxonomyId ?? null}
-            fallback={style.categoryTaxonomyId ?? null}
-            onChange={(id) =>
-              start(async () => {
-                const r = await setModelTaxonomyAction(style.key, id);
-                if (!r.ok) return void toast.error(r.error);
-                router.refresh();
-              })
-            }
-          />
-        </div>
+        <ModelTaxonomyEditor key={`${style.key}:${style.ownTaxonomyId ?? "-"}:${style.categoryTaxonomyId ?? "-"}`} modelId={style.key} value={style.ownTaxonomyId ?? null} fallback={style.categoryTaxonomyId ?? null} />
       </div>
 
       <Card>

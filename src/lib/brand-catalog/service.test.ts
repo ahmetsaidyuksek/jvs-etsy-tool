@@ -134,6 +134,19 @@ describe("modelden profil", () => {
 });
 
 describe("model ayrintilari", () => {
+  test("a precise model taxonomy ID overrides the parent and is copied unchanged to a new profile", async () => {
+    const ids = await seedList();
+    const cat = (await tree.listCategories())[0];
+    await tree.setCategoryTaxonomy(cat.id, 482);
+    await tree.setModelTaxonomy(K.cc, 987654);
+    await svc.addStyleColors(K.cc, [ids.Black]);
+    const profile = await svc.createProfileFromStyle(K.cc);
+    assert.equal((await prisma.listingProfile.findUniqueOrThrow({ where: { id: profile.id } })).taxonomyId, 987654);
+    assert.equal((await tree.getCatalogStyle(K.cc2))?.taxonomyId, 482);
+    await tree.setModelTaxonomy(K.cc, null);
+    assert.equal((await tree.getCatalogStyle(K.cc))?.taxonomyId, 482);
+    assert.equal((await prisma.listingProfile.findUniqueOrThrow({ where: { id: profile.id } })).taxonomyId, 987654);
+  });
   test("olusturma: renkler listeden, beden basina maliyet, kombinasyonlar, kategori (ana turden varsayilan)", async () => {
     const ids = await seedList();
     const cat = (await tree.listCategories())[0];
