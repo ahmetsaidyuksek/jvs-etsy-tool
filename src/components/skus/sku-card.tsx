@@ -21,6 +21,7 @@ export const INK_TONE_OPTIONS: { value: InkTone; label: string; hint: string }[]
 
 type Props = {
   sku: SkuCardDTO;
+  showListingBadges?: boolean;
   /** Verilirse kart SKU sayfasına bağlanır */
   href?: string;
   /** Mockup sayfasında seçim kutusu göstermek için */
@@ -29,7 +30,7 @@ type Props = {
   onSelectChange?: (selected: boolean) => void;
 };
 
-export function SkuCard({ sku, href, selectable = false, selected = false, onSelectChange }: Props) {
+export function SkuCard({ sku, href, selectable = false, selected = false, onSelectChange, showListingBadges = true }: Props) {
   const t = useT();
   const hasFile = sku.designs.some((d) => d.files.some((f) => f.status === "uploaded"));
   const [imgFailed, setImgFailed] = useState(false);
@@ -108,7 +109,7 @@ export function SkuCard({ sku, href, selectable = false, selected = false, onSel
           )}
         </div>
 
-        {sku.listedWith.length > 0 && (
+        {showListingBadges && sku.listedWith.length > 0 && (
           <div className="flex flex-wrap gap-1 px-1.5">
             {sku.listedWith.map((l) => (
               <Badge key={l.profileName} variant="outline" className="font-normal" title={t("skus.card.listedWith")}>

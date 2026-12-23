@@ -36,6 +36,7 @@ export const tr = {
       system: "Sistem",
     },
     items: {
+      designs: "Tasarımlar",
       colors: "Renkler",
       ideas: "Fikirler",
       sales: "Satışlar",
@@ -57,6 +58,14 @@ export const tr = {
       log: "Günlük",
       settings: "Ayarlar",
     },
+  },
+  designLibrary: {
+    subtitle: "Tasarım kütüphaneni bölümlere göre görüntüle.",
+    summary: "{sections} bölüm · {skus} SKU",
+    skuCount: "{count} SKU",
+    open: "Tasarımları görüntüle",
+    empty: "Henüz tasarım yok",
+    back: "Tasarımlara dön",
   },
   header: {
     search: "Ara",
@@ -746,6 +755,7 @@ export const tr = {
         jump: "Gitmek için tıklayın",
         optionalNote: "Öneri",
         items: {
+      designs: "Tasarımlar",
           description: { label: "Açıklama yazılmış", hint: "Açıklama alanını doldurun." },
           taxonomy: { label: "Kategori seçilmiş", hint: "Etsy ayarlarından kategori seçin veya Ayarlar'da varsayılan belirleyin." },
           variations: { label: "En az 1 varyasyon, her birinde en az 1 değer", hint: "En az bir varyasyon ve değer ekleyin." },

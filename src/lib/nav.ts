@@ -33,6 +33,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "designs",
     titleKey: "nav.sections.designs",
     items: [
+      { label: "Designs", labelKey: "nav.items.designs", href: "/designs", icon: Images },
       { label: "Sections", labelKey: "nav.items.sections", href: "/bolumler", icon: FolderTree },
       { label: "Upload designs", labelKey: "nav.items.upload", href: "/tasarim-yukle", icon: Upload },
       { label: "Trim whitespace", labelKey: "nav.items.imgtrim", href: "/katalog/kirp", icon: Crop },

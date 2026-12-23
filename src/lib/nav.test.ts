@@ -9,6 +9,10 @@ test("sade menu: grup -> sayfa (alt baslik yok)", () => {
   assert.deepEqual(NAV_GROUPS.map((g) => g.id), ["main", "list", "designs", "product", "niche", "studio", "system"]);
   assert.deepEqual(hrefsOf("list"), ["/listings", "/satislar"]);
   assert.ok(hrefsOf("designs").includes("/tasarim-yukle"));
+  assert.equal(hrefsOf("designs")[0], "/designs");
+  assert.equal(NAV_ITEMS.filter((item) => item.href === "/designs").length, 1);
+  assert.equal(isNavActive("/designs/example", "/designs"), true);
+  assert.equal(isNavActive("/designs/example", "/yeni-urun"), false);
   assert.deepEqual(hrefsOf("niche"), ["/bolumler/takvim", "/nisler", "/fikirler"]);
   assert.equal(NAV_GROUPS.find((g) => g.id === "list")?.titleKey, undefined);
   assert.ok(!NAV_GROUPS.flatMap((g) => g.items).some((i) => i.href === "/mockup" || i.href === "/studyo/fiyatlar" || i.href === "/studyo/prompt"));

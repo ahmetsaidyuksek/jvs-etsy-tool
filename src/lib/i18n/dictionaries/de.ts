@@ -36,6 +36,7 @@ export const de: Dictionary = {
       system: "System",
     },
     items: {
+      designs: "Designs",
       colors: "Farben",
       ideas: "Ideen",
       sales: "Verkäufe",
@@ -57,6 +58,14 @@ export const de: Dictionary = {
       log: "Protokoll",
       settings: "Einstellungen",
     },
+  },
+  designLibrary: {
+    subtitle: "Durchsuche deine Designbibliothek nach Abschnitten.",
+    summary: "{sections} Abschnitte · {skus} SKUs",
+    skuCount: "{count} SKUs",
+    open: "Designs ansehen",
+    empty: "Noch keine Designs",
+    back: "Zurück zu Designs",
   },
   header: {
     search: "Suchen",
@@ -746,6 +755,7 @@ export const de: Dictionary = {
         jump: "Zum Springen klicken",
         optionalNote: "Empfehlung",
         items: {
+      designs: "Designs",
           description: { label: "Beschreibung geschrieben", hint: "Fülle das Beschreibungsfeld aus." },
           taxonomy: { label: "Kategorie gewählt", hint: "Wähle in den Etsy-Einstellungen eine Kategorie oder lege in den Einstellungen einen Standard fest." },
           variations: { label: "Mindestens 1 Variante, jede mit mindestens 1 Wert", hint: "Füge mindestens eine Variante und einen Wert hinzu." },

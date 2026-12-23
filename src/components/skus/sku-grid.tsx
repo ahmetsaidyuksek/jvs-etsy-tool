@@ -28,11 +28,13 @@ export function SkuGrid({
   skus,
   selection,
   sectionId,
+  showListingBadges = true,
 }: {
   skus: SkuCardDTO[];
   selection?: SkuSelection;
   /** Verilirse kartlar SKU sayfasına (/bolumler/<bölüm>/sku/<sku>) bağlanır */
   sectionId?: string;
+  showListingBadges?: boolean;
 }) {
   const t = useT();
   const [tone, setTone] = useState<"all" | InkTone>("all");
@@ -114,6 +116,7 @@ export function SkuGrid({
             <SkuCard
               key={d.id}
               sku={d}
+              showListingBadges={showListingBadges}
               href={sectionId ? `/bolumler/${sectionId}/sku/${d.id}` : undefined}
               selectable={!!selection}
               selected={selection?.selectedIds.has(d.id) ?? false}
