@@ -20,6 +20,11 @@ export async function applyMigrations(client: Client, names: string[]): Promise<
   }
 }
 
+// libSQL parses file URLs as URIs; encode path segments (including # and %) before use.
+export function scratchDbUrl(file: string): string {
+  return `file:${file.split(path.sep).map(encodeURIComponent).join("/")}`;
+}
+
 export type ScratchDb = { url: string; file: string; client: Client; cleanup: () => void };
 
 export async function createScratchDb(opts: { upTo?: string } = {}): Promise<ScratchDb> {
@@ -27,7 +32,7 @@ export async function createScratchDb(opts: { upTo?: string } = {}): Promise<Scr
   if (process.env.VERCEL_ENV === "preview") delete process.env.VERCEL_ENV;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "etsy-scratch-"));
   const file = path.join(dir, "scratch.db");
-  const url = `file:${file.split(path.sep).join("/")}`;
+  const url = scratchDbUrl(file);
   const client = createClient({ url });
   const all = listMigrations();
   const names = opts.upTo ? all.slice(0, all.indexOf(opts.upTo) + 1) : all;

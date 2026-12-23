@@ -4,7 +4,14 @@
 // ardından migration uygulanır. Geçici veritabanı; gerçek dev.db/Turso'ya dokunmaz.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyMigrations, createScratchDb, listMigrations } from "./scratch-db";
+import path from "node:path";
+import { applyMigrations, createScratchDb, listMigrations, scratchDbUrl } from "./scratch-db";
+
+test("scratch DB URL encodes reserved path characters", () => {
+  const url = scratchDbUrl(["folder #100%", "scratch.db"].join(path.sep));
+  assert.equal(url, "file:folder%20%23100%25/scratch.db");
+  assert.equal(decodeURIComponent(url.slice(5)), "folder #100%/scratch.db");
+});
 
 const NAME = "20261119000000_import_origin";
 
