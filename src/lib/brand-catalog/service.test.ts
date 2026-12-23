@@ -237,6 +237,17 @@ describe("cok modelli profil", () => {
 });
 
 describe("ana tur -> marka -> model", () => {
+  test("Etsy taxonomy import saves the exact ID, is idempotent, and preserves existing categories", async () => {
+    const existing = (await tree.listCategories())[0];
+    const imported = await tree.importTaxonomyCategory({ id: 12345, name: existing.name });
+    assert.notEqual(imported.id, existing.id);
+    assert.equal(imported.taxonomyId, 12345);
+    assert.equal(imported.name, existing.name + " (#12345)");
+    assert.deepEqual(await tree.importTaxonomyCategory({ id: 12345, name: "Changed name" }), imported);
+    assert.equal((await tree.getCategoryTree(existing.id))?.brands.length, 2);
+    assert.equal((await tree.getCategoryTree(imported.id))?.taxonomyId, 12345);
+    assert.equal((await tree.listCategories()).length, 2);
+  });
   test("listeleme, ad cakismasi, model ayrintisi", async () => {
     const cats = await tree.listCategories();
     assert.deepEqual(cats.map((c) => [c.name, c.brands, c.models]), [["Giyim", 2, 4]]);

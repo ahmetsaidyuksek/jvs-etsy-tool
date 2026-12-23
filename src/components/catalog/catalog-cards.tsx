@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Check, ChevronRight, FolderPlus, Pencil, Plus, Search, Tag, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, FolderPlus, FolderTree, Pencil, Plus, Search, Tag, Trash2, X } from "lucide-react";
 import {
   createBrandAction,
   createCategoryAction,
@@ -188,6 +188,14 @@ export function CatalogHome({ categories }: { categories: CategoryCardView[] }) 
           {t("ctlg.multi.title")}
         </Link>
       </div>
+      <Link href="/katalog/etsy" className="group flex items-center gap-4 rounded-xl border border-orange-500/30 bg-orange-500/5 p-4 transition-colors hover:bg-orange-500/10" data-testid="catalog-etsy-tree-link">
+        <FolderTree className="size-7 shrink-0 text-orange-600 dark:text-orange-400" />
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{t("ctlg.etsyTree.title")}</p>
+          <p className="text-sm text-muted-foreground">{t("ctlg.etsyTree.subtitle")}</p>
+        </div>
+        <ChevronRight className="size-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+      </Link>
       <ul className={GRID}>
         {categories.map((c) => (
           <NavCard key={c.id} href={`/katalog?cat=${encodeURIComponent(c.id)}`} title={c.name} testId={`catalog-category-${c.name}`}>

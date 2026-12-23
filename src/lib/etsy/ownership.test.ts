@@ -44,6 +44,20 @@ function makeApi(over: EtsyTestOverrides = {}) {
   return { api, calls };
 }
 
+test("seller taxonomy uses only a read-only GET and does not load OAuth tokens", async () => {
+  const fakeFetch = (async (input: URL | string, init?: RequestInit) => {
+    assert.match(String(input), /\/seller-taxonomy\/nodes$/);
+    assert.equal(init?.method, "GET");
+    assert.equal(new Headers(init?.headers).has("Authorization"), false);
+    return new Response(JSON.stringify({ results: [{ id: 1, name: "Clothing", children: [] }] }), { status: 200 });
+  }) as typeof fetch;
+  const api = new RealEtsyApi({
+    load: async () => { throw new Error("Unexpected OAuth token load"); },
+    save: async () => { throw new Error("Unexpected OAuth token save"); },
+  }, null, { fetch: fakeFetch });
+  assert.equal((await api.getSellerTaxonomyNodes())[0].name, "Clothing");
+});
+
 const baseListing = { description: "d", price: 1000 };
 
 before(async () => {

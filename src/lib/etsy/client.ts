@@ -446,7 +446,7 @@ export class RealEtsyApi implements EtsyApi {
   }
 
   async getSellerTaxonomyNodes() {
-    const r = await this.request<{ results: EtsySellerTaxonomyNode[] }>("/seller-taxonomy/nodes");
+    const r = await this.request<{ results: EtsySellerTaxonomyNode[] }>("/seller-taxonomy/nodes", { skipAuth: true });
     return r.results;
   }
 

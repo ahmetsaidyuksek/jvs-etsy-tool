@@ -135,7 +135,7 @@ export async function loadCatalogRegistry(): Promise<CatalogStyle[]> {
   return list;
 }
 
-export type CategoryCard = { id: string; name: string; brands: number; models: number; brandNames: string[] };
+export type CategoryCard = { id: string; name: string; taxonomyId: number | null; brands: number; models: number; brandNames: string[] };
 
 export async function listCategories(): Promise<CategoryCard[]> {
   const rows = await prisma.catalogCategory.findMany({
@@ -145,6 +145,7 @@ export async function listCategories(): Promise<CategoryCard[]> {
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
+    taxonomyId: r.taxonomyId,
     brands: r.brands.length,
     models: r.brands.reduce((a, b) => a + b._count.models, 0),
     brandNames: r.brands.map((b) => b.name).slice(0, 6),
@@ -213,6 +214,27 @@ export async function createCategory(rawName: string): Promise<string> {
   if (await prisma.catalogCategory.findFirst({ where: { name } })) throw new CatalogError("ctlg.err.exists", { name });
   const agg = await prisma.catalogCategory.aggregate({ _max: { sortOrder: true } });
   return (await prisma.catalogCategory.create({ data: { name, sortOrder: nextOrder(agg._max.sortOrder) } })).id;
+}
+
+/** Create a local product type only when the owner imports an Etsy node.
+ * Never relabel or replace an existing catalog or its brands/models. */
+export async function importTaxonomyCategory(node: { id: number; name: string }) {
+  const select = { id: true, name: true, taxonomyId: true } as const;
+  const base = nameOrThrow([...cleanName(node.name)].slice(0, MAX_NAME).join(""));
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const already = await prisma.catalogCategory.findFirst({ where: { taxonomyId: node.id }, select });
+    if (already) return already;
+    const suffix = attempt === 0 ? "" : attempt === 1 ? ` (#${node.id})` : ` (#${node.id}-${attempt})`;
+    const name = [...base].slice(0, MAX_NAME - suffix.length).join("") + suffix;
+    if (await prisma.catalogCategory.findUnique({ where: { name }, select: { id: true } })) continue;
+    try {
+      const agg = await prisma.catalogCategory.aggregate({ _max: { sortOrder: true } });
+      return await prisma.catalogCategory.create({ data: { name, taxonomyId: node.id, sortOrder: nextOrder(agg._max.sortOrder) }, select });
+    } catch (err) {
+      if (!(err && typeof err === "object" && "code" in err && err.code === "P2002")) throw err;
+    }
+  }
+  throw new CatalogError("ctlg.err.exists", { name: base });
 }
 
 export async function renameCategory(id: string, rawName: string): Promise<void> {

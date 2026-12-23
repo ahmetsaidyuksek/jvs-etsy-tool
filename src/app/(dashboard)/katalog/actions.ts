@@ -19,13 +19,13 @@ import {
   type SyncPreview,
 } from "@/lib/brand-catalog/service";
 
-import { createBrand, createCategory, createModel, deleteBrand, deleteCategory, deleteModel, renameBrand, renameCategory, setCategoryTaxonomy, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
+import { createBrand, createCategory, createModel, deleteBrand, deleteCategory, deleteModel, importTaxonomyCategory, renameBrand, renameCategory, setCategoryTaxonomy, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
 import { getT } from "@/lib/i18n/server";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive";
 import { ensureCategoryTree, renameCategoryFolder } from "@/lib/drive/feature-folders";
 import type { TranslationKey } from "@/lib/i18n/types";
-import { loadTaxonomyOptions } from "@/lib/etsy/load-options";
+import { loadTaxonomyOptions, loadTaxonomyTree } from "@/lib/etsy/load-options";
 import type { TaxonomyOption } from "@/lib/etsy/options";
 
 export type CatalogResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -193,6 +193,32 @@ export async function loadTaxonomyAction(): Promise<TaxonomyOption[]> {
   await requireSession();
   return loadTaxonomyOptions();
 }
+/** Refresh the read-only Etsy tree. */
+export async function reloadEtsyCatalogTreeAction(): Promise<CatalogResult<Awaited<ReturnType<typeof loadTaxonomyTree>>>> {
+  await requireSession();
+  try {
+    return { ok: true, data: await loadTaxonomyTree(true) };
+  } catch {
+    const { t } = await getT();
+    return { ok: false, error: t("ctlg.etsyTree.failed") };
+  }
+}
+
+/** Import an actual seller taxonomy ID rather than accepting an unverified client-supplied label. */
+export async function importEtsyCatalogCategoryAction(taxonomyId: number): Promise<CatalogResult<{ id: string; name: string; taxonomyId: number | null }>> {
+  await requireSession();
+  const p = z.number().int().positive().safeParse(taxonomyId);
+  if (!p.success) return invalid();
+  return run(async () => {
+    const node = (await loadTaxonomyTree()).find((n) => n.id === p.data);
+    if (!node) throw new CatalogError("ctlg.etsyTree.importFailed");
+    const category = await importTaxonomyCategory(node);
+    if (await getConnectionInfo()) await ensureCategoryTree(category.id).catch(() => undefined);
+    revalidatePath("/katalog/etsy");
+    return category;
+  }, `Imported Etsy taxonomy #${p.data} into Catalog`);
+}
+
 export async function setModelTaxonomyAction(id: string, taxonomyId: number | null): Promise<CatalogResult<void>> {
   const p = z.object({ id: id64, taxonomyId: z.number().int().positive().nullable() }).safeParse({ id, taxonomyId });
   if (!p.success) return invalid();

@@ -1,6 +1,7 @@
 import "server-only";
 import { processingLabel } from "@/lib/etsy/processing";
-import { getEtsy } from "@/lib/etsy";
+import { getEtsy, getPublicEtsy } from "@/lib/etsy";
+import { flattenTaxonomyTree, type TaxonomyTreeNode } from "@/lib/etsy/taxonomy-tree";
 import {
   flattenTaxonomy,
   parseTaxonomyProperties,
@@ -99,13 +100,30 @@ export async function loadTaxonomyProperties(taxonomyId: number): Promise<Taxono
 }
 
 // Katalog: Etsy kategori listesi (yalnizca okuma). Sunucu belleginde 1 saat tutulur; Etsy bagli degilse bos liste.
-let taxonomyCache: { at: number; list: TaxonomyOption[] } | null = null;
+let taxonomyCache: { at: number; list: TaxonomyTreeNode[] } | null = null;
+let taxonomyRequest: Promise<TaxonomyTreeNode[]> | null = null;
+
+/** Public seller taxonomy: read-only, does not require a connected shop or OAuth token. */
+export async function loadTaxonomyTree(force = false): Promise<TaxonomyTreeNode[]> {
+  if (!force && taxonomyCache && Date.now() - taxonomyCache.at < 3_600_000) return taxonomyCache.list;
+  if (taxonomyRequest) return taxonomyRequest;
+  if (!process.env.ETSY_API_KEY) throw new Error("Missing Etsy API key");
+  taxonomyRequest = (async () => {
+    try {
+      const list = flattenTaxonomyTree(await getPublicEtsy().getSellerTaxonomyNodes());
+      if (list.length === 0) throw new Error("Empty Etsy seller taxonomy");
+      taxonomyCache = { at: Date.now(), list };
+      return list;
+    } finally {
+      taxonomyRequest = null;
+    }
+  })();
+  return taxonomyRequest;
+}
+
 export async function loadTaxonomyOptions(): Promise<TaxonomyOption[]> {
-  if (taxonomyCache && Date.now() - taxonomyCache.at < 3_600_000) return taxonomyCache.list;
   try {
-    const list = flattenTaxonomy(await (await getEtsy()).getSellerTaxonomyNodes());
-    taxonomyCache = { at: Date.now(), list };
-    return list;
+    return (await loadTaxonomyTree()).map(({ id, path }) => ({ id, path }));
   } catch {
     return [];
   }
