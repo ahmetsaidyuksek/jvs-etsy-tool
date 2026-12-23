@@ -5,7 +5,7 @@ import { MAX_RENDERS_PER_PAIR, type PlanColor, type PlanDesign, type PlanMockup 
 
 const id64 = z.string().trim().min(1).max(64);
 
-export type ActionResult<T = undefined> = ({ ok: true } & (T extends undefined ? object : { data: T })) | { ok: false; error: string };
+export type ActionResult<T = undefined> = ({ ok: true } & (T extends undefined ? object : { data: T })) | { ok: false; error: string; resetRun?: boolean };
 
 /** Bir SKU x profil icin tarayicida cizim yapmaya yetecek her sey (yalnizca bu kayitlara ait Drive kimlikleri). */
 import type { MockupBadges } from "./badges";
@@ -38,6 +38,7 @@ export const prepareRunSchema = z.object({
   skuId: id64,
   profileId: id64,
   origin: z.string().min(1).max(300),
+  runId: z.uuid().optional(),
   /** Onceki uretimlerin dosya adlari (cope tasinacaksa) yeni adlari etkilemez */
   trashPrevious: z.boolean(),
   /** Ilana secilenler (sirasiyla), ardindan "yalnizca Drive'a kaydet" secilenler */
@@ -56,7 +57,7 @@ export const prepareRunSchema = z.object({
 export type PrepareRunInput = z.input<typeof prepareRunSchema>;
 
 export type PreparedRunFile = { rowId: string; designId: string; blankMockupId: string; fileName: string; uploadUrl: string; selected: boolean };
-export type PrepareRunResult = { runId: string; folderPath: string; files: PreparedRunFile[] };
+export type PrepareRunResult = { runId: string; folderPath: string; files: PreparedRunFile[]; completedCount: number };
 
 export const completeFileSchema = z.object({ rowId: id64, driveFileId: driveIdSchema });
 export const failFileSchema = z.object({ rowId: id64 });

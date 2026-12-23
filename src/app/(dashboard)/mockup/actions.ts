@@ -7,7 +7,7 @@ import { createDrafts, DraftError } from "@/lib/mockup/create-drafts";
 import { createDraftsSchema, type CreateDraftsInput, type CreateDraftsResult } from "@/lib/mockup/types";
 import { prisma } from "@/lib/db";
 import { DriveError } from "@/lib/drive";
-import { completeGenerated, failGenerated, finalizeRun, getRenderPlan, prepareRun, UploadError } from "@/lib/mockup/generate";
+import { completeGenerated, failGenerated, finalizeRun, getRenderPlan, prepareRun, MockupResumeConflict, UploadError } from "@/lib/mockup/generate";
 import {
   completeFileSchema,
   failFileSchema,
@@ -51,7 +51,8 @@ export async function createDraftsAction(input: CreateDraftsInput): Promise<Crea
   }
 }
 
-function failure(err: unknown, fallback: string): { ok: false; error: string } {
+function failure(err: unknown, fallback: string): { ok: false; error: string; resetRun?: boolean } {
+  if (err instanceof MockupResumeConflict) return { ok: false, error: err.message, resetRun: true };
   if (err instanceof UploadError || err instanceof DriveError) return { ok: false, error: err.message.slice(0, 300) };
   return { ok: false, error: fallback };
 }

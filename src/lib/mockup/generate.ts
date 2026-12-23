@@ -34,6 +34,7 @@ import {
   type RenderPlanDTO,
   type RenderPlanInput,
 } from "@/lib/mockups/types";
+import { orderedRunItems, RUN_CHECKPOINT_TTL_MS, unfinishedRunRows } from "@/lib/mockups/run-resume";
 import { profileFolderName } from "@/lib/profile-media/service";
 import { rowToLegacyView } from "@/lib/variations/legacy";
 import { replaceListingDriveMedia } from "@/lib/repositories/listings";
@@ -45,6 +46,9 @@ import { UploadError, errorMessage as message, mapLimit } from "@/lib/uploads/co
 import { createDrafts, DraftError } from "./create-drafts";
 
 export { UploadError };
+
+/** Retry checkpoint is obsolete: the next explicit retry must start a fresh run. */
+export class MockupResumeConflict extends UploadError {}
 
 const JPEG = "image/jpeg";
 
@@ -193,56 +197,62 @@ export async function prepareRun(raw: PrepareRunInput, origin: string): Promise<
 
   const folder = await ensureRunFolder(v.skuId, v.profileId);
 
-  // Yarim kalmis onceki denemelerin Drive'a ulasmamis satirlari temizlenir.
-  await prisma.generatedMockup.deleteMany({
-    where: { skuId: v.skuId, profileId: v.profileId, status: { in: ["pending", "failed"] }, driveFileId: null },
-  });
-
-  // Onceki dosyalar cope tasinmayacaksa adlar onlarla cakismaz.
-  const taken = new Set<string>();
-  if (!v.trashPrevious) {
-    const prev = await prisma.generatedMockup.findMany({
-      where: { skuId: v.skuId, profileId: v.profileId, status: "uploaded" },
-      select: { fileName: true },
-    });
-    for (const p of prev) taken.add(p.fileName.toLowerCase());
-  }
-
-  const designById = new Map(plan.designs.map((d) => [d.id, d]));
-  const mockupById = new Map(plan.mockups.map((m) => [m.id, m]));
-  const runId = randomUUID();
-  const ordered = [...selected, ...v.items.filter((i) => !i.selected)];
-
-  const rows = [];
-  try {
-    for (const [index, it] of ordered.entries()) {
+  const runId = v.runId ?? randomUUID();
+  const ordered = orderedRunItems(v.items);
+  // A retry must not delete unfinished rows belonging to another run.
+  let rows = await prisma.generatedMockup.findMany({ where: { runId } });
+  if (rows.length === 0) {
+    // Only expired, unverified rows are disposable. Never delete another active retry.
+    await prisma.generatedMockup.deleteMany({ where: { skuId: v.skuId, profileId: v.profileId, runId: { not: runId }, status: { in: ["pending", "failed"] }, driveFileId: null, updatedAt: { lt: new Date(Date.now() - RUN_CHECKPOINT_TTL_MS) } } });
+    const taken = new Set<string>();
+    if (!v.trashPrevious) {
+      const prev = await prisma.generatedMockup.findMany({
+        where: { skuId: v.skuId, profileId: v.profileId, status: "uploaded" },
+        select: { fileName: true },
+      });
+      for (const p of prev) taken.add(p.fileName.toLowerCase());
+    }
+    const designById = new Map(plan.designs.map((d) => [d.id, d]));
+    const mockupById = new Map(plan.mockups.map((m) => [m.id, m]));
+    const data = ordered.map((it, index) => {
       const design = designById.get(it.designId)!;
       const mockup = mockupById.get(it.blankMockupId)!;
-      const fileName = generatedFileName(plan.sku.code, design.number, mockup.colorValue, mockup.viewLabel, taken);
-      const row = await prisma.generatedMockup.create({
-        data: {
-          skuId: v.skuId,
-          profileId: v.profileId,
-          runId,
-          designId: design.id,
-          designNumber: design.number,
-          blankMockupId: mockup.id,
-          fileName,
-          sizeBytes: it.size,
-          selected: it.selected,
-          rank: it.selected ? index + 1 : 0,
-          status: "pending",
-        },
-      });
-      rows.push(row);
+      return {
+        id: `${runId}-${index + 1}`,
+        skuId: v.skuId,
+        profileId: v.profileId,
+        runId,
+        designId: design.id,
+        designNumber: design.number,
+        blankMockupId: mockup.id,
+        fileName: generatedFileName(plan.sku.code, design.number, mockup.colorValue, mockup.viewLabel, taken),
+        sizeBytes: it.size,
+        selected: it.selected,
+        rank: it.selected ? index + 1 : 0,
+        status: "pending",
+      };
+    });
+    // Atomic insert; deterministic IDs protect against a repeated prepare request.
+    try {
+      await prisma.generatedMockup.createMany({ data });
+    } catch (err) {
+      rows = await prisma.generatedMockup.findMany({ where: { runId } });
+      if (rows.length === 0) throw err;
     }
-    const sessions = await mapLimit(rows, 4, (row) =>
+    if (rows.length === 0) rows = await prisma.generatedMockup.findMany({ where: { runId } });
+  }
+  const pending = unfinishedRunRows(rows, v.skuId, v.profileId, ordered);
+  if (!pending) throw new MockupResumeConflict("This saved run no longer matches the selected images. Retry to start a new run.");
+  try {
+    // Already verified files stay uploaded and are part of the original finalization.
+    const sessions = await mapLimit(pending, 4, (row) =>
       createResumableUpload({ name: row.fileName, parentId: folder.id, mimeType: JPEG, size: row.sizeBytes, origin }),
     );
     return {
       runId,
       folderPath: folder.path,
-      files: rows.map((row, i) => ({
+      completedCount: rows.length - pending.length,
+      files: pending.map((row, i) => ({
         rowId: row.id,
         designId: row.designId,
         blankMockupId: row.blankMockupId,
@@ -252,7 +262,7 @@ export async function prepareRun(raw: PrepareRunInput, origin: string): Promise<
       })),
     };
   } catch (err) {
-    await prisma.generatedMockup.deleteMany({ where: { runId } });
+    // Keep the database checkpoint even if creating a Drive upload session fails.
     throw new UploadError(message(err, "Could not start upload."));
   }
 }
@@ -266,11 +276,14 @@ export async function completeGenerated(raw: { rowId: string; driveFileId: strin
 
   const row = await prisma.generatedMockup.findUnique({ where: { id: rowId } });
   if (!row) throw new UploadError("File record not found.");
-  if (row.status === "uploaded" && row.driveFileId === driveFileId) return;
+  if (row.status === "uploaded") {
+    if (row.driveFileId === driveFileId) return;
+    throw new UploadError("This file has already been verified.");
+  }
   if (row.status === "trashed") throw new UploadError("This record is in the trash.");
 
   const fail = async (msg: string): Promise<never> => {
-    await prisma.generatedMockup.updateMany({ where: { id: rowId, status: { not: "uploaded" } }, data: { status: "failed" } });
+    await prisma.generatedMockup.updateMany({ where: { id: rowId, status: { in: ["pending", "failed"] } }, data: { status: "failed" } });
     throw new UploadError(msg);
   };
 
@@ -285,14 +298,22 @@ export async function completeGenerated(raw: { rowId: string; driveFileId: strin
   if (Number(meta.size) !== row.sizeBytes) return fail("File size mismatch. The upload may be incomplete.");
 
   try {
-    await prisma.generatedMockup.update({ where: { id: rowId }, data: { status: "uploaded", driveFileId: meta.id } });
+    const saved = await prisma.generatedMockup.updateMany({
+      where: { id: rowId, status: { in: ["pending", "failed"] }, driveFileId: null },
+      data: { status: "uploaded", driveFileId: meta.id },
+    });
+    if (saved.count === 0) {
+      const current = await prisma.generatedMockup.findUnique({ where: { id: rowId }, select: { status: true, driveFileId: true } });
+      if (current?.status === "uploaded" && current.driveFileId === meta.id) return;
+      throw new UploadError("This file has already been verified or removed.");
+    }
   } catch {
     return fail("Could not save file. It may already be linked to another record.");
   }
 }
 
 export async function failGenerated(rowId: string): Promise<void> {
-  await prisma.generatedMockup.updateMany({ where: { id: rowId, status: { not: "uploaded" } }, data: { status: "failed" } });
+  await prisma.generatedMockup.updateMany({ where: { id: rowId, status: { in: ["pending", "failed"] } }, data: { status: "failed" } });
 }
 
 // --- Taslak ilan ----------------------------------------------------------------------------
@@ -309,8 +330,11 @@ export async function finalizeRun(raw: { runId: string; trashPrevious: boolean }
   await assertConnected();
 
   const rows = await prisma.generatedMockup.findMany({ where: { runId }, orderBy: [{ rank: "asc" }, { designNumber: "asc" }] });
-  if (rows.length === 0) throw new UploadError("Generation record not found.");
+  if (rows.length === 0) throw new MockupResumeConflict("Generation record not found. Retry to start a new run.");
   const { skuId, profileId } = rows[0];
+  const startedAt = new Date(Math.min(...rows.map((r) => r.createdAt.getTime())));
+  const newer = await prisma.generatedMockup.findFirst({ where: { skuId, profileId, runId: { not: runId }, createdAt: { gt: startedAt }, status: "uploaded" } });
+  if (newer) throw new MockupResumeConflict("A newer mockup run exists. Retry to start a new run.");
   const warnings: string[] = [];
 
   const selected = rows.filter((r) => r.selected).sort((a, b) => a.rank - b.rank);
@@ -374,7 +398,7 @@ export async function finalizeRun(raw: { runId: string; trashPrevious: boolean }
   let trashed = 0;
   if (trashPrevious) {
     const previous = await prisma.generatedMockup.findMany({
-      where: { skuId, profileId, runId: { not: runId }, status: "uploaded", driveFileId: { not: null } },
+      where: { skuId, profileId, runId: { not: runId }, createdAt: { lt: startedAt }, status: "uploaded", driveFileId: { not: null } },
     });
     for (const p of previous) {
       try {

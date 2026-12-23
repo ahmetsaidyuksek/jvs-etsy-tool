@@ -35,6 +35,7 @@ import {
   type QueueEntry,
 } from "@/lib/mockups/bulk-queue";
 import { createDriveReader, type DriveReader } from "@/lib/mockups/drive-read";
+import { readRunCheckpoint, runFingerprint, type RunCheckpoint } from "@/lib/mockups/run-resume";
 import { renderPlan, runUploads, type RenderedImage, type UploadTarget } from "@/lib/mockups/engine";
 import {
   EMPTY_MOCKUP_FILTERS,
@@ -175,6 +176,7 @@ export function MockupRun({
   const [summary, setSummary] = useState<{ done: number; failed: number; skipped: number } | null>(null);
   const ctxRef = useRef<RenderCtx | null>(null);
   const stopRef = useRef({ aborted: false });
+  const retryCheckpoints = useRef(new Map<string, RunCheckpoint>());
   // Filtreler bu calismaya ozeldir (kalici degildir); yalnizca secim asamasinda hangi gorsellerin gorunecegini/toplu islemden etkilenecegini belirler.
   const [filters, setFilters] = useState<MockupFilters>(EMPTY_MOCKUP_FILTERS);
   // Otomatik kipte ayrintili secim (tum izgara) baslangicta kapali
@@ -357,55 +359,84 @@ export function MockupRun({
       if (!pair || !s?.plan) return { ok: false, error: t("mockupRun.planNotFound") };
       const { sku, profile } = pair;
       const selected = s.order.map((k) => s.images.get(k)).filter((i): i is Img => !!i);
-      const extra = s.saveUnselected ? [...s.images.values()].filter((i) => !s.order.includes(i.key)) : [];
+      const extra = s.saveUnselected ? [...s.images.values()].filter((i) => !s.order.includes(i.key)).sort((a, b) => a.key.localeCompare(b.key)) : [];
       const fail = (message: string): PairOutcome => {
         patch(key, { status: "failed", error: { message } });
         return { ok: false, error: message };
       };
       patch(key, { status: "uploading", error: null, upload: { done: 0, total: 0 }, expanded: true });
       try {
-        const prep = await prepareMockupRunAction({
-          skuId: sku.id,
-          profileId: profile.id,
-          origin: window.location.origin,
-          trashPrevious: s.trashPrevious,
-          items: [
-            ...selected.map((i) => ({ designId: i.designId, blankMockupId: i.mockupId, size: i.blob.size, selected: true })),
-            ...extra.map((i) => ({ designId: i.designId, blankMockupId: i.mockupId, size: i.blob.size, selected: false })),
-          ],
-        });
-        if (!prep.ok) return fail(prep.error);
-        const targets: UploadTarget[] = prep.data.files.map((f) => ({
-          rowId: f.rowId,
-          key: renderKey(f.designId, f.blankMockupId),
-          fileName: f.fileName,
-          uploadUrl: f.uploadUrl,
-          selected: f.selected,
-        }));
-        const { failed } = await runUploads({
-          targets,
-          blobFor: (k) => s.images.get(k)?.blob,
-          put: (url, blob) => putFile(url, blob, "image/jpeg", () => undefined),
-          complete: async (rowId, driveFileId) => {
-            const r = await completeMockupFileAction({ rowId, driveFileId });
-            return r.ok ? { ok: true } : r;
-          },
-          fail: async (rowId) => {
-            await failMockupFileAction({ rowId });
-          },
-          concurrency: 3,
-          onProgress: (done, total) => patch(key, { upload: { done, total } }),
-        });
-        const selectedFailed = failed.filter((f) => f.target.selected);
-        if (selectedFailed.length > 0) {
-          return fail(t("mockupRun.uploadFailedN", { count: selectedFailed.length, error: selectedFailed[0].error }));
-        }
-        const fin = await finalizeMockupRunAction({ runId: prep.data.runId, trashPrevious: s.trashPrevious });
-        if (!fin.ok) return fail(fin.error);
-        const result: FinalizeRunResult = {
-          ...fin.data,
-          warnings: [...fin.data.warnings, ...(failed.length > 0 ? [t("mockupRun.unselectedNotSaved", { count: failed.length })] : [])],
+        const itemsWithBlobs = [
+          ...selected.map((i) => ({ designId: i.designId, blankMockupId: i.mockupId, size: i.blob.size, selected: true, blob: i.blob })),
+          ...extra.map((i) => ({ designId: i.designId, blankMockupId: i.mockupId, size: i.blob.size, selected: false, blob: i.blob })),
+        ];
+        const fingerprint = await runFingerprint(itemsWithBlobs, s.trashPrevious);
+        const storageKey = `etsy-tool:mockup-retry:v1:${key}`;
+        let stored: string | null = null;
+        try { stored = window.sessionStorage.getItem(storageKey); } catch { /* storage is optional */ }
+        const checkpoint = readRunCheckpoint(stored, fingerprint)
+          ?? readRunCheckpoint(JSON.stringify(retryCheckpoints.current.get(key) ?? null), fingerprint);
+        const save = (value: RunCheckpoint) => {
+          retryCheckpoints.current.set(key, value);
+          try { window.sessionStorage.setItem(storageKey, JSON.stringify(value)); } catch { /* in-memory retry still works */ }
         };
+        const forget = () => {
+          retryCheckpoints.current.delete(key);
+          try { window.sessionStorage.removeItem(storageKey); } catch { /* storage is optional */ }
+        };
+        const current: RunCheckpoint = checkpoint ?? { runId: crypto.randomUUID(), fingerprint, phase: "uploading", savedAt: Date.now() };
+        save(current);
+        if (current.phase === "uploading") {
+          const prep = await prepareMockupRunAction({
+            skuId: sku.id,
+            profileId: profile.id,
+            origin: window.location.origin,
+            trashPrevious: s.trashPrevious,
+            runId: current.runId,
+            items: itemsWithBlobs.map(({ blob, ...item }) => { void blob; return item; }),
+          });
+          if (!prep.ok) {
+            if (prep.resetRun) forget();
+            return fail(prep.error);
+          }
+          const targets: UploadTarget[] = prep.data.files.map((f) => ({
+            rowId: f.rowId,
+            key: renderKey(f.designId, f.blankMockupId),
+            fileName: f.fileName,
+            uploadUrl: f.uploadUrl,
+            selected: f.selected,
+          }));
+          const alreadyDone = prep.data.completedCount;
+          const { failed } = await runUploads({
+            targets,
+            blobFor: (k) => s.images.get(k)?.blob,
+            put: (url, blob) => putFile(url, blob, "image/jpeg", () => undefined),
+            complete: async (rowId, driveFileId) => {
+              const r = await completeMockupFileAction({ rowId, driveFileId });
+              return r.ok ? { ok: true } : r;
+            },
+            fail: async (rowId) => {
+              await failMockupFileAction({ rowId });
+            },
+            concurrency: 3,
+            onProgress: (done, total) => patch(key, { upload: { done: done + alreadyDone, total: total + alreadyDone } }),
+          });
+          const selectedFailed = failed.filter((f) => f.target.selected);
+          if (selectedFailed.length > 0) {
+            return fail(t("mockupRun.uploadFailedN", { count: selectedFailed.length, error: selectedFailed[0].error }));
+          }
+          // If the final action's response is lost, retry it directly instead of preparing a new upload.
+          save({ ...current, phase: "finalizing", savedAt: Date.now() });
+        } else {
+          patch(key, { upload: { done: itemsWithBlobs.length, total: itemsWithBlobs.length } });
+        }
+        const fin = await finalizeMockupRunAction({ runId: current.runId, trashPrevious: s.trashPrevious });
+        if (!fin.ok) {
+          if (fin.resetRun) forget();
+          return fail(fin.error);
+        }
+        const result: FinalizeRunResult = fin.data;
+        forget();
         releasePair(key);
         patch(key, { status: "done", result, order: [], error: null });
         toast.success(t(fin.data.listingCreated ? "mockupRun.pairCreated" : "mockupRun.pairUpdated", { sku: sku.code, profile: profile.name }));
