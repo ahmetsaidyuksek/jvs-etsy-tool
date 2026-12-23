@@ -424,18 +424,6 @@ export const flowPartsDe: FlowParts = {
       previous: "Vorherige Seite",
       next: "Nächste Seite",
     },
-    modelTaxonomy: {
-      category: "Kategorie",
-      subcategory: "Unterkategorie",
-      pickCategory: "Etsy-Kategorie auswählen",
-      search: "Unterkategorie oder API-ID suchen",
-      categoryOnly: "Nur Kategorie / Unterkategorie wählen",
-      noSubcategories: "Keine Unterkategorien",
-      hint: "Wähle aus der vollständigen Etsy-Verkäufer-API-Hierarchie. Die tiefste ausgewählte ID wird für neue Modellprofile verwendet.",
-      unknown: "Die gespeicherte Kategorie #{id} fehlt im aktuellen API-Baum. Sie bleibt erhalten, bis du eine andere auswählst.",
-      save: "Kategorie speichern",
-      saved: "Modellkategorie gespeichert.",
-    },
     tax: {
       title: "Etsy-Kategorie",
       none: "Nicht gewählt",

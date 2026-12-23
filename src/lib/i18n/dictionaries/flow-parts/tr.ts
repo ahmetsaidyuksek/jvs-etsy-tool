@@ -423,18 +423,6 @@ export const flowPartsTr = {
       previous: "Önceki sayfa",
       next: "Sonraki sayfa",
     },
-    modelTaxonomy: {
-      category: "Kategori",
-      subcategory: "Alt kategori",
-      pickCategory: "Etsy kategorisi seç",
-      search: "Alt kategori veya API ID ara",
-      categoryOnly: "Yalnızca kategori / alt kategori seç",
-      noSubcategories: "Alt kategori yok",
-      hint: "Etsy satıcı API'sinin tam kategori ağacından seç. En alt seçilen ID modelden oluşturulan yeni profillerde kullanılır.",
-      unknown: "Kayıtlı #{id} kategorisi güncel API ağacında yok. Başka bir seçim yapana kadar korunur.",
-      save: "Kategoriyi kaydet",
-      saved: "Model kategorisi kaydedildi.",
-    },
     tax: {
       title: "Etsy kategorisi",
       none: "Seçilmedi",

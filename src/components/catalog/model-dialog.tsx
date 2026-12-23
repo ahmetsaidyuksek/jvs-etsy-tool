@@ -20,7 +20,7 @@ import { PLACE_ORDER, placesForModel, toPlacementRoles } from "@/lib/mockups/pla
 import type { DesignRole } from "@/lib/design-roles";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
-import { ModelTaxonomyField } from "./model-taxonomy-field";
+import { TaxonomyField } from "./taxonomy-field";
 
 type Mode = { kind: "create"; brandId: string; brandName: string } | { kind: "edit"; model: CatalogStyle };
 type Unit = "in" | "cm";
@@ -291,7 +291,7 @@ export function ModelDialog({
 
         <div className={section}>
           <Label>{t("ctlg.tax.title")}</Label>
-          <ModelTaxonomyField value={taxonomyId} fallback={categoryTaxonomyId} onChange={setTaxonomyId} disabled={pending} />
+          <TaxonomyField value={taxonomyId} fallback={categoryTaxonomyId} onChange={setTaxonomyId} />
         </div>
 
         <div className={section}>

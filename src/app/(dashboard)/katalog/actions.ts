@@ -193,17 +193,6 @@ export async function loadTaxonomyAction(): Promise<TaxonomyOption[]> {
   await requireSession();
   return loadTaxonomyOptions();
 }
-/** Models use the same complete seller taxonomy, accepting the cached tree. */
-export async function loadModelTaxonomyTreeAction(): Promise<CatalogResult<Awaited<ReturnType<typeof loadTaxonomyTree>>>> {
-  await requireSession();
-  try {
-    return { ok: true, data: await loadTaxonomyTree() };
-  } catch {
-    const { t } = await getT();
-    return { ok: false, error: t("ctlg.etsyTree.failed") };
-  }
-}
-
 /** Refresh the read-only Etsy tree. */
 export async function reloadEtsyCatalogTreeAction(): Promise<CatalogResult<Awaited<ReturnType<typeof loadTaxonomyTree>>>> {
   await requireSession();
