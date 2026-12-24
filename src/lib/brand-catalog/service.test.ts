@@ -278,3 +278,18 @@ describe("ana tur -> marka -> model", () => {
     assert.equal((await prisma.listingProfile.findFirst())!.catalogStyle, null);
   });
 });
+
+test("catalog-wide model index includes distinct categories and effective Etsy IDs", async () => {
+  const idx = await import("./model-index-query");
+  const category = await tree.createCategory("Home");
+  await tree.setCategoryTaxonomy(category, 600);
+  const brand = await tree.createBrand(category, "Studio");
+  const candle = await tree.createModel(brand, { name: "Amber Candle" });
+  const ornament = await tree.createModel(brand, { name: "Ornament", taxonomyId: 601 });
+  const all = await idx.listModelIndex();
+  assert.equal(all.length, 6);
+  assert.equal(all.find((m) => m.id === candle)?.taxonomyId, 600);
+  assert.equal(all.find((m) => m.id === ornament)?.taxonomyId, 601);
+  assert.equal(all.find((m) => m.id === K.cc)?.brand, "Comfort Colors");
+  assert.equal(all.find((m) => m.id === candle)?.category, "Home");
+});

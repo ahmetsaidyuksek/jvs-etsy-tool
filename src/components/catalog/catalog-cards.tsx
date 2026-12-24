@@ -184,6 +184,9 @@ export function CatalogHome({ categories }: { categories: CategoryCardView[] }) 
           <h1 className="text-xl font-semibold tracking-tight">{t("ctlg.title")}</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">{t("ctlg.subtitle")}</p>
         </div>
+        <Link href="/katalog/models" className="inline-flex h-8 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted" data-testid="catalog-all-models">
+          {t("ctlg.allModels.title")}
+        </Link>
         <Link href="/katalog/profil-olustur" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90" data-testid="catalog-compose">
           {t("ctlg.multi.title")}
         </Link>
