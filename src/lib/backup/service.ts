@@ -5,8 +5,6 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { prisma } from "@/lib/db";
-import { getModels } from "@/lib/admin/data";
-import { lowerFirst } from "@/lib/admin/models";
 import { logActivity } from "@/lib/activity/log";
 import {
   DriveError,
@@ -25,6 +23,14 @@ import {
 } from "./format";
 
 type Delegate = { findMany(args?: unknown): Promise<Record<string, unknown>[]> };
+type RuntimeModels = Record<string, { fields: { name: string; kind: string; type: string }[] }>;
+
+/** Read Prisma model metadata for the encrypted backup, without database editing functionality. */
+function backupModels(): RuntimeModels {
+  const model = (prisma as unknown as { _runtimeDataModel?: { models?: RuntimeModels } })._runtimeDataModel;
+  if (!model?.models) throw new Error("Could not read the Prisma data model");
+  return model.models;
+}
 
 async function appliedMigrations(): Promise<string[]> {
   try {
@@ -41,15 +47,18 @@ async function appliedMigrations(): Promise<string[]> {
   }
 }
 
-/** Tum Prisma modellerinin (admin paneliyle ayni ustveri) tum satirlari + migration listesi. */
+/** All scalar fields and rows of every Prisma model, plus migration history. */
 export async function collectBackup(now: Date = new Date()): Promise<BackupFile> {
-  const models = await getModels();
+  const models = backupModels();
   const tables: Record<string, { fields: { name: string; type: string }[]; rows: Record<string, unknown>[] }> = {};
-  for (const [name, meta] of models) {
-    const d = (prisma as unknown as Record<string, Delegate | undefined>)[lowerFirst(name)];
+  for (const name of Object.keys(models).sort()) {
+    const delegateName = name.charAt(0).toLowerCase() + name.slice(1);
+    const d = (prisma as unknown as Record<string, Delegate | undefined>)[delegateName];
     if (!d) throw new Error(`Database delegate not found: ${name}`);
     tables[name] = {
-      fields: meta.fields.map((f) => ({ name: f.name, type: f.type })),
+      fields: models[name].fields
+        .filter((f) => f.kind === "scalar" || f.kind === "enum")
+        .map((f) => ({ name: f.name, type: f.kind === "enum" ? "String" : f.type })),
       rows: await d.findMany(),
     };
   }
@@ -65,21 +74,21 @@ function countRows(b: BackupFile): number {
 }
 
 /** Yedegi gzip + AES-256-GCM ile Drive'daki "Backups" klasorune yukler; son 8'i tutar. Asla atmaz. */
-export async function runDriveBackup(trigger: "cron" | "manual"): Promise<DriveBackupResult> {
+export async function runDriveBackup(): Promise<DriveBackupResult> {
   const finish = async (r: DriveBackupResult): Promise<DriveBackupResult> => {
     if (r.ok) {
       await logActivity({
         action: "backup.drive",
         entityType: "backup",
         label: `Backed up to Drive: ${r.fileName}`,
-        details: { trigger, bytes: r.bytes, tables: r.tables, rows: r.rows, trashed: r.trashed },
+        details: { trigger: "cron", bytes: r.bytes, tables: r.tables, rows: r.rows, trashed: r.trashed },
       });
     } else {
       await logActivity({
         action: "backup.drive",
         entityType: "backup",
         label: `Drive backup failed: ${r.message}`,
-        details: { trigger, reason: r.reason },
+        details: { trigger: "cron", reason: r.reason },
         level: r.reason === "error" ? "error" : "warn",
       });
       if (r.reason === "error") await notify({ kind: "backupFailed", vars: { message: r.message.slice(0, 160) }, href: "/settings#sync", dedupeKey: `backupFailed:${new Date().toISOString().slice(0, 10)}` });
@@ -126,15 +135,4 @@ export async function runDriveBackup(trigger: "cron" | "manual"): Promise<DriveB
     console.error("[backup] error:", err instanceof Error ? err.name : "error");
     return finish({ ok: false, reason: "error", message });
   }
-}
-
-export type LastBackup = { at: Date; ok: boolean; label: string; level: string } | null;
-
-export async function getLastBackup(): Promise<LastBackup> {
-  const row = await prisma.activityLog.findFirst({
-    where: { action: "backup.drive" },
-    orderBy: { createdAt: "desc" },
-  });
-  if (!row) return null;
-  return { at: row.createdAt, ok: row.level === "info", label: row.label, level: row.level };
 }

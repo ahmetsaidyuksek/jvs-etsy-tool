@@ -5,11 +5,6 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/session-token";
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  // /admin kendi sifresi ve cerezi (admin_session) ile korunur; ana oturumdan bagimsizdir.
-  // Her admin sayfasi/aksiyonu cerezi kendisi dogrular (src/lib/admin/guard.ts).
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    return NextResponse.next();
-  }
   // Vercel Cron: oturum cerezi yoktur; rota CRON_SECRET (Authorization: Bearer) ile kendini korur.
   if (pathname === "/api/cron/purge-trash" || pathname === "/api/cron/backup") {
     return NextResponse.next();

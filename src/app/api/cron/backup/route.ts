@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   if (!safeEqual(auth, `Bearer ${secret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const r = await runDriveBackup("cron");
+  const r = await runDriveBackup();
   const headers = { "Cache-Control": "no-store" };
   if (r.ok) return NextResponse.json({ ok: true, file: r.fileName, bytes: r.bytes, rows: r.rows, trashed: r.trashed }, { headers });
   // Drive bagli degil / gizli anahtar yok: cron cokmesin, 200 + mesaj. Gercek hata: 500.

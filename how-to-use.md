@@ -168,7 +168,7 @@ Sildiğin her şey **Silinenler**'de 30 gün durur ve oradan geri yüklenir. Bö
 
 ### Yedek
 
-`/admin` → **Yedeği indir (JSON)** ile elle indirebilirsin; ayrıca her pazartesi Drive'daki "Yedekler" klasörüne şifreli otomatik yedek atılır (son 8 tutulur, `scripts/decrypt-backup.mjs` ile açılır).
+Her pazartesi Drive'daki "Yedekler" klasörüne şifreli otomatik yedek atılır (son 8 tutulur, `scripts/decrypt-backup.mjs` ile açılır).
 
 ---
 

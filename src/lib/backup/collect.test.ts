@@ -45,3 +45,33 @@ test("yedek, yeni dal tablolarini acikca icerir", async () => {
     assert.ok(backup.tables[name].fields.length > 0, `${name} alanlari yedekte olmali`);
   }
 });
+
+test("backup retains scalar field types and actual rows without a management panel", async () => {
+  const { prisma } = await import("@/lib/db");
+  await prisma.setting.create({ data: { key: "backup-test", value: "fixture" } });
+  const backup = await collectBackup();
+  assert.deepEqual(backup.tables.Setting.fields, [
+    { name: "key", type: "String" },
+    { name: "value", type: "String" },
+    { name: "updatedAt", type: "DateTime" },
+  ]);
+  const row = backup.tables.Setting.rows.find((r) => r.key === "backup-test");
+  assert.ok(row);
+  assert.equal(row.value, "fixture");
+  assert.equal(typeof row.updatedAt, "string");
+  assert.ok(!backup.tables.Listing.fields.some((f) => f.type === "ListingProfile"));
+});
+
+test("backup cron rejects missing authorization without touching Drive", async () => {
+  const { GET } = await import("../../app/api/cron/backup/route");
+  const previous = process.env.CRON_SECRET;
+  try {
+    process.env.CRON_SECRET = "local-test-cron-secret";
+    assert.equal((await GET(new Request("http://localhost/api/cron/backup"))).status, 401);
+    delete process.env.CRON_SECRET;
+    assert.equal((await GET(new Request("http://localhost/api/cron/backup"))).status, 503);
+  } finally {
+    if (previous === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = previous;
+  }
+});

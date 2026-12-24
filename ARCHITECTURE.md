@@ -6,7 +6,7 @@ The application is still a private owner-only installation. The signed dashboard
 session identifies the owner workspace and role; the session signing key is
 separate from OAuth token encryption and also depends on APP_PASSWORD. Existing
 v1 dashboard sessions expire on this release (sign in again with the same
-password). Admin sessions, encrypted Etsy/Drive tokens, and existing records are
+password). Encrypted Etsy/Drive tokens and existing records are
 unchanged.
 
 The current workspace is pinned to its original verified Etsy shop ID. A first
@@ -22,7 +22,7 @@ The binding uses the existing Setting table. No schema migration is required.
 Etsy listing ownership and draft-only/Preview write locks are unchanged.
 
 Do not enable self-signup or a shop-switch selector until all repository reads,
-writes, search, media, backup/restore, background jobs and admin access are
+writes, search, media, backup/restore, background jobs are
 isolated and cross-workspace tests pass. Existing unscoped data belongs to
 the private owner only. New users cannot reuse the owner workspace cookie.
 Commercial Etsy access and all required individual consent must be in place

@@ -245,12 +245,7 @@ Silme, Etsy gönderimi, senkron, toplu değişiklik, yükleme, kopyalama, yedek 
 
 ### Yedek
 
-- **İndirme:** `/admin` → **Yedeği indir (JSON)** tüm veriyi indirir; schema'daki **her tablo** (çeviri ve senkron kayıtları dahil; eski satış/stok tabloları da) otomatik olarak dahildir ve bir test bunu denetler. Dosya şifresizdir, kimseyle paylaşma.
 - **Haftalık otomatik yedek:** her pazartesi 07:00'de (Türkiye saati) Drive'daki "Yedekler" klasörüne şifreli yedek atılır; son 8 tutulur. Şifre `SESSION_SECRET`'tan türetilir; açmak için `scripts/decrypt-backup.mjs`.
-
-### Admin paneli (`/admin`)
-
-Sitede bağlantısı yoktur; adres çubuğuna `/admin` yazınca açılır, arama motorlarına kapalıdır. Ayrı şifreyle girilir (`ADMIN_PASSWORD`, en az 12 karakter), oturum 8 saat sürer. Tüm tablolar listelenir; satır düzenlenebilir ya da silinebilir. Gizli alanlar maskelidir. Arayüzü yalnızca Türkçedir.
 
 ## Bilinen eksikler
 

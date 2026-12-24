@@ -19,7 +19,7 @@ export function isAuthConfigured(): boolean {
 
 // Domain-separated HMAC key bound to the application password, not the OAuth
 // encryption key. Rotating APP_PASSWORD revokes existing sessions without
-// affecting encrypted Etsy/Drive tokens or admin sessions.
+// affecting encrypted Etsy/Drive tokens.
 async function sessionKey(): Promise<Uint8Array | null> {
   const key = getSessionSecret();
   const password = process.env.APP_PASSWORD;
