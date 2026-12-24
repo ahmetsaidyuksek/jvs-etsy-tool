@@ -16,7 +16,7 @@ import { saveCostDefaultsAction } from "./actions";
 const KEYS = ["print", "packaging", "shipping", "other"] as const;
 
 /** Genel urun maliyetleri: her satilan kaleme eklenen sabit giderler (bos urun maliyeti Katalog'da modelde, beden basina). */
-export function CostCard({ initial }: { initial: CostDefaults }) {
+export function CostCard({ initial,recordId }: { initial: CostDefaults;recordId:string|null }) {
   const t = useT();
   const [pending, start] = useTransition();
   const [form, setForm] = useState<Record<(typeof KEYS)[number], string>>(() => Object.fromEntries(KEYS.map((k) => [k, initial[k] ? String(initial[k]) : ""])) as Record<(typeof KEYS)[number], string>);
@@ -24,7 +24,7 @@ export function CostCard({ initial }: { initial: CostDefaults }) {
   const total = KEYS.reduce((a, k) => a + (Number.isFinite(num(form[k])) ? num(form[k]) : 0), 0);
   function save() {
     start(async () => {
-      const r = await saveCostDefaultsAction({ print: num(form.print), packaging: num(form.packaging), shipping: num(form.shipping), other: num(form.other) });
+      const r = await saveCostDefaultsAction({ print: num(form.print), packaging: num(form.packaging), shipping: num(form.shipping), other: num(form.other) },recordId);
       if (r.ok) toast.success(t("costs.saved"));
       else toast.error(r.error);
     });

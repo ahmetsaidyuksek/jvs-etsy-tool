@@ -54,8 +54,8 @@ export type ListingDefaults = {
   whenMade: WhenMade;
 };
 
-export async function getListingDefaults(): Promise<ListingDefaults> {
-  const rows = await prisma.setting.findMany({
+export async function getListingDefaults(scopedRows?: {key:string;value:string}[]): Promise<ListingDefaults> {
+  const rows = scopedRows ?? await prisma.setting.findMany({
     where: { key: { in: Object.values(SETTING_KEYS) } },
   });
   const map = new Map(rows.map((r) => [r.key, r.value]));
@@ -83,7 +83,7 @@ function includesScope(scope: ListingDefaultsScope, productionField: boolean): b
   return scope === "all" || (scope === "production" ? productionField : !productionField);
 }
 
-export async function saveListingDefaults(d: ListingDefaults, scope: ListingDefaultsScope = "all"): Promise<void> {
+export function listingDefaultsEntries(d:ListingDefaults,scope:ListingDefaultsScope="all"): [string,string|null][] {
   const entries: [string, string | null][] = [
     [SETTING_KEYS.shippingProfileId, d.shippingProfileId],
     [SETTING_KEYS.returnPolicyId, d.returnPolicyId],
@@ -93,8 +93,10 @@ export async function saveListingDefaults(d: ListingDefaults, scope: ListingDefa
     [SETTING_KEYS.whoMade, d.whoMade],
     [SETTING_KEYS.whenMade, d.whenMade],
   ];
-  for (const [key, value] of entries) {
-    if (!includesScope(scope, PRODUCTION_SETTING_KEYS.includes(key))) continue;
+  return entries.filter(([key])=>includesScope(scope,PRODUCTION_SETTING_KEYS.includes(key)));
+}
+export async function saveListingDefaults(d:ListingDefaults,scope:ListingDefaultsScope="all"):Promise<void>{
+  for(const [key,value] of listingDefaultsEntries(d,scope)){
     if (value == null) await deleteSetting(key);
     else await setSetting(key, value);
   }
@@ -143,8 +145,8 @@ export const FEE_SETTING_KEYS = {
   offsiteAdsRate: "fee_offsite_ads_rate",
 } as const;
 
-export async function getFeeConfig(): Promise<Required<EtsyFeeConfig>> {
-  const rows = await prisma.setting.findMany({ where: { key: { in: Object.values(FEE_SETTING_KEYS) } } });
+export async function getFeeConfig(scopedRows?: {key:string;value:string}[]): Promise<Required<EtsyFeeConfig>> {
+  const rows = scopedRows ?? await prisma.setting.findMany({ where: { key: { in: Object.values(FEE_SETTING_KEYS) } } });
   const map = new Map(rows.map((r) => [r.key, r.value]));
   const num = (key: string, fallback: number): number => {
     const raw = map.get(key);
@@ -222,10 +224,10 @@ export async function resetMockupOptions(): Promise<void> {
 
 export type CostDefaults = { print: number; packaging: number; shipping: number; other: number };
 export const DEFAULT_COSTS: CostDefaults = { print: 0, packaging: 0, shipping: 0, other: 0 };
-const COSTS_KEY = "cost_defaults";
+export const COSTS_KEY = "cost_defaults";
 
-export async function getCostDefaults(): Promise<CostDefaults> {
-  const raw = (await prisma.setting.findUnique({ where: { key: COSTS_KEY } }))?.value;
+export async function getCostDefaults(scopedRows?:{key:string;value:string}[]): Promise<CostDefaults> {
+  const raw = scopedRows ? scopedRows.find(r=>r.key===COSTS_KEY)?.value : (await prisma.setting.findUnique({ where: { key: COSTS_KEY } }))?.value;
   try {
     const v = JSON.parse(raw ?? "{}") as Partial<Record<keyof CostDefaults, unknown>>;
     const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 1000 ? Math.round(x * 100) / 100 : 0);

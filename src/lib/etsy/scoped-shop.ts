@@ -21,10 +21,10 @@ export function activeViewShops(shops: ShopRecord[], selectedId: string | null) 
 }
 
 /** Only session-owned, currently authorized shop credentials; no default fallback. */
-export async function getShopReadApi(session: AuthSession, recordId: string): Promise<ShopReadApi> {
+export async function getShopApi(session: AuthSession, recordId: string): Promise<EtsyApi> {
   const shop=(await listWorkspaceShops(session)).find(s=>s.id===recordId&&!s.archivedAt);
   if(!shop || !isShopId(shop.etsyShopId))throw new ShopAccessError("unavailable");
-  if(shop.source==="managed")return readOnly(new RealEtsyApi(makeManagedShopTokenStore(session,shop.id),shop.etsyShopId));
+  if(shop.source==="managed")return new RealEtsyApi(makeManagedShopTokenStore(session,shop.id),shop.etsyShopId);
   if(shop.source!=="legacy"||!session.legacyAccess)throw new ShopAccessError("forbidden");
   const conn=await prisma.etsyConnection.findUnique({where:{id:CONNECTION_ID},select:{shopId:true,userId:true}});
   if(conn?.shopId!==shop.etsyShopId||await boundShopId()!==shop.etsyShopId)throw new ShopAccessError("connectionChanged");
@@ -32,7 +32,11 @@ export async function getShopReadApi(session: AuthSession, recordId: string): Pr
   const stillActive=async()=>{
     if(!(await listWorkspaceShops(session)).some(s=>s.id===shop.id&&s.source==="legacy"&&!s.archivedAt&&s.etsyShopId===shop.etsyShopId))throw new ShopAccessError("unavailable");
   };
-  return readOnly(new RealEtsyApi({load:async()=>{await stillActive();return tokens.load();},save:async t=>{await stillActive();return tokens.save(t);}},shop.etsyShopId));
+  return new RealEtsyApi({load:async()=>{await stillActive();return tokens.load();},save:async t=>{await stillActive();return tokens.save(t);}},shop.etsyShopId);
+}
+
+export async function getShopReadApi(session: AuthSession, recordId: string): Promise<ShopReadApi> {
+  return readOnly(await getShopApi(session,recordId));
 }
 
 export type Money={amount:number;currency:string};

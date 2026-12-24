@@ -5,7 +5,11 @@ import { saveCostDefaults, saveMockupBadges, type CostDefaults } from "@/lib/set
 import type { MockupBadges } from "@/lib/mockups/badges";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
-import { requireSession } from "@/lib/auth";
+import { requireAccountSession, requireOwnerWorkspaceSession } from "@/lib/auth";
+import { selectedSettingsShop, writeManagedSettings } from "@/lib/etsy/shop-settings";
+import { getShopApi } from "@/lib/etsy/scoped-shop";
+import { archiveWorkspaceShop, ShopAccessError } from "@/lib/etsy/shop-registry";
+import { listingDefaultsEntries, FEE_SETTING_KEYS, COSTS_KEY } from "@/lib/settings";
 import { deleteConnection, getEtsy } from "@/lib/etsy";
 import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
 import { prisma } from "@/lib/db";
@@ -41,10 +45,20 @@ async function fail(err: unknown, key: TranslationKey): Promise<{ ok: false; err
   return { ok: false, error: await serverError(err, key) };
 }
 
-export async function disconnectAction(): Promise<ActionResult> {
-  await requireSession();
+async function settingsTarget(expectedId:string|null){
+  if(expectedId!==null&&typeof expectedId!=="string")throw new ShopAccessError("connectionChanged");
+  const session=await requireAccountSession();
+  return {session,...await selectedSettingsShop(session,expectedId)};
+}
+export async function disconnectAction(expectedId:string|null): Promise<ActionResult> {
   try {
-    await deleteConnection();
+    const target=await settingsTarget(expectedId);
+    if(!target.legacy && target.selected){
+      await archiveWorkspaceShop(target.session,target.selected.id);
+      revalidatePath("/shops"); revalidatePath("/settings"); revalidatePath("/");
+      return {ok:true};
+    }
+    await deleteConnection(target.selected?.etsyShopId);
     await logActivity({ action: "settings.etsy_disconnect", entityType: "settings", label: "Disconnected Etsy" });
     revalidatePath("/settings");
     revalidatePath("/mockup-templates");
@@ -54,10 +68,12 @@ export async function disconnectAction(): Promise<ActionResult> {
   }
 }
 
-export async function testConnectionAction(): Promise<ActionResult<{ userId: number; shopId: number | null }>> {
-  await requireSession();
+export async function testConnectionAction(expectedId:string|null): Promise<ActionResult<{ userId: number; shopId: number | null }>> {
   try {
-    const me = await (await getEtsy()).getMe();
+    const target=await settingsTarget(expectedId);
+    const api=target.selected?await getShopApi(target.session,target.selected.id):await getEtsy();
+    const me=await api.getMe();
+    if(target.selected && (String(me.shop_id)!==target.selected.etsyShopId || String((await api.getShop()).shop_id)!==target.selected.etsyShopId))throw new ShopAccessError("connectionChanged");
     return { ok: true, data: { userId: me.user_id, shopId: me.shop_id ?? null } };
   } catch (err) {
     return await fail(err, "srv.settings.testFailed");
@@ -85,14 +101,19 @@ const defaultsSchema = z.object({
 });
 export type DefaultsInput = z.input<typeof defaultsSchema>;
 
-export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDrafts?: boolean; scope?: ListingDefaultsScope } = {}): Promise<ActionResult<ApplyDefaultsResult | null>> {
-  await requireSession();
+export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDrafts?: boolean; scope?: ListingDefaultsScope; expectedId:string|null }): Promise<ActionResult<ApplyDefaultsResult | null>> {
   const parsed = defaultsSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid values." };
   }
   try {
     const scope = z.enum(["all", "general", "production"]).parse(opts.scope ?? "all");
+    const target=await settingsTarget(opts.expectedId);
+    if(!target.legacy&&target.selected){
+      await writeManagedSettings(target.session,target.selected.id,listingDefaultsEntries(parsed.data,scope));
+      revalidatePath("/settings");
+      return {ok:true,data:null};
+    }
     await saveListingDefaults(parsed.data, scope);
     let applied: ApplyDefaultsResult | null = null;
     if (opts.applyToDrafts) applied = await applyDefaultsToDrafts(parsed.data, scope);
@@ -116,8 +137,7 @@ export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDr
 
 export type FeeInput = { listingFee: number; transactionPct: number; paymentPct: number; paymentFixed: number; offsiteAdsPct: number };
 
-export async function saveFeeConfigAction(input: FeeInput): Promise<ActionResult> {
-  await requireSession();
+export async function saveFeeConfigAction(input: FeeInput,expectedId:string|null): Promise<ActionResult> {
   const parsed = feeSchema({
     listing: await tr("srv.settings.feeListing"),
     transaction: await tr("srv.settings.feeTransaction"),
@@ -130,13 +150,19 @@ export async function saveFeeConfigAction(input: FeeInput): Promise<ActionResult
   }
   const v = parsed.data;
   try {
-    await saveFeeConfig({
+    const target=await settingsTarget(expectedId);
+    const fees={
       listingFeeCents: Math.round(v.listingFee * 100),
       transactionRate: Math.round(v.transactionPct * 1000) / 100000,
       paymentRate: Math.round(v.paymentPct * 1000) / 100000,
       paymentFixedCents: Math.round(v.paymentFixed * 100),
       offsiteAdsRate: Math.round(v.offsiteAdsPct * 1000) / 100000,
-    });
+    };
+    if(!target.legacy&&target.selected){
+      await writeManagedSettings(target.session,target.selected.id,Object.entries(FEE_SETTING_KEYS).map(([k,key])=>[key,String(fees[k as keyof typeof fees])]));
+      revalidatePath("/settings");return {ok:true};
+    }
+    await saveFeeConfig(fees);
     await logActivity({ action: "settings.fees", entityType: "settings", label: "Saved fee settings" });
     revalidatePath("/settings");
     revalidatePath("/mockup-templates");
@@ -147,9 +173,13 @@ export async function saveFeeConfigAction(input: FeeInput): Promise<ActionResult
   }
 }
 
-export async function resetFeeConfigAction(): Promise<ActionResult> {
-  await requireSession();
+export async function resetFeeConfigAction(expectedId:string|null): Promise<ActionResult> {
   try {
+    const target=await settingsTarget(expectedId);
+    if(!target.legacy&&target.selected){
+      await writeManagedSettings(target.session,target.selected.id,Object.values(FEE_SETTING_KEYS).map(key=>[key,null]));
+      revalidatePath("/settings");return {ok:true};
+    }
     await resetFeeConfig();
     await logActivity({ action: "settings.fees", entityType: "settings", label: "Reset fee settings to defaults" });
     revalidatePath("/settings");
@@ -164,7 +194,7 @@ export async function resetFeeConfigAction(): Promise<ActionResult> {
 // --- Google Drive ----------------------------------------------------------------
 
 export async function testDriveAction(): Promise<ActionResult<{ name: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   if (!isDriveConfigured()) return { ok: false, error: (await tr("srv.settings.driveNotConfigured")) };
   try {
     const root = await ensureRootFolder();
@@ -182,7 +212,7 @@ export async function testDriveAction(): Promise<ActionResult<{ name: string }>>
 }
 
 export async function disconnectDriveAction(): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   try {
     await disconnectGoogle();
     await logActivity({ action: "settings.google_disconnect", entityType: "settings", label: "Disconnected Google Drive" });
@@ -205,7 +235,7 @@ async function verifyFolder(folderId: string): Promise<{ id: string; name: strin
 
 /** Picker'dan seçilen klasörü doğrular (erişilebilir, klasör, çöpte değil); onay penceresi için bilgi döndürür. */
 export async function checkDriveRootFolderAction(folderId: string): Promise<ActionResult<RootFolderCandidate>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   try {
     const info = await getConnectionInfo();
     if (!info) return { ok: false, error: (await tr("srv.settings.driveNotConnected")) };
@@ -224,7 +254,7 @@ export type SetRootResult = { name: string; moved: string[]; skipped: string[]; 
  * eski kök klasör olduğu gibi (boş) kalır.
  */
 export async function setDriveRootFolderAction(folderId: string, opts: { move: boolean }): Promise<ActionResult<SetRootResult>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   try {
     const info = await getConnectionInfo();
     if (!info) return { ok: false, error: (await tr("srv.settings.driveNotConnected")) };
@@ -283,7 +313,7 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
  * atilan bir deneme istegi (Referer = sitenin adresi). Anahtarin kendisi sonuca yazilmaz.
  */
 export async function diagnosePickerAction(): Promise<ActionResult<{ lines: DiagnoseLine[] }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const apiKey = process.env.GOOGLE_PICKER_API_KEY?.trim();
   const lines = checkPickerShape({
     apiKey,
@@ -332,7 +362,7 @@ export async function diagnosePickerAction(): Promise<ActionResult<{ lines: Diag
 // --- Ozellik klasorleri (Profiller, Mockup sablonlari, Yedekler) ---------------------------------
 
 export async function setFeatureFolderAction(kind: string, folderId: string, opts: { move: boolean }): Promise<ActionResult<SetFeatureFolderResult>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   if (!isFeatureFolderKind(kind)) return { ok: false, error: await tr("srv.settings.folderVerifyFailed") };
   try {
     if (!(await getConnectionInfo())) return { ok: false, error: await tr("srv.settings.driveNotConnected") };
@@ -353,7 +383,7 @@ export async function setFeatureFolderAction(kind: string, folderId: string, opt
 }
 
 export async function clearFeatureFolderAction(kind: string): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   if (!isFeatureFolderKind(kind)) return { ok: false, error: await tr("srv.settings.folderVerifyFailed") };
   try {
     await clearFeatureFolder(kind);
@@ -366,11 +396,17 @@ export async function clearFeatureFolderAction(kind: string): Promise<ActionResu
 }
 
 /** Genel urun maliyetleri (baski, ambalaj, kargo, diger; USD, kalem basina). */
-export async function saveCostDefaultsAction(input: CostDefaults): Promise<ActionResult> {
-  await requireSession();
+export async function saveCostDefaultsAction(input: CostDefaults,expectedId:string|null): Promise<ActionResult> {
   const n = z.number().min(0).max(1000);
   const p = z.object({ print: n, packaging: n, shipping: n, other: n }).safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid value." };
+  try {
+    const target=await settingsTarget(expectedId);
+    if(!target.legacy&&target.selected){
+      await writeManagedSettings(target.session,target.selected.id,[[COSTS_KEY,JSON.stringify(p.data)]]);
+      revalidatePath("/settings");return {ok:true};
+    }
+  }catch(err){return fail(err,"srv.settings.saveFailed");}
   await saveCostDefaults(p.data);
   await logActivity({ action: "settings.costs", entityType: "settings", label: "Updated general product costs", details: p.data });
   revalidatePath("/settings");
@@ -379,7 +415,7 @@ export async function saveCostDefaultsAction(input: CostDefaults): Promise<Actio
 
 /** Mockup etiketleri (renk adi, "Made in USA"...) kaydedilir; sonraki mockup uretimlerinde cizilir. */
 export async function saveMockupBadgesAction(input: unknown): Promise<{ ok: true; data: MockupBadges } | { ok: false; error: string }> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   try {
     const data = await saveMockupBadges(input);
     await logActivity({ action: "settings.mockup_badges", entityType: "settings", label: data.enabled ? "Enabled mockup badges" : "Disabled mockup badges" }).catch(() => undefined);

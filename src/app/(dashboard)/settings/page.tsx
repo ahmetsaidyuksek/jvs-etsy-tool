@@ -3,12 +3,15 @@ import Link from "@/components/ui/navigation-link";
 import { Button } from "@/components/ui/button";
 import { Store } from "lucide-react";
 
-import { requireSession, requireAccountSession } from "@/lib/auth";
+import { requireAccountSession } from "@/lib/auth";
+import { getShopApi } from "@/lib/etsy/scoped-shop";
+import { selectedConnectionStatus,readManagedSettings } from "@/lib/etsy/shop-settings";
+import { SettingsShopChooser } from "./shop-chooser";
 import { currentShopState } from "@/lib/etsy/shop-view";
-import { ScopedSettings } from "@/components/shops/scoped-views";
+import type { AuthSession } from "@/lib/auth/store";
 import { processingLabel } from "@/lib/etsy/processing";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getConnectionStatus, getEtsy } from "@/lib/etsy";
+import { getEtsy } from "@/lib/etsy";
 import { WorkspaceShopError, WORKSPACE_SHOP_ERROR_KEYS } from "@/lib/workspace";
 import { flattenTaxonomy, whoMadeLabelT, whenMadeLabelT, type Option, type TaxonomyOption } from "@/lib/etsy/options";
 import { getT } from "@/lib/i18n/server";
@@ -46,8 +49,7 @@ function formatDate(d: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(INTL_TAGS[locale], { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(d);
 }
 
-async function SettingsContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requireSession();
+async function SettingsContent({ searchParams,session,recordId,legacy }: { searchParams: Promise<Record<string, string | string[] | undefined>>;session:AuthSession;recordId:string|null;legacy:boolean }) {
   const { t, locale } = await getT();
   const sp = await searchParams;
   const error = typeof sp.error === "string" ? sp.error : null;
@@ -55,9 +57,9 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
   const gerror = typeof sp.gerror === "string" ? sp.gerror : null;
   const gconnected = sp.gconnected === "1";
 
-  const [status, defaults, feeConfig, drive, costDefaults, badges] = await Promise.all([getConnectionStatus(), getListingDefaults(), getFeeConfig(), getConnectionInfo(), getCostDefaults(), getMockupBadges()]);
-  const featureSettings = await getAllFeatureFolderSettings();
-  const featureFolders = FEATURE_FOLDER_KINDS.map((kind) => ({ kind, custom: featureSettings[kind], defaultName: FEATURE_DEFAULT_NAMES[kind], perCategory: PER_CATEGORY_KINDS.includes(kind) }));
+  const rows=legacy?undefined:await readManagedSettings(session,recordId!);
+  const [status, defaults, feeConfig, costDefaults] = await Promise.all([selectedConnectionStatus(session,recordId), getListingDefaults(rows), getFeeConfig(rows), getCostDefaults(rows)]);
+  const badges=session.legacyAccess?await getMockupBadges():null;
   const usable = status.connected;
 
   let loadError: string | null = null;
@@ -72,7 +74,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
 
   if (usable) {
     try {
-      const api = await getEtsy();
+      const api = recordId?await getShopApi(session,recordId):await getEtsy();
       // A partner read failure must not hide shipping, processing or taxonomy options.
       const [general, partners] = await Promise.allSettled([
         Promise.all([
@@ -115,6 +117,8 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
 
   const formProps = {
     initial: defaults,
+    recordId,
+    canApplyToDrafts:legacy,
     shippingProfiles,
     returnPolicies,
     readinessStates,
@@ -124,7 +128,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
     whenMadeOptions: WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabelT(t, v) })),
     connected: status.connected,
   };
-  const syncStatus = await getSyncStatus();
+  const syncStatus = legacy?await getSyncStatus():null;
   const tabs: SectionTabDef[] = [
 
     {
@@ -134,6 +138,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       badgeTone: "warn",
       content: (
         <ConnectionCard
+          recordId={recordId}
           connected={status.connected}
           shopName={status.shopName}
           shopId={status.shopId}
@@ -162,48 +167,30 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       label: t("st.production.title"),
       content: <DefaultsForm {...formProps} scope="production" loadError={partnerError} />,
     },
-    {
+    ...(badges?[{
       id: "mockup-badges", anchors: ["mockup-etiket"],
       label: t("badges.tab"),
       content: <BadgesCard initial={badges} />,
-    },
+    }]:[]),
     { id: "fees", anchors: ["ucretler"], label: t("st.tabs.fees"), content: (
         <div className="space-y-5">
-          <FeeCard initial={feeConfig} />
-          <CostCard initial={costDefaults} />
+          <FeeCard initial={feeConfig} recordId={recordId} />
+          <CostCard initial={costDefaults} recordId={recordId} />
         </div>
       ) },
-    {
-      id: "drive",
-      label: t("st.tabs.drive"),
-      badge: drive ? null : "!",
-      badgeTone: "warn",
-      content: (
-        <DriveCard
-          configured={isDriveConfigured()}
-          email={drive?.email ?? null}
-          connected={drive !== null}
-          rootId={drive?.rootFolderId ?? null}
-          rootName={drive?.rootFolderName ?? null}
-          redirectOrigin={googleRedirectOrigin()}
-          pickerConfigured={isPickerConfiguredOnServer()}
-          flash={{ connected: gconnected, error: gerror }}
-          featureFolders={featureFolders}
-        />
-      ),
-    },
-    {
-      id: "sync", anchors: ["senkron"],
-      label: t("st.tabs.sync"),
-      content: (
-        <SyncStatusSection initial={syncStatus} />
-      ),
-    },
+    ...(session.legacyAccess?[{id:"drive",label:t("st.tabs.drive"),content:<SharedDriveSettings connected={gconnected} error={gerror}/>}]:[]),
+    ...(syncStatus?[{id:"sync",anchors:["senkron"],label:t("st.tabs.sync"),content:<SyncStatusSection initial={syncStatus}/> }]:[]),
   ];
   // Baglanti donusu (?connected / ?error / ?gconnected / ?gerror) ilgili sekmede acilir.
   const defaultTab = gerror || gconnected ? "drive" : "connection";
 
   return <SectionTabs tabs={tabs} defaultTab={defaultTab} ariaLabel={t("st.tabsAria")} />;
+}
+
+async function SharedDriveSettings({connected,error}:{connected:boolean;error:string|null}){
+  const [drive,featureSettings]=await Promise.all([getConnectionInfo(),getAllFeatureFolderSettings()]);
+  const featureFolders=FEATURE_FOLDER_KINDS.map(kind=>({kind,custom:featureSettings[kind],defaultName:FEATURE_DEFAULT_NAMES[kind],perCategory:PER_CATEGORY_KINDS.includes(kind)}));
+  return <DriveCard configured={isDriveConfigured()} email={drive?.email??null} connected={drive!==null} rootId={drive?.rootFolderId??null} rootName={drive?.rootFolderName??null} redirectOrigin={googleRedirectOrigin()} pickerConfigured={isPickerConfiguredOnServer()} flash={{connected,error}} featureFolders={featureFolders}/>;
 }
 
 function SettingsSkeleton() {
@@ -234,14 +221,17 @@ async function SettingsPageContent({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session=await requireAccountSession(),state=await currentShopState(session);
-  if(!state.view.legacyBusiness)return <ScopedSettings session={session} shops={state.shops} selectedId={state.view.selectedId}/>;
+  const selected=state.shops.find(s=>s.id===state.view.selectedId&&!s.archivedAt);
+  const sp=await searchParams;
+  const recordId=selected?.id??null;
+  if(!selected&&!state.view.legacyBusiness)return <div className="mx-auto w-full max-w-[1800px] space-y-6"><SettingsHeader/><SettingsShopChooser shops={state.shops.filter(s=>!s.archivedAt).map(s=>({id:s.id,name:s.name??s.etsyShopId}))}/>{session.legacyAccess&&<SharedDriveSettings connected={sp.gconnected==="1"} error={typeof sp.gerror==="string"?sp.gerror:null}/>}</div>;
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <Suspense fallback={<Skeleton className="h-12 w-64" />}>
         <SettingsHeader />
       </Suspense>
       <Suspense fallback={<SettingsSkeleton />}>
-        <SettingsContent searchParams={searchParams} />
+        <SettingsContent key={recordId??"bootstrap"} session={session} recordId={recordId} legacy={state.view.legacyBusiness} searchParams={searchParams} />
       </Suspense>
     </div>
   );

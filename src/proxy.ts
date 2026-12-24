@@ -19,6 +19,7 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL("/verify-email",request.url));
     }
     if (isolatedAccountPath(pathname)) return NextResponse.next();
+    if(session.legacyAccess && (pathname==="/api/google/connect"||pathname==="/api/google/callback"))return NextResponse.next();
     if (scopedShopPath(pathname)) {
       try { const state=await readShopState(session,request.cookies.get(SHOP_VIEW_COOKIE)?.value);
         // These exact pages branch to separately scoped read views. Legacy mutations still require requireSession().

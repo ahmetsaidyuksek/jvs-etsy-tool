@@ -16,6 +16,7 @@ import { disconnectAction, testConnectionAction } from "./actions";
 const ERROR_KEYS = { config: "st.conn.errConfig", denied: "st.conn.errDenied", state: "st.conn.errState", exchange: "st.conn.errExchange", ...WORKSPACE_SHOP_ERROR_KEYS } as const;
 
 type Props = {
+  recordId: string|null;
   connected: boolean;
   shopName: string | null;
   shopId: string | null;
@@ -24,7 +25,7 @@ type Props = {
   flash: { connected: boolean; error: string | null };
 };
 
-export function ConnectionCard({ connected, shopName, shopId, boundShopId, expiresAtLabel, flash }: Props) {
+export function ConnectionCard({ recordId, connected, shopName, shopId, boundShopId, expiresAtLabel, flash }: Props) {
   const router = useRouter();
   const t = useT();
   const [pending, startTransition] = useTransition();
@@ -46,7 +47,7 @@ export function ConnectionCard({ connected, shopName, shopId, boundShopId, expir
 
   function disconnect() {
     startTransition(async () => {
-      const res = await disconnectAction();
+      const res = await disconnectAction(recordId);
       if (res.ok) toast.success(t("st.conn.disconnected"));
       else toast.error(res.error);
     });
@@ -54,7 +55,7 @@ export function ConnectionCard({ connected, shopName, shopId, boundShopId, expir
 
   function test() {
     startTransition(async () => {
-      const res = await testConnectionAction();
+      const res = await testConnectionAction(recordId);
       if (res.ok) toast.success(t("st.conn.testOk", { id: res.data?.userId ?? "" }));
       else toast.error(res.error);
     });
@@ -90,7 +91,7 @@ export function ConnectionCard({ connected, shopName, shopId, boundShopId, expir
               </Button>
             </>
           ) : (
-            <Button render={<a href="/api/etsy/connect" />} nativeButton={false}>
+            <Button render={<a href={recordId?"/api/etsy/connect?mode=manage&shop="+encodeURIComponent(recordId):"/api/etsy/connect"} />} nativeButton={false}>
               <Link2 /> {t("st.conn.connect")}
             </Button>
           )}

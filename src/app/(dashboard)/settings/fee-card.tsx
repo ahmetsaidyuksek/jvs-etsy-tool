@@ -30,7 +30,7 @@ function toForm(c: Required<EtsyFeeConfig>): Form {
   };
 }
 
-export function FeeCard({ initial }: { initial: Required<EtsyFeeConfig> }) {
+export function FeeCard({ initial,recordId }: { initial: Required<EtsyFeeConfig>;recordId:string|null }) {
   const t = useT();
   const [form, setForm] = useState<Form>(() => toForm(initial));
   const [pending, startTransition] = useTransition();
@@ -48,7 +48,7 @@ export function FeeCard({ initial }: { initial: Required<EtsyFeeConfig> }) {
         paymentPct: num(form.paymentPct),
         paymentFixed: num(form.paymentFixed),
         offsiteAdsPct: num(form.offsiteAdsPct),
-      });
+      },recordId);
       if (res.ok) toast.success(t("st.fees.saved"));
       else toast.error(res.error);
     });
@@ -56,7 +56,7 @@ export function FeeCard({ initial }: { initial: Required<EtsyFeeConfig> }) {
 
   function reset() {
     startTransition(async () => {
-      const res = await resetFeeConfigAction();
+      const res = await resetFeeConfigAction(recordId);
       if (res.ok) {
         setForm(toForm(DEFAULT_FEE_CONFIG));
         toast.success(t("st.fees.resetDone"));

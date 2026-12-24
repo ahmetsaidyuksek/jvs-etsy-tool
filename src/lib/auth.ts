@@ -41,6 +41,13 @@ export async function requireAccountSession() {
   return session;
 }
 
+/** Shared legacy workspace resources (not shop-specific mutations). */
+export async function requireOwnerWorkspaceSession() {
+  const session=await requireAccountSession();
+  if(!session.legacyAccess) redirect("/workspace");
+  return session;
+}
+
 /* All existing business data is unscoped, so fail closed for every new workspace. */
 export async function requireSession() {
   const session = await requireAccountSession();

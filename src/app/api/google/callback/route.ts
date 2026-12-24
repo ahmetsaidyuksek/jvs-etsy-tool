@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { logActivity } from "@/lib/activity/log";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { saveGoogleConnection } from "@/lib/drive/connection";
 import { ensureRootFolder } from "@/lib/drive/client";
 import {
@@ -21,7 +21,7 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 export async function GET(request: NextRequest) {
-  await requireSession();
+  const session=await requireOwnerWorkspaceSession();
   const origin = request.nextUrl.origin;
   const done = (query: string) => {
     const res = NextResponse.redirect(new URL(`/settings?${query}`, origin));
@@ -38,13 +38,13 @@ export async function GET(request: NextRequest) {
   const raw = request.cookies.get(COOKIE)?.value;
   if (!code || !state || !raw) return fail("state");
 
-  let saved: { state?: string; verifier?: string };
+  let saved: { state?: string; verifier?: string; sessionHash?:string;workspaceId?:string };
   try {
     saved = JSON.parse(raw);
   } catch {
     return fail("state");
   }
-  if (!saved.state || !saved.verifier || !safeEqual(saved.state, state)) return fail("state");
+  if (!saved.state || !saved.verifier || saved.sessionHash!==session.tokenHash || saved.workspaceId!==session.workspaceId || !safeEqual(saved.state, state)) return fail("state");
 
   const config = getGoogleConfig();
   if (!config) return fail("config");

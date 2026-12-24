@@ -1066,6 +1066,7 @@ model AuthWorkspaceShop {
   workspace    AuthWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   credential   AuthWorkspaceShopCredential?
   expenses     AuthWorkspaceShopExpense[]
+  settings     AuthWorkspaceShopSetting[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, archivedAt])
@@ -1097,4 +1098,15 @@ model AuthWorkspaceShopExpense {
 
   @@id([workspaceId, shopRecordId, from, to, currency])
   @@index([workspaceId, from, to])
+}
+
+model AuthWorkspaceShopSetting {
+  workspaceId  String
+  shopRecordId String
+  key          String
+  value        String
+  updatedAt    DateTime @updatedAt
+  shop         AuthWorkspaceShop @relation(fields: [workspaceId, shopRecordId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@id([workspaceId, shopRecordId, key])
 }

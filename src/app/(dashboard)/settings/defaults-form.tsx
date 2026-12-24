@@ -17,6 +17,8 @@ import { useT } from "@/lib/i18n/client";
 import { saveDefaultsAction } from "./actions";
 
 export type DefaultsFormProps = {
+  recordId:string|null;
+  canApplyToDrafts:boolean;
   initial: {
     shippingProfileId: string | null;
     returnPolicyId: string | null;
@@ -94,7 +96,7 @@ export function DefaultsForm(props: DefaultsFormProps) {
   const [whoMade, setWhoMade] = useState<string>(initial.whoMade);
   const [whenMade, setWhenMade] = useState<string>(initial.whenMade);
   const [query, setQuery] = useState("");
-  const [applyToDrafts, setApplyToDrafts] = useState(true);
+  const [applyToDrafts, setApplyToDrafts] = useState(props.canApplyToDrafts);
 
   const partnerOptions = props.loadError ? props.productionPartners : [
     ...props.productionPartners,
@@ -122,7 +124,7 @@ export function DefaultsForm(props: DefaultsFormProps) {
         taxonomyId,
         whoMade: whoMade as WhoMade,
         whenMade: whenMade as WhenMade,
-      }, { applyToDrafts, scope });
+      }, { applyToDrafts:props.canApplyToDrafts&&applyToDrafts, scope,expectedId:props.recordId });
       if (!res.ok) return void toast.error(res.error);
       if (res.data) toast.success(t("defsync.applied", { listings: res.data.listings, profiles: res.data.profiles, dirty: res.data.markedDirty }));
       else toast.success(t("st.defaults.saved"));
@@ -228,13 +230,13 @@ export function DefaultsForm(props: DefaultsFormProps) {
           )}
         </div>}
 
-        <label className="flex items-start gap-2 rounded-lg border bg-muted/30 p-3 text-sm" data-testid="defaults-apply-drafts">
+        {props.canApplyToDrafts&&<label className="flex items-start gap-2 rounded-lg border bg-muted/30 p-3 text-sm" data-testid="defaults-apply-drafts">
           <Checkbox checked={applyToDrafts} onCheckedChange={(c) => setApplyToDrafts(c === true)} className="mt-0.5" />
           <span>
             <span className="font-medium">{t("defsync.label")}</span>
             <span className="block text-xs text-muted-foreground">{t("defsync.hint")}</span>
           </span>
-        </label>
+        </label>}
 
         <Button onClick={save} busy={pending} disabled={pending || !props.connected}>
           <Save /> {pending ? t("st.saving") : t("st.save")}
