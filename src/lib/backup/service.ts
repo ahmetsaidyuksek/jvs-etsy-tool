@@ -47,11 +47,11 @@ async function appliedMigrations(): Promise<string[]> {
   }
 }
 
-/** All scalar fields and rows of every Prisma model, plus migration history. */
+/** Business models only, plus migration history. SaaS account/session data must never be backed up to a seller's Drive. */
 export async function collectBackup(now: Date = new Date()): Promise<BackupFile> {
   const models = backupModels();
   const tables: Record<string, { fields: { name: string; type: string }[]; rows: Record<string, unknown>[] }> = {};
-  for (const name of Object.keys(models).sort()) {
+  for (const name of Object.keys(models).filter(name => !name.startsWith("Auth")).sort()) {
     const delegateName = name.charAt(0).toLowerCase() + name.slice(1);
     const d = (prisma as unknown as Record<string, Delegate | undefined>)[delegateName];
     if (!d) throw new Error(`Database delegate not found: ${name}`);

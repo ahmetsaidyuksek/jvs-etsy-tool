@@ -990,22 +990,26 @@ model CatalogModelSupplier {
   @@index([supplierId])
 }
 
-// Authentication is intentionally owner-only until all business data is isolated.
+// Independent accounts and workspace memberships. Legacy business data is still owner-gated.
 model AuthAccount {
   id             String        @id
   email          String        @unique
   passwordHash   String
+  displayName    String?
+  emailVerifiedAt DateTime?
   googleSubject  String?       @unique
   googleEmail    String?
   sessionVersion Int           @default(1)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   sessions       AuthSession[]
+  memberships    AuthMembership[]
 }
 
 model AuthSession {
   tokenHash      String      @id
   accountId      String
+  workspaceId    String      @default("owner")
   accountVersion Int
   method         String
   createdAt      DateTime    @default(now())
@@ -1013,6 +1017,7 @@ model AuthSession {
   account        AuthAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId])
+  @@index([workspaceId])
   @@index([expiresAt])
 }
 
@@ -1022,4 +1027,24 @@ model AuthRateLimit {
   expiresAt DateTime
 
   @@index([expiresAt])
+}
+
+model AuthWorkspace {
+  id          String           @id
+  name        String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  memberships AuthMembership[]
+}
+
+model AuthMembership {
+  accountId   String
+  workspaceId String
+  role        String        @default("owner")
+  createdAt   DateTime      @default(now())
+  account     AuthAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  workspace   AuthWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, workspaceId])
+  @@index([workspaceId])
 }

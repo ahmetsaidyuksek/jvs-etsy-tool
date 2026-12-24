@@ -1,5 +1,5 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/backup/collect.test.ts
-// Yedek, schema.prisma'daki HER modeli icermeli: yeni tablo eklenip yedek disinda kalirsa bu test kirilir.
+// Yedek, schema.prisma'daki HER is modeli icermeli: yeni tablo eklenip yedek disinda kalirsa bu test kirilir.
 import "../../test-support/server-only-stub";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -22,16 +22,17 @@ after(async () => {
 
 function schemaModels(): string[] {
   const src = readFileSync(join(process.cwd(), "prisma", "schema.prisma"), "utf8");
-  return [...src.matchAll(/^model\s+(\w+)\s*\{/gm)].map((m) => m[1]).sort();
+  return [...src.matchAll(/^model\s+(\w+)\s*\{/gm)].map((m) => m[1]).filter(name => !name.startsWith("Auth")).sort();
 }
 
-test("yedek, schema.prisma'daki tum modelleri icerir", async () => {
+test("yedek, tum is modellerini icerir ve SaaS hesaplarini disarida tutar", async () => {
   const models = schemaModels();
   assert.ok(models.length > 20, "schema.prisma modelleri okundu");
   const backup = await collectBackup(new Date("2026-11-23T04:00:00Z"));
   const missing = models.filter((m) => !(m in backup.tables));
   assert.deepEqual(missing, [], `Yedekte eksik modeller: ${missing.join(", ")}`);
   assert.deepEqual(Object.keys(backup.tables).sort(), models);
+  assert.ok(!Object.keys(backup.tables).some(name=>name.startsWith("Auth")));
 });
 
 test("yedek, yeni dal tablolarini acikca icerir", async () => {

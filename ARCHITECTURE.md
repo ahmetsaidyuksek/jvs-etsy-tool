@@ -2,11 +2,12 @@
 
 ## Owner workspace and shop protection
 
-The application remains a private owner-only installation. A one-time setup requires the previous APP_PASSWORD, creates the fixed owner account with a salted scrypt password hash, and issues a domain-separated signed session envelope backed by an expiring database session. The bootstrap password is never accepted as a normal login and can be removed after verification. Previous shared-password cookies are rejected; existing Etsy/Drive encryption and business records are unchanged.
+Authentication now has independent user accounts, revocable database sessions and workspace memberships. Login/register are normal screens, with optional Google registration and login. An existing owner account is preserved by the additive migration. In an existing non-empty database, the explicitly reserved owner email may claim the original workspace only by proving the previous site password in the normal login form. An explicitly approved empty Preview reset may instead allow the first normal registration with no prior password (Vercel Preview protection stays enabled); server checks fail closed if any business rows exist. Public registration is closed in production while the app is being converted.
 
-Google identity sign-in uses separate OAuth settings, authorization code + PKCE, encrypted state, a nonce, and issuer/audience/signature/verified email validation. Only an explicitly linked Google subject can sign in; linking requires recent password authentication, and never auto-links by email. Password changes and sign-out-all increment the account session version. The proxy and server data entry points verify the actual database session. Registration remains closed.
+Google identity uses separate OAuth settings, authorization code + PKCE, encrypted state, nonce and signature/audience/issuer validation. Google registration creates an independent workspace, never auto-merges with existing password accounts. Encrypted Etsy/Drive credentials remain unchanged. The seller's Drive backup excludes all Auth* records to prevent cross-account credential exposure.
 
-Apply the additive owner-auth migration separately in Preview before deploying. On database restore, invalidate AuthSession and AuthRateLimit rows before opening access.
+All legacy business tables are still unscoped. Only the preserved owner workspace can access current business pages, APIs and actions. New accounts can use their own account and isolated workspace onboarding only; business features and marketplace connection remain blocked until database-level data ownership and per-workspace OAuth are implemented. Never expose unscoped business data to registered users. The user provided approval to add accounts, not to share the owner's old shop records.
+
 
 The current workspace is pinned to its original verified Etsy shop ID. A first
 connection binds an empty workspace. An existing connection supplies the

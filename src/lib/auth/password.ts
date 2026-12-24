@@ -35,6 +35,12 @@ export function normalizeEmail(email: unknown): string | null {
 
 export async function hashPassword(password: string): Promise<string> {
   if (!validPassword(password)) throw new Error("Invalid password length");
+  return hashBootstrapPassword(password);
+}
+
+/** Prior owner password is already proven; retain it for first normal sign-in only. */
+export async function hashBootstrapPassword(password: string): Promise<string> {
+  if (!validLoginPassword(password)) throw new Error("Invalid password");
   const salt = randomBytes(16);
   const hash = await derive(password, salt);
   return ["scrypt-v1", salt.toString("base64url"), hash.toString("base64url")].join(":");

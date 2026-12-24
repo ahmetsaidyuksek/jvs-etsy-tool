@@ -3,13 +3,13 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/session-token";
-import { issueSession, revokeSession, verifyDatabaseSession, type AuthMethod } from "@/lib/auth/store";
+import { issueSession, revokeSession, verifyDatabaseSession, type AuthMethod, type AccountProof } from "@/lib/auth/store";
 
 export const sessionCookieOptions = () => ({
   httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_MAX_AGE,
 });
 
-export async function createSession(account: { id: string; sessionVersion: number }, method: AuthMethod): Promise<void> {
+export async function createSession(account: AccountProof, method: AuthMethod): Promise<void> {
   const token = await issueSession(account, method);
   if (!token) throw new Error("Authentication is not configured");
   const store = await cookies();
@@ -30,9 +30,16 @@ export const getSession = cache(async () => {
   return verifyDatabaseSession(store.get(SESSION_COOKIE)?.value);
 });
 
-export async function requireSession() {
+export async function requireAccountSession() {
   const session = await getSession();
   if (!session) redirect("/login");
+  return session;
+}
+
+/* All existing business data is unscoped, so fail closed for every new workspace. */
+export async function requireSession() {
+  const session = await requireAccountSession();
+  if (!session.legacyAccess) redirect("/workspace");
   return session;
 }
 

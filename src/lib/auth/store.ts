@@ -1,77 +1,211 @@
 import "server-only";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
-import { OWNER_PRINCIPAL, OWNER_WORKSPACE_ID } from "@/lib/workspace";
+import { OWNER_WORKSPACE_ID } from "@/lib/workspace";
 import { SESSION_MAX_AGE, signSessionToken, verifySessionEnvelope, isAuthConfigured } from "@/lib/session-token";
-import { hashPassword, normalizeEmail, validLoginPassword, validPassword, verifyBootstrapPassword, verifyPassword } from "./password";
+import { hashPassword, hashBootstrapPassword, normalizeEmail, validLoginPassword, validPassword, verifyBootstrapPassword, verifyPassword } from "./password";
 
 export const OWNER_ID = OWNER_WORKSPACE_ID;
 export type AuthMethod = "password" | "google";
-export type AuthSession = typeof OWNER_PRINCIPAL & {
+export type AccountProof = { id: string; sessionVersion: number; workspaceId: string };
+export type AuthSession = {
+  sub: string;
+  accountId: string;
+  workspaceId: string;
+  workspaceName: string;
+  role: "owner";
   email: string;
+  displayName: string | null;
+  emailVerified: boolean;
   googleEmail: string | null;
   googleLinked: boolean;
+  hasPassword: boolean;
   version: number;
   tokenHash: string;
   method: AuthMethod;
   createdAt: Date;
+  legacyAccess: boolean;
 };
-type AccountProof = { id: string; sessionVersion: number };
-
-export function getOwner() {
-  return prisma.authAccount.findUnique({ where: { id: OWNER_ID } });
-}
 const digest = (id: string) => createHash("sha256").update(id).digest("hex");
+const randomId = () => randomUUID();
+export function getOwner() { return prisma.authAccount.findUnique({ where: { id: OWNER_ID } }); }
+export function reservedOwnerEmail() { return normalizeEmail(process.env.AUTH_OWNER_EMAIL); }
 
-export async function setupOwner(emailInput: unknown, bootstrap: unknown, password: unknown, confirmation: unknown): Promise<AccountProof | null> {
-  const email = normalizeEmail(emailInput);
-  if (!isAuthConfigured() || !email || !validPassword(password) || password !== confirmation ||
-      !verifyBootstrapPassword(bootstrap) || await getOwner()) return null;
-  const passwordHash = await hashPassword(password);
+/** Signup is an explicit staging feature. Commercial/public registration stays closed
+ * until every business data path and payment/verification flow is ready. */
+export async function canRegister(): Promise<boolean> {
+  const staging = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "preview";
+  const local = !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "development";
+  return isAuthConfigured() && (staging || local) && !!(emptyOwnerSignupFlag() || reservedOwnerEmail() || await getOwner());
+}
+
+function displayName(input: unknown, email: string): string {
+  const name = typeof input === "string" ? input.trim().replace(/[\u0000-\u001f\u007f]/g, "") : "";
+  return (name || email.split("@")[0]).slice(0, 80);
+}
+
+async function proofFor(account: { id: string; sessionVersion: number }): Promise<AccountProof | null> {
+  const membership = await prisma.authMembership.findFirst({ where: { accountId: account.id, role: "owner" }, orderBy: { createdAt: "asc" } });
+  if (!membership) return null;
+  // No one except the preserved owner account may enter the legacy workspace.
+  if ((membership.workspaceId === OWNER_WORKSPACE_ID) !== (account.id === OWNER_ID)) return null;
+  return { id: account.id, sessionVersion: account.sessionVersion, workspaceId: membership.workspaceId };
+}
+
+/** One-time migration through the regular login form. No owner setup UI.
+ * Only the explicitly reserved email and prior site password may claim existing data. */
+async function claimLegacyOwner(email: string, password: string): Promise<AccountProof | null> {
+  if (reservedOwnerEmail() !== email || !verifyBootstrapPassword(password) || await getOwner()) return null;
+  const passwordHash = await hashBootstrapPassword(password);
   try {
-    // A fixed primary key makes concurrent setup attempts mutually exclusive.
-    return await prisma.authAccount.create({ data: { id: OWNER_ID, email, passwordHash }, select: { id: true, sessionVersion: true } });
+    const account = await prisma.$transaction(async tx => {
+      if (await tx.authAccount.findUnique({ where: { id: OWNER_ID } })) return null;
+      if (await tx.authAccount.findUnique({ where: { email } })) return null;
+      const owner = await tx.authAccount.create({ data: { id: OWNER_ID, email, passwordHash, displayName: displayName(null,email) } });
+      await tx.authMembership.create({ data: { accountId: OWNER_ID, workspaceId: OWNER_WORKSPACE_ID, role: "owner" } });
+      return owner;
+    });
+    return account ? proofFor(account) : null;
   } catch (error) {
     if (await getOwner()) return null;
     throw error;
   }
 }
 
-export async function authenticateOwner(emailInput: unknown, password: unknown): Promise<AccountProof | null> {
+export async function authenticateAccount(emailInput: unknown, password: unknown): Promise<AccountProof | null> {
   if (!isAuthConfigured() || !validLoginPassword(password)) return null;
   const email = normalizeEmail(emailInput);
-  const owner = await getOwner();
-  const valid = await verifyPassword(password, owner && email === owner.email ? owner.passwordHash : null);
-  return owner && valid && email === owner.email ? { id: owner.id, sessionVersion: owner.sessionVersion } : null;
+  const account = email ? await prisma.authAccount.findUnique({ where: { email } }) : null;
+  if (!account && email === reservedOwnerEmail() && email) {
+    const claimed = await claimLegacyOwner(email, password);
+    if (claimed) return claimed;
+  }
+  const valid = await verifyPassword(password, account?.passwordHash || null);
+  return account && valid ? proofFor(account) : null;
 }
 
-export async function authenticateGoogle(subject: string): Promise<AccountProof | null> {
-  const owner = await getOwner();
-  return owner && owner.googleSubject === subject ? { id: owner.id, sessionVersion: owner.sessionVersion } : null;
+async function createWorkspaceAccount(input: { email: string; name: string; passwordHash: string; googleSubject?: string; googleEmail?: string }): Promise<AccountProof | null> {
+  // Protect the reserved existing workspace even if an email is used maliciously.
+  if (!await canRegister() || input.email === reservedOwnerEmail()) return null;
+  const id = randomId();
+  const workspaceId = randomId();
+  try {
+    return await prisma.$transaction(async tx => {
+      if (await tx.authAccount.findUnique({ where: { email: input.email } })) return null;
+      const account = await tx.authAccount.create({ data: {
+        id, email: input.email, displayName: input.name, passwordHash: input.passwordHash,
+        googleSubject: input.googleSubject, googleEmail: input.googleEmail,
+        emailVerifiedAt: input.googleSubject ? new Date() : null,
+      } });
+      await tx.authWorkspace.create({ data: { id: workspaceId, name: input.name } });
+      await tx.authMembership.create({ data: { accountId: id, workspaceId, role: "owner" } });
+      return { id, sessionVersion: account.sessionVersion, workspaceId };
+    });
+  } catch (error) {
+    if (await prisma.authAccount.findUnique({ where: { email: input.email } })) return null;
+    throw error;
+  }
+}
+
+
+/** Only after the explicitly approved empty Preview reset may the first account
+ * sign up through the normal registration form without the old site password.
+ * Never permit this when any existing business row would become accessible. */
+function emptyOwnerSignupFlag(): boolean {
+  const environment = process.env.VERCEL_ENV;
+  const staging = environment === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "preview";
+  const local = !environment || environment === "development";
+  return (staging || local) && process.env.AUTH_EMPTY_OWNER_SIGNUP === "1";
+}
+function emptyOwnerSignupEnabled(email: string): boolean {
+  const reserved = reservedOwnerEmail();
+  return emptyOwnerSignupFlag() && (!reserved || reserved === email);
+}
+
+async function createEmptyOwner(input: { email: string; name: string; passwordHash: string; googleSubject?: string; googleEmail?: string }): Promise<AccountProof | null> {
+  if (!emptyOwnerSignupEnabled(input.email) || !await canRegister()) return null;
+  const model = (prisma as unknown as { _runtimeDataModel?: { models?: Record<string, unknown> } })._runtimeDataModel;
+  const tables = Object.keys(model?.models ?? {}).filter(name => !name.startsWith("Auth"));
+  if (!tables.length || tables.some(name => !/^[A-Za-z][A-Za-z0-9]*$/.test(name))) return null;
+  try {
+    return await prisma.$transaction(async tx => {
+      if (await tx.authAccount.findUnique({ where: { id: OWNER_ID } }) ||
+          await tx.authAccount.findUnique({ where: { email: input.email } }) ||
+          await tx.authMembership.findFirst({ where: { workspaceId: OWNER_WORKSPACE_ID } })) return null;
+      const check = await tx.$queryRawUnsafe<{ hasData: number | bigint }[]>("SELECT CASE WHEN " +
+        tables.map(name => 'EXISTS (SELECT 1 FROM "' + name + '" LIMIT 1)').join(" OR ") + " THEN 1 ELSE 0 END AS hasData");
+      if (check.length !== 1 || Number(check[0].hasData) !== 0) return null;
+      const account = await tx.authAccount.create({ data: {
+        id: OWNER_ID, email: input.email, displayName: input.name, passwordHash: input.passwordHash,
+        googleSubject:input.googleSubject, googleEmail:input.googleEmail, emailVerifiedAt:input.googleSubject ? new Date() : null,
+      } });
+      await tx.authMembership.create({ data: { accountId:OWNER_ID, workspaceId:OWNER_WORKSPACE_ID, role:"owner" } });
+      await tx.authWorkspace.update({ where: { id: OWNER_WORKSPACE_ID }, data: { name:input.name } });
+      return { id: account.id, sessionVersion: account.sessionVersion, workspaceId: OWNER_WORKSPACE_ID };
+    });
+  } catch(error) {
+    if (await getOwner()) return null;
+    throw error;
+  }
+}
+
+export async function registerAccount(emailInput: unknown, nameInput: unknown, password: unknown, confirm: unknown): Promise<AccountProof | null> {
+  const email = normalizeEmail(emailInput);
+  if (!email || !validPassword(password) || password !== confirm || !await canRegister()) return null;
+  const passwordHash = await hashPassword(password);
+  const input={email,name:displayName(nameInput,email),passwordHash};
+  if (emptyOwnerSignupEnabled(email) && !await getOwner()) {
+    const first = await createEmptyOwner(input);
+    if (first) return first;
+    if (!await getOwner()) return null;
+  }
+  return createWorkspaceAccount(input);
+}
+
+/** Google can create a new isolated account, not claim the legacy workspace or
+ * automatically merge into an existing email/password account. */
+export async function authenticateGoogle(subject: string, verifiedEmail?: string): Promise<AccountProof | null> {
+  if (!subject || subject.length > 255 || !isAuthConfigured()) return null;
+  const linked = await prisma.authAccount.findUnique({ where: { googleSubject: subject } });
+  if (linked) return proofFor(linked);
+  const email = normalizeEmail(verifiedEmail);
+  if (!email || !await canRegister() || await prisma.authAccount.findUnique({ where: { email } })) return null;
+  const input={email,name:displayName(null,email),passwordHash:"",googleSubject:subject,googleEmail:email};
+  if (emptyOwnerSignupEnabled(email) && !await getOwner()) {
+    const first = await createEmptyOwner(input);
+    if (first) return first;
+    if (!await getOwner()) return null;
+  }
+  return createWorkspaceAccount(input);
 }
 
 export function canLinkGoogle(session: AuthSession | null, now = new Date()): boolean {
   return !!session && session.method === "password" && now.getTime() - session.createdAt.getTime() < 15 * 60 * 1000;
 }
-
+export function canSetFirstPassword(session: AuthSession, now = new Date()): boolean {
+  return !session.hasPassword && session.method === "google" && now.getTime() - session.createdAt.getTime() < 15 * 60 * 1000;
+}
 export async function linkGoogle(session: AuthSession, subject: string, email: string): Promise<boolean> {
   if (!canLinkGoogle(session) || !subject || subject.length > 255 || !normalizeEmail(email)) return false;
-  // Never auto-link by email and never overwrite a different linked Google identity.
-  const result = await prisma.authAccount.updateMany({
-    where: { id: OWNER_ID, sessionVersion: session.version, sessions: { some: { tokenHash: session.tokenHash, method: "password", accountVersion: session.version, expiresAt: { gt: new Date() } } }, OR: [{ googleSubject: null }, { googleSubject: subject }] },
-    data: { googleSubject: subject, googleEmail: email },
-  });
-  return result.count === 1;
+  const existing = await prisma.authAccount.findUnique({ where: { googleSubject: subject } });
+  if (existing && existing.id !== session.accountId) return false;
+  try {
+    const result = await prisma.authAccount.updateMany({
+      where: { id: session.accountId, sessionVersion: session.version, sessions: { some: { tokenHash: session.tokenHash, method: "password", accountVersion: session.version, expiresAt: { gt: new Date() } } }, OR: [{ googleSubject: null }, { googleSubject: subject }] },
+      data: { googleSubject: subject, googleEmail: email },
+    });
+    return result.count === 1;
+  } catch { return false; }
 }
-
 export async function issueSession(account: AccountProof, method: AuthMethod): Promise<string | null> {
-  if (account.id !== OWNER_ID || !isAuthConfigured()) return null;
+  if (!isAuthConfigured()) return null;
+  const validMember = await prisma.authMembership.findUnique({ where: { accountId_workspaceId: { accountId: account.id, workspaceId: account.workspaceId } } });
+  if (!validMember || validMember.role !== "owner" || ((account.workspaceId === OWNER_WORKSPACE_ID) !== (account.id === OWNER_ID))) return null;
   const sessionId = randomBytes(32).toString("base64url");
-  const token = await signSessionToken(sessionId);
+  const token = await signSessionToken(sessionId, account.id, account.workspaceId);
   if (!token) return null;
   const now = new Date();
-  await prisma.authSession.create({ data: { tokenHash: digest(sessionId), accountId: OWNER_ID, accountVersion: account.sessionVersion, method, expiresAt: new Date(now.getTime() + SESSION_MAX_AGE * 1000) } });
-  // Housekeeping only targets expired authentication data.
+  await prisma.authSession.create({ data: { tokenHash: digest(sessionId), accountId: account.id, workspaceId: account.workspaceId, accountVersion: account.sessionVersion, method, expiresAt: new Date(now.getTime() + SESSION_MAX_AGE * 1000) } });
   await Promise.allSettled([
     prisma.authSession.deleteMany({ where: { expiresAt: { lte: now } } }),
     prisma.authRateLimit.deleteMany({ where: { expiresAt: { lte: now } } }),
@@ -82,37 +216,47 @@ export async function issueSession(account: AccountProof, method: AuthMethod): P
 export async function verifyDatabaseSession(token: string | null | undefined): Promise<AuthSession | null> {
   const envelope = await verifySessionEnvelope(token);
   if (!envelope) return null;
-  const row = await prisma.authSession.findUnique({ where: { tokenHash: digest(envelope.sessionId) }, include: { account: { select: { id: true, email: true, googleSubject: true, googleEmail: true, sessionVersion: true } } } });
-  if (!row || row.accountId !== OWNER_ID || row.account.id !== OWNER_ID || row.expiresAt <= new Date() ||
-      row.accountVersion !== row.account.sessionVersion || (row.method === "google" && !row.account.googleSubject) || (row.method !== "password" && row.method !== "google")) return null;
-  return { ...OWNER_PRINCIPAL, email: row.account.email, googleEmail: row.account.googleEmail,
-    googleLinked: row.account.googleSubject !== null, version: row.accountVersion, tokenHash: row.tokenHash, method: row.method, createdAt: row.createdAt };
+  const row = await prisma.authSession.findUnique({ where: { tokenHash: digest(envelope.sessionId) }, include: { account: { select: {
+    id:true, email:true, displayName:true, emailVerifiedAt:true, passwordHash:true, googleSubject:true, googleEmail:true, sessionVersion:true,
+    memberships:{where:{workspaceId:envelope.workspaceId,role:"owner"},include:{workspace:true}}
+  } } } });
+  const member = row?.account.memberships[0];
+  if (!row || !member || row.accountId !== envelope.accountId || row.account.id !== envelope.accountId || row.workspaceId !== envelope.workspaceId ||
+      member.workspaceId !== envelope.workspaceId || row.expiresAt <= new Date() || row.accountVersion !== row.account.sessionVersion ||
+      (row.method === "google" && !row.account.googleSubject) || (row.method === "password" && !row.account.passwordHash) ||
+      (row.method !== "password" && row.method !== "google") || ((row.workspaceId === OWNER_WORKSPACE_ID) !== (row.accountId === OWNER_ID))) return null;
+  return { sub: row.accountId, accountId: row.accountId, workspaceId: row.workspaceId, workspaceName: member.workspace.name, role: "owner",
+    email: row.account.email, displayName: row.account.displayName, emailVerified: !!row.account.emailVerifiedAt,
+    googleEmail: row.account.googleEmail, googleLinked: !!row.account.googleSubject, hasPassword: !!row.account.passwordHash,
+    version: row.accountVersion, tokenHash: row.tokenHash, method: row.method, createdAt: row.createdAt,
+    legacyAccess: row.accountId === OWNER_ID && row.workspaceId === OWNER_WORKSPACE_ID };
 }
 
 export async function revokeSession(token: string | undefined | null): Promise<void> {
   const envelope = await verifySessionEnvelope(token);
-  if (envelope) await prisma.authSession.deleteMany({ where: { tokenHash: digest(envelope.sessionId), accountId: OWNER_ID } });
+  if (envelope) await prisma.authSession.deleteMany({ where: { tokenHash: digest(envelope.sessionId), accountId: envelope.accountId, workspaceId: envelope.workspaceId } });
 }
-
 export async function revokeAllSessions(session: AuthSession): Promise<boolean> {
-  const result = await prisma.authAccount.updateMany({ where: { id: OWNER_ID, sessionVersion: session.version }, data: { sessionVersion: { increment: 1 } } });
-  if (result.count) await prisma.authSession.deleteMany({ where: { accountId: OWNER_ID, accountVersion: { lte: session.version } } });
+  const result = await prisma.authAccount.updateMany({ where: { id: session.accountId, sessionVersion: session.version }, data: { sessionVersion: { increment: 1 } } });
+  if (result.count) await prisma.authSession.deleteMany({ where: { accountId: session.accountId, accountVersion: { lte: session.version } } });
   return result.count === 1;
 }
 
-export async function changeOwnerPassword(session: AuthSession, oldPassword: unknown, newPassword: unknown, confirm: unknown): Promise<AccountProof | null> {
-  if (!validLoginPassword(oldPassword) || !validPassword(newPassword) || newPassword !== confirm) return null;
-  const owner = await getOwner();
-  if (!owner || owner.sessionVersion !== session.version || !await verifyPassword(oldPassword, owner.passwordHash)) return null;
+export async function changeAccountPassword(session: AuthSession, oldPassword: unknown, newPassword: unknown, confirm: unknown): Promise<AccountProof | null> {
+  if (!validPassword(newPassword) || newPassword !== confirm) return null;
+  const account = await prisma.authAccount.findUnique({ where: { id: session.accountId } });
+  if (!account || account.sessionVersion !== session.version) return null;
+  if (account.passwordHash) {
+    if (!validLoginPassword(oldPassword) || !await verifyPassword(oldPassword, account.passwordHash)) return null;
+  } else if (!canSetFirstPassword(session)) return null;
   const passwordHash = await hashPassword(newPassword);
-  const result = await prisma.authAccount.updateMany({ where: { id: OWNER_ID, sessionVersion: session.version, passwordHash: owner.passwordHash },
+  const result = await prisma.authAccount.updateMany({ where: { id: session.accountId, sessionVersion: session.version, passwordHash: account.passwordHash },
     data: { passwordHash, sessionVersion: { increment: 1 } } });
   if (!result.count) return null;
-  await prisma.authSession.deleteMany({ where: { accountId: OWNER_ID, accountVersion: { lte: session.version } } });
-  return { id: OWNER_ID, sessionVersion: session.version + 1 };
+  await prisma.authSession.deleteMany({ where: { accountId: session.accountId, accountVersion: { lte: session.version } } });
+  return { id: session.accountId, sessionVersion: session.version + 1, workspaceId: session.workspaceId };
 }
 
-/** Account-wide cap plus a pseudonymous IP cap; checked before expensive password hashing. */
 export async function allowAuthAttempt(ip: string, now = new Date()): Promise<boolean> {
   const secret = process.env.SESSION_SECRET;
   if (!secret || !isAuthConfigured()) return false;
@@ -131,12 +275,12 @@ export async function allowAuthAttempt(ip: string, now = new Date()): Promise<bo
 }
 
 export async function unlinkGoogle(session: AuthSession): Promise<AccountProof | null> {
-  if (!canLinkGoogle(session)) return null;
+  if (!canLinkGoogle(session) || !session.hasPassword) return null;
   const result = await prisma.authAccount.updateMany({
-    where: { id: OWNER_ID, sessionVersion: session.version, googleSubject: { not: null } },
+    where: { id: session.accountId, sessionVersion: session.version, googleSubject: { not: null } },
     data: { googleSubject: null, googleEmail: null, sessionVersion: { increment: 1 } },
   });
   if (!result.count) return null;
-  await prisma.authSession.deleteMany({ where: { accountId: OWNER_ID, accountVersion: { lte: session.version } } });
-  return { id: OWNER_ID, sessionVersion: session.version + 1 };
+  await prisma.authSession.deleteMany({ where: { accountId: session.accountId, accountVersion: { lte: session.version } } });
+  return { id: session.accountId, sessionVersion: session.version + 1, workspaceId: session.workspaceId };
 }

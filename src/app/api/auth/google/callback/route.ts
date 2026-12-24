@@ -28,12 +28,12 @@ export async function GET(request: NextRequest) {
       if (!session || !await linkGoogle(session, identity.subject, identity.email)) return fail("failed");
       return respond("/settings/account?google=linked");
     }
-    const account = await authenticateGoogle(identity.subject);
+    const account = await authenticateGoogle(identity.subject, identity.email);
     if (!account) return fail("not-linked");
     const token = await issueSession(account, "google");
     if (!token) return fail("failed");
     await revokeSession(existingCookie);
-    const response = respond(safeNextPath(flow.next));
+    const response = respond(account.workspaceId === "owner" ? safeNextPath(flow.next) : "/workspace");
     response.cookies.delete("etsy_session");
     response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
     return response;

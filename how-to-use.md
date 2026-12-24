@@ -2,7 +2,7 @@
 
 Bu rehber, tasarım dosyasından Etsy'deki taslak ilana kadar olan yolu adım adım anlatır. Her özelliğin ne yaptığı için bkz. [features.md](features.md); kurulum ve ortam değişkenleri için [README.md](README.md).
 
-Yerelde http://localhost:3000 adresini veya Vercel projenin adresini aç. İlk girişte sahip hesabını mevcut site şifresiyle kur; sonrasında e-posta ve kişisel şifrenle giriş yap. Ayarlar > Hesap ve güvenlik bölümünden Google hesabını da bağlayabilirsin. Arayüz dilini seçebilirsin. Üst çubuktaki tema düğmesiyle açık/koyu modu değiştirebilirsin.
+Yerelde http://localhost:3000 adresini veya Vercel projenin adresini aç. Giriş ekranından e-posta ve şifrenle giriş yapabilir veya yeni hesap oluşturabilirsin. Ayarlar > Hesap ve güvenlik bölümünden Google hesabını da bağlayabilirsin. Arayüz dilini seçebilirsin. Üst çubuktaki tema düğmesiyle açık/koyu modu değiştirebilirsin.
 
 Sol kenar çubuğu: **Ana sayfa**, **İlanlar**, **Satışlar**, **Tasarımlar**, **Bölümler**, **Profiller**, **Renkler**, **Katalog**, **Mockup şablonları** ve hesap menüsü. Tasarım yükleme için Designs sayfasını kullan.
 
