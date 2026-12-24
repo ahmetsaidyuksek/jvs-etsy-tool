@@ -33,6 +33,7 @@ export type DefaultsFormProps = {
   whenMadeOptions: Option[];
   loadError: string | null;
   connected: boolean;
+  scope?: "all" | "general" | "production";
 };
 
 const NONE = "__none__";
@@ -78,7 +79,9 @@ function OptionSelect({
 }
 
 export function DefaultsForm(props: DefaultsFormProps) {
-  const { initial } = props;
+  const { initial, scope = "all" } = props;
+  const showGeneral = scope !== "production";
+  const showProduction = scope !== "general";
   const t = useT();
   const [pending, startTransition] = useTransition();
   const [shipping, setShipping] = useState(initial.shippingProfileId);
@@ -90,6 +93,11 @@ export function DefaultsForm(props: DefaultsFormProps) {
   const [whenMade, setWhenMade] = useState<string>(initial.whenMade);
   const [query, setQuery] = useState("");
   const [applyToDrafts, setApplyToDrafts] = useState(true);
+
+  const partnerOptions = props.loadError ? props.productionPartners : [
+    ...props.productionPartners,
+    ...partners.filter((id) => !props.productionPartners.some((p) => p.value === id)).map((id) => ({ value: id, label: t("st.production.missingPartner", { id }) })),
+  ];
 
   const selectedTaxonomy = props.taxonomy.find((x) => x.id === taxonomyId);
   const matches = useMemo(() => {
@@ -112,7 +120,7 @@ export function DefaultsForm(props: DefaultsFormProps) {
         taxonomyId,
         whoMade: whoMade as WhoMade,
         whenMade: whenMade as WhenMade,
-      }, { applyToDrafts });
+      }, { applyToDrafts, scope });
       if (!res.ok) return void toast.error(res.error);
       if (res.data) toast.success(t("defsync.applied", { listings: res.data.listings, profiles: res.data.profiles, dirty: res.data.markedDirty }));
       else toast.success(t("st.defaults.saved"));
@@ -122,8 +130,8 @@ export function DefaultsForm(props: DefaultsFormProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("st.defaults.title")}</CardTitle>
-        <CardDescription>{t("st.defaults.description")}</CardDescription>
+        <CardTitle>{t(showGeneral ? "st.defaults.title" : "st.production.title")}</CardTitle>
+        <CardDescription>{t(showGeneral ? "st.defaults.description" : "st.production.description")}</CardDescription>
       </CardHeader>
       <CardContent>
         {!props.connected && <p className="mb-4 text-sm text-muted-foreground">{t("st.defaults.connectFirst")}</p>}
@@ -135,6 +143,7 @@ export function DefaultsForm(props: DefaultsFormProps) {
         )}
 
         <div className="grid gap-4 md:grid-cols-2">
+          {showGeneral && <>
           <div className="space-y-1.5">
             <Label htmlFor="shipping">{t("st.defaults.shipping")}</Label>
             <OptionSelect id="shipping" value={shipping} onChange={setShipping} options={props.shippingProfiles} placeholder={t("st.defaults.pickShipping")} />
@@ -147,6 +156,8 @@ export function DefaultsForm(props: DefaultsFormProps) {
             <Label htmlFor="readiness">{t("st.defaults.readiness")}</Label>
             <OptionSelect id="readiness" value={readiness} onChange={setReadiness} options={props.readinessStates} placeholder={t("st.defaults.pickReadiness")} />
           </div>
+          </>}
+          {showProduction && <>
           <div className="space-y-1.5">
             <Label htmlFor="whomade">{t("st.defaults.whoMade")}</Label>
             <OptionSelect id="whomade" value={whoMade} onChange={(v) => v && setWhoMade(v)} options={props.whoMadeOptions} placeholder={t("st.defaults.pick")} allowNone={false} />
@@ -155,15 +166,16 @@ export function DefaultsForm(props: DefaultsFormProps) {
             <Label htmlFor="whenmade">{t("st.defaults.whenMade")}</Label>
             <OptionSelect id="whenmade" value={whenMade} onChange={(v) => v && setWhenMade(v)} options={props.whenMadeOptions} placeholder={t("st.defaults.pick")} allowNone={false} />
           </div>
+          </>}
         </div>
 
-        <div className="space-y-2">
+        {showProduction && <div className="space-y-2">
           <Label>{t("st.defaults.partners")}</Label>
-          {props.productionPartners.length === 0 ? (
+          {partnerOptions.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("st.defaults.noPartners")}</p>
           ) : (
             <div className="flex flex-wrap gap-x-6 gap-y-2">
-              {props.productionPartners.map((p) => (
+              {partnerOptions.map((p) => (
                 <label key={p.value} className="flex items-center gap-2 text-sm">
                   <Checkbox checked={partners.includes(p.value)} onCheckedChange={(c) => togglePartner(p.value, c === true)} />
                   {p.label}
@@ -171,9 +183,15 @@ export function DefaultsForm(props: DefaultsFormProps) {
               ))}
             </div>
           )}
-        </div>
+          <p className="text-xs text-muted-foreground">{t("st.production.partnerHint")}</p>
+          <div className="rounded-lg border bg-muted/30 p-3 text-sm space-y-1">
+            <p className="font-medium">{t("st.production.listingSpecific")}</p>
+            <p className="text-muted-foreground">{t("st.production.supplyType")}</p>
+            <p className="text-muted-foreground">{t("st.production.unsupported")}</p>
+          </div>
+        </div>}
 
-        <div className="space-y-2">
+        {showGeneral && <div className="space-y-2">
           <Label htmlFor="taxonomy-search">{t("st.defaults.category")}</Label>
           <p className="text-sm">
             {t("st.defaults.selected")}{" "}
@@ -206,7 +224,7 @@ export function DefaultsForm(props: DefaultsFormProps) {
               ))}
             </ul>
           )}
-        </div>
+        </div>}
 
         <label className="flex items-start gap-2 rounded-lg border bg-muted/30 p-3 text-sm" data-testid="defaults-apply-drafts">
           <Checkbox checked={applyToDrafts} onCheckedChange={(c) => setApplyToDrafts(c === true)} className="mt-0.5" />

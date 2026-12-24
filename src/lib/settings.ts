@@ -74,7 +74,16 @@ export async function getListingDefaults(): Promise<ListingDefaults> {
   };
 }
 
-export async function saveListingDefaults(d: ListingDefaults): Promise<void> {
+/** Tabs save only their own fields, so a stale hidden tab cannot overwrite another tab. */
+export type ListingDefaultsScope = "all" | "general" | "production";
+const PRODUCTION_FIELDS = ["whoMade", "whenMade", "productionPartnerIds"] as const;
+const PRODUCTION_SETTING_KEYS: readonly string[] = PRODUCTION_FIELDS.map((field) => SETTING_KEYS[field]);
+
+function includesScope(scope: ListingDefaultsScope, productionField: boolean): boolean {
+  return scope === "all" || (scope === "production" ? productionField : !productionField);
+}
+
+export async function saveListingDefaults(d: ListingDefaults, scope: ListingDefaultsScope = "all"): Promise<void> {
   const entries: [string, string | null][] = [
     [SETTING_KEYS.shippingProfileId, d.shippingProfileId],
     [SETTING_KEYS.returnPolicyId, d.returnPolicyId],
@@ -85,6 +94,7 @@ export async function saveListingDefaults(d: ListingDefaults): Promise<void> {
     [SETTING_KEYS.whenMade, d.whenMade],
   ];
   for (const [key, value] of entries) {
+    if (!includesScope(scope, PRODUCTION_SETTING_KEYS.includes(key))) continue;
     if (value == null) await deleteSetting(key);
     else await setSetting(key, value);
   }
@@ -94,7 +104,7 @@ export async function saveListingDefaults(d: ListingDefaults): Promise<void> {
 export type ApplyDefaultsResult = { listings: number; profiles: number; markedDirty: number };
 
 /** Varsayilandan listeleme verisi: bos (null) kimlikler degistirilmez; kim/ne zaman ve uretim ortaklari her zaman yazilir. */
-export function defaultsPatch(d: ListingDefaults): Record<string, string | number> {
+export function defaultsPatch(d: ListingDefaults, scope: ListingDefaultsScope = "all"): Record<string, string | number> {
   const patch: Record<string, string | number> = {
     whoMade: d.whoMade,
     whenMade: d.whenMade,
@@ -104,7 +114,7 @@ export function defaultsPatch(d: ListingDefaults): Record<string, string | numbe
   if (d.returnPolicyId) patch.returnPolicyId = d.returnPolicyId;
   if (d.readinessStateId) patch.readinessStateId = d.readinessStateId;
   if (d.taxonomyId) patch.taxonomyId = d.taxonomyId;
-  return patch;
+  return Object.fromEntries(Object.entries(patch).filter(([key]) => includesScope(scope, PRODUCTION_FIELDS.some((field) => field === key))));
 }
 
 /**
@@ -112,11 +122,13 @@ export function defaultsPatch(d: ListingDefaults): Record<string, string | numbe
  * Etsy'ye zaten gonderilmis taslaklar "dirty" olur: bir sonraki gonderimde Etsy taslagindaki eski degerler bunlarla degistirilir.
  * Iceri aktarilan (magaza) ilanlar ve yayindaki ilanlar degismez; Etsy'ye burada hicbir istek gitmez.
  */
-export async function applyDefaultsToDrafts(d: ListingDefaults): Promise<ApplyDefaultsResult> {
-  const patch = defaultsPatch(d);
+export async function applyDefaultsToDrafts(d: ListingDefaults, scope: ListingDefaultsScope = "all"): Promise<ApplyDefaultsResult> {
+  const patch = defaultsPatch(d, scope);
+  if (Object.keys(patch).length === 0) return { listings: 0, profiles: 0, markedDirty: 0 };
   const where = { origin: "app", state: "draft" };
-  const markedDirty = (await prisma.listing.updateMany({ where: { ...where, syncStatus: "synced" }, data: { ...patch, syncStatus: "dirty" } })).count;
+  // Update already-unsynced drafts first; newly marked dirty drafts must not count twice.
   const rest = (await prisma.listing.updateMany({ where: { ...where, syncStatus: { not: "synced" } }, data: patch })).count;
+  const markedDirty = (await prisma.listing.updateMany({ where: { ...where, syncStatus: "synced" }, data: { ...patch, syncStatus: "dirty" } })).count;
   const profiles = (await prisma.listingProfile.updateMany({ data: patch })).count;
   return { listings: markedDirty + rest, profiles, markedDirty };
 }

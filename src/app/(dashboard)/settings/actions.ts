@@ -31,7 +31,7 @@ import {
 import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
 import { clearFeatureFolder, setFeatureFolder, type SetFeatureFolderResult } from "@/lib/drive/feature-folders";
 import { isFeatureFolderKind } from "@/lib/drive/feature-folders-core";
-import { applyDefaultsToDrafts, resetFeeConfig, saveFeeConfig, saveListingDefaults, type ApplyDefaultsResult } from "@/lib/settings";
+import { applyDefaultsToDrafts, resetFeeConfig, saveFeeConfig, saveListingDefaults, type ApplyDefaultsResult, type ListingDefaultsScope } from "@/lib/settings";
 import { serverError, tr } from "@/lib/i18n/server-errors";
 import type { TranslationKey } from "@/lib/i18n/types";
 
@@ -85,16 +85,17 @@ const defaultsSchema = z.object({
 });
 export type DefaultsInput = z.input<typeof defaultsSchema>;
 
-export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDrafts?: boolean } = {}): Promise<ActionResult<ApplyDefaultsResult | null>> {
+export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDrafts?: boolean; scope?: ListingDefaultsScope } = {}): Promise<ActionResult<ApplyDefaultsResult | null>> {
   await requireSession();
   const parsed = defaultsSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid values." };
   }
   try {
-    await saveListingDefaults(parsed.data);
+    const scope = z.enum(["all", "general", "production"]).parse(opts.scope ?? "all");
+    await saveListingDefaults(parsed.data, scope);
     let applied: ApplyDefaultsResult | null = null;
-    if (opts.applyToDrafts) applied = await applyDefaultsToDrafts(parsed.data);
+    if (opts.applyToDrafts) applied = await applyDefaultsToDrafts(parsed.data, scope);
     await logActivity({
       action: "settings.defaults",
       entityType: "settings",

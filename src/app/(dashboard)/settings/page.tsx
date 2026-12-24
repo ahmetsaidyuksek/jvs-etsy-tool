@@ -13,6 +13,8 @@ import { BadgesCard } from "./badges-card";
 import { SectionTabs, type SectionTabDef } from "@/components/section-tabs";
 import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
+import { PartnersCard } from "./partners-card";
+import type { EtsyProductionPartner } from "@/lib/etsy/types";
 import { DriveCard } from "./drive-card";
 import { isPickerConfiguredOnServer } from "@/lib/drive/picker-config";
 import { FEATURE_DEFAULT_NAMES, FEATURE_FOLDER_KINDS, PER_CATEGORY_KINDS, getAllFeatureFolderSettings } from "@/lib/drive/feature-folders";
@@ -53,18 +55,33 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
   let returnPolicies: Option[] = [];
   let readinessStates: Option[] = [];
   let productionPartners: Option[] = [];
+  let partnerDetails: EtsyProductionPartner[] = [];
+  let partnerError: string | null = null;
+  let partnerLoaded = false;
   let taxonomy: TaxonomyOption[] = [];
 
   if (usable) {
     try {
       const api = await getEtsy();
-      const [sp1, rp, rs, pp, tx] = await Promise.all([
-        api.getShippingProfiles(),
-        api.getReturnPolicies(),
-        api.getReadinessStateDefinitions(),
+      // A partner read failure must not hide shipping, processing or taxonomy options.
+      const [general, partners] = await Promise.allSettled([
+        Promise.all([
+          api.getShippingProfiles(),
+          api.getReturnPolicies(),
+          api.getReadinessStateDefinitions(),
+          api.getSellerTaxonomyNodes(),
+        ]),
         api.getProductionPartners(),
-        api.getSellerTaxonomyNodes(),
       ]);
+      if (partners.status === "fulfilled") {
+        partnerLoaded = true;
+        partnerDetails = partners.value;
+        productionPartners = partnerDetails.map((p) => ({ value: String(p.production_partner_id), label: p.partner_name }));
+      } else {
+        partnerError = partners.reason instanceof Error ? partners.reason.message : t("st.unknownError");
+      }
+      if (general.status === "rejected") throw general.reason;
+      const [sp1, rp, rs, tx] = general.value;
       shippingProfiles = sp1.map((s) => ({ value: String(s.shipping_profile_id), label: s.title }));
       returnPolicies = rp.map((r) => ({
         value: String(r.return_policy_id),
@@ -78,13 +95,25 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
         value: String(r.readiness_state_id),
         label: processingLabel(r, t),
       }));
-      productionPartners = pp.map((p) => ({ value: String(p.production_partner_id), label: p.partner_name }));
+
       taxonomy = flattenTaxonomy(tx);
     } catch (err) {
       loadError = err instanceof Error ? err.message : t("st.unknownError");
+      if (!partnerLoaded && !partnerError) partnerError = loadError;
     }
   }
 
+  const formProps = {
+    initial: defaults,
+    shippingProfiles,
+    returnPolicies,
+    readinessStates,
+    productionPartners,
+    taxonomy,
+    whoMadeOptions: WHO_MADE.map((v) => ({ value: v, label: whoMadeLabelT(t, v) })),
+    whenMadeOptions: WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabelT(t, v) })),
+    connected: status.connected,
+  };
   const syncStatus = await getSyncStatus();
   const tabs: SectionTabDef[] = [
     {
@@ -107,20 +136,19 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       label: t("st.tabs.defaults"),
       badge: loadError ? "!" : null,
       badgeTone: "error",
-      content: (
-        <DefaultsForm
-          initial={defaults}
-          shippingProfiles={shippingProfiles}
-          returnPolicies={returnPolicies}
-          readinessStates={readinessStates}
-          productionPartners={productionPartners}
-          taxonomy={taxonomy}
-          whoMadeOptions={WHO_MADE.map((v) => ({ value: v, label: whoMadeLabelT(t, v) }))}
-          whenMadeOptions={WHEN_MADE.map((v) => ({ value: v, label: whenMadeLabelT(t, v) }))}
-          loadError={loadError}
-          connected={status.connected}
-        />
-      ),
+      content: <DefaultsForm {...formProps} scope="general" loadError={loadError} />,
+    },
+    {
+      id: "partners",
+      label: t("st.production.partnersTab"),
+      badge: partnerError ? "!" : null,
+      badgeTone: "error",
+      content: <PartnersCard partners={partnerDetails} connected={status.connected} loadError={partnerError} />,
+    },
+    {
+      id: "how-its-made",
+      label: t("st.production.title"),
+      content: <DefaultsForm {...formProps} scope="production" loadError={partnerError} />,
     },
     {
       id: "mockup-etiket",
