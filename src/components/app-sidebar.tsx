@@ -41,6 +41,7 @@ function NavLink({ item, pathname, onNavigate, desktop }: { item: NavItem; pathn
 
   const link = (
     <Link
+      data-slot="sidebar-link"
       href={item.href}
       onClick={onNavigate}
       aria-current={isActive ? "page" : undefined}
@@ -101,8 +102,8 @@ export function SidebarNav({ profile, isolated=false, onNavigate, desktop = fals
 export function AppSidebar({profile,isolated=false}:{profile:SidebarProfile;isolated?:boolean}) {
   const t = useT();
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-(--sidebar-w) flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
-      <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4 sb-collapsed:h-auto sb-collapsed:flex-col sb-collapsed:px-0 sb-collapsed:py-2">
+    <aside data-slot="app-sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-(--sidebar-w) flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
+      <div data-slot="sidebar-brand" className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4 sb-collapsed:h-auto sb-collapsed:flex-col sb-collapsed:px-0 sb-collapsed:py-2">
         <Link
           href={isolated?"/workspace":"/"}
           title={t("nav.items.home")}

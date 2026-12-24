@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 
 export type SidebarProfile={firstName:string;lastName:string;displayName:string|null;email:string};
 export function ProfileAvatar({profile,className}:{profile:SidebarProfile;className?:string}){
-  return <span aria-hidden="true" className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary font-semibold text-sm ring-1 ring-primary/15",className)}>{initials(profile)}</span>;
+  return <span data-slot="profile-avatar" aria-hidden="true" className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary font-semibold text-sm ring-1 ring-primary/15",className)}>{initials(profile)}</span>;
 }
 export function AccountMenu({profile,items,pathname,onNavigate,desktop}:{profile:SidebarProfile;items:NavItem[];pathname:string;onNavigate?:()=>void;desktop:boolean}){
   const t=useT(),locale=useLocale(),router=useRouter();
@@ -19,9 +19,9 @@ export function AccountMenu({profile,items,pathname,onNavigate,desktop}:{profile
   const name=accountLabel(profile);
   const active=pathname==="/account"||items.some(i=>isNavActive(pathname,i.href));
   const go=(href:string)=>{router.push(href);onNavigate?.();};
-  return <div className={cn("shrink-0 border-t border-sidebar-border bg-sidebar p-3",desktop&&"sb-collapsed:px-2")}>
+  return <div data-slot="account-menu-footer" className={cn("shrink-0 border-t border-sidebar-border bg-sidebar p-3",desktop&&"sb-collapsed:px-2")}>
     <DropdownMenu>
-      <DropdownMenuTrigger render={<button type="button" title={name} aria-label={t("authAccount.openMenu")} data-testid="sidebar-account" className={cn(
+      <DropdownMenuTrigger render={<button type="button" title={name} aria-label={t("authAccount.openMenu")} data-testid="sidebar-account" data-slot="account-trigger" className={cn(
         "group flex w-full items-center gap-2.5 rounded-xl border border-transparent px-2 py-2 text-sm outline-none transition-[background-color,box-shadow,border-color,transform] duration-200 motion-reduce:transition-none hover:border-sidebar-border hover:bg-sidebar-accent/70 hover:shadow-sm active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-sidebar-ring data-popup-open:border-sidebar-border data-popup-open:bg-sidebar-accent",
         active&&"bg-sidebar-accent/50",desktop&&"sb-collapsed:justify-center sb-collapsed:px-0"
       )}/>}>
