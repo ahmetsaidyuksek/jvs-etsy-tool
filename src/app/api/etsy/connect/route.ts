@@ -1,39 +1,42 @@
-import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
-import { ETSY_SCOPES } from "@/lib/etsy";
-
-const OAUTH_COOKIE = "etsy_oauth";
+import { requireAccountSession } from "@/lib/auth";
+import { ETSY_SCOPES, getConnectionStatus } from "@/lib/etsy";
+import { listWorkspaceShops } from "@/lib/etsy/shop-registry";
+import { beginEtsyFlow, ETSY_FLOW_COOKIE, ETSY_FLOW_PATH, type EtsyFlowMode, validEtsyRedirect } from "@/lib/etsy/oauth-flow";
 
 export async function GET(request: Request) {
-  await requireSession();
-  const origin = new URL(request.url).origin;
-
-  const redirectUri = process.env.ETSY_REDIRECT_URI;
-  const clientId = process.env.ETSY_API_KEY;
-  if (!redirectUri || !clientId) {
-    return NextResponse.redirect(new URL("/settings?error=config", origin));
-  }
-
-  const state = randomBytes(24).toString("base64url");
-  const verifier = randomBytes(48).toString("base64url");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
-
-  const url = new URL("https://www.etsy.com/oauth/connect");
-  url.searchParams.set("response_type", "code");
-  url.searchParams.set("client_id", clientId);
-  url.searchParams.set("redirect_uri", redirectUri);
-  // URLSearchParams bosluklari "+" yapar; Etsy %20 bekler.
-  const base = url.toString();
-  const query = `&scope=${ETSY_SCOPES.join("%20")}&state=${state}&code_challenge=${challenge}&code_challenge_method=S256`;
-
-  const res = NextResponse.redirect(base + query);
-  res.cookies.set(OAUTH_COOKIE, JSON.stringify({ state, verifier }), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/api/etsy",
-    maxAge: 600,
-  });
-  return res;
+  const session=await requireAccountSession();
+  const url=new URL(request.url), origin=url.origin;
+  const manage=url.searchParams.get("mode")==="manage"||!session.legacyAccess;
+  const destination=manage?"shops":"settings";
+  const fail=(error:string)=>NextResponse.redirect(new URL("/"+destination+"?error="+error,origin));
+  const redirectUri=process.env.ETSY_REDIRECT_URI, clientId=process.env.ETSY_API_KEY;
+  if(!redirectUri||!clientId||!validEtsyRedirect(redirectUri,origin)) return fail("config");
+  let mode: EtsyFlowMode="legacy",expectedShopId:string|null=null;
+  try {
+    if(manage) {
+      const shops=await listWorkspaceShops(session);
+      const recordId=url.searchParams.get("shop");
+      if(recordId) {
+        const selected=shops.find(shop=>shop.id===recordId);
+        if(!selected||selected.source!=="legacy"&&selected.source!=="managed")return fail("unavailable");
+        mode=selected.source==="legacy"?"legacy":"managed";
+        if(mode==="legacy"&&!session.legacyAccess)return fail("unavailable");
+        expectedShopId=selected.etsyShopId;
+      } else if(!session.legacyAccess||shops.some(shop=>shop.source==="legacy")) {
+        mode="managed";
+      } else {
+        // The first owner connection remains the original business shop.
+        // Old data may not be silently attributed to another Etsy identity.
+        expectedShopId=(await getConnectionStatus()).boundShopId;
+      }
+    } else {
+      if(!session.legacyAccess)return fail("unavailable");
+      expectedShopId=(await getConnectionStatus()).boundShopId;
+    }
+    const flow=await beginEtsyFlow({clientId,redirectUri,scopes:ETSY_SCOPES},session,mode,destination,expectedShopId);
+    const res=NextResponse.redirect(flow.url);
+    res.cookies.set(ETSY_FLOW_COOKIE,flow.encrypted,{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",path:ETSY_FLOW_PATH,maxAge:600});
+    return res;
+  } catch { return fail("exchange"); }
 }

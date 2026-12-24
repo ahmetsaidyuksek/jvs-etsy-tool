@@ -4,5 +4,5 @@ export function canAccessBusiness(session: { legacyAccess: boolean } | null): bo
   return session?.legacyAccess === true;
 }
 export function isolatedAccountPath(path: string): boolean {
-  return path === "/workspace" || path === "/account" || path === "/settings/account";
+  return path === "/workspace" || path === "/account" || path === "/settings/account" || path === "/shops" || path === "/settings/shops" || path === "/api/etsy/connect" || path === "/api/etsy/callback";
 }

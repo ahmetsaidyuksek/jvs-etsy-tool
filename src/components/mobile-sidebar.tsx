@@ -15,10 +15,11 @@ import {
 } from "@/components/ui/sheet";
 import { SidebarNav } from "@/components/app-sidebar";
 import type { SidebarProfile } from "@/components/account-menu";
+import type { ShopMenuEntry } from "@/components/shop-switcher";
 import { useT } from "@/lib/i18n/client";
 
 /** Hamburger button that opens the navigation in a slide-out sheet. Visible below md. */
-export function MobileSidebar({profile,isolated=false}:{profile:SidebarProfile;isolated?:boolean}) {
+export function MobileSidebar({profile,shops,isolated=false}:{profile:SidebarProfile;shops:ShopMenuEntry[];isolated?:boolean}) {
   const t = useT();
   const [open, setOpen] = React.useState(false);
 
@@ -38,7 +39,7 @@ export function MobileSidebar({profile,isolated=false}:{profile:SidebarProfile;i
           </SheetTitle>
           <SheetDescription className="sr-only">{t("nav.menuDescription")}</SheetDescription>
         </SheetHeader>
-        <SidebarNav profile={profile} isolated={isolated} onNavigate={() => setOpen(false)} />
+        <SidebarNav profile={profile} shops={shops} isolated={isolated} onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>
   );

@@ -67,9 +67,10 @@ export async function saveConnection(args: {
   });
 }
 
-export async function deleteConnection(): Promise<void> {
+export async function deleteConnection(expectedShopId?: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const conn = await tx.etsyConnection.findUnique({ where: { id: CONNECTION_ID }, select: { shopId: true, shopName: true, userId: true } });
+    if (expectedShopId && conn?.shopId !== expectedShopId) throw new WorkspaceShopError("connectionChanged");
     if (conn?.shopId) {
       await claimWorkspaceShop(tx, conn.shopId);
       await syncLegacyShopRecord(tx, conn.shopId, conn.shopName, conn.userId, true);

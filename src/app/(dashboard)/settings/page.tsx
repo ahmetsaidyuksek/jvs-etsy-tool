@@ -1,4 +1,7 @@
 import { Suspense } from "react";
+import Link from "@/components/ui/navigation-link";
+import { Button } from "@/components/ui/button";
+import { Store } from "lucide-react";
 
 import { requireSession } from "@/lib/auth";
 import { processingLabel } from "@/lib/etsy/processing";
@@ -218,7 +221,7 @@ async function SettingsHeader() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-2xl font-semibold tracking-tight">{t("st.title")}</h1>
       <p className="text-muted-foreground">{t("st.subtitle")}</p></div>
-
+      <Button variant="outline" nativeButton={false} render={<Link href="/shops"/>}><Store/>{t("shops.manage")}</Button>
     </div>
   );
 }

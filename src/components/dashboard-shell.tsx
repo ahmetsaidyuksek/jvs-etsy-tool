@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { AppTitle } from "@/components/app-title";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { requireAccountSession } from "@/lib/auth";
+import { listWorkspaceShops } from "@/lib/etsy/shop-registry";
 import { Skeleton } from "@/components/ui/skeleton";
 
 async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}){
@@ -17,11 +18,12 @@ async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}
   if(ownerOnly&&!session.legacyAccess)redirect("/workspace");
   const profile={firstName:session.firstName,lastName:session.lastName,displayName:session.displayName,email:session.email};
   const isolated=!session.legacyAccess;
+  const shops=(await listWorkspaceShops(session)).map(({id,name,etsyShopId,source,archivedAt})=>({id,name,etsyShopId,source,archived:!!archivedAt}));
   return <TooltipProvider><div className="min-h-screen">
-    <div className="print:hidden"><AppSidebar profile={profile} isolated={isolated}/></div>
+    <div className="print:hidden"><AppSidebar profile={profile} shops={shops} isolated={isolated}/></div>
     <div className="flex min-h-screen flex-col md:pl-(--sidebar-w) print:pl-0">
       <header data-slot="app-header" className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between gap-2 bg-background/80 px-4 backdrop-blur">
-        <div className="flex items-center gap-2"><MobileSidebar profile={profile} isolated={isolated}/><AppTitle/></div>
+        <div className="flex items-center gap-2"><MobileSidebar profile={profile} shops={shops} isolated={isolated}/><AppTitle/></div>
         <div className="flex items-center gap-1">{!isolated&&<><CommandPalette/><SyncPanel/><NotificationBell/></>}<ThemeToggle/></div>
       </header>
       <main className="flex-1 p-4 md:p-6 print:p-0">{children}</main>

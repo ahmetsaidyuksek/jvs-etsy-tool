@@ -3,7 +3,8 @@
 import Link from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import { AccountMenu, type SidebarProfile } from "@/components/account-menu";
-import { LayoutDashboard, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ShopSwitcher, type ShopMenuEntry } from "@/components/shop-switcher";
+import { LayoutDashboard, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_GROUPS, isNavActive, type NavGroup, type NavItem } from "@/lib/nav";
 import { useT } from "@/lib/i18n/client";
@@ -27,6 +28,7 @@ function toggleCollapsed() {
 
 type SidebarNavProps = {
   profile: SidebarProfile;
+  shops: ShopMenuEntry[];
   isolated?: boolean;
   onNavigate?: () => void;
   /** Masaustu kenar cubugu: daraltilmis kipte yalnizca ikonlar ve ipuclari. */
@@ -72,13 +74,14 @@ function NavLink({ item, pathname, onNavigate, desktop }: { item: NavItem; pathn
   );
 }
 
-export function SidebarNav({ profile, isolated=false, onNavigate, desktop = false }: SidebarNavProps) {
+export function SidebarNav({ profile, shops, isolated=false, onNavigate, desktop = false }: SidebarNavProps) {
   const pathname = usePathname();
   const t = useT();
-  const groups:NavGroup[]=isolated?[{id:"main",items:[{label:"Workspace",labelKey:"workspace.workspace",href:"/workspace",icon:LayoutDashboard}]}]:NAV_GROUPS;
+  const groups:NavGroup[]=isolated?[{id:"main",items:[{label:"Workspace",labelKey:"workspace.workspace",href:"/workspace",icon:LayoutDashboard}]},{id:"system",pinnedBottom:true,items:[{label:"Settings",labelKey:"nav.items.settings",href:"/settings/shops",icon:Settings}]}]:NAV_GROUPS;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      <ShopSwitcher shops={shops} desktop={desktop} onNavigate={onNavigate}/>
       <nav className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3", desktop && "sb-collapsed:gap-2 sb-collapsed:px-2")}>
         {groups.filter((group) => !group.pinnedBottom).map((group) => (
           <div key={group.id} className="flex flex-col gap-0.5">
@@ -99,7 +102,7 @@ export function SidebarNav({ profile, isolated=false, onNavigate, desktop = fals
 }
 
 /** Fixed left sidebar, visible on md and up. Daraltilabilir (yalnizca ikonlar). */
-export function AppSidebar({profile,isolated=false}:{profile:SidebarProfile;isolated?:boolean}) {
+export function AppSidebar({profile,shops,isolated=false}:{profile:SidebarProfile;shops:ShopMenuEntry[];isolated?:boolean}) {
   const t = useT();
   return (
     <aside data-slot="app-sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-(--sidebar-w) flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
@@ -124,7 +127,7 @@ export function AppSidebar({profile,isolated=false}:{profile:SidebarProfile;isol
           <span className="sr-only hidden sb-collapsed:inline">{t("nav.expand")}</span>
         </button>
       </div>
-      <SidebarNav profile={profile} isolated={isolated} desktop />
+      <SidebarNav profile={profile} shops={shops} isolated={isolated} desktop />
     </aside>
   );
 }

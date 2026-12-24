@@ -19,8 +19,8 @@ export function AccountMenu({profile,items,pathname,onNavigate,desktop}:{profile
   const name=accountLabel(profile);
   const active=pathname==="/account"||items.some(i=>isNavActive(pathname,i.href));
   const go=(href:string)=>{router.push(href);onNavigate?.();};
-  const settings=items.find(item=>item.href==="/settings");
-  const otherItems=items.filter(item=>item.href!=="/settings");
+  const settings=items.find(item=>item.href==="/settings"||item.href==="/settings/shops");
+  const otherItems=items.filter(item=>item!==settings);
   const menuMode=desktop?"desktop":"mobile";
   const renderItem=(item:NavItem)=>{const Icon=item.icon;return <DropdownMenuItem key={item.href} className={cn("py-2 px-2 gap-2 cursor-pointer transition-colors",isNavActive(pathname,item.href)&&"bg-accent font-medium")} onClick={()=>go(item.href)}><Icon/>{t(item.labelKey)}</DropdownMenuItem>;};
   return <div data-slot="account-menu-footer" className={cn("shrink-0 border-t border-sidebar-border bg-sidebar p-3",desktop&&"sb-collapsed:px-2")}>
