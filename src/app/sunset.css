@@ -3,58 +3,58 @@
 html.sunset {
   color-scheme: dark;
   --radius: 1rem;
-  --background: #302438;
-  --foreground: #fff1e9;
-  --card: #402d40;
-  --card-foreground: #fff1e9;
-  --popover: #4d3547;
-  --popover-foreground: #fff1e9;
-  --primary: #eab287;
-  --primary-foreground: #30202b;
-  --secondary: #5c3c4d;
-  --secondary-foreground: #f6d7bf;
-  --muted: #483244;
-  --muted-foreground: #dbc1d0;
-  --accent: #6b424f;
-  --accent-foreground: #ffe3cd;
-  --destructive: #f2a0a4;
-  --border: #895d70;
-  --input: #8e6270;
-  --ring: #efb58d;
-  --chart-1: #eab287;
-  --chart-2: #dc889e;
-  --chart-3: #e6bb76;
-  --chart-4: #bda2db;
-  --chart-5: #77c9b7;
-  --sidebar: #37283d;
-  --sidebar-foreground: #fae9e4;
-  --sidebar-primary: #eab287;
-  --sidebar-primary-foreground: #30202b;
-  --sidebar-accent: #6b424f;
-  --sidebar-accent-foreground: #f5d3af;
-  --sidebar-border: #775067;
-  --sidebar-ring: #efb58d;
-  --sunset-ink: #30202b;
-  --sunset-surface: linear-gradient(145deg, #513747 0%, #443043 54%, #3b2b3d 100%);
-  --sunset-raised: linear-gradient(145deg, #5b3c4c 0%, #4c3448 54%, #423043 100%);
-  --sunset-glow: linear-gradient(110deg, #efb582 0%, #e7a080 52%, #df929e 100%);
-  --sunset-hairline: rgb(223 153 133 / 32%);
-  --shadow-card: 0 12px 30px rgb(22 12 27 / 28%), inset 0 1px 0 rgb(235 177 152 / 15%);
+  --background: #2a1a36;
+  --foreground: #fff3e9;
+  --card: #3f2246;
+  --card-foreground: #fff3e9;
+  --popover: #4f284c;
+  --popover-foreground: #fff3e9;
+  --primary: #f5b16c;
+  --primary-foreground: #2c1625;
+  --secondary: #5d3051;
+  --secondary-foreground: #fbdbbe;
+  --muted: #46274a;
+  --muted-foreground: #e5c9e0;
+  --accent: #703450;
+  --accent-foreground: #ffe4ca;
+  --destructive: #f99da7;
+  --border: #985676;
+  --input: #9c587a;
+  --ring: #f7bd7f;
+  --chart-1: #f5b16c;
+  --chart-2: #ee7b9d;
+  --chart-3: #f3c667;
+  --chart-4: #c29ded;
+  --chart-5: #6bddc4;
+  --sidebar: #351e3f;
+  --sidebar-foreground: #fdede6;
+  --sidebar-primary: #f5b16c;
+  --sidebar-primary-foreground: #2c1625;
+  --sidebar-accent: #703450;
+  --sidebar-accent-foreground: #fad9ad;
+  --sidebar-border: #83436d;
+  --sidebar-ring: #f7bd7f;
+  --sunset-ink: #2c1625;
+  --sunset-surface: linear-gradient(145deg, #542d4a 0%, #43254b 51.5%, #38203e 100%);
+  --sunset-raised: linear-gradient(145deg, #63324d 0%, #4c2953 53%, #3c2241 100%);
+  --sunset-glow: linear-gradient(110deg, #f7b964 0%, #f39c68 49.5%, #ef809d 100%);
+  --sunset-hairline: rgb(239 144 125 / 38%);
+  --shadow-card: 0 12px 30px rgb(19 8 31 / 33%), inset 0 1px 0 rgb(245 172 137 / 23%);
 }
 
 html.sunset body {
   background-color: var(--background);
   background-image:
-    radial-gradient(ellipse 90% 75% at 100% 0%, rgb(154 74 83 / 39%) 0%, transparent 76%),
-    radial-gradient(ellipse 96% 62% at 95% 108%, rgb(183 102 76 / 44%) 0%, rgb(151 72 91 / 19%) 48%, transparent 85%),
-    radial-gradient(ellipse 85% 95% at 2% 12%, rgb(106 73 131 / 36%) 0%, transparent 76%),
-    linear-gradient(150deg, #2d2238 0%, #3b2c40 55%, #533747 100%);
+    radial-gradient(ellipse 90% 75% at 100% 0%, rgb(196 75 87 / 51%) 0%, transparent 74%),
+    radial-gradient(ellipse 96% 62% at 95% 108%, rgb(219 106 60 / 57%) 0%, rgb(182 58 97 / 27%) 48%, transparent 85%),
+    radial-gradient(ellipse 85% 95% at 2% 12%, rgb(111 61 165 / 49%) 0%, transparent 76%),
+    linear-gradient(150deg, #281a3b 0%, #3e2146 55%, #622a47 100%);
   background-attachment: fixed;
 }
 
 /* Main navigation: a quiet translucent dusk rail and a luminous selected item. */
 html.sunset [data-slot="app-sidebar"] {
-  background: linear-gradient(165deg, #4c3347 0%, #38293e 48%, #433042 100%);
+  background: linear-gradient(165deg, #532a4b 0%, #381f44 46%, #43233a 100%);
   inset: 8px auto 8px 8px;
   width: calc(var(--sidebar-w) - 12px);
   border: 1px solid var(--sunset-hairline);
@@ -76,29 +76,29 @@ html.sunset [data-slot="sidebar-link"] {
   transition: background-color 180ms, color 180ms, box-shadow 180ms;
 }
 html.sunset [data-slot="sidebar-link"][aria-current="page"]:not(.bg-sidebar-primary) {
-  background: linear-gradient(105deg, rgb(228 165 119 / 27%), rgb(205 118 143 / 17%));
-  color: #fff0d6;
-  box-shadow: inset 0 0 0 1px rgb(231 166 128 / 30%);
+  background: linear-gradient(105deg, rgb(242 159 87 / 33%), rgb(230 97 139 / 21%));
+  color: #fff0d3;
+  box-shadow: inset 0 0 0 1px rgb(243 172 116 / 38%);
 }
 html.sunset [data-slot="sidebar-link"][aria-current="page"]::before {
   background: var(--sunset-glow);
-  box-shadow: 0 0 10px rgb(229 154 106 / 33%);
+  box-shadow: 0 0 10px rgb(242 147 90 / 57%);
 }
 html.sunset :is([data-slot="account-trigger"],[data-testid="sidebar-account"]) {
   border-radius: 15px;
-  background: linear-gradient(130deg, rgb(232 163 125 / 15%), rgb(182 118 153 / 10%));
-  border-color: rgb(231 162 132 / 28%);
+  background: linear-gradient(130deg, rgb(244 150 98 / 19%), rgb(199 92 168 / 13%));
+  border-color: rgb(243 156 125 / 33%);
 }
 html.sunset :is([data-slot="account-trigger"],[data-testid="sidebar-account"]):hover,
 html.sunset :is([data-slot="account-trigger"],[data-testid="sidebar-account"])[data-popup-open] {
-  background: linear-gradient(130deg, rgb(232 163 125 / 23%), rgb(182 118 153 / 16%));
+  background: linear-gradient(130deg, rgb(244 150 98 / 29%), rgb(199 92 168 / 21%));
   box-shadow: 0 5px 22px rgb(15 8 20 / 22%);
 }
 html.sunset [data-slot="account-menu-footer"] { background: transparent; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
 html.sunset [data-slot="profile-avatar"] {
   background: var(--sunset-glow);
   color: var(--primary-foreground);
-  box-shadow: 0 4px 14px rgb(225 146 104 / 22%);
+  box-shadow: 0 4px 14px rgb(240 130 80 / 31%);
 }
 
 /* Both shared and feature-specific cards, e.g. catalog and design galleries.
@@ -119,7 +119,7 @@ html.sunset [data-slot="card-header"] {
   border-top-right-radius: inherit;
 }
 html.sunset [data-slot="card-footer"] {
-  background-color: rgb(33 21 40 / 30%);
+  background-color: rgb(29 14 42 / 33%);
   border-top-color: var(--sunset-hairline);
 }
 html.sunset :where(a,button)[data-ux-link].bg-card,
@@ -144,31 +144,31 @@ html.sunset [data-slot="sidebar-link"].bg-sidebar-primary {
   background-image: var(--sunset-glow);
   color: var(--primary-foreground);
   border-color: rgb(255 217 177 / 45%);
-  box-shadow: 0 3px 12px rgb(221 136 105 / 22%), inset 0 1px 0 rgb(255 249 229 / 42%);
+  box-shadow: 0 3px 12px rgb(238 118 88 / 31%), inset 0 1px 0 rgb(255 249 229 / 42%);
 }
 html.sunset [data-slot="button"][data-variant="default"]:hover:not(:disabled),
 html.sunset a.bg-primary:hover,
 html.sunset [data-slot="sidebar-link"].bg-sidebar-primary:hover {
-  background-image: linear-gradient(110deg, #f6c494 0%, #efad8c 50%, #e9a0aa 100%);
-  box-shadow: 0 6px 18px rgb(221 136 105 / 30%), inset 0 1px 0 rgb(255 249 229 / 44%);
+  background-image: linear-gradient(110deg, #fbcc79 0%, #f7ad73 50%, #f492ac 100%);
+  box-shadow: 0 6px 18px rgb(238 118 88 / 42%), inset 0 1px 0 rgb(255 249 229 / 44%);
 }
 html.sunset [data-slot="button"][data-variant="outline"],
 html.sunset [data-slot="button"][data-variant="secondary"] {
-  background-image: linear-gradient(150deg, rgb(228 164 125 / 13%), rgb(112 70 133 / 18%));
-  border-color: rgb(233 164 135 / 32%);
+  background-image: linear-gradient(150deg, rgb(242 155 108 / 16%), rgb(113 55 132 / 23%));
+  border-color: rgb(244 157 128 / 38%);
 }
 html.sunset [data-slot="button"][data-variant="outline"]:hover:not(:disabled),
 html.sunset [data-slot="button"][data-variant="secondary"]:hover:not(:disabled) {
   border-color: rgb(255 186 139 / 60%);
-  background-color: #614251;
+  background-color: #693959;
 }
 html.sunset [data-slot="button"] { border-radius: 11px; }
-html.sunset [data-slot="button"][data-variant="ghost"]:hover:not(:disabled) { background-color: rgb(232 164 130 / 16%); }
+html.sunset [data-slot="button"][data-variant="ghost"]:hover:not(:disabled) { background-color: rgb(244 153 116 / 20%); }
 
 /* Molded controls with a readable, distinct keyboard focus ring. */
 html.sunset :is([data-slot="input"],[data-slot="textarea"],[data-slot="select-trigger"],select:not([data-slot])) {
-  background-color: rgb(41 29 48 / 80%);
-  border-color: rgb(229 164 139 / 32%);
+  background-color: rgb(39 20 51 / 82%);
+  border-color: rgb(242 158 132 / 38%);
   border-radius: 12px;
   box-shadow: inset 0 1px 4px rgb(11 7 19 / 18%);
   transition: border-color 180ms, box-shadow 180ms, background-color 180ms;
@@ -180,25 +180,25 @@ html.sunset :is([data-slot="input"],[data-slot="textarea"],[data-slot="select-tr
 html.sunset :is([data-slot="input"],[data-slot="textarea"])[aria-invalid="true"] {
   border-color: var(--destructive);
 }
-html.sunset :is([data-slot="input"],[data-slot="textarea"])::placeholder { color: #d0afc5; }
+html.sunset :is([data-slot="input"],[data-slot="textarea"])::placeholder { color: #d8b4d2; }
 
 /* Floating tab rail, legible popup surfaces and structured data tables. */
 html.sunset [data-testid="section-tabs"] {
   padding: 5px;
   border-radius: 15px;
   border-color: var(--sunset-hairline);
-  background: linear-gradient(145deg, #55384b, #3c2c40);
+  background: linear-gradient(145deg, #5d2e4d, #392046);
   box-shadow: 0 8px 22px rgb(10 6 20 / 14%), inset 0 1px 0 rgb(255 208 171 / 8%);
 }
 html.sunset [data-testid="section-tabs"] [role="tab"] { border-radius: 10px; }
 html.sunset [data-testid="section-tabs"] [role="tab"][aria-selected="true"] {
   background: var(--sunset-glow);
   color: var(--primary-foreground);
-  box-shadow: 0 2px 9px rgb(221 136 106 / 23%);
+  box-shadow: 0 2px 9px rgb(238 120 91 / 32%);
 }
 html.sunset :is([data-slot="dropdown-menu-content"],[data-slot="dropdown-menu-sub-content"],[data-slot="select-content"],[data-slot="dialog-content"],[data-slot="sheet-content"]) {
   background: var(--sunset-raised);
-  border: 1px solid rgb(233 164 135 / 32%);
+  border: 1px solid rgb(244 157 128 / 38%);
   box-shadow: 0 22px 50px rgb(9 5 17 / 43%), inset 0 1px 0 rgb(255 204 160 / 10%);
 }
 html.sunset :is([data-slot="dropdown-menu-content"],[data-slot="dropdown-menu-sub-content"],[data-slot="select-content"]) {
@@ -209,15 +209,15 @@ html.sunset :is([data-slot="dropdown-menu-item"],[data-slot="dropdown-menu-radio
   border-radius: 9px;
 }
 html.sunset :is([data-slot="dropdown-menu-item"],[data-slot="dropdown-menu-sub-trigger"],[data-slot="select-item"]):focus:not([data-variant="destructive"]) {
-  background: rgb(226 160 123 / 21%);
+  background: rgb(241 153 108 / 26%);
   color: #ffe2c0;
 }
 html.sunset [data-slot="table-header"] {
-  background: linear-gradient(100deg, rgb(228 162 122 / 13%), rgb(171 110 160 / 9%));
+  background: linear-gradient(100deg, rgb(242 153 103 / 17%), rgb(191 89 180 / 12%));
 }
-html.sunset [data-slot="table-row"]:hover { background-color: rgb(228 162 122 / 9%); }
+html.sunset [data-slot="table-row"]:hover { background-color: rgb(242 154 107 / 11%); }
 html.sunset [data-slot="skeleton"] {
-  background-color: #594057;
+  background-color: #623666;
 }
 html.sunset .ux-progress > span {
   background: var(--sunset-glow);
@@ -226,10 +226,10 @@ html.sunset .ux-progress > span {
 
 /* Keep the original POD artwork; reinterpret just its framing in Sunset. */
 html.sunset [data-slot="auth-hero"] {
-  background: radial-gradient(ellipse at 90% 5%, #87505a, transparent 70%), radial-gradient(ellipse at 95% 100%, #935b4a, transparent 70%), linear-gradient(153deg, #58416c, #372b43 55%, #503748);
+  background: radial-gradient(ellipse at 90% 5%, #a24458, transparent 67.5%), radial-gradient(ellipse at 95% 100%, #a35340, transparent 67.5%), linear-gradient(153deg, #55327b, #341f45 55%, #602d4a);
 }
 html.sunset [data-slot="auth-panel"] {
-  background: radial-gradient(ellipse at 90% 5%, rgb(156 83 112 / 24%), transparent 64%), #34263d;
+  background: radial-gradient(ellipse at 90% 5%, rgb(189 73 113 / 30%), transparent 62%), #301b3d;
 }
 html.sunset [data-slot="auth-artwork"] {
   border: 1px solid rgb(255 192 145 / 22%);
