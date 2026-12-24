@@ -76,7 +76,7 @@ export type EtsyTokenStore = {
   save(tokens: EtsyTokens): Promise<void>;
 };
 
-export type ListingsQuery = { state: EtsyListingState; limit?: number; offset?: number };
+export type ListingsQuery = { state: EtsyListingState; limit?: number; offset?: number; includeImages?: boolean };
 /** Etsy acik ilan aramasi (GET /listings/active; yalnizca API anahtari). Fiyatlar birim (USD), sent degil. */
 export type ActiveSearchQuery = {
   keywords: string;
@@ -331,7 +331,7 @@ export class RealEtsyApi implements EtsyApi {
 
   getShopListings(q: ListingsQuery) {
     return this.request<EtsyListingsPage>(`/shops/${this.requireShopId()}/listings`, {
-      query: { state: q.state, limit: q.limit ?? 100, offset: q.offset ?? 0, includes: "Images" },
+      query: { state: q.state, limit: q.limit ?? 100, offset: q.offset ?? 0, includes: q.includeImages===false?undefined:"Images" },
     });
   }
 

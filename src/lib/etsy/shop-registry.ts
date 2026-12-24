@@ -20,7 +20,7 @@ const publicFields = {
   id: true, etsyShopId: true, name: true, source: true, archivedAt: true, createdAt: true, updatedAt: true,
 } as const;
 type Db = Prisma.TransactionClient;
-async function authorize(db: Db, principal: Principal) {
+export async function authorizeShopSession(db: Db, principal: Principal) {
   const row = await db.authSession.findUnique({
     where: { tokenHash: principal.tokenHash },
     include: { account: { select: {
@@ -37,7 +37,7 @@ async function authorize(db: Db, principal: Principal) {
 
 export async function listWorkspaceShops(principal: Principal) {
   return prisma.$transaction(async tx => {
-    await authorize(tx, principal);
+    await authorizeShopSession(tx, principal);
     return tx.authWorkspaceShop.findMany({
       where: { workspaceId: principal.workspaceId },
       select: publicFields, orderBy: [{ archivedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
@@ -67,7 +67,7 @@ export async function storeVerifiedShop(principal: Principal, identity: Verified
     throw new ShopAccessError("invalidIdentity");
   }
   return prisma.$transaction(async tx => {
-    await authorize(tx, principal);
+    await authorizeShopSession(tx, principal);
     const existing = await tx.authWorkspaceShop.findUnique({ where: { etsyShopId: identity.etsyShopId } });
     if (existing && (existing.workspaceId !== principal.workspaceId || existing.source !== "managed")) {
       throw new ShopAccessError("alreadyConnected");
@@ -90,7 +90,7 @@ export async function storeVerifiedShop(principal: Principal, identity: Verified
 /** Remove authorization only; the stable shop record remains for future reconnect/history. */
 export async function archiveWorkspaceShop(principal: Principal, shopRecordId: string) {
   return prisma.$transaction(async tx => {
-    await authorize(tx, principal);
+    await authorizeShopSession(tx, principal);
     const shop = await tx.authWorkspaceShop.findUnique({ where: { workspaceId_id: { workspaceId: principal.workspaceId, id: shopRecordId } } });
     if (!shop || shop.source !== "managed") throw new ShopAccessError("unavailable");
     await tx.authWorkspaceShopCredential.deleteMany({ where: { shopRecordId, shop: { workspaceId: principal.workspaceId } } });
@@ -107,7 +107,7 @@ export function makeManagedShopTokenStore(principal: Principal, shopRecordId: st
   return {
     async load() {
       return prisma.$transaction(async tx => {
-        await authorize(tx, principal);
+        await authorizeShopSession(tx, principal);
         const row = await tx.authWorkspaceShopCredential.findFirst({ where: {
           shopRecordId, shop: { workspaceId: principal.workspaceId, source: "managed", archivedAt: null },
         } });
@@ -123,7 +123,7 @@ export function makeManagedShopTokenStore(principal: Principal, shopRecordId: st
       const old = loaded;
       const refreshToken = seal(principal.workspaceId, shopRecordId, "refresh", tokens.refreshToken);
       await prisma.$transaction(async tx => {
-        await authorize(tx, principal);
+        await authorizeShopSession(tx, principal);
         const result = await tx.authWorkspaceShopCredential.updateMany({
           where: { shopRecordId, refreshToken: old, shop: { workspaceId: principal.workspaceId, source: "managed", archivedAt: null } },
           data: { accessToken: seal(principal.workspaceId, shopRecordId, "access", tokens.accessToken), refreshToken, expiresAt: tokens.expiresAt },

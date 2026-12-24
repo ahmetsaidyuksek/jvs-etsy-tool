@@ -16,7 +16,16 @@ export async function selectShopAction(id: string, path?: string): Promise<{erro
   const shop=shops.find(s=>s.id===id && !s.archivedAt);
   if(id!==ALL_SHOPS && !shop)return {error:t("shops.unavailable")};
   (await cookies()).set(SHOP_VIEW_COOKIE,await encodeShopView(session,id),{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",path:"/"});
-  redirect(typeof path==="string"&&(scopedShopPath(path)||path==="/account")?path:"/");
+  let destination="/";
+  if(typeof path==="string"&&path.length<=1000&&path.startsWith("/")&&!path.startsWith("//")&&!path.includes("\\")){
+    const url=new URL(path,"https://local.invalid");
+    if(url.origin==="https://local.invalid"&&(scopedShopPath(url.pathname)||url.pathname==="/account")){
+      const kept=new URLSearchParams();
+      for(const key of ["p","from","to","state","days"]){const value=url.searchParams.get(key);if(value&&value.length<=20)kept.set(key,value);}
+      destination=url.pathname+(kept.size?"?"+kept.toString():"");
+    }
+  }
+  redirect(destination);
 }
 
 export async function archiveShopAction(shopRecordId:string):Promise<{ok:true}|{ok:false;error:string}> {

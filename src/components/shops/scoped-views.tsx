@@ -1,13 +1,13 @@
 import "server-only";
 import Link from "@/components/ui/navigation-link";
-import { Store, CircleAlert, Package, ShoppingBag, Settings, ArrowUpRight } from "lucide-react";
+import { Store, CircleAlert } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { getT } from "@/lib/i18n/server";
 import { INTL_TAGS } from "@/lib/i18n/config";
 import type { AuthSession } from "@/lib/auth/store";
-import { mapShopView, activeViewShops, fetchListings, fetchReceipts, fetchShopSettings, fetchShopInfo, moneyText, PAGE_SIZE, LIST_STATES, pageOf, stateOf, daysOf, type ShopRecord } from "@/lib/etsy/scoped-shop";
+import { mapShopView, activeViewShops, fetchListings, fetchReceipts, fetchShopSettings, moneyText, PAGE_SIZE, LIST_STATES, pageOf, stateOf, daysOf, type ShopRecord } from "@/lib/etsy/scoped-shop";
 
 type SearchParams=Record<string,string|string[]|undefined>;
 type Props={session:AuthSession;shops:ShopRecord[];selectedId:string|null};
@@ -57,14 +57,5 @@ export async function ScopedSettings({session,shops,selectedId}:Props){
     {rows.map(({shop,data})=><ShopCard key={shop.id} shop={shop} extra={<Badge variant="secondary">{data?.info.currency??"—"}</Badge>}>
       {!data?<LoadError/>:<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{data.parts.map((part,i)=><div key={i} className="rounded-xl border p-4"><h3 className="mb-2 font-medium">{labels[i]}</h3>{part===null?<p className="text-xs text-destructive">{t("shopViews.readError")}</p>:part.length?<ul className="max-h-52 space-y-1 overflow-auto text-sm">{part.map(item=><li key={item.id} className="flex items-center justify-between gap-2 border-b py-1 last:border-0"><span>{item.label}</span><span className="text-xs text-muted-foreground">#{item.id}</span></li>)}</ul>:<p className="text-xs text-muted-foreground">{t("shopViews.empty")}</p>}</div>)}</div>}
     </ShopCard>)}
-  </Frame>;
-}
-export async function ScopedOverview({session,shops,selectedId}:Props){
-  const{t}=await getT(),active=activeViewShops(shops,selectedId),rows=await mapShopView(session,active,fetchShopInfo);
-  return <Frame selectedId={selectedId} shops={shops} title={t("nav.items.home")} subtitle={t("shopViews.overview")}>
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{rows.map(({shop,data})=><ShopCard shop={shop} key={shop.id}>
-      {!data?<LoadError/>:<div className="grid grid-cols-3 gap-2"><div className="rounded-lg bg-muted/50 p-3"><Package className="size-4 text-primary"/><p className="text-xs text-muted-foreground">{t("shopViews.active")}</p><p className="text-xl font-semibold tabular-nums">{data.active??"—"}</p></div><div className="rounded-lg bg-muted/50 p-3"><ShoppingBag className="size-4 text-primary"/><p className="text-xs text-muted-foreground">{t("shopViews.sold")}</p><p className="text-xl font-semibold tabular-nums">{data.sold??"—"}</p></div><div className="rounded-lg bg-muted/50 p-3"><Settings className="size-4 text-primary"/><p className="text-xs text-muted-foreground">{t("shopViews.currency")}</p><p className="text-xl font-semibold">{data.currency??"—"}</p></div></div>}
-    </ShopCard>)}</div>
-    <div className="flex flex-wrap gap-2"><Button nativeButton={false} render={<Link href="/listings"/>}><Package/>{t("listings.title")}<ArrowUpRight/></Button><Button variant="outline" nativeButton={false} render={<Link href="/sales"/>}><ShoppingBag/>{t("nav.items.sales")}</Button></div>
   </Frame>;
 }

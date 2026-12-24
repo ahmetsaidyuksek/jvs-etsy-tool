@@ -4,7 +4,7 @@ import { InboxView, StatusPill } from "@/components/inbox/inbox-view";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession, requireAccountSession } from "@/lib/auth";
 import { currentShopState } from "@/lib/etsy/shop-view";
-import { ScopedOverview } from "@/components/shops/scoped-views";
+import { PerformanceDashboard } from "@/components/shops/performance-dashboard";
 import { getT } from "@/lib/i18n/server";
 import { buildInbox, inboxTaskTotal } from "@/lib/inbox/model";
 import { loadInboxData } from "@/lib/inbox/repository";
@@ -12,8 +12,6 @@ import { loadInboxData } from "@/lib/inbox/repository";
 async function InboxContent() {
   // Veritabani her istekte okunur.
   await connection();
-  const session=await requireAccountSession(),state=await currentShopState(session);
-  if(!state.view.legacyBusiness)return <ScopedOverview session={session} shops={state.shops} selectedId={state.view.selectedId}/>;
   await requireSession();
   const [{ t }, data] = await Promise.all([getT(), loadInboxData()]);
   const categories = buildInbox(data);
@@ -52,11 +50,16 @@ function InboxSkeleton() {
   );
 }
 
-export default function HomePage() {
+async function DashboardContent({searchParams}:{searchParams:Promise<Record<string,unknown>>}){
+  await connection();
+  const session=await requireAccountSession(),state=await currentShopState(session),{t}=await getT();
+  return <><PerformanceDashboard session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>{state.view.legacyBusiness&&<details className="rounded-xl border bg-card p-4"><summary className="cursor-pointer text-sm font-medium">{t("shopDash.operations")}</summary><div className="mt-4"><Suspense fallback={<InboxSkeleton/>}><InboxContent/></Suspense></div></details>}</>;
+}
+export default function HomePage({searchParams}:{searchParams:Promise<Record<string,unknown>>}) {
   return (
-    <div className="mx-auto w-full max-w-[1100px] space-y-6">
+    <div className="mx-auto w-full max-w-[1600px] space-y-6">
       <Suspense fallback={<InboxSkeleton />}>
-        <InboxContent />
+        <DashboardContent searchParams={searchParams}/>
       </Suspense>
     </div>
   );

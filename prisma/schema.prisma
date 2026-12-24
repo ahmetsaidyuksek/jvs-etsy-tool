@@ -1065,6 +1065,7 @@ model AuthWorkspaceShop {
   updatedAt    DateTime  @updatedAt
   workspace    AuthWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   credential   AuthWorkspaceShopCredential?
+  expenses     AuthWorkspaceShopExpense[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, archivedAt])
@@ -1078,4 +1079,22 @@ model AuthWorkspaceShopCredential {
   scopes       String
   updatedAt    DateTime @updatedAt
   shop         AuthWorkspaceShop @relation(fields: [shopRecordId], references: [id], onDelete: Cascade)
+}
+
+model AuthWorkspaceShopExpense {
+  workspaceId  String
+  shopRecordId String
+  from         String
+  to           String
+  currency     String
+  etsyFees     BigInt
+  production   BigInt
+  shipping     BigInt
+  ads          BigInt
+  other        BigInt
+  updatedAt    DateTime @updatedAt
+  shop         AuthWorkspaceShop @relation(fields: [workspaceId, shopRecordId], references: [workspaceId, id], onDelete: Restrict)
+
+  @@id([workspaceId, shopRecordId, from, to, currency])
+  @@index([workspaceId, from, to])
 }
