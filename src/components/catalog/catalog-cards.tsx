@@ -1,17 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition, type ReactNode } from "react";
-import { toast } from "sonner";
-import { ChevronRight, FolderPlus, Search, Trash2 } from "lucide-react";
-import {
-  deleteCategoryAction,
-} from "@/app/(dashboard)/catalog/actions";
-import { useTaxonomyPath } from "./taxonomy-field";
-import { Button } from "@/components/ui/button";
+
+import { useState, type ReactNode } from "react";
+
+import { ChevronRight, Folder, FolderPlus, Search } from "lucide-react";
+import { CategoryPickerCard } from "./etsy-catalog-tree";
+import type { TaxonomyTreeNode } from "@/lib/etsy/taxonomy-tree";
+
 import { Input } from "@/components/ui/input";
-import type { SubcategoryCard } from "@/lib/brand-catalog/subcategories";
+
 import type { ModelCard, Swatch } from "@/lib/brand-catalog/tree";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { useT } from "@/lib/i18n/client";
@@ -59,7 +57,7 @@ export function SwatchRow({ swatches, total, size = "size-4" }: { swatches: Swat
 
 const CARD = "group flex min-h-32 flex-col gap-2 rounded-xl border bg-card p-4 text-left shadow-xs transition-colors hover:border-primary/50 hover:bg-muted/40";
 
-function NavCard({ href, title, children, testId }: { href: string; title: ReactNode; children?: ReactNode; testId?: string }) {
+export function NavCard({ href, title, children, testId }: { href: string; title: ReactNode; children?: ReactNode; testId?: string }) {
   return (
     <li>
       <Link href={href} className={cn(CARD, "h-full")} data-testid={testId}>
@@ -73,105 +71,48 @@ function NavCard({ href, title, children, testId }: { href: string; title: React
   );
 }
 
-function useAct() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  /** Islemi calistirir; basariysa true. */
-  const act = <T,>(p: Promise<{ ok: true; data: T } | { ok: false; error: string }>, ok?: string, after?: (d: T) => void) =>
-    new Promise<boolean>((resolve) =>
-      start(async () => {
-        const r = await p;
-        if (!r.ok) {
-          toast.error(r.error);
-          return resolve(false);
-        }
-        if (ok) toast.success(ok);
-        after?.(r.data);
-        router.refresh();
-        resolve(true);
-      }),
-    );
-  return { pending, act, router };
-}
-
-const GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
+export const GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
 
 // --- 1) Ana ekran: ana turler (Renkler ayri sayfa: /colors) --------------------------------------
 
-export type CategoryCardView = { id: string; name: string; brands: number; models: number; brandNames: string[]; subcategories: number };
+export type CategoryCardView = { id: string; name: string; taxonomyId: number | null; brands: number; models: number; brandNames: string[]; subcategories: number };
 
-export function CatalogHome({ categories }: { categories: CategoryCardView[] }) {
+export function CatalogHome({ categories, taxonomy }: { categories: CategoryCardView[]; taxonomy: TaxonomyTreeNode[] }) {
   const t = useT();
+  const [q,setQ] = useState("");
+  const query = q.trim().toLocaleLowerCase();
+  const shown = categories.filter(c => !query || [c.name,...c.brandNames].join(" ").toLocaleLowerCase().includes(query));
   return (
     <div className="space-y-5" data-testid="catalog-home">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold tracking-tight">{t("ctlg.title")}</h1>
-          <p className="max-w-3xl text-sm text-muted-foreground">{t("ctlg.etsySelect.hint")}</p>
+          <p className="text-sm text-muted-foreground">{t("ctlg.explorer.categoryHint")}</p>
         </div>
-        <Link href="/catalog/models" className="inline-flex h-8 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted" data-testid="catalog-all-models">
-          {t("ctlg.allModels.title")}
-        </Link>
-        <Link href="/catalog/create-profile" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90" data-testid="catalog-compose">
-          {t("ctlg.multi.title")}
-        </Link>
+        <Link href="/catalog/models" className="inline-flex h-8 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted" data-testid="catalog-all-models">{t("ctlg.allModels.title")}</Link>
+        <Link href="/catalog/create-profile" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90" data-testid="catalog-compose">{t("ctlg.multi.title")}</Link>
       </div>
-
+      <div className="relative w-full sm:w-80">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input className="pl-9" value={q} onChange={e=>setQ(e.target.value)} placeholder={t("ctlg.explorer.searchCards")} aria-label={t("ctlg.explorer.searchCards")} />
+      </div>
       <ul className={GRID}>
-        {categories.map((c) => (
-          <NavCard key={c.id} href={`/catalog?cat=${encodeURIComponent(c.id)}`} title={c.name} testId={`catalog-category-${c.name}`}>
+        {shown.map(c => (
+          <NavCard key={c.id} href={`/catalog?cat=${encodeURIComponent(c.id)}`} title={<span className="flex items-center gap-2"><Folder className="size-4 shrink-0 text-muted-foreground" />{c.name}</span>} testId={`catalog-category-${c.name}`}>
             <span className="text-sm text-muted-foreground">{t("ctlg.subcategories.homeCounts", { subcategories: c.subcategories, models: c.models })}</span>
-            {c.brandNames.length > 0 && <span className="mt-auto line-clamp-2 text-xs text-muted-foreground">{c.brandNames.join(" · ")}</span>}
+            {c.brandNames.length > 0 && <span className="mt-auto line-clamp-2 text-xs text-muted-foreground">{c.brandNames.map(b=>b.toLowerCase()==="unbranded"?t("ctlg.explorer.unbranded"):b).join(" · ")}</span>}
           </NavCard>
         ))}
-        <NavCard href="/catalog/categories" title={t("ctlg.etsySelect.mainTitle")} testId="catalog-add-category">
-          <span className="text-sm text-muted-foreground">{t("ctlg.etsySelect.hint")}</span>
-        </NavCard>
+        <CategoryPickerCard initialNodes={taxonomy} existing={categories} destination={null} />
       </ul>
-      {categories.length === 0 && <p className="text-sm text-muted-foreground">{t("ctlg.etsySelect.empty")}</p>}
-    </div>
-  );
-}
-
-// --- 2) Ana tur: marka kartlari -------------------------------------------------------------------
-
-export type BrandCardView = { id: string; name: string; models: number; modelNames: string[] };
-
-export function CategoryView({ category, brands, subcategories }: { category: { id: string; name: string; taxonomyId: number | null }; brands: BrandCardView[]; subcategories: SubcategoryCard[] }) {
-  const t = useT();
-  const { pending, act, router } = useAct();
-  const taxPath = useTaxonomyPath(category.taxonomyId);
-  const models = brands.reduce((a, b) => a + b.models, 0);
-  function remove() {
-    if (!window.confirm(t("ctlg.cats.confirmDelete", { name: category.name, brands: brands.length, models }))) return;
-    void act(deleteCategoryAction(category.id), t("ctlg.cats.deleted", { name: category.name }), () => router.push("/catalog"));
-  }
-  return (
-    <div className="space-y-5" data-testid="catalog-category">
-      <Crumbs items={[{ label: t("ctlg.title"), href: "/catalog" }, { label: category.name }]} />
-      <div className="flex items-center gap-2"><h1 className="text-xl font-semibold">{category.name}</h1><span className="text-sm text-muted-foreground">{t("ctlg.subcategories.homeCounts", { subcategories: subcategories.length, models })}</span><Button className="ml-auto text-destructive" variant="ghost" disabled={pending} onClick={remove}><Trash2 />{t("ctlg.delete")}</Button></div>
-      {taxPath && <p className="text-xs text-muted-foreground">{taxPath} · Etsy #{category.taxonomyId}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{t("ctlg.subcategories.title")}</h2>
-        <Link href={`/catalog/models?cat=${encodeURIComponent(category.id)}`} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">{t("ctlg.allModels.title")}</Link>
-      </div>
-      <ul className={GRID}>
-        {subcategories.map((sub) => <NavCard key={sub.id} href={`/catalog?cat=${encodeURIComponent(category.id)}&sub=${encodeURIComponent(sub.id)}`} title={sub.name} testId={`subcategory-${sub.id}`}>
-          <span className="text-sm text-muted-foreground">{t("ctlg.brands.counts", { models: sub.models })}</span>
-          {sub.taxonomyId && <span className="text-xs text-muted-foreground">Etsy #{sub.taxonomyId}</span>}
-        </NavCard>)}
-
-        {category.taxonomyId && <NavCard href={`/catalog/categories?cat=${encodeURIComponent(category.id)}`} title={t("ctlg.etsySelect.chooseSub")} testId="catalog-add-subcategory"><span className="text-sm text-muted-foreground">{t("ctlg.etsySelect.hint")}</span></NavCard>}
-        {models > subcategories.reduce((a, s) => a + s.models, 0) && <NavCard href={`/catalog?cat=${encodeURIComponent(category.id)}&sub=unassigned`} title={t("ctlg.subcategories.unassigned")} testId="subcategory-unassigned" />}
-      </ul>
-
+      {query && !shown.length && <p className="text-sm text-muted-foreground">{t("ctlg.explorer.noCards")}</p>}
     </div>
   );
 }
 
 // --- 3) Marka: model kartlari ---------------------------------------------------------------------
 
-export function BrandView({ brand, models, colors, mockupWarnings = {}, subcategory }: { subcategory?: { id: string; name: string; taxonomyId: number | null }; brand: { id: string; name: string; category: { id: string; name: string; taxonomyId: number | null } }; models: ModelCard[]; colors: SharedColorDTO[]; mockupWarnings?: Record<string, number> }) {
+export function BrandView({ brand, models, colors, mockupWarnings = {}, subcategory, categoryCrumbs }: { categoryCrumbs?: Crumb[]; subcategory?: { id: string; name: string; taxonomyId: number | null }; brand: { id: string; name: string; category: { id: string; name: string; taxonomyId: number | null } }; models: ModelCard[]; colors: SharedColorDTO[]; mockupWarnings?: Record<string, number> }) {
   const t = useT();
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
@@ -181,7 +122,7 @@ export function BrandView({ brand, models, colors, mockupWarnings = {}, subcateg
   const sizeRange = (s: string[]) => (s.length === 0 ? "" : s.length === 1 ? s[0] : `${s[0]}–${s[s.length - 1]}`);
   return (
     <div className="space-y-5" data-testid="catalog-brand">
-      <Crumbs items={[{ label: t("ctlg.title"), href: "/catalog" }, { label: brand.category.name, href: `/catalog?cat=${encodeURIComponent(brand.category.id)}` }, { ...(subcategory ? { label: subcategory.name, href: `/catalog?cat=${encodeURIComponent(brand.category.id)}&sub=${encodeURIComponent(subcategory.id)}` } : { label: brand.name }) }, ...(subcategory ? [{ label: brand.name }] : [])]} />
+      <Crumbs items={[{ label: t("ctlg.title"), href: "/catalog" }, ...(categoryCrumbs ?? [{ label: brand.category.name, href: `/catalog?cat=${encodeURIComponent(brand.category.id)}` }, ...(subcategory ? [{ label: subcategory.name, href: `/catalog?cat=${encodeURIComponent(brand.category.id)}&sub=${encodeURIComponent(subcategory.id)}` }] : [])]), { label: brand.name }]} />
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-semibold">{brand.name}</h1><span className="text-sm text-muted-foreground">{t("ctlg.brands.counts", { models: models.length })}</span></div>
       {models.length > 3 && (
         <div className="relative w-72 max-w-full">

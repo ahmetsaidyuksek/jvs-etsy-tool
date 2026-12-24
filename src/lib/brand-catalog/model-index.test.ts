@@ -30,3 +30,9 @@ test("numeric code sort puts missing codes last; time and count sorts are stable
   assert.deepEqual(ids({ sort: "colors" }).slice(0, 2), ["a", "c"]);
   assert.deepEqual(rows.map((m) => m.id), ["a", "b", "c", "d"]);
 });
+
+test("branch and shared brand filters include descendants and same-name brand records", () => {
+  assert.deepEqual(ids({categoryId:"cl",subcategoryId:"node:1",subcategoryIds:["adult"]}),["a"]);
+  assert.deepEqual(ids({brandId:"studio",brandIds:["other","s"]}),["c","d"]);
+  assert.deepEqual(ids({brandId:"studio",brandIds:[]}),[]);
+});

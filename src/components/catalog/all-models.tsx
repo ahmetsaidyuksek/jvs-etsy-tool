@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ function Filter({ label, value, items, onChange }: { label: string; value: strin
 }
 const PAGE_SIZE = 48;
 
-export function AllModels({ rows, categoryFacets, initialCategory = "", initialSubcategory = "" }: { rows: ModelIndexRow[]; categoryFacets: { id: string; name: string; subcategories: { id: string; name: string }[] }[]; initialCategory?: string; initialSubcategory?: string }) {
+export function AllModels({ rows, categoryFacets, initialCategory = "", initialSubcategory = "" }: { rows: ModelIndexRow[]; categoryFacets: { id: string; name: string; subcategories: { id: string; name: string; descendantIds?: string[] }[] }[]; initialCategory?: string; initialSubcategory?: string }) {
   const t = useT();
   const locale = useLocale();
   const [filters, setFilters] = useState<ModelFilters>({ ...EMPTY_MODEL_FILTERS, categoryId: initialCategory, subcategoryId: initialSubcategory });
@@ -33,13 +33,17 @@ export function AllModels({ rows, categoryFacets, initialCategory = "", initialS
   const options = (items: Option[]) => [...new Map(items.map((item) => [item.value, item])).values()].sort((a, b) => a.label.localeCompare(b.label, locale, { numeric: true }));
   const all = { value: "", label: t("ctlg.allModels.all") };
   const categoryRows = rows.filter((m) => !filters.categoryId || m.categoryId === filters.categoryId);
-  const subRows = categoryRows.filter((m) => !filters.subcategoryId || (filters.subcategoryId === "unassigned" ? !m.subcategoryId : m.subcategoryId === filters.subcategoryId));
-  const brandRows = subRows.filter((m) => !filters.brandId || m.brandId === filters.brandId);
+  const selectedFacet = categoryFacets.flatMap(c => c.subcategories).find(s => s.id === filters.subcategoryId);
+  const subIds = selectedFacet?.descendantIds;
+  const subRows = categoryRows.filter((m) => !filters.subcategoryId || (filters.subcategoryId === "unassigned" ? !m.subcategoryId : (subIds ? subIds.includes(m.subcategoryId ?? "") : m.subcategoryId === filters.subcategoryId)));
+  const brandGroup = (name: string) => name.trim().toLocaleLowerCase("en");
+  const selectedBrandIds = filters.brandId ? subRows.filter(m=>brandGroup(m.brand)===filters.brandId).map(m=>m.brandId) : undefined;
+  const brandRows = subRows.filter(m=>!filters.brandId || selectedBrandIds?.includes(m.brandId));
   const categories = [all, ...options(categoryFacets.map((c) => ({ value: c.id, label: c.name })))];
   const subcategories = [all, { value: "unassigned", label: t("ctlg.subcategories.unassigned") }, ...options(categoryFacets.filter((c) => !filters.categoryId || c.id === filters.categoryId).flatMap((c) => c.subcategories.map((s) => ({ value: s.id, label: filters.categoryId ? s.name : c.name + " / " + s.name }))))];
-  const brands = [all, ...options(subRows.map((m) => ({ value: m.brandId, label: filters.categoryId ? m.brand : m.brand + " · " + m.category })))];
+  const brands = [all, ...options(subRows.map(m => ({ value: brandGroup(m.brand), label: brandGroup(m.brand) === "unbranded" ? t("ctlg.explorer.unbranded") : m.brand })))];
   const kinds = [all, ...options(brandRows.filter((m) => m.kind).map((m) => ({ value: m.kind, label: m.kind })))];
-  const shown = useMemo(() => filterModels(rows, filters, locale), [rows, filters, locale]);
+  const shown = filterModels(rows, { ...filters, subcategoryIds: subIds, brandIds: selectedBrandIds }, locale);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const visible = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);

@@ -23,7 +23,9 @@ export type ModelFilters = {
   query: string;
   categoryId: string;
   subcategoryId: string;
+  subcategoryIds?: readonly string[];
   brandId: string;
+  brandIds?: readonly string[];
   kind: string;
   ageGroup: string;
   taxonomy: "" | "mapped" | "unmapped";
@@ -42,8 +44,8 @@ export function filterModels(rows: readonly ModelIndexRow[], filters: ModelFilte
     const text = normalize([m.name, m.code, m.category, m.subcategory ?? "", m.brand, m.kind, m.taxonomyId ?? ""].join(" "));
     return terms.every((term) => text.includes(term))
       && (!filters.categoryId || m.categoryId === filters.categoryId)
-      && (!filters.subcategoryId || (filters.subcategoryId === "unassigned" ? !m.subcategoryId : m.subcategoryId === filters.subcategoryId))
-      && (!filters.brandId || m.brandId === filters.brandId)
+      && (!filters.subcategoryId || (filters.subcategoryId === "unassigned" ? !m.subcategoryId : (filters.subcategoryIds ? filters.subcategoryIds.includes(m.subcategoryId ?? "") : m.subcategoryId === filters.subcategoryId)))
+      && (!filters.brandId || (filters.brandIds ? filters.brandIds.includes(m.brandId) : m.brandId === filters.brandId))
       && (!filters.kind || m.kind === filters.kind)
       && (!filters.ageGroup || m.ageGroup === filters.ageGroup)
       && (!filters.taxonomy || (filters.taxonomy === "mapped" ? m.taxonomyId !== null : m.taxonomyId === null));

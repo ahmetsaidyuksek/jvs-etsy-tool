@@ -135,11 +135,15 @@ export async function addSubcategoryBrandAction(categoryId: string, subcategoryI
   return run(() => addSubcategoryBrand(p.data.categoryId, p.data.subcategoryId, p.data.name), "Added brand to subcategory");
 }
 
-export async function createSubcategoryModelAction(categoryId: string, subcategoryId: string | null, brandId: string | null, input: ModelInput): Promise<CatalogResult<string>> {
-  const p = z.object({ categoryId: id64, subcategoryId: id64.nullable(), brandId: id64.nullable(), input: modelSchema }).safeParse({ categoryId, subcategoryId, brandId, input });
+export async function createSubcategoryModelAction(categoryId: string, subcategoryId: string | null, brandId: string | null, input: ModelInput, brandName?: string): Promise<CatalogResult<string>> {
+  const p = z.object({ categoryId: id64, subcategoryId: id64.nullable(), brandId: id64.nullable(), input: modelSchema, brandName: z.string().trim().min(1).max(80).optional() }).safeParse({ categoryId, subcategoryId, brandId, input, brandName });
   if (!p.success) return invalid();
-  if (!p.data.subcategoryId || !p.data.brandId) return invalid();
-  return run(() => createPlacedModel(p.data.categoryId, p.data.subcategoryId!, p.data.brandId!, p.data.input), "Created catalog model");
+  if (!p.data.subcategoryId) return invalid();
+  return run(async () => {
+    const subId = p.data.subcategoryId!;
+    const brandId = p.data.brandId ?? (await addSubcategoryBrand(p.data.categoryId, subId, p.data.brandName ?? "Unbranded")).id;
+    return createPlacedModel(p.data.categoryId, subId, brandId, p.data.input);
+  }, "Created catalog model");
 }
 
 
@@ -212,6 +216,36 @@ export async function importEtsyCatalogCategoryAction(taxonomyId: number, parent
     revalidatePath("/catalog/categories");
     return category;
   }, `Imported Etsy taxonomy #${p.data} into Catalog`);
+}
+
+/** Import the selected seller node and its complete ancestry; existing local IDs stay intact. */
+export async function importEtsyCatalogPathAction(taxonomyId: number, categoryId?: string, scopeId?: number): Promise<CatalogResult<{ categoryId: string; subcategoryId: string | null; name: string }>> {
+  await requireSession();
+  const p = z.object({ taxonomyId: z.number().int().positive(), categoryId: id64.optional(), scopeId: z.number().int().positive().optional() }).safeParse({ taxonomyId, categoryId, scopeId });
+  if (!p.success) return invalid();
+  return run(async () => {
+    const nodes = await loadTaxonomyTree();
+    const index = new Map(nodes.map(n => [n.id, n]));
+    const selected = index.get(p.data.taxonomyId);
+    if (!selected) throw new CatalogError("ctlg.etsyTree.importFailed");
+    const ids = [...selected.ancestorIds, selected.id];
+    const root = index.get(ids[0]);
+    if (!root || root.parentId !== null) throw new CatalogError("ctlg.etsySelect.invalid");
+    if (p.data.scopeId !== undefined && !ids.includes(p.data.scopeId)) throw new CatalogError("ctlg.etsySelect.invalid");
+    const category = p.data.categoryId
+      ? await prisma.catalogCategory.findUnique({ where: { id: p.data.categoryId }, select: { id: true, taxonomyId: true } })
+      : await importTaxonomyCategory(root);
+    if (!category || category.taxonomyId !== root.id) throw new CatalogError("ctlg.etsySelect.invalid");
+    let subcategoryId: string | null = null;
+    for (const id of ids.slice(1)) {
+      const node = index.get(id);
+      if (!node) throw new CatalogError("ctlg.etsySelect.invalid");
+      subcategoryId = (await importTaxonomySubcategory(category.id, node)).id;
+    }
+    if (!p.data.categoryId && await getConnectionInfo()) await ensureCategoryTree(category.id).catch(() => undefined);
+    revalidatePath("/catalog/categories");
+    return { categoryId: category.id, subcategoryId, name: selected.name };
+  }, `Imported Etsy category path #${p.data.taxonomyId}`);
 }
 
 export async function setModelTaxonomyAction(id: string, taxonomyId: number | null): Promise<CatalogResult<void>> {

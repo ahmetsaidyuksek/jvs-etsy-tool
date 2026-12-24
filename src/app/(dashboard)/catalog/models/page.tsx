@@ -5,7 +5,7 @@ import { listModelIndex, listModelIndexCategories } from "@/lib/brand-catalog/mo
 import { AllModels } from "@/components/catalog/all-models";
 import { Skeleton } from "@/components/ui/skeleton";
 
-type Params = Promise<{ cat?: string | string[]; sub?: string | string[] }>;
+type Params = Promise<{ cat?: string | string[]; sub?: string | string[]; node?: string | string[] }>;
 async function Content({ searchParams }: { searchParams: Params }) {
   await connection();
   await requireSession();
@@ -13,9 +13,12 @@ async function Content({ searchParams }: { searchParams: Params }) {
   const [rows, categories] = await Promise.all([listModelIndex(), listModelIndexCategories()]);
   const cat = typeof params.cat === "string" ? params.cat : "";
   const category = categories.find((c) => c.id === cat);
-  const sub = typeof params.sub === "string" ? params.sub : "";
+  const node = typeof params.node === "string" ? Number(params.node) : null;
+  const sub = typeof params.sub === "string" ? params.sub : category?.subcategories.find(s => node !== null && s.taxonomyId === node)?.id ?? "";
   const selected = sub === "unassigned" || category?.subcategories.some((s) => s.id === sub) ? sub : "";
-  return <AllModels key={cat + ":" + selected} rows={rows} categoryFacets={categories} initialCategory={category?.id ?? ""} initialSubcategory={selected} />;
+  const pathById = new Map(categories.flatMap(c=>c.subcategories.map(s=>[s.id,s.name] as const)));
+  const withPaths = rows.map(m=>({...m,subcategory:m.subcategoryId ? pathById.get(m.subcategoryId) ?? m.subcategory : null}));
+  return <AllModels key={cat + ":" + selected} rows={withPaths} categoryFacets={categories} initialCategory={category?.id ?? ""} initialSubcategory={selected} />;
 }
 
 export default function ModelsPage({ searchParams }: { searchParams: Params }) {

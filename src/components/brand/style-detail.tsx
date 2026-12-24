@@ -12,7 +12,7 @@ import type { ModelMediaDTO } from "@/lib/brand-catalog/media-core";
 import type { ModelMockupStatus } from "@/lib/brand-catalog/mockup-match";
 import { MockupStatusTable } from "@/components/catalog/mockup-status-table";
 import { TaxonomyField } from "@/components/catalog/taxonomy-field";
-import { Crumbs } from "@/components/catalog/catalog-cards";
+import { Crumbs, type Crumb } from "@/components/catalog/catalog-cards";
 import { deleteModelAction, setModelTaxonomyAction } from "@/app/(dashboard)/catalog/actions";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
@@ -34,7 +34,7 @@ type Unit = "in" | "cm";
  * Model sayfasi. Renkler ORTAK listeden secilir (Katalog -> Renkler); burada yeni renk olusturulmaz.
  * Kutucuga tiklamak rengi modele ekler / modelden cikarir (aninda kaydedilir).
  */
-export function StyleDetail({ style, colors, all, media, driveConnected, mockupStatus, storeName }: { style: CatalogStyle; colors: SharedColorDTO[]; all: SharedColorDTO[]; media: ModelMediaDTO[]; driveConnected: boolean; mockupStatus: ModelMockupStatus; storeName: string }) {
+export function StyleDetail({ style, colors, all, media, driveConnected, mockupStatus, storeName, categoryCrumbs }: { categoryCrumbs?: Crumb[]; style: CatalogStyle; colors: SharedColorDTO[]; all: SharedColorDTO[]; media: ModelMediaDTO[]; driveConnected: boolean; mockupStatus: ModelMockupStatus; storeName: string }) {
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -57,7 +57,7 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
       const r = await deleteModelAction(style.key);
       if (!r.ok) return void toast.error(r.error);
       toast.success(t("ctlg.model.deleted"));
-      router.push(style.subcategoryId ? `/catalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}&brand=${encodeURIComponent(style.brandId)}` : `/catalog?brand=${encodeURIComponent(style.brandId)}`);
+      router.push(style.subcategoryId ? `/catalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}${style.brand.toLowerCase() === "unbranded" ? "" : `&brand=${encodeURIComponent(style.brandId)}`}` : `/catalog?brand=${encodeURIComponent(style.brandId)}`);
     });
   }
 
@@ -77,9 +77,11 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
         <Crumbs
           items={[
             { label: t("ctlg.title"), href: "/catalog" },
-            { label: style.category, href: `/catalog?cat=${encodeURIComponent(style.categoryId)}` },
-            ...(style.subcategoryId ? [{ label: style.subcategory ?? "", href: `/catalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}` }] : []),
-            { label: style.brand, href: style.subcategoryId ? `/catalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}&brand=${encodeURIComponent(style.brandId)}` : `/catalog?brand=${encodeURIComponent(style.brandId)}` },
+            ...(categoryCrumbs ?? [
+              { label: style.category, href: `/catalog?cat=${encodeURIComponent(style.categoryId)}` },
+              ...(style.subcategoryId ? [{ label: style.subcategory ?? "", href: `/catalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}` }] : []),
+            ]),
+            ...(style.brand.toLowerCase() === "unbranded" ? [] : [{ label: style.brand, href: style.subcategoryId ? `/catalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}&brand=${encodeURIComponent(style.brandId)}` : `/catalog?brand=${encodeURIComponent(style.brandId)}` }]),
             { label: style.style || style.name },
           ]}
         />

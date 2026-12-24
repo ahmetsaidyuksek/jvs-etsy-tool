@@ -2,6 +2,8 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { toAgeGroup } from "./types";
 import type { ModelIndexRow } from "./model-index";
+import { buildCatalogHierarchy, catalogDescendantIds, type CatalogBranch } from "./hierarchy";
+import { loadTaxonomyTree } from "@/lib/etsy/load-options";
 
 /** Read only catalog metadata; no Etsy or Drive request and no profile/model changes. */
 export async function listModelIndex(): Promise<ModelIndexRow[]> {
@@ -27,5 +29,19 @@ export async function listModelIndex(): Promise<ModelIndexRow[]> {
 
 /** Include empty categories/subcategories so filtered navigation remains correct. */
 export async function listModelIndexCategories() {
-  return prisma.catalogCategory.findMany({ select: { id: true, name: true, subcategories: { select: { id: true, name: true } } }, orderBy: { name: "asc" } });
+  const [categories,taxonomy] = await Promise.all([
+    prisma.catalogCategory.findMany({ select: { id: true, name: true, taxonomyId: true, subcategories: { select: { id: true, name: true, taxonomyId:true, _count:{select:{models:true}} } } }, orderBy: { name: "asc" } }),
+    loadTaxonomyTree().catch(()=>[]),
+  ]);
+  return categories.map(c=>{
+    const tree = buildCatalogHierarchy(c,c.subcategories.map(s=>({...s,models:s._count.models})),taxonomy);
+    const facets: {id:string;name:string;taxonomyId:number|null;descendantIds:string[]}[] = [];
+    function visit(branch: CatalogBranch, prefix: string[]) {
+      const path = [...prefix,branch.name];
+      facets.push({id:branch.localId??branch.key,name:path.join(" / "),taxonomyId:branch.taxonomyId,descendantIds:catalogDescendantIds(branch)});
+      branch.children.forEach(child=>visit(child,path));
+    }
+    tree.children.forEach(child=>visit(child,[]));
+    return {id:c.id,name:c.name,subcategories:facets};
+  });
 }
