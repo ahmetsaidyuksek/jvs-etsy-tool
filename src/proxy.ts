@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/session-token";
 import { verifyDatabaseSession } from "@/lib/auth/store";
-import { canAccessBusiness, isolatedAccountPath } from "@/lib/auth/policy";
+import { canAccessBusiness, isolatedAccountPath, scopedShopPath } from "@/lib/auth/policy";
 import { needsEmailVerification } from "@/lib/auth/email-policy";
 import { readShopState, SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-view";
 
@@ -19,6 +19,12 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL("/verify-email",request.url));
     }
     if (isolatedAccountPath(pathname)) return NextResponse.next();
+    if (scopedShopPath(pathname)) {
+      try { const state=await readShopState(session,request.cookies.get(SHOP_VIEW_COOKIE)?.value);
+        // These exact pages branch to separately scoped read views. Legacy mutations still require requireSession().
+        if (state.view.legacyBusiness || state.shops.some(shop=>!shop.archivedAt))return NextResponse.next();
+      } catch { /* do not expose unscoped data */ }
+    }
     if (canAccessBusiness(session)) {
       try {
         const { view } = await readShopState(session, request.cookies.get(SHOP_VIEW_COOKIE)?.value);

@@ -4,18 +4,19 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ALL_SHOPS, encodeShopView, SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-view";
 import { requireAccountSession } from "@/lib/auth";
+import { scopedShopPath } from "@/lib/auth/policy";
 import { listWorkspaceShops, archiveWorkspaceShop } from "@/lib/etsy/shop-registry";
 import { deleteConnection } from "@/lib/etsy";
 import { getT } from "@/lib/i18n/server";
 
-export async function selectShopAction(id: string): Promise<{error:string}|never> {
+export async function selectShopAction(id: string, path?: string): Promise<{error:string}|never> {
   const session=await requireAccountSession(),{t}=await getT();
   if(typeof id!=="string" || id.length>128)return {error:t("shops.unavailable")};
   const shops=await listWorkspaceShops(session);
   const shop=shops.find(s=>s.id===id && !s.archivedAt);
   if(id!==ALL_SHOPS && !shop)return {error:t("shops.unavailable")};
   (await cookies()).set(SHOP_VIEW_COOKIE,await encodeShopView(session,id),{httpOnly:true,sameSite:"lax",secure:process.env.NODE_ENV==="production",path:"/"});
-  redirect(shop?.source==="legacy" && session.legacyAccess ? "/" : "/shops");
+  redirect(typeof path==="string"&&(scopedShopPath(path)||path==="/account")?path:"/");
 }
 
 export async function archiveShopAction(shopRecordId:string):Promise<{ok:true}|{ok:false;error:string}> {

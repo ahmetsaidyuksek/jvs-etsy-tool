@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { usePathname } from "next/navigation";
 import { selectShopAction } from "@/app/(accounts)/shops/actions";
 import { useTrackedTransition } from "@/lib/ux/pending";
 import { Check, ChevronDown, LayoutGrid, Settings2, Store, Plus } from "lucide-react";
@@ -11,12 +12,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 
 export type ShopMenuEntry = { id: string; name: string | null; etsyShopId: string; source: string; archived: boolean };
 export function ShopSwitcher({shops,selectedId,desktop,onNavigate}:{shops:ShopMenuEntry[];selectedId:string|null;desktop:boolean;onNavigate?:()=>void}) {
-  const t=useT(),router=useRouter(),[pending,start]=useTrackedTransition();
+  const t=useT(),router=useRouter(),pathname=usePathname(),[pending,start]=useTrackedTransition();
   const active=shops.filter(shop=>!shop.archived);
   const selected=active.find(shop=>shop.id===selectedId);
   const label=selected?(selected.name??"#"+selected.etsyShopId):selectedId==="all"?t("shops.all"):t("shops.choose");
   const go=(href:string)=>{router.push(href);onNavigate?.();};
-  const select=(id:string)=>start(async()=>{ const result=await selectShopAction(id); if(result?.error)toast.error(result.error); else onNavigate?.(); });
+  const select=(id:string)=>start(async()=>{ const result=await selectShopAction(id,pathname); if(result?.error)toast.error(result.error); else onNavigate?.(); });
   return <div className={cn("shrink-0 px-3 pt-3",desktop&&"sb-collapsed:px-2")}>
     <DropdownMenu>
       <DropdownMenuTrigger render={<button type="button" data-testid="shop-switcher" disabled={pending} aria-busy={pending} aria-label={t("shops.choose")} title={label}

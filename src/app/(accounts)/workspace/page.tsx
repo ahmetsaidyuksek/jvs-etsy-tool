@@ -5,6 +5,7 @@ import { currentShopState } from "@/lib/etsy/shop-view";
 import { Skeleton } from "@/components/ui/skeleton";
 async function Workspace() {
   const session=await requireAccountSession();
-  return redirect((await currentShopState(session)).view.legacyBusiness?"/":"/shops");
+  const state=await currentShopState(session);
+  return redirect(state.view.legacyBusiness||state.shops.some(s=>!s.archivedAt)?"/":"/shops");
 }
 export default function WorkspacePage() { return <Suspense fallback={<Skeleton className="h-72 w-full"/>}><Workspace/></Suspense>; }

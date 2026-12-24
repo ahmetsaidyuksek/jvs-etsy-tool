@@ -2,7 +2,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SalesDashboard } from "@/components/sales/sales-dashboard";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireSession } from "@/lib/auth";
+import { requireSession, requireAccountSession } from "@/lib/auth";
+import { currentShopState } from "@/lib/etsy/shop-view";
+import { ScopedSales } from "@/components/shops/scoped-views";
 import { getSalesPage } from "@/lib/sales/service";
 
 // Ilk esitleme (365 gun) sayfadaki dugmeyle yapilir; uzun surebilir.
@@ -31,6 +33,8 @@ function rangeOf(sp: SearchParams): { from: Date; to: Date; preset: string | nul
 
 async function Content({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
+  const session=await requireAccountSession(),state=await currentShopState(session);
+  if(!state.view.legacyBusiness)return <ScopedSales session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>;
   await requireSession();
   const r = rangeOf(await searchParams);
   const data = await getSalesPage(r.from, r.to);

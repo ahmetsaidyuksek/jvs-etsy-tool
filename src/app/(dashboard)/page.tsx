@@ -2,7 +2,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { InboxView, StatusPill } from "@/components/inbox/inbox-view";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireSession } from "@/lib/auth";
+import { requireSession, requireAccountSession } from "@/lib/auth";
+import { currentShopState } from "@/lib/etsy/shop-view";
+import { ScopedOverview } from "@/components/shops/scoped-views";
 import { getT } from "@/lib/i18n/server";
 import { buildInbox, inboxTaskTotal } from "@/lib/inbox/model";
 import { loadInboxData } from "@/lib/inbox/repository";
@@ -10,6 +12,8 @@ import { loadInboxData } from "@/lib/inbox/repository";
 async function InboxContent() {
   // Veritabani her istekte okunur.
   await connection();
+  const session=await requireAccountSession(),state=await currentShopState(session);
+  if(!state.view.legacyBusiness)return <ScopedOverview session={session} shops={state.shops} selectedId={state.view.selectedId}/>;
   await requireSession();
   const [{ t }, data] = await Promise.all([getT(), loadInboxData()]);
   const categories = buildInbox(data);

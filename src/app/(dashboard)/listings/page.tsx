@@ -1,4 +1,6 @@
-import { requireSession } from "@/lib/auth";
+import { requireSession, requireAccountSession } from "@/lib/auth";
+import { currentShopState } from "@/lib/etsy/shop-view";
+import { ScopedListings } from "@/components/shops/scoped-views";
 import Link from "@/components/ui/navigation-link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -185,7 +187,9 @@ function ListingsSkeleton() {
   );
 }
 
-export default function ListingsPage({ searchParams }: PageProps) {
+async function ListingsPageContent({searchParams}:PageProps){
+  const session=await requireAccountSession(),state=await currentShopState(session);
+  if(!state.view.legacyBusiness)return <ScopedListings session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>;
   return (
     <div className="mx-auto w-full max-w-[1800px] min-w-0 space-y-5">
       <Suspense fallback={<Skeleton className="h-14 w-full" />}>
@@ -197,3 +201,5 @@ export default function ListingsPage({ searchParams }: PageProps) {
     </div>
   );
 }
+
+export default function ListingsPage(props:PageProps){return <Suspense fallback={<ListingsSkeleton/>}><ListingsPageContent {...props}/></Suspense>;}

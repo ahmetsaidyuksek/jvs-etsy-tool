@@ -36,7 +36,7 @@ async function ShopsContent({searchParams}:{searchParams:Params}) {
         <Button nativeButton={false} render={<a href="/api/etsy/connect?mode=manage"/>}><Plus/>{t("shops.add")}</Button>
       </div>
     </div>
-    {(!view.legacyBusiness||params.unavailable==="1")&&<div role="status" className="flex gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm"><ShieldCheck className="size-5 shrink-0 text-primary"/>{t("shops.scopeNotice")}</div>}
+    {params.unavailable==="1"&&<div role="status" className="flex gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm"><ShieldCheck className="size-5 shrink-0 text-primary"/>{t("shops.scopeNotice")}</div>}
     {params.connected==="1"&&<div role="status" className="flex gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm"><CheckCircle2 className="size-5 shrink-0 text-primary"/>{t("shops.connectedSuccess")}</div>}
     {error&&<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm">{t(error)}</div>}
     <div className="grid gap-3 sm:grid-cols-3">

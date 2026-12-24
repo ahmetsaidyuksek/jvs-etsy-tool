@@ -46,20 +46,20 @@ test("request scope is session-bound, persists across routes, and blocks legacy 
     assert.equal(await decodeShopView({...session,tokenHash:"another-session"},cookie),ALL_SHOPS);
     assert.equal(await decodeShopView(session,cookie+"tampered"),ALL_SHOPS);
     for(const scope of [cookie,all,foreign]){
-      for(const path of ["/shops","/shops?view=manage","/account","/settings/account","/settings/shops","/workspace"]){
+      for(const path of ["/shops","/shops?view=manage","/account","/settings/account","/settings/shops","/workspace","/","/listings","/sales","/settings"]){
         assert.equal((await proxy(request(path,scope))).headers.get("x-middleware-next"),"1",path);
       }
-      for(const path of ["/","/listings","/sales","/catalog","/designs","/settings"]){
+      for(const path of ["/catalog","/designs","/new-product"]){
         assert.equal((await proxy(request(path,scope))).headers.get("location"),"https://fixture.test/shops?unavailable=1",path);
       }
       assert.equal((await proxy(request("/api/bulk/export",scope))).status,403);
-      assert.equal((await proxy(request("/listings",scope,"POST"))).status,307);
+      assert.equal((await proxy(request("/catalog",scope,"POST"))).status,307);
     }
     assert.equal((await proxy(request("/catalog",legacy))).headers.get("x-middleware-next"),"1");
     assert.equal((await proxy(request("/settings",undefined))).headers.get("x-middleware-next"),"1");
     await prisma.authWorkspaceShop.update({where:{id:managed.id},data:{archivedAt:new Date()}});
     const {readShopState}=await import("./shop-view");
     assert.deepEqual((await readShopState(session,cookie)).view,{selectedId:ALL_SHOPS,legacyBusiness:false});
-    assert.equal((await proxy(request("/settings",cookie))).headers.get("location"),"https://fixture.test/shops?unavailable=1");
+    assert.equal((await proxy(request("/catalog",cookie))).headers.get("location"),"https://fixture.test/shops?unavailable=1");
   } finally { /* shared test cleanup */ }
 });

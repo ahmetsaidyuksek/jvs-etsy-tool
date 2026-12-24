@@ -3,6 +3,9 @@
 export function canAccessBusiness(session: { legacyAccess: boolean } | null): boolean {
   return session?.legacyAccess === true;
 }
+export function scopedShopPath(path: string): boolean {
+  return path === "/" || path === "/listings" || path === "/sales" || path === "/settings";
+}
 export function isolatedAccountPath(path: string): boolean {
   return path === "/workspace" || path === "/account" || path === "/settings/account" || path === "/shops" || path === "/settings/shops" || path === "/api/etsy/connect" || path === "/api/etsy/callback";
 }

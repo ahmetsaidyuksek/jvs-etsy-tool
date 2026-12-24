@@ -3,7 +3,9 @@ import Link from "@/components/ui/navigation-link";
 import { Button } from "@/components/ui/button";
 import { Store } from "lucide-react";
 
-import { requireSession } from "@/lib/auth";
+import { requireSession, requireAccountSession } from "@/lib/auth";
+import { currentShopState } from "@/lib/etsy/shop-view";
+import { ScopedSettings } from "@/components/shops/scoped-views";
 import { processingLabel } from "@/lib/etsy/processing";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getConnectionStatus, getEtsy } from "@/lib/etsy";
@@ -226,11 +228,13 @@ async function SettingsHeader() {
   );
 }
 
-export default function SettingsPage({
+async function SettingsPageContent({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const session=await requireAccountSession(),state=await currentShopState(session);
+  if(!state.view.legacyBusiness)return <ScopedSettings session={session} shops={state.shops} selectedId={state.view.selectedId}/>;
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <Suspense fallback={<Skeleton className="h-12 w-64" />}>
@@ -242,3 +246,5 @@ export default function SettingsPage({
     </div>
   );
 }
+
+export default function SettingsPage(props:{searchParams:Promise<Record<string,string|string[]|undefined>>}){return <Suspense fallback={<SettingsSkeleton/>}><SettingsPageContent {...props}/></Suspense>;}
