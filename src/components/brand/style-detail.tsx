@@ -57,7 +57,7 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
       const r = await deleteModelAction(style.key);
       if (!r.ok) return void toast.error(r.error);
       toast.success(t("ctlg.model.deleted"));
-      router.push(`/katalog?brand=${encodeURIComponent(style.brandId)}`);
+      router.push(style.subcategoryId ? `/katalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}&brand=${encodeURIComponent(style.brandId)}` : `/katalog?brand=${encodeURIComponent(style.brandId)}`);
     });
   }
 
@@ -78,7 +78,8 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
           items={[
             { label: t("ctlg.title"), href: "/katalog" },
             { label: style.category, href: `/katalog?cat=${encodeURIComponent(style.categoryId)}` },
-            { label: style.brand, href: `/katalog?brand=${encodeURIComponent(style.brandId)}` },
+            ...(style.subcategoryId ? [{ label: style.subcategory ?? "", href: `/katalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}` }] : []),
+            { label: style.brand, href: style.subcategoryId ? `/katalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}&brand=${encodeURIComponent(style.brandId)}` : `/katalog?brand=${encodeURIComponent(style.brandId)}` },
             { label: style.style || style.name },
           ]}
         />

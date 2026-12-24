@@ -165,6 +165,14 @@ export const flowPartsDe: FlowParts = {
     uploadPageHint: "Lade deine Druckdateien hoch; sie werden zu SKUs gruppiert und gehen direkt zu Google Drive. Mockups und Angebote entstehen im Ablauf Angebote erstellen."
   },
   ctlg: {
+    etsySelect: {
+      mainTitle: "Etsy-Hauptkategorie auswählen",
+      subTitle: "Etsy-Unterkategorie in {name} wählen",
+      chooseSub: "Etsy-Unterkategorie auswählen",
+      hint: "Wähle aus der Etsy-Verkäufertaxonomie. Eigene Kategorienamen sind deaktiviert.",
+      invalid: "Wähle eine Etsy-Hauptkategorie oder eine ihrer Unterkategorien.",
+      empty: "Wähle eine Etsy-Hauptkategorie, um den Katalog zu beginnen.",
+    },
     subcategories: {
       importTarget: "Importziel",
       importMain: "Neue Hauptkategorie",

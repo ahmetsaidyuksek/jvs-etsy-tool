@@ -35,3 +35,8 @@ export function searchTaxonomyTree(nodes: readonly TaxonomyTreeNode[], query: st
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return nodes.filter((node) => words.every((word) => node.path.toLowerCase().includes(word) || String(node.id) === word.replace(/^#/, "")));
 }
+
+/** Catalog roots must be Etsy roots; subcategories must be true descendants. */
+export function isCatalogTaxonomySelection(node: TaxonomyTreeNode, parentTaxonomyId: number | null) {
+  return parentTaxonomyId === null ? node.parentId === null : node.ancestorIds.includes(parentTaxonomyId);
+}

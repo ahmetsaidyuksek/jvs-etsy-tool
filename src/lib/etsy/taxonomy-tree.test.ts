@@ -1,3 +1,4 @@
+import { isCatalogTaxonomySelection } from "./taxonomy-tree";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { EtsySellerTaxonomyNode } from "./types";
@@ -18,4 +19,14 @@ test("search distinguishes repeated names by full path or ID", () => {
   assert.deepEqual(searchTaxonomyTree(tree, "women t-shirts").map((s) => s.id), [3]);
   assert.deepEqual(searchTaxonomyTree(tree, "#5").map((s) => s.id), [5]);
   assert.deepEqual(searchTaxonomyTree(tree, "missing"), []);
+});
+
+test("catalog selection accepts only roots and descendants of the selected Etsy root", () => {
+  const root = { id: 1, name: "Clothing", path: "Clothing", parentId: null, ancestorIds: [] };
+  const child = { id: 2, name: "T-shirts", path: "Clothing > Tops > T-shirts", parentId: 3, ancestorIds: [1, 3] };
+  assert.equal(isCatalogTaxonomySelection(root, null), true);
+  assert.equal(isCatalogTaxonomySelection(child, null), false);
+  assert.equal(isCatalogTaxonomySelection(child, 1), true);
+  assert.equal(isCatalogTaxonomySelection(child, 5), false);
+  assert.equal(isCatalogTaxonomySelection(root, 1), false);
 });

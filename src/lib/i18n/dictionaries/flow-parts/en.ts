@@ -165,6 +165,14 @@ export const flowPartsEn: FlowParts = {
     uploadPageHint: "Upload your print files; they are grouped into SKUs and go straight to Google Drive. Mockups and listings are created on the Create listings screen."
   },
   ctlg: {
+    etsySelect: {
+      mainTitle: "Select Etsy main category",
+      subTitle: "Select Etsy subcategory in {name}",
+      chooseSub: "Select Etsy subcategory",
+      hint: "Choose a category from Etsy's seller taxonomy. Custom category names are disabled.",
+      invalid: "Choose an Etsy root category or a descendant of the selected main category.",
+      empty: "Choose an Etsy main category to start your catalog.",
+    },
     subcategories: {
       importTarget: "Import into",
       importMain: "New main category",

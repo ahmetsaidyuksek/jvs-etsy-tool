@@ -336,3 +336,27 @@ test("custom subcategories are scoped to the main category, accept brandless mod
   assert.equal((await prisma.listingProfile.findFirst({ where: { name: "LegacyProfile" } }))?.taxonomyId, 111);
   assert.equal((await tree.getCatalogStyle(K.cc))?.taxonomyId, 333);
 });
+
+test("brands are explicitly linked within each Etsy subcategory; models require that membership", async () => {
+  const subs = await import("./subcategories");
+  const clothing = (await tree.listCategories())[0];
+  await tree.setCategoryTaxonomy(clothing.id, 100);
+  const shirts = (await subs.importTaxonomySubcategory(clothing.id, { id: 101, name: "T-Shirts" })).id;
+  const hoodies = (await subs.importTaxonomySubcategory(clothing.id, { id: 102, name: "Hoodies" })).id;
+  const brand = await subs.addSubcategoryBrand(clothing.id, shirts, "Comfort Colors");
+  assert.deepEqual((await subs.listSubcategoryBrands(clothing.id, shirts)).map((b) => b.id), [brand.id]);
+  assert.deepEqual(await subs.listSubcategoryBrands(clothing.id, hoodies), []);
+  await assert.rejects(subs.createPlacedModel(clothing.id, hoodies, brand.id, { name: "Invalid" }));
+  const shirt = await subs.createPlacedModel(clothing.id, shirts, brand.id, { code: "1717", name: "Tee" });
+  assert.equal((await tree.getCatalogStyle(shirt))?.subcategoryId, shirts);
+  assert.equal((await tree.getCatalogStyle(shirt))?.taxonomyId, 101);
+  const same = await subs.addSubcategoryBrand(clothing.id, hoodies, "comfort colors");
+  assert.equal(same.id, brand.id);
+  const hoodie = await subs.createPlacedModel(clothing.id, hoodies, same.id, { code: "1567", name: "Hoodie" });
+  assert.equal((await tree.getCatalogStyle(hoodie))?.taxonomyId, 102);
+  assert.equal((await tree.getBrandView(brand.id))?.models.filter((m) => m.subcategoryId === shirts).length, 1);
+  const home = await tree.createCategory("Home");
+  await assert.rejects(subs.addSubcategoryBrand(home, shirts, "Other"));
+  await subs.deleteSubcategory(shirts);
+  assert.equal((await subs.listSubcategoryBrands(clothing.id, hoodies))[0].id, brand.id);
+});

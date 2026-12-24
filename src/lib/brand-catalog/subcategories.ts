@@ -93,3 +93,34 @@ export async function importTaxonomySubcategory(categoryId: string, node: { id: 
   }
   throw new CatalogError("ctlg.err.exists", { name: base });
 }
+
+/** Persist individual brand membership; the same brand can exist in several subcategories. */
+export async function listSubcategoryBrands(categoryId: string, subcategoryId: string) {
+  const sub = await prisma.catalogSubcategory.findFirst({
+    where: { id: subcategoryId, categoryId },
+    select: { brands: { select: { brand: { select: { id: true, name: true } } } } },
+  });
+  if (!sub) throw new CatalogError("ctlg.err.notFound");
+  return sub.brands.map((b) => b.brand).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function addSubcategoryBrand(categoryId: string, subcategoryId: string, raw: string): Promise<{ id: string; name: string }> {
+  const name = cleanName(raw);
+  const sub = await prisma.catalogSubcategory.findFirst({ where: { id: subcategoryId, categoryId, taxonomyId: { not: null } }, select: { id: true } });
+  if (!sub) throw new CatalogError("ctlg.err.notFound");
+  const same = await prisma.catalogBrand.findMany({ where: { categoryId }, select: { id: true, name: true } });
+  const brand = same.find((b) => b.name.toLowerCase() === name.toLowerCase()) ?? await prisma.catalogBrand.upsert({
+    where: { categoryId_name: { categoryId, name } }, create: { categoryId, name }, update: {}, select: { id: true, name: true },
+  });
+  await prisma.catalogSubcategoryBrand.upsert({ where: { subcategoryId_brandId: { subcategoryId, brandId: brand.id } }, create: { subcategoryId, brandId: brand.id }, update: {} });
+  return brand;
+}
+
+export async function createPlacedModel(categoryId: string, subcategoryId: string, brandId: string, input: ModelInput) {
+  const link = await prisma.catalogSubcategoryBrand.findFirst({
+    where: { subcategoryId, brandId, subcategory: { categoryId, taxonomyId: { not: null } }, brand: { categoryId } },
+    select: { subcategoryId: true },
+  });
+  if (!link) throw new CatalogError("ctlg.err.notFound");
+  return createModel(brandId, input, subcategoryId);
+}

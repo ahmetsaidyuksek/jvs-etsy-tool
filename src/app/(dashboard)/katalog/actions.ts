@@ -19,14 +19,15 @@ import {
   type SyncPreview,
 } from "@/lib/brand-catalog/service";
 
-import { createBrand, createCategory, createModel, deleteBrand, deleteCategory, deleteModel, importTaxonomyCategory, renameBrand, renameCategory, setCategoryTaxonomy, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
-import { assignModelsToSubcategory, createSubcategory, createSubcategoryModel, deleteSubcategory, importTaxonomySubcategory, renameSubcategory, setSubcategoryTaxonomy } from "@/lib/brand-catalog/subcategories";
+import { deleteCategory, deleteModel, importTaxonomyCategory, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
+import { addSubcategoryBrand, createPlacedModel, deleteSubcategory, importTaxonomySubcategory } from "@/lib/brand-catalog/subcategories";
 import { getT } from "@/lib/i18n/server";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive";
-import { ensureCategoryTree, renameCategoryFolder } from "@/lib/drive/feature-folders";
+import { ensureCategoryTree } from "@/lib/drive/feature-folders";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { loadTaxonomyOptions, loadTaxonomyTree } from "@/lib/etsy/load-options";
+import { isCatalogTaxonomySelection } from "@/lib/etsy/taxonomy-tree";
 import type { TaxonomyOption } from "@/lib/etsy/options";
 
 export type CatalogResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -119,81 +120,38 @@ async function run<T>(fn: () => Promise<T>, label: string): Promise<CatalogResul
   }
 }
 
-export async function createSubcategoryAction(categoryId: string, n: string): Promise<CatalogResult<string>> {
-  const p = z.object({ categoryId: id64, n: name }).safeParse({ categoryId, n });
-  if (!p.success) return invalid();
-  return run(() => createSubcategory(p.data.categoryId, p.data.n), "Added catalog subcategory");
-}
-export async function renameSubcategoryAction(id: string, n: string): Promise<CatalogResult<void>> {
-  const p = z.object({ id: id64, n: name }).safeParse({ id, n });
-  if (!p.success) return invalid();
-  return run(() => renameSubcategory(p.data.id, p.data.n), "Renamed catalog subcategory");
-}
+
+
 export async function deleteSubcategoryAction(id: string): Promise<CatalogResult<void>> {
   const p = id64.safeParse(id);
   if (!p.success) return invalid();
   return run(() => deleteSubcategory(p.data), "Removed catalog subcategory; kept models");
 }
-export async function setSubcategoryTaxonomyAction(id: string, taxonomyId: number | null): Promise<CatalogResult<void>> {
-  const p = z.object({ id: id64, taxonomyId: z.number().int().positive().nullable() }).safeParse({ id, taxonomyId });
+
+
+export async function addSubcategoryBrandAction(categoryId: string, subcategoryId: string, name: string): Promise<CatalogResult<{ id: string; name: string }>> {
+  const p = z.object({ categoryId: id64, subcategoryId: id64, name: z.string().min(1).max(80) }).safeParse({ categoryId, subcategoryId, name });
   if (!p.success) return invalid();
-  return run(() => setSubcategoryTaxonomy(p.data.id, p.data.taxonomyId), "Updated subcategory Etsy mapping");
+  return run(() => addSubcategoryBrand(p.data.categoryId, p.data.subcategoryId, p.data.name), "Added brand to subcategory");
 }
-export async function assignSubcategoryModelsAction(categoryId: string, subcategoryId: string | null, ids: string[]): Promise<CatalogResult<void>> {
-  const p = z.object({ categoryId: id64, subcategoryId: id64.nullable(), ids: z.array(id64).min(1).max(500) }).safeParse({ categoryId, subcategoryId, ids });
-  if (!p.success) return invalid();
-  return run(() => assignModelsToSubcategory(p.data.categoryId, p.data.subcategoryId, p.data.ids), "Organized existing catalog models");
-}
+
 export async function createSubcategoryModelAction(categoryId: string, subcategoryId: string | null, brandId: string | null, input: ModelInput): Promise<CatalogResult<string>> {
   const p = z.object({ categoryId: id64, subcategoryId: id64.nullable(), brandId: id64.nullable(), input: modelSchema }).safeParse({ categoryId, subcategoryId, brandId, input });
   if (!p.success) return invalid();
-  return run(() => createSubcategoryModel(p.data.categoryId, p.data.subcategoryId, p.data.brandId, p.data.input), "Created catalog model");
+  if (!p.data.subcategoryId || !p.data.brandId) return invalid();
+  return run(() => createPlacedModel(p.data.categoryId, p.data.subcategoryId!, p.data.brandId!, p.data.input), "Created catalog model");
 }
 
-export async function createCategoryAction(n: string): Promise<CatalogResult<string>> {
-  const p = name.safeParse(n);
-  if (!p.success) return invalid();
-  // Drive: <kok>/<ana tur> ve alt klasorleri (Profiles, Blank Mockups, Catalog Images, Designs); Drive yoksa atlanir
-  return run(async () => {
-    const id = await createCategory(p.data);
-    if (await getConnectionInfo()) await ensureCategoryTree(id).catch(() => undefined);
-    return id;
-  }, `Added catalog product type ${p.data}`);
-}
-export async function renameCategoryAction(id: string, n: string): Promise<CatalogResult<void>> {
-  const p = z.object({ id: id64, n: name }).safeParse({ id, n });
-  if (!p.success) return invalid();
-  return run(async () => {
-    const old = await prisma.catalogCategory.findUnique({ where: { id: p.data.id }, select: { name: true } });
-    await renameCategory(p.data.id, p.data.n);
-    if (old && (await getConnectionInfo())) await renameCategoryFolder(old.name, p.data.n).catch(() => undefined);
-  }, `Renamed catalog product type to ${p.data.n}`);
-}
+
+
 export async function deleteCategoryAction(id: string): Promise<CatalogResult<void>> {
   const p = id64.safeParse(id);
   if (!p.success) return invalid();
   return run(() => deleteCategory(p.data), "Deleted catalog product type");
 }
-export async function createBrandAction(categoryId: string, n: string): Promise<CatalogResult<string>> {
-  const p = z.object({ categoryId: id64, n: name }).safeParse({ categoryId, n });
-  if (!p.success) return invalid();
-  return run(() => createBrand(p.data.categoryId, p.data.n), `Added catalog brand ${p.data.n}`);
-}
-export async function renameBrandAction(id: string, n: string): Promise<CatalogResult<void>> {
-  const p = z.object({ id: id64, n: name }).safeParse({ id, n });
-  if (!p.success) return invalid();
-  return run(() => renameBrand(p.data.id, p.data.n), `Renamed catalog brand to ${p.data.n}`);
-}
-export async function deleteBrandAction(id: string): Promise<CatalogResult<void>> {
-  const p = id64.safeParse(id);
-  if (!p.success) return invalid();
-  return run(() => deleteBrand(p.data), "Deleted catalog brand");
-}
-export async function createModelAction(brandId: string, input: ModelInput): Promise<CatalogResult<string>> {
-  const p = z.object({ brandId: id64, input: modelSchema }).safeParse({ brandId, input });
-  if (!p.success) return invalid();
-  return run(() => createModel(p.data.brandId, p.data.input), `Added catalog model ${p.data.input.name}`);
-}
+
+
+
 export async function updateModelAction(id: string, input: ModelInput): Promise<CatalogResult<void>> {
   const p = z.object({ id: id64, input: modelSchema }).safeParse({ id, input });
   if (!p.success) return invalid();
@@ -205,11 +163,7 @@ export async function deleteModelAction(id: string): Promise<CatalogResult<void>
   return run(() => deleteModel(p.data), "Deleted catalog model");
 }
 
-export async function setCategoryTaxonomyAction(id: string, taxonomyId: number | null): Promise<CatalogResult<void>> {
-  const p = z.object({ id: id64, taxonomyId: z.number().int().positive().nullable() }).safeParse({ id, taxonomyId });
-  if (!p.success) return invalid();
-  return run(() => setCategoryTaxonomy(p.data.id, p.data.taxonomyId), `Etsy category for product type → ${p.data.taxonomyId ?? "none"}`);
-}
+
 export async function setModelUnavailableAction(id: string, list: string[]): Promise<CatalogResult<string[]>> {
   const p = z.object({ id: id64, list: z.array(z.string().max(120)).max(5000) }).safeParse({ id, list });
   if (!p.success) return invalid();
@@ -246,10 +200,13 @@ export async function importEtsyCatalogCategoryAction(taxonomyId: number, parent
     const node = (await loadTaxonomyTree()).find((n) => n.id === p.data);
     if (!node) throw new CatalogError("ctlg.etsyTree.importFailed");
     if (parentCategoryId) {
+      const parent = await prisma.catalogCategory.findUnique({ where: { id: parentCategoryId }, select: { taxonomyId: true } });
+      if (!parent?.taxonomyId || !isCatalogTaxonomySelection(node, parent.taxonomyId)) throw new CatalogError("ctlg.etsySelect.invalid");
       const sub = await importTaxonomySubcategory(parentCategoryId, node);
       revalidatePath("/katalog/etsy");
       return sub;
     }
+    if (!isCatalogTaxonomySelection(node, null)) throw new CatalogError("ctlg.etsySelect.invalid");
     const category = await importTaxonomyCategory(node);
     if (await getConnectionInfo()) await ensureCategoryTree(category.id).catch(() => undefined);
     revalidatePath("/katalog/etsy");

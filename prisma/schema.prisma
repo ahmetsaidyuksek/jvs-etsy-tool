@@ -693,6 +693,7 @@ model CatalogSubcategory {
   createdAt  DateTime        @default(now())
   models     CatalogModel[]
 
+  brands CatalogSubcategoryBrand[]
   @@unique([categoryId, name])
 }
 
@@ -706,7 +707,18 @@ model CatalogBrand {
   createdAt  DateTime        @default(now())
   models     CatalogModel[]
 
+  subcategories CatalogSubcategoryBrand[]
   @@unique([categoryId, name])
+}
+
+model CatalogSubcategoryBrand {
+  subcategoryId String
+  subcategory CatalogSubcategory @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
+  brandId String
+  brand CatalogBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@id([subcategoryId, brandId])
+  @@index([brandId])
 }
 
 /// Markanin modeli (ornegin 1717 Heavyweight Adult Tee). Renkleri CatalogColor.styleKey = model kimligi.

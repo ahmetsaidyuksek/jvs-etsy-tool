@@ -164,6 +164,14 @@ export const flowPartsTr = {
     uploadPageHint: "Baskı dosyalarını yükle; SKU'lara gruplanıp doğrudan Google Drive'a gider. Mockup üretimi ve ilan oluşturma Liste üret ekranındadır."
   },
   ctlg: {
+    etsySelect: {
+      mainTitle: "Etsy ana kategorisini seç",
+      subTitle: "{name} içindeki Etsy alt kategorisini seç",
+      chooseSub: "Etsy alt kategorisini seç",
+      hint: "Etsy satıcı kategori listesinden seç. Özel kategori adı girişi kapalı.",
+      invalid: "Etsy ana kategorisini veya seçilen ana kategorinin alt kategorisini seç.",
+      empty: "Kataloğa başlamak için Etsy ana kategorisi seç.",
+    },
     subcategories: {
       importTarget: "İçe aktarılacak yer",
       importMain: "Yeni ana kategori",

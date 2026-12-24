@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { BrandView, CatalogHome, CategoryView } from "@/components/catalog/catalog-cards";
 import { SubcategoryView } from "@/components/catalog/subcategory-view";
-import { listSubcategories } from "@/lib/brand-catalog/subcategories";
+import { listSubcategories, listSubcategoryBrands } from "@/lib/brand-catalog/subcategories";
 import { StyleDetail } from "@/components/brand/style-detail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession } from "@/lib/auth";
@@ -31,7 +31,7 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
   }
 
   const brandId = first(sp.brand);
-  if (brandId) {
+  if (brandId && !first(sp.sub)) {
     const [b, colors] = await Promise.all([getBrandView(brandId), listSharedColors()]);
     if (!b) notFound();
     const st = await modelsMockupStatus(b.models.map((m) => ({ id: m.key })));
@@ -47,7 +47,16 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
     if (subId) {
       const selected = subcategories.find((s) => s.id === subId);
       if (subId !== "unassigned" && !selected) notFound();
-      return <SubcategoryView key={subId} category={{ id: c.id, name: c.name, taxonomyId: c.taxonomyId }} subcategory={selected ?? null} brands={c.brands.map(({ id, name }) => ({ id, name }))} models={c.brands.flatMap((b) => b.models)} colors={await listSharedColors()} />;
+      const brands = selected ? await listSubcategoryBrands(c.id, selected.id) : [];
+      if (brandId) {
+        const brand = brands.find((b) => b.id === brandId);
+        if (!selected || !brand) notFound();
+        const models = (c.brands.find((b) => b.id === brandId)?.models ?? []).filter((m) => m.subcategoryId === selected.id);
+        const st = await modelsMockupStatus(models.map((m) => ({ id: m.key })));
+        const warn = Object.fromEntries(models.map((m) => [m.key, (st[m.key]?.noBox.length ?? 0) + (m.colorCount > 0 ? (st[m.key]?.missingColors.length ?? 0) : 0)]));
+        return <BrandView key={selected.id + brandId} brand={{ ...brand, category: { id: c.id, name: c.name, taxonomyId: c.taxonomyId } }} subcategory={selected} models={models} colors={await listSharedColors()} mockupWarnings={warn} />;
+      }
+      return <SubcategoryView key={subId} category={{ id: c.id, name: c.name, taxonomyId: c.taxonomyId }} subcategory={selected ?? null} brands={brands} models={c.brands.flatMap((b) => b.models)} />;
     }
     return <CategoryView subcategories={subcategories} key={c.id} category={{ id: c.id, name: c.name, taxonomyId: c.taxonomyId }} brands={c.brands.map((b) => ({ id: b.id, name: b.name, models: b.models.length, modelNames: b.models.map((m) => m.style || m.name).slice(0, 8) }))} />;
   }
