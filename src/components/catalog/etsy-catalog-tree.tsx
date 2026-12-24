@@ -13,12 +13,14 @@ import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 type LocalCategory = { id: string; name: string; taxonomyId: number | null };
+type MainCategory = LocalCategory & { subcategories: LocalCategory[] };
 const PAGE_SIZE = 48;
 
-export function EtsyCatalogTree({ initialNodes, initialCategories }: { initialNodes: TaxonomyTreeNode[]; initialCategories: LocalCategory[] }) {
+export function EtsyCatalogTree({ initialNodes, initialCategories }: { initialNodes: TaxonomyTreeNode[]; initialCategories: MainCategory[] }) {
   const t = useT();
   const [nodes, setNodes] = useState(initialNodes);
   const [categories, setCategories] = useState(initialCategories);
+  const [destination, setDestination] = useState("");
   const [parent, setParent] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
@@ -31,7 +33,7 @@ export function EtsyCatalogTree({ initialNodes, initialCategories }: { initialNo
     for (const n of nodes) if (n.parentId !== null) counts.set(n.parentId, (counts.get(n.parentId) ?? 0) + 1);
     return counts;
   }, [nodes]);
-  const linked = useMemo(() => new Map(categories.filter((c) => c.taxonomyId !== null).map((c) => [c.taxonomyId, c])), [categories]);
+  const linked = useMemo(() => new Map((destination ? categories.find((c) => c.id === destination)?.subcategories ?? [] : categories).filter((c) => c.taxonomyId !== null).map((c) => [c.taxonomyId, c])), [categories, destination]);
   const current = parent === null ? null : index.get(parent);
   const crumbs = current ? [...current.ancestorIds.map((id) => index.get(id)).filter((n): n is TaxonomyTreeNode => !!n), current] : [];
   const searching = query.trim().length > 0;
@@ -63,9 +65,9 @@ export function EtsyCatalogTree({ initialNodes, initialCategories }: { initialNo
     setAdding(id);
     start(async () => {
       try {
-        const result = await importEtsyCatalogCategoryAction(id);
+        const result = await importEtsyCatalogCategoryAction(id, destination || undefined);
         if (!result.ok) { toast.error(result.error); return; }
-        setCategories((prev) => [...prev.filter((c) => c.id !== result.data.id), result.data]);
+        setCategories((prev) => destination ? prev.map((c) => c.id === destination ? { ...c, subcategories: [...c.subcategories.filter((sub) => sub.id !== result.data.id), result.data] } : c) : [...prev.filter((c) => c.id !== result.data.id), { ...result.data, subcategories: prev.find((c) => c.id === result.data.id)?.subcategories ?? [] }]);
         toast.success(t("ctlg.etsyTree.added", { name: result.data.name }));
       } catch {
         toast.error(t("ctlg.etsyTree.importFailed"));
@@ -78,7 +80,7 @@ export function EtsyCatalogTree({ initialNodes, initialCategories }: { initialNo
   function categoryAction(node: TaxonomyTreeNode) {
     const local = linked.get(node.id);
     return local ? (
-      <Link href={`/katalog?cat=${encodeURIComponent(local.id)}`} className={buttonVariants({ variant: "outline", size: "sm" })}>{t("ctlg.etsyTree.openCatalog")} <ArrowRight /></Link>
+      <Link href={destination ? `/katalog?cat=${encodeURIComponent(destination)}&sub=${encodeURIComponent(local.id)}` : `/katalog?cat=${encodeURIComponent(local.id)}`} className={buttonVariants({ variant: "outline", size: "sm" })}>{t("ctlg.etsyTree.openCatalog")} <ArrowRight /></Link>
     ) : (
       <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => add(node.id)}><Plus /> {adding === node.id ? t("ctlg.etsyTree.adding") : t("ctlg.etsyTree.add")}</Button>
     );
@@ -103,6 +105,13 @@ export function EtsyCatalogTree({ initialNodes, initialCategories }: { initialNo
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input className="pl-8" value={query} onChange={(e) => { setQuery(e.target.value); setPage(0); }} placeholder={t("ctlg.etsyTree.search")} aria-label={t("ctlg.etsyTree.search")} />
             </div>
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              {t("ctlg.subcategories.importTarget")}
+              <select disabled={pending} className="h-9 rounded-md border bg-background px-2 text-sm text-foreground" value={destination} onChange={(e) => setDestination(e.target.value)}>
+                <option value="">{t("ctlg.subcategories.importMain")}</option>
+                {categories.map((c) => <option value={c.id} key={c.id}>{c.name}</option>)}
+              </select>
+            </label>
             <Badge variant="secondary">{t("ctlg.etsyTree.total", { count: nodes.length })}</Badge>
           </div>
           {!searching && (

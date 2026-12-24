@@ -11,6 +11,8 @@ export type CatalogStyle = {
   key: string;
   categoryId: string;
   category: string;
+  subcategoryId?: string | null;
+  subcategory?: string | null;
   brandId: string;
   brand: string;
   /** Model numarasi / kodu (bos olabilir) */

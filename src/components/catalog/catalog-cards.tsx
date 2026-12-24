@@ -8,6 +8,7 @@ import { Check, ChevronRight, FolderPlus, FolderTree, Pencil, Plus, Search, Tag,
 import {
   createBrandAction,
   createCategoryAction,
+  createSubcategoryAction,
   deleteBrandAction,
   deleteCategoryAction,
   renameBrandAction,
@@ -17,6 +18,7 @@ import {
 import { TaxonomyField } from "./taxonomy-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { SubcategoryCard } from "@/lib/brand-catalog/subcategories";
 import type { ModelCard, Swatch } from "@/lib/brand-catalog/tree";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { useT } from "@/lib/i18n/client";
@@ -172,7 +174,7 @@ const GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols
 
 // --- 1) Ana ekran: ana turler (Renkler ayri sayfa: /renkler) --------------------------------------
 
-export type CategoryCardView = { id: string; name: string; brands: number; models: number; brandNames: string[] };
+export type CategoryCardView = { id: string; name: string; brands: number; models: number; brandNames: string[]; subcategories: number };
 
 export function CatalogHome({ categories }: { categories: CategoryCardView[] }) {
   const t = useT();
@@ -202,7 +204,7 @@ export function CatalogHome({ categories }: { categories: CategoryCardView[] }) 
       <ul className={GRID}>
         {categories.map((c) => (
           <NavCard key={c.id} href={`/katalog?cat=${encodeURIComponent(c.id)}`} title={c.name} testId={`catalog-category-${c.name}`}>
-            <span className="text-sm text-muted-foreground">{t("ctlg.cats.counts", { brands: c.brands, models: c.models })}</span>
+            <span className="text-sm text-muted-foreground">{t("ctlg.subcategories.homeCounts", { subcategories: c.subcategories, models: c.models })}</span>
             {c.brandNames.length > 0 && <span className="mt-auto line-clamp-2 text-xs text-muted-foreground">{c.brandNames.join(" · ")}</span>}
           </NavCard>
         ))}
@@ -223,7 +225,7 @@ export function CatalogHome({ categories }: { categories: CategoryCardView[] }) 
 
 export type BrandCardView = { id: string; name: string; models: number; modelNames: string[] };
 
-export function CategoryView({ category, brands }: { category: { id: string; name: string; taxonomyId: number | null }; brands: BrandCardView[] }) {
+export function CategoryView({ category, brands, subcategories }: { category: { id: string; name: string; taxonomyId: number | null }; brands: BrandCardView[]; subcategories: SubcategoryCard[] }) {
   const t = useT();
   const { pending, act, router } = useAct();
   const models = brands.reduce((a, b) => a + b.models, 0);
@@ -240,7 +242,23 @@ export function CategoryView({ category, brands }: { category: { id: string; nam
         <p className="mb-1.5 text-xs text-muted-foreground">{t("ctlg.tax.typeHint")}</p>
         <TaxonomyField value={category.taxonomyId} onChange={(id) => void act(setCategoryTaxonomyAction(category.id, id))} />
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">{t("ctlg.subcategories.title")}</h2>
+        <Link href={`/katalog/models?cat=${encodeURIComponent(category.id)}`} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">{t("ctlg.allModels.title")}</Link>
+      </div>
       <ul className={GRID}>
+        {subcategories.map((sub) => <NavCard key={sub.id} href={`/katalog?cat=${encodeURIComponent(category.id)}&sub=${encodeURIComponent(sub.id)}`} title={sub.name} testId={`subcategory-${sub.id}`}>
+          <span className="text-sm text-muted-foreground">{t("ctlg.brands.counts", { models: sub.models })}</span>
+          {sub.taxonomyId && <span className="text-xs text-muted-foreground">Etsy #{sub.taxonomyId}</span>}
+        </NavCard>)}
+        <NavCard href={`/katalog?cat=${encodeURIComponent(category.id)}&sub=unassigned`} title={t("ctlg.subcategories.unassigned")} testId="subcategory-unassigned">
+          <span className="text-sm text-muted-foreground">{t("ctlg.brands.counts", { models: Math.max(0, models - subcategories.reduce((a, s) => a + s.models, 0)) })}</span>
+        </NavCard>
+        <AddCard label={t("ctlg.subcategories.add")} placeholder={t("ctlg.subcategories.name")} busy={pending} testId="catalog-add-subcategory" onAdd={(name) => act(createSubcategoryAction(category.id, name), undefined, (id) => router.push(`/katalog?cat=${encodeURIComponent(category.id)}&sub=${encodeURIComponent(id)}`))} />
+      </ul>
+      <details className="space-y-3 rounded-lg border p-3">
+        <summary className="cursor-pointer text-sm font-medium">{t("ctlg.subcategories.browseBrands")}</summary>
+        <ul className={GRID}>
         {brands.map((b) => (
           <NavCard key={b.id} href={`/katalog?brand=${encodeURIComponent(b.id)}`} title={<span className="flex items-center gap-2"><Tag className="size-4 text-muted-foreground" />{b.name}</span>} testId={`brand-card-${b.name}`}>
             <span className="text-sm text-muted-foreground">{t("ctlg.brands.counts", { models: b.models })}</span>
@@ -256,6 +274,7 @@ export function CategoryView({ category, brands }: { category: { id: string; nam
         />
       </ul>
       {brands.length === 0 && <p className="text-sm text-muted-foreground">{t("ctlg.brands.empty")}</p>}
+      </details>
     </div>
   );
 }

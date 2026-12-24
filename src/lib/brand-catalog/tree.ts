@@ -52,6 +52,7 @@ type ModelRow = {
   care: string;
   notes: string;
   taxonomyId: number | null;
+  subcategory: { id: string; name: string; taxonomyId: number | null } | null;
   costs: string;
   unavailable: string;
   colors: { colorId: string; color: { name: string } }[];
@@ -80,9 +81,11 @@ function toStyle(m: ModelRow): CatalogStyle {
     notes: m.notes,
     sizes: parseList(m.sizes),
     sizeChart: parseChart(m.sizeChart),
-    taxonomyId: m.taxonomyId ?? m.brand.category.taxonomyId ?? null,
+    subcategoryId: m.subcategory?.id ?? null,
+    subcategory: m.subcategory?.name ?? null,
+    taxonomyId: m.taxonomyId ?? m.subcategory?.taxonomyId ?? m.brand.category.taxonomyId ?? null,
     ownTaxonomyId: m.taxonomyId,
-    categoryTaxonomyId: m.brand.category.taxonomyId,
+    categoryTaxonomyId: m.subcategory?.taxonomyId ?? m.brand.category.taxonomyId,
     costs: cleanCosts(m.costs, parseList(m.sizes)),
     unavailable: cleanUnavailable(m.unavailable, parseList(m.sizes), m.colors.map((c) => c.colorId)),
     colorIds: m.colors.map((c) => c.colorId),
@@ -107,6 +110,7 @@ const MODEL_SELECT = {
   care: true,
   notes: true,
   taxonomyId: true,
+  subcategory: { select: { id: true, name: true, taxonomyId: true } },
   costs: true,
   unavailable: true,
   colors: { select: { colorId: true, color: { select: { name: true } } } },
@@ -135,18 +139,19 @@ export async function loadCatalogRegistry(): Promise<CatalogStyle[]> {
   return list;
 }
 
-export type CategoryCard = { id: string; name: string; taxonomyId: number | null; brands: number; models: number; brandNames: string[] };
+export type CategoryCard = { id: string; name: string; taxonomyId: number | null; brands: number; models: number; brandNames: string[]; subcategories: number };
 
 export async function listCategories(): Promise<CategoryCard[]> {
   const rows = await prisma.catalogCategory.findMany({
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    include: { brands: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { name: true, _count: { select: { models: true } } } } },
+    include: { _count: { select: { subcategories: true } }, brands: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { name: true, _count: { select: { models: true } } } } },
   });
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
     taxonomyId: r.taxonomyId,
     brands: r.brands.length,
+    subcategories: r._count.subcategories,
     models: r.brands.reduce((a, b) => a + b._count.models, 0),
     brandNames: r.brands.map((b) => b.name).slice(0, 6),
   }));
@@ -355,11 +360,13 @@ async function setModelColors(modelId: string, ids: readonly string[]): Promise<
   if (add.length) await prisma.catalogModelColor.createMany({ data: add.map((colorId) => ({ modelId, colorId })) });
 }
 
-export async function createModel(brandId: string, input: ModelInput): Promise<string> {
-  if (!(await prisma.catalogBrand.findUnique({ where: { id: brandId } }))) throw new CatalogError("ctlg.err.notFound");
+export async function createModel(brandId: string, input: ModelInput, subcategoryId: string | null = null): Promise<string> {
+  const brand = await prisma.catalogBrand.findUnique({ where: { id: brandId }, select: { categoryId: true } });
+  if (!brand) throw new CatalogError("ctlg.err.notFound");
+  if (subcategoryId && !await prisma.catalogSubcategory.findFirst({ where: { id: subcategoryId, categoryId: brand.categoryId }, select: { id: true } })) throw new CatalogError("ctlg.err.notFound");
   const colorIds = (await validColorIds(input.colorIds)) ?? [];
   const agg = await prisma.catalogModel.aggregate({ where: { brandId }, _max: { sortOrder: true } });
-  const id = (await prisma.catalogModel.create({ data: { brandId, ...modelData(input, colorIds), sortOrder: nextOrder(agg._max.sortOrder) } })).id;
+  const id = (await prisma.catalogModel.create({ data: { brandId, subcategoryId, ...modelData(input, colorIds), sortOrder: nextOrder(agg._max.sortOrder) } })).id;
   if (colorIds.length) await setModelColors(id, colorIds);
   return id;
 }

@@ -2,6 +2,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { BrandView, CatalogHome, CategoryView } from "@/components/catalog/catalog-cards";
+import { SubcategoryView } from "@/components/catalog/subcategory-view";
+import { listSubcategories } from "@/lib/brand-catalog/subcategories";
 import { StyleDetail } from "@/components/brand/style-detail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession } from "@/lib/auth";
@@ -39,9 +41,15 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
 
   const catId = first(sp.cat);
   if (catId) {
-    const c = await getCategoryTree(catId);
+    const [c, subcategories] = await Promise.all([getCategoryTree(catId), listSubcategories(catId)]);
     if (!c) notFound();
-    return <CategoryView key={c.id} category={{ id: c.id, name: c.name, taxonomyId: c.taxonomyId }} brands={c.brands.map((b) => ({ id: b.id, name: b.name, models: b.models.length, modelNames: b.models.map((m) => m.style || m.name).slice(0, 8) }))} />;
+    const subId = first(sp.sub);
+    if (subId) {
+      const selected = subcategories.find((s) => s.id === subId);
+      if (subId !== "unassigned" && !selected) notFound();
+      return <SubcategoryView key={subId} category={{ id: c.id, name: c.name, taxonomyId: c.taxonomyId }} subcategory={selected ?? null} brands={c.brands.map(({ id, name }) => ({ id, name }))} models={c.brands.flatMap((b) => b.models)} colors={await listSharedColors()} />;
+    }
+    return <CategoryView subcategories={subcategories} key={c.id} category={{ id: c.id, name: c.name, taxonomyId: c.taxonomyId }} brands={c.brands.map((b) => ({ id: b.id, name: b.name, models: b.models.length, modelNames: b.models.map((m) => m.style || m.name).slice(0, 8) }))} />;
   }
 
   const categories = await listCategories();

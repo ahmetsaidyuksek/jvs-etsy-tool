@@ -165,6 +165,27 @@ export const flowPartsEn: FlowParts = {
     uploadPageHint: "Upload your print files; they are grouped into SKUs and go straight to Google Drive. Mockups and listings are created on the Create listings screen."
   },
   ctlg: {
+    subcategories: {
+      importTarget: "Import into",
+      importMain: "New main category",
+      title: "Subcategories",
+      add: "Add subcategory",
+      name: "Subcategory name",
+      unassigned: "Unassigned models",
+      browseBrands: "Browse by brand",
+      brandOptional: "Brand (optional)",
+      unbranded: "No brand",
+      taxonomy: "Default Etsy category",
+      taxHint: "Models inherit this category unless they have their own Etsy selection. Existing listing profiles are not changed.",
+      assign: "Assign existing models",
+      assignHint: "Select models from this main category. Models are moved, not duplicated; their own Etsy selections remain unchanged.",
+      move: "Move {count} models here",
+      detach: "Remove from subcategory",
+      empty: "No models here yet. Add a new model or assign existing ones.",
+      confirmDelete: "Delete subcategory \"{name}\"? Its models will remain in Unassigned models. No models or profiles will be deleted.",
+      filter: "Subcategory",
+      homeCounts: "{subcategories} subcategories · {models} models",
+    },
     allModels: {
       title: "All Models",
       subtitle: "Browse every catalog model in one place.",

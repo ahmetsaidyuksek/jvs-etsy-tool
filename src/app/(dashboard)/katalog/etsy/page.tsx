@@ -4,13 +4,14 @@ import { EtsyCatalogTree } from "@/components/catalog/etsy-catalog-tree";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireSession } from "@/lib/auth";
 import { listCategories } from "@/lib/brand-catalog/tree";
+import { listSubcategories } from "@/lib/brand-catalog/subcategories";
 import { loadTaxonomyTree } from "@/lib/etsy/load-options";
 
 async function Content() {
   await connection();
   await requireSession();
   const [nodes, categories] = await Promise.all([loadTaxonomyTree().catch(() => []), listCategories()]);
-  return <EtsyCatalogTree initialNodes={nodes} initialCategories={categories.map(({ id, name, taxonomyId }) => ({ id, name, taxonomyId }))} />;
+  return <EtsyCatalogTree initialNodes={nodes} initialCategories={await Promise.all(categories.map(async ({ id, name, taxonomyId }) => ({ id, name, taxonomyId, subcategories: await listSubcategories(id) })))} />;
 }
 
 export default function EtsyCatalogPage() {

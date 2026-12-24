@@ -680,6 +680,20 @@ model CatalogCategory {
   sortOrder  Int            @default(0)
   createdAt  DateTime       @default(now())
   brands     CatalogBrand[]
+  subcategories CatalogSubcategory[]
+}
+
+model CatalogSubcategory {
+  id         String          @id @default(cuid())
+  categoryId String
+  category   CatalogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  taxonomyId Int?
+  sortOrder  Int             @default(0)
+  createdAt  DateTime        @default(now())
+  models     CatalogModel[]
+
+  @@unique([categoryId, name])
 }
 
 /// Ana tur icindeki marka (ornegin Comfort Colors). Kullanici ekler.
@@ -698,6 +712,8 @@ model CatalogBrand {
 /// Markanin modeli (ornegin 1717 Heavyweight Adult Tee). Renkleri CatalogColor.styleKey = model kimligi.
 model CatalogModel {
   id          String              @id @default(cuid())
+  subcategoryId String?
+  subcategory CatalogSubcategory? @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
   brandId     String
   brand       CatalogBrand        @relation(fields: [brandId], references: [id], onDelete: Cascade)
   /// Model numarasi / kodu (bos olabilir)
@@ -735,6 +751,7 @@ model CatalogModel {
   media       ModelMedia[]
 
   @@index([brandId])
+  @@index([subcategoryId])
 }
 
 /// Coklu / kisisellestirilebilir tasarim tanimi: parcalar (on, arka, kol...) ve alicinin dolduracagi alanlar. Prompt uretimi ve ilan kisisellestirmesi icin.

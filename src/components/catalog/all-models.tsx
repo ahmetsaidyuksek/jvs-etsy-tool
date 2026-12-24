@@ -21,21 +21,23 @@ function Filter({ label, value, items, onChange }: { label: string; value: strin
 }
 const PAGE_SIZE = 48;
 
-export function AllModels({ rows, initialCategory = "" }: { rows: ModelIndexRow[]; initialCategory?: string }) {
+export function AllModels({ rows, categoryFacets, initialCategory = "", initialSubcategory = "" }: { rows: ModelIndexRow[]; categoryFacets: { id: string; name: string; subcategories: { id: string; name: string }[] }[]; initialCategory?: string; initialSubcategory?: string }) {
   const t = useT();
   const locale = useLocale();
-  const [filters, setFilters] = useState<ModelFilters>({ ...EMPTY_MODEL_FILTERS, categoryId: initialCategory });
+  const [filters, setFilters] = useState<ModelFilters>({ ...EMPTY_MODEL_FILTERS, categoryId: initialCategory, subcategoryId: initialSubcategory });
   const [page, setPage] = useState(1);
   const update = <K extends keyof ModelFilters>(key: K, value: ModelFilters[K]) => {
-    setFilters((f) => ({ ...f, [key]: value, ...(key === "categoryId" ? { brandId: "", kind: "" } : key === "brandId" ? { kind: "" } : {}) }));
+    setFilters((f) => ({ ...f, [key]: value, ...(key === "categoryId" ? { subcategoryId: "", brandId: "", kind: "" } : key === "subcategoryId" ? { brandId: "", kind: "" } : key === "brandId" ? { kind: "" } : {}) }));
     setPage(1);
   };
   const options = (items: Option[]) => [...new Map(items.map((item) => [item.value, item])).values()].sort((a, b) => a.label.localeCompare(b.label, locale, { numeric: true }));
   const all = { value: "", label: t("ctlg.allModels.all") };
   const categoryRows = rows.filter((m) => !filters.categoryId || m.categoryId === filters.categoryId);
-  const brandRows = categoryRows.filter((m) => !filters.brandId || m.brandId === filters.brandId);
-  const categories = [all, ...options(rows.map((m) => ({ value: m.categoryId, label: m.category })))];
-  const brands = [all, ...options(categoryRows.map((m) => ({ value: m.brandId, label: filters.categoryId ? m.brand : m.brand + " · " + m.category })))];
+  const subRows = categoryRows.filter((m) => !filters.subcategoryId || (filters.subcategoryId === "unassigned" ? !m.subcategoryId : m.subcategoryId === filters.subcategoryId));
+  const brandRows = subRows.filter((m) => !filters.brandId || m.brandId === filters.brandId);
+  const categories = [all, ...options(categoryFacets.map((c) => ({ value: c.id, label: c.name })))];
+  const subcategories = [all, { value: "unassigned", label: t("ctlg.subcategories.unassigned") }, ...options(categoryFacets.filter((c) => !filters.categoryId || c.id === filters.categoryId).flatMap((c) => c.subcategories.map((s) => ({ value: s.id, label: filters.categoryId ? s.name : c.name + " / " + s.name }))))];
+  const brands = [all, ...options(subRows.map((m) => ({ value: m.brandId, label: filters.categoryId ? m.brand : m.brand + " · " + m.category })))];
   const kinds = [all, ...options(brandRows.filter((m) => m.kind).map((m) => ({ value: m.kind, label: m.kind })))];
   const shown = useMemo(() => filterModels(rows, filters, locale), [rows, filters, locale]);
   const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
@@ -55,8 +57,9 @@ export function AllModels({ rows, initialCategory = "" }: { rows: ModelIndexRow[
         </div>
         <Button variant="outline" onClick={() => { setFilters({ ...EMPTY_MODEL_FILTERS }); setPage(1); }}><SlidersHorizontal />{t("ctlg.allModels.reset")}</Button>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-7">
         <Filter label={t("ctlg.allModels.category")} value={filters.categoryId} items={categories} onChange={(v) => update("categoryId", v)} />
+        <Filter label={t("ctlg.subcategories.filter")} value={filters.subcategoryId} items={subcategories} onChange={(v) => update("subcategoryId", v)} />
         <Filter label={t("ctlg.allModels.brand")} value={filters.brandId} items={brands} onChange={(v) => update("brandId", v)} />
         <Filter label={t("ctlg.model.kind")} value={filters.kind} items={kinds} onChange={(v) => update("kind", v)} />
         <Filter label={t("ctlg.model.ageGroup")} value={filters.ageGroup} items={[all, ...AGE_GROUPS.map((g) => ({ value: g, label: t(`ctlg.age.${g}`) }))]} onChange={(v) => update("ageGroup", v)} />
@@ -72,7 +75,7 @@ export function AllModels({ rows, initialCategory = "" }: { rows: ModelIndexRow[
             <div className="min-w-0 flex-1">
               {m.code && <p className="font-mono text-xs text-muted-foreground">{m.code}</p>}
               <p className="break-words font-semibold">{m.name}</p>
-              <p className="mt-1 break-words text-xs text-muted-foreground">{m.category} · {m.brand}</p>
+              <p className="mt-1 break-words text-xs text-muted-foreground">{[m.category, m.subcategory, m.brand].filter(Boolean).join(" · ")}</p>
             </div>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:translate-x-0.5" />
           </div>

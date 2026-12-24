@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Search } from "lucide-react";
-import { createModelAction, updateModelAction } from "@/app/(dashboard)/katalog/actions";
+import { createModelAction, createSubcategoryModelAction, updateModelAction } from "@/app/(dashboard)/katalog/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -22,7 +22,7 @@ import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { TaxonomyField } from "./taxonomy-field";
 
-type Mode = { kind: "create"; brandId: string; brandName: string } | { kind: "edit"; model: CatalogStyle };
+type Mode = { kind: "create"; brandId: string; brandName: string; catalogPlacement?: { categoryId: string; subcategoryId: string | null } } | { kind: "edit"; model: CatalogStyle };
 type Unit = "in" | "cm";
 type Row = { width: string; length: string; sleeve: string; cost: string };
 const DIMS = ["width", "length", "sleeve"] as const;
@@ -205,7 +205,7 @@ export function ModelDialog({
     }
     const input = { code, name, kind, ageGroup, audience, printPlaces: printPlaces.filter((p) => allowedPlaces.includes(p as DesignRole)), mockupViews, sizes, sizeChart, fabric, fit, features, care, notes, taxonomyId, costs, colorIds: [...colorIds] };
     start(async () => {
-      const r = mode.kind === "create" ? await createModelAction(mode.brandId, input) : await updateModelAction(mode.model.key, input);
+      const r = mode.kind === "create" ? (mode.catalogPlacement ? await createSubcategoryModelAction(mode.catalogPlacement.categoryId, mode.catalogPlacement.subcategoryId, mode.brandId || null, input) : await createModelAction(mode.brandId, input)) : await updateModelAction(mode.model.key, input);
       if (!r.ok) return void toast.error(r.error);
       toast.success(mode.kind === "create" ? t("ctlg.model.created", { name: name.trim() }) : t("ctlg.model.updated"));
       onOpenChange(false);

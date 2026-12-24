@@ -164,6 +164,27 @@ export const flowPartsTr = {
     uploadPageHint: "Baskı dosyalarını yükle; SKU'lara gruplanıp doğrudan Google Drive'a gider. Mockup üretimi ve ilan oluşturma Liste üret ekranındadır."
   },
   ctlg: {
+    subcategories: {
+      importTarget: "İçe aktarılacak yer",
+      importMain: "Yeni ana kategori",
+      title: "Alt kategoriler",
+      add: "Alt kategori ekle",
+      name: "Alt kategori adı",
+      unassigned: "Alt kategorisiz modeller",
+      browseBrands: "Markaya göre gözat",
+      brandOptional: "Marka (isteğe bağlı)",
+      unbranded: "Markasız",
+      taxonomy: "Varsayılan Etsy kategorisi",
+      taxHint: "Kendi Etsy seçimi olmayan modeller bu kategoriyi kullanır. Mevcut ilan profilleri değişmez.",
+      assign: "Mevcut modelleri ata",
+      assignHint: "Bu ana kategorideki modelleri seç. Modeller taşınır, kopyalanmaz; kendi Etsy seçimleri değişmez.",
+      move: "{count} modeli buraya taşı",
+      detach: "Alt kategoriden çıkar",
+      empty: "Henüz model yok. Yeni model ekle veya mevcut modelleri ata.",
+      confirmDelete: "\"{name}\" alt kategorisi silinsin mi? Modeller alt kategorisiz olarak kalacak. Model veya profil silinmeyecek.",
+      filter: "Alt kategori",
+      homeCounts: "{subcategories} alt kategori · {models} model",
+    },
     allModels: {
       title: "Tüm Modeller",
       subtitle: "Kataloğundaki tüm modelleri tek yerden incele.",

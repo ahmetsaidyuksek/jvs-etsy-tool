@@ -165,6 +165,27 @@ export const flowPartsDe: FlowParts = {
     uploadPageHint: "Lade deine Druckdateien hoch; sie werden zu SKUs gruppiert und gehen direkt zu Google Drive. Mockups und Angebote entstehen im Ablauf Angebote erstellen."
   },
   ctlg: {
+    subcategories: {
+      importTarget: "Importziel",
+      importMain: "Neue Hauptkategorie",
+      title: "Unterkategorien",
+      add: "Unterkategorie hinzufügen",
+      name: "Name der Unterkategorie",
+      unassigned: "Nicht zugeordnete Modelle",
+      browseBrands: "Nach Marke durchsuchen",
+      brandOptional: "Marke (optional)",
+      unbranded: "Ohne Marke",
+      taxonomy: "Standard-Etsy-Kategorie",
+      taxHint: "Modelle ohne eigene Etsy-Auswahl übernehmen diese Kategorie. Vorhandene Listing-Profile bleiben unverändert.",
+      assign: "Vorhandene Modelle zuordnen",
+      assignHint: "Wähle Modelle aus dieser Hauptkategorie. Sie werden verschoben, nicht kopiert; eigene Etsy-Auswahlen bleiben erhalten.",
+      move: "{count} Modelle hierher verschieben",
+      detach: "Aus Unterkategorie entfernen",
+      empty: "Noch keine Modelle. Füge ein neues Modell hinzu oder ordne vorhandene Modelle zu.",
+      confirmDelete: "Unterkategorie \"{name}\" löschen? Ihre Modelle bleiben ohne Unterkategorie erhalten. Keine Modelle oder Profile werden gelöscht.",
+      filter: "Unterkategorie",
+      homeCounts: "{subcategories} Unterkategorien · {models} Modelle",
+    },
     allModels: {
       title: "Alle Modelle",
       subtitle: "Alle Katalogmodelle an einem Ort ansehen.",

@@ -20,6 +20,7 @@ import {
 } from "@/lib/brand-catalog/service";
 
 import { createBrand, createCategory, createModel, deleteBrand, deleteCategory, deleteModel, importTaxonomyCategory, renameBrand, renameCategory, setCategoryTaxonomy, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
+import { assignModelsToSubcategory, createSubcategory, createSubcategoryModel, deleteSubcategory, importTaxonomySubcategory, renameSubcategory, setSubcategoryTaxonomy } from "@/lib/brand-catalog/subcategories";
 import { getT } from "@/lib/i18n/server";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive";
@@ -110,11 +111,43 @@ async function run<T>(fn: () => Promise<T>, label: string): Promise<CatalogResul
     const data = await fn();
     await logActivity({ action: "edit.catalog", entityType: "settings", label });
     revalidatePath("/katalog");
+    revalidatePath("/katalog/models");
     revalidatePath("/profiles");
     return { ok: true, data };
   } catch (err) {
     return fail(err);
   }
+}
+
+export async function createSubcategoryAction(categoryId: string, n: string): Promise<CatalogResult<string>> {
+  const p = z.object({ categoryId: id64, n: name }).safeParse({ categoryId, n });
+  if (!p.success) return invalid();
+  return run(() => createSubcategory(p.data.categoryId, p.data.n), "Added catalog subcategory");
+}
+export async function renameSubcategoryAction(id: string, n: string): Promise<CatalogResult<void>> {
+  const p = z.object({ id: id64, n: name }).safeParse({ id, n });
+  if (!p.success) return invalid();
+  return run(() => renameSubcategory(p.data.id, p.data.n), "Renamed catalog subcategory");
+}
+export async function deleteSubcategoryAction(id: string): Promise<CatalogResult<void>> {
+  const p = id64.safeParse(id);
+  if (!p.success) return invalid();
+  return run(() => deleteSubcategory(p.data), "Removed catalog subcategory; kept models");
+}
+export async function setSubcategoryTaxonomyAction(id: string, taxonomyId: number | null): Promise<CatalogResult<void>> {
+  const p = z.object({ id: id64, taxonomyId: z.number().int().positive().nullable() }).safeParse({ id, taxonomyId });
+  if (!p.success) return invalid();
+  return run(() => setSubcategoryTaxonomy(p.data.id, p.data.taxonomyId), "Updated subcategory Etsy mapping");
+}
+export async function assignSubcategoryModelsAction(categoryId: string, subcategoryId: string | null, ids: string[]): Promise<CatalogResult<void>> {
+  const p = z.object({ categoryId: id64, subcategoryId: id64.nullable(), ids: z.array(id64).min(1).max(500) }).safeParse({ categoryId, subcategoryId, ids });
+  if (!p.success) return invalid();
+  return run(() => assignModelsToSubcategory(p.data.categoryId, p.data.subcategoryId, p.data.ids), "Organized existing catalog models");
+}
+export async function createSubcategoryModelAction(categoryId: string, subcategoryId: string | null, brandId: string | null, input: ModelInput): Promise<CatalogResult<string>> {
+  const p = z.object({ categoryId: id64, subcategoryId: id64.nullable(), brandId: id64.nullable(), input: modelSchema }).safeParse({ categoryId, subcategoryId, brandId, input });
+  if (!p.success) return invalid();
+  return run(() => createSubcategoryModel(p.data.categoryId, p.data.subcategoryId, p.data.brandId, p.data.input), "Created catalog model");
 }
 
 export async function createCategoryAction(n: string): Promise<CatalogResult<string>> {
@@ -205,13 +238,18 @@ export async function reloadEtsyCatalogTreeAction(): Promise<CatalogResult<Await
 }
 
 /** Import an actual seller taxonomy ID rather than accepting an unverified client-supplied label. */
-export async function importEtsyCatalogCategoryAction(taxonomyId: number): Promise<CatalogResult<{ id: string; name: string; taxonomyId: number | null }>> {
+export async function importEtsyCatalogCategoryAction(taxonomyId: number, parentCategoryId?: string): Promise<CatalogResult<{ id: string; name: string; taxonomyId: number | null }>> {
   await requireSession();
   const p = z.number().int().positive().safeParse(taxonomyId);
   if (!p.success) return invalid();
   return run(async () => {
     const node = (await loadTaxonomyTree()).find((n) => n.id === p.data);
     if (!node) throw new CatalogError("ctlg.etsyTree.importFailed");
+    if (parentCategoryId) {
+      const sub = await importTaxonomySubcategory(parentCategoryId, node);
+      revalidatePath("/katalog/etsy");
+      return sub;
+    }
     const category = await importTaxonomyCategory(node);
     if (await getConnectionInfo()) await ensureCategoryTree(category.id).catch(() => undefined);
     revalidatePath("/katalog/etsy");
@@ -250,6 +288,7 @@ export async function createProfileFromModelsAction(entries: ProfileModelEntry[]
   try {
     const r = await createProfileFromModels(p.data.entries, p.data.name, { maxSize: p.data.maxSize, layout: p.data.layout });
     await logActivity({ action: "edit.profile_create", entityType: "profile", entityId: r.id, label: `Created profile ${r.name} from catalog models`, details: { models: p.data.entries.length } });
+    revalidatePath("/katalog/models");
     revalidatePath("/profiles");
     return { ok: true, data: r };
   } catch (err) {

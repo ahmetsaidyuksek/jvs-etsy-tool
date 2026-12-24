@@ -7,6 +7,8 @@ export type ModelIndexRow = {
   ageGroup: string;
   categoryId: string;
   category: string;
+  subcategoryId?: string | null;
+  subcategory?: string | null;
   brandId: string;
   brand: string;
   taxonomyId: number | null;
@@ -20,6 +22,7 @@ export type ModelSort = typeof MODEL_SORTS[number];
 export type ModelFilters = {
   query: string;
   categoryId: string;
+  subcategoryId: string;
   brandId: string;
   kind: string;
   ageGroup: string;
@@ -28,7 +31,7 @@ export type ModelFilters = {
 };
 
 export const EMPTY_MODEL_FILTERS: ModelFilters = {
-  query: "", categoryId: "", brandId: "", kind: "", ageGroup: "", taxonomy: "", sort: "nameAsc",
+  query: "", categoryId: "", subcategoryId: "", brandId: "", kind: "", ageGroup: "", taxonomy: "", sort: "nameAsc",
 };
 
 const normalize = (value: string) => value.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/ı/g, "i");
@@ -36,9 +39,10 @@ export function filterModels(rows: readonly ModelIndexRow[], filters: ModelFilte
   const terms = normalize(filters.query.trim()).split(/\s+/).filter(Boolean);
   const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
   const result = rows.filter((m) => {
-    const text = normalize([m.name, m.code, m.category, m.brand, m.kind, m.taxonomyId ?? ""].join(" "));
+    const text = normalize([m.name, m.code, m.category, m.subcategory ?? "", m.brand, m.kind, m.taxonomyId ?? ""].join(" "));
     return terms.every((term) => text.includes(term))
       && (!filters.categoryId || m.categoryId === filters.categoryId)
+      && (!filters.subcategoryId || (filters.subcategoryId === "unassigned" ? !m.subcategoryId : m.subcategoryId === filters.subcategoryId))
       && (!filters.brandId || m.brandId === filters.brandId)
       && (!filters.kind || m.kind === filters.kind)
       && (!filters.ageGroup || m.ageGroup === filters.ageGroup)
