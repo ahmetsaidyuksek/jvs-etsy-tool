@@ -1037,6 +1037,7 @@ model AuthWorkspace {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
   memberships AuthMembership[]
+  shops AuthWorkspaceShop[]
 }
 
 model AuthMembership {
@@ -1049,4 +1050,32 @@ model AuthMembership {
 
   @@id([accountId, workspaceId])
   @@index([workspaceId])
+}
+
+// Control-plane records are deliberately excluded from legacy seller Drive backups.
+model AuthWorkspaceShop {
+  id           String    @id
+  workspaceId  String
+  etsyShopId   String    @unique
+  name         String?
+  etsyUserId   String?
+  source       String    @default("managed")
+  archivedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  workspace    AuthWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  credential   AuthWorkspaceShopCredential?
+
+  @@unique([workspaceId, id])
+  @@index([workspaceId, archivedAt])
+}
+
+model AuthWorkspaceShopCredential {
+  shopRecordId String   @id
+  accessToken  String
+  refreshToken String
+  expiresAt    DateTime
+  scopes       String
+  updatedAt    DateTime @updatedAt
+  shop         AuthWorkspaceShop @relation(fields: [shopRecordId], references: [id], onDelete: Cascade)
 }

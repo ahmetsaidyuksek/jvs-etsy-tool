@@ -16,6 +16,7 @@ export type { EtsyApi } from "./client";
 
 import { boundShopId, claimWorkspaceShop, CONNECTION_ID, isShopId } from "./workspace-shop";
 import { WorkspaceShopError } from "@/lib/workspace";
+import { syncLegacyShopRecord } from "./shop-registry";
 export { CONNECTION_ID } from "./workspace-shop";
 export { WorkspaceShopError } from "@/lib/workspace";
 export const ETSY_SCOPES = [
@@ -60,15 +61,19 @@ export async function saveConnection(args: {
     scopes: args.scopes ?? ETSY_SCOPES.join(" "),
   };
   await prisma.$transaction(async (tx) => {
-    await claimWorkspaceShop(tx, args.shopId);
+    const shopId = await claimWorkspaceShop(tx, args.shopId);
+    await syncLegacyShopRecord(tx, shopId, args.shopName, args.userId, false);
     await tx.etsyConnection.upsert({ where: { id: CONNECTION_ID }, create: { id: CONNECTION_ID, ...data }, update: data });
   });
 }
 
 export async function deleteConnection(): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    const conn = await tx.etsyConnection.findUnique({ where: { id: CONNECTION_ID }, select: { shopId: true } });
-    if (conn?.shopId && !(await boundShopId(tx))) await claimWorkspaceShop(tx, conn.shopId);
+    const conn = await tx.etsyConnection.findUnique({ where: { id: CONNECTION_ID }, select: { shopId: true, shopName: true, userId: true } });
+    if (conn?.shopId) {
+      await claimWorkspaceShop(tx, conn.shopId);
+      await syncLegacyShopRecord(tx, conn.shopId, conn.shopName, conn.userId, true);
+    }
     await tx.etsyConnection.deleteMany({ where: { id: CONNECTION_ID } });
   });
 }
