@@ -1,0 +1,33 @@
+import type { ReactNode } from "react";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { AppSidebar } from "@/components/app-sidebar";
+import { MobileSidebar } from "@/components/mobile-sidebar";
+import { CommandPalette } from "@/components/command-palette";
+import { NotificationBell } from "@/components/notification-bell";
+import { SyncPanel } from "@/components/sync/sync-panel";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { AppTitle } from "@/components/app-title";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { requireAccountSession } from "@/lib/auth";
+import { Skeleton } from "@/components/ui/skeleton";
+
+async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}){
+  const session=await requireAccountSession();
+  if(ownerOnly&&!session.legacyAccess)redirect("/workspace");
+  const profile={firstName:session.firstName,lastName:session.lastName,displayName:session.displayName,email:session.email};
+  const isolated=!session.legacyAccess;
+  return <TooltipProvider><div className="min-h-screen">
+    <div className="print:hidden"><AppSidebar profile={profile} isolated={isolated}/></div>
+    <div className="flex min-h-screen flex-col md:pl-(--sidebar-w) print:pl-0">
+      <header className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between gap-2 border-b bg-background/80 px-4 backdrop-blur">
+        <div className="flex items-center gap-2"><MobileSidebar profile={profile} isolated={isolated}/><AppTitle/></div>
+        <div className="flex items-center gap-1">{!isolated&&<><CommandPalette/><SyncPanel/><NotificationBell/></>}<ThemeToggle/></div>
+      </header>
+      <main className="flex-1 p-4 md:p-6 print:p-0">{children}</main>
+    </div>
+  </div></TooltipProvider>;
+}
+export function DashboardShell({children,ownerOnly=false}:{children:ReactNode;ownerOnly?:boolean}){
+  return <Suspense fallback={<div className="flex min-h-screen gap-4 p-4"><Skeleton className="hidden h-[95vh] w-60 md:block"/><div className="flex-1 space-y-4"><Skeleton className="h-12"/><Skeleton className="h-64"/></div></div>}><Shell ownerOnly={ownerOnly}>{children}</Shell></Suspense>;
+}

@@ -49,8 +49,10 @@ export function LoginForm({ registration, registrationOpen, googleConfigured, ot
     </form>}
     {(!needsCode||!!email)&&<form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
-      {registration && <div className="space-y-2"><Label htmlFor="name">{t("login.fullName")}</Label>
-        <Input id="name" name="name" autoComplete="name" maxLength={80} className="h-11" required /></div>}
+      {registration && <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2"><Label htmlFor="first-name">{t("authAccount.firstName")}</Label><Input id="first-name" name="firstName" autoComplete="given-name" maxLength={80} className="h-11" required/></div>
+        <div className="space-y-2"><Label htmlFor="last-name">{t("authAccount.lastName")}</Label><Input id="last-name" name="lastName" autoComplete="family-name" maxLength={80} className="h-11" required/></div>
+      </div>}
       {needsCode?<><input type="hidden" name="email" value={email??""}/><CodeField/></>:<div className="space-y-2"><Label htmlFor="email">{t("login.email")}</Label>
         <Input id="email" name="email" type="email" autoComplete="username" maxLength={254} className="h-11" required /></div>}
       <div className="space-y-2">

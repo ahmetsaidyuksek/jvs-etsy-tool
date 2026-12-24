@@ -8,6 +8,7 @@ import { normalizeEmail, validPassword } from "@/lib/auth/password";
 import { getT } from "@/lib/i18n/server";
 import { OWNER_WORKSPACE_ID } from "@/lib/workspace";
 import { requiresEmailVerification } from "@/lib/auth/email-policy";
+import { personNames } from "@/lib/auth/profile";
 
 export type LoginState = { error?: string } | undefined;
 
@@ -29,12 +30,14 @@ export async function registerAction(_prev: LoginState, formData: FormData): Pro
   const { t } = await getT();
   if (!isAuthConfigured()) return { error: t("login.configMissing") };
   const password = formData.get("password");
+  const names=personNames(formData.get("firstName"),formData.get("lastName"));
+  if(!names)return {error:t("authAccount.nameInvalid")};
   if (!normalizeEmail(formData.get("email"))) return { error: t("login.invalidEmail") };
   if (!validPassword(password)) return { error: t("login.passwordRules") };
   if (password !== formData.get("confirmation")) return { error: t("login.passwordMismatch") };
   try {
     if (!await allowAuthAttempt(await requestIp())) return { error: t("login.rateLimited") };
-    const account = await registerAccount(formData.get("email"), formData.get("name"), password, formData.get("confirmation"), formData.get("code"));
+    const account = await registerAccount(formData.get("email"), names, password, formData.get("confirmation"), formData.get("code"));
     if (!account) return { error: t(requiresEmailVerification()?"login.registrationCodeFailed":"login.registrationFailed") };
     await createSession(account, "password");
   } catch { return { error: t("login.unavailable") }; }

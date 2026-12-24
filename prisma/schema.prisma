@@ -996,6 +996,8 @@ model AuthAccount {
   email          String        @unique
   passwordHash   String
   displayName    String?
+  firstName      String?
+  lastName       String?
   emailVerifiedAt DateTime?
   googleSubject  String?       @unique
   googleEmail    String?

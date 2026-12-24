@@ -4,5 +4,5 @@ export function canAccessBusiness(session: { legacyAccess: boolean } | null): bo
   return session?.legacyAccess === true;
 }
 export function isolatedAccountPath(path: string): boolean {
-  return path === "/workspace" || path === "/settings/account";
+  return path === "/workspace" || path === "/account" || path === "/settings/account";
 }

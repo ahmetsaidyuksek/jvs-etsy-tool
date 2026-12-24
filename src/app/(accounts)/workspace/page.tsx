@@ -1,13 +1,11 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import Link from "@/components/ui/navigation-link";
-import { Store, LayoutDashboard, Settings, LogOut } from "lucide-react";
+import { Store, LayoutDashboard } from "lucide-react";
 import { requireAccountSession } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
-import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { logoutAction } from "@/app/login/actions";
+
 
 async function Workspace() {
   const session = await requireAccountSession();
@@ -20,10 +18,7 @@ async function Workspace() {
         <h1 className="text-3xl font-semibold tracking-tight">{session.workspaceName}</h1>
         <p className="text-muted-foreground mt-1">{t("workspace.welcome")}</p>
       </div>
-      <div className="flex gap-2">
-        <Link href="/settings/account" className={buttonVariants({ variant:"outline" })}><Settings />{t("authAccount.title")}</Link>
-        <form action={logoutAction}><Button type="submit" variant="ghost"><LogOut />{t("header.logout")}</Button></form>
-      </div>
+
     </div>
     <div className="grid sm:grid-cols-2 gap-4">
       <Card>

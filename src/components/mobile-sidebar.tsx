@@ -14,10 +14,11 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { SidebarNav } from "@/components/app-sidebar";
+import type { SidebarProfile } from "@/components/account-menu";
 import { useT } from "@/lib/i18n/client";
 
 /** Hamburger button that opens the navigation in a slide-out sheet. Visible below md. */
-export function MobileSidebar() {
+export function MobileSidebar({profile,isolated=false}:{profile:SidebarProfile;isolated?:boolean}) {
   const t = useT();
   const [open, setOpen] = React.useState(false);
 
@@ -33,11 +34,11 @@ export function MobileSidebar() {
       <SheetContent side="left" className="w-68 p-0">
         <SheetHeader className="border-b px-4 py-3">
           <SheetTitle>
-            <Link href="/" onClick={() => setOpen(false)}>{t("app.name")}</Link>
+            <Link href={isolated?"/workspace":"/"} onClick={() => setOpen(false)}>{t("app.name")}</Link>
           </SheetTitle>
           <SheetDescription className="sr-only">{t("nav.menuDescription")}</SheetDescription>
         </SheetHeader>
-        <SidebarNav onNavigate={() => setOpen(false)} />
+        <SidebarNav profile={profile} isolated={isolated} onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>
   );

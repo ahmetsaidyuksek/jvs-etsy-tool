@@ -1,6 +1,5 @@
 import { Suspense } from "react";
-import Link from "@/components/ui/navigation-link";
-import { buttonVariants } from "@/components/ui/button";
+
 import { requireSession } from "@/lib/auth";
 import { processingLabel } from "@/lib/etsy/processing";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +16,7 @@ import { BadgesCard } from "./badges-card";
 import { SectionTabs, type SectionTabDef } from "@/components/section-tabs";
 import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
-import { LanguageSwitch } from "@/components/language-switch";
+
 import { PartnersCard } from "./partners-card";
 import type { EtsyProductionPartner } from "@/lib/etsy/types";
 import { DriveCard } from "./drive-card";
@@ -122,7 +121,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
   };
   const syncStatus = await getSyncStatus();
   const tabs: SectionTabDef[] = [
-    { id: "language", label: t("header.language"), content: <div className="rounded-xl border bg-card p-5"><h2 className="mb-2 font-semibold">{t("header.language")}</h2><p className="mb-4 text-sm text-muted-foreground">{t("header.languageHint")}</p><LanguageSwitch /></div> },
+
     {
       id: "connection", anchors: ["baglanti"],
       label: t("st.tabs.connection"),
@@ -219,7 +218,7 @@ async function SettingsHeader() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-2xl font-semibold tracking-tight">{t("st.title")}</h1>
       <p className="text-muted-foreground">{t("st.subtitle")}</p></div>
-      <Link href="/settings/account" className={buttonVariants({ variant: "outline" })}>{t("authAccount.title")}</Link>
+
     </div>
   );
 }
