@@ -28,7 +28,8 @@ npm.cmd run dev
 2. Production ortamına DATABASE_URL (libsql), TURSO_AUTH_TOKEN, APP_PASSWORD, SESSION_SECRET ve CRON_SECRET ekleyin. Önizlemeler için ayrı bir test veritabanı ve ayrı anahtarlar kullanın. Yerel .env ve dev.db dosyalarını yüklemeyin.
 3. İlk dağıtımdan önce aşağıdaki Turso kurulumunu tamamlayın. Derleme veritabanına migration uygulamaz. Mevcut şifreli veriler kullanılacaksa aynı SESSION_SECRET gerekir.
 4. Bu belgede etsy-tool.example.com örnektir. Etsy ve Google için gerçek alan adını ve ilgili /api/etsy/callback veya /api/google/callback yolunu hem sağlayıcıya hem Vercel ortam değişkenlerine kaydedin.
-5. Giriş sayfasını, paneli ve bağlantı ayarlarını kontrol edin. vercel.json günlük çöp temizliğini ve haftalık Drive yedeğini tanımlar.
+5. Giriş sayfasını, paneli ve bağlantı ayarlarını kontrol edin. vercel.ts günlük çöp temizliğini ve haftalık Drive yedeğini tanımlar.
+6. Yalnızca `preview` dalının Preview dağıtımı, Turso ile aynı bölgede (Dublin, `dub1`) çalışır. Diğer dağıtımlarda Vercel proje ayarı geçerlidir.
 
 ## Geliştirme kontrolleri
 
@@ -142,7 +143,7 @@ Arayüzden silinen **her şey** (bölüm, SKU, tasarım, ilan, üretilen mockup,
 - **SKU / bölüm silme** ilanı olsa da çalışır: uygulama ilanları (görsel ve varyasyonlarıyla) silinir, içe aktarılmış ilanların bağlantısı (SKU/bölüm) kopar ve geri yüklemede yeniden kurulur. İçe aktarılmış bölümler yalnızca yerelde silinir; Etsy'deki bölüm hiçbir zaman silinmez.
 - **Etsy'deki taslaklar**: önizlemede, Etsy'de ilana bağlı uygulama ilanı varsa **"Etsy'deki taslakları da sil"** kutusu görünür (varsayılan kapalı). İşaretlenirse her ilan için önce Etsy'den okunur ve **yalnızca durumu `draft` olan, uygulamanın kendi oluşturduğu** ilan silinir (`DELETE /listings/{id}`, sahiplik kilidinden geçer). Aktif/diğer durumdaki ilan Etsy'de silinmez ve yerel kaydı da korunur (raporlanır). İçe aktarılmış ilan Etsy'de asla silinmez. `ETSY_ALLOW_PUBLISH` kapalı kalır.
 - **Geri yükleme**: satırlar FK sırasıyla tek işlemde yeniden eklenir, Drive öğeleri çöpten geri alınır. Etsy taslağı silinmiş ilan "hiç gönderilmemiş" (yerel) olarak, silinmemiş ilan eskisi gibi Etsy'ye bağlı döner. Çakışmalarda (aynı bölüm kodu, aynı SKU+profil ilanı, yeniden içe aktarılmış Etsy ilanı…) açık bir Türkçe hata verilir ve hiçbir şey yazılmaz; yalnızca ad çakışmaları ` (geri yüklendi)` sonekiyle çözülür.
-- **Temizlik**: süresi dolan kayıtlar günlük Vercel Cron (`vercel.json`, `/api/cron/purge-trash`) ile silinir; sayfada ayrıca **Kalıcı sil** ve **Çöpü boşalt** vardır. Drive dosyalarına dokunulmaz (Google kendi çöpünü 30 gün sonra temizler). Cron rotası ana oturumdan muaftır ama `Authorization: Bearer $CRON_SECRET` başlığını kendisi doğrular; **`CRON_SECRET`** (en az 16 karakter) Vercel ortam değişkenlerine eklenmelidir, yoksa rota 503 döner.
+- **Temizlik**: süresi dolan kayıtlar günlük Vercel Cron (`vercel.ts`, `/api/cron/purge-trash`) ile silinir; sayfada ayrıca **Kalıcı sil** ve **Çöpü boşalt** vardır. Drive dosyalarına dokunulmaz (Google kendi çöpünü 30 gün sonra temizler). Cron rotası ana oturumdan muaftır ama `Authorization: Bearer $CRON_SECRET` başlığını kendisi doğrular; **`CRON_SECRET`** (en az 16 karakter) Vercel ortam değişkenlerine eklenmelidir, yoksa rota 503 döner.
 - Veritabanı: `20261124000000_trash_entry` migration'ı yalnızca `TrashEntry` tablosunu ekler (Turso'ya `npm run db:migrate:turso` ile uygulayın).
 
 ## Tablo görünümü, toplu düzenleme ve içe aktarma

@@ -1,4 +1,8 @@
-{
+// Keep all other deployments on their project defaults, including after a merge to main.
+const staging = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "preview";
+
+export const config = {
+  ...(staging ? { regions: ["dub1"] } : {}),
   "git": {
     "deploymentEnabled": { "**": false, "preview": true, "main": true }
   },
@@ -7,4 +11,4 @@
     { "path": "/api/cron/purge-trash", "schedule": "17 3 * * *" },
     { "path": "/api/cron/backup", "schedule": "0 4 * * 1" }
   ]
-}
+};
