@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { SectionsManager } from "@/components/sections/sections-manager";
@@ -9,6 +10,7 @@ import { listSections } from "@/lib/repositories/sections";
 import { prisma } from "@/lib/db";
 
 async function SectionsContent() {
+  await requireSession();
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
   const [sections, etsy, drive, categories] = await Promise.all([listSections(), getConnectionStatus(), getConnectionInfo(), prisma.catalogCategory.findMany({ select: { id: true, name: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] })]);

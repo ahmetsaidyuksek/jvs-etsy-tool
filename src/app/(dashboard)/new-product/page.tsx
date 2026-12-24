@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { MockupFlow } from "@/components/mockup/mockup-flow";
@@ -73,6 +74,7 @@ async function ReviewStep({ state }: { state: WizardState }) {
 }
 
 async function WizardBody({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requireSession();
   await connection();
   const state = parseWizardState(await searchParams);
   const { t } = await getT();

@@ -1,4 +1,7 @@
 import { Suspense } from "react";
+import Link from "@/components/ui/navigation-link";
+import { buttonVariants } from "@/components/ui/button";
+import { requireSession } from "@/lib/auth";
 import { processingLabel } from "@/lib/etsy/processing";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getConnectionStatus, getEtsy } from "@/lib/etsy";
@@ -40,6 +43,7 @@ function formatDate(d: Date, locale: Locale): string {
 }
 
 async function SettingsContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireSession();
   const { t, locale } = await getT();
   const sp = await searchParams;
   const error = typeof sp.error === "string" ? sp.error : null;
@@ -212,9 +216,10 @@ function SettingsSkeleton() {
 async function SettingsHeader() {
   const { t } = await getT();
   return (
-    <div>
-      <h1 className="text-2xl font-semibold tracking-tight">{t("st.title")}</h1>
-      <p className="text-muted-foreground">{t("st.subtitle")}</p>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h1 className="text-2xl font-semibold tracking-tight">{t("st.title")}</h1>
+      <p className="text-muted-foreground">{t("st.subtitle")}</p></div>
+      <Link href="/settings/account" className={buttonVariants({ variant: "outline" })}>{t("authAccount.title")}</Link>
     </div>
   );
 }

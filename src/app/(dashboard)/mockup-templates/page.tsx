@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { LibraryClient } from "@/components/mockup-library/library-client";
@@ -10,6 +11,7 @@ import type { BrowserTree } from "@/components/mockup-library/mockup-browser";
 import { listCatalogStyles } from "@/lib/brand-catalog/tree";
 
 async function LibraryContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  await requireSession();
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
   const [state, options, drive, allModels, sectionNames, styles] = await Promise.all([getLibraryState(), getMockupOptions(), getConnectionInfo(), listCatalogModelOptions(), listSectionNames(), listCatalogStyles()]);

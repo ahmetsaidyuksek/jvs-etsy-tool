@@ -20,7 +20,7 @@ npm.cmd run db:deploy
 npm.cmd run dev
 ~~~
 
-[Paneli açın](http://localhost:3000) ve APP_PASSWORD ile giriş yapın. Yerel veritabanı boş başlar. Etsy ve Google bağlantıları için aşağıdaki kurulum bölümlerine bakın.
+[Paneli açın](http://localhost:3000) ve mevcut APP_PASSWORD ile tek seferlik sahip hesabı kurulumunu tamamlayın. Yerel veritabanı boş başlar. Etsy ve Google bağlantıları için aşağıdaki kurulum bölümlerine bakın.
 
 ## Vercel dağıtımı
 
@@ -84,20 +84,13 @@ Yerel veritabanı dosyası proje kökünde `dev.db` olarak oluşur ve git'e ekle
    | `20261204000000_print_center` | Baskı merkezi ve stok: `BlankProduct`, `BlankStock`, `StockMovement`, `ProfileStockRule` |
    | `20261205000000_performance_seo_translations` | `ListingStatSnapshot` (günlük görüntülenme/favori), `ProfileTranslation`, `ListingTranslation` |
 
-## Giriş
+## Giriş ve hesap güvenliği
 
-Uygulama tek kullanıcılı, şifre korumalıdır. İki ortam değişkeni gerekir:
+İlk açılışta mevcut `APP_PASSWORD` ile sahipliğini doğrula, e-posta adresini ve 15–128 karakterlik yeni şifreni belirle. Kurulum yalnızca bir kez yapılabilir. Sonrasında e-posta ve şifre ile giriş yapılır. Şifre scrypt ile salt'lı hash olarak saklanır. Oturumlar veritabanında doğrulanır ve 30 gün içinde sona erer; Ayarlar > Hesap ve güvenlik üzerinden şifre değiştirilebilir veya tüm cihazlardan çıkış yapılabilir. Herkese açık kayıt yoktur.
 
-- `APP_PASSWORD`: giriş şifresi
-- `SESSION_SECRET`: oturum çerezini imzalamak için en az 32 karakterlik rastgele değer
+Yeni giriş doğrulandıktan sonra `APP_PASSWORD` ve kullanılmayan `ADMIN_PASSWORD` ortam değişkenlerini kaldır. `SESSION_SECRET` (en az 32 karakter) korunmalıdır: oturumlar dışında Etsy/Drive jetonları ve şifreli yedekler için de kullanılır. Eski şifreli oturumlar geçersizdir.
 
-Secret üretmek için:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-```
-
-İkisini de `.env` dosyasına yazın. Vercel'de aynı değişkenleri proje ayarlarındaki Environment Variables bölümüne de ekleyin. Biri eksikse (veya `SESSION_SECRET` 32 karakterden kısaysa) kimse giriş yapamaz ve giriş sayfasında yapılandırma hatası görünür. Oturum 30 gün geçerlidir.
+Google ile giriş için ayrı bir Web OAuth istemcisi oluştur, dağıtıma özel tam `/api/auth/google/callback` adresini yetkilendir ve `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET`, `GOOGLE_AUTH_REDIRECT_URI` değişkenlerini tanımla. Google Drive istemcisi ve bağlantısı değişmez. Önce e-posta ve şifreyle giriş yap, Ayarlar > Hesap ve güvenlik bölümünde Google hesabını bağla; Google hesabının e-posta adresi tek başına erişim sağlamaz. Bağlamadan sonra iki yöntem aynı hesapta çalışır. Yedekten dönüşte AuthSession ve AuthRateLimit kayıtları temizlenmelidir.
 
 ## Veritabanı yedeği
 

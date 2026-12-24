@@ -2,12 +2,11 @@
 
 ## Owner workspace and shop protection
 
-The application is still a private owner-only installation. The signed dashboard
-session identifies the owner workspace and role; the session signing key is
-separate from OAuth token encryption and also depends on APP_PASSWORD. Existing
-v1 dashboard sessions expire on this release (sign in again with the same
-password). Encrypted Etsy/Drive tokens and existing records are
-unchanged.
+The application remains a private owner-only installation. A one-time setup requires the previous APP_PASSWORD, creates the fixed owner account with a salted scrypt password hash, and issues a domain-separated signed session envelope backed by an expiring database session. The bootstrap password is never accepted as a normal login and can be removed after verification. Previous shared-password cookies are rejected; existing Etsy/Drive encryption and business records are unchanged.
+
+Google identity sign-in uses separate OAuth settings, authorization code + PKCE, encrypted state, a nonce, and issuer/audience/signature/verified email validation. Only an explicitly linked Google subject can sign in; linking requires recent password authentication, and never auto-links by email. Password changes and sign-out-all increment the account session version. The proxy and server data entry points verify the actual database session. Registration remains closed.
+
+Apply the additive owner-auth migration separately in Preview before deploying. On database restore, invalidate AuthSession and AuthRateLimit rows before opening access.
 
 The current workspace is pinned to its original verified Etsy shop ID. A first
 connection binds an empty workspace. An existing connection supplies the

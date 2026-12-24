@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,6 +16,7 @@ async function scopedCatalogStyles() {
 }
 
 async function NewProfileContent() {
+  await requireSession();
   // Etsy secenekleri ve ucret ayarlari her istekte okunur.
   await connection();
   const [options, feeConfig, defaults] = await Promise.all([loadEtsyOptions(), getFeeConfig(), getListingDefaults()]);

@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import { HeaderCheck, RowCheck, SelectionProvider } from "@/components/trash/selection";
 import Link from "@/components/ui/navigation-link";
 import { connection } from "next/server";
@@ -20,6 +21,7 @@ import { ScopeBar } from "@/components/scope-bar";
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 async function ProfilesContent() {
+  await requireSession();
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
   const [allProfiles, fees, { t }, sc] = await Promise.all([listProfiles(), getFeeConfig(), getT(), getScope()]);

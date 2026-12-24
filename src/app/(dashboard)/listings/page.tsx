@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/auth";
 import Link from "@/components/ui/navigation-link";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -75,6 +76,7 @@ async function ListingsHeader({ searchParams }: PageProps) {
 }
 
 async function ListingsContent({ searchParams }: PageProps) {
+  await requireSession();
   const query = parseListingsQuery(await searchParams);
   const { t } = await getT();
   const filters = repoFilters(query);

@@ -989,3 +989,37 @@ model CatalogModelSupplier {
   @@id([modelId, supplierId])
   @@index([supplierId])
 }
+
+// Authentication is intentionally owner-only until all business data is isolated.
+model AuthAccount {
+  id             String        @id
+  email          String        @unique
+  passwordHash   String
+  googleSubject  String?       @unique
+  googleEmail    String?
+  sessionVersion Int           @default(1)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  sessions       AuthSession[]
+}
+
+model AuthSession {
+  tokenHash      String      @id
+  accountId      String
+  accountVersion Int
+  method         String
+  createdAt      DateTime    @default(now())
+  expiresAt      DateTime
+  account        AuthAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@index([expiresAt])
+}
+
+model AuthRateLimit {
+  key       String   @id
+  count     Int      @default(1)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
