@@ -913,6 +913,7 @@ export const de: Dictionary = {
     noAccount: "Noch kein Konto?",
   },
   shops: {
+    scopeNotice: "Deine Shop-Auswahl bleibt erhalten. Gemeinsame und Shop-spezifische Ansichten sind noch nicht verfügbar; Hauptshop-Aktionen sind hier deaktiviert.",
     manage: "Shops verwalten",
     all: "Alle Shops",
     choose: "Shop auswählen",

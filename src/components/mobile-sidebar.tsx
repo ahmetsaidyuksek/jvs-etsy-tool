@@ -19,7 +19,7 @@ import type { ShopMenuEntry } from "@/components/shop-switcher";
 import { useT } from "@/lib/i18n/client";
 
 /** Hamburger button that opens the navigation in a slide-out sheet. Visible below md. */
-export function MobileSidebar({profile,shops,isolated=false}:{profile:SidebarProfile;shops:ShopMenuEntry[];isolated?:boolean}) {
+export function MobileSidebar({profile,shops,selectedId,isolated=false}:{profile:SidebarProfile;shops:ShopMenuEntry[];selectedId:string|null;isolated?:boolean}) {
   const t = useT();
   const [open, setOpen] = React.useState(false);
 
@@ -39,7 +39,7 @@ export function MobileSidebar({profile,shops,isolated=false}:{profile:SidebarPro
           </SheetTitle>
           <SheetDescription className="sr-only">{t("nav.menuDescription")}</SheetDescription>
         </SheetHeader>
-        <SidebarNav profile={profile} shops={shops} isolated={isolated} onNavigate={() => setOpen(false)} />
+        <SidebarNav profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>
   );

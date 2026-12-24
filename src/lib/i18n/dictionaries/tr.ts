@@ -913,6 +913,7 @@ export const tr = {
     noAccount: "Yeni misin?",
   },
   shops: {
+    scopeNotice: "Mağaza seçimin korunuyor. Toplu ve mağazaya özel iş ekranları henüz hazır değil; bu görünümde ana mağaza işlemleri devre dışı.",
     manage: "Mağazaları Yönet",
     all: "Tüm Mağazalar",
     choose: "Mağaza seç",

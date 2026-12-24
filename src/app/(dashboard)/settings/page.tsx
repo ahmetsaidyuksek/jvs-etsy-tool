@@ -221,7 +221,7 @@ async function SettingsHeader() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-2xl font-semibold tracking-tight">{t("st.title")}</h1>
       <p className="text-muted-foreground">{t("st.subtitle")}</p></div>
-      <Button variant="outline" nativeButton={false} render={<Link href="/shops"/>}><Store/>{t("shops.manage")}</Button>
+      <Button variant="outline" nativeButton={false} render={<Link href="/shops?view=manage"/>}><Store/>{t("shops.manage")}</Button>
     </div>
   );
 }

@@ -32,11 +32,11 @@ export async function GET(request: NextRequest) {
       if(!session.legacyAccess)return fail("unavailable");
       await saveConnection({tokens,shopId:identity.etsyShopId,shopName:identity.name,userId:identity.etsyUserId});
       await logActivity({action:"settings.etsy_connect",entityType:"settings",label:"Connected Etsy shop"});
-      return finish("connected=1");
+      return finish("connected=1"+(destination==="shops"?"&view=manage":""));
     }
-    const saved=await storeVerifiedShop(session,{...identity,tokens,scopes:ETSY_SCOPES.join(" ")});
+    await storeVerifiedShop(session,{...identity,tokens,scopes:ETSY_SCOPES.join(" ")});
     // Do not log managed shop identity to the unscoped legacy activity table.
-    return finish("connected=1&shop="+encodeURIComponent(saved.id));
+    return finish("connected=1&view=manage");
   } catch(err) {
     if(err instanceof WorkspaceShopError||err instanceof ShopAccessError)return fail(err.code);
     return fail("exchange");

@@ -1,9 +1,9 @@
 import { Suspense } from "react";
-import Link from "@/components/ui/navigation-link";
-import { Archive, ArrowUpRight, CheckCircle2, LayoutGrid, Plus, ShieldCheck, Store } from "lucide-react";
+import { Archive, CheckCircle2, Plus, ShieldCheck, Store } from "lucide-react";
 import { requireAccountSession } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
-import { listWorkspaceShops } from "@/lib/etsy/shop-registry";
+import { currentShopState } from "@/lib/etsy/shop-view";
+import { SelectShopButton } from "./select-shop-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -19,9 +19,9 @@ const errors:Record<string,TranslationKey>={
 type Params=Promise<Record<string,string|string[]|undefined>>;
 async function ShopsContent({searchParams}:{searchParams:Params}) {
   const session=await requireAccountSession(),{t}=await getT(),params=await searchParams;
-  const shops=await listWorkspaceShops(session);
+  const {shops,view}=await currentShopState(session);
   const active=shops.filter(s=>!s.archivedAt),archived=shops.filter(s=>s.archivedAt);
-  const selected=typeof params.shop==="string"?shops.find(s=>s.id===params.shop):undefined;
+  const selected=params.view==="manage"?undefined:typeof params.shop==="string"?shops.find(s=>s.id===params.shop):shops.find(s=>s.id===view.selectedId&&!s.archivedAt);
   const displayed=selected?[selected]:[...active,...archived];
   const error=typeof params.error==="string"?(Object.hasOwn(errors,params.error)?errors[params.error]:"st.conn.errGeneric"):null;
   return <div className="mx-auto max-w-6xl space-y-6">
@@ -32,10 +32,11 @@ async function ShopsContent({searchParams}:{searchParams:Params}) {
         <p className="mt-1 text-sm text-muted-foreground">{t("shops.description")}</p>
       </div>
       <div className="flex flex-wrap gap-2" id="add-shop">
-        {selected&&<Button variant="outline" nativeButton={false} render={<Link href="/shops"/>}><LayoutGrid/>{t("shops.all")}</Button>}
+        {selected&&<SelectShopButton id="all" label={t("shops.all")} icon="all"/>}
         <Button nativeButton={false} render={<a href="/api/etsy/connect?mode=manage"/>}><Plus/>{t("shops.add")}</Button>
       </div>
     </div>
+    {(!view.legacyBusiness||params.unavailable==="1")&&<div role="status" className="flex gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm"><ShieldCheck className="size-5 shrink-0 text-primary"/>{t("shops.scopeNotice")}</div>}
     {params.connected==="1"&&<div role="status" className="flex gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm"><CheckCircle2 className="size-5 shrink-0 text-primary"/>{t("shops.connectedSuccess")}</div>}
     {error&&<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm">{t(error)}</div>}
     <div className="grid gap-3 sm:grid-cols-3">
@@ -57,7 +58,7 @@ async function ShopsContent({searchParams}:{searchParams:Params}) {
         </CardHeader>
         <CardContent className="space-y-3">
           {shop.source==="legacy"&&!shop.archivedAt&&session.legacyAccess
-            ? <Button variant="outline" nativeButton={false} render={<Link href="/"/>}>{t("shops.openPrimary")}<ArrowUpRight/></Button>
+            ? <SelectShopButton id={shop.id} label={t("shops.openPrimary")} icon="open"/>
             : <p className="text-xs text-muted-foreground">{shop.archivedAt?t("shops.archiveHint"):t("shops.dataLater")}</p>}
           <ShopActions id={shop.id} archived={!!shop.archivedAt}/>
         </CardContent>

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/session-token";
 import { issueSession, revokeSession, verifyDatabaseSession, type AuthMethod, type AccountProof } from "@/lib/auth/store";
 import { needsEmailVerification } from "@/lib/auth/email-policy";
+import { currentShopState, SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-view";
 
 export const sessionCookieOptions = () => ({
   httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_MAX_AGE,
@@ -16,6 +17,7 @@ export async function createSession(account: AccountProof, method: AuthMethod): 
   const store = await cookies();
   await revokeSession(store.get(SESSION_COOKIE)?.value);
   store.delete("etsy_session");
+  store.delete(SHOP_VIEW_COOKIE);
   store.set(SESSION_COOKIE, token, sessionCookieOptions());
 }
 
@@ -24,6 +26,7 @@ export async function deleteSession(): Promise<void> {
   await revokeSession(store.get(SESSION_COOKIE)?.value);
   store.delete(SESSION_COOKIE);
   store.delete("etsy_session");
+  store.delete(SHOP_VIEW_COOKIE);
 }
 
 export const getSession = cache(async () => {
@@ -42,6 +45,7 @@ export async function requireAccountSession() {
 export async function requireSession() {
   const session = await requireAccountSession();
   if (!session.legacyAccess) redirect("/workspace");
+  if (!(await currentShopState(session)).view.legacyBusiness) redirect("/shops?unavailable=1");
   return session;
 }
 

@@ -4,6 +4,7 @@ import { SESSION_COOKIE } from "@/lib/session-token";
 import { verifyDatabaseSession } from "@/lib/auth/store";
 import { canAccessBusiness, isolatedAccountPath } from "@/lib/auth/policy";
 import { needsEmailVerification } from "@/lib/auth/email-policy";
+import { readShopState, SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-view";
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -17,7 +18,15 @@ export async function proxy(request: NextRequest) {
       if (pathname.startsWith("/api/")) return NextResponse.json({error:"Email verification required"}, {status:403});
       return NextResponse.redirect(new URL("/verify-email",request.url));
     }
-    if (canAccessBusiness(session) || isolatedAccountPath(pathname)) return NextResponse.next();
+    if (isolatedAccountPath(pathname)) return NextResponse.next();
+    if (canAccessBusiness(session)) {
+      try {
+        const { view } = await readShopState(session, request.cookies.get(SHOP_VIEW_COOKIE)?.value);
+        if (view.legacyBusiness) return NextResponse.next();
+      } catch { /* Fail closed; do not fall back to the primary shop. */ }
+      if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Selected shop view does not support this operation yet" }, { status: 403 });
+      return NextResponse.redirect(new URL("/shops?unavailable=1", request.url));
+    }
     if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Workspace data unavailable" }, { status: 403 });
     return NextResponse.redirect(new URL("/workspace", request.url));
   }

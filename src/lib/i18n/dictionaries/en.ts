@@ -913,6 +913,7 @@ export const en: Dictionary = {
     noAccount: "New here?",
   },
   shops: {
+    scopeNotice: "Your shop selection is saved. Combined and shop-specific business screens are not ready yet; primary-shop operations are disabled in this view.",
     manage: "Manage Shops",
     all: "All Shops",
     choose: "Choose shop",
