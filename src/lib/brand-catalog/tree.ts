@@ -6,6 +6,9 @@ import { CatalogError } from "./errors";
 import { ensureBrandIdentity } from "./brand-directory";
 import { cleanCosts, cleanSizes, cleanUnavailable } from "./model-core";
 import { audienceList, toAgeGroup, toGenders, type CatalogStyle } from "./types";
+import { flexibleSpecSchema, parseFlexibleSpec, type FlexibleSpec } from "./product-spec";
+import { syncModelSuppliers } from "./suppliers";
+import type { Prisma } from "@/generated/prisma/client";
 import { toPlacementRoles } from "@/lib/mockups/placements";
 
 export const MAX_NAME = 80;
@@ -56,6 +59,8 @@ type ModelRow = {
   subcategory: { id: string; name: string; taxonomyId: number | null } | null;
   costs: string;
   unavailable: string;
+  productSpec: string | null;
+  supplierLinks: { supplier: { name: string } }[];
   colors: { colorId: string; color: { name: string } }[];
   brand: { id: string; name: string; category: { id: string; name: string; taxonomyId: number | null } };
 };
@@ -91,6 +96,8 @@ function toStyle(m: ModelRow): CatalogStyle {
     unavailable: cleanUnavailable(m.unavailable, parseList(m.sizes), m.colors.map((c) => c.colorId)),
     colorIds: m.colors.map((c) => c.colorId),
     colorNames: Object.fromEntries(m.colors.map((c) => [c.colorId, c.color.name])),
+    productSpec: parseFlexibleSpec(m.productSpec),
+    supplierNames: m.supplierLinks.map(l=>l.supplier.name).sort((a,b)=>a.localeCompare(b)),
   };
 }
 
@@ -114,6 +121,8 @@ const MODEL_SELECT = {
   subcategory: { select: { id: true, name: true, taxonomyId: true } },
   costs: true,
   unavailable: true,
+  productSpec: true,
+  supplierLinks: { select: { supplier: { select: { name: true } } } },
   colors: { select: { colorId: true, color: { select: { name: true } } } },
   brand: { select: { id: true, name: true, category: { select: { id: true, name: true, taxonomyId: true } } } },
 } as const;
@@ -309,6 +318,8 @@ export type ModelInput = {
   colorIds?: string[];
   /** Olmayan beden-renk kombinasyonlari ("S|<colorId>") */
   unavailable?: string[];
+  productSpec?: FlexibleSpec | null;
+  supplierNames?: string[];
 };
 
 const short = (v: string | undefined, max: number) => (v ?? "").trim().slice(0, max);
@@ -324,6 +335,7 @@ const shortList = (v: readonly string[] | undefined): string[] => {
 
 function modelData(input: ModelInput, colorIds: readonly string[]) {
   const sizes = cleanSizes(input.sizes ?? []);
+  if(input.productSpec && !flexibleSpecSchema.safeParse(input.productSpec).success) throw new CatalogError("ctlg.flex.invalid");
   const chart = Object.fromEntries(Object.entries(input.sizeChart ?? {}).filter(([k]) => sizes.includes(k)).slice(0, SAFE_LIST_MAX));
   return {
     code: short(input.code, 40),
@@ -343,6 +355,7 @@ function modelData(input: ModelInput, colorIds: readonly string[]) {
     taxonomyId: input.taxonomyId && input.taxonomyId > 0 ? Math.round(input.taxonomyId) : null,
     costs: JSON.stringify(cleanCosts(input.costs ?? {}, sizes)),
     unavailable: JSON.stringify(cleanUnavailable(input.unavailable ?? [], sizes, colorIds)),
+    ...(input.productSpec !== undefined ? {productSpec: input.productSpec === null ? null : JSON.stringify(flexibleSpecSchema.parse(input.productSpec))} : {}),
   };
 }
 
@@ -356,11 +369,11 @@ async function validColorIds(ids: readonly string[] | undefined): Promise<string
   return uniq.filter((id) => ok.has(id)).slice(0, 120);
 }
 
-async function setModelColors(modelId: string, ids: readonly string[]): Promise<void> {
-  await prisma.catalogModelColor.deleteMany({ where: { modelId, colorId: { notIn: [...ids] } } });
-  const have = new Set((await prisma.catalogModelColor.findMany({ where: { modelId }, select: { colorId: true } })).map((r) => r.colorId));
+async function setModelColors(tx: Prisma.TransactionClient, modelId: string, ids: readonly string[]): Promise<void> {
+  await tx.catalogModelColor.deleteMany({ where: { modelId, colorId: { notIn: [...ids] } } });
+  const have = new Set((await tx.catalogModelColor.findMany({ where: { modelId }, select: { colorId: true } })).map((r) => r.colorId));
   const add = ids.filter((id) => !have.has(id));
-  if (add.length) await prisma.catalogModelColor.createMany({ data: add.map((colorId) => ({ modelId, colorId })) });
+  if (add.length) await tx.catalogModelColor.createMany({ data: add.map((colorId) => ({ modelId, colorId })) });
 }
 
 export async function createModel(brandId: string, input: ModelInput, subcategoryId: string | null = null): Promise<string> {
@@ -369,9 +382,12 @@ export async function createModel(brandId: string, input: ModelInput, subcategor
   if (subcategoryId && !await prisma.catalogSubcategory.findFirst({ where: { id: subcategoryId, categoryId: brand.categoryId }, select: { id: true } })) throw new CatalogError("ctlg.err.notFound");
   const colorIds = (await validColorIds(input.colorIds)) ?? [];
   const agg = await prisma.catalogModel.aggregate({ where: { brandId }, _max: { sortOrder: true } });
-  const id = (await prisma.catalogModel.create({ data: { brandId, subcategoryId, ...modelData(input, colorIds), sortOrder: nextOrder(agg._max.sortOrder) } })).id;
-  if (colorIds.length) await setModelColors(id, colorIds);
-  return id;
+  return prisma.$transaction(async tx=>{
+    const id = (await tx.catalogModel.create({ data: { brandId, subcategoryId, ...modelData(input, colorIds), sortOrder: nextOrder(agg._max.sortOrder) } })).id;
+    if (colorIds.length) await setModelColors(tx,id,colorIds);
+    if(input.supplierNames) await syncModelSuppliers(tx,id,input.supplierNames);
+    return id;
+  });
 }
 
 export async function updateModel(id: string, input: ModelInput): Promise<void> {
@@ -380,8 +396,11 @@ export async function updateModel(id: string, input: ModelInput): Promise<void> 
   const colorIds = given ?? (await prisma.catalogModelColor.findMany({ where: { modelId: id }, select: { colorId: true } })).map((r) => r.colorId);
   // Kombinasyonlar verilmezse mevcutlar korunur (yeni beden/renk listesine gore temizlenir).
   const unavailable = input.unavailable ?? JSON.parse((await prisma.catalogModel.findUnique({ where: { id }, select: { unavailable: true } }))?.unavailable ?? "[]");
-  await prisma.catalogModel.update({ where: { id }, data: modelData({ ...input, unavailable }, colorIds) });
-  if (given) await setModelColors(id, given);
+  await prisma.$transaction(async tx=>{
+    await tx.catalogModel.update({ where: { id }, data: modelData({ ...input, unavailable }, colorIds) });
+    if (given) await setModelColors(tx,id,given);
+    if(input.supplierNames) await syncModelSuppliers(tx,id,input.supplierNames);
+  });
 }
 
 /** Model sayfasindaki tablo: olmayan beden-renk kombinasyonlari. */

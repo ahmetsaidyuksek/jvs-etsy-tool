@@ -21,6 +21,8 @@ import {
 
 import { deleteCategory, deleteModel, importTaxonomyCategory, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
 import { addSubcategoryBrand, createPlacedModel, deleteSubcategory, importTaxonomySubcategory } from "@/lib/brand-catalog/subcategories";
+import { flexibleSpecSchema } from "@/lib/brand-catalog/product-spec";
+import { listSupplierNames } from "@/lib/brand-catalog/suppliers";
 import { createDirectoryBrand } from "@/lib/brand-catalog/brand-directory";
 import { getT } from "@/lib/i18n/server";
 import { prisma } from "@/lib/db";
@@ -91,7 +93,7 @@ const modelSchema = z.object({
   code: z.string().max(60).optional(),
   name,
   kind: z.string().max(80).optional(),
-  ageGroup: z.enum(["adult", "youth", "baby"]).optional(),
+  ageGroup: z.enum(["adult", "youth", "baby", "unspecified"]).optional(),
   audience: z.array(z.string().max(60)).max(20).optional(),
   printPlaces: z.array(z.string().max(60)).max(20).optional(),
   mockupViews: z.array(z.string().max(60)).max(20).optional(),
@@ -106,6 +108,8 @@ const modelSchema = z.object({
   costs: z.record(z.string().max(40), z.number().min(0).max(1000)).optional(),
   colorIds: z.array(id64).max(300).optional(),
   unavailable: z.array(z.string().max(120)).max(5000).optional(),
+  productSpec: flexibleSpecSchema.nullable().optional(),
+  supplierNames: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
 });
 
 async function run<T>(fn: () => Promise<T>, label: string): Promise<CatalogResult<T>> {
@@ -131,6 +135,11 @@ export async function deleteSubcategoryAction(id: string): Promise<CatalogResult
   return run(() => deleteSubcategory(p.data), "Removed catalog subcategory; kept models");
 }
 
+
+export async function listSupplierNamesAction(): Promise<string[]> {
+  await requireSession();
+  return listSupplierNames();
+}
 
 export async function createDirectoryBrandAction(raw: string): Promise<CatalogResult<{id:string;name:string}>> {
   const p = z.string().trim().min(1).max(80).safeParse(raw);

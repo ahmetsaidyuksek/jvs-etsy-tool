@@ -285,7 +285,7 @@ export async function existingProfileNames(names: string[]): Promise<Set<string>
  * Yalnizca varyasyonlari yazar (Katalog: "Modellerden guncelle"). Girdi DOLAR (variationsInputSchema); dogrulanir.
  * Diger profil alanlarina dokunmaz. Doner: guncellenmis profil ya da null.
  */
-export async function setProfileVariations(id: string, variations: ProfileInput["variations"]): Promise<ProfileDTO | null> {
+export async function setProfileVariations(id: string, variations: ProfileInput["variations"],baseCost?:number|null): Promise<ProfileDTO | null> {
   const before = await prisma.listingProfile.findUnique({ where: { id } });
   if (!before || !variations) return null;
   const parsed = variationsInputSchema.safeParse(variations);
@@ -293,7 +293,7 @@ export async function setProfileVariations(id: string, variations: ProfileInput[
   const model = inputToModel(parsed.data);
   const row = await prisma.listingProfile.update({
     where: { id },
-    data: { variationsJson: serializeVariationModel(model), ...modelToLegacyColumns(model, { sizeName: before.sizeName, colorName: before.colorName }) },
+    data: { variationsJson: serializeVariationModel(model), ...modelToLegacyColumns(model, { sizeName: before.sizeName, colorName: before.colorName }),...(baseCost!==undefined?{baseCostCents:baseCost===null?null:toCents(baseCost)}:{}) },
   });
   return toDTO(row);
 }

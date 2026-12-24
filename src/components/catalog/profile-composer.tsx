@@ -162,11 +162,11 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
                 <Shirt className="size-4 text-primary" /> {t("ctlg.multi.check")}
                 {loading && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
               </CardTitle>
-              <CardDescription>{picked.length === 0 ? t("ctlg.multi.pickHint") : picked.length === 1 ? t("ctlg.multi.single") : t("ctlg.multi.multi", { count: picked.length })}</CardDescription>
+              <CardDescription>{picked.length === 0 ? t("ctlg.multi.pickHint") : picked.length === 1 ? (shown?.flexibleAxes?t("ctlg.flex.singleProfile"):t("ctlg.multi.single")) : t("ctlg.multi.multi", { count: picked.length })}</CardDescription>
             </CardHeader>
             {shown && (
               <CardContent className="space-y-3 text-sm">
-                <div className="space-y-1">
+                {shown.flexibleAxes ? <div className="space-y-1">{shown.flexibleAxes.map(a=><div className="text-xs" key={a.name}><strong>{a.name}</strong>: {a.values.join(", ")}</div>)}</div> : <><div className="space-y-1">
                   <p className="text-xs font-medium text-muted-foreground">{t("ctlg.multi.sizes", { count: shown.sizes.length })}</p>
                   <div className="flex flex-wrap gap-1">
                     {shown.sizes.map((s) => (
@@ -213,8 +213,9 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
                     ))}
                   </div>
                 </div>
+                </>}
                 <p>
-                  {t("ctlg.multi.colors", { count: shown.colors.length })} · {t("ctlg.multi.products", { enabled: shown.enabled, total: shown.products, cap: shown.cap })}
+                  {!shown.flexibleAxes&&t("ctlg.multi.colors", { count: shown.colors.length })} · {t("ctlg.multi.products", { enabled: shown.enabled, total: shown.products, cap: shown.cap })}
                 </p>
                 {shown.droppedColors.length > 0 && (
                   <p className="rounded-lg bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400" data-testid="compose-dropped">

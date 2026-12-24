@@ -31,7 +31,7 @@ export function ProfileModelsSync({ profileId, models }: { profileId: string; mo
     if (c === "costs") return t("ctlg.sync.costs");
     const m = /^(closed|opened):(\d+)$/.exec(c);
     if (m) return t(m[1] === "closed" ? "ctlg.sync.closed" : "ctlg.sync.opened", { count: Number(m[2]) });
-    const v = /^([+-])(\w+): (.*)$/.exec(c);
+    const v = /^([+-])([^:]+): (.*)$/.exec(c);
     if (v) return t(v[1] === "+" ? "ctlg.sync.added" : "ctlg.sync.removed", { name: v[2], list: v[3] });
     return c;
   };

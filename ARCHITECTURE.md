@@ -40,3 +40,15 @@ the private owner only. New users cannot reuse the owner workspace cookie.
 Commercial Etsy access and all required individual consent must be in place
 before opening external seller connections. Public Etsy taxonomy/search remain
 separate from shop-authorized credentials.
+
+## Phase 2: flexible catalog
+
+Existing apparel models retain the size/color fields and existing IDs. A nullable
+versioned productSpec enables arbitrary product attributes, zero to three Etsy-compatible
+variation axes, base/combination USD costs and availability. Category-based presets
+are editable suggestions, not Etsy taxonomy attribute IDs. Supplier names are stored
+in an independent reusable normalized directory, with many-to-many model links;
+no brands/suppliers/models are seeded. Suppliers never appear automatically in listings.
+Flexible single-model profiles use the defined axes/costs and availability. Cross-model
+flexible profiles remain blocked until incompatible axis composition is designed.
+The additive migration preserves all existing data; apply to Preview before deploying.

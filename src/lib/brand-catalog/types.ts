@@ -1,6 +1,8 @@
 // Katalog tipleri. Saf; istemci ve sunucuda kullanilir.
 // Yapi: ana tur (CatalogCategory) -> marka (CatalogBrand) -> model (CatalogModel) -> renkler (CatalogColor). Hepsini kullanici ekler.
 
+import type { FlexibleSpec } from "./product-spec";
+
 export type CatalogShade = "light" | "dark";
 
 /** Olculer inc cinsindendir (duz serili kiyafet). */
@@ -51,6 +53,9 @@ export type CatalogStyle = {
   colorIds?: string[];
   /** Renk kimligi -> ad ({availability} kodu icin) */
   colorNames?: Record<string, string>;
+  /** Null means legacy apparel model; flexible product data is additive. */
+  productSpec?: FlexibleSpec | null;
+  supplierNames?: string[];
 };
 
 /** Veritabanindaki model rengi (kullanici ekler). */
@@ -59,9 +64,9 @@ export type CatalogColor = { id?: string; name: string; hex: string | null; shad
 /** Model turu onerileri (datalist) */
 export const KIND_SUGGESTIONS = ["Short-sleeve T-shirt", "Long-sleeve T-shirt", "Sweatshirt", "Hoodie", "Baby tee", "V-neck", "Tank top", "Color Blast", "Sweat shorts", "Sweatpants", "Baby bodysuit", "Mug", "Tumbler", "Tote bag", "Canvas print", "Poster", "Hat", "Doormat", "Ornament", "Sign", "Gang sheet"] as const;
 /** Kime onerileri (datalist) */
-export const AGE_GROUPS = ["adult", "youth", "baby"] as const;
+export const AGE_GROUPS = ["adult", "youth", "baby", "unspecified"] as const;
 export type AgeGroup = (typeof AGE_GROUPS)[number];
-export const toAgeGroup = (v: unknown): AgeGroup => (v === "youth" || v === "baby" ? v : "adult");
+export const toAgeGroup = (v: unknown): AgeGroup => (v === "youth" || v === "baby" || v === "unspecified" ? v : "adult");
 /** Cinsiyet: iki secenek; unisex = ikisi birden (ornegin kadin modeli yalnizca Female). */
 export const GENDERS = ["Male", "Female"] as const;
 export type Gender = (typeof GENDERS)[number];

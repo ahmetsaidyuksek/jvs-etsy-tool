@@ -9,6 +9,7 @@ import { etsyColorName } from "./catalog";
 import { comboKey, sortColors } from "./model-core";
 import { shortSize, sizeRank, sizesUpTo } from "./sizes";
 import type { CatalogShade, CatalogStyle } from "./types";
+import {combinationKey,flexibleCombinations,flexibleCap,type FlexibleAxis} from "./product-spec";
 
 export { SIZE_LADDER, isYouthSize, shortSize, sizeRank, sizesUpTo } from "./sizes";
 
@@ -42,6 +43,7 @@ export type BuildReport = {
   maxSize: string | null;
   /** Cok modelde: birlesik (Size = "T-shirt / S") ya da ayri (Style x Size) */
   layout: BuildLayout;
+  flexibleAxes?:FlexibleAxis[];
 };
 
 /** Profil kurulum secenekleri: en buyuk beden (cocuk bedenlerine uygulanmaz) ve toplam varyasyon siniri. */
@@ -62,7 +64,28 @@ export const defaultStyleLabel = (s: CatalogStyle): string => {
   return (youth ? `${prefix} ${compact[base.toLowerCase()] ?? base}` : base).slice(0, STYLE_LABEL_MAX);
 };
 
-export function buildModelsVariations(models: readonly BuildModel[], extraCost: number, opts: BuildOptions = {}): { input: VariationsInput; report: BuildReport } {
+function buildFlexibleProfile(models:readonly BuildModel[],extraCost:number):{input:VariationsInput;report:BuildReport;baseCost?:number|null} {
+  const first=models.find(m=>m.style.productSpec)!;
+  const spec=first.style.productSpec!;
+  const cap=flexibleCap(spec.axes.length);
+  const keys=flexibleCombinations(spec.axes);
+  const edits=new Map(spec.combinations.map(c=>[combinationKey(c.keys),c]));
+  const combos:VariationsInput["combos"]=spec.combinations.map(c=>({keys:c.keys,...(c.cost!==null?{cost:round2(c.cost+extraCost)}:{}),...(c.enabled?{}:{enabled:false})}));
+  const variations:VariationsInput["variations"]=spec.axes.map(a=>{
+    const lookup=new Map(first.colors.map(c=>[c.name.toLowerCase(),c.shade]));
+    const isColor=a.name.toLowerCase()==="color"&&a.values.every(v=>lookup.has(v.toLowerCase()));
+    return {name:a.name,isColor,values:a.values.map(value=>({value,...(isColor?{shade:lookup.get(value.toLowerCase())!}:{})}))};
+  });
+  const enabled=keys.filter(k=>edits.get(combinationKey(k))?.enabled!==false).length;
+  const errors=models.length!==1?["flexibleSingle"]:enabled===0?["noneEnabled"]:[];
+  const baseCost=spec.baseCost===null&&!extraCost?null:round2((spec.baseCost??0)+extraCost);
+  const warnings=keys.some(k=>edits.get(combinationKey(k))?.enabled!==false && edits.get(combinationKey(k))?.cost==null&&spec.baseCost===null)?["noCosts"]:[];
+  return {input:{variations,priceMode:"none",combos},baseCost,report:{
+    sizes:[],colors:[],gaps:[{label:first.style.name,missingSizes:[],missingColors:[],closed:keys.length-enabled}],products:keys.length,enabled,cap,errors,warnings,droppedColors:[],colorLimit:0,maxSize:null,layout:"split",flexibleAxes:spec.axes
+  }};
+}
+export function buildModelsVariations(models: readonly BuildModel[], extraCost: number, opts: BuildOptions = {}): { input: VariationsInput; report: BuildReport; baseCost?:number|null } {
+  if(models.some(m=>m.style.productSpec))return buildFlexibleProfile(models,extraCost);
   const errors: string[] = [];
   const warnings: string[] = [];
   const maxSize = opts.maxSize && sizeRank(opts.maxSize) !== null ? opts.maxSize : null;
@@ -213,7 +236,8 @@ export function mergePrices(
 ): VariationsInput {
   const prevVal = new Map<string, number>();
   for (const v of prev.variations) for (const x of v.values) if (x.priceCents) prevVal.set(`${v.name.toLowerCase()}|${x.value.toLowerCase()}`, x.priceCents);
-  const prevCombo = new Map(prev.combos.filter((c) => c.priceCents != null).map((c) => [c.keys.join("|").toLowerCase(), c.priceCents!]));
+  const comboPriceKey=(keys:readonly string[])=>JSON.stringify(keys.map(k=>k.toLowerCase()));
+  const prevCombo = new Map(prev.combos.filter((c) => c.priceCents != null).map((c) => [comboPriceKey(c.keys), c.priceCents!]));
   const variations = next.variations.map((v) => ({
     ...v,
     values: v.values.map((x) => {
@@ -222,14 +246,14 @@ export function mergePrices(
     }),
   }));
   const combos = next.combos.map((c) => {
-    const p = prevCombo.get(c.keys.join("|").toLowerCase());
+    const p = prevCombo.get(comboPriceKey(c.keys));
     return p && c.enabled !== false ? { ...c, price: p / 100 } : c;
   });
   // Yeni modelde olmayan ama eski fiyati olan acik kombinasyonlar
-  const have = new Set(combos.map((c) => c.keys.join("|").toLowerCase()));
+  const have = new Set(combos.map((c) => comboPriceKey(c.keys)));
   for (const [k, p] of prevCombo) {
     if (have.has(k)) continue;
-    const keys = prev.combos.find((c) => c.keys.join("|").toLowerCase() === k)!.keys;
+    const keys = prev.combos.find((c) => comboPriceKey(c.keys) === k)!.keys;
     if (keys.length === next.variations.length && keys.every((key, i) => next.variations[i].values.some((x) => x.value.toLowerCase() === key.toLowerCase()))) combos.push({ keys, price: p / 100 });
   }
   return { variations, priceMode: prev.priceMode ?? next.priceMode, combos };

@@ -770,6 +770,9 @@ model CatalogModel {
   costs       String              @default("{}")
   /// JSON dizi: olmayan beden-renk kombinasyonlari ["3XL|<colorId>"]
   unavailable String              @default("[]")
+  /// Null preserves the legacy apparel configuration. JSON flexible product definition otherwise.
+  productSpec String?
+  supplierLinks CatalogModelSupplier[]
   colors      CatalogModelColor[]
   media       ModelMedia[]
 
@@ -968,4 +971,21 @@ model AdsSpend {
 
   @@index([periodStart, periodEnd])
   @@index([etsyListingId])
+}
+
+/// Independent supplier, not a brand. Suppliers are user-created, never seeded.
+model CatalogSupplier {
+  id String @id @default(cuid())
+  name String
+  normalizedName String @unique
+  createdAt DateTime @default(now())
+  models CatalogModelSupplier[]
+}
+model CatalogModelSupplier {
+  modelId String
+  supplierId String
+  model CatalogModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  supplier CatalogSupplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  @@id([modelId, supplierId])
+  @@index([supplierId])
 }

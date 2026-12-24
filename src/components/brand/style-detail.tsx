@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Palette, Pencil, Shirt, Trash2 } from "lucide-react";
+import { FlexibleSpecSummary } from "@/components/catalog/flexible-spec-editor";
 import { ModelDialog } from "@/components/catalog/model-dialog";
 import { ModelCosts, ModelMatrix } from "@/components/catalog/model-matrix";
 import { ModelMedia } from "@/components/catalog/model-media";
@@ -129,8 +130,8 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
               <dd>{style.features}</dd>
             </>
           )}
-          <dt className="text-muted-foreground">{t("brand.sizesLabel")}</dt>
-          <dd>{style.sizes.length ? style.sizes.join(", ") : "—"}</dd>
+          {!style.productSpec&&<>          <dt className="text-muted-foreground">{t("brand.sizesLabel")}</dt>
+          <dd>{style.sizes.length ? style.sizes.join(", ") : "—"}</dd></>}
           {style.care && (
             <>
               <dt className="text-muted-foreground">{t("ctlg.model.care")}</dt>
@@ -211,9 +212,10 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
         </CardContent>
       </Card>
 
-      <ModelCosts key={JSON.stringify(style.costs ?? {}) + style.sizes.join()} style={style} />
+      <FlexibleSpecSummary spec={style.productSpec??null} suppliers={style.supplierNames??[]}/>
+      {!style.productSpec&&<ModelCosts key={JSON.stringify(style.costs ?? {}) + style.sizes.join()} style={style} />}
       <ModelMedia style={style} colors={colors} initial={media} driveConnected={driveConnected} storeName={storeName} />
-      <ModelMatrix key={(style.unavailable ?? []).join() + style.sizes.join() + colors.length} style={style} colors={colors} />
+      {!style.productSpec&&<ModelMatrix key={(style.unavailable ?? []).join() + style.sizes.join() + colors.length} style={style} colors={colors} />}
 
 
       {hasChart && (

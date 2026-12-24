@@ -131,6 +131,6 @@ export function SubcategoryView({ category, branch, categories, taxonomy, crumbs
         <Button disabled={pending||!name.trim()} onClick={()=>choose(name)}>{t("ctlg.explorer.chooseBrand")}</Button>
       </DialogContent>
     </Dialog>
-    {modelBrand && id && <ModelDialog mode={{kind:"create",brandId:modelBrand.id,brandName:modelBrand.name,newBrandName:modelBrand.newBrandName,catalogPlacement:{categoryId:category.id,subcategoryId:id}}} open onOpenChange={o=>!o&&setModelBrand(null)} colors={colors} categoryTaxonomyId={branch.taxonomyId}/>}
+    {modelBrand && id && <ModelDialog mode={{kind:"create",brandId:modelBrand.id,brandName:modelBrand.name,newBrandName:modelBrand.newBrandName,categoryName:category.name,subcategoryName:branch.name,catalogPlacement:{categoryId:category.id,subcategoryId:id}}} open onOpenChange={o=>!o&&setModelBrand(null)} colors={colors} categoryTaxonomyId={branch.taxonomyId}/>}
   </div>;
 }

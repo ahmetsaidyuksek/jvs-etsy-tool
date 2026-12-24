@@ -123,7 +123,7 @@ export type CatalogTemplateValues = { sizeChart: string; fabric: string; brand: 
 /** {models}: "Comfort Colors 1717 Heavyweight Tee — 6.1 oz, 100% cotton · Relaxed Fit" */
 export function modelsText(s: CatalogStyle): string {
   const head = [s.brand, s.style, s.name].filter(Boolean).join(" ");
-  const tail = [s.fabric, s.fit].filter(Boolean).join(" · ");
+  const tail = s.productSpec ? s.productSpec.attributes.map(a=>a.name+": "+a.value).join(" · ") : [s.fabric, s.fit].filter(Boolean).join(" · ");
   return tail ? `${head} — ${tail}` : head;
 }
 

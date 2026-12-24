@@ -133,7 +133,7 @@ export async function setProfileModelMedia(profileId: string, mediaId: string, o
 export async function createProfileFromModels(entries: readonly ProfileModelEntry[], rawName?: string, opts: BuildOptions = {}): Promise<ProfileFromStyleResult> {
   if (entries.length === 0) throw new CatalogError("brand.err.pickColors");
   const models = await loadBuildModels(entries);
-  const { input, report } = buildModelsVariations(models, await generalCost(), opts);
+  const { input, report, baseCost } = buildModelsVariations(models, await generalCost(), opts);
   if (report.errors.includes("noColors")) throw new CatalogError("brand.err.pickColors");
   if (report.errors.length) throw new CatalogError(`ctlg.multi.err.${report.errors[0]}`);
   const main = models[0].style;
@@ -147,7 +147,8 @@ export async function createProfileFromModels(entries: readonly ProfileModelEntr
     created = await createProfile({
       name,
       isActive: false,
-      description: catalogDescriptionTemplate(models.length > 1),
+      description: main.productSpec ? "{title}\n\n{models}\n\n{fabric}\n\n{care}" : catalogDescriptionTemplate(models.length > 1),
+      ...(baseCost!==undefined?{baseCost}:{}),
       price: CATALOG_DEFAULT_PRICE,
       variations: input,
       catalogStyle: main.key,
@@ -165,9 +166,9 @@ export async function createProfileFromModels(entries: readonly ProfileModelEntr
 
 /** Tek modelden profil (model sayfasi). */
 export async function createProfileFromStyle(styleKey: string): Promise<ProfileFromStyleResult> {
-  await styleOrThrow(styleKey);
+  const style=await styleOrThrow(styleKey);
   const colors = await listStyleColors(styleKey);
-  if (colors.length === 0) throw new CatalogError("brand.err.pickColors");
+  if (!style.productSpec && colors.length === 0) throw new CatalogError("brand.err.pickColors");
   return createProfileFromModels([{ id: styleKey, label: "" }]);
 }
 
@@ -185,7 +186,7 @@ export type SyncPreview = { report: BuildReport; changes: string[]; linkedMockup
 function describeChanges(prev: VariationsInput, next: VariationsInput): string[] {
   const out: string[] = [];
   const vals = (m: VariationsInput, name: string) => m.variations.find((v) => v.name === name)?.values.map((x) => x.value) ?? [];
-  for (const n of ["Style", "Size", "Color"]) {
+  for (const n of new Set([...prev.variations.map(v=>v.name),...next.variations.map(v=>v.name)])) {
     const a = vals(prev, n);
     const b = vals(next, n);
     const add = b.filter((x) => !a.includes(x));
@@ -193,7 +194,7 @@ function describeChanges(prev: VariationsInput, next: VariationsInput): string[]
     if (add.length) out.push(`+${n}: ${add.join(", ")}`);
     if (rem.length) out.push(`-${n}: ${rem.join(", ")}`);
   }
-  const off = (m: VariationsInput) => new Set(m.combos.filter((c) => c.enabled === false).map((c) => c.keys.join("|")));
+  const off = (m: VariationsInput) => new Set(m.combos.filter((c) => c.enabled === false).map((c) => JSON.stringify(c.keys)));
   const a = off(prev);
   const b = off(next);
   const closed = [...b].filter((k) => !a.has(k)).length;
@@ -206,7 +207,7 @@ function describeChanges(prev: VariationsInput, next: VariationsInput): string[]
   return out;
 }
 
-async function buildSync(profileId: string): Promise<{ next: VariationsInput; report: BuildReport; prevInput: VariationsInput }> {
+async function buildSync(profileId: string): Promise<{ next: VariationsInput; report: BuildReport; prevInput: VariationsInput; baseCost?:number|null; baseCostChanged:boolean }> {
   const entries = await profileModelEntries(profileId);
   if (entries.length === 0) throw new CatalogError("ctlg.multi.err.noModels");
   const models = await loadBuildModels(entries);
@@ -226,28 +227,33 @@ async function buildSync(profileId: string): Promise<{ next: VariationsInput; re
     priceMode: vm.priceMode,
     combos: vm.combos.map((c) => ({ keys: c.keys, cost: c.costCents == null ? null : c.costCents / 100, price: c.priceCents == null ? null : c.priceCents / 100, ...(c.enabled === false ? { enabled: false } : {}) })),
   };
-  const next = mergePrices(built.input, { variations: vm.variations, priceMode: vm.priceMode, combos: vm.combos });
-  return { next, report: built.report, prevInput };
+  const sameNames=JSON.stringify(built.input.variations.map(v=>v.name.toLowerCase()))===JSON.stringify(vm.variations.map(v=>v.name.toLowerCase()));
+  const keepCombos=!built.report.flexibleAxes||sameNames;
+  const next = mergePrices(built.input, { variations: vm.variations, priceMode: keepCombos?vm.priceMode:built.input.priceMode, combos: keepCombos?vm.combos:[] });
+  const baseCostChanged=built.baseCost!==undefined && (built.baseCost===null?null:Math.round(built.baseCost*100))!==dto.baseCostCents;
+  return { next, report: built.report, prevInput, baseCost:built.baseCost,baseCostChanged };
 }
 
 /** "Modellerden guncelle" onizlemesi: ne degisecek (fiyatlar korunur). */
 export async function previewProfileSync(profileId: string): Promise<SyncPreview> {
-  const { next, report, prevInput } = await buildSync(profileId);
-  return { report, changes: describeChanges(prevInput, next) };
+  const { next, report, prevInput,baseCostChanged } = await buildSync(profileId);
+  const changes=describeChanges(prevInput,next);if(baseCostChanged&&!changes.includes("costs"))changes.push("costs");
+  return { report, changes };
 }
 
 /** Uygular: varyasyonlar modellerden yeniden kurulur, fiyatlar korunur. Yalnizca yerel profil; Etsy'ye gonderim ayri. */
 export async function applyProfileSync(profileId: string): Promise<SyncPreview> {
-  const { next, report, prevInput } = await buildSync(profileId);
+  const { next, report, prevInput,baseCost,baseCostChanged } = await buildSync(profileId);
   if (report.errors.length) throw new CatalogError(`ctlg.multi.err.${report.errors[0]}`);
   try {
-    await setProfileVariations(profileId, next);
+    await setProfileVariations(profileId, next,baseCost);
   } catch (err) {
     if (err instanceof ProfileError) throw new CatalogError("brand.err.profileFailed");
     throw err;
   }
   const linkedMockups = await autoLinkProfileMockups(profileId);
-  return { report, changes: describeChanges(prevInput, next), linkedMockups };
+  const changes=describeChanges(prevInput,next);if(baseCostChanged&&!changes.includes("costs"))changes.push("costs");
+  return { report, changes, linkedMockups };
 }
 
 // --- Bos mockup'lar: model durumu (baski kutusu uyarisi) ve profile otomatik baglama ------------------------------

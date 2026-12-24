@@ -143,7 +143,7 @@ export function BrandView({ brand, models, colors, mockupWarnings = {}, subcateg
           >
             <span className="text-xs text-muted-foreground">{[m.kind, t(`ctlg.age.${m.ageGroup}`), m.audience.map((a) => t(`ctlg.gender.${a as "Male" | "Female"}`)).join(" / "), sizeRange(m.sizes)].filter(Boolean).join(" · ") || "—"}</span>
             <span className="mt-auto flex items-center gap-2">
-              {m.colorCount > 0 ? <SwatchRow swatches={m.swatches} total={m.colorCount} /> : <span className="text-xs text-amber-600 dark:text-amber-400">{t("ctlg.noColors")}</span>}
+              {m.colorCount > 0 ? <SwatchRow swatches={m.swatches} total={m.colorCount} /> : m.productSpec ? <span className="text-xs text-muted-foreground">{t("ctlg.flex.flexible")}</span> : <span className="text-xs text-amber-600 dark:text-amber-400">{t("ctlg.noColors")}</span>}
               {(mockupWarnings[m.key] ?? 0) > 0 && (
                 <span className="ml-auto rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-400" title={t("ctlg.mock.cardHint")} data-testid="model-card-warning">
                   ⚠ {t("ctlg.mock.cardBadge", { count: mockupWarnings[m.key] })}
@@ -160,7 +160,7 @@ export function BrandView({ brand, models, colors, mockupWarnings = {}, subcateg
         </li>}
       </ul>
       {models.length === 0 && <p className="text-sm text-muted-foreground">{t("ctlg.model.empty")}</p>}
-      {adding && subcategory && <ModelDialog key={brand.id} mode={{ kind: "create", brandId: brand.id, brandName: brand.name, catalogPlacement: { categoryId: brand.category.id, subcategoryId: subcategory.id } }} open onOpenChange={(o) => !o && setAdding(false)} colors={colors} categoryTaxonomyId={subcategory.taxonomyId ?? brand.category.taxonomyId} />}
+      {adding && subcategory && <ModelDialog key={brand.id} mode={{ kind: "create", brandId: brand.id, brandName: brand.name, categoryName:brand.category.name,subcategoryName:subcategory.name,catalogPlacement: { categoryId: brand.category.id, subcategoryId: subcategory.id } }} open onOpenChange={(o) => !o && setAdding(false)} colors={colors} categoryTaxonomyId={subcategory.taxonomyId ?? brand.category.taxonomyId} />}
     </div>
   );
 }

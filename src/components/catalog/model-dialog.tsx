@@ -21,8 +21,10 @@ import type { DesignRole } from "@/lib/design-roles";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { TaxonomyField } from "./taxonomy-field";
+import { FlexibleSpecEditor, SupplierEditor } from "./flexible-spec-editor";
+import { emptyFlexibleSpec, flexibleSpecSchema, isApparelCategory, type FlexibleSpec } from "@/lib/brand-catalog/product-spec";
 
-type Mode = { kind: "create"; brandId: string | null; brandName: string; newBrandName?: string; catalogPlacement: { categoryId: string; subcategoryId: string } } | { kind: "edit"; model: CatalogStyle };
+type Mode = { kind: "create"; brandId: string | null; brandName: string; newBrandName?: string; categoryName?:string; subcategoryName?:string; catalogPlacement: { categoryId: string; subcategoryId: string } } | { kind: "edit"; model: CatalogStyle };
 type Unit = "in" | "cm";
 type Row = { width: string; length: string; sleeve: string; cost: string };
 const DIMS = ["width", "length", "sleeve"] as const;
@@ -148,11 +150,16 @@ export function ModelDialog({
   const router = useRouter();
   const [pending, start] = useTransition();
   const m = mode.kind === "edit" ? mode.model : null;
+  const categoryName=mode.kind==="edit"?mode.model.category:mode.categoryName??"";
+  const subcategoryName=mode.kind==="edit"?mode.model.subcategory??"":mode.subcategoryName??"";
+  const [flexible,setFlexible]=useState(Boolean(m?.productSpec) || (!m && !isApparelCategory(categoryName)));
+  const [spec,setSpec]=useState<FlexibleSpec>(m?.productSpec??emptyFlexibleSpec());
+  const [supplierNames,setSupplierNames]=useState(m?.supplierNames??[]);
   const [code, setCode] = useState(m?.style ?? "");
   const [name, setName] = useState(m?.name ?? "");
   const [kind, setKind] = useState(m?.kind ?? "");
-  const [ageGroup, setAgeGroup] = useState<AgeGroup>(m?.ageGroup ?? "adult");
-  const [audience, setAudience] = useState<string[]>(m?.audience?.length ? m.audience : ["Male", "Female"]);
+  const [ageGroup, setAgeGroup] = useState<AgeGroup>(m?.ageGroup ?? (flexible?"unspecified":"adult"));
+  const [audience, setAudience] = useState<string[]>(m ? m.audience : flexible?[]:["Male", "Female"]);
   const [printPlaces, setPrintPlaces] = useState<string[]>(m ? toPlacementRoles(m.printPlaces) : ["front", "back"]);
   const allowedPlaces = placesForModel(kind, name);
   const [mockupViews, setMockupViews] = useState<string[]>(m?.mockupViews ?? ["Model", "Flat lay"]);
@@ -203,7 +210,9 @@ export function ModelDialog({
       const c = num(r.cost);
       if (c !== null) costs[s] = c;
     }
-    const input = { code, name, kind, ageGroup, audience, printPlaces: printPlaces.filter((p) => allowedPlaces.includes(p as DesignRole)), mockupViews, sizes, sizeChart, fabric, fit, features, care, notes, taxonomyId, costs, colorIds: [...colorIds] };
+    const parsed=flexibleSpecSchema.safeParse({...spec,attributes:spec.attributes.filter(a=>a.name.trim()&&a.value.trim())});
+    if(flexible&&!parsed.success)return void toast.error(t("ctlg.flex.invalid"));
+    const input = { productSpec:flexible&&parsed.success?parsed.data:null, supplierNames, code, name, kind, ageGroup, audience, printPlaces: printPlaces.filter((p) => allowedPlaces.includes(p as DesignRole)), mockupViews, sizes, sizeChart, fabric, fit, features, care, notes, taxonomyId, costs, colorIds: [...colorIds] };
     start(async () => {
       const r = mode.kind === "create" ? await createSubcategoryModelAction(mode.catalogPlacement.categoryId, mode.catalogPlacement.subcategoryId, mode.brandId, input, mode.newBrandName) : await updateModelAction(mode.model.key, input);
       if (!r.ok) return void toast.error(r.error);
@@ -243,11 +252,13 @@ export function ModelDialog({
           </div>
         </div>
 
+        <div className={section}><Label>{t("ctlg.flex.modelType")}</Label><div className="flex flex-wrap gap-2"><Button type="button" variant={!flexible?"default":"outline"} onClick={()=>{setFlexible(false);if(ageGroup==="unspecified")setAgeGroup("adult");if(!audience.length)setAudience(["Male","Female"]);}} disabled={Boolean(m?.productSpec)}>{t("ctlg.flex.apparel")}</Button><Button type="button" variant={flexible?"default":"outline"} onClick={()=>{setFlexible(true);if(!m){setAgeGroup("unspecified");setAudience([]);}}}>{t("ctlg.flex.flexible")}</Button></div><p className="text-xs text-muted-foreground">{t("ctlg.flex.modeHint")}</p></div>
+        <SupplierEditor value={supplierNames} onChange={setSupplierNames}/>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className={section}>
             <Label>{t("ctlg.model.ageGroup")}</Label>
             <div className="inline-flex rounded-lg border p-0.5" role="group" data-testid="model-age-group">
-              {AGE_GROUPS.map((g) => (
+              {AGE_GROUPS.filter(g=>flexible||g!=="unspecified").map((g) => (
                 <button key={g} type="button" aria-pressed={ageGroup === g} onClick={() => setAgeGroup(g)} className={cn("rounded-md px-3 py-1 text-sm font-medium", ageGroup === g ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
                   {t(`ctlg.age.${g}`)}
                 </button>
@@ -262,7 +273,7 @@ export function ModelDialog({
                     onCheckedChange={(v) => {
                       const next = v === true ? [...audience, g] : audience.filter((x) => x !== g);
                       // En az biri secili kalir (unisex = ikisi)
-                      if (next.length) setAudience(GENDERS.filter((x) => next.includes(x)));
+                      if (next.length || flexible) setAudience(GENDERS.filter((x) => next.includes(x)));
                     }}
                   />
                   {t(`ctlg.gender.${g}`)}
@@ -294,7 +305,7 @@ export function ModelDialog({
           <TaxonomyField value={taxonomyId} fallback={categoryTaxonomyId} onChange={setTaxonomyId} />
         </div>
 
-        <div className={section}>
+        {flexible ? <FlexibleSpecEditor spec={spec} onChange={setSpec} category={categoryName} subcategory={subcategoryName} kind={kind}/> : <div className={section}>
           <Label>{t("ctlg.model.sizes")}</Label>
           <SizeCards sizes={sizes} onChange={setSizes} />
           {sizes.length > 0 && (
@@ -348,14 +359,14 @@ export function ModelDialog({
               </div>
             </div>
           )}
-        </div>
+        </div>}
 
         <div className={section}>
           <Label>{t("brand.colors.title")}</Label>
           <ColorPickGrid colors={colors} selected={colorIds} onChange={setColorIds} order={order} onOrder={setOrder} />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        {!flexible&&<div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="m-fabric">{t("brand.fabric")}</Label>
             <Input id="m-fabric" value={fabric} maxLength={500} placeholder="6.1 oz, 100% ring spun cotton" onChange={(e) => setFabric(e.target.value)} />
@@ -364,7 +375,7 @@ export function ModelDialog({
             <Label htmlFor="m-fit">{t("brand.fit")}</Label>
             <Input id="m-fit" value={fit} maxLength={120} placeholder="Relaxed Fit" onChange={(e) => setFit(e.target.value)} />
           </div>
-        </div>
+        </div>}
         <div className="space-y-1.5">
           <Label htmlFor="m-features">{t("brand.features")}</Label>
           <Textarea id="m-features" rows={2} value={features} maxLength={2000} onChange={(e) => setFeatures(e.target.value)} />
