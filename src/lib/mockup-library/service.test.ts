@@ -1,8 +1,9 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/mockup-library/service.test.ts
 // Gecici SQLite; Drive'a hic cikilmaz (Drive bagli degil: Drive adi guncellemeleri sessizce atlanir).
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope, businessBeforeEach as beforeEach } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 
 type Db = typeof import("@/lib/db").prisma;
@@ -14,6 +15,7 @@ let svc: Svc;
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   svc = await import("./service");
 });

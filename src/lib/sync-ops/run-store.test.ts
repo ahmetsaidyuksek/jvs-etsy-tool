@@ -1,8 +1,9 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/sync-ops/run-store.test.ts
 // Gecici SQLite veritabani (gercek dev.db / Turso'ya dokunulmaz).
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope, businessBeforeEach as beforeEach } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 import { buildPlan } from "./types";
 
@@ -13,6 +14,7 @@ let store: typeof import("./run-store");
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   store = await import("./run-store");
 });

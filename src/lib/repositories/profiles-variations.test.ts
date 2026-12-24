@@ -1,8 +1,9 @@
 // Çalıştırma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/repositories/profiles-variations.test.ts
 // Migration (eski veritabanına ekleme) + veri kopyalama + profil repository'sinin genel modelle gidiş-dönüşü. Geçici SQLite; dev.db'ye/Turso'ya dokunmaz.
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { applyMigrations, createScratchDb, listMigrations, type ScratchDb } from "../../test-support/scratch-db";
 import { PRODUCTION_GROUP_PRICES, oldEffectiveCell, productionLegacy } from "../../test-support/production-profile";
 import { listCells } from "@/lib/variations/combos";
@@ -53,9 +54,9 @@ before(async () => {
   // 2) migration'ı uygula (yalnızca ekleme)
   assert.ok(listMigrations().includes(MIGRATION));
   await applyMigrations(scratch.client, [MIGRATION]);
-  // Sonradan ListingProfile'a eklenen sutunlar (repository bunlari okur): marka katalogu modeli
-  await applyMigrations(scratch.client, ["20261208000000_brand_catalog", "20261221000000_profile_models", "20261224000000_profile_model_media", "20261227000000_profile_max_size"]);
+  await applyMigrations(scratch.client, listMigrations().filter(name => name > MIGRATION));
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   repo = await import("./profiles");
 });

@@ -1,8 +1,9 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/trash/service.test.ts
 // Gecici SQLite veritabani + SAHTE Drive/Etsy portlari (gercek Drive/Etsy'ye hic cikilmaz).
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope, businessBeforeEach as beforeEach } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 import type { Ports } from "./service";
 
@@ -36,6 +37,7 @@ function ports(): Ports {
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   svc = await import("./service");
   const model = await import("./model");

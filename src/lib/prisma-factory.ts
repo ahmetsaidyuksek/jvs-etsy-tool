@@ -20,6 +20,6 @@ function temporaryPreviewUrl() {
 }
 
 export function createPrismaClient(): PrismaClient {
-  const adapter = new PrismaLibSql(databaseTarget(process.env, temporaryPreviewUrl));
+  const adapter = new PrismaLibSql({ ...databaseTarget(process.env, temporaryPreviewUrl), intMode: "bigint" });
   return new PrismaClient({ adapter });
 }

@@ -1,7 +1,7 @@
 import "../../test-support/server-only-stub";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createRequire } from "node:module";
+import { seedBusinessScope, inBusinessScope } from "../../test-support/business-test";
 import { createScratchDb } from "../../test-support/scratch-db";
 import { WORKSPACE_ETSY_SHOP_KEY } from "../workspace";
 
@@ -9,18 +9,9 @@ test("existing workspace binds only to its original Etsy shop, with no token or 
   const scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
   process.env.SESSION_SECRET = "local-test-secret-only-".repeat(3);
-  // The fixture runs outside Next. Supply the owner request context only inside this test process.
-  const req = createRequire(__filename);
-  const scopePath = req.resolve("../business-scope");
-  const original = req.cache[scopePath];
   const shop = { id: "legacy:100", source: "legacy", etsyShopId: "100", name: "Test shop" };
-  req.cache[scopePath] = {
-    id: scopePath, filename: scopePath, loaded: true,
-    exports: { getBusinessScope: async () => ({
-      workspaceId: "owner", accountId: "owner", session: { legacyAccess: true },
-      shopRecordId: shop.id, shop, system: false, allShops: false, activeIds: [shop.id],
-    }) },
-  } as unknown as NodeJS.Module;
+  await seedBusinessScope(shop);
+  await inBusinessScope(async () => {
   const { prisma } = await import("@/lib/db");
   const { saveConnection, deleteConnection, getEtsy, getConnectionStatus, makeDbTokenStore } = await import("./index");
   const { boundShopId } = await import("./workspace-shop");
@@ -68,8 +59,7 @@ test("existing workspace binds only to its original Etsy shop, with no token or 
     assert.equal(await prisma.etsyConnection.count(), 0);
   } finally {
     await prisma.$disconnect();
-    if (original) req.cache[scopePath] = original;
-    else delete req.cache[scopePath];
     scratch.cleanup();
   }
+  }, shop);
 });

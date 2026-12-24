@@ -1,7 +1,8 @@
 // Gecici SQLite; Etsy'ye cikilmaz.
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope, businessBeforeEach as beforeEach } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 
 let scratch: ScratchDb;
@@ -11,6 +12,7 @@ let svc: typeof import("./service");
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   svc = await import("./service");
 });

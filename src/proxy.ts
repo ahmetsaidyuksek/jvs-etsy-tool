@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/session-token";
-import { verifyDatabaseSession } from "@/lib/auth/store";
+import { verifyRequestSession } from "@/lib/auth/store";
 import { accessiblePath, isolatedAccountPath, workspacePath } from "@/lib/auth/policy";
 import { needsEmailVerification } from "@/lib/auth/email-policy";
 import { mutationScope, readShopState, SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-view";
@@ -12,7 +12,7 @@ export async function proxy(request: NextRequest) {
       pathname === "/api/cron/purge-trash" || pathname === "/api/cron/backup") return NextResponse.next();
   let session = null;
   const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (token) { try { session = await verifyDatabaseSession(token); } catch { session = null; } }
+  if (token) { try { session = await verifyRequestSession(token); } catch { session = null; } }
   if (session) {
     if (needsEmailVerification(session)) {
       if (pathname.startsWith("/api/")) return NextResponse.json({error:"Email verification required"}, {status:403});
@@ -21,7 +21,10 @@ export async function proxy(request: NextRequest) {
     const mutation = !["GET", "HEAD", "OPTIONS"].includes(request.method);
     const account = isolatedAccountPath(pathname);
     const shared = workspacePath(pathname);
-    const scope = request.headers.get("x-jvs-scope");
+    // Next forwards custom POST headers to a redirect GET after a shop switch.
+    // Action digests apply only to writes. Reads have a separate tab-bound digest.
+    const readScope = request.headers.get("x-jvs-scope");
+    const scope = mutation ? request.headers.get("x-jvs-action-scope") ?? readScope : readScope;
     if (!mutation && !scope && (account || shared)) return NextResponse.next();
     try {
       const { view } = await readShopState(session, request.cookies.get(SHOP_VIEW_COOKIE)?.value);

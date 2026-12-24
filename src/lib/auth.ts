@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/session-token";
-import { issueSession, revokeSession, verifyDatabaseSession, type AuthMethod, type AccountProof } from "@/lib/auth/store";
+import { issueSession, revokeSession, verifyRequestSession, type AuthMethod, type AccountProof } from "@/lib/auth/store";
 import { needsEmailVerification } from "@/lib/auth/email-policy";
 import { SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-view";
 
@@ -31,7 +31,7 @@ export async function deleteSession(): Promise<void> {
 
 export const getSession = cache(async () => {
   const store = await cookies();
-  return verifyDatabaseSession(store.get(SESSION_COOKIE)?.value);
+  return verifyRequestSession(store.get(SESSION_COOKIE)?.value);
 });
 
 export async function requireAccountSession() {

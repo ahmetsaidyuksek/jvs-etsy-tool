@@ -3,8 +3,9 @@
 // Gecici SQLite + sahte (yalniz okuma) Etsy API'si. Etsy'ye yazma yolu sahte API'de HIC yoktur;
 // okuma disindaki her erisim hata verir.
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 import type { EtsyListingState, EtsyShopListing } from "@/lib/etsy/types";
 
@@ -47,6 +48,7 @@ function fakeApi(byState: Partial<Record<EtsyListingState, EtsyShopListing[]>>, 
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   syncAll = await import("./sync-all");
 });

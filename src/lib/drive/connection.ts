@@ -16,9 +16,10 @@ export type GoogleConnectionInfo = {
 };
 
 export async function getConnectionInfo(): Promise<GoogleConnectionInfo | null> {
-  const row = await prisma.googleConnection.findUnique({ where: { id: ID } });
-  if (!row) return null;
-  return { email: row.email, scopes: row.scopes, rootFolderId: row.rootFolderId, rootFolderName: row.rootFolderName };
+  return prisma.googleConnection.findUnique({
+    where: { id: ID },
+    select: { email: true, scopes: true, rootFolderId: true, rootFolderName: true },
+  });
 }
 
 export async function saveGoogleConnection(args: {

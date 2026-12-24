@@ -452,7 +452,7 @@ export function MockupRun({
         return fail(errMsg(err, t("mockupRun.uploadFailed")));
       }
     },
-    [pairByKey, patch, releasePair, t],
+    [pairByKey, patch, releasePair, t, targetShopId],
   );
 
   const startQueue = useCallback(

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { requireSession } from "@/lib/auth";
 import { checkNewOrders, clearNotifications, listNotifications, loadSetup, markAllRead, markRead, unreadCount } from "@/lib/notifications/service";
+import { getSyncBadge } from "@/lib/sync-ops/status";
 import type { NotificationDTO, SetupItem } from "@/lib/notifications/model";
 
 export type NotificationPanel = { setup: SetupItem[]; notifications: NotificationDTO[]; unread: number };
@@ -29,4 +30,12 @@ export async function markNotificationReadAction(id: string): Promise<void> {
 export async function clearNotificationsAction(): Promise<number> {
   await requireSession();
   return clearNotifications();
+}
+
+export async function getHeaderBadgesAction(checkOrders = false) {
+  await requireSession();
+  // Keep automatic order alerts on the existing five-minute cadence, off the initial load.
+  if (checkOrders === true) await checkNewOrders();
+  const [unread, sync] = await Promise.all([unreadCount(), getSyncBadge()]);
+  return { unread, sync };
 }

@@ -1,8 +1,9 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/sales/service.test.ts
 // Gecici SQLite; Etsy'ye cikilmaz (siparisler dogrudan yazilir).
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, before } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 
 type Db = typeof import("@/lib/db").prisma;
@@ -13,6 +14,7 @@ let svc: typeof import("./service");
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   svc = await import("./service");
 });

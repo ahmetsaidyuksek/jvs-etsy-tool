@@ -22,6 +22,7 @@ test("name migration preserves account and credentials; profile update changes o
   const before=(await scratch.client.execute("SELECT id,email,passwordHash,displayName FROM AuthAccount")).rows;
   await applyMigrations(scratch.client,["20270109000000_account_names"]);
   assert.deepEqual((await scratch.client.execute("SELECT id,email,passwordHash,displayName FROM AuthAccount")).rows,before);
+  await applyMigrations(scratch.client,["20270110000000_workspace_shops"]);
   process.env.DATABASE_URL=scratch.url;process.env.SESSION_SECRET="account-profile-test-secret".repeat(2);process.env.VERCEL_ENV="development";delete process.env.AUTH_EMAIL_OTP_REQUIRED;delete process.env.AUTH_OWNER_EMAIL;
   const store=await import("./store"), {prisma}=await import("../db"), {proxy}=await import("../../proxy"), token=await import("../session-token");
   const pass="strong example password";
@@ -35,8 +36,8 @@ test("name migration preserves account and credentials; profile update changes o
   assert.equal((await prisma.authAccount.findUnique({where:{id:"owner"}}))?.displayName,"Former Full Name");
   const req=(path:string)=>new NextRequest("https://preview.example.test"+path,{headers:{cookie:token.SESSION_COOKIE+"="+cookie}});
   assert.equal((await proxy(req("/account"))).headers.get("x-middleware-next"),"1");
-  assert.equal((await proxy(req("/settings"))).headers.get("location"),"https://preview.example.test/workspace");
-  assert.equal((await proxy(req("/api/drive/file/test"))).status,403);
+  assert.equal((await proxy(req("/settings"))).headers.get("x-middleware-next"),"1");
+  assert.equal((await proxy(req("/api/drive/file/test"))).headers.get("x-middleware-next"),"1");
   await store.revokeAllSessions(sess);
   assert.equal(await store.updateAccountNames(sess,"No","Access"),false);
  }finally{scratch.cleanup();for(const[k,v]of Object.entries(prev)){if(v===undefined)delete process.env[k];else process.env[k]=v;}}

@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
 import type { Prisma } from "@/generated/prisma/client";
-import type { AuthSession } from "@/lib/auth/store";
-import { needsEmailVerification } from "@/lib/auth/email-policy";
+import { shopsForRequest, invalidateRequestShops, type AuthSession } from "@/lib/auth/store";
+import { requiresEmailVerification } from "@/lib/auth/email-policy";
 import { OWNER_WORKSPACE_ID, WorkspaceShopError } from "@/lib/workspace";
 import type { EtsyTokens, EtsyTokenStore } from "@/lib/etsy/client";
 import { isShopId } from "@/lib/etsy/workspace-shop";
@@ -21,21 +21,25 @@ const publicFields = {
 } as const;
 type Db = Prisma.TransactionClient;
 export async function authorizeShopSession(db: Db, principal: Principal) {
-  const row = await db.authSession.findUnique({
-    where: { tokenHash: principal.tokenHash },
-    include: { account: { select: {
-      sessionVersion: true, emailVerifiedAt: true,
-      memberships: { where: { workspaceId: principal.workspaceId, role: "owner" }, select: { workspaceId: true } },
-    } } },
+  const { accountId, workspaceId, version, tokenHash } = principal;
+  if ((workspaceId === OWNER_WORKSPACE_ID) !== (accountId === OWNER_WORKSPACE_ID)) throw new ShopAccessError("forbidden");
+  const row = await db.authSession.findFirst({
+    where: {
+      tokenHash, accountId, workspaceId, accountVersion: version, expiresAt: { gt: new Date() },
+      account: {
+        sessionVersion: version,
+        memberships: { some: { workspaceId, role: "owner" } },
+        ...(requiresEmailVerification() ? { emailVerifiedAt: { not: null } } : {}),
+      },
+    },
+    select: { accountId: true },
   });
-  if (!row || row.accountId !== principal.accountId || row.workspaceId !== principal.workspaceId ||
-    row.accountVersion !== principal.version || row.account.sessionVersion !== principal.version ||
-    row.expiresAt <= new Date() || !row.account.memberships.length ||
-    ((principal.workspaceId === OWNER_WORKSPACE_ID) !== (principal.accountId === OWNER_WORKSPACE_ID)) ||
-    needsEmailVerification({ emailVerified: !!row.account.emailVerifiedAt })) throw new ShopAccessError("forbidden");
+  if (!row) throw new ShopAccessError("forbidden");
 }
 
-export async function listWorkspaceShops(principal: Principal) {
+export async function listWorkspaceShops(principal: Principal, fresh = false) {
+  const snapshot = !fresh && shopsForRequest(principal);
+  if (snapshot) return snapshot;
   return prisma.$transaction(async tx => {
     await authorizeShopSession(tx, principal);
     return tx.authWorkspaceShop.findMany({
@@ -63,6 +67,7 @@ function open(workspace: string, shop: string, purpose: "access" | "refresh", ci
 /** Server-only OAuth completion primitive. Identity must originate from verified Etsy getMe/getShop,
  * never from client-submitted shop IDs. No new web route or legacy business access yet. */
 export async function storeVerifiedShop(principal: Principal, identity: VerifiedIdentity) {
+  invalidateRequestShops(principal);
   if (!isShopId(identity.etsyShopId) || !isShopId(identity.etsyUserId) || !identity.name.trim() || !validTokens(identity.tokens)) {
     throw new ShopAccessError("invalidIdentity");
   }
@@ -89,6 +94,7 @@ export async function storeVerifiedShop(principal: Principal, identity: Verified
 
 /** Remove authorization only; the stable shop record remains for future reconnect/history. */
 export async function archiveWorkspaceShop(principal: Principal, shopRecordId: string) {
+  invalidateRequestShops(principal);
   return prisma.$transaction(async tx => {
     await authorizeShopSession(tx, principal);
     const shop = await tx.authWorkspaceShop.findUnique({ where: { workspaceId_id: { workspaceId: principal.workspaceId, id: shopRecordId } } });

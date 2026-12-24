@@ -3,7 +3,7 @@
 import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
 
 import Link from "@/components/ui/navigation-link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Bell, CheckCheck, CheckCircle2, Circle, ExternalLink, Trash2 } from "lucide-react";
 import {
   clearNotificationsAction,
@@ -20,7 +20,6 @@ import type { TranslationKey } from "@/lib/i18n/types";
 import { KIND_TONE, missingSetupCount, type NotificationDTO } from "@/lib/notifications/model";
 import { cn } from "@/lib/utils";
 
-const POLL_MS = 5 * 60_000;
 const TONE_DOT = { good: "bg-emerald-500", info: "bg-sky-500", warn: "bg-amber-500", error: "bg-rose-500" } as const;
 
 function useRelative() {
@@ -79,57 +78,57 @@ function NotificationRow({ n, onRead }: { n: NotificationDTO; onRead: (id: strin
   );
 }
 
-/** Ust cubuktaki bildirim dugmesi: iki bolum (Kurulum, Bildirimler). Rozet = okunmamis bildirim + eksik zorunlu kurulum adimi. */
-export function NotificationBell() {
+// The closed bell shows unread messages plus the most recent setup count,
+// once setup has been checked by opening the sheet.
+export function NotificationBell({ unread, onBadgeChange }: {
+  unread: number;
+  onBadgeChange: (patch: { unread: number }) => void;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"notifications" | "setup">("notifications");
   const [panel, setPanel] = useState<NotificationPanel | null>(null);
   const [pending, start] = useTransition();
 
-  const load = useCallback((check: boolean) => {
-    getNotificationPanelAction({ check })
-      .then(setPanel)
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    const first = setTimeout(() => load(true), 1500);
-    const id = setInterval(() => {
-      if (document.visibilityState === "visible") load(true);
-    }, POLL_MS);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [load]);
+  const request = useRef<Promise<void> | null>(null);
+  function load(check: boolean) {
+    if (request.current) return request.current;
+    request.current = getNotificationPanelAction({ check })
+      .then(result => {
+        setPanel(result);
+        onBadgeChange({ unread: result.unread });
+        if (check && result.unread === 0 && missingSetupCount(result.setup) > 0) setTab("setup");
+      })
+      .catch(() => undefined)
+      .finally(() => { request.current = null; });
+    return request.current;
+  }
 
   const missing = panel ? missingSetupCount(panel.setup) : 0;
-  const unread = panel?.unread ?? 0;
   const badge = unread + missing;
 
   function onOpenChange(o: boolean) {
     setOpen(o);
     if (o) {
-      if (panel && unread === 0 && missing > 0) setTab("setup");
-      load(true);
+      void load(true);
     }
   }
   function readOne(id: string) {
     setPanel((p) => (p ? { ...p, notifications: p.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)), unread: Math.max(0, p.unread - (p.notifications.find((n) => n.id === id && !n.read) ? 1 : 0)) } : p));
+    if (panel?.notifications.some(n => n.id === id && !n.read)) onBadgeChange({ unread: Math.max(0, unread - 1) });
     void markNotificationReadAction(id);
     setOpen(false);
   }
   function readAll() {
     start(async () => {
       await markAllNotificationsReadAction();
-      load(false);
+      await load(false);
     });
   }
   function clearAll() {
     start(async () => {
       await clearNotificationsAction();
-      load(false);
+      await load(false);
     });
   }
 

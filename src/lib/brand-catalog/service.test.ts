@@ -1,8 +1,9 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/brand-catalog/service.test.ts
 // Gecici SQLite; Drive ve Etsy'ye hic cikilmaz.
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope, businessBeforeEach as beforeEach } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 
 type Db = typeof import("@/lib/db").prisma;
@@ -19,6 +20,7 @@ const CC_SIZES = ["S", "M", "L", "XL", "2XL", "3XL", "4XL"];
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   svc = await import("./service");
   lib = await import("@/lib/mockup-library/service");

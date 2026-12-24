@@ -2,8 +2,9 @@
 // 3 varyasyonlu envanter: max_variations_supported=3 yalnızca uygulamanın kendi ilanı için gider; içe aktarılan ilan fetch'ten ÖNCE reddedilir.
 // Genel yazma kilidi yalnızca test geçersiz kılmasıyla açılır (write-guard.ts değiştirilmez).
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope, inBusinessScope } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, before } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 import type { UpdateInventoryInput } from "./types";
 
@@ -46,12 +47,15 @@ function makeApi() {
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
-  ({ prisma } = await import("@/lib/db"));
-  ({ RealEtsyApi } = await import("./client"));
-  ({ EtsyOwnershipError } = await import("./ownership-core"));
-  const d = { description: "d", price: 1000 };
-  await prisma.listing.create({ data: { ...d, title: "Imported", etsyListingId: IMPORTED_ID, origin: "imported" } });
-  await prisma.listing.create({ data: { ...d, title: "App", etsyListingId: APP_ID, origin: "app", etsyCreatedAt: new Date() } });
+  await seedBusinessScope();
+  await inBusinessScope(async () => {
+    ({ prisma } = await import("@/lib/db"));
+    ({ RealEtsyApi } = await import("./client"));
+    ({ EtsyOwnershipError } = await import("./ownership-core"));
+    const d = { description: "d", price: 1000 };
+    await prisma.listing.create({ data: { ...d, title: "Imported", etsyListingId: IMPORTED_ID, origin: "imported" } });
+    await prisma.listing.create({ data: { ...d, title: "App", etsyListingId: APP_ID, origin: "app", etsyCreatedAt: new Date() } });
+  });
 });
 
 after(async () => {

@@ -17,6 +17,15 @@ export type BusinessScope = {
 };
 
 const jobs = new AsyncLocalStorage<BusinessScope>();
+
+// Explicit injection for node:test fixtures only, never an unauthenticated request fallback.
+export function runWithTestScope<T>(scope: BusinessScope, work: () => T): T {
+  if (!process.env.NODE_TEST_CONTEXT || process.env.VERCEL || process.env.VERCEL_ENV ||
+      !/^file:.*\/etsy-scratch-[^/]+\/scratch\.db$/.test(process.env.DATABASE_URL ?? "")) {
+    throw new Error("Isolated SQLite test database required");
+  }
+  return jobs.run(scope, work);
+}
 // Next's request headers object is request-local, including server actions and route handlers.
 const requests = new WeakMap<object, Promise<BusinessScope>>();
 

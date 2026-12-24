@@ -3,8 +3,9 @@
 // Gerçek (geçici) SQLite veritabanı + sahte fetch. Genel yazma kilidi YALNIZCA bu testte, RealEtsyApi'ye
 // enjekte edilen test geçersiz kılmasıyla (writesEnabled) açılır; write-guard.ts değiştirilmez.
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope, inBusinessScope } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 import type { EtsyApi, EtsyTestOverrides } from "./client";
 
@@ -63,21 +64,24 @@ const baseListing = { description: "d", price: 1000 };
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
-  ({ prisma } = await import("@/lib/db"));
-  ({ RealEtsyApi, EtsyApiError } = await import("./client"));
-  ({ EtsyOwnershipError } = await import("./ownership-core"));
-  ({ assertAppOwnedListing, assertAppOwnedSection } = await import("./ownership"));
-  repo = await import("@/lib/repositories/listings");
-  sections = await import("@/lib/repositories/sections");
-  sync = await import("@/lib/sync/listings");
-  bulkSave = await import("@/lib/bulk/save");
-  sectionService = await import("@/lib/sections/service");
+  await seedBusinessScope();
+  await inBusinessScope(async () => {
+    ({ prisma } = await import("@/lib/db"));
+    ({ RealEtsyApi, EtsyApiError } = await import("./client"));
+    ({ EtsyOwnershipError } = await import("./ownership-core"));
+    ({ assertAppOwnedListing, assertAppOwnedSection } = await import("./ownership"));
+    repo = await import("@/lib/repositories/listings");
+    sections = await import("@/lib/repositories/sections");
+    sync = await import("@/lib/sync/listings");
+    bulkSave = await import("@/lib/bulk/save");
+    sectionService = await import("@/lib/sections/service");
 
-  await prisma.listing.create({ data: { ...baseListing, title: "Imported", etsyListingId: IMPORTED_ID, origin: "imported" } });
-  await prisma.listing.create({ data: { ...baseListing, title: "App created", etsyListingId: APP_ID, origin: "app", etsyCreatedAt: new Date() } });
-  await prisma.listing.create({ data: { ...baseListing, title: "No created at", etsyListingId: NO_ETSY_CREATED_ID, origin: "app" } });
-  await prisma.section.create({ data: { name: "Imported Sec", code: "IMS", etsySectionId: IMPORTED_SECTION, origin: "imported" } });
-  await prisma.section.create({ data: { name: "App Sec", code: "APS", etsySectionId: APP_SECTION, origin: "app", etsyCreatedAt: new Date() } });
+    await prisma.listing.create({ data: { ...baseListing, title: "Imported", etsyListingId: IMPORTED_ID, origin: "imported" } });
+    await prisma.listing.create({ data: { ...baseListing, title: "App created", etsyListingId: APP_ID, origin: "app", etsyCreatedAt: new Date() } });
+    await prisma.listing.create({ data: { ...baseListing, title: "No created at", etsyListingId: NO_ETSY_CREATED_ID, origin: "app" } });
+    await prisma.section.create({ data: { name: "Imported Sec", code: "IMS", etsySectionId: IMPORTED_SECTION, origin: "imported" } });
+    await prisma.section.create({ data: { name: "App Sec", code: "APS", etsySectionId: APP_SECTION, origin: "app", etsyCreatedAt: new Date() } });
+  });
 });
 
 after(async () => {

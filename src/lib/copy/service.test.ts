@@ -1,8 +1,9 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/copy/service.test.ts
 // Gecici SQLite veritabani; Drive/Etsy'ye hic cikilmaz (Drive bagli degil yolu test edilir).
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope, businessBeforeEach as beforeEach } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 
 type Db = typeof import("@/lib/db").prisma;
@@ -17,6 +18,7 @@ let createDrafts: typeof import("@/lib/mockup/create-drafts").createDrafts;
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   ({ copyProfile } = await import("@/lib/profile-media/copy-profile"));
   listingCopy = await import("@/lib/repositories/listing-copy");

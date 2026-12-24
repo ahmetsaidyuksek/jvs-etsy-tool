@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "@/components/ui/navigation-link";
-import { useCallback, useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 import { getSyncStatusAction } from "./actions";
 import { SyncStatusList } from "./sync-status-list";
 
-const POLL_MS = 5 * 60_000;
 
 /** Hata > sorun > yok (istemci; sunucudaki overallStatus ile ayni kural). */
 function worst(data: SyncStatusData | null): "error" | "issues" | "ok" {
@@ -22,27 +21,28 @@ function worst(data: SyncStatusData | null): "error" | "issues" | "ok" {
 }
 
 /** Ust cubuk: bildirim zilinin yanindaki Senkron dugmesi; tum senkronlarin durumu ve calistirma. */
-export function SyncPanel() {
+export function SyncPanel({ status, onBadgeChange }: {
+  status: ReturnType<typeof worst>;
+  onBadgeChange: (patch: { sync: ReturnType<typeof worst> }) => void;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<SyncStatusData | null>(null);
 
-  const load = useCallback(() => {
-    getSyncStatusAction().then(setData, () => undefined);
-  }, []);
+  const request = useRef<Promise<void> | null>(null);
+  function load() {
+    if (request.current) return request.current;
+    request.current = getSyncStatusAction()
+      .then(result => {
+        setData(result);
+        onBadgeChange({ sync: worst(result) });
+      })
+      .catch(() => undefined)
+      .finally(() => { request.current = null; });
+    return request.current;
+  }
 
-  useEffect(() => {
-    const first = setTimeout(load, 2000);
-    const id = setInterval(() => {
-      if (document.visibilityState === "visible") load();
-    }, POLL_MS);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [load]);
-
-  const w = worst(data);
+  const w = status;
 
   return (
     <Sheet

@@ -230,9 +230,13 @@ export function scopedClient(db: PrismaClient, template = false): PrismaClient {
           queryArgs(model, operation, input, scope);
           const target = scope.shopRecordId && { workspaceId: scope.workspaceId, shopRecordId: scope.shopRecordId };
           const read = operation.startsWith("find");
-          const picks = read ? JSON.stringify([input.include, input.select]) : "";
+          // An existence check must not open a second connection to load overrides
+          // inside a write transaction. Only project fields that were requested.
+          const select = object(input.select) ? input.select : null;
+          const idOnly = select && Object.keys(select).every(key => key === "id");
+          const picks = read && !idOnly ? JSON.stringify([input.include, input.select]) : "";
           let profiles: Profiles | undefined, sections: Sections | undefined;
-          if (target && read && !template && (model === "ListingProfile" || picks.includes('"profile"'))) {
+          if (target && read && !idOnly && !template && (model === "ListingProfile" || picks.includes('"profile"'))) {
             if (!profileCache.has(scope)) profileCache.set(scope, Promise.all([
               db.shopProfileConfig.findMany({ where: target, select: { profileId: true, overrides: true } }),
               scope.shop?.source === "managed" ? db.authWorkspaceShopSetting.findMany({
@@ -254,7 +258,7 @@ export function scopedClient(db: PrismaClient, template = false): PrismaClient {
             }));
             profiles = await profileCache.get(scope);
           }
-          if (target && read && scope.shop?.source === "managed" && (model === "Section" || picks.includes('"section"'))) {
+          if (target && read && !idOnly && scope.shop?.source === "managed" && (model === "Section" || picks.includes('"section"'))) {
             if (!sectionCache.has(scope)) sectionCache.set(scope, db.shopSection.findMany({ where: target })
               .then(rows => new Map(rows.map(r => [r.sectionId, r]))));
             sections = await sectionCache.get(scope);

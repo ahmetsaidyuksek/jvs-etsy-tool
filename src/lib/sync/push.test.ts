@@ -3,8 +3,9 @@
 // Sahte Etsy (fetch) + sahte Drive (MediaSource) + geçici SQLite. Yazma kilidi YALNIZCA RealEtsyApi'ye enjekte edilen
 // test geçersiz kılmasıyla açılır; write-guard.ts değiştirilmez.
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 import type { MediaMeta, MediaSource } from "./media";
 
@@ -24,6 +25,7 @@ let pers: typeof import("@/lib/personalization");
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   ({ RealEtsyApi } = await import("@/lib/etsy/client"));
   ({ RateLimiter } = await import("@/lib/etsy/rate-limit"));

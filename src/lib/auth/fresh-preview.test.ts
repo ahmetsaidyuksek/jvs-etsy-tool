@@ -7,7 +7,7 @@ const previous={DATABASE_URL:process.env.DATABASE_URL,SESSION_SECRET:process.env
 const email="reserved@example.test",pass="new private workspace password";
 before(async()=>{
  scratch=await createScratchDb();process.env.DATABASE_URL=scratch.url;process.env.SESSION_SECRET="fresh-preview-test-secret".repeat(2);delete process.env.APP_PASSWORD;delete process.env.AUTH_OWNER_EMAIL;process.env.AUTH_EMPTY_OWNER_SIGNUP="1";process.env.VERCEL_ENV="development";
- store=await import("./store");({prisma}=await import("../db"));
+ store=await import("./store");({platformPrisma:prisma}=await import("../db"));
 });
 after(async()=>{scratch.cleanup();for(const[k,v]of Object.entries(previous)){if(v===undefined)delete process.env[k];else process.env[k]=v;}});
 test("first owner can register without a shared password or reserved email only when all business tables are empty",async()=>{

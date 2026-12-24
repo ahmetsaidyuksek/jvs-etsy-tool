@@ -1,6 +1,7 @@
 import "../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope } from "../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, test } from "node:test";
+import { after, before } from "node:test";
 import { createScratchDb, type ScratchDb } from "../test-support/scratch-db";
 import type { ListingDefaults } from "./settings";
 
@@ -20,6 +21,7 @@ const changed: ListingDefaults = {
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma: db } = await import("@/lib/db"));
   settings = await import("./settings");
 });

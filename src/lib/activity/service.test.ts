@@ -1,8 +1,10 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/activity/service.test.ts
 // Gecici SQLite veritabani; gercek dev.db'ye ya da Turso'ya dokunmaz.
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope, businessBeforeEach as beforeEach } from "../../test-support/business-test";
+import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-import { after, before, beforeEach, describe, test } from "node:test";
+import { after, before, describe } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 
 type Db = typeof import("@/lib/db").prisma;
@@ -15,6 +17,7 @@ let search: typeof import("../search/service");
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   log = await import("./log");
   svc = await import("./service");
@@ -56,7 +59,9 @@ describe("logActivity", () => {
 });
 
 describe("listActivity / purgeOldActivity", () => {
-  test("filtre, sayfalama ve varlik baglantisi (yalniz hala var olan)", async () => {
+  test("filtre, sayfalama ve varlik baglantisi (yalniz hala var olan)", async (ctx) => {
+    const nextHeaders = createRequire(__filename)("next/headers");
+    ctx.mock.method(nextHeaders, "cookies", async () => new Map());
     const section = await prisma.section.create({ data: { name: "Halloween", code: "HAL" } });
     await log.logActivity({ action: "edit.sku_move", entityType: "section", entityId: section.id, label: "Bolum duzenlendi" });
     await log.logActivity({ action: "edit.sku_move", entityType: "section", entityId: "silinmis", label: "Silinmis bolum" });

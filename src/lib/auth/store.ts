@@ -223,23 +223,76 @@ export async function issueSession(account: AccountProof, method: AuthMethod): P
   return token;
 }
 
-export async function verifyDatabaseSession(token: string | null | undefined): Promise<AuthSession | null> {
+export type SessionShop = Pick<import("@/generated/prisma/client").AuthWorkspaceShop,
+  "id" | "etsyShopId" | "name" | "source" | "archivedAt" | "createdAt" | "updatedAt">;
+
+// A snapshot belongs to the exact verified object, never to a user ID, token or global TTL.
+const requestShops = new WeakMap<object, SessionShop[]>();
+export function shopsForRequest(session: object) { return requestShops.get(session); }
+export function invalidateRequestShops(session: object) { requestShops.delete(session); }
+
+type SessionRow = {
+  email: string; displayName: string | null; firstName: string | null; lastName: string | null;
+  verified: bigint; googleEmail: string | null; linked: bigint; hasPassword: bigint;
+  workspaceName: string; version: bigint; method: AuthMethod; issued: string; expires: string;
+  shopId: string | null; shopName: string | null; etsyShopId: string;
+  source: string; archived: string | null; created: string; updated: string;
+};
+
+function sessionDate(value: string): Date {
+  // libSQL may store SQLite timestamps as milliseconds or ISO strings.
+  return new Date(/^\d+$/.test(value) ? Number(value) : value);
+}
+
+async function verifiedSnapshot(token: string | null | undefined, rememberShops: boolean): Promise<AuthSession | null> {
   const envelope = await verifySessionEnvelope(token);
   if (!envelope) return null;
-  const row = await prisma.authSession.findUnique({ where: { tokenHash: digest(envelope.sessionId) }, include: { account: { select: {
-    id:true, email:true, displayName:true, firstName:true, lastName:true, emailVerifiedAt:true, passwordHash:true, googleSubject:true, googleEmail:true, sessionVersion:true,
-    memberships:{where:{workspaceId:envelope.workspaceId,role:"owner"},include:{workspace:true}}
-  } } } });
-  const member = row?.account.memberships[0];
-  if (!row || !member || row.accountId !== envelope.accountId || row.account.id !== envelope.accountId || row.workspaceId !== envelope.workspaceId ||
-      member.workspaceId !== envelope.workspaceId || row.expiresAt <= new Date() || row.accountVersion !== row.account.sessionVersion ||
-      (row.method === "google" && !row.account.googleSubject) || (row.method === "password" && !row.account.passwordHash) ||
-      (row.method !== "password" && row.method !== "google") || ((row.workspaceId === OWNER_WORKSPACE_ID) !== (row.accountId === OWNER_ID))) return null;
-  return { sub: row.accountId, accountId: row.accountId, workspaceId: row.workspaceId, workspaceName: member.workspace.name, role: "owner",
-    email: row.account.email, displayName: row.account.displayName, ...profileNames(row.account), emailVerified: !!row.account.emailVerifiedAt,
-    googleEmail: row.account.googleEmail, googleLinked: !!row.account.googleSubject, hasPassword: !!row.account.passwordHash,
-    version: row.accountVersion, tokenHash: row.tokenHash, method: row.method, createdAt: row.createdAt,
-    legacyAccess: row.accountId === OWNER_ID && row.workspaceId === OWNER_WORKSPACE_ID };
+  const { accountId, workspaceId } = envelope;
+  if ((workspaceId === OWNER_WORKSPACE_ID) !== (accountId === OWNER_ID)) return null;
+  const tokenHash = digest(envelope.sessionId);
+  // One parameterized round trip. Never select a password hash or a shop credential.
+  const rows = await prisma.$queryRaw<SessionRow[]>`
+    SELECT a.email, a.displayName, a.firstName, a.lastName, a.googleEmail,
+           a.emailVerifiedAt IS NOT NULL AS verified, COALESCE(a.googleSubject, '') <> '' AS linked,
+           COALESCE(a.passwordHash, '') <> '' AS hasPassword, w.name AS workspaceName,
+           s.accountVersion AS version, s.method, CAST(s.createdAt AS TEXT) AS issued,
+           CAST(s.expiresAt AS TEXT) AS expires, sh.id AS shopId, sh.name AS shopName,
+           sh.etsyShopId, sh.source, CAST(sh.archivedAt AS TEXT) AS archived,
+           CAST(sh.createdAt AS TEXT) AS created, CAST(sh.updatedAt AS TEXT) AS updated
+      FROM AuthSession s
+      JOIN AuthAccount a ON a.id = s.accountId AND a.sessionVersion = s.accountVersion
+      JOIN AuthMembership m ON m.accountId = s.accountId AND m.workspaceId = s.workspaceId AND m.role = 'owner'
+      JOIN AuthWorkspace w ON w.id = m.workspaceId
+      LEFT JOIN AuthWorkspaceShop sh ON sh.workspaceId = w.id
+     WHERE s.tokenHash = ${tokenHash} AND s.accountId = ${accountId} AND s.workspaceId = ${workspaceId}
+       AND ((s.method = 'password' AND COALESCE(a.passwordHash, '') <> '')
+         OR (s.method = 'google' AND COALESCE(a.googleSubject, '') <> ''))
+     ORDER BY sh.archivedAt, sh.createdAt, sh.id`;
+  const row = rows[0];
+  if (!row || !(sessionDate(row.expires).getTime() > Date.now())) return null;
+  const session: AuthSession = {
+    sub: accountId, accountId, workspaceId, workspaceName: row.workspaceName, role: "owner",
+    email: row.email, displayName: row.displayName, ...profileNames(row), emailVerified: !!Number(row.verified),
+    googleEmail: row.googleEmail, googleLinked: !!Number(row.linked), hasPassword: !!Number(row.hasPassword),
+    version: Number(row.version), tokenHash, method: row.method, createdAt: sessionDate(row.issued),
+    legacyAccess: accountId === OWNER_ID && workspaceId === OWNER_WORKSPACE_ID,
+  };
+  if (rememberShops && !needsEmailVerification(session)) {
+    requestShops.set(session, rows.flatMap(r => r.shopId === null ? [] : [{
+      id: r.shopId, name: r.shopName, source: r.source, etsyShopId: r.etsyShopId,
+      archivedAt: r.archived === null ? null : sessionDate(r.archived),
+      createdAt: sessionDate(r.created), updatedAt: sessionDate(r.updated),
+    }]));
+  }
+  return session;
+}
+
+export function verifyDatabaseSession(token: string | null | undefined) {
+  return verifiedSnapshot(token, false);
+}
+
+export function verifyRequestSession(token: string | null | undefined) {
+  return verifiedSnapshot(token, true);
 }
 
 export async function revokeSession(token: string | undefined | null): Promise<void> {

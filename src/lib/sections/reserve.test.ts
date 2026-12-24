@@ -1,8 +1,9 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/sections/reserve.test.ts
 // Gecici SQLite veritabani: SKU numarasi ayirma silinmis SKU bosluklarini once doldurur.
 import "../../test-support/server-only-stub";
+import { businessTest as test, seedBusinessScope, businessBeforeEach as beforeEach } from "../../test-support/business-test";
 import assert from "node:assert/strict";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before } from "node:test";
 import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
 
 type Db = typeof import("@/lib/db").prisma;
@@ -15,6 +16,7 @@ let getSection: typeof import("@/lib/repositories/sections").getSection;
 before(async () => {
   scratch = await createScratchDb();
   process.env.DATABASE_URL = scratch.url;
+  await seedBusinessScope();
   ({ prisma } = await import("@/lib/db"));
   ({ reserveSkus, reserveSkuNumber } = await import("@/lib/sections/service"));
   ({ getSection } = await import("@/lib/repositories/sections"));

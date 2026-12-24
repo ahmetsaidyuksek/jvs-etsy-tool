@@ -30,7 +30,7 @@ export async function getShopApi(session: AuthSession, recordId: string): Promis
   if(conn?.shopId!==shop.etsyShopId||await boundShopId()!==shop.etsyShopId)throw new ShopAccessError("connectionChanged");
   const tokens=makeDbTokenStore(shop.etsyShopId,conn.userId);
   const stillActive=async()=>{
-    if(!(await listWorkspaceShops(session)).some(s=>s.id===shop.id&&s.source==="legacy"&&!s.archivedAt&&s.etsyShopId===shop.etsyShopId))throw new ShopAccessError("unavailable");
+    if(!(await listWorkspaceShops(session, true)).some(s=>s.id===shop.id&&s.source==="legacy"&&!s.archivedAt&&s.etsyShopId===shop.etsyShopId))throw new ShopAccessError("unavailable");
   };
   return new RealEtsyApi({load:async()=>{await stillActive();return tokens.load();},save:async t=>{await stillActive();return tokens.save(t);}},shop.etsyShopId);
 }

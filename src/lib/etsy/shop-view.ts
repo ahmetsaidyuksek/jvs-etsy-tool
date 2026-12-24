@@ -58,7 +58,10 @@ export function mutationScope(session: AuthSession, view: ShopView) {
 
 export async function assertMutationScope(session: AuthSession, view: ShopView) {
   const requestHeaders = await headers();
-  if ((requestHeaders.has("next-action") || requestHeaders.has("x-jvs-scope")) && requestHeaders.get("x-jvs-scope") !== mutationScope(session, view)) {
+  const action = requestHeaders.has("next-action");
+  const readScope = requestHeaders.get("x-jvs-scope");
+  const scope = action ? requestHeaders.get("x-jvs-action-scope") ?? readScope : readScope;
+  if ((action || scope !== null) && scope !== mutationScope(session, view)) {
     throw new Error("Shop selection changed");
   }
 }

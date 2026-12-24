@@ -24,9 +24,19 @@ export function dashboardRange(params:Record<string,unknown>,now=new Date()):Das
 export function rangeSeconds(range:DashboardRange,now=new Date()){
   return {min:Math.floor(+date(range.from)!/1000),max:Math.min(Math.floor((+date(range.to)!+DAY-1000)/1000),Math.floor(+now/1000))};
 }
-export function currencyScale(currency:string):number|null{
-  if(!/^[A-Z]{3}$/.test(currency))return null;
-  try {return 10**(new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits??2);}catch{return null;}
+const scales = new Map<string, number>();
+export function currencyScale(currency: string): number | null {
+  if (!/^[A-Z]{3}$/.test(currency)) return null;
+  const existing = scales.get(currency);
+  if (existing !== undefined) return existing;
+  try {
+    const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+    const scale = 10 ** digits;
+    if (scales.size < 256) scales.set(currency, scale);
+    return scale;
+  } catch {
+    return null;
+  }
 }
 export function minor(m:EtsyMoney|null|undefined,currency:string):number|null{
   const scale=currencyScale(currency);
@@ -87,21 +97,29 @@ export async function scanShopReceipts(api:ShopReadApi,shop:ShopRecord,currency:
   }
   return summarizeReceipts(receipts,shop,currency,complete,range);
 }
-export async function fetchDashboardMetrics(api:ShopReadApi,shop:ShopRecord,range:DashboardRange){
-  const info=await fetchShopInfo(api,shop);
-  const [states,receipts]=await Promise.all([
-    Promise.all(LIST_STATES.map(async state=>{
-      if(state==="active"&&info.active!==null)return [state,info.active] as const;
-      try{const page=await api.getShopListings({state,limit:25,offset:0,includeImages:false});return [state,Number.isSafeInteger(page.count)&&page.count>=0?page.count:null] as const;}
-      catch{return [state,null] as const;}
-    })),
-    scanShopReceipts(api,shop,info.currency,range).catch(()=>null)
-  ]);
-  const listingCounts=Object.fromEntries(states) as ListingCounts;
-  const total=Object.values(listingCounts).every(n=>n!==null)?Object.values(listingCounts).reduce<number>((n,x)=>n+(x??0),0):null;
-  return {info,listingCounts,totalListings:total,receipts};
+export type ShopInfo = Awaited<ReturnType<typeof fetchShopInfo>>;
+export async function fetchListingCounts(api: ShopReadApi, info: ShopInfo) {
+  const states = await Promise.all(LIST_STATES.map(async state => {
+    if (state === "active" && info.active !== null) return [state, info.active] as const;
+    try {
+      // Etsy returns the whole state count even for a one-row page.
+      const page = await api.getShopListings({ state, limit: 1, offset: 0, includeImages: false });
+      return [state, Number.isSafeInteger(page.count) && page.count >= 0 ? page.count : null] as const;
+    } catch {
+      return [state, null] as const;
+    }
+  }));
+  const listingCounts = Object.fromEntries(states) as ListingCounts;
+  const values = Object.values(listingCounts);
+  const totalListings = values.every(n => n !== null) ? values.reduce<number>((n, x) => n + (x ?? 0), 0) : null;
+  return { listingCounts, totalListings };
 }
-export type DashboardMetrics=Awaited<ReturnType<typeof fetchDashboardMetrics>>;
+
+export type DashboardMetrics = Awaited<ReturnType<typeof fetchListingCounts>> & {
+  info: ShopInfo;
+  receipts: ReceiptTotals | null;
+};
+
 export type ExpenseValues={etsyFees:number;production:number;shipping:number;ads:number;other:number};
 export const EXPENSE_KEYS=["etsyFees","production","shipping","ads","other"] as const;
 export const expenseTotal=(x:ExpenseValues)=>EXPENSE_KEYS.reduce((n,k)=>n+x[k],0);

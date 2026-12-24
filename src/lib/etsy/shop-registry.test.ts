@@ -69,7 +69,8 @@ test("managed shops are tenant-scoped, archive preserves identity, credentials e
     assert.deepEqual((await listWorkspaceShops(b)).map(x=>x.id),[sb.id]);
     assert.deepEqual(await listWorkspaceShops(owner),[]);
     assert.ok(!("accessToken" in sa));
-    const base=await getListingDefaults();
+    const { withJobScope } = await import("../business-scope");
+    const base=await withJobScope("owner",null,()=>getListingDefaults());
     await writeManagedSettings(a,sa.id,listingDefaultsEntries({...base,shippingProfileId:"301",productionPartnerIds:["501"]}));
     await writeManagedSettings(a,sa2.id,listingDefaultsEntries({...base,shippingProfileId:"302",productionPartnerIds:["502"]}));
     await writeManagedSettings(a,sa.id,listingDefaultsEntries({...base,shippingProfileId:"999",productionPartnerIds:["503"]},"production"));
@@ -77,7 +78,7 @@ test("managed shops are tenant-scoped, archive preserves identity, credentials e
     assert.equal((await getListingDefaults(rows)).shippingProfileId,"301");
     assert.deepEqual((await getListingDefaults(rows)).productionPartnerIds,["503"]);
     assert.equal((await getListingDefaults(await readManagedSettings(a,sa2.id))).shippingProfileId,"302");
-    assert.deepEqual(await getListingDefaults(),base);
+    assert.deepEqual(await withJobScope("owner",null,()=>getListingDefaults()),base);
     await writeManagedSettings(a,sa.id,[["fee_listing_cents","44"],["cost_defaults",JSON.stringify({print:9})]]);
     assert.equal((await getFeeConfig(await readManagedSettings(a,sa.id))).listingFeeCents,44);
     assert.equal((await getCostDefaults(await readManagedSettings(a,sa.id))).print,9);
@@ -110,7 +111,7 @@ test("managed shops are tenant-scoped, archive preserves identity, credentials e
     assert.equal(reconnected.id,sa.id); assert.equal(reconnected.archivedAt,null);
     assert.equal((await getListingDefaults(await readManagedSettings(a,sa.id))).shippingProfileId,"301");
     assert.equal((await makeManagedShopTokenStore(a,sa.id).load()).accessToken,"access-reconnected");
-    const backup=await collectBackup();
+    const backup=await withJobScope("owner",null,()=>collectBackup());
     assert.deepEqual(backup.tables.AuthWorkspaceShopSetting.rows, []);
     assert.deepEqual(backup.scope.shops, []);
     assert.ok(!("AuthWorkspaceShop" in backup.tables)); assert.ok(!("AuthWorkspaceShopCredential" in backup.tables));

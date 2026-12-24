@@ -7,7 +7,7 @@ import { ALL_SYNC_ORDER } from "./all";
 import { isDriveConnected, isEtsyConnected } from "./connections";
 import { ETSY_KINDS } from "./health-check";
 import { getLatestRuns } from "./run-store";
-import type { SyncKind } from "./types";
+import { SYNC_KINDS, type SyncKind } from "./types";
 
 export type SyncItemId = "listings" | "sales" | SyncKind;
 export type SyncItemStatus = "ok" | "issues" | "error" | "skipped" | "never";
@@ -32,6 +32,33 @@ export type SyncStatusData = { items: SyncStatusItem[]; nightlyAt: string | null
 export function overallStatus(items: readonly Pick<SyncStatusItem, "status">[]): "error" | "issues" | "ok" {
   if (items.some((i) => i.status === "error")) return "error";
   if (items.some((i) => i.status === "issues")) return "issues";
+  return "ok";
+}
+
+// Badge reads never resolve credentials, parse run summaries or fetch sales.
+export async function getSyncBadge(): Promise<ReturnType<typeof overallStatus>> {
+  const [latest, log] = await Promise.all([
+    prisma.syncRun.groupBy({
+      by: ["kind"],
+      where: { kind: { in: [...SYNC_KINDS] } },
+      _max: { startedAt: true },
+    }),
+    prisma.activityLog.findFirst({
+      where: { action: "sync.listings" },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true, level: true },
+    }),
+  ]);
+  const runs = latest.length ? await prisma.syncRun.findMany({
+    where: { OR: latest.map(row => ({ kind: row.kind, startedAt: row._max.startedAt! })) },
+    select: { status: true },
+  }) : [];
+  if (runs.some(row => row.status === "error")) return "error";
+  if (runs.some(row => row.status === "issues")) return "issues";
+  if (log?.level === "warn") {
+    const newer = await prisma.listing.findFirst({ where: { lastSyncedAt: { gt: log.createdAt } }, select: { id: true } });
+    if (!newer) return "issues";
+  }
   return "ok";
 }
 

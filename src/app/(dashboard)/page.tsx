@@ -1,4 +1,6 @@
 import { connection } from "next/server";
+import Link from "@/components/ui/navigation-link";
+import { ChevronRight } from "lucide-react";
 import { Suspense } from "react";
 import { InboxView, StatusPill } from "@/components/inbox/inbox-view";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -53,7 +55,33 @@ function InboxSkeleton() {
 async function DashboardContent({searchParams}:{searchParams:Promise<Record<string,unknown>>}){
   await connection();
   const session=await requireAccountSession(),state=await currentShopState(session),{t}=await getT();
-  return <><PerformanceDashboard session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>{state.shops.some(s => s.id === state.view.selectedId && !s.archivedAt)&&<details className="rounded-xl border bg-card p-4"><summary className="cursor-pointer text-sm font-medium">{t("shopDash.operations")}</summary><div className="mt-4"><Suspense fallback={<InboxSkeleton/>}><InboxContent/></Suspense></div></details>}</>;
+  const params = await searchParams;
+  const selected = state.shops.some(shop => shop.id === state.view.selectedId && !shop.archivedAt);
+  const expanded = params.operations === "1";
+  const query = new URLSearchParams();
+  for (const key of ["p", "from", "to"]) {
+    const value = params[key];
+    if (typeof value === "string") query.set(key, value);
+  }
+  if (!expanded) query.set("operations", "1");
+  const href = "/" + (query.size ? "?" + query : "") + "#operations";
+  return (
+    <>
+      <PerformanceDashboard session={session} shops={state.shops} selectedId={state.view.selectedId} params={params}/>
+      {selected && (
+        <section id="operations" className="scroll-mt-16 rounded-xl border bg-card p-4">
+          <Link href={href} prefetch={false} replace aria-expanded={expanded} aria-controls="operations-content"
+            className="flex items-center gap-2 text-sm font-medium">
+            <ChevronRight aria-hidden className={expanded ? "size-4 rotate-90" : "size-4"}/>
+            {t("shopDash.operations")}
+          </Link>
+          <div id="operations-content" hidden={!expanded}>
+            {expanded && <div className="mt-4"><Suspense fallback={<InboxSkeleton/>}><InboxContent/></Suspense></div>}
+          </div>
+        </section>
+      )}
+    </>
+  );
 }
 export default function HomePage({searchParams}:{searchParams:Promise<Record<string,unknown>>}) {
   return (

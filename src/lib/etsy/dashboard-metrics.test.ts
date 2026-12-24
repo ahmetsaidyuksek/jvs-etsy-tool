@@ -13,6 +13,7 @@ test("dashboard aggregates only paid matching receipts, uses Etsy divisor, exclu
   const {issueSession,verifyDatabaseSession}=await import("@/lib/auth/store");
   const {storeVerifiedShop,archiveWorkspaceShop}=await import("./shop-registry");
   const {collectBackup}=await import("@/lib/backup/service");
+  const {withJobScope}=await import("@/lib/business-scope");
   try{
     const now=new Date("2026-12-24T12:00:00Z"),range=dashboardRange({p:"7"},now);
     assert.deepEqual(range,{from:"2026-12-18",to:"2026-12-24",preset:"7"});
@@ -55,7 +56,7 @@ test("dashboard aggregates only paid matching receipts, uses Etsy divisor, exclu
     await archiveWorkspaceShop(a,shop.id);
     await assert.rejects(saveShopExpenses(a,shop.id,range,"USD",values));
     assert.equal(await prisma.authWorkspaceShopExpense.count({where:{shopRecordId:shop.id}}),1);
-    assert.deepEqual((await collectBackup()).tables.AuthWorkspaceShopExpense.rows, []);
+    assert.deepEqual((await withJobScope(b.workspaceId,null,()=>collectBackup())).tables.AuthWorkspaceShopExpense.rows, []);
     const fk=await scratch.client.execute("PRAGMA foreign_key_check");assert.equal(fk.rows.length,0);
     const names=(await scratch.client.execute("SELECT name FROM sqlite_master WHERE type='table'")).rows.map(r=>r.name);assert.ok(names.includes("AuthWorkspaceShopExpense"));
     await assert.rejects(prisma.authWorkspaceShopExpense.create({data:{workspaceId:b.workspaceId,shopRecordId:shop.id,from:range.from,to:range.to,currency:"USD",etsyFees:BigInt(0),production:BigInt(0),shipping:BigInt(0),ads:BigInt(0),other:BigInt(0)}}));

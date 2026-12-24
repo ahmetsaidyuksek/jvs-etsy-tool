@@ -10,10 +10,10 @@ function PendingHint() {
   return <span hidden aria-hidden="true" data-ux-link-pending={pending ? "true" : undefined} />;
 }
 
-/** Keeps Next Link's native behavior, prefetch, keyboard and modified-click support. */
+/** Dynamic workspace links require a session lookup. Only prefetch when explicitly requested. */
 export default function Link({ children, ...props }: ComponentProps<typeof NextLink>) {
   return (
-    <NextLink data-ux-link="" {...props}>
+    <NextLink prefetch={false} data-ux-link="" {...props}>
       {children}
       <PendingHint />
     </NextLink>

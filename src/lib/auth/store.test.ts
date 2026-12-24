@@ -55,10 +55,10 @@ test("signups have unique workspaces and cannot access or claim legacy applicati
   for(const token of [aliceCookie,bobCookie]){
     for(const path of ["/","/catalog","/listings","/settings","/designs","/new-product","/sales"]){
       const response=await proxy(request(path,token));
-      assert.equal(response.status,307,path);assert.equal(response.headers.get("location"),"https://preview.example.test/workspace");
+      assert.equal(response.headers.get("x-middleware-next"),"1",path);
     }
     assert.equal((await proxy(request("/api/bulk/export",token))).status,403);
-    assert.equal((await proxy(request("/api/drive/file/fixture",token))).status,403);
+    assert.equal((await proxy(request("/api/drive/file/fixture",token))).headers.get("x-middleware-next"),"1");
     assert.equal((await proxy(request("/workspace",token))).headers.get("x-middleware-next"),"1");
     assert.equal((await proxy(request("/settings/account",token))).headers.get("x-middleware-next"),"1");
   }
@@ -70,6 +70,7 @@ test("signups have unique workspaces and cannot access or claim legacy applicati
   assert.equal(await store.verifyDatabaseSession(await tokenLib.signSessionToken(e.sessionId,bob.id,bob.workspaceId)),null);
   assert.ok(await store.revokeAllSessions(aliceSession));
   assert.equal(await store.verifyDatabaseSession(aliceCookie),null);
+  assert.equal((await proxy(request("/api/drive/file/fixture",aliceCookie))).status,401);
   assert.ok(await store.verifyDatabaseSession(bobCookie));
   assert.ok(await store.verifyDatabaseSession(ownerCookie));
 });
