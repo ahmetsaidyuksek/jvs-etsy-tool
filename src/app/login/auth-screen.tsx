@@ -11,16 +11,21 @@ import { getGoogleAuthConfig } from "@/lib/auth/google";
 import { LanguageSwitch } from "@/components/language-switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoginForm } from "./login-form";
+import { EmailFlowForm } from "./email-flow-form";
+import { needsEmailVerification, requiresEmailVerification } from "@/lib/auth/email-policy";
 
-export async function AuthBody({ registration = false }: { registration?: boolean }) {
+export async function AuthBody({ registration = false, emailFlow }: { registration?: boolean; emailFlow?: "verify"|"reset" }) {
   await connection();
   const { t } = await getT();
   let ready = isAuthConfigured(), signup = false;
-  let destination: string | null = null;
+  let destination: string | null = null, email: string | undefined;
   if (ready) {
     try {
       const [session, open] = await Promise.all([getSession(), canRegister()]);
-      destination = session ? (session.legacyAccess ? "/" : "/workspace") : null;
+      email = session?.email;
+      if(emailFlow==="verify") destination=!session?"/login":needsEmailVerification(session)?null:session.legacyAccess?"/":"/workspace";
+      else if(emailFlow==="reset") destination=requiresEmailVerification()?null:"/login";
+      else destination = session ? (needsEmailVerification(session)?"/verify-email":session.legacyAccess ? "/" : "/workspace") : null;
       signup = open;
     } catch { ready = false; }
   }
@@ -52,11 +57,11 @@ export async function AuthBody({ registration = false }: { registration?: boolea
       <div className="flex flex-1 items-center justify-center px-5 sm:px-10 py-8">
         <Card className="w-full max-w-md border-0 shadow-none bg-transparent">
           <CardHeader className="px-0 gap-2">
-            <CardTitle className="text-3xl font-semibold tracking-tight">{registration ? t("login.registerTitle") : t("login.title")}</CardTitle>
-            <CardDescription className="text-base">{registration ? t("login.registerDescription") : t("login.welcomeBack")}</CardDescription>
+            <CardTitle className="text-3xl font-semibold tracking-tight">{emailFlow==="verify"?t("login.verifyTitle"):emailFlow==="reset"?t("login.resetTitle"):registration ? t("login.registerTitle") : t("login.title")}</CardTitle>
+            <CardDescription className="text-base">{emailFlow==="verify"?t("login.verifyDescription"):emailFlow==="reset"?t("login.resetDescription"):registration ? t("login.registerDescription") : t("login.welcomeBack")}</CardDescription>
           </CardHeader>
           <CardContent className="px-0 pt-2">
-            {ready ? <LoginForm registration={registration} registrationOpen={signup} googleConfigured={!!getGoogleAuthConfig()} /> :
+            {ready ? emailFlow?<EmailFlowForm mode={emailFlow} email={email}/>:<LoginForm registration={registration} registrationOpen={signup} googleConfigured={!!getGoogleAuthConfig()} otpRequired={requiresEmailVerification()} /> :
               <p role="alert" className="text-sm text-destructive">{t("login.configMissing")}</p>}
           </CardContent>
         </Card>
@@ -64,6 +69,6 @@ export async function AuthBody({ registration = false }: { registration?: boolea
     </section>
   </main>;
 }
-export function AuthScreen({ registration = false }: { registration?: boolean }) {
-  return <Suspense fallback={<main className="grid min-h-svh lg:grid-cols-2"><div className="hidden lg:block bg-[#142331]" /><div className="flex items-center justify-center p-6"><Skeleton className="h-80 w-full max-w-md rounded-xl" /></div></main>}><AuthBody registration={registration} /></Suspense>;
+export function AuthScreen({ registration = false, emailFlow }: { registration?: boolean; emailFlow?: "verify"|"reset" }) {
+  return <Suspense fallback={<main className="grid min-h-svh lg:grid-cols-2"><div className="hidden lg:block bg-[#142331]" /><div className="flex items-center justify-center p-6"><Skeleton className="h-80 w-full max-w-md rounded-xl" /></div></main>}><AuthBody registration={registration} emailFlow={emailFlow} /></Suspense>;
 }

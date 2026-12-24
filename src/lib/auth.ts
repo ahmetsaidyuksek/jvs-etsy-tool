@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/session-token";
 import { issueSession, revokeSession, verifyDatabaseSession, type AuthMethod, type AccountProof } from "@/lib/auth/store";
+import { needsEmailVerification } from "@/lib/auth/email-policy";
 
 export const sessionCookieOptions = () => ({
   httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_MAX_AGE,
@@ -33,6 +34,7 @@ export const getSession = cache(async () => {
 export async function requireAccountSession() {
   const session = await getSession();
   if (!session) redirect("/login");
+  if (needsEmailVerification(session)) redirect("/verify-email");
   return session;
 }
 

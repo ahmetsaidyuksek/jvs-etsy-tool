@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { OWNER_WORKSPACE_ID } from "@/lib/workspace";
 import { SESSION_MAX_AGE, signSessionToken, verifySessionEnvelope, isAuthConfigured } from "@/lib/session-token";
 import { hashPassword, hashBootstrapPassword, normalizeEmail, validLoginPassword, validPassword, verifyBootstrapPassword, verifyPassword } from "./password";
+import { consumeEmailCode } from "./email-otp";
+import { requiresEmailVerification, needsEmailVerification } from "./email-policy";
 
 export const OWNER_ID = OWNER_WORKSPACE_ID;
 export type AuthMethod = "password" | "google";
@@ -84,7 +86,7 @@ export async function authenticateAccount(emailInput: unknown, password: unknown
   return account && valid ? proofFor(account) : null;
 }
 
-async function createWorkspaceAccount(input: { email: string; name: string; passwordHash: string; googleSubject?: string; googleEmail?: string }): Promise<AccountProof | null> {
+async function createWorkspaceAccount(input: { email: string; name: string; passwordHash: string; googleSubject?: string; googleEmail?: string; verifiedEmail?: boolean }): Promise<AccountProof | null> {
   // Protect the reserved existing workspace even if an email is used maliciously.
   if (!await canRegister() || input.email === reservedOwnerEmail()) return null;
   const id = randomId();
@@ -95,7 +97,7 @@ async function createWorkspaceAccount(input: { email: string; name: string; pass
       const account = await tx.authAccount.create({ data: {
         id, email: input.email, displayName: input.name, passwordHash: input.passwordHash,
         googleSubject: input.googleSubject, googleEmail: input.googleEmail,
-        emailVerifiedAt: input.googleSubject ? new Date() : null,
+        emailVerifiedAt: input.googleSubject || input.verifiedEmail ? new Date() : null,
       } });
       await tx.authWorkspace.create({ data: { id: workspaceId, name: input.name } });
       await tx.authMembership.create({ data: { accountId: id, workspaceId, role: "owner" } });
@@ -122,7 +124,7 @@ function emptyOwnerSignupEnabled(email: string): boolean {
   return emptyOwnerSignupFlag() && (!reserved || reserved === email);
 }
 
-async function createEmptyOwner(input: { email: string; name: string; passwordHash: string; googleSubject?: string; googleEmail?: string }): Promise<AccountProof | null> {
+async function createEmptyOwner(input: { email: string; name: string; passwordHash: string; googleSubject?: string; googleEmail?: string; verifiedEmail?: boolean }): Promise<AccountProof | null> {
   if (!emptyOwnerSignupEnabled(input.email) || !await canRegister()) return null;
   const model = (prisma as unknown as { _runtimeDataModel?: { models?: Record<string, unknown> } })._runtimeDataModel;
   const tables = Object.keys(model?.models ?? {}).filter(name => !name.startsWith("Auth"));
@@ -137,7 +139,7 @@ async function createEmptyOwner(input: { email: string; name: string; passwordHa
       if (check.length !== 1 || Number(check[0].hasData) !== 0) return null;
       const account = await tx.authAccount.create({ data: {
         id: OWNER_ID, email: input.email, displayName: input.name, passwordHash: input.passwordHash,
-        googleSubject:input.googleSubject, googleEmail:input.googleEmail, emailVerifiedAt:input.googleSubject ? new Date() : null,
+        googleSubject:input.googleSubject, googleEmail:input.googleEmail, emailVerifiedAt:input.googleSubject || input.verifiedEmail ? new Date() : null,
       } });
       await tx.authMembership.create({ data: { accountId:OWNER_ID, workspaceId:OWNER_WORKSPACE_ID, role:"owner" } });
       await tx.authWorkspace.update({ where: { id: OWNER_WORKSPACE_ID }, data: { name:input.name } });
@@ -149,11 +151,14 @@ async function createEmptyOwner(input: { email: string; name: string; passwordHa
   }
 }
 
-export async function registerAccount(emailInput: unknown, nameInput: unknown, password: unknown, confirm: unknown): Promise<AccountProof | null> {
+export async function registerAccount(emailInput: unknown, nameInput: unknown, password: unknown, confirm: unknown, code?: unknown): Promise<AccountProof | null> {
   const email = normalizeEmail(emailInput);
   if (!email || !validPassword(password) || password !== confirm || !await canRegister()) return null;
+  if (await prisma.authAccount.findUnique({where:{email}})) return null;
+  const verifiedEmail = requiresEmailVerification();
+  if (verifiedEmail && !await consumeEmailCode(email, "register", code)) return null;
   const passwordHash = await hashPassword(password);
-  const input={email,name:displayName(nameInput,email),passwordHash};
+  const input={email,name:displayName(nameInput,email),passwordHash,verifiedEmail};
   if (emptyOwnerSignupEnabled(email) && !await getOwner()) {
     const first = await createEmptyOwner(input);
     if (first) return first;
@@ -180,7 +185,7 @@ export async function authenticateGoogle(subject: string, verifiedEmail?: string
 }
 
 export function canLinkGoogle(session: AuthSession | null, now = new Date()): boolean {
-  return !!session && session.method === "password" && now.getTime() - session.createdAt.getTime() < 15 * 60 * 1000;
+  return !!session && !needsEmailVerification(session) && session.method === "password" && now.getTime() - session.createdAt.getTime() < 15 * 60 * 1000;
 }
 export function canSetFirstPassword(session: AuthSession, now = new Date()): boolean {
   return !session.hasPassword && session.method === "google" && now.getTime() - session.createdAt.getTime() < 15 * 60 * 1000;
@@ -283,4 +288,28 @@ export async function unlinkGoogle(session: AuthSession): Promise<AccountProof |
   if (!result.count) return null;
   await prisma.authSession.deleteMany({ where: { accountId: session.accountId, accountVersion: { lte: session.version } } });
   return { id: session.accountId, sessionVersion: session.version + 1, workspaceId: session.workspaceId };
+}
+
+export async function verifyAccountEmail(session: AuthSession, code: unknown): Promise<AccountProof | null> {
+  if (session.emailVerified || !await consumeEmailCode(session.email,"verify",code)) return null;
+  return prisma.$transaction(async tx => {
+    const updated = await tx.authAccount.updateMany({where:{id:session.accountId,email:session.email,sessionVersion:session.version,emailVerifiedAt:null},data:{emailVerifiedAt:new Date(),sessionVersion:{increment:1}}});
+    if (!updated.count) return null;
+    await tx.authSession.deleteMany({where:{accountId:session.accountId,accountVersion:{lte:session.version}}});
+    return {id:session.accountId,sessionVersion:session.version+1,workspaceId:session.workspaceId};
+  });
+}
+
+export async function resetPasswordWithCode(emailInput: unknown, code: unknown, password: unknown, confirm: unknown): Promise<boolean> {
+  const email = normalizeEmail(emailInput);
+  if (!email || !validPassword(password) || password !== confirm) return false;
+  const account = await prisma.authAccount.findUnique({where:{email}});
+  if (!account || !await consumeEmailCode(email,"reset",code)) return false;
+  const passwordHash = await hashPassword(password);
+  return prisma.$transaction(async tx => {
+    const updated = await tx.authAccount.updateMany({where:{id:account.id,sessionVersion:account.sessionVersion,email},data:{passwordHash,emailVerifiedAt:new Date(),sessionVersion:{increment:1}}});
+    if (!updated.count) return false;
+    await tx.authSession.deleteMany({where:{accountId:account.id,accountVersion:{lte:account.sessionVersion}}});
+    return true;
+  });
 }

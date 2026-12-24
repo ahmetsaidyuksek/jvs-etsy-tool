@@ -10,10 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/client";
 import { loginAction, registerAction } from "./actions";
+import { requestRegistrationCode } from "./email-actions";
+import { CodeField } from "./email-flow-form";
 
-export function LoginForm({ registration, registrationOpen, googleConfigured }: { registration: boolean; registrationOpen: boolean; googleConfigured: boolean }) {
+export function LoginForm({ registration, registrationOpen, googleConfigured, otpRequired }: { registration: boolean; registrationOpen: boolean; googleConfigured: boolean; otpRequired: boolean }) {
   const [state, action, pending] = useActionState(registration ? registerAction : loginAction, undefined);
-  usePendingFeedback(pending);
+  const [codeState, codeAction, sending] = useActionState(requestRegistrationCode, undefined);
+  const needsCode=registration&&otpRequired, email=codeState?.email;
+  const [codeRequested,setCodeRequested]=useState(false);
+  usePendingFeedback(pending||sending);
   const [show, setShow] = useState(false);
   const t = useT();
   const params = useSearchParams();
@@ -34,12 +39,20 @@ export function LoginForm({ registration, registrationOpen, googleConfigured }: 
       </a>
       <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />{t("login.or")}<span className="h-px flex-1 bg-border" /></div>
     </>}
-    <form action={action} className="space-y-4">
+    {params.get("reset")==="success"&&<p role="status" className="text-sm text-muted-foreground">{t("login.resetSuccess")}</p>}
+    {needsCode&&<form action={codeAction} className="space-y-3">
+      <Label htmlFor="registration-email">{t("login.email")}</Label>
+      <Input id="registration-email" name="email" type="email" autoComplete="email" defaultValue={email} readOnly={codeRequested&&!!email} className="h-11" required/>
+      <Button type="submit" variant="outline" className="w-full h-11" busy={sending} disabled={sending||pending} onClick={()=>setCodeRequested(true)}>{email?t("login.resendCode"):t("login.sendCode")}</Button>
+      {codeState?.sent&&<p role="status" className="text-sm text-muted-foreground">{t("login.codeSent")}</p>}
+      {codeState?.error&&<p role="alert" className="text-sm text-destructive">{codeState.error}</p>}
+    </form>}
+    {(!needsCode||!!email)&&<form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
       {registration && <div className="space-y-2"><Label htmlFor="name">{t("login.fullName")}</Label>
         <Input id="name" name="name" autoComplete="name" maxLength={80} className="h-11" required /></div>}
-      <div className="space-y-2"><Label htmlFor="email">{t("login.email")}</Label>
-        <Input id="email" name="email" type="email" autoComplete="username" maxLength={254} className="h-11" required /></div>
+      {needsCode?<><input type="hidden" name="email" value={email??""}/><CodeField/></>:<div className="space-y-2"><Label htmlFor="email">{t("login.email")}</Label>
+        <Input id="email" name="email" type="email" autoComplete="username" maxLength={254} className="h-11" required /></div>}
       <div className="space-y-2">
         <Label htmlFor="password">{t("login.password")}</Label>
         <div className="relative">
@@ -52,12 +65,13 @@ export function LoginForm({ registration, registrationOpen, googleConfigured }: 
       </div>
       {registration && <div className="space-y-2"><Label htmlFor="confirmation">{t("login.confirmPassword")}</Label>
         <Input id="confirmation" name="confirmation" type={show ? "text" : "password"} autoComplete="new-password" minLength={15} maxLength={128} className="h-11" required /></div>}
+      {!registration&&otpRequired&&<Link href="/forgot-password" className="block text-right text-sm text-primary hover:underline">{t("login.forgotPassword")}</Link>}
       {state?.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       <Button type="submit" className="w-full h-11" busy={pending} disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}
         {registration ? t("login.createAccount") : t("login.submit")}
       </Button>
-    </form>
+    </form>}
     <div className="space-y-2 border-t pt-4">
       <p className="text-center text-sm text-muted-foreground">{registration ? t("login.haveAccount") : t("login.noAccount")}</p>
       <Link className={buttonVariants({ variant: "outline", className: "w-full h-11" })} href={registration ? "/login" : "/register"}>{registration ? t("login.submit") : t("login.createAccount")}</Link>

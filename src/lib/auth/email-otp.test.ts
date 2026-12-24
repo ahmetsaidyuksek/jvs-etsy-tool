@@ -1,0 +1,74 @@
+import "../../test-support/server-only-stub";
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { NextRequest } from "next/server";
+import { createScratchDb, type ScratchDb } from "../../test-support/scratch-db";
+let scratch:ScratchDb;
+let otp:typeof import("./email-otp"),store:typeof import("./store"),tokenLib:typeof import("../session-token"),proxy:typeof import("../../proxy").proxy,prisma:typeof import("../db").prisma;
+const previous={DATABASE_URL:process.env.DATABASE_URL,SESSION_SECRET:process.env.SESSION_SECRET,AUTH_OWNER_EMAIL:process.env.AUTH_OWNER_EMAIL,APP_PASSWORD:process.env.APP_PASSWORD,AUTH_EMPTY_OWNER_SIGNUP:process.env.AUTH_EMPTY_OWNER_SIGNUP,AUTH_EMAIL_OTP_REQUIRED:process.env.AUTH_EMAIL_OTP_REQUIRED,VERCEL_ENV:process.env.VERCEL_ENV};
+const email="owner@example.test", password="secure workspace password";
+let latest="";
+const sender=async (_email:string, code:string)=>{latest=code;assert.match(code,/^\d{6}$/)};
+before(async()=>{
+ scratch=await createScratchDb();process.env.DATABASE_URL=scratch.url;process.env.SESSION_SECRET="email-otp-test-secret".repeat(2);process.env.AUTH_OWNER_EMAIL=email;process.env.APP_PASSWORD=password;process.env.VERCEL_ENV="development";delete process.env.AUTH_EMPTY_OWNER_SIGNUP;process.env.AUTH_EMAIL_OTP_REQUIRED="1";
+ otp=await import("./email-otp");store=await import("./store");tokenLib=await import("../session-token");({proxy}=await import("../../proxy"));({prisma}=await import("../db"));
+});
+after(async()=>{scratch.cleanup();for(const[k,v]of Object.entries(previous)){if(v===undefined)delete process.env[k];else process.env[k]=v;}});
+test("an existing password account cannot access data or link Google until it verifies its email",async()=>{
+ const owner=await store.authenticateAccount(email,password);assert.ok(owner);
+ const token=(await store.issueSession(owner,"password"))!,session=(await store.verifyDatabaseSession(token))!;
+ assert.equal(session.emailVerified,false);assert.equal(store.canLinkGoogle(session),false);
+ const req=(path:string)=>new NextRequest("https://preview.example.test"+path,{headers:{cookie:tokenLib.SESSION_COOKIE+"="+token}});
+ assert.equal((await proxy(req("/catalog"))).headers.get("location"),"https://preview.example.test/verify-email");
+ assert.equal((await proxy(req("/api/drive/file/fixture"))).status,403);
+ assert.equal(await otp.sendEmailCode(email,"verify","en",sender),"sent");
+ const fresh=await store.verifyAccountEmail(session,latest);assert.ok(fresh);
+ assert.equal(await store.verifyDatabaseSession(token),null);
+ const nextToken=(await store.issueSession(fresh,"password"))!;
+ assert.equal((await store.verifyDatabaseSession(nextToken))?.emailVerified,true);
+ assert.equal(await otp.consumeEmailCode(email,"verify",latest),false);
+ assert.equal((await proxy(new NextRequest("https://preview.example.test/catalog",{headers:{cookie:tokenLib.SESSION_COOKIE+"="+nextToken}}))).headers.get("x-middleware-next"),"1");
+});
+test("registration needs a code for that exact email before creating a verified private workspace",async()=>{
+ const alice="alice@example.test";
+ assert.equal(await store.registerAccount(alice,"Alice",password,password,"123456"),null);
+ assert.equal(await otp.sendEmailCode(alice,"register","en",sender),"sent");
+ assert.equal(await store.registerAccount("other@example.test","Other",password,password,latest),null);
+ const a=await store.registerAccount(alice,"Alice",password,password,latest);assert.ok(a);
+ assert.notEqual(a.workspaceId,"owner");
+ const sess=await store.verifyDatabaseSession(await store.issueSession(a,"password"));assert.equal(sess?.emailVerified,true);
+ assert.equal(await otp.consumeEmailCode(alice,"register",latest),false);
+ const g=await store.authenticateGoogle("google-test-123","google@example.test");assert.ok(g);
+ assert.equal((await store.verifyDatabaseSession(await store.issueSession(g,"google")))?.emailVerified,true);
+});
+test("code is purpose scoped, expires, can be attempted five times, and never stored in plain text",async()=>{
+ const target="limits@example.test",now=new Date();
+ assert.equal(await otp.sendEmailCode(target,"register","tr",sender,now),"sent");
+ const code=latest,wrong=code==="000000"?"000001":"000000";
+ assert.equal(await otp.consumeEmailCode(target,"reset",code,now),false);
+ const rows=await prisma.authRateLimit.findMany({where:{key:{startsWith:"otp:challenge:"}}});
+ assert.ok(rows.every(row=>!row.key.includes(target)&&!row.key.endsWith(":"+code)));
+ for(let n=0;n<5;n++)assert.equal(await otp.consumeEmailCode(target,"register",wrong,now),false);
+ assert.equal(await otp.consumeEmailCode(target,"register",code,now),false);
+ assert.equal(await otp.sendEmailCode(target,"register","tr",sender,new Date(now.getTime()+1)),"limited");
+ const later=new Date(now.getTime()+61000);
+ assert.equal(await otp.sendEmailCode(target,"register","tr",sender,later),"sent");
+ assert.equal(await otp.consumeEmailCode(target,"register",latest,new Date(later.getTime()+otp.OTP_TTL_MS)),false);
+});
+test("password reset consumes code and invalidates old sessions",async()=>{
+ const target="alice@example.test",now=new Date(Date.now()+61_000);
+ const account=(await store.authenticateAccount(target,password))!;
+ const token=(await store.issueSession(account,"password"))!;
+ assert.equal(await otp.sendEmailCode(target,"reset","en",sender,now),"sent");
+ const code=latest,newPassword="new strong workspace password";
+ assert.equal(await store.resetPasswordWithCode(target,code,newPassword,newPassword),true);
+ assert.equal(await store.verifyDatabaseSession(token),null);
+ assert.equal(await store.authenticateAccount(target,password),null);
+ assert.ok(await store.authenticateAccount(target,newPassword));
+ assert.equal(await store.resetPasswordWithCode(target,code,password,password),false);
+});
+test("failed delivery invalidates the challenge",async()=>{
+ const target="delivery-failure@example.test";
+ assert.equal(await otp.sendEmailCode(target,"register","en",async(_email,code)=>{latest=code;throw Error("fixture");}),"unavailable");
+ assert.equal(await otp.consumeEmailCode(target,"register",latest),false);
+});
