@@ -3,12 +3,10 @@
 import { AlertTriangle, Ban, Copy, Loader2, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useT } from "@/lib/i18n/client";
 import type { TranslationKey } from "@/lib/i18n/types";
 import type { CheckIssue } from "@/lib/uploads/checks/quality";
 import type { DupInfo, FileCheckState } from "@/lib/uploads/checks/state";
-import type { TrimRect } from "@/lib/uploads/checks/pixels";
 
 const SHORT: Record<CheckIssue["code"], TranslationKey> = {
   resolution: "upload.checks.short.resolution",
@@ -20,22 +18,16 @@ const SHORT: Record<CheckIssue["code"], TranslationKey> = {
   "analysis-failed": "upload.checks.short.analysisFailed",
 };
 
-/** Bir dosyanın yanındaki kontrol rozetleri, kırpma seçeneği ve tekrar uyarısı. */
+/** File quality badges and duplicate warning. */
 export function FileChecks({
   check,
   issues,
-  trim,
-  trimOn,
-  onTrim,
   dup,
   onAllowDup,
   onSkipDup,
 }: {
   check: FileCheckState | undefined;
   issues: CheckIssue[];
-  trim: TrimRect | null;
-  trimOn: boolean;
-  onTrim: (on: boolean) => void;
   dup: DupInfo | undefined;
   onAllowDup: () => void;
   onSkipDup: () => void;
@@ -65,15 +57,6 @@ export function FileChecks({
           {t(SHORT[i.code])}
         </Badge>
       ))}
-      {trim && check?.state === "done" && (
-        <label className="inline-flex items-center gap-1.5" title={t("upload.checks.trimTitle")}>
-          <Checkbox checked={trimOn} onCheckedChange={(v) => onTrim(v === true)} aria-label={t("upload.checks.trim")} />
-          <span>{t("upload.checks.trim")}</span>
-          <span className="tabular-nums text-muted-foreground">
-            {check.a.width}×{check.a.height} → {trim.width}×{trim.height}
-          </span>
-        </label>
-      )}
       {dup && (
         <span className="flex basis-full flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1" data-testid="dup-warning">
           <Copy className="size-3.5 text-amber-600" />

@@ -1,4 +1,4 @@
-import { CalendarDays, Palette, TrendingUp, Crop, FolderTree, History, Images, Layers, LayoutDashboard, Lightbulb, Package, Plus, Radar, Settings, Shirt, Tags, Trash2, Upload, type LucideIcon } from "lucide-react";
+import { Palette, TrendingUp, FolderTree, History, Images, LayoutDashboard, Package, Plus, Settings, Shirt, Tags, Trash2, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/lib/i18n/types";
 
 export type NavItem = {
@@ -11,7 +11,7 @@ export type NavItem = {
 };
 
 export type NavGroup = {
-  id: "main" | "list" | "designs" | "product" | "niche" | "studio" | "system";
+  id: "main" | "list" | "designs" | "product" | "system";
   titleKey?: TranslationKey;
   pinnedBottom?: boolean;
   items: NavItem[];
@@ -35,8 +35,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Designs", labelKey: "nav.items.designs", href: "/designs", icon: Images },
       { label: "Sections", labelKey: "nav.items.sections", href: "/sections", icon: FolderTree },
-      { label: "Upload designs", labelKey: "nav.items.upload", href: "/upload-designs", icon: Upload },
-      { label: "Trim whitespace", labelKey: "nav.items.imgtrim", href: "/catalog/trim", icon: Crop },
     ],
   },
   {
@@ -47,22 +45,6 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Colors", labelKey: "nav.items.colors", href: "/colors", icon: Palette },
       { label: "Catalog", labelKey: "nav.items.brands", href: "/catalog", icon: Tags },
       { label: "Mockup templates", labelKey: "nav.items.blankMockups", href: "/mockup-templates", icon: Images },
-    ],
-  },
-  {
-    id: "niche",
-    titleKey: "nav.sections.niche",
-    items: [
-      { label: "Niche calendar", labelKey: "nav.items.seasons", href: "/sections/calendar", icon: CalendarDays },
-      { label: "Niche finder", labelKey: "nav.items.niche", href: "/niches", icon: Radar },
-      { label: "Ideas", labelKey: "nav.items.ideas", href: "/ideas", icon: Lightbulb },
-    ],
-  },
-  {
-    id: "studio",
-    titleKey: "nav.sections.studio",
-    items: [
-      { label: "Sets & personalization", labelKey: "nav.items.specs", href: "/studio/sets", icon: Layers },
     ],
   },
   {
@@ -84,7 +66,7 @@ export const NAV_ITEMS: NavItem[] = [
 
 const matches = (pathname: string, href: string): boolean => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
-/** En belirgin (en uzun) eslesen oge aktiftir: /sections/calendar acikken ust ogesi "Bolumler" vurgulanmaz. */
+/** The longest matching active menu route wins. */
 export function isNavActive(pathname: string, href: string): boolean {
   if (!matches(pathname, href)) return false;
   return !NAV_ITEMS.some((i) => i.href.length > href.length && matches(pathname, i.href));

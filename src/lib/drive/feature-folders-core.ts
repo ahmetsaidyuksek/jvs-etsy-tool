@@ -1,6 +1,6 @@
 // Ozellik klasorleri: saf yardimcilar (istemci ve sunucu ortak).
 
-export const FEATURE_FOLDER_KINDS = ["profiles", "mockupLibrary", "catalog", "backups", "studio"] as const;
+export const FEATURE_FOLDER_KINDS = ["profiles", "mockupLibrary", "catalog", "backups"] as const;
 export type FeatureFolderKind = (typeof FEATURE_FOLDER_KINDS)[number];
 export type FeatureFolderSetting = { id: string; name: string };
 

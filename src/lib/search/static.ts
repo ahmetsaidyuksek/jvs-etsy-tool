@@ -15,7 +15,7 @@ export function buildPageEntries(t: TFunction): StaticEntry[] {
 
 export function buildActionEntries(t: TFunction): StaticEntry[] {
   return [
-    { id: "action:upload", group: "action", title: t("palette.actions.upload"), href: "/upload-designs", keywords: [t("palette.keywords.upload")] },
+    { id: "action:upload", group: "action", title: t("palette.actions.upload"), href: "/designs?view=upload", keywords: [t("palette.keywords.upload")] },
     { id: "action:mockup", group: "action", title: t("palette.actions.mockup"), href: "/new-product?step=mockup", keywords: [t("palette.keywords.mockup")] },
     { id: "action:sync-all", group: "action", title: t("palette.actions.syncAll"), href: "/listings", keywords: [t("palette.keywords.syncAll")] },
   ];

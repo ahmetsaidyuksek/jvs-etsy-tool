@@ -1,4 +1,4 @@
-// Tarayici gorsel motoru: cozme (createImageBitmap), piksel tarama, kirpma ve SHA-256.
+// Tarayici gorsel motoru: cozme (createImageBitmap), piksel tarama ve SHA-256.
 // Hem Web Worker icinde (OffscreenCanvas) hem de yedek olarak ana is parcaciginda calisir; DOM'a bagli degildir
 // (OffscreenCanvas yoksa document.createElement("canvas") kullanilir).
 import { CHECK_CONFIG } from "./config";
@@ -10,11 +10,9 @@ import {
   scanAlphaBand,
   suggestInkTone,
   transparentShare,
-  trimRectOf,
   type Margins,
   type ToneStats,
   type ToneSuggestion,
-  type TrimRect,
 } from "./pixels";
 
 export type AnalyzeResult =
@@ -27,14 +25,12 @@ export type AnalyzeResult =
       transparentShare: number;
       empty: boolean;
       margins: Margins | null;
-      /** Kenar boşlukları eşiği aştıysa kırpma dikdörtgeni (yalnızca öneri; kırpma ayrıca yapılır) */
-      trimRect: TrimRect | null;
+
     }
   | { ok: false; error: string };
 
 export type FinalResult = {
-  /** Kırpılmış PNG; kırpma yoksa null (özgün dosya aynen yüklenir) */
-  blob: Blob | null;
+
   size: number;
   /** SHA-256 (küçük harf hex); Web Crypto yoksa null */
   hash: string | null;
@@ -56,12 +52,6 @@ function makeCanvas(width: number, height: number): { canvas: AnyCanvas; ctx: Ct
   return { canvas, ctx };
 }
 
-async function canvasToPng(canvas: AnyCanvas): Promise<Blob> {
-  if ("convertToBlob" in canvas) return canvas.convertToBlob({ type: "image/png" });
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG creation failed."))), "image/png");
-  });
-}
 
 /** Şerit başına en fazla bu kadar piksel okunur (bellek tepesini sınırlar). */
 const BAND_PIXELS = 2_000_000;
@@ -103,7 +93,6 @@ export async function analyzeImage(file: Blob): Promise<AnalyzeResult> {
       transparentShare: transparentShare(scan),
       empty: isEmptyScan(scan),
       margins: marginsOf(scan),
-      trimRect: trimRectOf(scan),
     };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Cannot decode image." };
@@ -119,21 +108,7 @@ export async function sha256Hex(data: Blob): Promise<string | null> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/**
- * Yüklenecek son baytları üretir: `trim` verilirse tam çözünürlükte o bölge PNG olarak dışa aktarılır, yoksa özgün dosya
- * kullanılır. Özet (SHA-256) her durumda yüklenecek baytlar üzerinden hesaplanır.
- */
-export async function finalizeImage(file: Blob, trim: TrimRect | null): Promise<FinalResult> {
-  if (!trim) return { blob: null, size: file.size, hash: await sha256Hex(file) };
-  const bitmap = await createImageBitmap(file);
-  try {
-    const { canvas, ctx } = makeCanvas(trim.width, trim.height);
-    ctx.drawImage(bitmap, trim.x, trim.y, trim.width, trim.height, 0, 0, trim.width, trim.height);
-    const blob = await canvasToPng(canvas);
-    canvas.width = 1;
-    canvas.height = 1;
-    return { blob, size: blob.size, hash: await sha256Hex(blob) };
-  } finally {
-    bitmap.close();
-  }
+// Hash and retain the original upload bytes; never modify the image.
+export async function finalizeImage(file: Blob): Promise<FinalResult> {
+  return {size:file.size,hash:await sha256Hex(file)};
 }

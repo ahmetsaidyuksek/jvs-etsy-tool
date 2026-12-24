@@ -1,8 +1,7 @@
 // Ana is parcacigi <-> Web Worker mesaj tipleri.
 import type { AnalyzeResult, FinalResult } from "./engine";
-import type { TrimRect } from "./pixels";
 
-export type RequestBody = { type: "analyze"; file: Blob } | { type: "finalize"; file: Blob; trim: TrimRect | null };
+export type RequestBody = { type: "analyze"; file: Blob } | { type: "finalize"; file: Blob };
 export type WorkerRequest = RequestBody & { id: number };
 
 export type WorkerResponse =

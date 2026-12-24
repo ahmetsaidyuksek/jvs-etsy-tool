@@ -13,8 +13,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 - **Kenar çubuğu:** açılır-kapanır gruplar ve alt başlıklar; açık/kapalı durum bu tarayıcıda hatırlanır, bir sayfaya gidince o sayfanın grubu ve alt başlığı kendiliğinden açılır. Sol üstteki düğmeyle **daraltılır** (yalnızca ikonlar, üzerine gelince ad görünür; tercih hatırlanır). Mobil menü aynı yapıdadır.
   - **Ana sayfa** (Yapılacaklar).
   - **Liste:** Liste üret, İlanlar.
-  - **Listeleme:** *Tasarımlar* (Bölümler, Tasarım yükleme, Boşluk kırp), *Ürün ayarları* (Profiller, Renkler, Katalog, Mockup şablonları).
-  - **Niş ve tasarım:** *Niş* (Niş takvimi, Niş bulucu), *Tasarım stüdyosu* (Prompt üretici, Tasarım üret, Tasarım temizle), *Kişiselleştirme* (Set ve kişiselleştirme, Kişiselleştirme şablonları).
+  - **Listeleme:** *Tasarımlar* (Designs ve Bölümler; yükleme Designs içinde), *Ürün ayarları* (Profiller, Renkler, Katalog, Mockup şablonları).
   - **Hesap** (sol altta sabit; liste üstünde kaydırılır): tıklayınca yukarı açılan menü: Silinenler, Günlük, Ayarlar ve **Çıkış yap**. Daraltılmış menüde ikon olarak durur.
 - **Üst çubuk:** arama (Ctrl+K), **bildirim zili**, dil, tema. Çıkış düğmesi üst çubuktan kaldırıldı (sol menüde).
 - **Bildirim zili:** iki bölüm.
@@ -40,7 +39,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 
 Önceki Panel'in yerini alan **Yapılacaklar** kutusudur: yapılması gerekenler öncelik sırasıyla, ilgili sayfaya götüren bağlantılarla listelenir.
 
-- **Kategoriler:** Sezonlar (hazırlık zamanı gelmiş ama ilanı az sezon), İlanlar (gönderim hatası, yayına engel sorun, hiç gönderilmemiş / değişmiş), Mockup (ilanı ya da mockup'ı olmayan SKU'lar, boş mockup'ı eksik renkler), Bağlantılar (Etsy/Drive, `CRON_SECRET`), Sağlık (gece kontrolünün bulduğu senkron sorunları).
+- **Kategoriler:** İlanlar, Mockup, Bağlantılar ve Sağlık.
 - Sorun yoksa "Her şey yolunda" görünür.
 
 ## Liste üret (`/yeni-urun`)
@@ -48,7 +47,7 @@ Adım adım kullanım için bkz. [how-to-use.md](how-to-use.md). Kurulum ve orta
 Tasarımdan taslak ilana tek sayfalık akış. Üstte adım çubuğu: **1 Tasarım seç (ya da Sıfırdan tasarım at) → 2 Mockup → 3 Metin → 4 İncele ve gönder.**
 
 - **1 Tasarım seç (ilk ekran):** Drive'a yüklenmiş tasarımların **bölümleri** kart olarak listelenir: hazır tasarım sayısı, **ilanı olmayan** tasarım sayısı, son 4 tasarımın önizlemesi, bölüm araması ve "Yalnızca ilanı olmayanlar" süzgeci. Bölüme tıklayınca Mockup adımı o bölümle açılır ve ilanı olmayan tasarımlar seçili gelir. Tasarımı olmayan bölüm yükleme ekranını açar. **Sıfırdan tasarım at** düğmesi eski yükleme ekranını (`?step=upload`) açar.
-- **3 Metin — otomatik başlık ve etiket:** bölüm adından arama ifadesi çıkarılır (kod/sayı ekleri atılır); Niş bulucu ile Etsy'nin herkese açık araması **yalnızca okunur** (bölüm başına en fazla 3 istek, 6 saat önbellek) ve o nişte en çok kullanılan etiketler (en az %4) ile başlıklardaki sık ifadeler alınır; etiket kütüphanesi (bölüm + profil) ile birleştirilir. Başlık: "Niş İfadesi Ürün, Rakip ifade, ..., Gift" (≤ 140 karakter, tekrar eden sözcük yok). Etiketler: mevcut → kütüphane → niş ifadesi → rakip etiketleri (≤ 13, her biri ≤ 20 karakter). Yapay zekâ yok. Başlıklar boşsa ya da SKU koduysa açılışta kendiliğinden doldurulur; kaydetmeden hiçbir şey değişmez. Etsy araması yapılamazsa yalnızca bölüm adı ve kütüphane kullanılır.
+- **3 Metin — otomatik başlık ve etiket:** bölüm adı, ürün türü ve kayıtlı etiket kütüphanesinden yerel öneriler hazırlanır.
 - **Kaydet ve Etsy'ye taslak gönder:** metinleri kaydeder, inceleme adımını açar ve **hazır, henüz gönderilmemiş TASLAK** ilanları onay penceresi beklemeden gönderir (yayındaki ilanlar ve kritik sorunlu ilanlar gönderilmez; hiçbir şey yayınlanmaz). Bitince bildirim yazılır.
 
 Eski ayrıntılar: Durum adreste tutulur (`?step=`, `section`, `skus`, `listings`); sayfa yenilense ya da bağlantı paylaşılsa kaldığın yerden devam edilir. Eski `/tasarim-yukle` adresi bu sihirbaza yönlenir.
@@ -57,7 +56,7 @@ Eski ayrıntılar: Durum adreste tutulur (`?step=`, `section`, `skus`, `listings
   - Dosyalar (PNG/JPG/WEBP, dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) **tarayıcıdan doğrudan Drive'a** yüklenir.
   - **Klasör sürükle** ya da **Klasör seç:** dosyalar adlarındaki eklere göre tasarımlara ve rollere ayrılır (`_front/_back/_sleeve`, `ön/arka/kol` vb.). "Her alt klasör ayrı SKU" seçeneği vardır; 30'dan fazla tasarım otomatik olarak birden çok SKU'ya bölünür.
   - **Gruplamayı düzenleme:** birleştir, ayır, taşı, sırala, rol değiştir.
-  - **Otomatik kontroller** (tarayıcıda): mürekkep tonu önerisi (açık / koyu / her ikisi), kalite (çözünürlük ve baskı boyutu), şeffaf kenar kırpma, kopya tespiti ("Yine de yükle" seçeneğiyle).
+  - **Otomatik kontroller** (tarayıcıda): mürekkep tonu önerisi (açık / koyu / her ikisi), kalite (çözünürlük ve baskı boyutu), kopya tespiti ("Yine de yükle" seçeneğiyle).
   - **Tişört önizlemesi:** her tasarım koyu ve açık zeminde gösterilir.
   - Başarısız dosyalar **Tekrar dene** ile yeniden yüklenir. Bitince "Devam: Mockup" yüklenen SKU'larla 2. adımı açar.
 - **2 Mockup:** SKU'lar önceden seçili gelir. Profiller akıllı seçilir: o bölümde en son kullanılanlar, yoksa bölümdeki ilanlarda kullanılanlar, yoksa tek aktif profil. **Üret ve Drive'a yükle** tek düğmeyle çizer, varsayılan kurallarla (ana görsel önce) görselleri seçer, Drive'a yükler ve taslak ilanları oluşturur. **Ayrıntılı seçim** açılırsa tüm ızgara görünür ve görselleri elle seçersin. Yarıda kalırsa "Kaldığı yerden devam et" yalnızca bitmemiş çiftleri işler.
@@ -129,37 +128,6 @@ Profil, bir ürün tipinin (ör. Comfort Colors tişört) ilan şablonudur. Prof
 - **SKU sayfası** (`/bolumler/[id]/sku/[skuId]`): tasarımları yeniden sıralama (Drive dosyaları da yeniden adlandırılır), tasarım ekleme/silme (silinenler çöpe gider), mürekkep tonu, dosyayı **Değiştir** (kalite ve kopya kontrolleriyle), arka/kol dosyası, notlar, üretilen mockup'lar, **Başka bölüme taşı** (SKU yeni numara alır; Drive klasörü ve dosya adları güncellenir; önce önizleme gösterilir).
 - Yeni bölümler, ilk ilanları gönderildiğinde Etsy'de otomatik oluşturulur.
 
-## Katalog: Niş takvimi (`/bolumler/takvim`)
-
-ABD Etsy bayramları, farkındalık/miras ayları, meslek haftaları ve yaşam sezonları için **ne zaman tasarlayacağını, ilanların ne zaman yayında olması gerektiğini, son sipariş gününü ve alıcıların aradığı nişleri** gösterir. Kenar çubuğunda Katalog → Niş takvimi.
-
-- **36 dönem:** Yılbaşı, Siyahi Tarihi Ayı, Super Bowl, Sevgililer Günü, Mardi Gras (Paskalya − 47 gün), Kadın Tarihi Ayı, St. Patrick's, Otizm Kabul Ayı, Paskalya, Dünya Günü, Ruh Sağlığı Ayı, Cinco de Mayo, Öğretmenler Haftası, Hemşireler Haftası (6-12 Mayıs), Anneler Günü, Mezuniyet, Memorial Day, Pride, Yaz tatili/aile gezileri, Babalar Günü, Juneteenth, 4 Temmuz, Okula dönüş, Futbol sezonu (Game Day), Labor Day, Büyükanne-Büyükbaba Günü (Labor Day'den sonraki Pazar), Hispanik Miras Ayı, Sonbahar, Meme Kanseri Farkındalık Ayı, Halloween, Ölüler Günü, Gaziler Günü, Şükran Günü, Black Friday, Hanuka (2024-2035 tablo, sonrası 10 Aralık) ve Noel. Tarihler her yıl kurala göre hesaplanır.
-- **Kategori:** Bayram / özel gün, Farkındalık / miras, Meslek / okul, Yaşam / sezon. Süzgeç düğmeleri ve "Yalnızca şu an etkin olanlar" (`?cat=…&active=1`).
-- **Son tarihler (`src/lib/niche/deadlines.ts`):** *Tasarıma başla* (etkinlik − hazırlık süresi), *İlanlar yayında* (etkinlik − dönem başına yayın süresi; ör. Noel 50, Halloween 40, Sevgililer 28 gün), *Son sipariş* (etkinliğin bitişi − 10 gün ABD kargo tamponu; ay boyu etkinliklerde ay sonuna göre), *Bitiş*.
-- **Aşama:** Yaklaşıyor → **Tasarla ve listele** → **Satış zirvesi** → Son çağrı → Bitti; ilerleme çubuğu hazırlık başlangıcından son siparişe.
-- **Şimdi listele:** tasarım ve satış aşamasındaki dönemler, en acil üstte (yayın tarihine/son siparişe kalan gün), ilk 6 niş bağlantısıyla.
-- **12 aylık görünüm:** ay ay etkinlikler, aşama renkleriyle; tıklayınca ayrıntı kartına gider.
-- **Ayrıntı kartı:** ipucu (TR/EN/DE), ürün odağı (tişört / sweatshirt / ikisi), **Comfort Colors 1717 ve Gildan 5000 renk önerileri** (marka kataloğundaki adlarla, renk noktalarıyla; test adların katalogda olduğunu denetler), gruplanmış **niş arama ifadeleri** (Aile, Öğretmen, Hemşire, Komik, Retro, Kişiye özel, Eşleşen/grup, Evcil hayvan…). İfadeler Etsy ABD alıcısının yazdığı İngilizce terimlerdir; yıl geçenler (`class of {year}`) etkinlik yılıyla dolar. Tıklayınca **Niş bulucu** o ifadeyi analiz eder; her ifadenin yanındaki **+** onu sezonuyla **Fikirlere ekler** (Şimdi listele kutusunda da); Fikirlerdekilerde + yerine durum noktası görünür. Fikir sayıları (fikir / tasarımda / listelendi), bağlı bölümler, SKU ve ilan sayıları da kartta.
-- **Her zaman satan nişler:** meslek, aile, hobi, evcil hayvan, inanç, komik, parti, estetik, farkındalık ve kişiye özel tarihsiz nişler.
-- **Bölüm ↔ sezon eşleşmesi:** Ayarlar tablosunda (`section_seasons`, JSON); bölüm adından/kodundan otomatik öneri (yeni dönemler için de: Nurse → Hemşireler Haftası, Autism → Otizm, Football → Game Day, Fall → Sonbahar…).
-- **Yapılacaklar:** hazırlık penceresindeki ve bağlı bölümlerinde 10'dan az uygulama ilanı olan sezon; ayrıca tasarım/satış aşamasındaki bir sezona bağlı ama hâlâ "Fikir" durumundaki takip edilen nişler.
-- Veri: `src/lib/niche/seasons-data.ts`, görünüm modeli `src/lib/niche/calendar-view.ts` (saf, testli).
-
-## Katalog: Niş bulucu (`/nisler`)
-
-Bir arama ifadesinin Etsy'deki durumunu ölçer. **Etsy'nin herkese açık aramasını yalnızca okur** (`GET /v3/application/listings/active`, yalnızca API anahtarı; mağaza jetonu gerekmez); mağazaya hiçbir şey yazılmaz, yazma kilidi değişmedi.
-
-- **Arama:** İngilizce ifade; "Sonuna shirt ekle" (giyim sözcüğü yoksa), isteğe bağlı fiyat aralığı. Her analiz en fazla **3 GET** (alaka sırasıyla 2 × 100 ilan + en yeni 100 ilan); aynı arama **6 saat** önbellekte (`NicheSearch` tablosu), "Yeniden ara" önbelleği atlar. Aramalar 365 gün / en fazla 2000 kayıt saklanır.
-- **Ölçümler:** toplam ilan (rekabet), ilk 48 ilanın (ilk 2 sayfa) favori medyanı/ortalaması/üst çeyreği (talep; Etsy satış adedi vermez), fiyat bandı (çeyrekler, medyan, en düşük/yüksek; USD), yeni ilan hızı (en yeni 100 ilandan günde ~kaç), ön sayfa ilan yaşı ve son 180 günde açılanların payı, ön sayfadaki mağaza sayısı ve en kalabalık mağazanın payı, kişiselleştirme oranı, giyim oranı (görüntülenme Etsy'den gelirse görüntülenme/gün).
-- **Fırsat puanı (0-100):** %45 talep + %35 (100 − rekabet) + %20 tazelik; tek mağaza ön sayfanın ≥%25'ini tutuyorsa −8; 50'den az ilanda en fazla 55. Yüksek (≥60) / Orta (≥40) / Zor. **Neden?** listesi her etkeni açıklar (rekabet, talep, tazelik, yeni kazananlar, tekel, hızla dolan niş, giyim dışı sonuçlar, kişiselleştirme, fiyat bandı). Puan sezgiseldir; karar öncesi ilanlara bakılmalı.
-- **Etiketler:** rakiplerin en çok kullandığı 40 etiket ve kullanım oranı; uzun (3+ sözcük) etiketler "uzun kuyruk" diye işaretlenir; tıklayınca o etiketle arar; **İlk 13 etiketi kopyala** (Etsy'nin 20 karakter sınırını aşanlar atlanır). Başlıklarda sık geçen iki sözcüklü ifadeler.
-- **Ön sıradaki ilanlar:** ilk 24 ilan (başlık Etsy'de açılır, fiyat, favori, yaş).
-- **Senin ilanların:** başlığı/etiketi ifadenin tüm anlamlı sözcüklerini içeren kendi ilanların (uygulama + içe aktarılan).
-- **Önceki aramaya göre:** aynı ifade en az 20 saat önce arandıysa ilan sayısı ve puan farkı.
-- **Fikirler** (eski adı Takip listesi; `NicheIdea`): Niş bulucuda **Fikirlere ekle**, takvimde **+**, Prompt üreticide **Fikir ekle** ile tek listeye düşer. Zaten olan bir fikir yeniden eklenince durumu/notu değişmez, boş sezonu doldurulur. Sezon (ifadeden otomatik öneri), durum (Fikir / Tasarlanıyor / Listelendi / Vazgeçildi), öncelik, notlar; listede son puan, rekabet, kendi ilan sayısı; durum/sezon süzgeci; satırda düzenleme, arama, Fikirlerden çıkarma. Değişiklikler Günlük'e yazılır.
-- **Son aramalar:** ifade başına son kayıt, kaç kez arandığı ve ilk aramadan bugüne rekabet değişimi.
-- Kod: `src/lib/niche/` (`keyword`, `analyze`, `deadlines`, `calendar-view` saf ve testli; `service.ts` sunucu), arayüz `src/components/niche/`. i18n: `niche-parts` (TR/EN/DE).
-
 ## Katalog (`/katalog`)
 
 Katalog tamamen **senin eklediğin** verilerden oluşur. Eski `/katalog/markalar` adresi buraya yönlenir. **Her şey yereldir; Etsy'ye hiçbir çağrı yapılmaz.**
@@ -197,49 +165,9 @@ Gezinme **kartlarla** yapılır (soldaki tür listesi ve marka sekmeleri kaldır
   - **Etsy varyasyon görselleri:** renk varyasyonlu ilan Etsy'ye gönderilirken her rengin ilk mockup görseli o rengin varyasyon görseli yapılır; hata verirse gönderim başarısız sayılmaz, uyarı yazılır.
 - **Mockup yerleşimleri:** Ön Yüz, Arka Yüz, Sağ/Sol Kol İçi, Sağ/Sol Kol Dışı, Yaka. Her yerleşim kendi tasarım dosyasını basar (`_back`/`_arka`, `_sagkolic`, `_solkolic`, `_sagkol`/`_kol`, `_solkol`, `_yaka`). **Full Size / Mini Size** (Mini'de tasarım kutunun %15–80'i), 6 hizalama düğmesi, **kutuları diğer mockup'lara uygula**.
 
-## Katalog: Boşluk kırp (`/katalog/kirp`)
-
-Tasarımın etrafındaki boş alanı **sıfır boşlukla** keser. Pikseller, renkler ve çözünürlük değişmez; arka plan silinmez, leke temizliği yapılmaz. Eski `/katalog/vektor` ve `/katalog/arka-plan` adresleri buraya yönlenir. Her şey tarayıcıda çalışır; görsel hiçbir yere gönderilmez.
-
-- **Boşluk türü:** Otomatik (kenar piksellerinin yarısı ya da fazlası şeffafsa "şeffaf", değilse "düz renk"; algılanan kenar rengi gösterilir), Şeffaf boşluk, Düz renk boşluk.
-- **Şeffaf:** alfası **saydamlık eşiğinin** (varsayılan 8) üstündeki piksellerin sınır kutusuna kesilir; eşiğin altındaki neredeyse görünmez gürültü kırpmayı genişletmez.
-- **Düz renk (ör. beyaz JPG):** kenarın baskın rengine **renk toleransından** (Lab deltaE, varsayılan 10) uzak piksellerin sınır kutusuna kesilir; zemin olduğu gibi kalır.
-- Kenarlardan içeri taradığı için büyük görsellerde de hızlıdır. İçerik bulunamazsa görsel kırpılmadan bırakılır.
-- **Kuyruk:** birden çok görsel, aynı ayarlarla **Hepsini kırp**, **Hepsini ZIP indir**. Önizlemede kırpma çerçevesi (mavi) ve sonuç; kesilen kenarlar piksel olarak yazılır.
-- **Çıktı:** `<ad>_kirp.png`, özgün çözünürlük, **300 ppi** (`pHYs`).
-- **SKU klasörüne kaydet:** kaynak SKU tasarımıysa PNG, SKU klasörü içindeki **`Kirpilmis`** alt klasörüne yüklenir (tarayıcıdan doğrudan Drive'a). Özgün dosya değiştirilmez/silinmez. Günlüğe `upload.trim` yazılır.
-- Kod: `src/lib/imgtrim/` (`trim` saf ve testli, `png-phys`, `filenames`, `browser`), arayüz `src/components/imgtrim/trim-tool.tsx`. i18n: `trim-parts` (TR/EN/DE).
-
-## Tasarım yükleme (`/tasarim-yukle`)
+## Designs içinde tasarım yükleme (`/designs?view=upload`)
 
 Eski Mockup üret sayfasının yerini aldı. Baskı dosyaları SKU'lara gruplanıp doğrudan Drive'a yüklenir (Liste üret'in "Sıfırdan tasarım at" ekranıyla aynı). Bitince "Devam" Liste üret'in mockup adımını açar.
-
-## Niş ve tasarım stüdyosu (`/studyo/...`)
-
-Gemini API ile nişten tasarıma: **Niş bulucu → Prompt üretici → Tasarım üret → Tasarım temizle → bölüme SKU → Liste üret**. Anahtar: Vercel ortam değişkeni `GEMINI_API_KEY` (Ayarlar → Yapay zekâ; anahtar uygulamaya yazılmaz). Etsy'ye hiçbir şey gönderilmez.
-
-- **Prompt üretici** (`/studyo/prompt`): niş/ifade, adet (1-20), stiller, kime, yazı olsun/olmasın + yazı fikirleri, notlar ve isteğe bağlı **set/kişiselleştirme tanımı**. Gemini metin modeli (varsayılan `gemini-3.5-flash-lite`) Etsy'de satan, baskıya hazır, marka/telif içermeyen prompt'lar yazar (JSON). Prompt'lar düzenlenir, elle eklenir, arşivlenir, silinir; seçilenler Tasarım üret'e gider. Niş bulucu sonucunda "Bu niş için prompt üret" bağlantısı var.
-- **Fikirler paneli** (Prompt üretici'nin üstünde): Fikirler listesi (arama; *Açık olanlar* / tümü / durum ve sezon süzgeci), yeni fikir ekleme (isteğe bağlı sezonla), çoklu seçim, fikir başına adet ve **Seçilenlerden prompt üret** (formun stil, kitle, yazı, not ve set ayarlarıyla; bir seferde en fazla 12 fikir, her biri ayrı Gemini çağrısı). Fikrin adına tıklamak onu forma yazar; rozetler o fikirden üretilen prompt sayısıdır. Prompt üretilen fikir *Fikir* durumundaysa **Tasarlanıyor** olur. Niş bulucu → Fikirler sekmesinde de aynı toplu üretim var.
-- **Tasarım üret** (`/studyo/uret`): prompt seç, görsel modeli (varsayılan **Nano Banana 2.1** `gemini-nano-banana-2.1`), boyut (1K/2K/4K), oran, varyantlar:
-  - **Koyu mürekkep** (açık tişört; beyaz zeminde), **Açık mürekkep** (koyu tişört; siyah zeminde), **Nötr** (her ikisi; macenta zeminde).
-  - İlk varyant prompt'tan, sonrakiler **aynı tasarımın yeniden renklendirilmesiyle** (görsel düzenleme) üretilir; tasarım tutarlı kalır.
-  - Tahmini maliyet ve son 30 gün harcaması gösterilir. Görseller tek tek üretilir (`maxDuration` 300 sn) ve Drive'da **Tasarım Stüdyosu** klasörüne kaydedilir (`StudioImage`); klasör Ayarlar → Google Drive → Özellik klasörleri'nden değiştirilebilir.
-- **Tasarım temizle** (`/studyo/temizle`): tarayıcıda, ücretsiz:
-  - **Zemin kaldırma:** varyantın zemin rengi (beyaz/siyah/macenta) renk anahtarıyla şeffaflaştırılır; yumuşak kenarda zemin rengi pikselden ayrılır (hale kalmaz); "Yalnızca dış zemin" tasarım içindeki aynı rengi korur.
-  - **Leke silme:** belirtilen pikselden küçük opak adacıklar silinir.
-  - **Boşluk kırpma:** Boşluk kırp ile aynı yöntem; 300 ppi PNG.
-  - **Önizle** (açık ve koyu zeminde), **ZIP indir**, **bölüme aktar**: her prompt bir SKU, her varyant o SKU'nun bir tasarımı (mürekkep tonu varyanttan); dosyalar tarayıcıdan doğrudan Drive'daki SKU klasörüne yüklenir. Sonra Liste üret'te mockup ve ilan.
-  - **Harici arka plan API'si** (isteğe bağlı): `REMOVE_BG_API_KEY` ya da `PHOTOROOM_API_KEY` tanımlıysa seçilen görseller o servisle şeffaflaştırılır (yeni görsel kaydı).
-- **Set ve kişiselleştirme** (`/studyo/setler`): çoklu (ön + arka + kol + cep + ense parçaları ve notları) ve kişiselleştirilebilir (alan adı, örnek değer, en fazla karakter, zorunlu) tasarım tanımları (`DesignSpec`). Prompt üretici parçalar için ayrı prompt yazar, kişiselleştirmede yazı alanı bırakıp örnek değeri yer tutucu yapar. **Alıcı talimatı** alanlardan otomatik oluşur (≤ 1024 karakter), kopyalanıp profilin kişiselleştirme sorusuna yapıştırılır.
-  - **Kişiselleştirmeli tasarımlarda yapay zekâ yalnızca resmi çizer:** prompt yönergesi her alan (NAME, YEAR, CUSTOM TEXT, DATE, INITIALS, NUMBER; hızlı alan düğmeleri; etiketten otomatik) için tasarımda **tamamen boş** bir alan bırakmasını, hiçbir isim, yıl ya da yer tutucu kelime çizmemesini ister; yazılar düzenleyicide katman olarak eklenir. Varyant düzenlemesi boş alanları korur.
-  - **Örnek değer setleri** (en fazla 10; "Otomatik doldur") düzenleyicide liste/mockup örnekleri için kullanılır; ek yapay zekâ maliyeti yoktur.
-- **Kişiselleştirme şablonları** (`/studyo/sablonlar`): ücretsiz, uygulama içi Canva benzeri düzenleyici (Fabric.js arayüz; çizim ve dışa aktarma kendi 2D canvas kodumuzla, önizleme = baskı dosyası).
-  - Görseli olan bir prompt'tan şablon oluşturulur (★ kişiselleştirmeli): varyant görselleri, set tanımının alanları ve örnek değerleri gelir. Gemini tanımlıysa **yapay zekâ yazı yerleşimi önerir** (görsele bakar; konum, boyut, font, renk, kavis), sonra elle düzeltilir. Tasarım üret'te kişiselleştirmeli prompt'ta "Düzenleyicide aç" bağlantısı var.
-  - Tuval **4500×5400 px, 300 ppi**. Katmanlar: görsel (genişlik, açı, opaklık, zemin kaldırma + tolerans) ve yazı (`{NAME}` gibi alan kodları ya da sabit yazı; font, kalın/italik/BÜYÜK, hizalama, boyut, açı, harf/satır aralığı, **kavis**, varyant başına renk, kontur, gölge, ortalama, öne/arkaya, silme). Sürükle, döndür, boyutlandır; Ctrl+S kaydeder.
-  - **Fontlar:** 25 Google Fonts + kendi yüklediğin fontlar (ttf/otf/woff/woff2, ≤ 3 MB; Drive Tasarım Stüdyosu klasörü, `CustomFont`).
-  - **Çıktılar** (seçili varyantlar; görselsiz şablonda hepsi): **Örnekler** (her örnek set × varyant PNG/ZIP; bölüme SKU olarak aktar → Liste üret'te mockup), **Sipariş** (alanları gir, önizle, baskı dosyası indir), **Toplu** (her satır bir sipariş; virgül, sekme, `;` ya da `|`; ZIP), **Etsy talimatı** (kopyala; profilin kişiselleştirme sorusuna), **Kopyala** (yerleşimi başka bir prompt'un görselleriyle yeni şablona). Uzun değerler uyarılır.
-- **Ayarlar → Yapay zekâ:** anahtar durumu ve kurulum adımları, metin/görsel modeli (listeden ya da elle model kimliği), varsayılan boyut ve oran, harici arka plan API'leri.
-- Veri: `DesignSpec`, `DesignPrompt`, `StudioImage` (migration `20261215000000_design_studio`), `DesignTemplate`, `CustomFont` (`20261217000000_design_templates`). Kod: `src/lib/studio/` (`prompt-core`, `cleanup`, `pricing` saf ve testli; `gemini`, `service`, `bg-providers` sunucu), arayüz `src/components/studio/`.
 
 ## Satışlar (`/satislar`)
 

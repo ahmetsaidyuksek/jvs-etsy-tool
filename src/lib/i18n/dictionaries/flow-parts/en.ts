@@ -8,13 +8,12 @@ export const flowPartsEn: FlowParts = {
   },
   droots: {
     title: "Feature folders",
-    intro: "Each catalog category (e.g. Apparel) gets its own folder under the main folder; profiles, mockup templates, catalog images and designs are saved under their category. Backups and the design studio stay in the main folder. You can pick another folder per feature.",
+    intro: "Each catalog category (e.g. Apparel) gets its own folder under the main folder; profiles, mockup templates, catalog images and designs are saved under their category. Backups stay in the main folder. You can pick another folder per feature.",
     kinds: {
       designs: "Designs (sections)",
       profiles: "Profiles",
       mockupLibrary: "Mockup templates",
       backups: "Backups",
-      studio: "Design studio",
       catalog: "Catalog images"
     },
     designsHint: "Main folder: change it with \"Choose folder\" above",
@@ -153,13 +152,12 @@ export const flowPartsEn: FlowParts = {
     openUnlisted: "Opens with the designs without listings selected.",
     openAll: "All designs are listed; you can still list them with new profiles.",
     autoTitle: "Automatic title and tags",
-    autoHint: "A search phrase is taken from the section name; the most used tags and title phrases in that niche on Etsy (Niche finder, read-only) and your tag library are combined. No AI is used; you can edit the result, and nothing changes until you save.",
+    autoHint: "Uses the section name, product type and your saved tag library. No external search or AI; nothing changes until you save.",
     autoRunAll: "Find for all ({count})",
     autoRunSelected: "Find for selected ({count})",
     autoTagsOnly: "Only complete the tags",
     autoApplied: "Titles and tags suggested for {count} listings; review and save.",
-    autoDone: "{count} listings filled ({etsy} with Etsy competitor data).",
-    autoLibraryOnly: "Etsy search was not possible; only the section name and tag library were used.",
+    autoDone: "{count} listings filled from your tag library and section names.",
     autoFailed: "Could not find automatic titles/tags.",
     saveSend: "Save and send drafts to Etsy",
     uploadPageHint: "Upload your print files; they are grouped into SKUs and go straight to Google Drive. Mockups and listings are created on the Create listings screen."
@@ -766,64 +764,6 @@ export const flowPartsEn: FlowParts = {
       designHint: "In family / couple / bridal / group mockups each box gets that person's design; empty = single-person design."
     }
   },
-  studio: {
-    placement: {
-      front: "Front",
-      back: "Back",
-      sleeve: "Sleeve",
-      pocket: "Pocket",
-      neck: "Neck"
-    },
-    spec: {
-      subtitle: "Multi-part and personalizable designs.",
-      new: "New definition",
-      empty: "No definitions yet.",
-      hint: "Each part becomes its own prompt per design; fields are what the buyer fills in.",
-      name: "Name",
-      namePh: "e.g. Family reunion front+back, Named teacher tee",
-      kindLabel: "Type",
-      kind: {
-        single: "Single design",
-        multi: "Multi (set)",
-        personal: "Personalizable"
-      },
-      parts: "Parts (placement)",
-      partsHint: "E.g. Front: small pocket logo, Back: large main design, Sleeve: year.",
-      addPart: "Add part",
-      partNotePh: "What goes on this part?",
-      fields: "Personalization fields",
-      fieldsHint: "Information the buyer types. Each field is written in the design as a fixed placeholder (NAME, YEAR, CUSTOM TEXT…); you replace it with the buyer's info before printing.",
-      addField: "Add field",
-      fieldLabel: "Field (e.g. Name)",
-      fieldExample: "Example (e.g. Emma)",
-      fieldMax: "Max characters",
-      required: "Required",
-      promptNotes: "Prompt notes",
-      promptNotesPh: "e.g. text area centered on chest, script font, year on sleeve",
-      instructions: "Buyer instructions (Etsy personalization)",
-      instructionsHint: "Etsy accepts up to 1024 characters. Paste it into the profile's personalization question.",
-      autoInstructions: "Build from fields",
-      copy: "Copy",
-      copied: "Copied",
-      saved: "Definition saved",
-      confirmDelete: "Delete the definition \"{name}\"? Prompts are kept.",
-      needFields: "Add at least one field for personalization",
-      placeholder: "Placeholder",
-      placeholderHint: "Fixed text written in the design as is (uppercase), e.g. NAME",
-      presets: "Quick field:",
-      samples: "Sample value sets",
-      sampleCount: "How many samples",
-      autoSamples: "Auto fill",
-      addSample: "Add sample",
-      samplesHint: "Sample values ({placeholders}) are used in the editor for listing and mockup images; no image regeneration needed, it's free.",
-      samplesCost: "{count} sample sets; each becomes an image instantly in the editor ($0)."
-    },
-    err: {
-      name: "Name is required.",
-      nameTaken: "\"{name}\" already exists.",
-      invalid: "Invalid request."
-    }
-  },
   colorsPage: {
     view: "View",
     cards: "Cards",
@@ -1022,49 +962,6 @@ export const flowPartsEn: FlowParts = {
     allBrands: "All brands",
     hint: "Profiles, colors and mockup templates work within this category / brand.",
     loading: "Updating…"
-  },
-  nichePulse: {
-    failed: "Couldn't reach the source; try again shortly.",
-    refresh: "Refresh",
-    loading: "Loading…",
-    empty: "No results.",
-    searchEtsy: "Search Etsy",
-    analyze: "Analyze search bar",
-    tabs: {
-      trends: "Trends",
-      news: "News",
-      bar: "Search bar"
-    },
-    trends: {
-      title: "Rising US searches today",
-      hint: "Google Trends daily trends (US) with related news. Search a trend on Etsy or see what buyers type about it.",
-      traffic: "{n} searches"
-    },
-    news: {
-      title: "News",
-      hint: "US news (Google News). Type a topic or pick one; turn headlines into niches.",
-      go: "Get news"
-    },
-    bar: {
-      title: "Search bar analysis: what do buyers type?",
-      hint: "Collects search suggestions for \"etsy <keyword>\" plus a–z: most typed phrases, who searches (mom, teacher, kids…), which product and which modifiers. Etsy blocks its own suggestion list, so Google's Etsy searches are used.",
-      busy: "Collecting 28 suggestion lists…",
-      phrases: "Typed phrases ({count})",
-      hitsTitle: "In how many suggestion lists it appeared",
-      audiences: "Who searches",
-      products: "Which product",
-      modifiers: "Modifiers (niches)"
-    }
-  },
-  ideasPage: {
-    title: "Ideas",
-    subtitle: "All ideas added from the niche finder and the calendar.",
-    emptyTitle: "No ideas yet",
-    emptyHint: "Add a niche search or a calendar niche keyword as an idea; they gather here.",
-    toNiche: "Go to niche finder",
-    actions: {
-      niche: "Niche analysis"
-    }
   },
   badges: {
     tab: "Mockup badges",

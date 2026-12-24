@@ -3,12 +3,10 @@
 
 import { buildWizardHref } from "@/lib/wizard/state";
 
-export const INBOX_CATEGORIES = ["listings", "seasons", "mockups", "connections", "health"] as const;
+export const INBOX_CATEGORIES = ["listings", "mockups", "connections", "health"] as const;
 export type InboxCategoryId = (typeof INBOX_CATEGORIES)[number];
 
 export type InboxTaskKey =
-  | "seasonPrep"
-  | "nicheIdeasPending"
   | "listingsReadiness"
   | "listingsNeverSent"
   | "listingsDirty"
@@ -40,12 +38,6 @@ export type InboxCategory = { id: InboxCategoryId; tasks: InboxTask[]; total: nu
 
 export type InboxData = {
   listings: { readinessErrors: number; neverSent: number; dirty: number; pushErrors: number };
-  /** Hazirlik penceresindeki sezonlar ve baglanan bolumlerindeki uygulama ilani sayisi (yalnizca bagli bolumu olanlar) */
-  seasons: {
-    prep: { key: string; daysLeft: number; listingCount: number }[];
-    /** Tasarim/satis asamasindaki sezonlara bagli, hala "fikir" durumundaki takip edilen nisler */
-    pendingIdeas?: { key: string; count: number; daysToLiveBy: number }[];
-  };
   mockups: {
     /** Tasarimi olan (hazir) ama hic ilani olmayan SKU'lar */
     skusWithoutListings: { id: string; sectionId: string }[];
@@ -68,8 +60,6 @@ export type InboxData = {
 /** Yenileme jetonu (~90 gun) bu kadar gun kullanilmazsa uyarilir. */
 export const ETSY_TOKEN_STALE_DAYS = 75;
 export const PROFILE_COLOR_LIST_MAX = 4;
-/** Hazirlik penceresindeki bir sezonun bagli bolumlerinde en az bu kadar uygulama ilani beklenir; azsa gorev cikar. */
-export const SEASON_MIN_LISTINGS = 10;
 
 const MAX_SKU_IDS_IN_LINK = 40;
 
@@ -92,16 +82,6 @@ export function buildInbox(d: InboxData): InboxCategory[] {
   if (d.listings.neverSent > 0) add("listings", "listingsNeverSent", d.listings.neverSent, "/listings?origin=app&sync=local");
   if (d.listings.dirty > 0) add("listings", "listingsDirty", d.listings.dirty, "/listings?origin=app&sync=dirty");
 
-  // Sezonlar: hazirlik penceresindeki sezonda bagli bolumlerde ilan az
-  for (const s of d.seasons.prep) {
-    if (s.listingCount >= SEASON_MIN_LISTINGS) continue;
-    add("seasons", "seasonPrep", s.listingCount, "/sections/calendar", { seasonKey: s.key, days: s.daysLeft, min: SEASON_MIN_LISTINGS }, `:${s.key}`);
-  }
-  // Takip edilen nis fikirleri: sezonu basladi ama hala tasarlanmadi
-  for (const s of d.seasons.pendingIdeas ?? []) {
-    if (s.count <= 0) continue;
-    add("seasons", "nicheIdeasPending", s.count, "/niches?tab=ideas", { seasonKey: s.key, days: Math.max(0, s.daysToLiveBy) }, `:${s.key}`);
-  }
 
   // Mockup
   const noListings = d.mockups.skusWithoutListings;

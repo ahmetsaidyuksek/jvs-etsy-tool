@@ -1,7 +1,6 @@
 // Kontrol isleri icin istemci tarafi calistirici: isleri sirayla (tek tek) Web Worker'a verir;
 // Worker kurulamazsa ya da cokerse ayni isi ana is parcaciginda (engine) yapar.
 import { analyzeImage, finalizeImage, type AnalyzeResult, type FinalResult } from "./engine";
-import type { TrimRect } from "./pixels";
 import type { RequestBody, WorkerRequest, WorkerResponse } from "./protocol";
 
 type Pending = { resolve: (r: WorkerResponse) => void; reject: (e: Error) => void };
@@ -72,15 +71,15 @@ export function analyzeFile(file: Blob): Promise<AnalyzeResult> {
   });
 }
 
-export function finalizeFile(file: Blob, trim: TrimRect | null): Promise<FinalResult> {
+export function finalizeFile(file: Blob): Promise<FinalResult> {
   return enqueue(async () => {
     try {
-      const res = await viaWorker({ type: "finalize", file, trim });
+      const res = await viaWorker({ type: "finalize", file });
       if (res.type === "finalize") return res.result;
       if (res.type === "error") throw new Error(res.error);
     } catch (err) {
       if (!(err instanceof Error) || err.message !== "worker") throw err;
     }
-    return finalizeImage(file, trim);
+    return finalizeImage(file);
   });
 }

@@ -325,7 +325,7 @@ Bu değişkenler yoksa Ayarlar'daki **Ana klasörü seç** düğmesi kapalı olu
 
 Her SKU'nun bir **mürekkep tonu** vardır (açık / koyu / her ikisi); profil renk uyumluluğu bunu kullanır. SKU durumu `draft` (dosya yok) veya `ready` (en az bir dosya yüklendi) olur.
 
-## Tasarım yükleme (Liste üret → Sıfırdan tasarım at)
+## Tasarım yükleme (Designs → Upload Designs veya Liste üret)
 
 Liste üret sihirbazının **Sıfırdan tasarım at** ekranı (`/yeni-urun?step=upload`; eski `/tasarim-yukle` adresi buraya yönlenir) çok sayıda baskı dosyasını (PNG, JPG, WEBP; dosya başına en fazla 100 MB, bir seferde en fazla 300 dosya) SKU'lara ve tasarımlara ayırıp **tarayıcıdan doğrudan Google Drive'a** yükler. Dosya baytları sunucumuzdan geçmez (Vercel'in ~4,5 MB istek sınırına takılmaz); sunucu yalnızca yükleme oturumunu açar ve bitince dosyayı Drive'dan doğrular. Google Drive bağlı değilse veya hiç Bölüm yoksa sayfa uyarı gösterir ve yükleme kapalıdır.
 
@@ -374,7 +374,6 @@ SKU'lar sunucuya gruplar halinde (en çok 25 SKU / 160 dosya) hazırlattırılı
 - **Kontroller** (`src/lib/uploads/checks/`, tarayıcıda Web Worker içinde çalışır):
   - Mürekkep tonu önerisi; seçimle uyuşmazsa uyarı.
   - Çözünürlük ve baskı kalitesi uyarıları.
-  - Şeffaf kenar kırpma.
   - İçerik özetiyle (`SkuFile.contentHash`) **kopya tespiti**; "Yine de yükle" ile geçilebilir.
 - **Tişört önizlemesi**: her tasarım koyu ve açık tişört zemininde gösterilir.
 
@@ -414,31 +413,11 @@ Bir çağrıda en fazla 100 SKU, 10 profil ve 500 kombinasyon işlenir.
 - Önce tüm kombinasyonlar çizilip tek ekranda gösterilir. Her ilana girecek görseller seçilir; beğenilmeyenler **Tekrar çiz** ile yenilenir.
 - **Hepsini sırayla Drive'a yükle**: görseller `<SKU klasörü> / <profil adı>` altına sırayla yüklenir ve taslak ilanlara bağlanır. Yarıda kalırsa kaldığı yerden devam eder. **Seçilmeyenleri de Drive'a kaydet** ve **Önceki mockup'ları çöpe taşı** seçenekleri vardır.
 
-## Tasarım stüdyosu (Gemini)
-
-- Ortam değişkenleri: `GEMINI_API_KEY` (zorunlu; aistudio.google.com, faturalandırma açık), isteğe bağlı `REMOVE_BG_API_KEY`, `PHOTOROOM_API_KEY`. Anahtarlar yalnızca sunucuda kullanılır.
-- API: `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` (`x-goog-api-key`); görselde `generationConfig.responseModalities ["TEXT","IMAGE"]` ve `imageConfig {aspectRatio, imageSize}`; yanıt `candidates[0].content.parts[].inlineData`.
-- Görseller Drive'da `Tasarım Stüdyosu` klasörüne (sunucudan; 5 MB üstü resumable) kaydedilir; temizlik tarayıcıda yapılır; bölüme aktarma mevcut yükleme akışını kullanır.
-- Kişiselleştirme şablonları (`/studyo/sablonlar`): Fabric.js 7.4.0 yalnızca etkileşim; yazı ve görsel `src/lib/studio/editor-render.ts` ile 2D canvas'ta çizilir, dışa aktarma aynı kodla (PNG'ye 300 ppi `pHYs`). Fontlar: Google Fonts `<link>` + `/api/studio/font/{id}` (`FontFace`).
-- Migration: `20261215000000_design_studio`, `20261216000000_personal_samples`, `20261217000000_design_templates`.
-
 ## Bildirimler, Katalog ve Drive özellik klasörleri
 
 - **Bildirim zili** (üst çubuk): Kurulum (eksik ayarlar) + Bildirimler (`Notification` tablosu). Yeni sipariş kontrolü `GET /shops/{shop}/receipts` ile **yalnızca okur** (`transactions_r` izni zaten istenir); alıcı bilgisi saklanmaz; açık sayfada en fazla 5 dakikada bir ve gece cron'unda (`/api/cron/purge-trash`). İlk çalışmada geçmiş siparişler bildirilmez.
 - **Katalog** (`/katalog`): tamamen kullanıcı verisi — `CatalogCategory` (ana tür) → `CatalogBrand` → `CatalogModel`, renkler tek ortak listede `MockupColor` (ayrı sayfa `/renkler`; ad ≤ 20 karakter, ≤ 300 renk), model renkleri `CatalogModelColor` bağlantısı; migration `20261214000000_user_catalog`, `20261218000000_shared_colors` (eski katalog renkleri ve mockup şablonu renkleri silindi, profillerin eski model bağlantıları temizlendi). Mockup şablonu renk kodu: `MockupColor.hex`. Bildirimler: `20261213000000_notifications`.
 - **Drive özellik klasörleri:** Ayarlar → Google Drive. Profiller, Mockup şablonları ve Yedekler için ayrı klasör (`Setting` anahtarları `drive_folder_profiles`, `drive_folder_mockupLibrary`, `drive_folder_backups`); seçilmezse ana klasörün altındaki varsayılan alt klasör.
-
-## Niş bulucu (`/nisler`) ve Niş takvimi (`/bolumler/takvim`)
-
-- Niş bulucu Etsy'nin herkese açık aramasını (`GET /v3/application/listings/active`) **yalnızca API anahtarıyla** okur (`ETSY_API_KEY` + `ETSY_SHARED_SECRET`; mağaza bağlantısı gerekmez). Analiz başına en fazla 3 istek; sonuçlar `NicheSearch` tablosunda 6 saat önbellekte. Fikirler (eski Takip listesi) `NicheIdea` tablosunda (yerel); prompt'lar `DesignPrompt.ideaId` ile fikre bağlanır.
-- Niş takvimi verisi koddadır (`src/lib/niche/seasons-data.ts`): 36 dönem, son tarihler, renk önerileri, niş ifadeleri. Migration: `20261210000000_niche_finder`.
-
-## Boşluk kırp (`/katalog/kirp`)
-
-Tasarımın etrafındaki boş alanı (şeffaf ya da düz renk kenar) sıfır boşlukla keser; pikseller ve çözünürlük değişmez, arka plan silinmez. Çıktı PNG, 300 ppi. **Tamamen tarayıcıda çalışır**: ortam değişkeni, API anahtarı, model indirmesi veya sunucu işi yoktur (eski `/katalog/vektor` ve `/katalog/arka-plan` buraya yönlenir).
-
-- Saf kırpma kodu: `src/lib/imgtrim/trim.ts` (testli).
-- **SKU klasörüne kaydet:** sonuç `<ad>_kirp.png` olarak SKU klasöründeki `Kirpilmis` alt klasörüne yüklenir; özgün dosya değişmez.
 
 ## Senkron
 
@@ -487,4 +466,3 @@ Etsy API'sinde Ads uç noktası yoktur. İlan sayfasındaki **Ads** anahtarı ya
 ### Profil dosya biçimi (genel varyasyonlar)
 
 Her varyasyon için (N = 1, 2, 3): `variation_N_name`, `variation_N_values` (virgülle), `variation_N_is_color` (TRUE/FALSE), `variation_N_shades` (değerlerle sıralı `light`/`dark`), `variation_N_value_prices`, `variation_N_value_costs` (değerlerle sıralı, boş girdiye izin verilir: `24.99, , 27.99`). Ortak: `price_vary_on` (`none`, `variation:1`..`variation:3` — dosyada **1 tabanlı**, `all`, `auto`), `combo_prices`, `combo_costs` (`değer1|değer2|değer3=tutar; ...`) ve `disabled_combos` (`değer1|değer2|değer3; ...`); anahtarlar varyasyon sırasıyla "|" ile birleştirilir. Dışa aktarma yalnızca bu yeni sütunları yazar. Eski dosyalardaki `group_prices` / `group_costs` ve `variation_N_group_prices` / `_group_costs` sütunları hâlâ okunur: fiyatlar (kip `size`/`both` ya da `variation:N`/`all` ise) kendi fiyatı boş olan değerlere yazılır, grup bilgisi saklanmaz. Eski dosyalar (`size_name`, `sizes`, `size_prices`, `light_colors`, `dark_colors`, `cell_prices` ..., `price_vary_on` = `size`/`color`/`both`) aynen içe aktarılır (1. varyasyon beden, 2. renk); hem eski hem yeni sütun doluysa hata verilir; eski biçimli dosya 3 varyasyonlu mevcut bir profili güncelleyemez (uyarılır).
-

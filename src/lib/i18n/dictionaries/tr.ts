@@ -4,10 +4,7 @@ import { wizardPartsTr } from "./wizard-parts/tr";
 import { catalogPartsTr } from "./catalog-parts/tr";
 import { seoPartsTr } from "./seo-parts/tr";
 import { restPartsTr } from "./rest-parts/tr";
-import { opsPartsTr } from "./ops-parts/tr";
 import { brandPartsTr } from "./brand-parts/tr";
-import { trimPartsTr } from "./trim-parts/tr";
-import { nichePartsTr } from "./niche-parts/tr";
 import { flowPartsTr } from "./flow-parts/tr";
 
 export const tr = {
@@ -23,36 +20,28 @@ export const tr = {
     sections: {
       designs: "Tasarımlar",
       product: "Ürün ayarları",
-      niche: "Niş",
-      studio: "Tasarım stüdyosu",
       personal: "Kişiselleştirme",
     },
     groups: {
       account: "Hesap",
       list: "Liste",
       listing: "Listeleme",
-      studio: "Niş ve tasarım",
       catalog: "Araçlar",
       system: "Sistem",
     },
     items: {
       designs: "Tasarımlar",
       colors: "Renkler",
-      ideas: "Fikirler",
       sales: "Satışlar",
       upload: "Tasarım yükleme",
-      specs: "Set ve kişiselleştirme",
       home: "Kontrol paneli",
       newProduct: "İlan oluştur",
       listings: "İlanlar",
-      seasons: "Niş takvimi",
       sections: "Bölümler",
       profiles: "Profiller",
       brands: "Katalog",
       blankMockups: "Mockup şablonları",
       mockup: "Mockup üret",
-      imgtrim: "Boşluk kırp",
-      niche: "Niş bulucu",
       health: "Sağlık ve senkron",
       trash: "Silinenler",
       log: "Günlük",
@@ -179,7 +168,6 @@ export const tr = {
       mockups: "Mockup",
       connections: "Bağlantılar",
       health: "Sağlık",
-      seasons: "Sezonlar",
     },
     tasks: {
       listingsError: { title: "{count} ilan Etsy'ye gönderilirken hata aldı", action: "Hatalıları gör" },
@@ -196,8 +184,6 @@ export const tr = {
       cronSecretMissing: { title: "CRON_SECRET tanımlı değil; gece kontrolü ve çöp temizliği çalışmaz", action: "Ayrıntı" },
       syncIssues: { title: "{count} senkron sorunu ({kinds} tür)", action: "Senkron merkezi" },
       syncErrors: { title: "{count} senkron türü kontrol edilemedi", action: "Senkron merkezi" },
-      seasonPrep: { title: "{name} için hazırlık zamanı ({days} gün kaldı): bağlı bölümlerde {count} uygulama ilanı var, hedef {min}", action: "Takvimi aç" },
-      nicheIdeasPending: { title: "{name}: Fikirlerdeki {count} niş hâlâ fikir aşamasında; ilanlar {days} gün içinde yayında olmalı", action: "Fikirleri aç" },
     },
   },
   syncCenter: {
@@ -884,9 +870,6 @@ export const tr = {
   ...seoPartsTr,
   ...catalogPartsTr,
   ...restPartsTr,
-  ...opsPartsTr,
   ...brandPartsTr,
-  ...trimPartsTr,
-  ...nichePartsTr,
   ...flowPartsTr,
 } as const;

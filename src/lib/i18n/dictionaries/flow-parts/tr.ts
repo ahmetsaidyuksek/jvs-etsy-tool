@@ -7,13 +7,12 @@ export const flowPartsTr = {
   },
   droots: {
     title: "Özellik klasörleri",
-    intro: "Ana klasörün altında her katalog ana türü (ör. Giyim) için ayrı klasör açılır; profiller, mockup şablonları, katalog görselleri ve tasarımlar ilgili türün altına kaydedilir. Yedekler ve tasarım stüdyosu ana klasörde durur. İstersen özellik başına başka bir klasör seçebilirsin.",
+    intro: "Her katalog kategorisinin ana klasör altında kendi klasörü olur; profiller, mockup şablonları, katalog görselleri ve tasarımlar kategori altında saklanır. Yedekler ana klasörde kalır. Her özellik için ayrı klasör seçebilirsin.",
     kinds: {
       designs: "Tasarımlar (bölümler)",
       profiles: "Profiller",
       mockupLibrary: "Mockup şablonları",
       backups: "Yedekler",
-      studio: "Tasarım stüdyosu",
       catalog: "Katalog görselleri"
     },
     designsHint: "Ana klasör: yukarıdaki \"Klasör seç\" ile değişir",
@@ -152,13 +151,12 @@ export const flowPartsTr = {
     openUnlisted: "İlanı olmayan tasarımlar seçili açılır.",
     openAll: "Tüm tasarımlar listelendi; yine de yeni profillerle listeleyebilirsin.",
     autoTitle: "Otomatik başlık ve etiket",
-    autoHint: "Bölüm adından arama ifadesi çıkarılır; Etsy'de o nişte en çok kullanılan etiketler ve başlık ifadeleri (Niş bulucu, yalnızca okuma) ve etiket kütüphanen birleştirilir. Yapay zekâ kullanılmaz; sonucu düzenleyebilirsin, kaydetmeden hiçbir şey değişmez.",
+    autoHint: "Bölüm adı, ürün türü ve kayıtlı etiket kütüphanen kullanılır. Harici arama veya yapay zekâ yoktur; kaydetmeden hiçbir şey değişmez.",
     autoRunAll: "Tümü için bul ({count})",
     autoRunSelected: "Seçilenler için bul ({count})",
     autoTagsOnly: "Yalnızca etiketleri tamamla",
     autoApplied: "{count} ilana başlık ve etiket önerildi; kontrol edip kaydet.",
-    autoDone: "{count} ilan dolduruldu ({etsy} tanesi Etsy rakip verisiyle).",
-    autoLibraryOnly: "Etsy araması yapılamadı; yalnızca bölüm adı ve etiket kütüphanesi kullanıldı.",
+    autoDone: "{count} ilan bölüm adı ve etiket kütüphanesinden dolduruldu.",
     autoFailed: "Otomatik başlık/etiket bulunamadı.",
     saveSend: "Kaydet ve Etsy'ye taslak gönder",
     uploadPageHint: "Baskı dosyalarını yükle; SKU'lara gruplanıp doğrudan Google Drive'a gider. Mockup üretimi ve ilan oluşturma Liste üret ekranındadır."
@@ -765,64 +763,6 @@ export const flowPartsTr = {
       designHint: "Aile / çift / gelin / grup mockup'larında her kutu o kişinin tasarımını alır; boş = tek kişilik tasarım."
     }
   },
-  studio: {
-    placement: {
-      front: "Ön",
-      back: "Arka",
-      sleeve: "Kol",
-      pocket: "Cep",
-      neck: "Ense"
-    },
-    spec: {
-      subtitle: "Çok parçalı ve kişiselleştirilebilir tasarımlar.",
-      new: "Yeni tanım",
-      empty: "Henüz tanım yok.",
-      hint: "Parçalar her tasarım için ayrı prompt olur; alanlar alıcının dolduracağı yerlerdir.",
-      name: "Ad",
-      namePh: "ör. Aile buluşması ön+arka, İsimli öğretmen tişörtü",
-      kindLabel: "Tür",
-      kind: {
-        single: "Tek tasarım",
-        multi: "Çoklu (set)",
-        personal: "Kişiselleştirilebilir"
-      },
-      parts: "Parçalar (yerleşim)",
-      partsHint: "Ör. Ön: küçük cep logosu, Arka: büyük ana tasarım, Kol: yıl.",
-      addPart: "Parça ekle",
-      partNotePh: "Bu parçada ne olsun?",
-      fields: "Kişiselleştirme alanları",
-      fieldsHint: "Alıcının yazacağı bilgiler. Tasarımda her alan sabit bir yer tutucu olarak yazılır (NAME, YEAR, CUSTOM TEXT…); baskıdan önce sen alıcının bilgisiyle değiştirirsin.",
-      addField: "Alan ekle",
-      fieldLabel: "Alan (ör. İsim)",
-      fieldExample: "Örnek (ör. Emma)",
-      fieldMax: "En fazla karakter",
-      required: "Zorunlu",
-      promptNotes: "Prompt notları",
-      promptNotesPh: "ör. yazı alanı göğüste ortalı, el yazısı font, yıl kolda",
-      instructions: "Alıcı talimatı (Etsy kişiselleştirme)",
-      instructionsHint: "Etsy en fazla 1024 karakter kabul eder. Profilin kişiselleştirme sorusuna yapıştırabilirsin.",
-      autoInstructions: "Alanlardan otomatik oluştur",
-      copy: "Kopyala",
-      copied: "Kopyalandı",
-      saved: "Tanım kaydedildi",
-      confirmDelete: "\"{name}\" tanımı silinsin mi? Prompt'lar silinmez.",
-      needFields: "Kişiselleştirme için en az bir alan ekle",
-      placeholder: "Yer tutucu",
-      placeholderHint: "Tasarımda aynen yazılacak sabit metin (büyük harf), ör. NAME",
-      presets: "Hızlı alan:",
-      samples: "Örnek değer setleri",
-      sampleCount: "Kaç örnek",
-      autoSamples: "Otomatik doldur",
-      addSample: "Örnek ekle",
-      samplesHint: "Örnek değerler ({placeholders}) düzenleyicide ilan ve mockup görselleri için kullanılır; yeniden görsel üretimi gerekmez, ücretsizdir.",
-      samplesCost: "{count} örnek set; her biri düzenleyicide anında görsele dönüşür ($0)."
-    },
-    err: {
-      name: "Ad gerekli.",
-      nameTaken: "\"{name}\" zaten var.",
-      invalid: "Geçersiz istek."
-    }
-  },
   colorsPage: {
     view: "Görünüm",
     cards: "Kart",
@@ -1021,49 +961,6 @@ export const flowPartsTr = {
     allBrands: "Tüm markalar",
     hint: "Profiller, renkler ve mockup şablonları bu tür / marka altında çalışır.",
     loading: "Güncelleniyor…"
-  },
-  nichePulse: {
-    failed: "Kaynağa ulaşılamadı; biraz sonra yeniden deneyin.",
-    refresh: "Yenile",
-    loading: "Yükleniyor…",
-    empty: "Sonuç yok.",
-    searchEtsy: "Etsy'de ara",
-    analyze: "Arama çubuğunu analiz et",
-    tabs: {
-      trends: "Trendler",
-      news: "Haberler",
-      bar: "Arama çubuğu"
-    },
-    trends: {
-      title: "ABD'de bugün yükselen aramalar",
-      hint: "Google Trends günlük trendleri (ABD) ve ilgili haberler. Bir trendi Etsy'de arayın ya da alıcıların o konuda neler yazdığına bakın.",
-      traffic: "{n} arama"
-    },
-    news: {
-      title: "Haberler",
-      hint: "ABD haberleri (Google News). Konuyu yazın ya da hazır konulardan seçin; gündemden niş çıkarın.",
-      go: "Haberleri getir"
-    },
-    bar: {
-      title: "Arama çubuğu analizi: alıcılar neler yazıyor?",
-      hint: "\"etsy <kelime>\" ve a–z devamları için arama önerileri toplanır: en çok yazılan ifadeler, kim aradığı (anne, öğretmen, çocuk…), hangi ürün ve hangi ek sözcükler. Etsy kendi öneri listesini dışarıya kapattığı için Google'ın Etsy aramaları kullanılır.",
-      busy: "28 öneri listesi toplanıyor…",
-      phrases: "Yazılan ifadeler ({count})",
-      hitsTitle: "Kaç öneri listesinde çıktı",
-      audiences: "Kim arıyor",
-      products: "Hangi ürün",
-      modifiers: "Ek sözcükler (nişler)"
-    }
-  },
-  ideasPage: {
-    title: "Fikirler",
-    subtitle: "Niş bulucudan ve takvimden eklenen tüm fikirler.",
-    emptyTitle: "Henüz fikir yok",
-    emptyHint: "Niş bulucuda bir aramayı ya da takvimdeki bir niş sözcüğünü fikir olarak ekleyin; burada toplanır.",
-    toNiche: "Niş bulucuya git",
-    actions: {
-      niche: "Niş analizi"
-    }
   },
   badges: {
     tab: "Mockup etiketleri",

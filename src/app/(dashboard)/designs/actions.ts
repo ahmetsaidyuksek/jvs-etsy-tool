@@ -47,7 +47,7 @@ export async function prepareUploadAction(input: PrepareUploadInput): Promise<Up
       level: failedSkus > 0 ? "warn" : "info",
     });
     revalidatePath("/sections");
-    revalidatePath("/upload-designs");
+    revalidatePath("/designs", "layout");
     return { ok: true, data };
   } catch (err) {
     return fail(err, "Could not prepare the upload.");
@@ -71,7 +71,8 @@ export async function prepareAddDesignsAction(input: AddDesignsInput): Promise<U
       details: { skus: 1, designs: data.sku.designs.length, files: data.sku.designs.reduce((m, d) => m + d.files.length, 0), sectionId: data.sku.sectionId, code: data.sku.code },
     });
     revalidatePath("/sections", "layout");
-    revalidatePath("/mockup");
+    revalidatePath("/new-product");
+    revalidatePath("/designs", "layout");
     return { ok: true, data };
   } catch (err) {
     return fail(err, "Could not add designs.");
@@ -172,7 +173,8 @@ export async function completeReplaceAction(input: {
   try {
     const r = await completeReplace(parsed.data);
     revalidatePath("/sections", "layout");
-    revalidatePath("/mockup");
+    revalidatePath("/new-product");
+    revalidatePath("/designs", "layout");
     return { ok: true, data: { warning: r.warnings.length ? r.warnings.join(" · ") : null } };
   } catch (err) {
     return fail(err, "Could not replace the file.");

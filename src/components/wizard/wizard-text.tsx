@@ -65,7 +65,7 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
 
   const targets = selected.size > 0 ? rows.filter((r) => selected.has(r.id)) : rows;
 
-  /** Otomatik baslik + etiket: bolum adi, Etsy'deki rakip etiketleri/ifadeleri ve etiket kutuphanesi (kaydetmez; taslaga uygular). */
+  /** Local title/tag suggestions, applied to the unsaved draft. */
   async function runAuto(list: WizardListingRow[], onlyPlaceholder: boolean) {
     if (list.length === 0) return;
     setAutoBusy(true);
@@ -83,8 +83,7 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
         for (const it of res.items) if (next[it.id]) next[it.id] = { title: it.title, tags: it.tags };
         return next;
       });
-      const fromEtsy = res.items.filter((i) => i.source === "etsy").length;
-      setAutoNote(res.etsyError ? t("gen.autoLibraryOnly") : t("gen.autoDone", { count: res.items.length, etsy: fromEtsy }));
+      setAutoNote(t("gen.autoDone", { count: res.items.length }));
       toast.success(t("gen.autoApplied", { count: res.items.length }));
     } catch {
       toast.error(t("gen.autoFailed"));

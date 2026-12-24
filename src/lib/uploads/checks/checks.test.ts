@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { finalizeImage } from "./engine";
 import { findBatchDuplicates } from "./duplicates";
-import { alphaScanOf, computeToneStats, marginsOf, newAlphaScan, scanAlphaBand, suggestInkTone, transparentShare, trimRectOf } from "./pixels";
+import { alphaScanOf, computeToneStats, marginsOf, newAlphaScan, scanAlphaBand, suggestInkTone, transparentShare } from "./pixels";
 import { evaluateQuality, meetsResolution, type QualityInput } from "./quality";
 
 /** Sentetik RGBA: her piksel için fn(x, y) -> [r,g,b,a] */
@@ -71,27 +73,9 @@ test("alfa taramasi: serit serit tarama tek seferle ayni sonucu verir", () => {
   assert.deepEqual(banded, whole);
 });
 
-test("kirpma: kenar bosluklari %2'nin altindaysa null", () => {
-  // 100x100, 1 piksel bosluk her kenarda
-  const px = image(100, 100, (x, y) => (x >= 1 && x <= 98 && y >= 1 && y <= 98 ? [0, 0, 0, 255] : [0, 0, 0, 0]));
-  assert.equal(trimRectOf(alphaScanOf(px, 100, 100)), null);
-});
-
-test("kirpma: tek kenarda bile %2'den fazla bosluk varsa dikdortgen doner", () => {
-  // 100x100, yalnizca ustte 10 piksel bosluk
-  const px = image(100, 100, (_x, y) => (y >= 10 ? [0, 0, 0, 255] : [0, 0, 0, 0]));
-  assert.deepEqual(trimRectOf(alphaScanOf(px, 100, 100)), { x: 0, y: 10, width: 100, height: 90 });
-});
-
-test("kirpma: ortada kucuk gorsel", () => {
-  const px = image(50, 40, (x, y) => (x >= 10 && x < 30 && y >= 5 && y < 25 ? [5, 5, 5, 255] : [0, 0, 0, 0]));
-  assert.deepEqual(trimRectOf(alphaScanOf(px, 50, 40)), { x: 10, y: 5, width: 20, height: 20 });
-});
-
-test("kirpma: bos gorselde null; alfa < 8 gorunmez sayilir", () => {
+test("alfa < 8 gorunmez sayilir", () => {
   const s = alphaScanOf(image(8, 8, () => [255, 255, 255, 7]), 8, 8);
   assert.equal(s.visible, 0);
-  assert.equal(trimRectOf(s), null);
   assert.equal(marginsOf(s), null);
 });
 
@@ -142,3 +126,6 @@ test("tekrar: ayni toplu yuklemede ikinci ve sonraki kopyalar isaretlenir", () =
     ["f", "a"],
   ]);
 });
+
+
+test("file preparation hashes the original upload without cropping or converting",async()=>{const bytes=new Uint8Array([1,2,3,4,5]);const file=new Blob([bytes],{type:"image/webp"});const result=await finalizeImage(file);assert.equal(result.size,file.size);assert.equal(result.hash,createHash("sha256").update(bytes).digest("hex"));assert.deepEqual(new Uint8Array(await file.arrayBuffer()),bytes);assert.ok(!("blob" in result));});

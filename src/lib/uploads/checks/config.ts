@@ -18,8 +18,6 @@ export const CHECK_CONFIG = {
   toneAlphaMin: 32,
   /** Ton analizi için küçültülmüş kenar uzunluğu */
   toneAnalysisSize: 512,
-  /** Kenar boşluğu oranı bunu aşarsa kırpma önerilir */
-  trimMarginRatio: 0.02,
   /** Ton eşikleri: açık/koyu piksel sınırları ve baskın sayılma koşulları */
   tone: { lightAbove: 0.6, darkBelow: 0.4, minorShareMax: 0.25 },
 } as const;

@@ -4,10 +4,7 @@ import { wizardPartsDe } from "./wizard-parts/de";
 import { catalogPartsDe } from "./catalog-parts/de";
 import { seoPartsDe } from "./seo-parts/de";
 import { restPartsDe } from "./rest-parts/de";
-import { opsPartsDe } from "./ops-parts/de";
 import { brandPartsDe } from "./brand-parts/de";
-import { trimPartsDe } from "./trim-parts/de";
-import { nichePartsDe } from "./niche-parts/de";
 import { flowPartsDe } from "./flow-parts/de";
 
 export const de: Dictionary = {
@@ -23,36 +20,28 @@ export const de: Dictionary = {
     sections: {
       designs: "Designs",
       product: "Produkteinstellungen",
-      niche: "Nischen",
-      studio: "Design-Studio",
       personal: "Personalisierung",
     },
     groups: {
       account: "Konto",
       list: "Angebote",
       listing: "Listing-Werkzeuge",
-      studio: "Nische & Design",
       catalog: "Werkzeuge",
       system: "System",
     },
     items: {
       designs: "Designs",
       colors: "Farben",
-      ideas: "Ideen",
       sales: "Verkäufe",
       upload: "Designs hochladen",
-      specs: "Sets & Personalisierung",
       home: "Dashboard",
       newProduct: "Angebot erstellen",
       listings: "Inserate",
-      seasons: "Nischenkalender",
       sections: "Abschnitte",
       profiles: "Profile",
       brands: "Katalog",
       blankMockups: "Mockup-Vorlagen",
       mockup: "Mockups erstellen",
-      imgtrim: "Ränder zuschneiden",
-      niche: "Nischenfinder",
       health: "Status & Sync",
       trash: "Papierkorb",
       log: "Protokoll",
@@ -179,7 +168,6 @@ export const de: Dictionary = {
       mockups: "Mockups",
       connections: "Verbindungen",
       health: "Status",
-      seasons: "Saisons",
     },
     tasks: {
       listingsError: { title: "Bei {count} Inseraten ist das Senden an Etsy fehlgeschlagen", action: "Fehlerhafte ansehen" },
@@ -196,8 +184,6 @@ export const de: Dictionary = {
       cronSecretMissing: { title: "CRON_SECRET ist nicht gesetzt; nächtliche Prüfung und Papierkorb-Bereinigung laufen nicht", action: "Details" },
       syncIssues: { title: "{count} Sync-Probleme ({kinds} Arten)", action: "Sync-Zentrale" },
       syncErrors: { title: "{count} Sync-Arten konnten nicht geprüft werden", action: "Sync-Zentrale" },
-      seasonPrep: { title: "Zeit für die Vorbereitung auf {name} (noch {days} Tage): verknüpfte Abschnitte haben {count} App-Inserate, Ziel {min}", action: "Kalender öffnen" },
-      nicheIdeasPending: { title: "{name}: {count} Nischen in Ideen sind noch Ideen; Inserate sollten in {days} Tagen live sein", action: "Ideen öffnen" },
     },
   },
   syncCenter: {
@@ -884,9 +870,6 @@ export const de: Dictionary = {
   ...seoPartsDe,
   ...catalogPartsDe,
   ...restPartsDe,
-  ...opsPartsDe,
   ...brandPartsDe,
-  ...trimPartsDe,
-  ...nichePartsDe,
   ...flowPartsDe,
 };

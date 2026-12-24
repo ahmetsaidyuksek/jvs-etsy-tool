@@ -1,10 +1,9 @@
 // Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/inbox/model.test.ts
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { SEASON_MIN_LISTINGS, ageInDays, buildInbox, inboxTaskTotal, mockupLinkForSkus, type InboxData } from "./model";
+import { ageInDays, buildInbox, inboxTaskTotal, mockupLinkForSkus, type InboxData } from "./model";
 
 const clean = (): InboxData => ({
-  seasons: { prep: [] },
   listings: { readinessErrors: 0, neverSent: 0, dirty: 0, pushErrors: 0 },
   mockups: { skusWithoutListings: [], skusWithoutMockups: 0, profilesMissingColors: [] },
   connections: { etsyConnected: true, etsyTokenAgeDays: 1, driveConnected: true, driveRootFolder: true, cronSecretOk: true },
@@ -30,23 +29,6 @@ describe("buildInbox", () => {
     assert.equal(inboxTaskTotal(cats), 5);
   });
 
-  test("sezon: hazirlik penceresinde ve ilan sayisi esigin altindaysa gorev; esik ve ustu sessiz", () => {
-    const d = clean();
-    d.seasons.prep = [
-      { key: "halloween", daysLeft: 40, listingCount: SEASON_MIN_LISTINGS - 1 },
-      { key: "christmas", daysLeft: 20, listingCount: SEASON_MIN_LISTINGS },
-      { key: "thanksgiving", daysLeft: 2, listingCount: 0 },
-    ];
-    const cats = buildInbox(d);
-    assert.deepEqual(cats.map((c) => c.id), ["seasons"]);
-    const tasks = cats[0].tasks;
-    assert.deepEqual(tasks.map((t) => t.id), ["seasonPrep:halloween", "seasonPrep:thanksgiving"]);
-    assert.equal(tasks[0].count, SEASON_MIN_LISTINGS - 1);
-    assert.equal(tasks[0].vars.seasonKey, "halloween");
-    assert.equal(tasks[0].vars.days, 40);
-    assert.equal(tasks[0].vars.min, SEASON_MIN_LISTINGS);
-    assert.equal(tasks[0].href, "/sections/calendar");
-  });
 
   test("mockup: profil basina gorev, renk listesi kisaltilir; SKU baglantisi tek bolumde on secim", () => {
     const d = clean();
@@ -108,19 +90,5 @@ describe("ageInDays", () => {
   });
 });
 
-describe("buildInbox: bekleyen nis fikirleri", () => {
-  test("aktif sezonda fikir asamasindaki takip edilen nisler gorev olur; sayi 0 ise yok", () => {
-    const d = clean();
-    d.seasons.pendingIdeas = [
-      { key: "christmas", count: 3, daysToLiveBy: -5 },
-      { key: "hanukkah", count: 0, daysToLiveBy: 4 },
-    ];
-    const [cat] = buildInbox(d);
-    assert.equal(cat.id, "seasons");
-    assert.equal(cat.tasks.length, 1);
-    assert.equal(cat.tasks[0].taskKey, "nicheIdeasPending");
-    assert.equal(cat.tasks[0].href, "/niches?tab=ideas");
-    assert.equal(cat.tasks[0].vars.seasonKey, "christmas");
-    assert.equal(cat.tasks[0].vars.days, 0);
-  });
-});
+
+test("retired season and niche data do not create dashboard tasks",()=>{const data={...clean(),seasons:{prep:[{key:"christmas",listingCount:0,daysLeft:2}],pendingIdeas:[{key:"christmas",count:4,daysToLiveBy:1}]}};assert.deepEqual(buildInbox(data),[]);});

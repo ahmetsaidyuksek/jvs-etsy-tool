@@ -1,34 +1,24 @@
-// Calistirma: npx -y tsx@4.20.6 --tsconfig tsconfig.json --test src/lib/nav.test.ts
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { NAV_GROUPS, NAV_ITEMS, isNavActive } from "./nav";
+import {test} from "node:test";
+import {NAV_GROUPS,NAV_ITEMS,isNavActive} from "./nav";
+import {buildActionEntries,buildPageEntries} from "@/lib/search/static";
+import {DEFAULT_T} from "@/lib/i18n/default-t";
 
-const hrefsOf = (id: string) => NAV_GROUPS.find((g) => g.id === id)!.items.map((i) => i.href);
-
-test("sade menu: grup -> sayfa (alt baslik yok)", () => {
-  assert.deepEqual(NAV_GROUPS.map((g) => g.id), ["main", "list", "designs", "product", "niche", "studio", "system"]);
-  assert.deepEqual(hrefsOf("list"), ["/listings", "/sales"]);
-  assert.ok(hrefsOf("designs").includes("/upload-designs"));
-  assert.equal(hrefsOf("designs")[0], "/designs");
-  assert.equal(NAV_ITEMS.filter((item) => item.href === "/designs").length, 1);
-  assert.equal(isNavActive("/designs/example", "/designs"), true);
-  assert.equal(isNavActive("/designs/example", "/new-product"), false);
-  assert.deepEqual(hrefsOf("niche"), ["/sections/calendar", "/niches", "/ideas"]);
-  assert.equal(NAV_GROUPS.find((g) => g.id === "list")?.titleKey, undefined);
-  assert.ok(!NAV_GROUPS.flatMap((g) => g.items).some((i) => i.href === "/mockup" || i.href === "/studyo/fiyatlar" || i.href === "/studyo/prompt"));
+const hrefsOf=(id:string)=>NAV_GROUPS.find(g=>g.id===id)!.items.map(i=>i.href);
+test("sidebar contains only retained features and Designs owns the upload entry",()=>{
+ assert.deepEqual(NAV_GROUPS.map(g=>g.id),["main","list","designs","product","system"]);
+ assert.deepEqual(hrefsOf("main"),["/"]);
+ assert.deepEqual(hrefsOf("list"),["/listings","/sales"]);
+ assert.deepEqual(hrefsOf("designs"),["/designs","/sections"]);
+ assert.equal(NAV_ITEMS.filter(i=>i.href==="/designs").length,1);
+ const removed=["/upload-designs","/catalog/trim","/studio/sets","/niches","/ideas","/sections/calendar"];
+ for(const item of [...buildPageEntries(DEFAULT_T),...buildActionEntries(DEFAULT_T)])assert.ok(!removed.includes(item.href));
+ assert.equal(buildActionEntries(DEFAULT_T).find(a=>a.id==="action:upload")?.href,"/designs?view=upload");
 });
-
-test("en belirgin eslesme aktif: takvim acikken Bolumler, kirp acikken Katalog vurgulanmaz", () => {
-  assert.equal(isNavActive("/sections/calendar", "/sections/calendar"), true);
-  assert.equal(isNavActive("/sections/calendar", "/sections"), false);
-  assert.equal(isNavActive("/sections/abc", "/sections"), true);
-  assert.equal(isNavActive("/catalog/trim", "/catalog"), false);
-  assert.equal(isNavActive("/", "/"), true);
-  assert.equal(isNavActive("/listings", "/"), false);
-});
-
-test("Dashboard is the first sidebar link and appears once in search", () => {
-  assert.deepEqual(hrefsOf("main"), ["/"]);
-  assert.equal(NAV_GROUPS[0].items[0].label, "Dashboard");
-  assert.equal(NAV_ITEMS.filter((item) => item.href === "/").length, 1);
+test("active menu follows retained routes",()=>{
+  assert.equal(isNavActive("/designs/example","/designs"),true);
+  assert.equal(isNavActive("/sections/abc","/sections"),true);
+  assert.equal(isNavActive("/catalog/models","/catalog"),true);
+  assert.equal(isNavActive("/","/"),true);
+  assert.equal(isNavActive("/listings","/"),false);
 });

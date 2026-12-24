@@ -1,5 +1,4 @@
-// Otomatik baslik ve etiket: SAF kurallar (yapay zeka yok). Girdi: bolum adi (nis ifadesi), urun turu, Etsy'deki rakip etiketleri
-// ve baslik ifadeleri (Nis bulucu), etiket kutuphanesi. Etsy sinirlari: baslik <= 140 karakter, en fazla 13 etiket, etiket <= 20 karakter.
+// Local, rule-based title and tag suggestions.
 
 export const AUTO_TITLE_MAX = 140;
 export const AUTO_TAGS_MAX = 13;
@@ -53,10 +52,10 @@ export function productWord(garmentType: string | null | undefined, profileName?
 const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
 
 /**
- * Etiketler: once mevcut etiketler, sonra kutuphane, sonra nis ifadesi ve urun, sonra Etsy'de en cok kullanilan rakip etiketleri.
+ * Tags: existing tags, library, section phrase and product.
  * 20 karakteri asan ve tekrarlanan etiketler atlanir; en fazla 13.
  */
-export function buildAutoTags(input: { existing: readonly string[]; library: readonly string[]; keyword: string; product: string; competitor: readonly string[] }): string[] {
+export function buildAutoTags(input: { existing: readonly string[]; library: readonly string[]; keyword: string; product: string }): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   const push = (raw: string) => {
@@ -73,33 +72,18 @@ export function buildAutoTags(input: { existing: readonly string[]; library: rea
     push(kw);
     push(`${kw} ${prod}`);
   }
-  for (const t of input.competitor) push(t);
   if (kw) push(`${kw} gift`);
   return out;
 }
 
-/**
- * Baslik: "Nis Ifadesi Urun, Rakip Ifade 1, Rakip Ifade 2, ... Gift" — tekrar eden sozcukler eklenmez, 140 karakteri gecmez.
- * Nis ifadesi bossa urun ve rakip ifadeleri kullanilir.
- */
-export function buildAutoTitle(input: { keyword: string; product: string; phrases: readonly string[] }): string {
+/** A local title from the section phrase and product type. */
+export function buildAutoTitle(input: { keyword: string; product: string }): string {
   const kw = titleCase(input.keyword);
   const product = input.product;
   const head = kw ? (kw.toLowerCase().includes(product.toLowerCase()) ? kw : `${kw} ${product}`) : product;
   const used = new Set(head.toLowerCase().split(/\s+/));
   const parts = [head];
-  let total = len(head);
-  for (const raw of input.phrases) {
-    const p = titleCase(raw);
-    const words = p.toLowerCase().split(/\s+/);
-    if (words.every((w) => used.has(w))) continue;
-    const add = `, ${p}`;
-    if (total + len(add) > AUTO_TITLE_MAX) continue;
-    parts.push(p);
-    total += len(add);
-    for (const w of words) used.add(w);
-    if (parts.length >= 5) break;
-  }
+  const total = len(head);
   if (!used.has("gift") && total + len(", Gift") <= AUTO_TITLE_MAX) parts.push("Gift");
   return parts.join(", ").slice(0, AUTO_TITLE_MAX).trim();
 }

@@ -83,17 +83,14 @@ export async function saveWizardTextAction(items: WizardTextItem[]): Promise<{ o
   }
 }
 
-/**
- * Otomatik baslik ve etiket onerisi: bolum adi + Etsy'deki rakip etiketleri ve baslik ifadeleri (Nis bulucu, yalnizca okuma, 6 saat onbellek)
- * + etiket kutuphanesi. Kaydetmez; istemci taslaga uygular. Yalnizca uygulamanin ilanlari.
- */
-export async function autoTitleTagsAction(ids: string[], opts: { onlyPlaceholder?: boolean } = {}): Promise<{ ok: true; items: AutoCopyItem[]; etsyError: string | null } | { ok: false; error: string }> {
+/** Local title/tag suggestions from saved section and library data. */
+export async function autoTitleTagsAction(ids: string[], opts: { onlyPlaceholder?: boolean } = {}): Promise<{ ok: true; items: AutoCopyItem[] } | { ok: false; error: string }> {
   await requireSession();
   const p = z.array(z.string().min(1).max(64)).min(1).max(200).safeParse(ids);
   if (!p.success) return { ok: false, error: "invalid" };
   try {
     const r = await suggestTitleTags(p.data, { onlyPlaceholder: opts.onlyPlaceholder === true });
-    return { ok: true, items: r.items, etsyError: r.etsyError };
+    return { ok: true, items: r.items };
   } catch (err) {
     return { ok: false, error: err instanceof Error && err.message ? err.message.slice(0, 300) : "failed" };
   }

@@ -4,10 +4,7 @@ import { wizardPartsEn } from "./wizard-parts/en";
 import { catalogPartsEn } from "./catalog-parts/en";
 import { seoPartsEn } from "./seo-parts/en";
 import { restPartsEn } from "./rest-parts/en";
-import { opsPartsEn } from "./ops-parts/en";
 import { brandPartsEn } from "./brand-parts/en";
-import { trimPartsEn } from "./trim-parts/en";
-import { nichePartsEn } from "./niche-parts/en";
 import { flowPartsEn } from "./flow-parts/en";
 
 export const en: Dictionary = {
@@ -23,36 +20,28 @@ export const en: Dictionary = {
     sections: {
       designs: "Designs",
       product: "Product Settings",
-      niche: "Niches",
-      studio: "Design studio",
       personal: "Personalization",
     },
     groups: {
       account: "Account",
       list: "Listings",
       listing: "Listing tools",
-      studio: "Niche & design",
       catalog: "Tools",
       system: "System",
     },
     items: {
       designs: "Designs",
       colors: "Colors",
-      ideas: "Ideas",
       sales: "Sales",
       upload: "Upload designs",
-      specs: "Sets & personalization",
       home: "Dashboard",
       newProduct: "Generate Listing",
       listings: "Listings",
-      seasons: "Niche calendar",
       sections: "Sections",
       profiles: "Profiles",
       brands: "Catalog",
       blankMockups: "Mockup templates",
       mockup: "Generate mockups",
-      imgtrim: "Trim whitespace",
-      niche: "Niche finder",
       health: "Health & sync",
       trash: "Trash",
       log: "Activity log",
@@ -179,7 +168,6 @@ export const en: Dictionary = {
       mockups: "Mockups",
       connections: "Connections",
       health: "Health",
-      seasons: "Seasons",
     },
     tasks: {
       listingsError: { title: "{count} listings failed to send to Etsy", action: "View failed" },
@@ -196,8 +184,6 @@ export const en: Dictionary = {
       cronSecretMissing: { title: "CRON_SECRET is not set; the nightly check and trash cleanup will not run", action: "Details" },
       syncIssues: { title: "{count} sync issues ({kinds} kinds)", action: "Sync center" },
       syncErrors: { title: "{count} sync kinds could not be checked", action: "Sync center" },
-      seasonPrep: { title: "Time to prepare for {name} ({days} days left): linked sections have {count} app listings, target {min}", action: "Open calendar" },
-      nicheIdeasPending: { title: "{name}: {count} niches in Ideas are still ideas; listings should be live within {days} days", action: "Open Ideas" },
     },
   },
   syncCenter: {
@@ -884,9 +870,6 @@ export const en: Dictionary = {
   ...seoPartsEn,
   ...catalogPartsEn,
   ...restPartsEn,
-  ...opsPartsEn,
   ...brandPartsEn,
-  ...trimPartsEn,
-  ...nichePartsEn,
   ...flowPartsEn,
 };

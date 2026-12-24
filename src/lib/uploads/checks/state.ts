@@ -1,6 +1,5 @@
 // Dosya basina kontrol durumu (istemci) ve ondan turetilen saf yardimcilar.
 import type { AnalyzeResult } from "./engine";
-import type { TrimRect } from "./pixels";
 import { evaluateQuality, type CheckIssue } from "./quality";
 import type { FileRole } from "@/lib/sections/types";
 
@@ -21,10 +20,4 @@ export function fileIssues(role: FileRole, mime: string, bytes: number, c: FileC
     ];
   }
   return evaluateQuality({ role, mime, width: c.a.width, height: c.a.height, bytes, transparentShare: c.a.transparentShare, empty: c.a.empty });
-}
-
-/** Kırpma yalnızca PNG için sunulur (çıktı PNG; ad ve tür aynı kalsın diye). */
-export function trimOffer(mime: string, c: FileCheckState | undefined): TrimRect | null {
-  if (mime !== "image/png" || !c || c.state !== "done") return null;
-  return c.a.trimRect;
 }

@@ -27,7 +27,7 @@ import {
   prepareAddDesignsAction,
   prepareUploadAction,
   retryFileAction,
-} from "@/app/(dashboard)/upload-designs/actions";
+} from "@/app/(dashboard)/designs/actions";
 import { ToneControl } from "@/components/skus/tone-control";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -48,7 +48,7 @@ import { fromFileList, readDrop, type PickedFile } from "@/lib/uploads/folder-dr
 import { describeKnownDuplicate, findBatchDuplicates, type KnownDuplicate } from "@/lib/uploads/checks/duplicates";
 import { countIssues } from "@/lib/uploads/checks/quality";
 import { analyzeFile, finalizeFile } from "@/lib/uploads/checks/runner";
-import { fileIssues, trimOffer, type DupInfo, type FileCheckState } from "@/lib/uploads/checks/state";
+import { fileIssues, type DupInfo, type FileCheckState } from "@/lib/uploads/checks/state";
 import type { ToneSuggestion } from "@/lib/uploads/checks/pixels";
 import {
   addFiles,
@@ -123,7 +123,7 @@ const fmtMB = (b: number) => `${(b / MB).toFixed(b < 10 * MB ? 2 : 1)} MB`;
 const CONCURRENCY = 3;
 
 /** Yüklenecek son baytlar (kırpma sonrası); `key` kırpma ayarı değişince önbelleği geçersiz kılar. */
-type Final = { key: string; blob: Blob | null; size: number; hash: string | null };
+type Final = { size: number; hash: string | null };
 
 function mimeFor(file: File): Mime | null {
   const ext = extensionOf(file.name);
@@ -150,6 +150,7 @@ function allFiles(d: DDesign): { role: FileRole; f: DFile }[] {
 export function UploadClient({
   sections,
   driveConnected,
+  initialSectionId,
   mode = "new",
   addTo,
   onDone,
@@ -157,6 +158,7 @@ export function UploadClient({
 }: {
   sections: UploadSection[];
   driveConnected: boolean;
+  initialSectionId?:string;
   mode?: "new" | "add";
   addTo?: AddTarget;
   onDone?: () => void;
@@ -169,7 +171,7 @@ export function UploadClient({
   const [draft, setDraft] = useState<Draft>(emptyDraft<Handle>());
   const draftRef = useRef(draft);
   const [folderMode, setFolderMode] = useState<FolderMode>("single");
-  const [defaultSectionId, setDefaultSectionId] = useState<string>(sections[0]?.id ?? "");
+  const [defaultSectionId, setDefaultSectionId] = useState<string>(sections.some(s=>s.id===initialSectionId)?initialSectionId!:(sections[0]?.id ?? ""));
   const [defaultTone, setDefaultTone] = useState<InkTone>("any");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [phase, setPhase] = useState<"edit" | "uploading" | "done">("edit");
@@ -177,7 +179,6 @@ export function UploadClient({
   const [dragging, setDragging] = useState(false);
   // Yükleme öncesi kontroller (dosya kimliğine göre)
   const [checks, setChecks] = useState<Map<string, FileCheckState>>(new Map());
-  const [trimOff, setTrimOff] = useState<Set<string>>(new Set());
   const [autoTone, setAutoTone] = useState<Map<string, ToneSuggestion>>(new Map());
   const [dupReport, setDupReport] = useState<Map<string, DupInfo>>(new Map());
   const [dupAllowed, setDupAllowed] = useState<Set<string>>(new Set());
@@ -604,27 +605,16 @@ export function UploadClient({
     }));
   }
 
-  /**
-   * Yüklemeden önce: (1) her dosyanın yüklenecek son baytlarını üretir (kırpma açıksa tam çözünürlükte kırpar),
-   * (2) SHA-256 özetlerini hesaplar, (3) aynı yüklemedeki ve daha önce yüklenmiş tekrarları arar.
-   * Karar bekleyen tekrar varsa false döner (kullanıcı "Upload anyway" / "Skip" der, sonra tekrar yükler).
-   */
+  /** Hash the original files and check for duplicates before uploading. */
   async function prepareFinals(): Promise<boolean> {
     const items = fileInfos;
     setPreparing({ done: 0, total: items.length });
     try {
       let done = 0;
       for (const it of items) {
-        const offer = trimOffer(it.mime, it.check);
-        const trim = offer && !trimOff.has(it.id) ? offer : null;
-        const key = trim ? `${trim.x},${trim.y},${trim.width},${trim.height}` : "orig";
-        if (finals.current.get(it.id)?.key !== key) {
-          const fin = await finalizeFile(it.file, trim);
-          if (fin.size > MAX_FILE_BYTES) {
-            toast.error(t("upload.toast.tooBigAfterTrim", { name: it.file.name }));
-            return false;
-          }
-          finals.current.set(it.id, { key, blob: fin.blob, size: fin.size, hash: fin.hash });
+        if (!finals.current.has(it.id)) {
+          const fin = await finalizeFile(it.file);
+          finals.current.set(it.id, { size: fin.size, hash: fin.hash });
         }
         setPreparing({ done: ++done, total: items.length });
       }
@@ -700,7 +690,7 @@ export function UploadClient({
         number: null,
         files: allFiles(d).map(({ role, f }) => {
           const fin = finals.current.get(f.id);
-          const blob = fin?.blob ?? f.handle.file;
+          const blob = f.handle.file;
           byFileId.set(f.id, { file: blob, hash: fin?.hash ?? null, mime: f.handle.mime, role, name: f.name });
           return {
             id: f.id,
@@ -820,7 +810,6 @@ export function UploadClient({
     urls.current.clear();
     setDraft(emptyDraft<Handle>());
     setChecks(new Map());
-    setTrimOff(new Set());
     setAutoTone(new Map());
     setDupReport(new Map());
     setDupAllowed(new Set());
@@ -1106,17 +1095,8 @@ export function UploadClient({
                 onAttach={attachFromPicker}
                 onRemoveFile={(did, role) => setDraft((prev) => setDesignFile(prev, did, role, null))}
                 checks={checks}
-                trimOff={trimOff}
                 autoTone={autoTone}
                 dupReport={dupReport}
-                onTrim={(fid, on) =>
-                  setTrimOff((prev) => {
-                    const next = new Set(prev);
-                    if (on) next.delete(fid);
-                    else next.add(fid);
-                    return next;
-                  })
-                }
                 onAllowDup={(fid) => {
                   setDupAllowed((prev) => new Set(prev).add(fid));
                   setDupReport((prev) => {
@@ -1195,10 +1175,8 @@ function SkuCard({
   onAttach,
   onRemoveFile,
   checks,
-  trimOff,
   autoTone,
   dupReport,
-  onTrim,
   onAllowDup,
   onSkipDup,
   moveTargets,
@@ -1225,10 +1203,8 @@ function SkuCard({
   onAttach: (designId: string, role: ExtraRole, files: File[]) => void;
   onRemoveFile: (designId: string, role: ExtraRole) => void;
   checks: Map<string, FileCheckState>;
-  trimOff: Set<string>;
   autoTone: Map<string, ToneSuggestion>;
   dupReport: Map<string, DupInfo>;
-  onTrim: (fileId: string, on: boolean) => void;
   onAllowDup: (fileId: string) => void;
   onSkipDup: (designId: string, role: FileRole) => void;
   moveTargets: (designId: string, role: FileRole) => { value: string; label: string }[];
@@ -1380,9 +1356,6 @@ function SkuCard({
                       <FileChecks
                         check={checks.get(f.id)}
                         issues={fileIssues(role, f.handle.mime, f.handle.file.size, checks.get(f.id))}
-                        trim={trimOffer(f.handle.mime, checks.get(f.id))}
-                        trimOn={!trimOff.has(f.id)}
-                        onTrim={(on) => onTrim(f.id, on)}
                         dup={dupReport.get(f.id)}
                         onAllowDup={() => onAllowDup(f.id)}
                         onSkipDup={() => onSkipDup(d.id, role)}

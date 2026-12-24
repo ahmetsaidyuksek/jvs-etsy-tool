@@ -4,7 +4,7 @@ Bu rehber, tasarım dosyasından Etsy'deki taslak ilana kadar olan yolu adım ad
 
 Yerelde http://localhost:3000 adresini veya Vercel projenin adresini aç. Giriş tek şifrelidir (`APP_PASSWORD`). Arayüz İngilizcedir. Üst çubuktaki tema düğmesiyle açık/koyu modu değiştirebilirsin.
 
-Sol kenar çubuğu: **Ana sayfa**, **Liste üret**, **İlanlar**; **Araçlar** (Bölümler, Niş takvimi, Niş bulucu, Profiller, Katalog, Mockup şablonları, Mockup üret, Boşluk kırp); **Sistem** (Sağlık ve senkron, Silinenler, Günlük, Ayarlar, Çıkış yap). Üst çubukta **zil**: Kurulum ve Bildirimler. **Ctrl+K** ile her şeyi arayabilirsin.
+Sol kenar çubuğu: **Ana sayfa**, **İlanlar**, **Satışlar**, **Tasarımlar**, **Bölümler**, **Profiller**, **Renkler**, **Katalog**, **Mockup şablonları** ve hesap menüsü. Tasarım yükleme için Designs sayfasını kullan.
 
 ---
 
@@ -35,7 +35,7 @@ Anahtarın nasıl oluşturulacağı README'de ("Google Picker") ve Ayarlar → G
 
 ## 1. Ana sayfa: Yapılacaklar
 
-Her gün **Ana sayfa**'dan başla. Liste, dikkat etmen gerekenleri öncelik sırasıyla gösterir (hatalı ya da gönderilmemiş ilanlar, sezon hazırlığı ve tasarlanmamış takip edilen nişler, eksik mockup'lar, bağlantı ve senkron sorunları). Her satır sorunun çözüldüğü sayfaya götürür.
+Her gün **Ana sayfa**'dan başla. Liste, dikkat etmen gerekenleri öncelik sırasıyla gösterir (hatalı ya da gönderilmemiş ilanlar, eksik mockup'lar, bağlantı ve senkron sorunları). Her satır sorunun çözüldüğü sayfaya götürür.
 
 ## 2. Bölüm oluştur
 
@@ -47,14 +47,6 @@ Her gün **Ana sayfa**'dan başla. Liste, dikkat etmen gerekenleri öncelik sır
 - Bölüme ait **etiket kütüphanesi**ni bölüm sayfasından doldurabilirsin; yeni taslaklar bu etiketleri kullanır.
 
 > Kod, bölümde ilk SKU oluşana kadar değiştirilebilir.
-
-## 2a. Ne listeleyeceğini bul: Niş takvimi ve Niş bulucu
-
-1. **Katalog → Niş takvimi**'ni aç. En üstteki **Şimdi listele** kutusu tasarım ve satış aşamasındaki dönemleri en acil olandan başlayarak gösterir: *İlanlar yayında* tarihine kadar tasarımları bitirip taslakları gönder, *Son sipariş* gününe kadar satış sürer.
-2. Bir dönemin kartında önerilen ürünü (tişört/sweatshirt), Comfort Colors ve Gildan renklerini ve aranan niş ifadelerini gör. Bir ifadeye tıklayınca **Niş bulucu** onu Etsy'de analiz eder.
-3. Niş bulucuda **fırsat puanına** ve **Neden?** listesine bak: düşük rekabet + yüksek favori + ön sayfada yeni ilanlar iyi işarettir. Rekabet çok yüksekse etiket listesindeki **uzun kuyruk** etiketlerden birine tıklayıp daha dar bir alt niş dene.
-4. Beğendiğin nişi **Fikirlere ekle** (sezon, durum, öncelik, not); takvimdeki nişlerin yanındaki **+** ile de eklenir. Sonra **Prompt üretici**'nin üstündeki Fikirler panelinden seçip prompt üret. Tasarlarken durumu *Tasarlanıyor*, ilanlar gönderilince *Listelendi* yap. Sezonu başlamış ama hâlâ *Fikir* olan nişler Ana sayfa'da görev olarak çıkar.
-5. İlan yazarken **İlk 13 etiketi kopyala** ile rakiplerin etiketlerini başlangıç olarak kullanabilirsin (birebir kopyalama yerine kendi tasarımına uyanları seç).
 
 ## 3. Profil oluştur (ürün tipi başına bir kez)
 

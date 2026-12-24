@@ -1,13 +1,13 @@
 // Tarayici tarafi: var olan bir tasarimin dosyasini degistirme / arka-kol ekleme. B7a kontrolleri (cozunurluk, saydamlik,
-// bos kenar kirpma, tekrar tespiti) calisir; sonra dosya dogrudan Drive'a yuklenir ve sunucu kaydi gunceller.
-import { completeFileAction, completeReplaceAction, findDuplicateHashesAction, prepareDesignFileAction } from "@/app/(dashboard)/upload-designs/actions";
+// tekrar tespiti) calisir; sonra dosya dogrudan Drive'a yuklenir ve sunucu kaydi gunceller.
+import { completeFileAction, completeReplaceAction, findDuplicateHashesAction, prepareDesignFileAction } from "@/app/(dashboard)/designs/actions";
 import { removeDesignFileAction } from "@/app/(dashboard)/sections/actions";
 import { FILE_ROLE_LABELS, type FileRole } from "@/lib/sections/types";
 import { putFile } from "./browser";
 import { describeKnownDuplicate } from "./checks/duplicates";
 import { countIssues } from "./checks/quality";
 import { analyzeFile, finalizeFile } from "./checks/runner";
-import { fileIssues, trimOffer, type FileCheckState } from "./checks/state";
+import { fileIssues, type FileCheckState } from "./checks/state";
 import { extensionOf } from "./naming";
 import { MAX_FILE_BYTES } from "./types";
 
@@ -27,7 +27,7 @@ export async function uploadDesignFile(args: {
   designId: string;
   role: FileRole;
   mode: "replace" | "add";
-  /** Kullanici onayi (uyari/kirpma/tekrar sorulari); false donerse islem iptal edilir */
+  /** Kullanici onayi (uyari/tekrar sorulari); false donerse islem iptal edilir */
   confirm: (message: string) => boolean;
   onStep?: (text: string) => void;
 }): Promise<ReplaceOutcome> {
@@ -50,18 +50,15 @@ export async function uploadDesignFile(args: {
     const text = issues.map((i) => `• ${i.message}`).join("\n");
     if (!args.confirm(`Warnings for ${FILE_ROLE_LABELS[role]}:\n${text}\n\nUpload anyway?`)) return { ok: false, error: "Canceled.", cancelled: true };
   }
-  let trim = trimOffer(mime, check);
-  if (trim && !args.confirm(`Trim transparent edges to ${trim.width}×${trim.height} pixels?`)) trim = null;
 
   step("Preparing…");
   let fin;
   try {
-    fin = await finalizeFile(file, trim);
+    fin = await finalizeFile(file);
   } catch {
     return { ok: false, error: "Could not prepare file for upload." };
   }
-  if (fin.size > MAX_FILE_BYTES) return { ok: false, error: "Cropped file exceeds 100 MB." };
-  const blob = fin.blob ?? file;
+  const blob = file;
 
   if (fin.hash) {
     const dup = await findDuplicateHashesAction([fin.hash]).catch(() => null);

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ChevronDown, CircleCheck, FileText, Link2, PartyPopper, Shirt, Stethoscope, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronDown, CircleCheck, FileText, Link2, PartyPopper, Shirt, Stethoscope, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { INBOX_CATEGORIES, type InboxCategory, type InboxCategoryId, type InboxTask } from "@/lib/inbox/model";
@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 
 const ICONS: Record<InboxCategoryId, LucideIcon> = {
   listings: FileText,
-  seasons: CalendarDays,
   mockups: Shirt,
   connections: Link2,
   health: Stethoscope,
@@ -19,8 +18,7 @@ const ICONS: Record<InboxCategoryId, LucideIcon> = {
 const URGENT: ReadonlySet<InboxCategoryId> = new Set(["connections"]);
 
 function TaskRow({ task, t }: { task: InboxTask; t: TFunction }) {
-  // Sezon gorevi: sezon adi arayuz dilinde cozulur
-  const vars = typeof task.vars.seasonKey === "string" ? { ...task.vars, name: t(`seasons.names.${task.vars.seasonKey}` as TranslationKey) } : task.vars;
+  const vars=task.vars;
   const title = t(`inbox.tasks.${task.taskKey}.title` as TranslationKey, vars);
   const action = t(`inbox.tasks.${task.taskKey}.action` as TranslationKey, vars);
   return (

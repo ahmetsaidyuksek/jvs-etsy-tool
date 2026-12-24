@@ -1,6 +1,6 @@
-# JVS architecture roadmap
+# JVS architecture
 
-## Phase 1: owner workspace and shop protection (current)
+## Owner workspace and shop protection
 
 The application is still a private owner-only installation. The signed dashboard
 session identifies the owner workspace and role; the session signing key is
@@ -21,18 +21,6 @@ encrypted refresh token to prevent stale connections overwriting new ones.
 The binding uses the existing Setting table. No schema migration is required.
 Etsy listing ownership and draft-only/Preview write locks are unchanged.
 
-## Boundaries for subsequent phases
-
-1. Workspace-owned catalog, colors, assets, suppliers and model variants.
-2. Reusable designs and collections; separate internal collections from Etsy shop sections.
-3. Product profiles and prepared products connecting catalog models and designs.
-4. Shop-owned listings, sections, policies, production partners and external IDs.
-5. Shop-owned orders, financial records and cost snapshots.
-6. Workspace-owned research and ideas, with source and freshness metadata.
-7. Workspace/shop-bound durable job queue, idempotency, audit and retry limits.
-8. User accounts, membership, roles, multiple explicitly selected shops.
-9. Link each primary workflow in the sidebar only after the workflow is stable.
-
 Do not enable self-signup or a shop-switch selector until all repository reads,
 writes, search, media, backup/restore, background jobs and admin access are
 isolated and cross-workspace tests pass. Existing unscoped data belongs to
@@ -41,7 +29,7 @@ Commercial Etsy access and all required individual consent must be in place
 before opening external seller connections. Public Etsy taxonomy/search remain
 separate from shop-authorized credentials.
 
-## Phase 2: flexible catalog
+## Flexible catalog
 
 Existing apparel models retain the size/color fields and existing IDs. A nullable
 versioned productSpec enables arbitrary product attributes, zero to three Etsy-compatible

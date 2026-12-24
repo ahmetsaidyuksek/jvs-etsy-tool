@@ -117,22 +117,10 @@ export const transparentShare = (s: AlphaScan) => {
   return total === 0 ? 0 : s.transparent / total;
 };
 
-export type TrimRect = { x: number; y: number; width: number; height: number };
 export type Margins = { left: number; top: number; right: number; bottom: number };
 
 /** Kenar boşlukları (piksel). Boş görüntüde null. */
 export function marginsOf(s: AlphaScan): Margins | null {
   if (isEmptyScan(s)) return null;
   return { left: s.minX, top: s.minY, right: s.width - 1 - s.maxX, bottom: s.height - 1 - s.maxY };
-}
-
-/**
- * Herhangi bir kenarda boşluk oranı (o eksenin boyutuna göre) eşikten büyükse kırpma dikdörtgenini döndürür; değilse null.
- */
-export function trimRectOf(s: AlphaScan, ratio: number = CHECK_CONFIG.trimMarginRatio): TrimRect | null {
-  const m = marginsOf(s);
-  if (!m) return null;
-  const over = m.left > s.width * ratio || m.right > s.width * ratio || m.top > s.height * ratio || m.bottom > s.height * ratio;
-  if (!over) return null;
-  return { x: s.minX, y: s.minY, width: s.maxX - s.minX + 1, height: s.maxY - s.minY + 1 };
 }

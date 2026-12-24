@@ -1,8 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive/connection";
-import { loadSeasonsInPrep } from "@/lib/seasons/queries";
-import { loadPendingNicheIdeas } from "@/lib/niche/inbox";
 import { colorsWithoutMockup } from "@/lib/mockup-library/links";
 import { effectiveColorValue } from "@/lib/mockup-library/types";
 import { computeReadiness } from "@/lib/readiness/load";
@@ -66,13 +64,11 @@ async function loadHealth(): Promise<InboxData["health"]> {
 
 /** Gelen kutusu icin tum veriyi toplu okur (yalnizca okur). */
 export async function loadInboxData(now = new Date()): Promise<InboxData> {
-  const [listings, mockups, connections, health, seasonsPrep, pendingIdeas] = await Promise.all([
+  const [listings, mockups, connections, health] = await Promise.all([
     loadListings(),
     loadMockups(),
     loadConnections(now),
     loadHealth(),
-    loadSeasonsInPrep(now),
-    loadPendingNicheIdeas(now),
   ]);
-  return { listings, seasons: { prep: seasonsPrep, pendingIdeas }, mockups, connections, health };
+  return { listings, mockups, connections, health };
 }

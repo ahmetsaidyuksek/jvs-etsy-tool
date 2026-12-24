@@ -8,13 +8,12 @@ export const flowPartsDe: FlowParts = {
   },
   droots: {
     title: "Funktionsordner",
-    intro: "Jede Katalog-Hauptkategorie (z. B. Bekleidung) bekommt unter dem Hauptordner einen eigenen Ordner; Profile, Mockup-Vorlagen, Katalogbilder und Designs werden dort gespeichert. Backups und das Design-Studio bleiben im Hauptordner. Pro Funktion kannst du einen anderen Ordner wählen.",
+    intro: "Jede Katalogkategorie erhält einen eigenen Ordner im Hauptordner; Profile, Mockup-Vorlagen, Katalogbilder und Designs werden dort gespeichert. Sicherungen bleiben im Hauptordner. Für jede Funktion kann ein anderer Ordner gewählt werden.",
     kinds: {
       designs: "Designs (Bereiche)",
       profiles: "Profile",
       mockupLibrary: "Mockup-Vorlagen",
       backups: "Sicherungen",
-      studio: "Designstudio",
       catalog: "Katalogbilder"
     },
     designsHint: "Hauptordner: oben mit \"Ordner wählen\" ändern",
@@ -153,13 +152,12 @@ export const flowPartsDe: FlowParts = {
     openUnlisted: "Öffnet mit den Designs ohne Angebot ausgewählt.",
     openAll: "Alle Designs sind gelistet; du kannst sie trotzdem mit neuen Profilen listen.",
     autoTitle: "Automatischer Titel und Tags",
-    autoHint: "Aus dem Bereichsnamen wird eine Suchphrase gebildet; die meistgenutzten Tags und Titelphrasen dieser Nische auf Etsy (Nischenfinder, nur lesen) und deine Tag-Bibliothek werden kombiniert. Keine KI; du kannst das Ergebnis bearbeiten, ohne Speichern ändert sich nichts.",
+    autoHint: "Verwendet Bereichsnamen, Produkttyp und deine Tag-Bibliothek. Keine externe Suche oder KI; ohne Speichern ändert sich nichts.",
     autoRunAll: "Für alle finden ({count})",
     autoRunSelected: "Für Auswahl finden ({count})",
     autoTagsOnly: "Nur Tags ergänzen",
     autoApplied: "Titel und Tags für {count} Angebote vorgeschlagen; prüfen und speichern.",
-    autoDone: "{count} Angebote ausgefüllt ({etsy} mit Etsy-Konkurrenzdaten).",
-    autoLibraryOnly: "Etsy-Suche nicht möglich; nur Bereichsname und Tag-Bibliothek verwendet.",
+    autoDone: "{count} Angebote aus Bereichsnamen und der Tag-Bibliothek ausgefüllt.",
     autoFailed: "Automatische Titel/Tags konnten nicht gefunden werden.",
     saveSend: "Speichern und Entwürfe an Etsy senden",
     uploadPageHint: "Lade deine Druckdateien hoch; sie werden zu SKUs gruppiert und gehen direkt zu Google Drive. Mockups und Angebote entstehen im Ablauf Angebote erstellen."
@@ -766,64 +764,6 @@ export const flowPartsDe: FlowParts = {
       designHint: "Bei Familien-/Paar-/Braut-/Gruppen-Mockups bekommt jede Box das Design dieser Person; leer = Einzeldesign."
     }
   },
-  studio: {
-    placement: {
-      front: "Vorne",
-      back: "Hinten",
-      sleeve: "Ärmel",
-      pocket: "Tasche",
-      neck: "Nacken"
-    },
-    spec: {
-      subtitle: "Mehrteilige und personalisierbare Designs.",
-      new: "Neue Definition",
-      empty: "Noch keine Definitionen.",
-      hint: "Jeder Teil wird ein eigener Prompt; Felder füllt der Käufer aus.",
-      name: "Name",
-      namePh: "z. B. Familientreffen vorne+hinten, Lehrer-Shirt mit Namen",
-      kindLabel: "Art",
-      kind: {
-        single: "Einzeldesign",
-        multi: "Mehrteilig (Set)",
-        personal: "Personalisierbar"
-      },
-      parts: "Teile (Platzierung)",
-      partsHint: "Z. B. Vorne: kleines Taschenlogo, Hinten: großes Hauptdesign, Ärmel: Jahr.",
-      addPart: "Teil hinzufügen",
-      partNotePh: "Was kommt auf diesen Teil?",
-      fields: "Personalisierungsfelder",
-      fieldsHint: "Angaben, die der Käufer eintippt. Jedes Feld steht im Design als fester Platzhalter (NAME, YEAR, CUSTOM TEXT…); vor dem Druck ersetzt du ihn mit den Angaben des Käufers.",
-      addField: "Feld hinzufügen",
-      fieldLabel: "Feld (z. B. Name)",
-      fieldExample: "Beispiel (z. B. Emma)",
-      fieldMax: "Max. Zeichen",
-      required: "Pflicht",
-      promptNotes: "Prompt-Notizen",
-      promptNotesPh: "z. B. Textbereich mittig auf der Brust, Schreibschrift, Jahr am Ärmel",
-      instructions: "Käuferanleitung (Etsy-Personalisierung)",
-      instructionsHint: "Etsy akzeptiert bis zu 1024 Zeichen. In die Personalisierungsfrage des Profils einfügen.",
-      autoInstructions: "Aus Feldern erstellen",
-      copy: "Kopieren",
-      copied: "Kopiert",
-      saved: "Definition gespeichert",
-      confirmDelete: "Definition \"{name}\" löschen? Prompts bleiben.",
-      needFields: "Für Personalisierung mindestens ein Feld hinzufügen",
-      placeholder: "Platzhalter",
-      placeholderHint: "Fester Text, der so im Design steht (Großbuchstaben), z. B. NAME",
-      presets: "Schnellfeld:",
-      samples: "Beispielwert-Sets",
-      sampleCount: "Wie viele Beispiele",
-      autoSamples: "Automatisch füllen",
-      addSample: "Beispiel hinzufügen",
-      samplesHint: "Beispielwerte ({placeholders}) werden im Editor für Angebots- und Mockup-Bilder genutzt; keine neue Bilderzeugung nötig, kostenlos.",
-      samplesCost: "{count} Beispiel-Sets; jedes wird im Editor sofort zum Bild ($0)."
-    },
-    err: {
-      name: "Name ist erforderlich.",
-      nameTaken: "\"{name}\" gibt es schon.",
-      invalid: "Ungültige Anfrage."
-    }
-  },
   colorsPage: {
     view: "Ansicht",
     cards: "Karten",
@@ -1022,49 +962,6 @@ export const flowPartsDe: FlowParts = {
     allBrands: "Alle Marken",
     hint: "Profile, Farben und Mockup-Vorlagen arbeiten in dieser Kategorie / Marke.",
     loading: "Wird aktualisiert…"
-  },
-  nichePulse: {
-    failed: "Quelle nicht erreichbar; bitte gleich erneut versuchen.",
-    refresh: "Aktualisieren",
-    loading: "Lädt…",
-    empty: "Keine Ergebnisse.",
-    searchEtsy: "Auf Etsy suchen",
-    analyze: "Suchleiste analysieren",
-    tabs: {
-      trends: "Trends",
-      news: "Nachrichten",
-      bar: "Suchleiste"
-    },
-    trends: {
-      title: "Heute steigende Suchen (USA)",
-      hint: "Google-Trends Tagestrends (USA) mit Nachrichten. Trend auf Etsy suchen oder sehen, was Käufer dazu eintippen.",
-      traffic: "{n} Suchen"
-    },
-    news: {
-      title: "Nachrichten",
-      hint: "US-Nachrichten (Google News). Thema eingeben oder wählen; aus Schlagzeilen Nischen machen.",
-      go: "Nachrichten laden"
-    },
-    bar: {
-      title: "Suchleisten-Analyse: Was tippen Käufer?",
-      hint: "Sammelt Suchvorschläge für \"etsy <Begriff>\" plus a–z: häufigste Phrasen, wer sucht (Mama, Lehrer, Kinder…), welches Produkt, welche Zusätze. Etsy sperrt die eigene Vorschlagsliste, daher Googles Etsy-Suchen.",
-      busy: "28 Vorschlagslisten werden gesammelt…",
-      phrases: "Eingetippte Phrasen ({count})",
-      hitsTitle: "In wie vielen Vorschlagslisten",
-      audiences: "Wer sucht",
-      products: "Welches Produkt",
-      modifiers: "Zusätze (Nischen)"
-    }
-  },
-  ideasPage: {
-    title: "Ideen",
-    subtitle: "Alle Ideen aus dem Nischenfinder und dem Kalender.",
-    emptyTitle: "Noch keine Ideen",
-    emptyHint: "Füge eine Nischensuche oder ein Kalender-Stichwort als Idee hinzu; sie sammeln sich hier.",
-    toNiche: "Zum Nischenfinder",
-    actions: {
-      niche: "Nischenanalyse"
-    }
   },
   badges: {
     tab: "Mockup-Etiketten",
