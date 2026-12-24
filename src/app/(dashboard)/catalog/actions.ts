@@ -21,6 +21,7 @@ import {
 
 import { deleteCategory, deleteModel, importTaxonomyCategory, setModelCosts, setModelTaxonomy, setModelUnavailable, updateModel, type ModelInput } from "@/lib/brand-catalog/tree";
 import { addSubcategoryBrand, createPlacedModel, deleteSubcategory, importTaxonomySubcategory } from "@/lib/brand-catalog/subcategories";
+import { createDirectoryBrand } from "@/lib/brand-catalog/brand-directory";
 import { getT } from "@/lib/i18n/server";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive";
@@ -47,6 +48,7 @@ async function invalid(): Promise<{ ok: false; error: string }> {
 
 function refresh() {
   revalidatePath("/catalog");
+  revalidatePath("/catalog/brands");
 }
 
 // --- Model renkleri (ana listeden secilir; model icinde yeni renk olusturulmaz) ---------------------
@@ -112,6 +114,7 @@ async function run<T>(fn: () => Promise<T>, label: string): Promise<CatalogResul
     const data = await fn();
     await logActivity({ action: "edit.catalog", entityType: "settings", label });
     revalidatePath("/catalog");
+  revalidatePath("/catalog/brands");
     revalidatePath("/catalog/models");
     revalidatePath("/profiles");
     return { ok: true, data };
@@ -129,6 +132,11 @@ export async function deleteSubcategoryAction(id: string): Promise<CatalogResult
 }
 
 
+export async function createDirectoryBrandAction(raw: string): Promise<CatalogResult<{id:string;name:string}>> {
+  const p = z.string().trim().min(1).max(80).safeParse(raw);
+  if (!p.success) return invalid();
+  return run(()=>createDirectoryBrand(p.data),"Created catalog directory brand");
+}
 export async function addSubcategoryBrandAction(categoryId: string, subcategoryId: string, name: string): Promise<CatalogResult<{ id: string; name: string }>> {
   const p = z.object({ categoryId: id64, subcategoryId: id64, name: z.string().min(1).max(80) }).safeParse({ categoryId, subcategoryId, name });
   if (!p.success) return invalid();

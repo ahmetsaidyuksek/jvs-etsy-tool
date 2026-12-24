@@ -89,8 +89,6 @@ export function CatalogHome({ categories, taxonomy }: { categories: CategoryCard
           <h1 className="text-xl font-semibold tracking-tight">{t("ctlg.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("ctlg.explorer.categoryHint")}</p>
         </div>
-        <Link href="/catalog/models" className="inline-flex h-8 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted" data-testid="catalog-all-models">{t("ctlg.allModels.title")}</Link>
-        <Link href="/catalog/create-profile" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90" data-testid="catalog-compose">{t("ctlg.multi.title")}</Link>
       </div>
       <div className="relative w-full sm:w-80">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

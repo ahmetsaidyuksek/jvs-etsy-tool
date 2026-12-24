@@ -698,10 +698,20 @@ model CatalogSubcategory {
 }
 
 /// Ana tur icindeki marka (ornegin Comfort Colors). Kullanici ekler.
+model CatalogBrandIdentity {
+  id             String         @id @default(cuid())
+  name           String
+  normalizedName String         @unique
+  createdAt      DateTime       @default(now())
+  brands         CatalogBrand[]
+}
+
 model CatalogBrand {
   id         String          @id @default(cuid())
   categoryId String
   category   CatalogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  identityId String?
+  identity   CatalogBrandIdentity? @relation(fields: [identityId], references: [id], onDelete: SetNull)
   name       String
   sortOrder  Int             @default(0)
   createdAt  DateTime        @default(now())
@@ -709,6 +719,7 @@ model CatalogBrand {
 
   subcategories CatalogSubcategoryBrand[]
   @@unique([categoryId, name])
+  @@index([identityId])
 }
 
 model CatalogSubcategoryBrand {

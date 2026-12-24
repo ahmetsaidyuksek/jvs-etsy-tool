@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import { registerCatalogModels } from "./catalog";
 import { CatalogError } from "./errors";
+import { ensureBrandIdentity } from "./brand-directory";
 import { cleanCosts, cleanSizes, cleanUnavailable } from "./model-core";
 import { audienceList, toAgeGroup, toGenders, type CatalogStyle } from "./types";
 import { toPlacementRoles } from "@/lib/mockups/placements";
@@ -266,7 +267,8 @@ export async function createBrand(categoryId: string, rawName: string): Promise<
   if (!(await prisma.catalogCategory.findUnique({ where: { id: categoryId } }))) throw new CatalogError("ctlg.err.notFound");
   if (await prisma.catalogBrand.findFirst({ where: { categoryId, name } })) throw new CatalogError("ctlg.err.exists", { name });
   const agg = await prisma.catalogBrand.aggregate({ where: { categoryId }, _max: { sortOrder: true } });
-  return (await prisma.catalogBrand.create({ data: { categoryId, name, sortOrder: nextOrder(agg._max.sortOrder) } })).id;
+  const identity = await ensureBrandIdentity(name);
+  return (await prisma.catalogBrand.create({ data: { categoryId, name: identity?.name ?? name, identityId: identity?.id ?? null, sortOrder: nextOrder(agg._max.sortOrder) } })).id;
 }
 
 export async function renameBrand(id: string, rawName: string): Promise<void> {
@@ -274,7 +276,8 @@ export async function renameBrand(id: string, rawName: string): Promise<void> {
   const b = await prisma.catalogBrand.findUnique({ where: { id } });
   if (!b) throw new CatalogError("ctlg.err.notFound");
   if (await prisma.catalogBrand.findFirst({ where: { categoryId: b.categoryId, name, id: { not: id } } })) throw new CatalogError("ctlg.err.exists", { name });
-  await prisma.catalogBrand.update({ where: { id }, data: { name } });
+  const identity = await ensureBrandIdentity(name);
+  await prisma.catalogBrand.update({ where: { id }, data: { name: identity?.name ?? name, identityId: identity?.id ?? null } });
 }
 
 export async function deleteBrand(id: string): Promise<void> {

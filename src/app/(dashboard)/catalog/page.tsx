@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { CatalogTabs } from "@/components/catalog/catalog-tabs";
 import { BrandView, CatalogHome, type Crumb } from "@/components/catalog/catalog-cards";
 import { SubcategoryView } from "@/components/catalog/subcategory-view";
 import { listSubcategories, listSubcategoryBrands } from "@/lib/brand-catalog/subcategories";
@@ -15,6 +16,7 @@ import { getConnectionStatus } from "@/lib/etsy";
 import { getBrandView, getCatalogStyle, getCategoryTree, listCategories } from "@/lib/brand-catalog/tree";
 import { loadTaxonomyTree } from "@/lib/etsy/load-options";
 import { prisma } from "@/lib/db";
+import { listDirectoryBrandNames } from "@/lib/brand-catalog/brand-directory";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -68,9 +70,9 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
     const [linked, colors, globalBrands] = await Promise.all([
       subcategory ? listSubcategoryBrands(catId,subcategory.id) : Promise.resolve([]),
       listSharedColors(),
-      prisma.catalogBrand.findMany({select:{name:true},orderBy:{name:"asc"}}),
+      listDirectoryBrandNames(),
     ]);
-    const existingNames = [...new Map(globalBrands.map(b=>[b.name.toLowerCase(),b.name])).values()];
+    const existingNames = globalBrands;
     const brands = subcategory ? [...new Map([...linked,...c.brands.filter(b=>b.models.some(m=>m.subcategoryId===subcategory.id))].map(b=>[b.id,{id:b.id,name:b.name}])).values()].sort((a,b)=>a.name.localeCompare(b.name)) : c.brands.map(b=>({id:b.id,name:b.name}));
     const crumbs = crumbsFor(catId,path);
     if (brandId) {
@@ -89,5 +91,5 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
 }
 
 export default function CatalogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  return <div className="mx-auto w-full max-w-[1600px]"><Suspense fallback={<Skeleton className="h-96 w-full" />}><CatalogContent searchParams={searchParams} /></Suspense></div>;
+  return <div className="mx-auto w-full max-w-[1600px] space-y-5"><CatalogTabs active="categories"/><Suspense fallback={<Skeleton className="h-96 w-full" />}><CatalogContent searchParams={searchParams} /></Suspense></div>;
 }

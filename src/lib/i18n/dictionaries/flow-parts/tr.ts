@@ -457,6 +457,20 @@ export const flowPartsTr = {
       lightFirst: "Önce açıklar",
       list: "Liste sırası"
     },
+    directory: {
+      categories: "Kategoriler",
+      title: "Markalar",
+      hint: "Markayı bir kez tanımla, farklı kategorilerde tekrar kullan.",
+      counts: "{categories} kategori · {models} model",
+      search: "Marka ara",
+      add: "Marka ekle",
+      addHint: "Üretici veya marka adını yaz. Modelleri daha sonra ekleyebilirsin.",
+      added: "{name} marka dizinine eklendi.",
+      noResults: "Eşleşen marka bulunamadı.",
+      browse: "Kategorilere git",
+      emptyModels: "Henüz model yok. Etsy kategorisi seçip bu markayla model ekleyebilirsin.",
+      reserved: "Model eklerken markasız seçeneğini kullan.",
+    },
     explorer: {
       addCategory: "Kategori ekle",
       pickerHint: "Etsy kategorilerinde gezin veya adına göre ara. Seçtiğin kategorinin tüm yolu eklenir.",

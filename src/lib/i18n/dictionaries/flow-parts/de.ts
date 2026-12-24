@@ -458,6 +458,20 @@ export const flowPartsDe: FlowParts = {
       lightFirst: "Helle zuerst",
       list: "Listenreihenfolge"
     },
+    directory: {
+      categories: "Kategorien",
+      title: "Marken",
+      hint: "Eine Marke anlegen und in mehreren Kategorien verwenden.",
+      counts: "{categories} Kategorien · {models} Modelle",
+      search: "Marken suchen",
+      add: "Marke hinzufügen",
+      addHint: "Gib den Hersteller- oder Markennamen ein. Modelle können später hinzugefügt werden.",
+      added: "{name} wurde zum Markenverzeichnis hinzugefügt.",
+      noResults: "Keine passende Marke gefunden.",
+      browse: "Kategorien durchsuchen",
+      emptyModels: "Noch keine Modelle. Wähle eine Etsy-Kategorie und füge ein Modell dieser Marke hinzu.",
+      reserved: "Verwende beim Hinzufügen eines Modells die Option ohne Marke.",
+    },
     explorer: {
       addCategory: "Kategorie hinzufügen",
       pickerHint: "Etsy-Kategorien durchsuchen oder nach Namen suchen. Der gesamte Pfad wird hinzugefügt.",

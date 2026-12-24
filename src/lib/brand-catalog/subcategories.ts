@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { CatalogError } from "./errors";
+import { ensureBrandIdentity, brandKey } from "./brand-directory";
 import { createModel, type ModelInput } from "./tree";
 
 export type SubcategoryCard = { id: string; name: string; taxonomyId: number | null; models: number };
@@ -108,9 +109,12 @@ export async function addSubcategoryBrand(categoryId: string, subcategoryId: str
   const name = cleanName(raw);
   const sub = await prisma.catalogSubcategory.findFirst({ where: { id: subcategoryId, categoryId, taxonomyId: { not: null } }, select: { id: true } });
   if (!sub) throw new CatalogError("ctlg.err.notFound");
-  const same = await prisma.catalogBrand.findMany({ where: { categoryId }, select: { id: true, name: true } });
-  const brand = same.find((b) => b.name.toLowerCase() === name.toLowerCase()) ?? await prisma.catalogBrand.upsert({
-    where: { categoryId_name: { categoryId, name } }, create: { categoryId, name }, update: {}, select: { id: true, name: true },
+  const identity = await ensureBrandIdentity(name);
+  const canonical = identity?.name ?? "Unbranded";
+  const existing = await prisma.catalogBrand.findMany({where:{categoryId},select:{id:true,name:true,identityId:true}});
+  const same = existing.find(b=>identity && b.identityId===identity.id) ?? existing.find(b=>brandKey(b.name)===brandKey(canonical));
+  const brand = same ? await prisma.catalogBrand.update({where:{id:same.id},data:{identityId:identity?.id??null},select:{id:true,name:true}}) : await prisma.catalogBrand.upsert({
+    where:{categoryId_name:{categoryId,name:canonical}},create:{categoryId,name:canonical,identityId:identity?.id??null},update:{identityId:identity?.id??null},select:{id:true,name:true},
   });
   await prisma.catalogSubcategoryBrand.upsert({ where: { subcategoryId_brandId: { subcategoryId, brandId: brand.id } }, create: { subcategoryId, brandId: brand.id }, update: {} });
   return brand;

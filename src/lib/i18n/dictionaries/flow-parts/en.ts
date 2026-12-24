@@ -458,6 +458,20 @@ export const flowPartsEn: FlowParts = {
       lightFirst: "Light first",
       list: "List order"
     },
+    directory: {
+      categories: "Categories",
+      title: "Brands",
+      hint: "Create a brand once and reuse it across categories.",
+      counts: "{categories} categories · {models} models",
+      search: "Search brands",
+      add: "Add brand",
+      addHint: "Enter the manufacturer or brand name. You can add models later.",
+      added: "{name} is in your brand directory.",
+      noResults: "No matching brands.",
+      browse: "Browse categories",
+      emptyModels: "No models yet. Choose an Etsy category and add a model using this brand.",
+      reserved: "Use the unbranded option when creating a model.",
+    },
     explorer: {
       addCategory: "Add category",
       pickerHint: "Browse Etsy categories or search by name. Selecting a category adds its complete path.",

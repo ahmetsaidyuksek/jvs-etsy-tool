@@ -29,7 +29,7 @@ after(async () => {
   scratch.cleanup();
 });
 beforeEach(async () => {
-  for (const t of ["LibraryMockup", "MockupColor", "ListingProfile", "Setting", "CatalogModelColor", "CatalogModel", "CatalogBrand", "CatalogCategory"]) await scratch.client.execute(`DELETE FROM "${t}"`);
+  for (const t of ["LibraryMockup", "MockupColor", "ListingProfile", "Setting", "CatalogModelColor", "CatalogModel", "CatalogBrand", "CatalogBrandIdentity", "CatalogCategory"]) await scratch.client.execute(`DELETE FROM "${t}"`);
   const cat = await tree.createCategory("Giyim");
   const cc = await tree.createBrand(cat, "Comfort Colors");
   const g = await tree.createBrand(cat, "Gildan");
@@ -359,4 +359,30 @@ test("brands are explicitly linked within each Etsy subcategory; models require 
   await assert.rejects(subs.addSubcategoryBrand(home, shirts, "Other"));
   await subs.deleteSubcategory(shirts);
   assert.equal((await subs.listSubcategoryBrands(clothing.id, hoodies))[0].id, brand.id);
+});
+
+test("standalone directory brands are reusable in multiple category roots and keep their identity", async () => {
+  const { createDirectoryBrand, listDirectoryBrands, listDirectoryBrandNames, getDirectoryBrand } = await import("./brand-directory");
+  const subs = await import("./subcategories");
+  const b = await createDirectoryBrand("Sample Brand");
+  assert.equal((await createDirectoryBrand(" sample brand ")).id,b.id);
+  assert.deepEqual((await listDirectoryBrands()).find(x=>x.id===b.id),{id:b.id,name:"Sample Brand",categories:0,models:0});
+  assert.ok((await listDirectoryBrandNames()).includes("Sample Brand"));
+  const catA=await tree.createCategory("Brand apparel");
+  const catB=await tree.createCategory("Brand home");
+  const subA=(await subs.importTaxonomySubcategory(catA,{id:401,name:"T-shirts"})).id;
+  const subB=(await subs.importTaxonomySubcategory(catB,{id:402,name:"Cups"})).id;
+  const placedA=await subs.addSubcategoryBrand(catA,subA,"sample brand");
+  const placedB=await subs.addSubcategoryBrand(catB,subB,"Sample Brand");
+  assert.equal(placedA.name,"Sample Brand");
+  assert.equal(placedB.name,"Sample Brand");
+  assert.equal((await prisma.catalogBrand.findUnique({where:{id:placedA.id}}))?.identityId,b.id);
+  assert.equal((await prisma.catalogBrand.findUnique({where:{id:placedB.id}}))?.identityId,b.id);
+  const a=await subs.createPlacedModel(catA,subA,placedA.id,{name:"Test shirt"});
+  const c=await subs.createPlacedModel(catB,subB,placedB.id,{name:"Test cup"});
+  assert.deepEqual(new Set((await getDirectoryBrand(b.id))?.models.map(m=>m.id)),new Set([a,c]));
+  assert.deepEqual((await listDirectoryBrands()).find(x=>x.id===b.id),{id:b.id,name:"Sample Brand",categories:2,models:2});
+  await assert.rejects(createDirectoryBrand("Unbranded"));
+  const unbranded=await subs.addSubcategoryBrand(catB,subB,"Unbranded");
+  assert.equal((await prisma.catalogBrand.findUnique({where:{id:unbranded.id}}))?.identityId,null);
 });

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { requireSession } from "@/lib/auth";
 import { listModelIndex, listModelIndexCategories } from "@/lib/brand-catalog/model-index-query";
+import { CatalogTabs } from "@/components/catalog/catalog-tabs";
 import { AllModels } from "@/components/catalog/all-models";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -22,7 +23,7 @@ async function Content({ searchParams }: { searchParams: Params }) {
 }
 
 export default function ModelsPage({ searchParams }: { searchParams: Params }) {
-  return <div className="mx-auto w-full max-w-[1600px]">
+  return <div className="mx-auto w-full max-w-[1600px] space-y-5"><CatalogTabs active="models"/>
     <Suspense fallback={<Skeleton className="h-96 w-full" />}>
       <Content searchParams={searchParams} />
     </Suspense>

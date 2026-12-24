@@ -37,3 +37,22 @@ test("brand membership migration backfills model placements without replacing re
     assert.equal((await db.execute("SELECT id FROM CatalogModel")).rows[0].id, "model");
   } finally { scratch.cleanup(); }
 });
+
+test("independent brand migration shares identity across roots without changing model relationships", async()=>{
+  const scratch=await createScratchDb({upTo:"20270104000000_subcategory_brands"});
+  const db=scratch.client;
+  try{
+    await db.executeMultiple("INSERT INTO CatalogCategory(id,name) VALUES('a','Clothing'),('b','Home'); INSERT INTO CatalogBrand(id,categoryId,name) VALUES('b1','a','Gildan'),('b2','b','gildan'),('u','b','Unbranded'); INSERT INTO CatalogModel(id,brandId,name,updatedAt) VALUES('m','b2','Model',CURRENT_TIMESTAMP);");
+    const original=(await db.execute("SELECT id,brandId,name FROM CatalogModel")).rows;
+    await applyMigrations(db,["20270105000000_catalog_brand_directory"]);
+    const identities=(await db.execute("SELECT id,name,normalizedName FROM CatalogBrandIdentity")).rows;
+    assert.equal(identities.length,1);
+    assert.equal(identities[0].normalizedName,"gildan");
+    const references=(await db.execute("SELECT id,identityId FROM CatalogBrand ORDER BY id")).rows;
+    assert.equal(references[0].identityId,identities[0].id);
+    assert.equal(references[1].identityId,identities[0].id);
+    assert.equal(references[2].identityId,null);
+    assert.deepEqual((await db.execute("SELECT id,brandId,name FROM CatalogModel")).rows,original);
+    assert.equal((await db.execute("PRAGMA foreign_key_check")).rows.length,0);
+  } finally{scratch.cleanup();}
+});
