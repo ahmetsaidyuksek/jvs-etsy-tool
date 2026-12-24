@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { globalSearchAction } from "@/app/(dashboard)/search-actions";
 import { MIN_QUERY_LENGTH, groupHits, matchStatic, type SearchGroup, type SearchHit } from "@/lib/search/normalize";
 import { useT } from "@/lib/i18n/client";
+import { accessiblePath } from "@/lib/auth/policy";
 import { buildActionEntries, buildPageEntries } from "@/lib/search/static";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,7 @@ const isMacClient = () => /Mac|iPhone|iPad/i.test(navigator.platform || navigato
 
 
 /** Ctrl+K / Cmd+K ile acilan genel arama. cmdk kurulu olmadigi icin dialog + listbox + ok tusu gezinmesi. */
-export function CommandPalette() {
+export function CommandPalette({selectedId, legacyBusiness}:{selectedId:string|null;legacyBusiness:boolean}) {
   const router = useRouter();
   const t = useT();
   const listId = useId();
@@ -86,7 +87,7 @@ export function CommandPalette() {
   }, [query, open]);
 
   const searching = query.trim().length >= MIN_QUERY_LENGTH;
-  const staticEntries = useMemo(() => [...buildActionEntries(t), ...buildPageEntries(t)], [t]);
+  const staticEntries = useMemo(() => [...buildActionEntries(t), ...buildPageEntries(t)].filter(entry=>accessiblePath(entry.href.split("?")[0],selectedId,legacyBusiness)), [t,selectedId,legacyBusiness]);
   const hits = useMemo<SearchHit[]>(() => {
     if (!searching) return staticEntries.map((e) => ({ id: e.id, group: e.group, title: e.title, href: e.href }));
     // Sayfa/islem eslesmeleri istemcide (secili dilde); sunucudan yalnizca veri sonuclari alinir.

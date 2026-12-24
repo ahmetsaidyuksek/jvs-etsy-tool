@@ -199,8 +199,8 @@ export async function deleteAdsImport(start: Date, end: Date): Promise<number> {
 
 // --- Rapor -------------------------------------------------------------------------------------
 
-async function linesIn(from: Date, to: Date, resolve: Awaited<ReturnType<typeof costResolver>>): Promise<SaleLine[]> {
-  const orders = await prisma.saleOrder.findMany({ where: { createdAt: { gte: from, lt: new Date(to.getTime() + DAY) } }, include: { items: true } });
+async function linesIn(from: Date, to: Date, currency: string, resolve: Awaited<ReturnType<typeof costResolver>>): Promise<SaleLine[]> {
+  const orders = await prisma.saleOrder.findMany({ where: { currency, createdAt: { gte: from, lt: new Date(to.getTime() + DAY) } }, include: { items: true } });
   const out: SaleLine[] = [];
   for (const o of orders) {
     if (cancelled(o.status) || !o.isPaid) continue;
@@ -248,17 +248,20 @@ async function adsIn(from: Date, to: Date): Promise<AdsRow[]> {
     .filter((r) => r.spendCents > 0 || r.revenueCents > 0);
 }
 
-export type SalesPageData = { report: SalesReport; previous: Totals; lastSync: string | null; imports: AdsImport[]; orderCount: number };
+export type SalesPageData = { currency: string; currencies: string[]; report: SalesReport; previous: Totals; lastSync: string | null; imports: AdsImport[]; orderCount: number };
 
 /** Donem raporu ve bir onceki esit uzunluktaki donemin toplamlari. */
-export async function getSalesPage(from: Date, to: Date): Promise<SalesPageData> {
-  const [fee, resolve, lastSync, imports, orderCount] = await Promise.all([getFeeConfig(), costResolver(), lastSalesSync(), listAdsImports(), prisma.saleOrder.count()]);
+export async function getSalesPage(from: Date, to: Date, requestedCurrency?: string): Promise<SalesPageData> {
+  const rows = await prisma.saleOrder.findMany({ select: { currency: true }, distinct: ["currency"], orderBy: { currency: "asc" } });
+  const currencies = rows.map(row => row.currency).filter(code => /^[A-Z]{3}$/.test(code));
+  const currency = requestedCurrency && currencies.includes(requestedCurrency) ? requestedCurrency : currencies[0] ?? "USD";
+  const [fee, resolve, lastSync, imports, orderCount] = await Promise.all([getFeeConfig(), costResolver(), lastSalesSync(), currency === "USD" ? listAdsImports() : [], prisma.saleOrder.count({ where: { currency } })]);
   const len = to.getTime() - from.getTime() + DAY;
   const pFrom = new Date(from.getTime() - len);
   const pTo = new Date(from.getTime() - DAY);
   // Bu donem ve onceki donem sorgulari paralel
-  const [lines, ads, pLines, pAds] = await Promise.all([linesIn(from, to, resolve), adsIn(from, to), linesIn(pFrom, pTo, resolve), adsIn(pFrom, pTo)]);
+  const [lines, ads, pLines, pAds] = await Promise.all([linesIn(from, to, currency, resolve), currency === "USD" ? adsIn(from, to) : [], linesIn(pFrom, pTo, currency, resolve), currency === "USD" ? adsIn(pFrom, pTo) : []]);
   const report = buildReport(lines, ads, fee, { from, to });
   const previous = buildReport(pLines, pAds, fee, { from: pFrom, to: pTo }).totals;
-  return { report, previous, lastSync: lastSync?.toISOString() ?? null, imports, orderCount };
+  return { currency, currencies, report, previous, lastSync: lastSync?.toISOString() ?? null, imports, orderCount };
 }

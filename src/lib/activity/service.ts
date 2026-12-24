@@ -1,4 +1,6 @@
 import "server-only";
+import { getBusinessScope } from "@/lib/business-scope";
+import { viewLabels } from "@/lib/view-labels";
 import { prisma } from "@/lib/db";
 import {
   LINKABLE_ENTITY_TYPES,
@@ -14,6 +16,7 @@ import {
 
 export type ActivityRowDTO = {
   id: string;
+  scopeLabel: string;
   createdAt: Date;
   action: string;
   entityType: string;
@@ -47,6 +50,7 @@ async function existingIds(type: (typeof LINKABLE_ENTITY_TYPES)[number], ids: st
 
 export async function listActivity(filter: { category: string | null; q: string; page: number }): Promise<ActivityPage> {
   const where = buildWhere(filter);
+  const labels = await viewLabels();
   const total = await prisma.activityLog.count({ where });
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(filter.page, pageCount);
@@ -68,13 +72,14 @@ export async function listActivity(filter: { category: string | null; q: string;
     const exists = r.entityId ? (alive.get(r.entityType)?.has(r.entityId) ?? false) : false;
     return {
       id: r.id,
+      scopeLabel: labels.label(r.shopRecordId),
       createdAt: r.createdAt,
       action: r.action,
       entityType: r.entityType,
       label: r.label,
       details,
       level: normalizeLevel(r.level),
-      href: exists ? entityHref(r.entityType, r.entityId, details) : null,
+      href: exists && !labels.allShops ? entityHref(r.entityType, r.entityId, details) : null,
     };
   });
   return { rows, total, page, pageCount };
@@ -82,6 +87,7 @@ export async function listActivity(filter: { category: string | null; q: string;
 
 /** 90 gunden eski gunluk satirlarini siler (gunluk cron). */
 export async function purgeOldActivity(now: Date = new Date()): Promise<number> {
-  const res = await prisma.activityLog.deleteMany({ where: { createdAt: { lt: retentionCutoff(now) } } });
+  const { shopRecordId } = await getBusinessScope();
+  const res = await prisma.activityLog.deleteMany({ where: { AND: [{ shopRecordId: shopRecordId ?? "" }], createdAt: { lt: retentionCutoff(now) } } });
   return res.count;
 }

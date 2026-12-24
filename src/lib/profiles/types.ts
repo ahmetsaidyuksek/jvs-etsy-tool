@@ -79,6 +79,7 @@ export type ProfileDTO = {
   id: string;
   name: string;
   isActive: boolean;
+  titleTemplate?: string;
   description: string;
   /** Baz fiyat, sent */
   price: number;
@@ -239,6 +240,7 @@ export const profileInputSchema = z
   .object({
     name: z.string().trim().min(1, "Profile name required").max(80, "Profile name cannot exceed 80 characters"),
     isActive: z.boolean().default(true),
+    titleTemplate: z.string().trim().max(140).regex(/^(?!.*\{title\})[^\r\n]*$/i, "Use {sku} instead of {title}").optional(),
     description: z.string().trim().min(1, "Description is required").max(13000, "Description cannot exceed 13,000 characters"),
     price: usdPrice("Base price"),
     quantity: quantityNumber().default(QUANTITY_MAX),

@@ -9,7 +9,7 @@ import { SectionSkuGrid } from "@/components/skus/section-sku-grid";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { getSection } from "@/lib/repositories/sections";
 import { listSkuCards } from "@/lib/repositories/skus";
@@ -35,7 +35,7 @@ async function Skus({ sectionId }: { sectionId: string }) {
 }
 
 export default async function SectionPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const { t } = await getT();
   const { id } = await params;
   const section = await getSection(id);

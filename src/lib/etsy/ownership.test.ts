@@ -441,12 +441,12 @@ describe("içe aktarma yolu origin=imported yazar", () => {
       ],
     } as unknown as EtsyApi;
     await sectionService.syncSectionsFromEtsyWith(fakeApi);
-    const linked = await prisma.section.findUniqueOrThrow({ where: { etsySectionId: "3001" } });
-    const created = await prisma.section.findUniqueOrThrow({ where: { etsySectionId: "3002" } });
+    const linked = await prisma.section.findFirstOrThrow({ where: { workspaceId: "owner", etsySectionId: "3001" } });
+    const created = await prisma.section.findFirstOrThrow({ where: { workspaceId: "owner", etsySectionId: "3002" } });
     assert.equal(linked.origin, "imported");
     assert.equal(linked.name, "Local Match");
     assert.equal(created.origin, "imported");
-    const appSec = await prisma.section.findUniqueOrThrow({ where: { etsySectionId: APP_SECTION } });
+    const appSec = await prisma.section.findFirstOrThrow({ where: { workspaceId: "owner", etsySectionId: APP_SECTION } });
     assert.equal(appSec.origin, "app", "uygulamanın kendi bölümü değişmez");
   });
 });

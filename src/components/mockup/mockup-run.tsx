@@ -1,5 +1,6 @@
 "use client";
 
+import { storageKeyForView } from "@/lib/browser-scope";
 import { usePendingFeedback } from "@/lib/ux/pending";
 
 import Link from "@/components/ui/navigation-link";
@@ -152,11 +153,13 @@ function entryOf(key: string, s: PairState): QueueEntry {
 // --- Ana bilesen -----------------------------------------------------------------------------------
 
 export function MockupRun({
+  targetShopId,
   pairs,
   auto = false,
   onBusyChange,
   onResults,
 }: {
+  targetShopId: string;
   pairs: RunPair[];
   /** true: cizer, otomatik secer, Drive'a yukler ve taslak ilanlari olusturur (ayrintili secim istege bagli acilir) */
   auto?: boolean;
@@ -376,21 +379,22 @@ export function MockupRun({
         const fingerprint = await runFingerprint(itemsWithBlobs, s.trashPrevious);
         const storageKey = `etsy-tool:mockup-retry:v1:${key}`;
         let stored: string | null = null;
-        try { stored = window.sessionStorage.getItem(storageKey); } catch { /* storage is optional */ }
+        try { stored = window.sessionStorage.getItem(storageKeyForView(storageKey)); } catch { /* storage is optional */ }
         const checkpoint = readRunCheckpoint(stored, fingerprint)
           ?? readRunCheckpoint(JSON.stringify(retryCheckpoints.current.get(key) ?? null), fingerprint);
         const save = (value: RunCheckpoint) => {
           retryCheckpoints.current.set(key, value);
-          try { window.sessionStorage.setItem(storageKey, JSON.stringify(value)); } catch { /* in-memory retry still works */ }
+          try { window.sessionStorage.setItem(storageKeyForView(storageKey), JSON.stringify(value)); } catch { /* in-memory retry still works */ }
         };
         const forget = () => {
           retryCheckpoints.current.delete(key);
-          try { window.sessionStorage.removeItem(storageKey); } catch { /* storage is optional */ }
+          try { window.sessionStorage.removeItem(storageKeyForView(storageKey)); } catch { /* storage is optional */ }
         };
         const current: RunCheckpoint = checkpoint ?? { runId: crypto.randomUUID(), fingerprint, phase: "uploading", savedAt: Date.now() };
         save(current);
         if (current.phase === "uploading") {
           const prep = await prepareMockupRunAction({
+            targetShopId,
             skuId: sku.id,
             profileId: profile.id,
             origin: window.location.origin,

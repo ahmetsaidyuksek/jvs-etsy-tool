@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/session-token";
 import { issueSession, revokeSession, verifyDatabaseSession, type AuthMethod, type AccountProof } from "@/lib/auth/store";
 import { needsEmailVerification } from "@/lib/auth/email-policy";
-import { currentShopState, SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-view";
+import { SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-view";
 
 export const sessionCookieOptions = () => ({
   httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_MAX_AGE,
@@ -41,18 +41,19 @@ export async function requireAccountSession() {
   return session;
 }
 
-/** Shared legacy workspace resources (not shop-specific mutations). */
+import { getBusinessScope } from "./business-scope";
+
+/** Revalidate the account, membership and current workspace before shared access. */
 export async function requireOwnerWorkspaceSession() {
-  const session=await requireAccountSession();
-  if(!session.legacyAccess) redirect("/workspace");
+  const { session } = await getBusinessScope();
+  if (!session) redirect("/login");
   return session;
 }
 
-/* All existing business data is unscoped, so fail closed for every new workspace. */
 export async function requireSession() {
-  const session = await requireAccountSession();
-  if (!session.legacyAccess) redirect("/workspace");
-  if (!(await currentShopState(session)).view.legacyBusiness) redirect("/shops?unavailable=1");
+  const { session, shop } = await getBusinessScope();
+  if (!session) redirect("/login");
+  if (!shop) redirect("/shops?unavailable=1");
   return session;
 }
 

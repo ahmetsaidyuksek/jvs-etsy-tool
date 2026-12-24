@@ -1,4 +1,5 @@
 import "server-only";
+import { bindShopSection } from "@/lib/sections/shop-binding";
 import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
 import { parseProfileModels } from "@/lib/brand-catalog/multi-profile";
 import { createHash, randomUUID } from "node:crypto";
@@ -458,7 +459,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
         // Etsy'de ayni adli bolum zaten var: yenisi olusturulmaz; atanir ve "imported" olarak baglanir (degistirilmez).
         etsySectionId = same.shop_section_id;
         stepOf("section").notes.push(`Etsy section "${same.title}" already exists (#${same.shop_section_id}). Assign it as an import.`);
-        if (!dry) await prisma.section.update({ where: { id: sectionRow.id }, data: { etsySectionId: String(same.shop_section_id), origin: "imported" } });
+        if (!dry) await bindShopSection(sectionRow.id, String(same.shop_section_id), "imported");
         return;
       }
       const created = await ops.createShopSection(sectionRow.name.trim());

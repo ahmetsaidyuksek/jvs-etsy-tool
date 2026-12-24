@@ -5,7 +5,13 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { profileModelIds } from "@/lib/brand-catalog/multi-profile";
 
-export const SCOPE_COOKIE = "jvs_scope";
+import { createHash } from "node:crypto";
+import { getBusinessScope } from "@/lib/business-scope";
+
+export async function scopeCookieName() {
+  const { workspaceId } = await getBusinessScope();
+  return "jvs_scope_" + createHash("sha256").update(workspaceId).digest("hex").slice(0, 24);
+}
 export type Scope = { categoryId: string; brandId: string };
 export type ScopeTree = { id: string; name: string; brands: { id: string; name: string }[] }[];
 export type ScopeState = { scope: Scope; tree: ScopeTree; /** Kapsamdaki model kimlikleri; null = tum katalog */ modelIds: string[] | null };
@@ -26,7 +32,7 @@ export async function getScope(): Promise<ScopeState> {
     select: { id: true, name: true, brands: { orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } } },
   });
   const tree: ScopeTree = cats.map((c) => ({ id: c.id, name: c.name, brands: c.brands }));
-  const saved = parse((await cookies()).get(SCOPE_COOKIE)?.value);
+  const saved = parse((await cookies()).get(await scopeCookieName())?.value);
   let categoryId = saved.categoryId === undefined ? (tree[0]?.id ?? "") : saved.categoryId;
   if (categoryId && !tree.some((c) => c.id === categoryId)) categoryId = tree[0]?.id ?? "";
   const cat = tree.find((c) => c.id === categoryId);

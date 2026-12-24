@@ -1,3 +1,4 @@
+import { getBusinessScope } from "@/lib/business-scope";
 import "server-only";
 import { prisma } from "@/lib/db";
 import {
@@ -24,7 +25,11 @@ export async function assertAppOwnedListing(etsyListingId: string | number): Pro
 
 /** assertAppOwnedListing'in bolum karsiligi (Etsy'de bolum guncelleme/silme icin). */
 export async function assertAppOwnedSection(etsySectionId: string | number): Promise<void> {
-  const row = await prisma.section.findUnique({
+  const { shop } = await getBusinessScope();
+  if (!shop) throw new EtsyOwnershipError(IMPORTED_SECTION_MESSAGE);
+  const row = shop.source === "managed" ? await prisma.shopSection.findFirst({
+    where: { etsySectionId: String(etsySectionId) }, select: { origin: true, etsyCreatedAt: true },
+  }) : await prisma.section.findFirst({
     where: { etsySectionId: String(etsySectionId) },
     select: { origin: true, etsyCreatedAt: true },
   });

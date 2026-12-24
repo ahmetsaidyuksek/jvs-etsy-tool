@@ -1,72 +1,31 @@
 import "server-only";
 import { notify } from "@/lib/notifications/service";
 import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { prisma } from "@/lib/db";
 import { logActivity } from "@/lib/activity/log";
 import {
   DriveError,
+  downloadFile,
   getConnectionInfo,
   listChildren,
+  renameFile,
   trashFile,
   uploadSmallFile,
 } from "@/lib/drive";
 import { encryptBackup } from "./crypto";
 import {
   BACKUP_KEEP,
+  MAX_BACKUP_JSON_BYTES,
   backupFileName,
-  buildBackup,
   selectBackupsToDelete,
   type BackupFile,
 } from "./format";
 
-type Delegate = { findMany(args?: unknown): Promise<Record<string, unknown>[]> };
-type RuntimeModels = Record<string, { fields: { name: string; kind: string; type: string }[] }>;
-
-/** Read Prisma model metadata for the encrypted backup, without database editing functionality. */
-function backupModels(): RuntimeModels {
-  const model = (prisma as unknown as { _runtimeDataModel?: { models?: RuntimeModels } })._runtimeDataModel;
-  if (!model?.models) throw new Error("Could not read the Prisma data model");
-  return model.models;
-}
-
-async function appliedMigrations(): Promise<string[]> {
-  try {
-    const rows = await prisma.$queryRawUnsafe<{ name: string }[]>("select name from _app_migrations order by name");
-    return rows.map((r) => String(r.name));
-  } catch {
-    // Yerel (prisma migrate) kurulumda tablo olmayabilir: migration klasor adlarina dus.
-  }
-  try {
-    const entries = await readdir(join(process.cwd(), "prisma", "migrations"), { withFileTypes: true });
-    return entries.filter((e) => e.isDirectory()).map((e) => e.name).sort();
-  } catch {
-    return [];
-  }
-}
-
-/** Business models only, plus migration history. SaaS account/session data must never be backed up to a seller's Drive. */
-export async function collectBackup(now: Date = new Date()): Promise<BackupFile> {
-  const models = backupModels();
-  const tables: Record<string, { fields: { name: string; type: string }[]; rows: Record<string, unknown>[] }> = {};
-  for (const name of Object.keys(models).filter(name => !name.startsWith("Auth")).sort()) {
-    const delegateName = name.charAt(0).toLowerCase() + name.slice(1);
-    const d = (prisma as unknown as Record<string, Delegate | undefined>)[delegateName];
-    if (!d) throw new Error(`Database delegate not found: ${name}`);
-    tables[name] = {
-      fields: models[name].fields
-        .filter((f) => f.kind === "scalar" || f.kind === "enum")
-        .map((f) => ({ name: f.name, type: f.kind === "enum" ? "String" : f.type })),
-      rows: await d.findMany(),
-    };
-  }
-  return buildBackup({ createdAt: now, migrations: await appliedMigrations(), tables });
-}
+import { collectBackup } from "./snapshot";
+export { collectBackup };
 
 export type DriveBackupResult =
-  | { ok: true; fileName: string; bytes: number; tables: number; rows: number; trashed: number }
+  | { ok: true; fileName: string; bytes: number; tables: number; rows: number; trashed: number; omittedSettings: number }
   | { ok: false; reason: "not-connected" | "no-secret" | "error"; message: string };
 
 function countRows(b: BackupFile): number {
@@ -81,7 +40,8 @@ export async function runDriveBackup(): Promise<DriveBackupResult> {
         action: "backup.drive",
         entityType: "backup",
         label: `Backed up to Drive: ${r.fileName}`,
-        details: { trigger: "cron", bytes: r.bytes, tables: r.tables, rows: r.rows, trashed: r.trashed },
+        level: r.omittedSettings ? "warn" : "info",
+        details: { trigger: "cron", bytes: r.bytes, tables: r.tables, rows: r.rows, trashed: r.trashed, omittedSettings: r.omittedSettings },
       });
     } else {
       await logActivity({
@@ -106,16 +66,27 @@ export async function runDriveBackup(): Promise<DriveBackupResult> {
     }
     const now = new Date();
     const backup = await collectBackup(now);
-    const gz = gzipSync(Buffer.from(JSON.stringify(backup), "utf8"));
+    const json = Buffer.from(JSON.stringify(backup), "utf8");
+    if (json.length > MAX_BACKUP_JSON_BYTES) throw new Error("Backup exceeds recovery limit");
+    const gz = gzipSync(json);
     const enc = encryptBackup(gz, secret);
     const folder = { id: await ensureFeatureFolder("backups") };
-    const fileName = backupFileName(now, "json.gz.enc");
-    await uploadSmallFile({ name: fileName, parentId: folder.id, mimeType: "application/octet-stream", data: enc });
+    const fileName = backupFileName(now, backup.scope);
+    const uploaded = await uploadSmallFile({
+      name: `pending-${fileName}`, parentId: folder.id, mimeType: "application/octet-stream", data: enc,
+    });
+    // Never rotate old files on an incomplete upload.
+    const copy = await downloadFile(uploaded.id, enc.length);
+    if (!copy.body.equals(enc)) throw new Error("Drive backup verification failed");
+    const verified = await renameFile(uploaded.id, fileName);
+    if (verified.id !== uploaded.id || verified.name !== fileName) throw new Error("Drive backup rename failed");
 
     let trashed = 0;
     try {
       const files = await listChildren(folder.id, { fields: "id,name,mimeType,size,modifiedTime" });
-      for (const f of selectBackupsToDelete(files, BACKUP_KEEP)) {
+      const candidates = files.filter(f => f.mimeType === "application/octet-stream");
+      for (const f of selectBackupsToDelete(candidates, backup.scope, BACKUP_KEEP)) {
+        if (f.id === uploaded.id) continue;
         await trashFile(f.id);
         trashed++;
       }
@@ -128,6 +99,7 @@ export async function runDriveBackup(): Promise<DriveBackupResult> {
       bytes: enc.length,
       tables: Object.keys(backup.tables).length,
       rows: countRows(backup),
+      omittedSettings: backup.omittedSettings,
       trashed,
     });
   } catch (err) {

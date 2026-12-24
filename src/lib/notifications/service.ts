@@ -1,5 +1,6 @@
 // Bildirimler: yazma/okuma (yerel veritabani) ve kurulum durumu. Etsy'ye YALNIZCA okuma (yeni siparis kontrolu) yapilir.
 import "server-only";
+import { getBusinessScope } from "@/lib/business-scope";
 import { prisma } from "@/lib/db";
 import { getConnectionStatus, getEtsy } from "@/lib/etsy";
 import { getConnectionInfo } from "@/lib/drive/connection";
@@ -10,11 +11,16 @@ import { buildSetup, formatMoney, isNotificationKind, parseVars, type Notificati
 const KEEP_DAYS = 60;
 const KEEP_MAX = 300;
 
+async function notificationKey(key: string) {
+  const { workspaceId, accountId, shopRecordId } = await getBusinessScope();
+  return JSON.stringify([workspaceId, accountId, shopRecordId, key]);
+}
+
 /** Bildirim yazar. Ayni `dedupeKey` daha once yazildiysa hicbir sey yapmaz. Hata yutulur (bildirim asil isi bozmaz). */
 export async function notify(n: { kind: NotificationKind; vars?: Record<string, string | number>; href?: string | null; dedupeKey?: string | null }): Promise<void> {
   try {
-    const data = { kind: n.kind, vars: JSON.stringify(n.vars ?? {}), href: n.href ?? null, dedupeKey: n.dedupeKey ?? null };
-    if (n.dedupeKey) await prisma.notification.upsert({ where: { dedupeKey: n.dedupeKey }, create: data, update: {} });
+    const data = { kind: n.kind, vars: JSON.stringify(n.vars ?? {}), href: n.href ?? null, dedupeKey: n.dedupeKey ? await notificationKey(n.dedupeKey) : null };
+    if (data.dedupeKey) await prisma.notification.upsert({ where: { dedupeKey: data.dedupeKey }, create: data, update: {} });
     else await prisma.notification.create({ data });
   } catch {
     // yut
@@ -45,8 +51,9 @@ export async function clearNotifications(): Promise<number> {
 /** 60 gunden eski ve en yeni 300'un disindakileri siler. */
 export async function purgeOldNotifications(now = new Date()): Promise<number> {
   const cutoff = new Date(now.getTime() - KEEP_DAYS * 86_400_000);
-  let n = (await prisma.notification.deleteMany({ where: { createdAt: { lt: cutoff } } })).count;
-  const extra = await prisma.notification.findMany({ orderBy: { createdAt: "desc" }, skip: KEEP_MAX, select: { id: true } });
+  const { shopRecordId } = await getBusinessScope();
+  let n = (await prisma.notification.deleteMany({ where: { AND: [{ shopRecordId: shopRecordId ?? "" }], createdAt: { lt: cutoff } } })).count;
+  const extra = await prisma.notification.findMany({ where: { AND: [{ shopRecordId: shopRecordId ?? "" }] }, orderBy: { createdAt: "desc" }, skip: KEEP_MAX, select: { id: true } });
   if (extra.length) n += (await prisma.notification.deleteMany({ where: { id: { in: extra.map((e) => e.id) } } })).count;
   return n;
 }
@@ -94,7 +101,7 @@ export async function checkNewOrders(opts: { force?: boolean; now?: Date } = {})
       maxTs = Math.max(maxTs, ts);
       const items = (r.transactions ?? []).reduce((a, x) => a + (x.quantity ?? 1), 0);
       const first = (r.transactions ?? [])[0]?.title ?? "";
-      const before = await prisma.notification.count({ where: { dedupeKey: `sale:${r.receipt_id}` } });
+      const before = await prisma.notification.count({ where: { dedupeKey: await notificationKey(`sale:${r.receipt_id}`) } });
       await notify({
         kind: "sale",
         vars: { total: formatMoney(r.grandtotal), items: items || 1, title: first.slice(0, 80) },

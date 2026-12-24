@@ -3,7 +3,7 @@
 import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
 
 import Link from "@/components/ui/navigation-link";
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ClipboardPaste, ExternalLink, Trash2 } from "lucide-react";
@@ -21,7 +21,12 @@ import type { SalesPageData } from "@/lib/sales/service";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-const usd = (c: number) => `${c < 0 ? "−" : ""}$${(Math.abs(c) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const Currency = createContext("USD");
+function useMoney() {
+  const currency = useContext(Currency);
+  const formatter = new Intl.NumberFormat("en-US", { style: "currency", currency });
+  return (cents: number) => formatter.format(cents / 100);
+}
 const PRESETS = ["7", "30", "month", "lastMonth", "90", "year"] as const;
 
 function Delta({ now, prev, invert }: { now: number; prev: number; invert?: boolean }) {
@@ -39,6 +44,7 @@ function Delta({ now, prev, invert }: { now: number; prev: number; invert?: bool
 
 /** Basit gunluk grafik: ciro cubuklari + kar cizgisi (SVG). */
 function DailyChart({ days }: { days: SalesPageData["report"]["days"] }) {
+  const money = useMoney();
   const t = useT();
   if (days.length === 0) return null;
   const W = 1000;
@@ -54,7 +60,7 @@ function DailyChart({ days }: { days: SalesPageData["report"]["days"] }) {
         <line x1="0" x2={W} y1={y(0)} y2={y(0)} className="stroke-border" strokeWidth="1" />
         {days.map((d, i) => (
           <rect key={d.day} x={i * bw + bw * 0.15} width={bw * 0.7} y={Math.min(y(d.revenueCents), y(0))} height={Math.abs(y(0) - y(d.revenueCents))} className="fill-primary/30">
-            <title>{`${d.day}: ${usd(d.revenueCents)} / ${usd(d.profitCents)}`}</title>
+            <title>{`${d.day}: ${money(d.revenueCents)} / ${money(d.profitCents)}`}</title>
           </rect>
         ))}
         <polyline points={pts} fill="none" className="stroke-emerald-500" strokeWidth="2.5" />
@@ -77,6 +83,7 @@ function DailyChart({ days }: { days: SalesPageData["report"]["days"] }) {
 type SortKey = "title" | "units" | "revenueCents" | "feesCents" | "costCents" | "adsCents" | "profitCents" | "margin" | "roas";
 
 function Table({ rows, kind }: { rows: (ListingRow | BreakdownRow)[]; kind: "listing" | "axis" }) {
+  const money = useMoney();
   const t = useT();
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "revenueCents", desc: true });
   const sorted = useMemo(() => {
@@ -139,11 +146,11 @@ function Table({ rows, kind }: { rows: (ListingRow | BreakdownRow)[]; kind: "lis
                   </span>
                 </td>
                 <td className="px-2 text-right tabular-nums">{r.units}</td>
-                <td className="px-2 text-right tabular-nums">{usd(r.revenueCents)}</td>
-                <td className="px-2 text-right tabular-nums text-muted-foreground">{usd(r.feesCents)}</td>
-                <td className="px-2 text-right tabular-nums text-muted-foreground">{usd(r.costCents)}</td>
-                <td className="px-2 text-right tabular-nums text-muted-foreground">{r.adsCents ? usd(r.adsCents) : "—"}</td>
-                <td className={cn("px-2 text-right font-medium tabular-nums", r.profitCents < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400")}>{usd(r.profitCents)}</td>
+                <td className="px-2 text-right tabular-nums">{money(r.revenueCents)}</td>
+                <td className="px-2 text-right tabular-nums text-muted-foreground">{money(r.feesCents)}</td>
+                <td className="px-2 text-right tabular-nums text-muted-foreground">{money(r.costCents)}</td>
+                <td className="px-2 text-right tabular-nums text-muted-foreground">{r.adsCents ? money(r.adsCents) : "—"}</td>
+                <td className={cn("px-2 text-right font-medium tabular-nums", r.profitCents < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400")}>{money(r.profitCents)}</td>
                 <td className="px-2 text-right tabular-nums">{r.revenueCents ? `${marginPct(r)}%` : "—"}</td>
                 {kind === "listing" && <td className="px-2 text-right tabular-nums">{"roas" in r && r.roas != null ? r.roas.toFixed(2) : "—"}</td>}
               </tr>
@@ -157,6 +164,7 @@ function Table({ rows, kind }: { rows: (ListingRow | BreakdownRow)[]; kind: "lis
 
 /** Ads panelinden yapistirma: donem + tablo -> onizleme (eslesen/eslesmeyen) -> kaydet. */
 function AdsDialog({ onClose, defaultFrom, defaultTo }: { onClose: () => void; defaultFrom: string; defaultTo: string }) {
+  const money = useMoney();
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -201,8 +209,8 @@ function AdsDialog({ onClose, defaultFrom, defaultTo }: { onClose: () => void; d
                       {r.title}
                     </td>
                     <td className="px-2 text-right">{r.clicks}</td>
-                    <td className="px-2 text-right">{usd(r.spendCents)}</td>
-                    <td className="px-2 text-right">{usd(r.revenueCents)}</td>
+                    <td className="px-2 text-right">{money(r.spendCents)}</td>
+                    <td className="px-2 text-right">{money(r.revenueCents)}</td>
                     <td className={cn("px-2", r.matchedId ? "text-emerald-600" : "text-amber-600")}>{r.matchedId ? `#${r.matchedId}` : t("sales2.ads.unmatched")}</td>
                   </tr>
                 ))}
@@ -252,7 +260,14 @@ function AdsDialog({ onClose, defaultFrom, defaultTo }: { onClose: () => void; d
 }
 
 /** Satislar: donem secimi, ozet kartlari, gunluk grafik, ilan / style / beden / renk tablolari, Ads tablolari. */
-export function SalesDashboard({ data, range, preset }: { data: SalesPageData; range: { from: string; to: string }; preset: string | null }) {
+type DashboardProps = { data: SalesPageData; range: { from: string; to: string }; preset: string | null };
+
+export function SalesDashboard(props: DashboardProps) {
+  return <Currency.Provider value={props.data.currency}><Report {...props} /></Currency.Provider>;
+}
+
+function Report({ data, range, preset }: DashboardProps) {
+  const money = useMoney();
   const t = useT();
   const router = useRouter();
   const [, start] = useTransition();
@@ -263,11 +278,11 @@ export function SalesDashboard({ data, range, preset }: { data: SalesPageData; r
   const { report, previous } = data;
   const tt = report.totals;
   const kpis: { key: keyof Totals | "margin"; label: string; value: string; now: number; prev: number; invert?: boolean }[] = [
-    { key: "revenueCents", label: t("sales2.kpi.revenue"), value: usd(tt.revenueCents), now: tt.revenueCents, prev: previous.revenueCents },
-    { key: "feesCents", label: t("sales2.kpi.fees"), value: usd(tt.feesCents), now: tt.feesCents, prev: previous.feesCents, invert: true },
-    { key: "costCents", label: t("sales2.kpi.cost"), value: usd(tt.costCents), now: tt.costCents, prev: previous.costCents, invert: true },
-    { key: "adsCents", label: t("sales2.kpi.ads"), value: usd(tt.adsCents), now: tt.adsCents, prev: previous.adsCents, invert: true },
-    { key: "profitCents", label: t("sales2.kpi.profit"), value: usd(tt.profitCents), now: tt.profitCents, prev: previous.profitCents },
+    { key: "revenueCents", label: t("sales2.kpi.revenue"), value: money(tt.revenueCents), now: tt.revenueCents, prev: previous.revenueCents },
+    { key: "feesCents", label: t("sales2.kpi.fees"), value: money(tt.feesCents), now: tt.feesCents, prev: previous.feesCents, invert: true },
+    { key: "costCents", label: t("sales2.kpi.cost"), value: money(tt.costCents), now: tt.costCents, prev: previous.costCents, invert: true },
+    { key: "adsCents", label: t("sales2.kpi.ads"), value: money(tt.adsCents), now: tt.adsCents, prev: previous.adsCents, invert: true },
+    { key: "profitCents", label: t("sales2.kpi.profit"), value: money(tt.profitCents), now: tt.profitCents, prev: previous.profitCents },
     { key: "margin", label: t("sales2.kpi.margin"), value: `${marginPct(tt)}%`, now: marginPct(tt), prev: marginPct(previous) },
     { key: "orders", label: t("sales2.kpi.orders"), value: `${tt.orders} / ${tt.units}`, now: tt.units, prev: previous.units },
   ];
@@ -288,15 +303,19 @@ export function SalesDashboard({ data, range, preset }: { data: SalesPageData; r
       </div>
 
       <div className="flex flex-wrap items-end gap-2">
+        {data.currencies.map(code => (
+          <Link key={code} href={`/sales?currency=${code}&from=${range.from}&to=${range.to}`} aria-current={code === data.currency ? "page" : undefined}
+            className={cn("rounded-md border px-2.5 py-1 text-sm", code === data.currency && "bg-primary text-primary-foreground")}>{code}</Link>
+        ))}
         {PRESETS.map((p) => (
-          <Link key={p} href={`/sales?p=${p}`} className={cn("rounded-md border px-2.5 py-1 text-sm", preset === p ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
+          <Link key={p} href={`/sales?currency=${data.currency}&p=${p}`} className={cn("rounded-md border px-2.5 py-1 text-sm", preset === p ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
             {t(`sales2.preset.${p}`)}
           </Link>
         ))}
         <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
         <Input type="date" className="h-8 w-40" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t("sales2.from")} />
         <Input type="date" className="h-8 w-40" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("sales2.to")} />
-        <Button size="sm" variant="outline" disabled={!from || !to || from > to} onClick={() => router.push(`/sales?from=${from}&to=${to}`)}>
+        <Button size="sm" variant="outline" disabled={!from || !to || from > to} onClick={() => router.push(`/sales?currency=${data.currency}&from=${from}&to=${to}`)}>
           {t("sales2.apply")}
         </Button>
       </div>
@@ -336,7 +355,7 @@ export function SalesDashboard({ data, range, preset }: { data: SalesPageData; r
         <CardContent>{tab === "listings" ? <Table rows={report.listings} kind="listing" /> : <Table rows={report[tab]} kind="axis" />}</CardContent>
       </Card>
 
-      <Card>
+      {data.currency === "USD" && <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             {t("sales2.ads.cardTitle")}
@@ -356,7 +375,7 @@ export function SalesDashboard({ data, range, preset }: { data: SalesPageData; r
                   <span className="font-medium">
                     {imp.start.slice(0, 10)} → {imp.end.slice(0, 10)}
                   </span>
-                  <span className="text-muted-foreground">{t("sales2.ads.importLine", { rows: imp.rows, matched: imp.matched, spend: usd(imp.spendCents) })}</span>
+                  <span className="text-muted-foreground">{t("sales2.ads.importLine", { rows: imp.rows, matched: imp.matched, spend: money(imp.spendCents) })}</span>
                   <Button
                     size="icon-xs"
                     variant="ghost"
@@ -378,7 +397,7 @@ export function SalesDashboard({ data, range, preset }: { data: SalesPageData; r
             </ul>
           )}
         </CardContent>
-      </Card>
+      </Card>}
       {adsOpen && <AdsDialog onClose={() => setAdsOpen(false)} defaultFrom={range.from} defaultTo={range.to} />}
     </div>
   );

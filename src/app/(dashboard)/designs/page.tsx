@@ -6,7 +6,7 @@ import { DesignSections } from "@/components/designs/design-sections";
 import { WizardUpload } from "@/components/wizard/wizard-upload";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
 import { getConnectionInfo } from "@/lib/drive";
@@ -16,7 +16,7 @@ type Search = Promise<Record<string,string|string[]|undefined>>;
 
 async function DesignsContent({searchParams}:{searchParams:Search}) {
   await connection();
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const {t}=await getT();
   const query=await searchParams;
   if(query.view==="upload"){

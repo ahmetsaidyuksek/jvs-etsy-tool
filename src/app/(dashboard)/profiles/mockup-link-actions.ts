@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import type { ProfileLinkDTO } from "@/lib/mockup-library/matching";
 import {
   UploadError,
@@ -38,7 +38,7 @@ async function done(profileId: string, added?: number): Promise<LinkResult> {
 
 /** Mockup'lari profilin bir rengine baglar (color = null: renk varyasyonu olmayan profil, "Whole product"). */
 export async function linkMockupsAction(profileId: string, color: string | null, mockupIds: string[]): Promise<LinkResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ profileId: id64, color: colorValue.nullable(), mockupIds: z.array(id64).min(1).max(500) }).safeParse({ profileId, color, mockupIds });
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {
@@ -51,7 +51,7 @@ export async function linkMockupsAction(profileId: string, color: string | null,
 
 /** "Match automatically": adı profil rengiyle aynı olan (büyük/küçük harf duyarsız) bağlı olmayan mockup'ları bağlar. */
 export async function autoMatchAction(profileId: string, colors: string[]): Promise<LinkResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ profileId: id64, colors: z.array(colorValue).max(200) }).safeParse({ profileId, colors });
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {
@@ -63,7 +63,7 @@ export async function autoMatchAction(profileId: string, colors: string[]): Prom
 }
 
 export async function unlinkMockupAction(profileId: string, mockupId: string): Promise<LinkResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ profileId: id64, mockupId: id64 }).safeParse({ profileId, mockupId });
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {
@@ -76,7 +76,7 @@ export async function unlinkMockupAction(profileId: string, mockupId: string): P
 
 /** Bağlantıyı başka bir profil rengine atar (null: mockup rengi adı). */
 export async function setLinkColorAction(profileId: string, mockupId: string, color: string | null): Promise<LinkResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ profileId: id64, mockupId: id64, color: colorValue.nullable() }).safeParse({ profileId, mockupId, color });
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {
@@ -88,7 +88,7 @@ export async function setLinkColorAction(profileId: string, mockupId: string, co
 }
 
 export async function moveLinkAction(profileId: string, mockupId: string, dir: "up" | "down"): Promise<LinkResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ profileId: id64, mockupId: id64, dir: z.enum(["up", "down"]) }).safeParse({ profileId, mockupId, dir });
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {
@@ -101,7 +101,7 @@ export async function moveLinkAction(profileId: string, mockupId: string, dir: "
 
 /** "Primary image" işareti (profil + renk başına en fazla bir tane; yeni ana, aynı renkteki eskisini kaldırır). */
 export async function setLinkPrimaryAction(profileId: string, mockupId: string, primary: boolean): Promise<LinkResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ profileId: id64, mockupId: id64, primary: z.boolean() }).safeParse({ profileId, mockupId, primary });
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {

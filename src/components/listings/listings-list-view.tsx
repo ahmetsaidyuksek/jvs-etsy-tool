@@ -117,7 +117,7 @@ export function ListingsListView({ t, listings, readiness, seo, sectionNames, to
                 <TableCell className="hidden max-w-40 truncate text-muted-foreground md:table-cell">
                   {(l.sectionId && sectionNames.get(l.sectionId)) || "—"}
                 </TableCell>
-                <TableCell className="tabular-nums">${(l.price / 100).toFixed(2)}</TableCell>
+                <TableCell className="tabular-nums">{l.currencyCode} {(l.price / 100).toFixed(2)}</TableCell>
                 <TableCell>
                   <ReadinessBadge result={readiness.get(l.id)} />
                 </TableCell>

@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { HeaderCheck, RowCheck, SelectionProvider } from "@/components/trash/selection";
 import Link from "@/components/ui/navigation-link";
 import { connection } from "next/server";
@@ -13,6 +13,7 @@ import { getT } from "@/lib/i18n/server";
 import { cellProfit } from "@/lib/profiles/matrix";
 import { listCells, productCount } from "@/lib/variations/combos";
 import { modelProductCap } from "@/lib/variations/limits";
+import { getBusinessScope } from "@/lib/business-scope";
 import { listProfiles } from "@/lib/repositories/profiles";
 import { getFeeConfig } from "@/lib/settings";
 import { getScope, profileIdsInScope } from "@/lib/scope/service";
@@ -21,10 +22,11 @@ import { ScopeBar } from "@/components/scope-bar";
 const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 async function ProfilesContent() {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   // Veritabani her istekte okunur; derleme aninda sabitlenmemeli.
   await connection();
-  const [allProfiles, fees, { t }, sc] = await Promise.all([listProfiles(), getFeeConfig(), getT(), getScope()]);
+  const { shop } = await getBusinessScope();
+  const [allProfiles, fees, { t }, sc] = await Promise.all([listProfiles(), getFeeConfig(shop ? undefined : []), getT(), getScope()]);
   // Tur/marka kapsami: modellerinden biri kapsamda olan profiller
   const inScope = await profileIdsInScope(sc.modelIds);
   const profiles = inScope ? allProfiles.filter((p) => inScope.has(p.id)) : allProfiles;

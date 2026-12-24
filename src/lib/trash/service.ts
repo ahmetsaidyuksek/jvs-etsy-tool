@@ -1,4 +1,6 @@
 import "server-only";
+import { tr } from "@/lib/i18n/server-errors";
+import { getBusinessScope } from "@/lib/business-scope";
 import { logActivity } from "@/lib/activity/log";
 import { prisma } from "@/lib/db";
 import { DriveError, getConnectionInfo, renameFile, trashFile, untrashFile } from "@/lib/drive";
@@ -173,6 +175,10 @@ export async function deleteToTrash(
   opts: { deleteEtsyDrafts: boolean },
   ports: Ports = realPorts(),
 ): Promise<DeleteOutcome> {
+  const { allShops } = await getBusinessScope();
+  if (allShops && (opts.deleteEtsyDrafts || req.kind === "listing" || req.kind === "generatedMockup")) {
+    throw new TrashError(await tr("shops.choose"));
+  }
   const first = await buildPlan(prisma, req);
   let etsyDeleted: DraftCandidate[] = [];
   let skipped: DraftSkip[] = [];
@@ -285,6 +291,7 @@ export async function deleteToTrash(
 // --- Liste / temizlik -----------------------------------------------------------------------
 
 export type TrashItemDTO = {
+  shopRecordId: string;
   id: string;
   kind: TrashKind;
   label: string;
@@ -299,10 +306,11 @@ export type TrashItemDTO = {
 export async function listTrash(now: Date = new Date()): Promise<TrashItemDTO[]> {
   const rows = await prisma.trashEntry.findMany({
     orderBy: { deletedAt: "desc" },
-    select: { id: true, kind: true, label: true, summary: true, deletedAt: true, expiresAt: true, etsyDraftsDeleted: true, driveFileIds: true, driveFolderIds: true },
+    select: { shopRecordId: true, id: true, kind: true, label: true, summary: true, deletedAt: true, expiresAt: true, etsyDraftsDeleted: true, driveFileIds: true, driveFolderIds: true },
   });
   return rows.map((r) => ({
     id: r.id,
+    shopRecordId: r.shopRecordId,
     kind: r.kind as TrashKind,
     label: r.label,
     counts: { ...countsOf({ version: 1, rows: {}, patches: [], meta: {} }), ...(safeObject(r.summary) as Partial<Counts>) },
@@ -325,7 +333,8 @@ function safeObject(json: string): object {
 
 /** Suresi dolan kayitlari kalici siler (Drive dosyalarina DOKUNULMAZ; Google 30 gun sonra kendisi temizler). */
 export async function purgeExpired(now: Date = new Date()): Promise<number> {
-  const res = await prisma.trashEntry.deleteMany({ where: { expiresAt: { lte: now } } });
+  const { shopRecordId } = await getBusinessScope();
+  const res = await prisma.trashEntry.deleteMany({ where: { AND: [{ shopRecordId: shopRecordId ?? "" }], expiresAt: { lte: now } } });
   if (res.count > 0) {
     await logActivity({ action: "trash.purge", entityType: "trash", label: `Permanently deleted ${res.count} expired records`, details: { count: res.count, kind: "expired" } });
   }
@@ -333,6 +342,7 @@ export async function purgeExpired(now: Date = new Date()): Promise<number> {
 }
 
 export async function purgeEntry(id: string): Promise<boolean> {
+  if ((await getBusinessScope()).allShops) return false;
   const entry = await prisma.trashEntry.findUnique({ where: { id }, select: { label: true, kind: true } });
   const res = await prisma.trashEntry.deleteMany({ where: { id } });
   if (res.count > 0) {
@@ -342,6 +352,7 @@ export async function purgeEntry(id: string): Promise<boolean> {
 }
 
 export async function emptyTrash(): Promise<number> {
+  if ((await getBusinessScope()).allShops) throw new TrashError(await tr("shops.choose"));
   const res = await prisma.trashEntry.deleteMany({});
   if (res.count > 0) {
     await logActivity({ action: "trash.purge", entityType: "trash", label: `Trash emptied (${res.count} records permanently deleted)`, details: { count: res.count, kind: "empty" } });
@@ -531,6 +542,8 @@ export type RestoreOutcome = { label: string; kind: TrashKind; warnings: string[
 export async function restoreEntry(id: string, ports: Ports = realPorts()): Promise<RestoreOutcome> {
   const entry = await prisma.trashEntry.findUnique({ where: { id } });
   if (!entry) throw new TrashError("Record missing. It may have expired or already been restored.");
+  const { shopRecordId, allShops } = await getBusinessScope();
+  if ((entry.shopRecordId || null) !== shopRecordId || allShops) throw new TrashError(await tr("shops.choose"));
   const kind = entry.kind as TrashKind;
   let snapshot: Snapshot;
   try {

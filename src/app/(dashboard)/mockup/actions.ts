@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { logActivity } from "@/lib/activity/log";
+import { getBusinessScope } from "@/lib/business-scope";
 import { requireSession } from "@/lib/auth";
 import { createDrafts, DraftError } from "@/lib/mockup/create-drafts";
 import { createDraftsSchema, type CreateDraftsInput, type CreateDraftsResult } from "@/lib/mockup/types";
@@ -24,8 +25,12 @@ import {
 import { verifiedOrigin } from "@/lib/uploads/origin";
 
 /** Secilen SKU x profil kombinasyonlarindan Etsy'ye gitmeyen yerel taslak ilanlar olusturur. */
-export async function createDraftsAction(input: CreateDraftsInput): Promise<CreateDraftsResult> {
+export async function createDraftsAction(input: CreateDraftsInput & { targetShopId: string }): Promise<CreateDraftsResult> {
   await requireSession();
+  const { shop } = await getBusinessScope();
+  if (!shop || shop.id !== input?.targetShopId) {
+    return { ok: false, error: "The target shop changed. Reload the page and check the selected shop." };
+  }
   const parsed = createDraftsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid request." };
   try {
@@ -69,8 +74,12 @@ export async function getRenderPlanAction(input: RenderPlanInput): Promise<Actio
   }
 }
 
-export async function prepareMockupRunAction(input: PrepareRunInput): Promise<ActionResult<PrepareRunResult>> {
+export async function prepareMockupRunAction(input: PrepareRunInput & { targetShopId: string }): Promise<ActionResult<PrepareRunResult>> {
   await requireSession();
+  const { shop } = await getBusinessScope();
+  if (!shop || shop.id !== input?.targetShopId) {
+    return { ok: false, error: "The target shop changed. Reload the page and check the selected shop." };
+  }
   const parsed = prepareRunSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid request." };
   const o = await verifiedOrigin(parsed.data.origin);

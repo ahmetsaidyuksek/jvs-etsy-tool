@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
-import { requireSession } from "@/lib/auth";
+import { sharedPrisma } from "@/lib/db";
+import { requireSession, requireOwnerWorkspaceSession } from "@/lib/auth";
 import { loadTaxonomyProperties } from "@/lib/etsy/load-options";
 import { copyProfile, type CopyProfileResult } from "@/lib/profile-media/copy-profile";
 import { applyProfilePropagation, type ApplyResult } from "@/lib/profiles/propagate-service";
@@ -46,7 +47,7 @@ function validId(id: unknown): id is string {
 }
 
 export async function createProfileAction(input: ProfileInput): Promise<IdResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = profileInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
   try {
@@ -68,7 +69,8 @@ export async function updateProfileAction(
   input: ProfileInput,
   opts: { propagate?: boolean } = {},
 ): Promise<UpdateProfileResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
+  if (opts.propagate) await requireSession();
   if (!validId(id)) return { ok: false, error: "Invalid request." };
   const parsed = profileInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
@@ -107,7 +109,7 @@ export type CopyProfileActionResult = ({ ok: true } & CopyProfileResult) | { ok:
  * ve sabit medya satırları kopyalanır; Drive dosyaları yeni profilin klasörüne Drive'da kopyalanır.
  */
 export async function copyProfileAction(id: string, withMedia: boolean): Promise<CopyProfileActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   if (!validId(id) || typeof withMedia !== "boolean") return { ok: false, error: "Invalid request." };
   try {
     const res = await copyProfile(id, { withMedia });
@@ -151,7 +153,7 @@ export type ImportPreview =
 
 /** .xlsx / .csv dosyasini okur ve dogrular; hicbir sey kaydetmez. */
 export async function previewProfileImportAction(formData: FormData): Promise<ImportPreview> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   try {
     const file = formData.get("file");
     if (!(file instanceof File)) return { ok: false, error: "No file selected." };
@@ -166,7 +168,7 @@ export async function previewProfileImportAction(formData: FormData): Promise<Im
 
     // Eski dosyalarda olmayan sutunlar icin mevcut profilin degerleri korunur
     const needsExisting = results.some(({ row }) => existing.has(row.name.trim()));
-    const byName = new Map((needsExisting ? await listProfiles() : []).map((p) => [p.name, p]));
+    const byName = new Map((needsExisting ? await listProfiles(sharedPrisma) : []).map((p) => [p.name, p]));
 
     const seen = new Set<string>();
     const rows: ImportPreviewRow[] = [];
@@ -205,7 +207,7 @@ export async function previewProfileImportAction(formData: FormData): Promise<Im
 export async function importProfilesAction(
   inputs: ProfileInput[],
 ): Promise<{ ok: true; created: number; updated: number } | { ok: false; error: string }> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z
     .array(profileInputSchema)
     .min(1, "No profiles to import")
@@ -236,7 +238,7 @@ export type TaxonomyPropertiesActionResult =
   | { ok: false; error: string };
 
 export async function loadTaxonomyPropertiesAction(taxonomyId: number): Promise<TaxonomyPropertiesActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.number().int().positive().safeParse(taxonomyId);
   if (!parsed.success) return { ok: false, error: "Invalid category." };
   return loadTaxonomyProperties(parsed.data);

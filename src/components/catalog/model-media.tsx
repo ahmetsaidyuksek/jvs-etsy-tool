@@ -1,5 +1,6 @@
 "use client";
 
+import { storageKeyForView } from "@/lib/browser-scope";
 import { useBusyState } from "@/lib/ux/pending";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -200,7 +201,7 @@ const DEFAULT_STYLE: ChartStyle = {
 };
 function loadStyle(): ChartStyle {
   try {
-    const raw = window.localStorage.getItem(STYLE_KEY);
+    const raw = window.localStorage.getItem(storageKeyForView(STYLE_KEY, true));
     if (!raw) return DEFAULT_STYLE;
     const v = JSON.parse(raw) as Partial<ChartStyle>;
     return { ...DEFAULT_STYLE, ...v, colors: { ...DEFAULT_STYLE.colors, ...(v.colors ?? {}) } };
@@ -210,11 +211,11 @@ function loadStyle(): ChartStyle {
 }
 function saveStyle(s: ChartStyle) {
   try {
-    window.localStorage.setItem(STYLE_KEY, JSON.stringify(s));
+    window.localStorage.setItem(storageKeyForView(STYLE_KEY, true), JSON.stringify(s));
   } catch {
     // Kota doluysa (buyuk logo/arka plan) gorseller olmadan sakla.
     try {
-      window.localStorage.setItem(STYLE_KEY, JSON.stringify({ ...s, logoUrl: "", bgUrl: "" }));
+      window.localStorage.setItem(storageKeyForView(STYLE_KEY, true), JSON.stringify({ ...s, logoUrl: "", bgUrl: "" }));
     } catch {
       // yok say
     }

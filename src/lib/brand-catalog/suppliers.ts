@@ -1,3 +1,4 @@
+import { getBusinessScope } from "@/lib/business-scope";
 import "server-only";
 import { prisma } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
@@ -10,7 +11,7 @@ export async function syncModelSuppliers(tx:Prisma.TransactionClient, modelId:st
   const links=cleanedSupplierNames(names);
   const ids:string[]=[];
   for(const supplier of links) {
-    const row=await tx.catalogSupplier.upsert({where:{normalizedName:supplier.normalizedName},create:supplier,update:{},select:{id:true}});
+    const row=await tx.catalogSupplier.upsert({where:{workspaceId_normalizedName:{workspaceId:(await getBusinessScope()).workspaceId,normalizedName:supplier.normalizedName}},create:supplier,update:{},select:{id:true}});
     ids.push(row.id);
   }
   await tx.catalogModelSupplier.deleteMany({where:{modelId,supplierId:{notIn:ids}}});

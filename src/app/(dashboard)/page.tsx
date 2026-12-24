@@ -53,7 +53,7 @@ function InboxSkeleton() {
 async function DashboardContent({searchParams}:{searchParams:Promise<Record<string,unknown>>}){
   await connection();
   const session=await requireAccountSession(),state=await currentShopState(session),{t}=await getT();
-  return <><PerformanceDashboard session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>{state.view.legacyBusiness&&<details className="rounded-xl border bg-card p-4"><summary className="cursor-pointer text-sm font-medium">{t("shopDash.operations")}</summary><div className="mt-4"><Suspense fallback={<InboxSkeleton/>}><InboxContent/></Suspense></div></details>}</>;
+  return <><PerformanceDashboard session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>{state.shops.some(s => s.id === state.view.selectedId && !s.archivedAt)&&<details className="rounded-xl border bg-card p-4"><summary className="cursor-pointer text-sm font-medium">{t("shopDash.operations")}</summary><div className="mt-4"><Suspense fallback={<InboxSkeleton/>}><InboxContent/></Suspense></div></details>}</>;
 }
 export default function HomePage({searchParams}:{searchParams:Promise<Record<string,unknown>>}) {
   return (

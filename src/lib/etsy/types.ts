@@ -331,6 +331,7 @@ export type EtsyMoney = { amount: number; divisor: number; currency_code: string
  * Satis sayfasi icin siparis (YALNIZCA OKUMA). Alici adi/adresi/e-postasi kullanilmaz ve saklanmaz; burada tiplenmez.
  */
 export type EtsyReceiptFull = {
+  shop_id?: number;
   receipt_id: number;
   status?: string | null;
   is_paid?: boolean | null;

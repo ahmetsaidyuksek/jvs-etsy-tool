@@ -1,12 +1,15 @@
+import { ShopConfig } from "@/components/profiles/shop-config";
+import { sharedPrisma } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LinkedListings } from "@/components/profiles/linked-listings";
 import { ProfileForm } from "@/components/profiles/profile-form";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { getConnectionInfo } from "@/lib/drive";
 import { getProfileMediaState } from "@/lib/profile-media/service";
 import { getLibraryState, getProfileLinks } from "@/lib/mockup-library/service";
+import { getBusinessScope } from "@/lib/business-scope";
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
 import type { ProfileDTO } from "@/lib/profiles/types";
 import { listLinkedListings } from "@/lib/profiles/propagate-service";
@@ -26,13 +29,14 @@ import { getProfileTemplates } from "@/lib/translations/service";
 export const instant = false;
 
 async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
+  const { shop } = await getBusinessScope();
   const [options, feeConfig, defaults, media, drive, linked, library, mockupLinks, templates] = await Promise.all([
-    loadEtsyOptions(),
-    getFeeConfig(),
-    getListingDefaults(),
+    shop ? loadEtsyOptions() : { shippingProfiles: [], returnPolicies: [], productionPartners: [], readinessStates: [], taxonomy: [], error: null },
+    getFeeConfig(shop ? undefined : []),
+    getListingDefaults(shop ? undefined : []),
     getProfileMediaState(profile.id),
     getConnectionInfo(),
-    listLinkedListings(profile.id),
+    shop ? listLinkedListings(profile.id) : [],
     getLibraryState(),
     getProfileLinks(profile.id),
     getProfileTemplates(profile.id),
@@ -67,6 +71,7 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
   return (
     <>
     {modelInfos.length > 0 && <ProfileModelsSync profileId={profile.id} models={modelInfos} />}
+    <ShopConfig profile={profile} options={options} />
     <ProfileForm
       catalogModels={await listCatalogStyles()}
       key={profile.updatedAt.getTime()}
@@ -96,9 +101,9 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
 }
 
 export default async function EditProfilePage({ params }: { params: Promise<{ id: string }> }) {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const { id } = await params;
-  const profile = await getProfile(id);
+  const profile = await getProfile(id, sharedPrisma);
   if (!profile) notFound();
 
   return (

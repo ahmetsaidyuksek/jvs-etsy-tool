@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
-import { getEtsy, EtsyApiError } from "@/lib/etsy";
+import { getConnectionStatus, getEtsy, EtsyApiError } from "@/lib/etsy";
 import type { EtsyShopListing } from "@/lib/etsy/types";
 import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
 import { IMPORTED_LISTING_MESSAGE } from "@/lib/etsy/ownership-core";
@@ -31,7 +31,7 @@ async function assertNotImported(localId: string): Promise<void> {
 
 async function realDeps(): Promise<PushDeps> {
   const api = await getEtsy();
-  const conn = await prisma.etsyConnection.findUnique({ where: { id: "default" }, select: { shopId: true } });
+  const conn = await getConnectionStatus();
   return { api, media: realMediaSource, shopId: conn?.shopId ?? null };
 }
 

@@ -103,17 +103,28 @@ export async function archiveWorkspaceShop(principal: Principal, shopRecordId: s
 
 /** Token stores never fall back to the default/legacy connection. Refresh is compare-and-swap. */
 export function makeManagedShopTokenStore(principal: Principal, shopRecordId: string): EtsyTokenStore {
+  return tokenStore(principal.workspaceId, shopRecordId, tx => authorizeShopSession(tx, principal));
+}
+
+export async function jobTokenStore() {
+  const { getBusinessScope } = await import("@/lib/business-scope");
+  const scope = await getBusinessScope();
+  if (!scope.system || scope.shop?.source !== "managed") throw new ShopAccessError("forbidden");
+  return tokenStore(scope.workspaceId, scope.shop.id, async () => {});
+}
+
+function tokenStore(workspaceId: string, shopRecordId: string, authorize: (tx: Db) => Promise<void>): EtsyTokenStore {
   let loaded: string | null = null;
   return {
     async load() {
       return prisma.$transaction(async tx => {
-        await authorizeShopSession(tx, principal);
+        await authorize(tx);
         const row = await tx.authWorkspaceShopCredential.findFirst({ where: {
-          shopRecordId, shop: { workspaceId: principal.workspaceId, source: "managed", archivedAt: null },
+          shopRecordId, shop: { workspaceId, source: "managed", archivedAt: null },
         } });
         if (!row) throw new ShopAccessError("unavailable");
-        const accessToken = open(principal.workspaceId, shopRecordId, "access", row.accessToken);
-        const refreshToken = open(principal.workspaceId, shopRecordId, "refresh", row.refreshToken);
+        const accessToken = open(workspaceId, shopRecordId, "access", row.accessToken);
+        const refreshToken = open(workspaceId, shopRecordId, "refresh", row.refreshToken);
         loaded = row.refreshToken;
         return { accessToken, refreshToken, expiresAt: row.expiresAt };
       });
@@ -121,12 +132,12 @@ export function makeManagedShopTokenStore(principal: Principal, shopRecordId: st
     async save(tokens) {
       if (!loaded || !validTokens(tokens)) throw new ShopAccessError("connectionChanged");
       const old = loaded;
-      const refreshToken = seal(principal.workspaceId, shopRecordId, "refresh", tokens.refreshToken);
+      const refreshToken = seal(workspaceId, shopRecordId, "refresh", tokens.refreshToken);
       await prisma.$transaction(async tx => {
-        await authorizeShopSession(tx, principal);
+        await authorize(tx);
         const result = await tx.authWorkspaceShopCredential.updateMany({
-          where: { shopRecordId, refreshToken: old, shop: { workspaceId: principal.workspaceId, source: "managed", archivedAt: null } },
-          data: { accessToken: seal(principal.workspaceId, shopRecordId, "access", tokens.accessToken), refreshToken, expiresAt: tokens.expiresAt },
+          where: { shopRecordId, refreshToken: old, shop: { workspaceId, source: "managed", archivedAt: null } },
+          data: { accessToken: seal(workspaceId, shopRecordId, "access", tokens.accessToken), refreshToken, expiresAt: tokens.expiresAt },
         });
         if (result.count !== 1) throw new ShopAccessError("connectionChanged");
       });

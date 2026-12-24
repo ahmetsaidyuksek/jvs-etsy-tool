@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAccountSession } from "@/lib/auth";
-import { ETSY_SCOPES, getConnectionStatus } from "@/lib/etsy";
+import { ETSY_SCOPES, getLegacyConnectionStatus } from "@/lib/etsy";
 import { listWorkspaceShops } from "@/lib/etsy/shop-registry";
 import { currentShopState } from "@/lib/etsy/shop-view";
 import { beginEtsyFlow, ETSY_FLOW_COOKIE, ETSY_FLOW_PATH, type EtsyFlowMode, validEtsyRedirect } from "@/lib/etsy/oauth-flow";
@@ -30,11 +30,11 @@ export async function GET(request: Request) {
       } else {
         // The first owner connection remains the original business shop.
         // Old data may not be silently attributed to another Etsy identity.
-        expectedShopId=(await getConnectionStatus()).boundShopId;
+        expectedShopId=(await getLegacyConnectionStatus()).boundShopId;
       }
     } else {
       if(!session.legacyAccess)return fail("unavailable");
-      expectedShopId=(await getConnectionStatus()).boundShopId;
+      expectedShopId=(await getLegacyConnectionStatus()).boundShopId;
     }
     const flow=await beginEtsyFlow({clientId,redirectUri,scopes:ETSY_SCOPES},session,mode,destination,expectedShopId);
     const res=NextResponse.redirect(flow.url);

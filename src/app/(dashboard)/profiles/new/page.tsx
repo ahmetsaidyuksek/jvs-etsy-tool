@@ -1,10 +1,11 @@
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProfileForm } from "@/components/profiles/profile-form";
 import { ProfileTranslationsEditor } from "@/components/translations/profile-translations-editor";
 import { TRANSLATION_TARGETS, isEtsySupportedLanguage } from "@/lib/translations/languages";
+import { getBusinessScope } from "@/lib/business-scope";
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
 import { getFeeConfig, getListingDefaults } from "@/lib/settings";
 import { listCatalogStyles } from "@/lib/brand-catalog/tree";
@@ -16,10 +17,11 @@ async function scopedCatalogStyles() {
 }
 
 async function NewProfileContent() {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   // Etsy secenekleri ve ucret ayarlari her istekte okunur.
   await connection();
-  const [options, feeConfig, defaults] = await Promise.all([loadEtsyOptions(), getFeeConfig(), getListingDefaults()]);
+  const { shop } = await getBusinessScope();
+  const [options, feeConfig, defaults] = await Promise.all([shop ? loadEtsyOptions() : { shippingProfiles: [], returnPolicies: [], productionPartners: [], readinessStates: [], taxonomy: [], error: null }, getFeeConfig(shop ? undefined : []), getListingDefaults(shop ? undefined : [])]);
   const languages = TRANSLATION_TARGETS.map((language) => ({ language, supported: isEtsySupportedLanguage(language), template: null }));
   return (
     <ProfileForm

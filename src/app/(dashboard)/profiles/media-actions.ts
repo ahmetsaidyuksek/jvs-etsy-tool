@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { importProfileMedia, type ImportResult } from "@/lib/profile-media/import";
 import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
 import {
@@ -39,7 +39,7 @@ const issue = (e: z.ZodError) => e.issues[0]?.message ?? "Invalid value.";
 export async function prepareMediaUploadAction(
   input: PrepareMediaInput,
 ): Promise<MediaResult<{ id: string; kind: MediaKind; fileName: string; uploadUrl: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = prepareMediaSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: issue(parsed.error) };
   const o = await verifiedOrigin(parsed.data.origin);
@@ -52,7 +52,7 @@ export async function prepareMediaUploadAction(
 }
 
 export async function completeMediaUploadAction(input: { kind: MediaKind; id: string; driveFileId: string }): Promise<MediaResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.object({ kind: kindSchema, id: mediaIdSchema, driveFileId: driveIdSchema }).safeParse(input);
   if (!parsed.success) return { ok: false, error: issue(parsed.error) };
   try {
@@ -63,7 +63,7 @@ export async function completeMediaUploadAction(input: { kind: MediaKind; id: st
 }
 
 export async function failMediaUploadAction(kind: MediaKind, id: string): Promise<{ ok: boolean }> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.object({ kind: kindSchema, id: mediaIdSchema }).safeParse({ kind, id });
   if (!parsed.success) return { ok: false };
   await failMedia(parsed.data.kind, parsed.data.id).catch(() => undefined);
@@ -71,7 +71,7 @@ export async function failMediaUploadAction(kind: MediaKind, id: string): Promis
 }
 
 export async function retryMediaUploadAction(kind: MediaKind, id: string): Promise<MediaResult<{ uploadUrl: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.object({ kind: kindSchema, id: mediaIdSchema }).safeParse({ kind, id });
   if (!parsed.success) return { ok: false, error: issue(parsed.error) };
   const origin = await requestOrigin();
@@ -84,7 +84,7 @@ export async function retryMediaUploadAction(kind: MediaKind, id: string): Promi
 }
 
 export async function moveMediaAction(kind: "photo", id: string, dir: "up" | "down"): Promise<MediaResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.object({ kind: z.literal("photo"), id: mediaIdSchema, dir: z.enum(["up", "down"]) }).safeParse({ kind, id, dir });
   if (!parsed.success) return { ok: false, error: issue(parsed.error) };
   try {
@@ -95,7 +95,7 @@ export async function moveMediaAction(kind: "photo", id: string, dir: "up" | "do
 }
 
 export async function setFixedPhotosPositionAction(profileId: string, position: "after" | "before"): Promise<MediaResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.object({ profileId: mediaIdSchema, position: z.enum(FIXED_PHOTO_POSITIONS) }).safeParse({ profileId, position });
   if (!parsed.success) return { ok: false, error: issue(parsed.error) };
   try {
@@ -109,7 +109,7 @@ export type ImportOutcome = { state: ProfileMediaState; result: ImportResult };
 
 /** Drive Picker ile secilen foto/videoyu sabit medya olarak kaydeder. */
 export async function importProfileMediaAction(input: { profileId: string; moveIntoFolder: boolean; driveFileIds: string[] }): Promise<MediaResult<ImportOutcome>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z
     .object({ profileId: mediaIdSchema, moveIntoFolder: z.boolean(), driveFileIds: z.array(driveIdSchema).min(1).max(20) })
     .safeParse(input);

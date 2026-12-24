@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { isConfirmed } from "@/lib/trash/confirm";
 import { TRASH_KINDS } from "@/lib/trash/model";
 import {
@@ -36,7 +36,7 @@ function revalidateAll() {
 
 /** Silme onizlemesi: ne silinecek, hangi ilanlar etkilenecek, onay gerekir mi. Hicbir sey degismez. */
 export async function previewDeleteAction(input: z.input<typeof requestSchema>): Promise<TrashResult<DeletePreview>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
@@ -58,7 +58,7 @@ const deleteSchema = z.object({
  * (istemcinin gosterdigi onizlemeye guvenilmez).
  */
 export async function deleteToTrashAction(input: z.input<typeof deleteSchema>): Promise<TrashResult<DeleteOutcome>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = deleteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Invalid request." };
   const { request, deleteEtsyDrafts, confirmText } = parsed.data;
@@ -76,7 +76,7 @@ export async function deleteToTrashAction(input: z.input<typeof deleteSchema>): 
 }
 
 export async function restoreTrashAction(id: string): Promise<TrashResult<{ label: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = idSchema.safeParse(id);
   if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
@@ -89,7 +89,7 @@ export async function restoreTrashAction(id: string): Promise<TrashResult<{ labe
 }
 
 export async function purgeTrashEntryAction(id: string): Promise<TrashResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = idSchema.safeParse(id);
   if (!parsed.success) return { ok: false, error: "Invalid request." };
   try {
@@ -102,7 +102,7 @@ export async function purgeTrashEntryAction(id: string): Promise<TrashResult> {
 }
 
 export async function emptyTrashAction(): Promise<TrashResult<{ count: number }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   try {
     const count = await emptyTrash();
     revalidatePath("/trash");

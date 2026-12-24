@@ -18,6 +18,9 @@ datasource db {
 }
 
 model Listing {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id                   String               @id @default(cuid())
   etsyListingId        String?              @unique
   /// "app" | "imported". Magazadan iceri aktarilan ("imported") ilan Etsy'ye karsi KALICI olarak salt okunurdur.
@@ -103,16 +106,21 @@ model Listing {
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
 
-  @@unique([skuId, profileId])
   @@index([state])
   @@index([syncStatus])
   @@index([origin])
   @@index([profileId])
   @@index([skuId])
   @@index([sectionId])
+
+  @@index([workspaceId, shopRecordId])
+  @@unique([workspaceId, shopRecordId, skuId, profileId])
 }
 
 model ListingImage {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id          String   @id @default(cuid())
   listingId   String
   listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
@@ -130,9 +138,14 @@ model ListingImage {
 
   @@index([listingId])
   @@index([driveFileId])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 model ListingVariation {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id           String  @id @default(cuid())
   listingId    String
   listing      Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
@@ -148,6 +161,8 @@ model ListingVariation {
   position     Int     @default(0)
 
   @@index([listingId])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 model EtsyConnection {
@@ -166,6 +181,8 @@ model EtsyConnection {
 
 /// Google Drive kullanici baglantisi (OAuth). Tek satir: "default". Jetonlar sifreli saklanir.
 model GoogleConnection {
+  workspaceId String @default("owner")
+
   id             String   @id @default("default")
   email          String?
   accessToken    String
@@ -176,18 +193,27 @@ model GoogleConnection {
   rootFolderName String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+
+  @@index([workspaceId])
 }
 
 model Setting {
+  workspaceId String @default("owner")
+
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+
+  @@index([workspaceId])
 }
 
 /// Bir urun tipinin (ornegin Comfort Colors tisort) Etsy ilani icin gereken her seyi tutar.
 model ListingProfile {
+  workspaceId String @default("owner")
+  titleTemplate String @default("")
+
   id                   String               @id @default(cuid())
-  name                 String               @unique
+  name                 String
   isActive             Boolean              @default(true)
   /// {design} yer tutucusu tasarim adiyla degistirilir
   description          String
@@ -261,10 +287,15 @@ model ListingProfile {
   translations         ProfileTranslation[]
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
+
+  @@index([workspaceId])
+  @@unique([workspaceId, name])
 }
 
 /// Profilden uretilen her ilana eklenen sabit fotograf (olcu tablosu, bakim bilgisi...) veya tek video.
 model ProfileMedia {
+  workspaceId String @default("owner")
+
   id           String         @id @default(cuid())
   profileId    String
   profile      ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -285,10 +316,14 @@ model ProfileMedia {
   updatedAt    DateTime       @updatedAt
 
   @@index([profileId])
+
+  @@index([workspaceId])
 }
 
 /// Bos mockup (bos tisort fotografi): tek bir profil rengine baglidir, bir veya daha fazla baski alani kutusu icerir.
 model BlankMockup {
+  workspaceId String @default("owner")
+
   id           String         @id @default(cuid())
   profileId    String
   profile      ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -317,12 +352,16 @@ model BlankMockup {
   updatedAt    DateTime       @updatedAt
 
   @@index([profileId])
+
+  @@index([workspaceId])
 }
 
 /// GLOBAL bos mockup kutuphanesi: renk listesi (Bos Mockuplar sayfasi). Ad benzersiz (uygulamada buyuk/kucuk harf duyarsiz).
 model MockupColor {
+  workspaceId String @default("owner")
+
   id        String              @id @default(cuid())
-  name      String              @unique
+  name      String
   /// light | dark (murekkep uyumu icin ton)
   shade     String              @default("light")
   /// #RRGGBB: addan otomatik tahmin edilir, elle degistirilebilir (renk noktasi icin)
@@ -331,11 +370,16 @@ model MockupColor {
   createdAt DateTime            @default(now())
   mockups   LibraryMockup[]
   models    CatalogModelColor[]
+
+  @@index([workspaceId])
+  @@unique([workspaceId, name])
 }
 
 /// Kutuphane bos mockup'i: profilden bagimsiz; baski kutulari mockup'a aittir (tum profiller paylasir).
 /// Eski BlankMockup satirlari AYNI kimlikle buraya kopyalandi (GeneratedMockup.blankMockupId calismaya devam eder). Renk: colorId -> MockupColor.
 model LibraryMockup {
+  workspaceId String @default("owner")
+
   /// Yas grubu: adult | youth | baby (bos = belirtilmemis)
   ageGroup        String   @default("")
   /// Yon / konum: front | back | right | left | close_* (bos = belirtilmemis)
@@ -371,10 +415,14 @@ model LibraryMockup {
   links        ProfileMockupLink[]
 
   @@index([colorId])
+
+  @@index([workspaceId])
 }
 
 /// Profil <-> kutuphane mockup'i baglantisi. colorValue: mockup rengi adi profildeki renk degerinden farkliysa hangi profil rengine hizmet ettigi (NULL = mockup rengi adi).
 model ProfileMockupLink {
+  workspaceId String @default("owner")
+
   id              String         @id @default(cuid())
   profileId       String
   profile         ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -388,18 +436,22 @@ model ProfileMockupLink {
 
   @@unique([profileId, libraryMockupId])
   @@index([libraryMockupId])
+
+  @@index([workspaceId])
 }
 
 /// Etsy magaza bolumu (shop section), ornegin Halloween (HAL). Drive'da "JVS - Listing Tool/<ad>" klasorune karsilik gelir.
 model Section {
+  workspaceId String @default("owner")
+
   id            String    @id @default(cuid())
   /// Katalog ana turu (Drive: <kok>/<ana tur>/Designs/<bolum>); bos = ilk ana tur
   categoryId    String?
   /// Etsy bolum basligi sinirina (24 karakter) uygun ad
-  name          String    @unique
+  name          String
   /// 2-6 karakter [A-Z0-9]; SKU kodlarinin on eki
-  code          String    @unique
-  etsySectionId String?   @unique
+  code          String
+  etsySectionId String?
   /// "app" | "imported" (Etsy magazasindan gelen bolum Etsy'de degistirilemez/silinemez)
   origin        String    @default("app")
   etsyCreatedAt DateTime?
@@ -414,15 +466,22 @@ model Section {
   listings      Listing[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
+
+  @@index([workspaceId])
+  @@unique([workspaceId, name])
+  @@unique([workspaceId, code])
+  @@unique([workspaceId, etsySectionId])
 }
 
 /// Bir SKU (ornegin HAL-0001); 1..N numarali tasarimlar (Etsy "design variations") icerir.
 model Sku {
+  workspaceId String @default("owner")
+
   id               String            @id @default(cuid())
   sectionId        String
   section          Section           @relation(fields: [sectionId], references: [id], onDelete: Restrict)
   number           Int
-  code             String            @unique
+  code             String
   /// Her zaman SKU koduyla ayni (gorunen ad = kod); sutun eski kodla uyum icin duruyor
   displayName      String
   /// TUREV ozet: butun tasarimlar ayni tonda ise o ton, karisiksa "any". Tasarimlar degisince yeniden hesaplanir.
@@ -440,10 +499,15 @@ model Sku {
   updatedAt        DateTime          @updatedAt
 
   @@unique([sectionId, number])
+
+  @@index([workspaceId])
+  @@unique([workspaceId, code])
 }
 
 /// SKU icindeki tasarim (1..N, bitisik numaralar). Murekkep tonu tasarima ozeldir.
 model SkuDesign {
+  workspaceId String @default("owner")
+
   id           String    @id @default(cuid())
   skuId        String
   sku          Sku       @relation(fields: [skuId], references: [id], onDelete: Cascade)
@@ -459,9 +523,13 @@ model SkuDesign {
   updatedAt    DateTime  @updatedAt
 
   @@unique([skuId, number])
+
+  @@index([workspaceId])
 }
 
 model SkuFile {
+  workspaceId String @default("owner")
+
   id           String    @id @default(cuid())
   skuId        String
   sku          Sku       @relation(fields: [skuId], references: [id], onDelete: Cascade)
@@ -485,12 +553,17 @@ model SkuFile {
   @@unique([designId, role])
   @@index([skuId])
   @@index([contentHash])
+
+  @@index([workspaceId])
 }
 
 /// Tarayicida uretilip Drive'a yuklenen mockup gorseli (SKU x profil). Yalnizca bu ozelligin olusturdugu dosyalar izlenir
 /// (yeniden uretimde eskileri cope tasimak icin). designId/blankMockupId bilerek FK degildir: tasarim/bos mockup
 /// silinse de Drive dosyasi izlenmeye devam eder.
 model GeneratedMockup {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id            String         @id @default(cuid())
   skuId         String
   sku           Sku            @relation(fields: [skuId], references: [id], onDelete: Cascade)
@@ -515,12 +588,17 @@ model GeneratedMockup {
 
   @@index([skuId, profileId])
   @@index([runId])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 /// Uygulama cop kutusu ("Silinenler"): uygulamadan silinen her sey 30 gun burada tutulur, tek tikla geri yuklenir.
 /// snapshot = silinen satirlarin tamami (FK sirasiyla yeniden eklenebilir); sure dolunca gunluk cron kaydi siler
 /// (Drive dosyalari zaten Drive cop kutusundadir; kalici silinmez).
 model TrashEntry {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id                String   @id @default(cuid())
   /// section | sku | design | listing | generatedMockup | profile | profileMedia | blankMockup
   kind              String
@@ -540,10 +618,15 @@ model TrashEntry {
 
   @@index([expiresAt])
   @@index([deletedAt])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 /// Etkinlik gunlugu ("Gunluk"): silme, Etsy gonderimi, senkron, toplu islemler vb. 90 gun saklanir.
 model ActivityLog {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id         String   @id @default(cuid())
   createdAt  DateTime @default(now())
   /// "<kategori>.<islem>" ornegin trash.delete, etsy.push
@@ -557,10 +640,15 @@ model ActivityLog {
   level      String   @default("info")
 
   @@index([createdAt])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 /// Senkron merkezi ("Saglik ve senkron"): bir senkron turunun kontrol (plan) ya da uygulama kaydi. Gece cron'u yalnizca "check" yazar.
 model SyncRun {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id         String    @id @default(cuid())
   kind       String
   /// check | apply
@@ -576,10 +664,14 @@ model SyncRun {
 
   @@index([kind, startedAt])
   @@index([startedAt])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 /// Profil basina dil sablonlari (aciklama zorunlu; baslik sablonu ve etiketler istege bagli). Etsy dili: de, tr, ...
 model ProfileTranslation {
+  workspaceId String @default("owner")
+
   id          String         @id @default(cuid())
   profileId   String
   profile     ListingProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
@@ -592,10 +684,15 @@ model ProfileTranslation {
   updatedAt   DateTime       @updatedAt
 
   @@unique([profileId, language])
+
+  @@index([workspaceId])
 }
 
 /// Ilan cevirisi (Etsy listing translation). source: profile (profil sablonundan; gonderimde yenilenir) | manual (elle; korunur).
 model ListingTranslation {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id           String    @id @default(cuid())
   listingId    String
   listing      Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
@@ -610,10 +707,14 @@ model ListingTranslation {
   updatedAt    DateTime  @updatedAt
 
   @@unique([listingId, language])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 /// Nis bulucu aramasi (Etsy acik arama GET /listings/active; SALT-OKUNUR). metrics = analiz JSON, top = ilk ilanlarin kisa ozeti (JSON).
 model NicheSearch {
+  workspaceId String @default("owner")
+
   id        String   @id @default(cuid())
   /// normalize edilmis arama (kucuk harf, tek bosluk)
   keyword   String
@@ -626,12 +727,16 @@ model NicheSearch {
 
   @@index([keyword, createdAt])
   @@index([createdAt])
+
+  @@index([workspaceId])
 }
 
 /// Takip edilen nis fikri (yalnizca yerel). status: idea | designing | listed | dropped; priority: 1 yuksek, 2 normal, 3 dusuk.
 model NicheIdea {
+  workspaceId String @default("owner")
+
   id        String   @id @default(cuid())
-  keyword   String   @unique
+  keyword   String
   seasonKey String?
   status    String   @default("idea")
   priority  Int      @default(2)
@@ -641,10 +746,15 @@ model NicheIdea {
 
   @@index([seasonKey])
   @@index([status])
+
+  @@index([workspaceId])
+  @@unique([workspaceId, keyword])
 }
 
 /// Modelin sundugu renkler: ana renk listesine (MockupColor) baglanti. Renkler yalnizca Katalog -> Renkler'de olusturulur.
 model CatalogModelColor {
+  workspaceId String @default("owner")
+
   modelId String
   model   CatalogModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
   colorId String
@@ -653,10 +763,16 @@ model CatalogModelColor {
 
   @@id([modelId, colorId])
   @@index([colorId])
+
+  @@index([workspaceId])
 }
 
 /// Ust cubuktaki bildirimler (yeni siparis, senkron sonucu, gonderim hatasi...). Metin ceviri anahtariyla gosterilir: notify.kinds.<kind>.
 model Notification {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+  accountId String @default("owner")
+
   id        String    @id @default(cuid())
   kind      String
   /// JSON: ceviri yer tutuculari
@@ -669,21 +785,30 @@ model Notification {
 
   @@index([createdAt])
   @@index([readAt])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 /// Katalog ana turu (ornegin Giyim, DTF gang sheet, Taki). Kullanici ekler.
 model CatalogCategory {
+  workspaceId String @default("owner")
+
   id         String         @id @default(cuid())
-  name       String         @unique
+  name       String
   /// Varsayilan Etsy kategorisi (seller taxonomy id); modeller kendi kategorisini secebilir
   taxonomyId Int?
   sortOrder  Int            @default(0)
   createdAt  DateTime       @default(now())
   brands     CatalogBrand[]
   subcategories CatalogSubcategory[]
+
+  @@index([workspaceId])
+  @@unique([workspaceId, name])
 }
 
 model CatalogSubcategory {
+  workspaceId String @default("owner")
+
   id         String          @id @default(cuid())
   categoryId String
   category   CatalogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
@@ -695,18 +820,27 @@ model CatalogSubcategory {
 
   brands CatalogSubcategoryBrand[]
   @@unique([categoryId, name])
+
+  @@index([workspaceId])
 }
 
 /// Ana tur icindeki marka (ornegin Comfort Colors). Kullanici ekler.
 model CatalogBrandIdentity {
+  workspaceId String @default("owner")
+
   id             String         @id @default(cuid())
   name           String
-  normalizedName String         @unique
+  normalizedName String
   createdAt      DateTime       @default(now())
   brands         CatalogBrand[]
+
+  @@index([workspaceId])
+  @@unique([workspaceId, normalizedName])
 }
 
 model CatalogBrand {
+  workspaceId String @default("owner")
+
   id         String          @id @default(cuid())
   categoryId String
   category   CatalogCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
@@ -720,9 +854,13 @@ model CatalogBrand {
   subcategories CatalogSubcategoryBrand[]
   @@unique([categoryId, name])
   @@index([identityId])
+
+  @@index([workspaceId])
 }
 
 model CatalogSubcategoryBrand {
+  workspaceId String @default("owner")
+
   subcategoryId String
   subcategory CatalogSubcategory @relation(fields: [subcategoryId], references: [id], onDelete: Cascade)
   brandId String
@@ -730,10 +868,14 @@ model CatalogSubcategoryBrand {
 
   @@id([subcategoryId, brandId])
   @@index([brandId])
+
+  @@index([workspaceId])
 }
 
 /// Markanin modeli (ornegin 1717 Heavyweight Adult Tee). Renkleri CatalogColor.styleKey = model kimligi.
 model CatalogModel {
+  workspaceId String @default("owner")
+
   id          String              @id @default(cuid())
   subcategoryId String?
   subcategory CatalogSubcategory? @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
@@ -778,12 +920,16 @@ model CatalogModel {
 
   @@index([brandId])
   @@index([subcategoryId])
+
+  @@index([workspaceId])
 }
 
 /// Coklu / kisisellestirilebilir tasarim tanimi: parcalar (on, arka, kol...) ve alicinin dolduracagi alanlar. Prompt uretimi ve ilan kisisellestirmesi icin.
 model DesignSpec {
+  workspaceId String @default("owner")
+
   id           String         @id @default(cuid())
-  name         String         @unique
+  name         String
   /// single | multi | personal
   kind         String         @default("multi")
   /// JSON dizi: [{ placement, note }]
@@ -799,10 +945,15 @@ model DesignSpec {
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
   prompts      DesignPrompt[]
+
+  @@index([workspaceId])
+  @@unique([workspaceId, name])
 }
 
 /// Tasarim prompt'u (yapay zeka ile ya da elle). Gorseller StudioImage.
 model DesignPrompt {
+  workspaceId String @default("owner")
+
   id        String        @id @default(cuid())
   keyword   String        @default("")
   title     String        @default("")
@@ -825,10 +976,14 @@ model DesignPrompt {
 
   @@index([status])
   @@index([ideaId])
+
+  @@index([workspaceId])
 }
 
 /// Gemini ile uretilen tasarim gorseli (Drive'da "Tasarim Studyosu" klasorunde). Varyant: base | dark (koyu murekkep, acik tisort) | light (acik murekkep, koyu tisort) | neutral.
 model StudioImage {
+  workspaceId String @default("owner")
+
   id            String        @id @default(cuid())
   promptId      String?
   prompt        DesignPrompt? @relation(fields: [promptId], references: [id], onDelete: SetNull)
@@ -854,10 +1009,14 @@ model StudioImage {
 
   @@index([promptId])
   @@index([status])
+
+  @@index([workspaceId])
 }
 
 /// Kisisellestirme sablonu: yapay zekanin cizdigi resim (varyant basina StudioImage) + duzenlenebilir yazi katmanlari. Yazilar her zaman degistirilebilir.
 model DesignTemplate {
+  workspaceId String @default("owner")
+
   id        String   @id @default(cuid())
   name      String
   promptId  String?
@@ -877,22 +1036,31 @@ model DesignTemplate {
   updatedAt DateTime @updatedAt
 
   @@index([promptId])
+
+  @@index([workspaceId])
 }
 
 /// Kullanicinin yukledigi font (.ttf/.otf/.woff/.woff2); dosya Drive'da (Tasarim Studyosu klasoru).
 model CustomFont {
+  workspaceId String @default("owner")
+
   id          String   @id @default(cuid())
-  family      String   @unique
+  family      String
   fileName    String
   driveFileId String
   mimeType    String
   sizeBytes   Int
   createdAt   DateTime @default(now())
+
+  @@index([workspaceId])
+  @@unique([workspaceId, family])
 }
 
 /// Modelin sabit gorselleri (size chart, color chart, bakim, ozel): Drive "Katalog gorselleri" klasorunde.
 /// Taslak gonderiminde profil sabit fotograflarindan sonra eklenir (include=true olanlar, rank sirasiyla).
 model ModelMedia {
+  workspaceId String @default("owner")
+
   id          String       @id @default(cuid())
   modelId     String
   model       CatalogModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
@@ -916,10 +1084,15 @@ model ModelMedia {
   updatedAt   DateTime     @updatedAt
 
   @@index([modelId])
+
+  @@index([workspaceId])
 }
 
 /// Satis (Etsy siparisi; YALNIZCA OKUNUR, alici bilgisi saklanmaz). Tutarlar SENT (USD).
 model SaleOrder {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id            String     @id
   createdAt     DateTime
   status        String     @default("")
@@ -936,10 +1109,15 @@ model SaleOrder {
   items         SaleItem[]
 
   @@index([createdAt])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 /// Siparis kalemi (Etsy transaction). variations: JSON [{ name, value }].
 model SaleItem {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id            String    @id
   orderId       String
   order         SaleOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -953,10 +1131,15 @@ model SaleItem {
 
   @@index([orderId])
   @@index([etsyListingId])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 /// Etsy Ads harcamasi: Ads panelinden yapistirilan donem tablosu (ilan basina).
 model AdsSpend {
+  workspaceId String @default("owner")
+  shopRecordId String @default("")
+
   id            String   @id @default(cuid())
   periodStart   DateTime
   periodEnd     DateTime
@@ -971,23 +1154,34 @@ model AdsSpend {
 
   @@index([periodStart, periodEnd])
   @@index([etsyListingId])
+
+  @@index([workspaceId, shopRecordId])
 }
 
 /// Independent supplier, not a brand. Suppliers are user-created, never seeded.
 model CatalogSupplier {
+  workspaceId String @default("owner")
+
   id String @id @default(cuid())
   name String
-  normalizedName String @unique
+  normalizedName String
   createdAt DateTime @default(now())
   models CatalogModelSupplier[]
+
+  @@index([workspaceId])
+  @@unique([workspaceId, normalizedName])
 }
 model CatalogModelSupplier {
+  workspaceId String @default("owner")
+
   modelId String
   supplierId String
   model CatalogModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
   supplier CatalogSupplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
   @@id([modelId, supplierId])
   @@index([supplierId])
+
+  @@index([workspaceId])
 }
 
 // Independent accounts and workspace memberships. Legacy business data is still owner-gated.
@@ -1109,4 +1303,28 @@ model AuthWorkspaceShopSetting {
   shop         AuthWorkspaceShop @relation(fields: [workspaceId, shopRecordId], references: [workspaceId, id], onDelete: Restrict)
 
   @@id([workspaceId, shopRecordId, key])
+}
+
+model ShopProfileConfig {
+  id String @id @default(cuid())
+  workspaceId String
+  shopRecordId String
+  profileId String
+  overrides String
+  updatedAt DateTime @updatedAt
+
+  @@unique([workspaceId, shopRecordId, profileId])
+}
+
+model ShopSection {
+  id String @id @default(cuid())
+  workspaceId String
+  shopRecordId String
+  sectionId String
+  etsySectionId String
+  origin String
+  etsyCreatedAt DateTime?
+
+  @@unique([workspaceId, shopRecordId, sectionId])
+  @@unique([workspaceId, shopRecordId, etsySectionId])
 }

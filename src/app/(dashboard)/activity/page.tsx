@@ -6,7 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireSession } from "@/lib/auth";
+import { viewLabels } from "@/lib/view-labels";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import {
   ACTIVITY_CATEGORIES,
   categoryOf,
@@ -49,11 +50,12 @@ function href(f: { category: string | null; q: string }, page: number): string {
 async function ActivityContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   // Veritabani her istekte okunur; "Bugun/Dun" etiketleri derleme aninda sabitlenmemeli.
   await connection();
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const { t, locale } = await getT();
   const intl = INTL_TAGS[locale];
   const filter = normalizeFilter(await searchParams);
   const data = await listActivity(filter);
+  const labels = await viewLabels();
   const now = new Date();
   const groups = groupByDay(data.rows);
 
@@ -80,7 +82,7 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<SearchP
 
       <form action="/activity" method="get" className="flex max-w-md gap-2">
         {filter.category ? <input type="hidden" name="category" value={filter.category} /> : null}
-        <Input name="q" defaultValue={filter.q} placeholder={t("log.searchPlaceholder")} aria-label={t("log.searchAria")} />
+        <Input name="q" defaultValue={filter.q} placeholder={t("log.searchPlaceholder")} title={labels.title} aria-label={t("log.searchAria")} />
         <button type="submit" className={buttonVariants({ variant: "secondary" })}>
           {t("log.search")}
         </button>
@@ -104,6 +106,7 @@ async function ActivityContent({ searchParams }: { searchParams: Promise<SearchP
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-medium break-words">{r.label}</span>
+                          <span className="text-xs text-muted-foreground">{r.scopeLabel}</span>
                           {cat ? <Badge variant="secondary">{t(`log.cat.${cat.id}`)}</Badge> : null}
                         </div>
                         {rows.length > 0 ? (

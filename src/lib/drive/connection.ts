@@ -1,4 +1,5 @@
 import "server-only";
+import { getBusinessScope } from "@/lib/business-scope";
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
 import { DriveError, INVALID_GRANT, NOT_CONFIGURED, NOT_CONNECTED } from "./errors";
@@ -54,7 +55,7 @@ export async function disconnectGoogle(): Promise<void> {
   await prisma.googleConnection.deleteMany({ where: { id: ID } });
 }
 
-let inflight: Promise<string> | null = null;
+const inflight = new Map<string, Promise<string>>();
 
 async function loadAndRefresh(force: boolean): Promise<string> {
   const row = await prisma.googleConnection.findUnique({ where: { id: ID } });
@@ -67,7 +68,7 @@ async function loadAndRefresh(force: boolean): Promise<string> {
     const t = await refreshAccessToken(config, decrypt(row.refreshToken));
     if (!t.access_token) throw new OAuthError("no_access_token", 0);
     await prisma.googleConnection.update({
-      where: { id: ID },
+      where: { id: ID, refreshToken: row.refreshToken },
       data: {
         accessToken: encrypt(t.access_token),
         expiresAt: new Date(Date.now() + (t.expires_in ?? 3600) * 1000),
@@ -77,7 +78,7 @@ async function loadAndRefresh(force: boolean): Promise<string> {
     return t.access_token;
   } catch (err) {
     if (err instanceof OAuthError && err.code === "invalid_grant") {
-      await prisma.googleConnection.deleteMany({ where: { id: ID } });
+      await prisma.googleConnection.deleteMany({ where: { id: ID, refreshToken: row.refreshToken } });
       throw new DriveError(INVALID_GRANT, 401);
     }
     if (err instanceof DriveError) throw err;
@@ -86,13 +87,15 @@ async function loadAndRefresh(force: boolean): Promise<string> {
 }
 
 /** Geçerli erişim jetonu; 60 sn'den az kaldıysa yeniler. Eş zamanlı istekler tek yenilemeyi paylaşır. */
-export function getAccessToken(force = false): Promise<string> {
-  if (!inflight) {
-    inflight = loadAndRefresh(force).finally(() => {
-      inflight = null;
-    });
-  }
-  return inflight;
+export async function getAccessToken(force = false): Promise<string> {
+  const { workspaceId } = await getBusinessScope();
+  const pending = inflight.get(workspaceId);
+  if (pending) return pending;
+  const refresh = loadAndRefresh(force).finally(() => {
+    inflight.delete(workspaceId);
+  });
+  inflight.set(workspaceId, refresh);
+  return refresh;
 }
 
 /**

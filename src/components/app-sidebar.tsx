@@ -4,11 +4,11 @@ import Link from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import { AccountMenu, type SidebarProfile } from "@/components/account-menu";
 import { ShopSwitcher, type ShopMenuEntry } from "@/components/shop-switcher";
-import { LayoutDashboard, Lock, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_GROUPS, isNavActive, type NavGroup, type NavItem } from "@/lib/nav";
 import { useT } from "@/lib/i18n/client";
-import { scopedShopPath } from "@/lib/auth/policy";
+import { accessiblePath } from "@/lib/auth/policy";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 
@@ -78,10 +78,10 @@ function NavLink({ item, pathname, onNavigate, desktop, disabled=false }: { item
   );
 }
 
-export function SidebarNav({ profile, shops, selectedId, legacyBusiness=true, isolated=false, onNavigate, desktop = false }: SidebarNavProps) {
+export function SidebarNav({ profile, shops, selectedId, legacyBusiness=false, onNavigate, desktop = false }: SidebarNavProps) {
   const pathname = usePathname();
   const t = useT();
-  const groups:NavGroup[]=isolated?[{id:"main",items:[{label:"Workspace",labelKey:"workspace.workspace",href:"/workspace",icon:LayoutDashboard}]},{id:"system",pinnedBottom:true,items:[{label:"Settings",labelKey:"nav.items.settings",href:"/settings/shops",icon:Settings}]}]:NAV_GROUPS;
+  const groups:NavGroup[]=NAV_GROUPS;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -95,12 +95,12 @@ export function SidebarNav({ profile, shops, selectedId, legacyBusiness=true, is
               </h2>
             )}
             {group.items.map((item) => (
-              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} desktop={desktop} disabled={!legacyBusiness&&!isolated&&!scopedShopPath(item.href)}/>
+              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} desktop={desktop} disabled={!accessiblePath(item.href, selectedId, legacyBusiness)}/>
             ))}
           </div>
         ))}
       </nav>
-      <AccountMenu profile={profile} items={groups.filter(group=>group.pinnedBottom).flatMap(group=>group.items).filter(item=>legacyBusiness||item.href==="/settings"||item.href==="/settings/shops")} pathname={pathname} onNavigate={onNavigate} desktop={desktop}/>
+      <AccountMenu profile={profile} items={groups.filter(group=>group.pinnedBottom).flatMap(group=>group.items).filter(item=>accessiblePath(item.href, selectedId, legacyBusiness))} pathname={pathname} onNavigate={onNavigate} desktop={desktop}/>
     </div>
   );
 }
@@ -112,7 +112,7 @@ export function AppSidebar({profile,shops,selectedId,legacyBusiness=true,isolate
     <aside data-slot="app-sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-(--sidebar-w) flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
       <div data-slot="sidebar-brand" className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4 sb-collapsed:h-auto sb-collapsed:flex-col sb-collapsed:px-0 sb-collapsed:py-2">
         <Link
-          href={isolated?"/workspace":"/"}
+          href={isolated?"/shops":"/"}
           title={t("nav.items.home")}
           className="truncate rounded-md font-heading text-lg font-semibold hover:text-sidebar-primary focus-visible:ring-2 focus-visible:ring-sidebar-ring sb-collapsed:grid sb-collapsed:size-8 sb-collapsed:place-items-center"
         >

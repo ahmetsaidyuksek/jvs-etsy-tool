@@ -38,7 +38,7 @@ test("boş bölümde 1'den başlar", async () => {
 
 test("10 SKU var, 7 silindi: yeni SKU 7'yi alır, sonraki 11'den devam eder", async () => {
   await reserveSkus("s1", 10);
-  await prisma.sku.delete({ where: { code: "CHR-0007" } });
+  await prisma.sku.delete({ where: { workspaceId_code: { workspaceId: "owner", code: "CHR-0007" } } });
   assert.equal((await getSection("s1"))?.nextSkuCode, "CHR-0007");
   assert.deepEqual(codes(await reserveSkus("s1", 1)), ["CHR-0007"]);
   assert.deepEqual(codes(await reserveSkus("s1", 1)), ["CHR-0011"]);
@@ -60,7 +60,7 @@ test("bölümdeki tüm SKU'lar silinirse numara 1'e döner", async () => {
 
 test("taşıma için numara ayırma da boşluğu kullanır", async () => {
   await reserveSkus("s1", 4);
-  await prisma.sku.delete({ where: { code: "CHR-0003" } });
+  await prisma.sku.delete({ where: { workspaceId_code: { workspaceId: "owner", code: "CHR-0003" } } });
   const r = await reserveSkuNumber("s1");
   assert.equal(r.code, "CHR-0003");
 });

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { listModelIndex, listModelIndexCategories } from "@/lib/brand-catalog/model-index-query";
 import { CatalogTabs } from "@/components/catalog/catalog-tabs";
 import { AllModels } from "@/components/catalog/all-models";
@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 type Params = Promise<{ cat?: string | string[]; sub?: string | string[]; node?: string | string[] }>;
 async function Content({ searchParams }: { searchParams: Params }) {
   await connection();
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const params = await searchParams;
   const [rows, categories] = await Promise.all([listModelIndex(), listModelIndexCategories()]);
   const cat = typeof params.cat === "string" ? params.cat : "";

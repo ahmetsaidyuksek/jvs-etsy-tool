@@ -111,7 +111,8 @@ test("managed shops are tenant-scoped, archive preserves identity, credentials e
     assert.equal((await getListingDefaults(await readManagedSettings(a,sa.id))).shippingProfileId,"301");
     assert.equal((await makeManagedShopTokenStore(a,sa.id).load()).accessToken,"access-reconnected");
     const backup=await collectBackup();
-    assert.ok(!("AuthWorkspaceShopSetting" in backup.tables));
+    assert.deepEqual(backup.tables.AuthWorkspaceShopSetting.rows, []);
+    assert.deepEqual(backup.scope.shops, []);
     assert.ok(!("AuthWorkspaceShop" in backup.tables)); assert.ok(!("AuthWorkspaceShopCredential" in backup.tables));
     await prisma.authSession.delete({where:{tokenHash:a.tokenHash}});
     await assert.rejects(listWorkspaceShops(a),code("forbidden"));

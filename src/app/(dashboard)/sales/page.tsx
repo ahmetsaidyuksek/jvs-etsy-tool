@@ -34,11 +34,15 @@ function rangeOf(sp: SearchParams): { from: Date; to: Date; preset: string | nul
 async function Content({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
   const session=await requireAccountSession(),state=await currentShopState(session);
-  if(!state.view.legacyBusiness)return <ScopedSales session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>;
+  if(!state.shops.some(shop => shop.id === state.view.selectedId && !shop.archivedAt))return <ScopedSales session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>;
   await requireSession();
-  const r = rangeOf(await searchParams);
-  const data = await getSalesPage(r.from, r.to);
-  return <SalesDashboard data={data} range={{ from: iso(r.from), to: iso(r.to) }} preset={r.preset} />;
+  const params = await searchParams;
+  const r = rangeOf(params);
+  const data = await getSalesPage(r.from, r.to, one(params.currency));
+  const selected = state.shops.find(shop => shop.id === state.view.selectedId);
+  return <>
+    {selected && <a className="text-sm font-medium underline" href="/shops">{selected.name || selected.etsyShopId} · Etsy #{selected.etsyShopId}</a>}
+    <SalesDashboard key={data.currency} data={data} range={{ from: iso(r.from), to: iso(r.to) }} preset={r.preset} /></>;
 }
 
 export default function SalesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {

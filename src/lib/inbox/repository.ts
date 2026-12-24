@@ -1,4 +1,6 @@
 import "server-only";
+import { getBusinessScope } from "@/lib/business-scope";
+import { getConnectionStatus } from "@/lib/etsy";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive/connection";
 import { colorsWithoutMockup } from "@/lib/mockup-library/links";
@@ -45,11 +47,20 @@ async function loadMockups(): Promise<InboxData["mockups"]> {
 }
 
 async function loadConnections(now: Date): Promise<InboxData["connections"]> {
-  const [etsy, drive] = await Promise.all([prisma.etsyConnection.findUnique({ where: { id: "default" }, select: { updatedAt: true } }), getConnectionInfo()]);
+  const { shop, session, workspaceId } = await getBusinessScope();
+  const [status, drive] = await Promise.all([getConnectionStatus(), getConnectionInfo()]);
+  const etsy = !status.connected || !shop ? null : shop.source === "managed"
+    ? (await prisma.authWorkspaceShop.findFirst({
+        where: { id: shop.id, workspaceId, archivedAt: null, source: "managed" },
+        select: { credential: { select: { updatedAt: true } } },
+      }))?.credential
+    : session?.legacyAccess ? await prisma.etsyConnection.findFirst({
+        where: { id: "default", shopId: shop.etsyShopId }, select: { updatedAt: true },
+      }) : null;
   // Yalnizca varlik kontrolu: deger asla okunmaz/donmez.
   const secret = process.env.CRON_SECRET;
   return {
-    etsyConnected: etsy !== null,
+    etsyConnected: !!etsy,
     etsyTokenAgeDays: ageInDays(etsy?.updatedAt ?? null, now),
     driveConnected: drive !== null,
     driveRootFolder: Boolean(drive?.rootFolderId),

@@ -1,4 +1,6 @@
 import "server-only";
+import { getBusinessScope } from "@/lib/business-scope";
+import { accessiblePath } from "@/lib/auth/policy";
 import { prisma } from "@/lib/db";
 import { GROUP_LIMIT, MIN_QUERY_LENGTH, matchStatic, rank, type Candidate, type SearchHit } from "./normalize";
 import { STATIC_ENTRIES } from "./static";
@@ -14,7 +16,7 @@ type Corpus = {
 };
 
 const TTL_MS = 15_000;
-let cache: { at: number; corpus: Corpus } | null = null;
+let cache: { key: string; at: number; corpus: Corpus } | null = null;
 
 async function loadCorpus(): Promise<Corpus> {
   const [sections, skus, listings, profiles] = await Promise.all([
@@ -52,7 +54,9 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
   const q = query.trim();
   if (q.length < MIN_QUERY_LENGTH) return [];
   const now = Date.now();
-  if (!cache || now - cache.at > TTL_MS) cache = { at: now, corpus: await loadCorpus() };
+  const scope = await getBusinessScope();
+  const key = JSON.stringify([scope.workspaceId, scope.shopRecordId, scope.allShops, [...scope.activeIds].sort()]);
+  if (!cache || cache.key !== key || now - cache.at > TTL_MS) cache = { key, at: now, corpus: await loadCorpus() };
   const c = cache.corpus;
   return [
     ...matchStatic(q, STATIC_ENTRIES, GROUP_LIMIT),
@@ -60,5 +64,5 @@ export async function searchAll(query: string): Promise<SearchHit[]> {
     ...rank(q, c.skus, GROUP_LIMIT),
     ...rank(q, c.listings, GROUP_LIMIT),
     ...rank(q, c.profiles, GROUP_LIMIT),
-  ];
+  ].filter(hit => accessiblePath(hit.href.split("?")[0], scope.allShops ? "all" : scope.shopRecordId, false));
 }

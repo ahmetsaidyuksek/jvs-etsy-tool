@@ -11,7 +11,7 @@ import type { PickedItem } from "@/lib/drive/picker";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-const thumbSrc = (id: string) => `/api/drive/thumbnail/drive/${encodeURIComponent(id)}?size=200`;
+const thumbSrc = (item: BrowseItem) => `/api/drive/thumbnail/drive/${encodeURIComponent(item.id)}?size=200&grant=${encodeURIComponent(item.thumbnailGrant ?? "")}`;
 const isImage = (m: string) => m.startsWith("image/");
 const isVideo = (m: string) => m.startsWith("video/");
 
@@ -27,7 +27,7 @@ function Thumb({ item }: { item: BrowseItem }) {
   const [broken, setBroken] = useState(false);
   if (item.isFolder || broken || !(isImage(item.mimeType) || isVideo(item.mimeType))) return <ItemIcon item={item} />;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={thumbSrc(item.id)} alt="" loading="lazy" decoding="async" className="size-full object-contain" onError={() => setBroken(true)} />;
+  return <img src={thumbSrc(item)} alt="" loading="lazy" decoding="async" className="size-full object-contain" onError={() => setBroken(true)} />;
 }
 
 /**

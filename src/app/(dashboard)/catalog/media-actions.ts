@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import {
   UploadError,
   completeModelMedia,
@@ -37,7 +37,7 @@ const prepareSchema = z.object({
 
 /** Model sabit gorseli: satir + Drive resumable oturumu (dosya tarayicidan dogrudan Drive'a gider). */
 export async function prepareModelMediaAction(input: z.input<typeof prepareSchema>): Promise<MediaResult<{ id: string; fileName: string; uploadUrl: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = prepareSchema.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid file." };
   const o = await verifiedOrigin(p.data.origin);
@@ -50,7 +50,7 @@ export async function prepareModelMediaAction(input: z.input<typeof prepareSchem
 }
 
 export async function completeModelMediaAction(id: string, driveFileId: string): Promise<MediaResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ id: id64, driveFileId: z.string().regex(/^[A-Za-z0-9_-]{5,200}$/) }).safeParse({ id, driveFileId });
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {
@@ -65,12 +65,12 @@ export async function completeModelMediaAction(id: string, driveFileId: string):
 }
 
 export async function failModelMediaAction(id: string): Promise<void> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   if (id64.safeParse(id).success) await failModelMedia(id);
 }
 
 async function run(fn: () => Promise<ModelMediaDTO[]>, fallback: string): Promise<MediaResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   try {
     const data = await fn();
     refresh();

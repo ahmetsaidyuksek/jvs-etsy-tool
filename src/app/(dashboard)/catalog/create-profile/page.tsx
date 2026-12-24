@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ProfileComposer, type ComposerModel } from "@/components/catalog/profile-composer";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { defaultStyleLabel } from "@/lib/brand-catalog/multi-profile";
 import { listCatalogStyles } from "@/lib/brand-catalog/tree";
@@ -12,7 +12,7 @@ type SearchParams = Record<string, string | string[] | undefined>;
 /** Katalog -> Profil olustur: bir ya da birden cok modelden profil (Style x Size x Color). */
 async function Content({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const sp = await searchParams;
   const [styles, links, photos] = await Promise.all([
     listCatalogStyles(),

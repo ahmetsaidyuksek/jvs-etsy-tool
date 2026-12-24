@@ -1,5 +1,17 @@
-/** Until business queries are scoped, only the migrated owner may reach them.
- * Keep this exact allowlist small; account and workspace pages have no shop reads. */
+export function workspacePath(path: string): boolean {
+  return ["/catalog", "/profiles", "/designs", "/colors", "/mockup-templates", "/activity", "/trash", "/api/profiles", "/sections", "/api/google/connect", "/api/google/callback", "/api/drive/file", "/api/drive/thumbnail/media", "/api/drive/thumbnail/file", "/api/drive/thumbnail/drive", "/api/drive/thumbnail/sku"]
+    .some(root => path === root || path.startsWith(root + "/"));
+}
+
+export function selectedShopPath(path: string): boolean {
+  return path.startsWith("/listings/") || path === "/api/bulk/export" ||
+    path.startsWith("/api/drive/thumbnail/listing-image/");
+}
+
+export function accessiblePath(path: string, selectedId: string | null, legacyBusiness: boolean) {
+  return path === "/new-product" || workspacePath(path) || isolatedAccountPath(path) || legacyBusiness ||
+    (selectedId !== null && (scopedShopPath(path) || (selectedId !== "all" && selectedShopPath(path))));
+}
 export function canAccessBusiness(session: { legacyAccess: boolean } | null): boolean {
   return session?.legacyAccess === true;
 }

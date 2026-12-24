@@ -16,7 +16,8 @@ export type { EtsyApi } from "./client";
 
 import { boundShopId, claimWorkspaceShop, CONNECTION_ID, isShopId } from "./workspace-shop";
 import { WorkspaceShopError } from "@/lib/workspace";
-import { syncLegacyShopRecord } from "./shop-registry";
+import { getBusinessScope } from "@/lib/business-scope";
+import { jobTokenStore, makeManagedShopTokenStore, ShopAccessError, syncLegacyShopRecord } from "./shop-registry";
 export { CONNECTION_ID } from "./workspace-shop";
 export { WorkspaceShopError } from "@/lib/workspace";
 export const ETSY_SCOPES = [
@@ -33,6 +34,23 @@ export type ConnectionStatus = {
 };
 
 export async function getConnectionStatus(): Promise<ConnectionStatus> {
+  const { shop, workspaceId, allShops } = await getBusinessScope();
+  if (allShops || !shop) return { connected: false, shopName: null, shopId: null, boundShopId: null, expiresAt: null };
+  if (shop.source === "managed") {
+    const row = await prisma.authWorkspaceShop.findFirst({
+      where: { id: shop.id, workspaceId, archivedAt: null, source: "managed", etsyShopId: shop.etsyShopId },
+      select: { credential: { select: { expiresAt: true } } },
+    });
+    if (!row) throw new ShopAccessError("unavailable");
+    return { connected: !!row.credential, shopName: shop.name, shopId: shop.etsyShopId,
+      boundShopId: shop.etsyShopId, expiresAt: row.credential?.expiresAt ?? null };
+  }
+  const status = await getLegacyConnectionStatus();
+  if (status.boundShopId !== shop.etsyShopId || (status.connected && status.shopId !== shop.etsyShopId)) throw new ShopAccessError("connectionChanged");
+  return status;
+}
+
+export async function getLegacyConnectionStatus(): Promise<ConnectionStatus> {
   const conn = await prisma.etsyConnection.findUnique({ where: { id: CONNECTION_ID }, select: { shopName: true, shopId: true, expiresAt: true } });
   return {
     connected: Boolean(conn),
@@ -60,6 +78,7 @@ export async function saveConnection(args: {
     expiresAt: args.tokens.expiresAt,
     scopes: args.scopes ?? ETSY_SCOPES.join(" "),
   };
+  if (!(await getBusinessScope()).session?.legacyAccess) throw new ShopAccessError("forbidden");
   await prisma.$transaction(async (tx) => {
     const shopId = await claimWorkspaceShop(tx, args.shopId);
     await syncLegacyShopRecord(tx, shopId, args.shopName, args.userId, false);
@@ -68,6 +87,7 @@ export async function saveConnection(args: {
 }
 
 export async function deleteConnection(expectedShopId?: string): Promise<void> {
+  if (!(await getBusinessScope()).session?.legacyAccess) throw new ShopAccessError("forbidden");
   await prisma.$transaction(async (tx) => {
     const conn = await tx.etsyConnection.findUnique({ where: { id: CONNECTION_ID }, select: { shopId: true, shopName: true, userId: true } });
     if (expectedShopId && conn?.shopId !== expectedShopId) throw new WorkspaceShopError("connectionChanged");
@@ -108,8 +128,17 @@ export function makeDbTokenStore(shopId: string, userId: string | null): EtsyTok
 
 /** Saklanan baglantiyla gercek istemci; baglanti yoksa EtsyNotConnectedError. */
 export async function getEtsy(): Promise<EtsyApi> {
+  const { shop, session, system, allShops } = await getBusinessScope();
+  if (allShops || !shop) throw new EtsyNotConnectedError("Select a connected Etsy shop to continue.");
+  if (shop.source === "managed") {
+    if (!session && !system) throw new ShopAccessError("forbidden");
+    const store = session ? makeManagedShopTokenStore(session, shop.id) : await jobTokenStore();
+    return new RealEtsyApi(store, shop.etsyShopId);
+  }
+  if (!system && !session?.legacyAccess) throw new ShopAccessError("forbidden");
   const conn = await prisma.etsyConnection.findUnique({ where: { id: CONNECTION_ID } });
   if (!conn) throw new EtsyNotConnectedError();
+  if (shop.etsyShopId !== conn.shopId) throw new ShopAccessError("connectionChanged");
   if (!isShopId(conn.shopId)) throw new WorkspaceShopError("noShop");
   const bound = await boundShopId();
   if (bound && bound !== conn.shopId) throw new WorkspaceShopError("shopMismatch");

@@ -2,16 +2,17 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { TrashList } from "@/components/trash/trash-list";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
+import { viewLabels } from "@/lib/view-labels";
 import { listTrash } from "@/lib/trash/service";
 
 async function TrashContent() {
   // Veritabani her istekte okunur; kalan gun hesabi derleme aninda sabitlenmemeli.
   await connection();
-  await requireSession();
-  const items = await listTrash();
-  return <TrashList items={items} />;
+  await requireOwnerWorkspaceSession();
+  const [items, labels] = await Promise.all([listTrash(), viewLabels()]);
+  return <TrashList readOnly={labels.allShops} items={items.map(item => ({ ...item, scopeLabel: labels.label(item.shopRecordId) }))} />;
 }
 
 async function TrashHeader() {

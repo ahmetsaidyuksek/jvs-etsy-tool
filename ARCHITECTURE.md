@@ -4,30 +4,19 @@
 
 Authentication now has independent user accounts, revocable database sessions and workspace memberships. Login/register are normal screens, with optional Google registration and login. An existing owner account is preserved by the additive migration. In an existing non-empty database, the explicitly reserved owner email may claim the original workspace only by proving the previous site password in the normal login form. An explicitly approved empty Preview reset may instead allow the first normal registration with no prior password (Vercel Preview protection stays enabled); server checks fail closed if any business rows exist. Public registration is closed in production while the app is being converted.
 
-Google identity uses separate OAuth settings, authorization code + PKCE, encrypted state, nonce and signature/audience/issuer validation. Google registration creates an independent workspace, never auto-merges with existing password accounts. Encrypted Etsy/Drive credentials remain unchanged. The seller's Drive backup excludes all Auth* records to prevent cross-account credential exposure.
+Google identity uses separate OAuth settings, authorization code + PKCE, encrypted state, nonce and signature/audience/issuer validation. Google registration creates an independent workspace, never auto-merges with existing password accounts. Encrypted Etsy/Drive credentials remain unchanged.
 
-All legacy business tables are still unscoped. Only the preserved owner workspace can access current business pages, APIs and actions. New accounts can use their own account and isolated workspace onboarding only; business features and marketplace connection remain blocked until database-level data ownership and per-workspace OAuth are implemented. Never expose unscoped business data to registered users. The user provided approval to add accounts, not to share the owner's old shop records.
+## Workspace data and shop selection
 
+The business scope resolves the session, workspace membership and signed shop preference for each request. Registry checks exclude archived connections from active selection. All Shops provides aggregated reads. Server actions validate a session-bound selection digest to catch stale tabs. Scheduled work resolves its workspace and optional shop through `withJobScope` and the current owner membership.
 
-The current workspace is pinned to its original verified Etsy shop ID. A first
-connection binds an empty workspace. An existing connection supplies the
-identity for older installations. The binding survives disconnect; a different
-shop is denied instead of mixing imported listings, sections, order history and
-shop-specific settings. An unbound disconnected installation with existing shop
-records needs an explicitly verified identity before reconnecting. No automatic
-data deletion or reassignment. Token refreshes compare the previously loaded
-encrypted refresh token to prevent stale connections overwriting new ones.
+The business migration assigns existing records to the preserved owner workspace. Shop-specific history requires an unambiguous verified shop. Catalog, profiles, designs and Drive belong to a workspace. Section mappings, shop profile overrides, generated mockups, listings, sales and sync records follow the shop selection. The scoped Prisma client applies ownership predicates and stamps new records. Identity services and the platform database client require explicit authorization and ownership checks.
 
-The binding uses the existing Setting table. No schema migration is required.
-Etsy listing ownership and draft-only/Preview write locks are unchanged.
+The original connection keeps its protected shop binding across disconnects. Each managed credential is encrypted with its workspace, record ID and token purpose. Refresh compares the previously loaded encrypted token. Listing ownership, draft-only publication and Preview write restrictions apply across shops. The product wizard validates the displayed target again before starting generation. Sales reports group orders by currency.
 
-Do not enable self-signup or a shop-switch selector until all repository reads,
-writes, search, media, backup/restore, background jobs are
-isolated and cross-workspace tests pass. Existing unscoped data belongs to
-the private owner only. New users cannot reuse the owner workspace cookie.
-Commercial Etsy access and all required individual consent must be in place
-before opening external seller connections. Public Etsy taxonomy/search remain
-separate from shop-authorized credentials.
+The weekly v3 seller backup runs per connected workspace. It includes active and archived shop history and approved business settings. Recovery requires an empty workspace target, matching migration history, registry identities and valid ownership links. Platform identities, credentials and marketplace bindings are provisioned separately. See [seller recovery](BACKUP.md) and [reviewed fields](src/lib/backup/policy.ts).
+
+Commercial Etsy access, seller consent and isolation verification remain release prerequisites for public onboarding.
 
 ## Flexible catalog
 

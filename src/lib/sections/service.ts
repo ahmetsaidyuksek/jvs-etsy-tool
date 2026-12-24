@@ -1,3 +1,4 @@
+import { bindShopSection, createLinkedFolder } from "./shop-binding";
 import "server-only";
 import { prisma } from "@/lib/db";
 import { DriveError, ensureFolderPath, getConnectionInfo, renameFile, trashFile } from "@/lib/drive";
@@ -188,7 +189,7 @@ export async function syncSectionsFromEtsyWith(api: EtsyApi): Promise<SyncSectio
     const match = byTitle.get(norm(title));
     if (match) {
       // Magazadaki bolumle eslesen yerel bolum de "imported" olur: Etsy'deki bolum degistirilemez/silinemez.
-      await prisma.section.update({ where: { id: match.id }, data: { etsySectionId: etsyId, origin: "imported" } });
+      await bindShopSection(match.id, etsyId, "imported");
       byTitle.delete(norm(title));
       result.linked++;
       continue;
@@ -199,9 +200,7 @@ export async function syncSectionsFromEtsyWith(api: EtsyApi): Promise<SyncSectio
     codes.add(code);
     try {
       const last = await prisma.section.aggregate({ _max: { sortOrder: true } });
-      const created = await prisma.section.create({
-        data: { name, code, etsySectionId: etsyId, origin: "imported", sortOrder: (last._max.sortOrder ?? -1) + 1 },
-      });
+      const created = await createLinkedFolder(name, code, (last._max.sortOrder ?? -1) + 1, etsyId);
       result.created++;
       const warning = await tryCreateFolder(created.id);
       if (warning) result.warnings.push(`${name}: ${warning}`);
@@ -211,17 +210,16 @@ export async function syncSectionsFromEtsyWith(api: EtsyApi): Promise<SyncSectio
     }
   }
 
-  result.localOnly = await prisma.section.count({ where: { etsySectionId: null } });
+  result.localOnly = (await prisma.section.findMany({ select: { id: true, etsySectionId: true } })).filter(s => !s.etsySectionId).length;
   return result;
 }
 
 /** Yerel bolumu mevcut bir Etsy bolumune baglar; bolum "imported" olur (Etsy'de degistirilemez). Yalnizca henuz bagsiz bolumde calisir. */
 export async function linkSectionToEtsy(sectionId: string, etsySectionId: string): Promise<boolean> {
-  const res = await prisma.section.updateMany({
-    where: { id: sectionId, etsySectionId: null },
-    data: { etsySectionId, origin: "imported" },
-  });
-  return res.count === 1;
+  const row = await prisma.section.findUnique({ where: { id: sectionId } });
+  if (!row || row.etsySectionId) return false;
+  await bindShopSection(sectionId, etsySectionId, "imported");
+  return true;
 }
 
 /** Etsy'de olup yerelde olmayan bolumden yerel "imported" bolum olusturur (+ Drive klasoru en iyi cabayla). */
@@ -237,9 +235,7 @@ export async function createImportedSectionFromEtsy(
   );
   try {
     const last = await prisma.section.aggregate({ _max: { sortOrder: true } });
-    const created = await prisma.section.create({
-      data: { name, code, etsySectionId, origin: "imported", sortOrder: (last._max.sortOrder ?? -1) + 1 },
-    });
+    const created = await createLinkedFolder(name, code, (last._max.sortOrder ?? -1) + 1, etsySectionId);
     return { id: created.id, warning: await tryCreateFolder(created.id) };
   } catch (err) {
     if (isUniqueViolation(err)) throw new SectionError(`Cannot create "${name}". Name or code conflict.`);

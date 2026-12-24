@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { isEtsySupportedLanguage, isTranslationLanguage } from "@/lib/translations/languages";
 import { saveProfileTemplate } from "@/lib/translations/service";
@@ -17,7 +17,7 @@ const schema = z.object({
 
 /** Profilin dil sablonunu kaydeder (bos kaydedilirse siler). Yerel; Etsy'ye hicbir sey gonderilmez. */
 export async function saveProfileTranslationAction(profileId: string, language: string, input: unknown): Promise<ProfileTranslationResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const id = z.string().min(1).max(64).safeParse(profileId);
   const data = schema.safeParse(input);
   if (!id.success || !isTranslationLanguage(language)) return { ok: false, error: "Invalid request." };

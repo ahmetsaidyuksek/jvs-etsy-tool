@@ -1,5 +1,6 @@
 "use client";
 
+import { storageKeyForView } from "@/lib/browser-scope";
 import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -98,7 +99,7 @@ const PANEL_EVENT = "panel-state-change";
 
 function readPanelRaw(storageKey: string): string | null {
   try {
-    return window.localStorage.getItem(storageKey);
+    return window.localStorage.getItem(storageKeyForView(storageKey, true));
   } catch {
     return null;
   }
@@ -136,7 +137,7 @@ export function usePanelState<K extends string>(storageKey: string, keys: readon
     const text = JSON.stringify(next);
     setFallback(text); // depolama yoksa da bu oturumda çalışsın
     try {
-      window.localStorage.setItem(storageKey, text);
+      window.localStorage.setItem(storageKeyForView(storageKey, true), text);
     } catch {
       // yok say
     }

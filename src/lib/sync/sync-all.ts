@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db";
+import { getBusinessScope } from "@/lib/business-scope";
 import { getEtsy } from "@/lib/etsy";
 import type { EtsyApi } from "@/lib/etsy";
 import type { EtsyListingState, EtsyShopListing } from "@/lib/etsy/types";
@@ -46,7 +47,7 @@ export function normalizeState(state: string): string {
 }
 
 /** Surec ici es zamanli calisma korumasi (HMR'de de korunsun diye globalThis). */
-const g = globalThis as unknown as { __etsySyncAllRunning?: boolean };
+const g = globalThis as unknown as { __etsySyncLocks?: Set<string> };
 
 export class SyncAlreadyRunningError extends Error {
   constructor() {
@@ -124,13 +125,16 @@ export async function runSyncAll(api: ReadOnlyEtsyApi): Promise<SyncSummary> {
 }
 
 export async function syncAllListingsFromEtsy(): Promise<SyncSummary> {
-  if (g.__etsySyncAllRunning) throw new SyncAlreadyRunningError();
-  g.__etsySyncAllRunning = true;
+  const { workspaceId, shopRecordId } = await getBusinessScope();
+  const key = JSON.stringify([workspaceId, shopRecordId]);
+  const locks = g.__etsySyncLocks ??= new Set<string>();
+  if (locks.has(key)) throw new SyncAlreadyRunningError();
+  locks.add(key);
   try {
     const summary = await runSyncAll(await getEtsy());
     await notifySyncSummary(summary);
     return summary;
   } finally {
-    g.__etsySyncAllRunning = false;
+    locks.delete(key);
   }
 }

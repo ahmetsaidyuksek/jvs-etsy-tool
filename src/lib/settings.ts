@@ -1,4 +1,19 @@
 import "server-only";
+
+async function activeSettings() {
+  const { shop, workspaceId, allShops } = await getBusinessScope();
+  if (shop?.source === "managed") {
+    return prisma.authWorkspaceShopSetting.findMany({
+      where: { workspaceId, shopRecordId: shop.id, shop: { archivedAt: null, workspaceId } },
+      select: { key: true, value: true },
+    });
+  }
+  if (!shop || allShops) return [];
+  return undefined;
+}
+import { invalidateShopData } from "@/lib/scoped-data";
+import { getBusinessScope } from "@/lib/business-scope";
+import { readShopOverrides } from "@/lib/profiles/shop-config";
 import { prisma } from "@/lib/db";
 import { MOCKUP_BADGES_KEY, parseBadges, sanitizeBadges, type MockupBadges } from "@/lib/mockups/badges";
 import {
@@ -55,7 +70,7 @@ export type ListingDefaults = {
 };
 
 export async function getListingDefaults(scopedRows?: {key:string;value:string}[]): Promise<ListingDefaults> {
-  const rows = scopedRows ?? await prisma.setting.findMany({
+  const rows = scopedRows ?? await activeSettings() ?? await prisma.setting.findMany({
     where: { key: { in: Object.values(SETTING_KEYS) } },
   });
   const map = new Map(rows.map((r) => [r.key, r.value]));
@@ -127,11 +142,25 @@ export function defaultsPatch(d: ListingDefaults, scope: ListingDefaultsScope = 
 export async function applyDefaultsToDrafts(d: ListingDefaults, scope: ListingDefaultsScope = "all"): Promise<ApplyDefaultsResult> {
   const patch = defaultsPatch(d, scope);
   if (Object.keys(patch).length === 0) return { listings: 0, profiles: 0, markedDirty: 0 };
+  const context = await getBusinessScope();
+  const { workspaceId, shopRecordId } = context;
+  if (!shopRecordId) throw new Error("Select a shop before applying defaults.");
   const where = { origin: "app", state: "draft" };
   // Update already-unsynced drafts first; newly marked dirty drafts must not count twice.
   const rest = (await prisma.listing.updateMany({ where: { ...where, syncStatus: { not: "synced" } }, data: patch })).count;
   const markedDirty = (await prisma.listing.updateMany({ where: { ...where, syncStatus: "synced" }, data: { ...patch, syncStatus: "dirty" } })).count;
-  const profiles = (await prisma.listingProfile.updateMany({ data: patch })).count;
+  const rows = await prisma.listingProfile.findMany({ select: { id: true } });
+  await prisma.$transaction(async tx => {
+    for (const { id: profileId } of rows) {
+      const key = { workspaceId, shopRecordId, profileId };
+      const where = { workspaceId_shopRecordId_profileId: key };
+      const config = await tx.shopProfileConfig.findUnique({ where });
+      const overrides = JSON.stringify({ ...readShopOverrides(config?.overrides ?? "{}"), ...patch });
+      await tx.shopProfileConfig.upsert({ where, create: { ...key, overrides }, update: { overrides } });
+    }
+  });
+  invalidateShopData(context);
+  const profiles = rows.length;
   return { listings: markedDirty + rest, profiles, markedDirty };
 }
 
@@ -146,7 +175,7 @@ export const FEE_SETTING_KEYS = {
 } as const;
 
 export async function getFeeConfig(scopedRows?: {key:string;value:string}[]): Promise<Required<EtsyFeeConfig>> {
-  const rows = scopedRows ?? await prisma.setting.findMany({ where: { key: { in: Object.values(FEE_SETTING_KEYS) } } });
+  const rows = scopedRows ?? await activeSettings() ?? await prisma.setting.findMany({ where: { key: { in: Object.values(FEE_SETTING_KEYS) } } });
   const map = new Map(rows.map((r) => [r.key, r.value]));
   const num = (key: string, fallback: number): number => {
     const raw = map.get(key);
@@ -227,6 +256,7 @@ export const DEFAULT_COSTS: CostDefaults = { print: 0, packaging: 0, shipping: 0
 export const COSTS_KEY = "cost_defaults";
 
 export async function getCostDefaults(scopedRows?:{key:string;value:string}[]): Promise<CostDefaults> {
+  scopedRows ??= await activeSettings();
   const raw = scopedRows ? scopedRows.find(r=>r.key===COSTS_KEY)?.value : (await prisma.setting.findUnique({ where: { key: COSTS_KEY } }))?.value;
   try {
     const v = JSON.parse(raw ?? "{}") as Partial<Record<keyof CostDefaults, unknown>>;

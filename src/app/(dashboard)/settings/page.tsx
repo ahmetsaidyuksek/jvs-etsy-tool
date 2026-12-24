@@ -178,7 +178,7 @@ async function SettingsContent({ searchParams,session,recordId,legacy }: { searc
           <CostCard initial={costDefaults} recordId={recordId} />
         </div>
       ) },
-    ...(session.legacyAccess?[{id:"drive",label:t("st.tabs.drive"),content:<SharedDriveSettings connected={gconnected} error={gerror}/>}]:[]),
+    {id:"drive",label:t("st.tabs.drive"),content:<SharedDriveSettings connected={gconnected} error={gerror}/>},
     ...(syncStatus?[{id:"sync",anchors:["senkron"],label:t("st.tabs.sync"),content:<SyncStatusSection initial={syncStatus}/> }]:[]),
   ];
   // Baglanti donusu (?connected / ?error / ?gconnected / ?gerror) ilgili sekmede acilir.
@@ -224,7 +224,7 @@ async function SettingsPageContent({
   const selected=state.shops.find(s=>s.id===state.view.selectedId&&!s.archivedAt);
   const sp=await searchParams;
   const recordId=selected?.id??null;
-  if(!selected&&!state.view.legacyBusiness)return <div className="mx-auto w-full max-w-[1800px] space-y-6"><SettingsHeader/><SettingsShopChooser shops={state.shops.filter(s=>!s.archivedAt).map(s=>({id:s.id,name:s.name??s.etsyShopId}))}/>{session.legacyAccess&&<SharedDriveSettings connected={sp.gconnected==="1"} error={typeof sp.gerror==="string"?sp.gerror:null}/>}</div>;
+  if(!selected&&!state.view.legacyBusiness)return <div className="mx-auto w-full max-w-[1800px] space-y-6"><SettingsHeader/><SettingsShopChooser shops={state.shops.filter(s=>!s.archivedAt).map(s=>({id:s.id,name:s.name??s.etsyShopId}))}/>{<SharedDriveSettings connected={sp.gconnected==="1"} error={typeof sp.gerror==="string"?sp.gerror:null}/>}</div>;
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <Suspense fallback={<Skeleton className="h-12 w-64" />}>

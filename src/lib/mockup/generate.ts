@@ -1,4 +1,6 @@
 import "server-only";
+import { getBusinessScope } from "@/lib/business-scope";
+
 import { listingModelPhotos } from "@/lib/brand-catalog/media";
 import { parseVariationModel } from "@/lib/variations/model";
 import { parseIdList, profileModelIds } from "@/lib/brand-catalog/multi-profile";
@@ -156,8 +158,11 @@ async function ensureRunFolder(skuId: string, profileId: string): Promise<{ id: 
   try {
     const skuFolder = await ensureSkuFolder(skuId);
     const folderName = profileFolderName(profile.name);
-    const folder = await ensureFolderPath(skuFolder.driveFolderId, folderName);
-    return { id: folder.id, path: `${ROOT_FOLDER_NAME} / ${sku.section.name} / ${sku.code} / ${folderName}` };
+    const { shop } = await getBusinessScope();
+    if (!shop) throw new Error("Select a shop to generate mockups.");
+    const shopFolder = await ensureFolderPath(skuFolder.driveFolderId, "Shop " + shop.etsyShopId);
+    const folder = await ensureFolderPath(shopFolder.id, folderName);
+    return { id: folder.id, path: `${ROOT_FOLDER_NAME} / ${sku.section.name} / ${sku.code} / Shop ${shop.etsyShopId} / ${folderName}` };
   } catch (err) {
     throw new UploadError(message(err, "Could not prepare Drive folder."));
   }

@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { DriveError, downloadFile, getFileThumbnail } from "./client";
 
 const FALLBACK_MAX_BYTES = 5 * 1024 * 1024;
-// Ayni kimlik ayni dosyayi gosterir (dosya degisirse kimlik de degisir): tarayici 7 gun tutar, sonra arka planda yeniler.
-const CACHE = "private, max-age=604800, stale-while-revalidate=86400";
+// Authorize each request after workspace or shop switches.
+const CACHE = "private, no-store";
 
 export function thumbError(message: string, status: number) {
   return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });

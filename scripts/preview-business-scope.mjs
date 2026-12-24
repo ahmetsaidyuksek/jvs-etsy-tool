@@ -1,0 +1,35 @@
+// This release changes only the staging schema, after Next has built successfully.
+// Never run a general migration queue or fall back to a production credential.
+import { readFile } from "node:fs/promises";
+import { createClient } from "@libsql/client";
+import { databaseTarget } from "../src/lib/database-target.ts";
+
+const env = process.env;
+const migration = "20270113000000_business_scope";
+if (env.VERCEL_ENV === "preview" && env.VERCEL_GIT_COMMIT_REF === "preview") {
+  const target = databaseTarget(env, () => { throw new Error("A dedicated staging database is required"); });
+  const sql = await readFile(new URL("../prisma/migrations/" + migration + "/migration.sql", import.meta.url), "utf8");
+  const db = createClient(target);
+  try {
+    const tx = await db.transaction("write");
+    try {
+      const history = await tx.execute("SELECT name FROM _app_migrations");
+      const versions = new Set(history.rows.map(row => row.name));
+      if (!versions.has(migration)) {
+        if (!versions.has("20270112000000_workspace_shop_settings")) throw new Error("Unexpected staging schema");
+        await tx.executeMultiple(sql);
+        await tx.execute({
+          sql: "INSERT INTO _app_migrations(name, applied_at) VALUES (?, ?)",
+          args: [migration, new Date().toISOString()],
+        });
+      }
+      await tx.commit();
+      console.log("Preview business scope schema ready");
+    } catch (error) {
+      if (!tx.closed) await tx.rollback();
+      throw error;
+    }
+  } finally {
+    db.close();
+  }
+}

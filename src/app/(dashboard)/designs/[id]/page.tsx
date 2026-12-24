@@ -4,7 +4,7 @@ import { ArrowLeft, Upload } from "lucide-react";
 import { SkuGrid } from "@/components/skus/sku-grid";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
 import { listSkuCards } from "@/lib/repositories/skus";
@@ -12,7 +12,7 @@ import { listSkuCards } from "@/lib/repositories/skus";
 export const instant = false;
 
 export default async function DesignSectionPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const { id } = await params;
   const [{ t }, section] = await Promise.all([
     getT(),

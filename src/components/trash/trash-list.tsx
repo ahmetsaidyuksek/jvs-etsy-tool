@@ -26,7 +26,7 @@ function summary(item: TrashItemDTO, t: TFunction): string {
   return parts.join(" · ");
 }
 
-export function TrashList({ items }: { items: TrashItemDTO[] }) {
+export function TrashList({ items, readOnly }: { items: (TrashItemDTO & {scopeLabel:string})[]; readOnly:boolean }) {
   const router = useRouter();
   const t = useT();
   const locale = useLocale();
@@ -84,10 +84,11 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm text-muted-foreground tabular-nums">{t("trashUi.list.recordCount", { count: items.length })}</span>
-        <Button variant="outline" size="sm" disabled={pending} onClick={() => setEmptyOpen(true)}>
+        <Button variant="outline" size="sm" disabled={pending||readOnly} onClick={() => setEmptyOpen(true)}>
           <Trash2 /> {t("trashUi.list.emptyTrash")}
         </Button>
       </div>
+      {readOnly&&<p className="text-sm text-muted-foreground">{t("shops.choose")}</p>}
       <ul className="divide-y rounded-xl border">
         {items.map((item) => (
           <li key={item.id} className="flex flex-wrap items-center gap-3 p-3">
@@ -95,7 +96,7 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary">{t(`trashUi.kind.${item.kind}`)}</Badge>
                 <span className="truncate font-medium" title={item.label}>
-                  {item.label}
+                  {item.label} · {item.scopeLabel}
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
@@ -108,10 +109,10 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
               </p>
             </div>
             <div className="flex gap-2">
-              <Button size="sm" busy={pending} disabled={pending} onClick={() => restore(item)}>
+              <Button size="sm" busy={pending} disabled={pending||readOnly} onClick={() => restore(item)}>
                 <RotateCcw /> {t("trashUi.list.restore")}
               </Button>
-              <Button size="sm" variant="outline" disabled={pending} onClick={() => setPurge(item)}>
+              <Button size="sm" variant="outline" disabled={pending||readOnly} onClick={() => setPurge(item)}>
                 <Trash2 /> {t("trashUi.list.purge")}
               </Button>
             </div>

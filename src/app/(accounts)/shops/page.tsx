@@ -57,9 +57,9 @@ async function ShopsContent({searchParams}:{searchParams:Params}) {
           <CardDescription>Etsy #{shop.etsyShopId}{shop.source==="legacy"?" · "+t("shops.primary"):""}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {shop.source==="legacy"&&!shop.archivedAt&&session.legacyAccess
-            ? <SelectShopButton id={shop.id} label={t("shops.openPrimary")} icon="open"/>
-            : <p className="text-xs text-muted-foreground">{shop.archivedAt?t("shops.archiveHint"):t("shops.dataLater")}</p>}
+          {!shop.archivedAt&&(shop.source!=="legacy"||session.legacyAccess)
+            ? <SelectShopButton id={shop.id} label={t("shops.choose")} icon="open"/>
+            : <p className="text-xs text-muted-foreground">{shop.archivedAt?t("shops.archiveHint"):t("shops.unavailable")}</p>}
           <ShopActions id={shop.id} archived={!!shop.archivedAt}/>
         </CardContent>
       </Card>)}

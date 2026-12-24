@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { prisma, sharedPrisma } from "@/lib/db";
 import { copyProfileName, partitionCopyable } from "@/lib/copy/plan";
 import { copyFile, getConnectionInfo } from "@/lib/drive";
 import { UploadError, errorMessage as message } from "@/lib/uploads/core";
@@ -35,7 +35,7 @@ async function inBatches<T>(items: readonly T[], size: number, fn: (item: T) => 
  * Tek tek dosya hatasi kopyalamayi durdurmaz (uyari olur).
  */
 export async function copyProfile(sourceId: string, opts: { withMedia: boolean }): Promise<CopyProfileResult | null> {
-  const src = await prisma.listingProfile.findUnique({
+  const src = await sharedPrisma.listingProfile.findUnique({
     where: { id: sourceId },
     include: {
       media: { orderBy: [{ rank: "asc" }, { createdAt: "asc" }] },

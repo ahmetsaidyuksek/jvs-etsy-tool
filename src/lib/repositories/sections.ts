@@ -1,3 +1,4 @@
+import { bindShopSection } from "@/lib/sections/shop-binding";
 import "server-only";
 import { prisma } from "@/lib/db";
 import { formatSkuCode, pickFreeSkuNumbers } from "@/lib/sections/code";
@@ -57,11 +58,5 @@ export async function listSectionCodes(): Promise<string[]> {
 export async function recordEtsySectionCreated(sectionId: string, etsySectionId: string | number): Promise<void> {
   const etsyId = String(etsySectionId).trim();
   if (!/^[1-9][0-9]{0,18}$/.test(etsyId)) throw new Error("Invalid Etsy section ID.");
-  const res = await prisma.section.updateMany({
-    where: { id: sectionId, origin: "app", etsySectionId: null },
-    data: { etsySectionId: etsyId, etsyCreatedAt: new Date() },
-  });
-  if (res.count !== 1) {
-    throw new Error("Cannot save Etsy section ID. Section missing, imported or already linked.");
-  }
+  await bindShopSection(sectionId, etsyId, "app");
 }

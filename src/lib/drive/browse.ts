@@ -2,9 +2,11 @@
 // Tum Drive izni (drive) varsa Drive'im, Benimle paylasilanlar ve Uygulama klasoru gezilir; yalnizca drive.file varsa
 // uygulama kendi dosyalarini gorur (pencerede yeniden baglanma uyarisi ve "Google'dan sec" yedegi).
 import "server-only";
+import { getBusinessScope } from "@/lib/business-scope";
+import { encrypt } from "@/lib/crypto";
 import { DriveError, FOLDER_MIME, driveJson, getConnectionInfo, getFile, hasFullDrive } from "@/lib/drive";
 
-export type BrowseItem = { id: string; name: string; mimeType: string; isFolder: boolean; sizeBytes: number | null; modifiedTime: string | null };
+export type BrowseItem = { thumbnailGrant?: string; id: string; name: string; mimeType: string; isFolder: boolean; sizeBytes: number | null; modifiedTime: string | null };
 export type BrowseScope = "my" | "shared" | "app";
 export type BrowseResult = {
   folder: { id: string; name: string } | null;
@@ -84,5 +86,12 @@ export async function browseDrive(opts: { folderId?: string | null; query?: stri
   const path: { id: string; name: string }[] = query || shared ? [] : await pathTo(folderId, scope === "app" ? rootId : null);
   // drive.file ile kok klasorun adi okunamayabilir: baglantidaki adi kullan
   if (!query && !shared && path.length === 0 && rootId && folderId === rootId) path.push({ id: rootId, name: conn.rootFolderName ?? "Drive" });
+  const { workspaceId, accountId } = await getBusinessScope();
+  const expires = Date.now() + 30 * 60_000;
+  for (const item of items) {
+    if (/^(image|video)\//.test(item.mimeType)) {
+      item.thumbnailGrant = encrypt(JSON.stringify(["drive-thumbnail", workspaceId, accountId, item.id, expires]));
+    }
+  }
   return { folder: path.at(-1) ?? null, path, items, rootId, truncated, full, scope };
 }

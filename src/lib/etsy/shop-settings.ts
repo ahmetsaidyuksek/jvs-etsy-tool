@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import type { AuthSession } from "@/lib/auth/store";
 import { authorizeShopSession, ShopAccessError } from "./shop-registry";
 import type { Prisma } from "@/generated/prisma/client";
-import { getConnectionStatus, type ConnectionStatus } from "./index";
+import { getLegacyConnectionStatus, type ConnectionStatus } from "./index";
 import { currentShopState } from "./shop-view";
 import { needsEmailVerification } from "@/lib/auth/email-policy";
 
@@ -40,7 +40,7 @@ export async function writeManagedSettings(session:Principal,id:string,entries:r
 }
 export async function selectedConnectionStatus(session:AuthSession,id:string|null):Promise<ConnectionStatus>{
   if(needsEmailVerification(session))throw new ShopAccessError("forbidden");
-  if(id===null){if(!session.legacyAccess)throw new ShopAccessError("forbidden");return getConnectionStatus();}
+  if(id===null){if(!session.legacyAccess)throw new ShopAccessError("forbidden");return getLegacyConnectionStatus();}
   const shop=await prisma.$transaction(async tx=>{
     await authorizeShopSession(tx,session);
     return tx.authWorkspaceShop.findUnique({where:{workspaceId_id:{workspaceId:session.workspaceId,id}},select:{etsyShopId:true,name:true,source:true,archivedAt:true,credential:{select:{expiresAt:true}}}});
@@ -48,7 +48,7 @@ export async function selectedConnectionStatus(session:AuthSession,id:string|nul
   if(!shop||shop.archivedAt)throw new ShopAccessError("unavailable");
   if(shop.source==="legacy"){
     if(!session.legacyAccess)throw new ShopAccessError("forbidden");
-    const status=await getConnectionStatus();
+    const status=await getLegacyConnectionStatus();
     if(status.boundShopId!==shop.etsyShopId)throw new ShopAccessError("connectionChanged");
     return status;
   }

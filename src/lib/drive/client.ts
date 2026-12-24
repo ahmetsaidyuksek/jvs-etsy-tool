@@ -1,4 +1,6 @@
 import "server-only";
+import { getBusinessScope } from "@/lib/business-scope";
+
 import { getAccessToken, getConnectionInfo, setRootFolder } from "./connection";
 import { DriveError, NOT_CONNECTED } from "./errors";
 import { getGoogleConfig } from "./oauth";
@@ -169,7 +171,8 @@ const THUMB_LINK_TTL_MS = 30 * 60 * 1000;
 const thumbLinks = new Map<string, { link: string | null; at: number }>();
 
 async function thumbnailLinkOf(fileId: string, fresh: boolean): Promise<string | null> {
-  const hit = thumbLinks.get(fileId);
+  const key = (await getBusinessScope()).workspaceId + ":" + fileId;
+  const hit = thumbLinks.get(key);
   if (!fresh && hit && Date.now() - hit.at < THUMB_LINK_TTL_MS) return hit.link;
   const meta = await driveJson<{ thumbnailLink?: string }>(`/files/${encodeURIComponent(assertId(fileId))}`, {
     fields: "thumbnailLink",
@@ -177,7 +180,7 @@ async function thumbnailLinkOf(fileId: string, fresh: boolean): Promise<string |
   });
   const link = meta.thumbnailLink ?? null;
   if (thumbLinks.size > 2000) thumbLinks.clear();
-  thumbLinks.set(fileId, { link, at: Date.now() });
+  thumbLinks.set(key, { link, at: Date.now() });
   return link;
 }
 

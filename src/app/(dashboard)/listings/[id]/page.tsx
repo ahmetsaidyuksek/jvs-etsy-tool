@@ -194,6 +194,7 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
         readOnly={listing.origin === "imported"}
         willDetachFromProfile={listing.profileId != null && !listing.lockedGroups.includes("pricing")}
         listingId={listing.id}
+        currencyCode={listing.currencyCode}
         initial={formValuesFromListing(listing)}
         options={options}
         hints={buildDefaultHints(defaults, options)}

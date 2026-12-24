@@ -1,5 +1,6 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { createHash } from "node:crypto";
+import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { authKey, SESSION_MAX_AGE } from "@/lib/session-token";
 import type { AuthSession } from "@/lib/auth/store";
@@ -21,8 +22,9 @@ export function resolveShopView(shops: Shop[], preference: string | undefined, l
     if (legacyAccess && !shops.length) return { selectedId: null, legacyBusiness: true };
     return { selectedId: ALL_SHOPS, legacyBusiness: false };
   }
-  const selected = shops.find(s => s.id === preference && !s.archivedAt);
-  if (preference === ALL_SHOPS || !selected) return { selectedId: ALL_SHOPS, legacyBusiness: false };
+  const selected = shops.find(s => s.id === preference && !s.archivedAt && (s.source === "managed" || (s.source === "legacy" && legacyAccess)));
+  if (preference === ALL_SHOPS) return { selectedId: ALL_SHOPS, legacyBusiness: false };
+  if (!selected) return { selectedId: null, legacyBusiness: false };
   return { selectedId: selected.id, legacyBusiness: legacyAccess && selected.source === "legacy" };
 }
 
@@ -36,17 +38,29 @@ export async function encodeShopView(session: Principal, selection: string) {
 export async function decodeShopView(session: Principal, value: string | undefined): Promise<string | undefined> {
   if (value === undefined) return undefined;
   try {
-    if (!value || value.length > 1200) return ALL_SHOPS;
+    if (!value || value.length > 1200) return "";
     const key = await authKey("shop-view-v1:" + session.tokenHash);
-    if (!key) return ALL_SHOPS;
+    if (!key) return "";
     const { payload } = await jwtVerify(value, key, { algorithms: ["HS256"], requiredClaims: ["iat", "exp"], maxTokenAge: SESSION_MAX_AGE });
-    return typeof payload.selection === "string" && payload.selection.length <= 128 ? payload.selection : ALL_SHOPS;
-  } catch { return ALL_SHOPS; }
+    return typeof payload.selection === "string" && payload.selection.length <= 128 ? payload.selection : "";
+  } catch { return ""; }
 }
 
 export async function readShopState(session: AuthSession, preferenceCookie: string | undefined) {
   const [shops, preference] = await Promise.all([listWorkspaceShops(session), decodeShopView(session, preferenceCookie)]);
   return { shops, view: resolveShopView(shops, preference, session.legacyAccess) };
+}
+
+// The browser receives only a digest, never the session token or its database key.
+export function mutationScope(session: AuthSession, view: ShopView) {
+  return createHash("sha256").update(JSON.stringify([session.tokenHash, session.workspaceId, view.selectedId, view.legacyBusiness])).digest("hex");
+}
+
+export async function assertMutationScope(session: AuthSession, view: ShopView) {
+  const requestHeaders = await headers();
+  if ((requestHeaders.has("next-action") || requestHeaders.has("x-jvs-scope")) && requestHeaders.get("x-jvs-scope") !== mutationScope(session, view)) {
+    throw new Error("Shop selection changed");
+  }
 }
 
 export async function currentShopState(session: AuthSession) {

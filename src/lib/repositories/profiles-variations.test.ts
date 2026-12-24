@@ -175,7 +175,7 @@ describe("repository gidiş-dönüşü (eski 2 varyasyonlu form ↔ genel model)
       } as ProfileInput,
     ]);
     assert.deepEqual(res, { created: 1, updated: 0 });
-    const p = (await prisma.listingProfile.findUnique({ where: { name: "İçe aktarılan" } }))!;
+    const p = (await prisma.listingProfile.findFirst({ where: { workspaceId: "owner", name: "İçe aktarılan" } }))!;
     assert.ok(p.variationsJson);
     const dto = (await repo.getProfile(p.id))!;
     assert.equal(dto.variationModel.priceMode, "all");

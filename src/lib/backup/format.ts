@@ -1,15 +1,25 @@
 // Yedek: saf (DB'siz) mantik. Serilestirme, dosya adi, saklama secimi.
 
-export const BACKUP_FORMAT_VERSION = 1;
+export const BACKUP_FORMAT_VERSION = 3;
+export const MAX_BACKUP_JSON_BYTES = 128 * 1024 * 1024;
 export const BACKUP_KEEP = 8;
 export const BACKUP_FOLDER_NAME = "Backups";
 export const BACKUP_FILE_PREFIX = "etsy-yedek-";
 
 export type BackupField = { name: string; type: string };
 export type BackupTable = { fields: BackupField[]; rows: Record<string, unknown>[] };
+export type SellerScope = {
+  environment: "development" | "preview" | "production";
+  workspaceId: string;
+  workspaceCreatedAt: string;
+  legacyShopId: string | null;
+  shops: { id: string; etsyShopId: string; source: string }[];
+};
 export type BackupFile = {
   format: "etsy-backup";
   version: number;
+  scope: SellerScope;
+  omittedSettings: number;
   createdAt: string;
   migrations: string[];
   tables: Record<string, BackupTable>;
@@ -39,6 +49,8 @@ export function serializeRow(row: Record<string, unknown>): Record<string, unkno
 
 export function buildBackup(args: {
   createdAt: Date;
+  scope: SellerScope;
+  omittedSettings: number;
   migrations: string[];
   tables: Record<string, { fields: BackupField[]; rows: Record<string, unknown>[] }>;
 }): BackupFile {
@@ -50,6 +62,8 @@ export function buildBackup(args: {
   return {
     format: "etsy-backup",
     version: BACKUP_FORMAT_VERSION,
+    scope: args.scope,
+    omittedSettings: args.omittedSettings,
     createdAt: args.createdAt.toISOString(),
     migrations: args.migrations,
     tables,
@@ -63,17 +77,22 @@ export function backupStamp(d: Date): string {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}-${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}`;
 }
 
-export function backupFileName(d: Date, ext: "json" | "json.gz" | "json.gz.enc" = "json"): string {
-  return `${BACKUP_FILE_PREFIX}${backupStamp(d)}.${ext}`;
+function sellerPrefix(scope: SellerScope): string {
+  return `${BACKUP_FILE_PREFIX}v${BACKUP_FORMAT_VERSION}-${scope.environment}-${scope.workspaceId}-${Date.parse(scope.workspaceCreatedAt)}-`;
 }
 
-export function isBackupName(name: string): boolean {
-  return /^etsy-yedek-\d{4}-\d{2}-\d{2}-\d{4}\.json\.gz\.enc$/.test(name);
+export function backupFileName(d: Date, scope: SellerScope): string {
+  return `${sellerPrefix(scope)}${backupStamp(d)}.json.gz.enc`;
 }
 
 /** Saklama: yedek adli dosyalari yeniden eskiye siralar, `keep` kadarini tutar, fazlasini dondurur. */
-export function selectBackupsToDelete<T extends { name: string; modifiedTime?: string }>(files: T[], keep = BACKUP_KEEP): T[] {
-  const backups = files.filter((f) => isBackupName(f.name));
+export function selectBackupsToDelete<T extends { name: string; modifiedTime?: string }>(
+  files: T[], scope: SellerScope, keep = BACKUP_KEEP,
+): T[] {
+  const prefix = sellerPrefix(scope);
+  const backups = files.filter(({ name }) =>
+    name.startsWith(prefix) && /^\d{4}-\d{2}-\d{2}-\d{4}\.json\.gz\.enc$/.test(name.slice(prefix.length)),
+  );
   // Ad zaman damgasi icerir; ayni adda modifiedTime ile ayristirilir.
   backups.sort((a, b) =>
     a.name === b.name ? (b.modifiedTime ?? "").localeCompare(a.modifiedTime ?? "") : b.name.localeCompare(a.name),

@@ -4,6 +4,8 @@ import { purgeOldActivity } from "@/lib/activity/service";
 import { purgeExpired } from "@/lib/trash/service";
 import { runNightlySyncCheck } from "@/lib/sync-ops/nightly";
 import { checkNewOrders, notify, purgeOldNotifications } from "@/lib/notifications/service";
+import { platformPrisma } from "@/lib/db";
+import { withJobScope } from "@/lib/business-scope";
 import { syncSales } from "@/lib/sales/service";
 
 export const maxDuration = 60;
@@ -29,23 +31,63 @@ export async function GET(request: Request) {
   if (!safeEqual(auth, `Bearer ${secret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const startedAt = Date.now();
+  // Stable ordering plus a daily rotating first target prevents one slow
+  // connection from starving the same workspaces on every invocation.
+  const deadline = Date.now() + 51_000;
+  const result = { processed: 0, deferred: 0, failures: 0, purged: 0, activityPurged: 0, notificationsPurged: 0 };
   try {
-    const purged = await purgeExpired();
-    // Etkinlik gunlugu (Gunluk) 90 gun saklanir; ayni gunluk cron'da temizlenir.
-    const activityPurged = await purgeOldActivity();
-    // Gece senkron kontrolu: planlar yalnizca HESAPLANIR ve kaydedilir (Etsy/Drive'a yazilmaz, hicbir sey uygulanmaz).
-    // Temizligi bozmaz (kendi icinde hata yutar); maxDuration'a sigmak icin sure butcesi sinirlidir.
-    const syncCheck = await runNightlySyncCheck({ budgetMs: Math.max(5_000, Math.min(25_000, 52_000 - (Date.now() - startedAt))) });
-    // Bildirimler: senkron sorunlari, yeni siparisler (yalnizca okuma) ve eski bildirim temizligi. Hatalar yutulur.
-    if (!("error" in syncCheck) && syncCheck.issues + syncCheck.errors > 0) {
-      await notify({ kind: "syncIssues", vars: { issues: syncCheck.issues, errors: syncCheck.errors }, href: "/settings#sync", dedupeKey: `syncIssues:${new Date().toISOString().slice(0, 10)}` });
+    const workspaces = await platformPrisma.authWorkspace.findMany({
+      orderBy: { id: "asc" },
+      select: {
+        id: true,
+        shops: { where: { archivedAt: null }, select: { id: true }, orderBy: { id: "asc" } },
+      },
+    });
+    const targets = workspaces.flatMap(workspace =>
+      [null, ...workspace.shops.map(shop => shop.id)].map(shopId => ({ workspaceId: workspace.id, shopId }))
+    );
+    const day = Math.floor(Date.now() / 86_400_000);
+    const offset = targets.length ? day % targets.length : 0;
+    for (const target of [...targets.slice(offset), ...targets.slice(0, offset)]) {
+      if (deadline - Date.now() < 4_000) break;
+      try {
+        await withJobScope(target.workspaceId, target.shopId, async () => {
+          // Null targets clean workspace-only records and never connect to Etsy.
+          result.purged += await purgeExpired();
+          result.activityPurged += await purgeOldActivity();
+          result.notificationsPurged += await purgeOldNotifications();
+          if (!target.shopId) return;
+          const budgetMs = Math.min(12_000, deadline - Date.now() - 8_000);
+          if (budgetMs < 1_000) {
+            result.deferred++;
+            return;
+          }
+          const check = await runNightlySyncCheck({ budgetMs });
+          if ("error" in check) result.failures++;
+          else if (check.issues + check.errors > 0) {
+            await notify({
+              kind: "syncIssues", vars: { issues: check.issues, errors: check.errors },
+              href: "/settings#sync", dedupeKey: "syncIssues:" + new Date().toISOString().slice(0, 10),
+            });
+          }
+          if (deadline - Date.now() < 7_000) {
+            result.deferred++;
+            return;
+          }
+          await checkNewOrders({ force: true });
+          if (deadline - Date.now() < 5_000) {
+            result.deferred++;
+            return;
+          }
+          await syncSales();
+        });
+      } catch {
+        result.failures++;
+      }
+      result.processed++;
     }
-    const orders = await checkNewOrders({ force: true });
-    // Satis sayfasi: siparisler (yalnizca okuma; alici bilgisi saklanmaz). Hata gece isini durdurmaz.
-    const sales = await syncSales().catch((err: unknown) => ({ error: err instanceof Error ? err.message.slice(0, 200) : "error" }));
-    const notificationsPurged = await purgeOldNotifications().catch(() => 0);
-    return NextResponse.json({ ok: true, purged, activityPurged, syncCheck, orders, sales, notificationsPurged }, { headers: { "Cache-Control": "no-store" } });
+    result.deferred += targets.length - result.processed;
+    return NextResponse.json({ ok: result.failures === 0, ...result }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Cleanup failed." }, { status: 500 });
   }

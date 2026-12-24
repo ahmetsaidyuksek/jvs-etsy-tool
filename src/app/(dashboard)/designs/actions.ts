@@ -4,7 +4,7 @@ import { DESIGN_ROLES } from "@/lib/design-roles";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { HASH_RE, type KnownDuplicate } from "@/lib/uploads/checks/duplicates";
 import { requestOrigin, verifiedOrigin } from "@/lib/uploads/origin";
 import { completeReplace, prepareDesignFile, type PreparedDesignFile } from "@/lib/uploads/sku-edit";
@@ -28,7 +28,7 @@ function fail(err: unknown, fallback: string): { ok: false; error: string } {
 }
 
 export async function prepareUploadAction(input: PrepareUploadInput): Promise<UploadActionResult<PrepareUploadResult>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = prepareUploadSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid value." };
   const o = await verifiedOrigin(parsed.data.origin);
@@ -56,7 +56,7 @@ export async function prepareUploadAction(input: PrepareUploadInput): Promise<Up
 
 /** Var olan SKU'ya yeni tasarımlar ekler (N+1...). */
 export async function prepareAddDesignsAction(input: AddDesignsInput): Promise<UploadActionResult<{ sku: PreparedSku }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = addDesignsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid value." };
   const o = await verifiedOrigin(parsed.data.origin);
@@ -83,7 +83,7 @@ const idSchema = z.string().min(1).max(64);
 const driveIdSchema = z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, "Invalid Drive ID.");
 
 export async function completeFileAction(input: { skuFileId: string; driveFileId: string; contentHash?: string | null }): Promise<UploadActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.object({ skuFileId: idSchema, driveFileId: driveIdSchema, contentHash: z.string().regex(HASH_RE).nullish() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid value." };
   try {
@@ -95,7 +95,7 @@ export async function completeFileAction(input: { skuFileId: string; driveFileId
 }
 
 export async function failFileAction(skuFileId: string, message?: string): Promise<UploadActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   void message; // Mesaj yalnızca istemcide gösterilir; veritabanında saklanmaz.
   const parsed = idSchema.safeParse(skuFileId);
   if (!parsed.success) return { ok: false, error: "Invalid value." };
@@ -108,7 +108,7 @@ export async function failFileAction(skuFileId: string, message?: string): Promi
 }
 
 export async function retryFileAction(skuFileId: string): Promise<UploadActionResult<{ uploadUrl: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = idSchema.safeParse(skuFileId);
   if (!parsed.success) return { ok: false, error: "Invalid value." };
   const origin = await requestOrigin();
@@ -123,7 +123,7 @@ export async function retryFileAction(skuFileId: string): Promise<UploadActionRe
 
 /** Yükleme öncesi: bu SHA-256 özetlerine sahip dosyalar daha önce yüklenmiş mi? */
 export async function findDuplicateHashesAction(hashes: string[]): Promise<UploadActionResult<{ matches: KnownDuplicate[] }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.array(z.string().regex(HASH_RE)).max(1000).safeParse(hashes);
   if (!parsed.success) return { ok: false, error: "Invalid value." };
   try {
@@ -145,7 +145,7 @@ const replaceSchema = z.object({
 
 /** SKU düzenleme: tasarımın bir dosyasını değiştirmek / arka-kol eklemek için Drive yükleme oturumu açar. */
 export async function prepareDesignFileAction(input: z.input<typeof replaceSchema>): Promise<UploadActionResult<PreparedDesignFile>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = replaceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid value." };
   const o = await verifiedOrigin(parsed.data.origin);
@@ -165,7 +165,7 @@ export async function completeReplaceAction(input: {
   contentHash?: string | null;
   originalName?: string | null;
 }): Promise<UploadActionResult<{ warning: string | null }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z
     .object({ skuFileId: idSchema, driveFileId: driveIdSchema, contentHash: z.string().regex(HASH_RE).nullish(), originalName: z.string().max(255).nullish() })
     .safeParse(input);

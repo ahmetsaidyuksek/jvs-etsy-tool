@@ -110,11 +110,10 @@ export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDr
     const scope = z.enum(["all", "general", "production"]).parse(opts.scope ?? "all");
     const target=await settingsTarget(opts.expectedId);
     if(!target.legacy&&target.selected){
-      await writeManagedSettings(target.session,target.selected.id,listingDefaultsEntries(parsed.data,scope));
-      revalidatePath("/settings");
-      return {ok:true,data:null};
+      await writeManagedSettings(target.session, target.selected.id, listingDefaultsEntries(parsed.data, scope));
+    } else {
+      await saveListingDefaults(parsed.data, scope);
     }
-    await saveListingDefaults(parsed.data, scope);
     let applied: ApplyDefaultsResult | null = null;
     if (opts.applyToDrafts) applied = await applyDefaultsToDrafts(parsed.data, scope);
     await logActivity({

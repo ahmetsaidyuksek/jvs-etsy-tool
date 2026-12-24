@@ -1,4 +1,8 @@
-import { requireSession } from "@/lib/auth";
+import { getBusinessScope } from "@/lib/business-scope";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
+import { SelectShopButton } from "@/app/(accounts)/shops/select-shop-button";
+import { currentShopState } from "@/lib/etsy/shop-view";
+import { Store } from "lucide-react";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { MockupFlow } from "@/components/mockup/mockup-flow";
@@ -44,10 +48,13 @@ async function MockupStep({ state }: { state: WizardState }) {
     const first = await prisma.sku.findUnique({ where: { id: state.skus[0] }, select: { sectionId: true } });
     section = first?.sectionId;
   }
+  const { shop } = await getBusinessScope();
+  if (!shop) return <a href="/shops">Select an Etsy shop to create drafts.</a>;
   const data = await loadMockupFlowData(section, state.skus);
   return (
     <MockupFlow
       key={`${data.selectedSectionId ?? "-"}:${data.preselectedSkuIds.join(",")}`}
+      targetShopId={shop.id}
       wizard
       preselectedSkuIds={data.preselectedSkuIds}
       sections={data.sections}
@@ -74,13 +81,33 @@ async function ReviewStep({ state }: { state: WizardState }) {
 }
 
 async function WizardBody({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  await requireSession();
   await connection();
-  const state = parseWizardState(await searchParams);
+  const session = await requireOwnerWorkspaceSession();
+  const { shop } = await getBusinessScope();
+  const params = await searchParams;
   const { t } = await getT();
+  if (!shop || params.choose === "1") {
+    const active = (await currentShopState(session)).shops.filter(s => !s.archivedAt);
+    return <div className="mx-auto max-w-xl space-y-5 py-8">
+      <h1 className="text-2xl font-semibold tracking-tight">{t("wizard.title")}</h1>
+      <h2 className="font-medium">{t("shops.choose")}</h2>
+      <div className="divide-y rounded-xl border bg-card">
+        {active.map(s => <div key={s.id} className="flex items-center gap-3 p-4">
+          <Store className="size-5 text-muted-foreground" />
+          <div className="mr-auto min-w-0"><div className="truncate font-medium">{s.name || s.etsyShopId}</div>
+          <div className="text-xs text-muted-foreground">Etsy #{s.etsyShopId}</div></div>
+          <SelectShopButton id={s.id} icon="open" label={t("shops.choose")} destination="/new-product" />
+        </div>)}
+        {!active.length && <div className="p-4">{t("shops.firstDescription")}</div>}
+      </div>
+      <a href="/shops?view=manage" className="text-sm underline">{t("shops.manage")}</a>
+    </div>;
+  }
+  const state = parseWizardState(params);
   return (
     <>
       <div>
+        <a className="text-sm font-medium underline" href="/new-product?choose=1">Target shop · {shop.name || shop.etsyShopId} (#{shop.etsyShopId})</a>
         <h1 className="text-2xl font-semibold tracking-tight">{t("wizard.title")}</h1>
         <p className="text-muted-foreground">{state.step === "pick" ? t("gen.subtitle") : t(`wizard.subtitle.${state.step}`)}</p>
       </div>

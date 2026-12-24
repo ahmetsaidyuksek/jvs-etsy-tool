@@ -1,5 +1,6 @@
 import "server-only";
-import { prisma } from "@/lib/db";
+import { getBusinessScope } from "@/lib/business-scope";
+import { prisma, sharedPrisma } from "@/lib/db";
 import type { ListingProfile, Prisma } from "@/generated/prisma/client";
 import {
   parseJsonArray,
@@ -48,6 +49,7 @@ function toDTO(row: ListingProfile): ProfileDTO {
     id: row.id,
     name: row.name,
     isActive: row.isActive,
+    titleTemplate: row.titleTemplate,
     description: row.description,
     price: row.price,
     quantity: row.quantity,
@@ -147,6 +149,7 @@ function toData(p: ParsedProfileInput, existing?: ListingProfile): Prisma.Listin
   return {
     name: p.name,
     isActive: p.isActive,
+    titleTemplate: p.titleTemplate,
     description: p.description,
     price: toCents(p.price),
     quantity: p.quantity,
@@ -185,16 +188,16 @@ function isUniqueViolation(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002";
 }
 
-export async function listProfiles(): Promise<ProfileListItemDTO[]> {
-  const rows = await prisma.listingProfile.findMany({
+export async function listProfiles(client = prisma): Promise<ProfileListItemDTO[]> {
+  const rows = await client.listingProfile.findMany({
     orderBy: { name: "asc" },
     include: { _count: { select: { listings: true } } },
   });
   return rows.map((r) => ({ ...toDTO(r), listingCount: r._count.listings }));
 }
 
-export async function getProfile(id: string): Promise<ProfileDTO | null> {
-  const row = await prisma.listingProfile.findUnique({ where: { id } });
+export async function getProfile(id: string, client = prisma): Promise<ProfileDTO | null> {
+  const row = await client.listingProfile.findUnique({ where: { id } });
   return row ? toDTO(row) : null;
 }
 
@@ -216,7 +219,20 @@ async function withKnownCatalog<T extends ParsedProfileInput>(p: T): Promise<T> 
 export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
   const parsed = await withKnownCatalog(profileInputSchema.parse(input));
   try {
-    return toDTO(await prisma.listingProfile.create({ data: toData(parsed) }));
+    const { shop, workspaceId } = await getBusinessScope();
+    const data = toData(parsed);
+    const overrides = JSON.stringify({
+      shippingProfileId: data.shippingProfileId, returnPolicyId: data.returnPolicyId,
+      readinessStateId: data.readinessStateId, productionPartnerIds: data.productionPartnerIds,
+    });
+    const created = await prisma.$transaction(async tx => {
+      const row = await tx.listingProfile.create({ data });
+      if (shop?.source === "managed") {
+        await tx.shopProfileConfig.create({ data: { workspaceId, shopRecordId: shop.id, profileId: row.id, overrides } });
+      }
+      return row;
+    });
+    return toDTO(created);
   } catch (err) {
     if (isUniqueViolation(err)) throw new ProfileError("A profile with this name already exists.");
     throw err;
@@ -226,7 +242,7 @@ export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
 export async function updateProfile(id: string, input: ProfileInput): Promise<ProfileDTO | null> {
   const parsed = await withKnownCatalog(profileInputSchema.parse(input));
   try {
-    const before = await prisma.listingProfile.findUnique({ where: { id } });
+    const before = await sharedPrisma.listingProfile.findUnique({ where: { id } });
     const row = await prisma.listingProfile.update({ where: { id }, data: toData(parsed, before ?? undefined) });
     // Profil adi degistiyse Drive klasoru de yeniden adlandirilir (en iyi caba).
     if (before?.driveFolderId && before.name !== row.name) await renameProfileFolder(before.driveFolderId, row.name);
@@ -238,14 +254,10 @@ export async function updateProfile(id: string, input: ProfileInput): Promise<Pr
   }
 }
 
-/** Profili siler; bagli ilanlar kalir, profileId bosalir. */
+/** Database guards reject deletion while a shop still references this template. */
 export async function deleteProfile(id: string): Promise<boolean> {
-  const before = await prisma.listingProfile.findUnique({ where: { id }, select: { driveFolderId: true } });
-  const deleted = await prisma.$transaction(async (tx) => {
-    await tx.listing.updateMany({ where: { profileId: id }, data: { profileId: null } });
-    const res = await tx.listingProfile.deleteMany({ where: { id } });
-    return res.count > 0;
-  });
+  const before = await sharedPrisma.listingProfile.findUnique({ where: { id }, select: { driveFolderId: true } });
+  const deleted = (await sharedPrisma.listingProfile.deleteMany({ where: { id } })).count > 0;
   // Drive klasoru COPE tasinir (kalici silme yok; en iyi caba). Medya satirlari cascade ile silinir.
   if (deleted && before?.driveFolderId) await trashProfileFolder(before.driveFolderId);
   return deleted;
@@ -258,9 +270,9 @@ export async function upsertProfilesByName(
   const parsed = await Promise.all(inputs.map((i) => withKnownCatalog(profileInputSchema.parse(i))));
   let created = 0;
   let updated = 0;
-  await prisma.$transaction(async (tx) => {
+  await sharedPrisma.$transaction(async (tx) => {
     for (const p of parsed) {
-      const existing = await tx.listingProfile.findUnique({ where: { name: p.name } });
+      const existing = await tx.listingProfile.findFirst({ where: { name: p.name } });
       const data = toData(p, existing ?? undefined);
       if (existing) {
         await tx.listingProfile.update({ where: { id: existing.id }, data });
@@ -286,7 +298,7 @@ export async function existingProfileNames(names: string[]): Promise<Set<string>
  * Diger profil alanlarina dokunmaz. Doner: guncellenmis profil ya da null.
  */
 export async function setProfileVariations(id: string, variations: ProfileInput["variations"],baseCost?:number|null): Promise<ProfileDTO | null> {
-  const before = await prisma.listingProfile.findUnique({ where: { id } });
+  const before = await sharedPrisma.listingProfile.findUnique({ where: { id } });
   if (!before || !variations) return null;
   const parsed = variationsInputSchema.safeParse(variations);
   if (!parsed.success) throw new ProfileError(parsed.error.issues[0]?.message ?? "Invalid variations.");

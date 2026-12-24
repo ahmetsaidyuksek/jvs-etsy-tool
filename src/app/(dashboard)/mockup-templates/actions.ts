@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { logActivity } from "@/lib/activity/log";
 import { importLibraryMockups } from "@/lib/mockup-library/import";
 import {
@@ -54,7 +54,7 @@ function refresh() {
 const hexSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Invalid color code.");
 
 export async function createColorAction(name: string, shade: "light" | "dark", hex?: string | null): Promise<LibResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ name: z.string().max(100), shade: z.enum(SHADES), hex: hexSchema.nullish() }).safeParse({ name, shade, hex });
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
@@ -68,7 +68,7 @@ export async function createColorAction(name: string, shade: "light" | "dark", h
 }
 
 export async function createColorsBulkAction(text: string): Promise<LibResult<{ state: LibraryState; added: string[]; existing: string[]; invalid: string[]; overLimit: string[] }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.string().max(20000).safeParse(text);
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
@@ -82,7 +82,7 @@ export async function createColorsBulkAction(text: string): Promise<LibResult<{ 
 }
 
 export async function updateColorAction(id: string, patch: { name?: string; shade?: "light" | "dark"; hex?: string | null }): Promise<LibResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ id: id64, patch: z.object({ name: z.string().max(100).optional(), shade: z.enum(SHADES).optional(), hex: hexSchema.nullable().optional() }) }).safeParse({ id, patch });
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
@@ -95,7 +95,7 @@ export async function updateColorAction(id: string, patch: { name?: string; shad
 }
 
 export async function deleteColorAction(id: string): Promise<LibResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = id64.safeParse(id);
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {
@@ -108,7 +108,7 @@ export async function deleteColorAction(id: string): Promise<LibResult> {
 }
 
 export async function moveColorAction(id: string, dir: "up" | "down"): Promise<LibResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ id: id64, dir: z.enum(["up", "down"]) }).safeParse({ id, dir });
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {
@@ -121,7 +121,7 @@ export async function moveColorAction(id: string, dir: "up" | "down"): Promise<L
 }
 
 export async function setColorSortAction(mode: string): Promise<LibResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.enum(COLOR_SORTS).safeParse(mode);
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {
@@ -134,7 +134,7 @@ export async function setColorSortAction(mode: string): Promise<LibResult> {
 }
 
 export async function importProfileColorsAction(profileId: string): Promise<LibResult<{ state: LibraryState; added: number; skipped: number }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = id64.safeParse(profileId);
   if (!p.success) return { ok: false, error: "Invalid request." };
   try {
@@ -150,7 +150,7 @@ export async function importProfileColorsAction(profileId: string): Promise<LibR
 // --- Mockup yukleme (baytlar tarayicidan dogrudan Google'a gider) --------------------------------------
 
 export async function prepareLibraryUploadAction(input: PrepareLibraryMockupInput): Promise<LibResult<{ id: string; fileName: string; uploadUrl: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = prepareLibraryMockupSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: issue(parsed.error) };
   const o = await verifiedOrigin(parsed.data.origin);
@@ -163,7 +163,7 @@ export async function prepareLibraryUploadAction(input: PrepareLibraryMockupInpu
 }
 
 export async function completeLibraryUploadAction(input: { id: string; driveFileId: string }): Promise<LibResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ id: id64, driveFileId: driveIdSchema }).safeParse(input);
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
@@ -176,7 +176,7 @@ export async function completeLibraryUploadAction(input: { id: string; driveFile
 }
 
 export async function failLibraryUploadAction(id: string): Promise<{ ok: boolean }> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = id64.safeParse(id);
   if (!p.success) return { ok: false };
   await failLibraryMockup(p.data).catch(() => undefined);
@@ -184,7 +184,7 @@ export async function failLibraryUploadAction(id: string): Promise<{ ok: boolean
 }
 
 export async function retryLibraryUploadAction(id: string): Promise<LibResult<{ uploadUrl: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = id64.safeParse(id);
   if (!p.success) return { ok: false, error: "Invalid request." };
   const origin = await requestOrigin();
@@ -199,7 +199,7 @@ export async function retryLibraryUploadAction(id: string): Promise<LibResult<{ 
 // --- Kategori / tema listesine ekleme (formdan) -------------------------------------------------
 
 export async function addMockupOptionAction(kind: "categories" | "themes", value: string): Promise<LibResult<string[]>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ kind: z.enum(["categories", "themes"]), value: z.string().trim().min(1).max(40) }).safeParse({ kind, value });
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
@@ -220,7 +220,7 @@ const chartBoxSchema = z.object({ x: z.number().min(0).max(1), y: z.number().min
  * (ortak renk listesinden); tasarim, mockup olusturulurken her rengin baski kutusuna yerlesir.
  */
 export async function prepareChartMockupAction(input: { origin: string; name: string; size: number; width: number; height: number; colorNames: string[] }): Promise<LibResult<{ id: string; fileName: string; uploadUrl: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ origin: z.string().min(1).max(300), name: z.string().min(1).max(255), size: z.number().int().min(1), width: z.number().int().min(1), height: z.number().int().min(1), colorNames: z.array(z.string().max(40)).min(1).max(MAX_PRINT_AREAS) }).safeParse(input);
   if (!p.success) return { ok: false, error: issue(p.error) };
   const o = await verifiedOrigin(p.data.origin);
@@ -239,7 +239,7 @@ export async function prepareChartMockupAction(input: { origin: string; name: st
 
 /** Yuklemeyi tamamlar, her renge "front" baski kutusu yazar ve mockup'i profile baglar. */
 export async function completeChartMockupAction(input: { id: string; driveFileId: string; profileId: string; boxes: z.input<typeof chartBoxSchema>[] }): Promise<LibResult<{ linked: number }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ id: id64, driveFileId: driveIdSchema, profileId: id64, boxes: z.array(chartBoxSchema).min(1).max(MAX_PRINT_AREAS) }).safeParse(input);
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
@@ -260,7 +260,7 @@ export async function completeChartMockupAction(input: { id: string; driveFileId
 const patchSchema = libraryMockupPatchSchema.extend({ printAreas: z.array(printAreaSchema).max(MAX_PRINT_AREAS).optional() });
 
 export async function updateLibraryMockupAction(id: string, patch: z.input<typeof patchSchema>): Promise<LibResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const pid = id64.safeParse(id);
   const p = patchSchema.safeParse(patch);
   if (!pid.success || !p.success) return { ok: false, error: p.success ? "Invalid request." : issue(p.error) };
@@ -279,7 +279,7 @@ export async function applyBoxesToLibraryAction(
   areas: z.input<typeof printAreaSchema>[],
   targetIds: string[],
 ): Promise<LibResult<{ state: LibraryState; updated: number }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ sourceId: id64, areas: z.array(printAreaSchema).max(MAX_PRINT_AREAS), targetIds: z.array(id64).min(1).max(500) }).safeParse({ sourceId, areas, targetIds });
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
@@ -295,7 +295,7 @@ export type LibraryImportOutcome = { state: LibraryState; result: ImportResult }
 
 /** Drive Picker ile secilen gorselleri kutuphaneye ekler (Blank Mockups klasorune tasinir/adlandirilir). */
 export async function importLibraryMockupsAction(input: { moveIntoFolder: boolean; files: z.input<typeof libraryImportFileSchema>[] }): Promise<LibResult<LibraryImportOutcome>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ moveIntoFolder: z.boolean(), files: z.array(libraryImportFileSchema).min(1).max(100) }).safeParse(input);
   if (!p.success) return { ok: false, error: issue(p.error) };
   try {
@@ -310,7 +310,7 @@ export async function importLibraryMockupsAction(input: { moveIntoFolder: boolea
 
 /** Silme sonrasi (Silinenler'e tasindi) guncel kutuphane durumu. */
 export async function refreshLibraryAction(): Promise<LibResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const { getLibraryState } = await import("@/lib/mockup-library/service");
   refresh();
   return { ok: true, data: await getLibraryState() };

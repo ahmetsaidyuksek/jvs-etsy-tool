@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { GeneratedMockupsCard } from "@/components/skus/generated-mockups-card";
 import { SectionTabs } from "@/components/section-tabs";
 import { SkuEditor } from "@/components/skus/sku-editor";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo } from "@/lib/drive";
 import { getT } from "@/lib/i18n/server";
@@ -13,7 +13,7 @@ import { getSkuDetail, listGeneratedMockups } from "@/lib/repositories/skus";
 export const instant = false;
 
 export default async function SkuPage({ params }: { params: Promise<{ id: string; skuId: string }> }) {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const { t } = await getT();
   const { id, skuId } = await params;
   const [detail, drive, sections, mockupGroups] = await Promise.all([

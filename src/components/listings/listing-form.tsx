@@ -75,6 +75,7 @@ export type FormOptions = {
 export type ListingFormProps = {
   listingId: string;
   initial: ListingFormValues;
+  currencyCode?: string;
   options: FormOptions;
   hints: DefaultHints;
   /** Magazadan iceri aktarilan ilan: tum alanlar devre disi, kaydetme/gonderme yok */
@@ -170,7 +171,7 @@ function Section({
   );
 }
 
-export function ListingForm({ listingId, initial, options, hints, readOnly = false, willDetachFromProfile = false, templateInfo, extraTabs = [] }: ListingFormProps) {
+export function ListingForm({ listingId, initial, currencyCode = "USD", options, hints, readOnly = false, willDetachFromProfile = false, templateInfo, extraTabs = [] }: ListingFormProps) {
   const t = useT();
   const [activeTab, setActiveTab] = useState<string>("temel");
   const router = useRouter();
@@ -359,12 +360,12 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
             <Label htmlFor="price">{t("lf.form.price", { min: PRICE_MIN_USD.toFixed(2), max: PRICE_MAX_USD.toLocaleString("en-US") })}</Label>
             <div className="relative">
               <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-sm text-muted-foreground">
-                $
+                {currencyCode}
               </span>
               <Input
                 id="price"
                 inputMode="decimal"
-                className="pl-6"
+                className="pl-14"
                 placeholder="0.00"
                 value={values.price}
                 aria-invalid={errors.price ? true : undefined}

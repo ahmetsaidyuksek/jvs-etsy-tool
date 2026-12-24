@@ -1,5 +1,6 @@
 "use client";
 
+import { storageKeyForView } from "@/lib/browser-scope";
 import { useTrackedTransition as useTransition, useBusyState } from "@/lib/ux/pending";
 
 import Link from "@/components/ui/navigation-link";
@@ -52,6 +53,7 @@ export type MockupProfile = {
 };
 
 type Props = {
+  targetShopId: string;
   sections: MockupSection[];
   selectedSectionId: string | null;
   skus: SkuCardDTO[];
@@ -124,7 +126,7 @@ function Section({ step, title, children, className }: { step: string; title: st
 
 const subscribeNoop = () => () => undefined;
 
-export function MockupFlow({ sections, selectedSectionId, skus: designs, profiles, googleConnected, preselectedSkuIds, profileUsage, wizard = false }: Props) {
+export function MockupFlow({ targetShopId, sections, selectedSectionId, skus: designs, profiles, googleConnected, preselectedSkuIds, profileUsage, wizard = false }: Props) {
   const t = useT();
   const router = useRouter();
   const [hideListed, setHideListed] = useState(false);
@@ -163,7 +165,7 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
     subscribeNoop,
     () => {
       try {
-        return window.localStorage.getItem(memoryKey) ?? "";
+        return window.localStorage.getItem(storageKeyForView(memoryKey)) ?? "";
       } catch {
         return "";
       }
@@ -209,7 +211,7 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
     const designIds = selectedDesigns.map((d) => d.id);
     const ids = selectedProfiles.map((p) => p.id);
     startTransition(async () => {
-      const res = await createDraftsAction({ skuIds: designIds, profileIds: ids });
+      const res = await createDraftsAction({ targetShopId, skuIds: designIds, profileIds: ids });
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -244,7 +246,7 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
   function startRun() {
     // Bu bolumde kullanilan profilleri hatirla (sonraki seferde on secilir)
     try {
-      window.localStorage.setItem(memoryKey, JSON.stringify(selectedProfiles.map((p) => p.id)));
+      window.localStorage.setItem(storageKeyForView(memoryKey), JSON.stringify(selectedProfiles.map((p) => p.id)));
     } catch {
       // hafiza kullanilamiyorsa sessizce gec
     }
@@ -445,7 +447,7 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
               {runPairs.length > 0 && run && (
                 <div ref={runRef} className="scroll-mt-20">
                   <Section step={t("mockupFlow.runStep")} title={t(run.auto ? "mockupFlow.runTitleAuto" : "mockupFlow.runTitleManual")}>
-                    <MockupRun key={run.id} pairs={runPairs} auto={run.auto} onBusyChange={onRunBusy} onResults={setRunResults} />
+                    <MockupRun targetShopId={targetShopId} key={run.id} pairs={runPairs} auto={run.auto} onBusyChange={onRunBusy} onResults={setRunResults} />
                     {showContinue && runResults && (
                       <div className="mt-4 space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-4" data-testid="run-continue">
                         <p className="flex items-center gap-2 text-sm font-medium">

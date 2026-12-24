@@ -8,7 +8,7 @@ import { listSubcategories, listSubcategoryBrands } from "@/lib/brand-catalog/su
 import { buildCatalogHierarchy, catalogBranchHref, findCatalogPath, type CatalogBranch } from "@/lib/brand-catalog/hierarchy";
 import { StyleDetail } from "@/components/brand/style-detail";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { listSharedColors, listStyleColors, modelsMockupStatus } from "@/lib/brand-catalog/service";
 import { listModelMedia } from "@/lib/brand-catalog/media";
 import { getConnectionInfo } from "@/lib/drive";
@@ -24,7 +24,7 @@ const crumbsFor = (categoryId: string, path: CatalogBranch[]): Crumb[] => path.m
 
 async function CatalogContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const sp = await searchParams;
 
   const styleKey = first(sp.style);

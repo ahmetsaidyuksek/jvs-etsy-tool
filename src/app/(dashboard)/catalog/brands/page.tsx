@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { listDirectoryBrands,getDirectoryBrand } from "@/lib/brand-catalog/brand-directory";
 import { loadTaxonomyTree } from "@/lib/etsy/load-options";
 import { BrandDirectory,DirectoryBrandDetail } from "@/components/catalog/brand-directory";
@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 type Params=Promise<{brand?:string|string[]}>;
 async function Content({searchParams}:{searchParams:Params}) {
   await connection();
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const {brand}=await searchParams;
   if(typeof brand==="string"&&brand){
     const [detail,taxonomy]=await Promise.all([getDirectoryBrand(brand),loadTaxonomyTree().catch(()=>[])]);

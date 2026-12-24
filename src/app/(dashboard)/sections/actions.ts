@@ -4,7 +4,7 @@ import { DESIGN_ROLES } from "@/lib/design-roles";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { EtsyApiError, EtsyNotConnectedError } from "@/lib/etsy";
 import { INK_TONES } from "@/lib/profiles/types";
 import {
@@ -48,7 +48,7 @@ function revalidateSku() {
 const createSchema = z.object({ name: sectionNameSchema, code: sectionCodeSchema.optional().or(z.literal("")), categoryId: z.string().max(64).optional() });
 
 export async function createSectionAction(input: { name: string; code?: string; categoryId?: string }): Promise<ActionResult<{ id: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? (await tr("srv.invalidValue")) };
   try {
@@ -63,7 +63,7 @@ export async function createSectionAction(input: { name: string; code?: string; 
 const updateSchema = z.object({ id: idSchema, name: sectionNameSchema, code: sectionCodeSchema.optional().or(z.literal("")) });
 
 export async function renameSectionAction(input: { id: string; name: string; code?: string }): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? (await tr("srv.invalidValue")) };
   try {
@@ -76,7 +76,7 @@ export async function renameSectionAction(input: { id: string; name: string; cod
 }
 
 export async function createSectionFolderAction(id: string): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = idSchema.safeParse(id);
   if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
@@ -92,7 +92,7 @@ const toneSchema = z.object({ id: idSchema, inkTone: z.enum(INK_TONES) });
 
 /** Tasarımın mürekkep tonunu kaydeder; SKU'nun türev tonu yeniden hesaplanır. */
 export async function setDesignToneAction(designId: string, inkTone: string): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = toneSchema.safeParse({ id: designId, inkTone });
   if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
@@ -106,7 +106,7 @@ export async function setDesignToneAction(designId: string, inkTone: string): Pr
 
 /** Tasarımın kişisini kaydeder (çok kişili mockup'lar için). */
 export async function setDesignPersonAction(designId: string, person: string): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.object({ id: idSchema, person: z.string().max(20) }).safeParse({ id: designId, person });
   if (!parsed.success) return { ok: false, error: await tr("srv.invalidValue") };
   try {
@@ -120,7 +120,7 @@ export async function setDesignPersonAction(designId: string, person: string): P
 
 /** Drive'daki SKU klasörünü (konum + ad) ve dosya adlarını uygulamadaki durumla eşitler. */
 export async function syncDriveNamesAction(skuId: string): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = idSchema.safeParse(skuId);
   if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
@@ -133,7 +133,7 @@ export async function syncDriveNamesAction(skuId: string): Promise<ActionResult>
 
 /** Tasarım sırasını değiştirir (numaralar 1..N yeniden verilir, Drive dosyaları yeniden adlandırılır). */
 export async function reorderDesignsAction(skuId: string, orderedDesignIds: string[]): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.object({ skuId: idSchema, ids: z.array(idSchema).min(1).max(100) }).safeParse({ skuId, ids: orderedDesignIds });
   if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
@@ -162,7 +162,7 @@ const importDesignsSchema = z.object({
 
 /** Drive Picker ile secilen dosyalari SKU'ya tasarim olarak baglar (dosya adlari kurala gore duzenlenir). */
 export async function importDesignFilesAction(input: z.input<typeof importDesignsSchema>): Promise<ActionResult<{ added: number }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = importDesignsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: (await tr("srv.invalidRequest")) };
   try {
@@ -182,7 +182,7 @@ export async function importDesignFilesAction(input: z.input<typeof importDesign
 }
 
 export async function updateSkuNotesAction(skuId: string, notes: string): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.object({ skuId: idSchema, notes: z.string().max(2000, "Notes cannot exceed 2,000 characters.") }).safeParse({ skuId, notes });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? (await tr("srv.invalidValue")) };
   try {
@@ -196,7 +196,7 @@ export async function updateSkuNotesAction(skuId: string, notes: string): Promis
 
 /** Arka/kol dosyasını kaldırır (Drive dosyası çöpe taşınır). */
 export async function removeDesignFileAction(skuFileId: string): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = idSchema.safeParse(skuFileId);
   if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
@@ -212,7 +212,7 @@ const moveSchema = z.object({ skuId: idSchema, targetSectionId: idSchema });
 
 /** SKU'yu başka bölüme taşımanın önizlemesi (yeni kod tahmini, dosya adları, ilanlar). Hiçbir şey değişmez. */
 export async function previewMoveSkuAction(skuId: string, targetSectionId: string): Promise<ActionResult<MovePreview>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = moveSchema.safeParse({ skuId, targetSectionId });
   if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
@@ -224,7 +224,7 @@ export async function previewMoveSkuAction(skuId: string, targetSectionId: strin
 
 /** SKU'yu başka bölüme taşır (yeni numara, Drive klasörü/dosya adları, uygulama ilanları). */
 export async function moveSkuAction(skuId: string, targetSectionId: string): Promise<ActionResult<{ sectionId: string; newCode: string; skuId: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = moveSchema.safeParse({ skuId, targetSectionId });
   if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {
@@ -247,7 +247,7 @@ export async function moveSkuAction(skuId: string, targetSectionId: string): Pro
 
 /** Bölümün etiket kütüphanesini kaydeder (Etsy kuralları sunucuda doğrulanır). Mevcut ilanlara dokunmaz. */
 export async function updateSectionTagsAction(sectionId: string, tags: string[]): Promise<ActionResult> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const parsed = z.object({ id: idSchema, tags: z.array(z.string().max(200)).max(50) }).safeParse({ id: sectionId, tags });
   if (!parsed.success) return { ok: false, error: (await tr("srv.invalidValue")) };
   try {

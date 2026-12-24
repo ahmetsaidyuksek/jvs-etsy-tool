@@ -8,6 +8,11 @@ import { gzipSync } from "node:zlib";
 import { backupFileName, backupStamp, buildBackup, selectBackupsToDelete, serializeValue } from "./format";
 import { decryptBackup, encryptBackup } from "./crypto";
 
+const scope = {
+  environment: "preview" as const, workspaceId: "owner", workspaceCreatedAt: "1970-01-01T00:00:00.000Z",
+  shops: [], legacyShopId: null,
+};
+
 test("serializeValue: Date/bayt/BigInt", () => {
   assert.equal(serializeValue(new Date("2026-01-02T03:04:05Z")), "2026-01-02T03:04:05.000Z");
   assert.equal(serializeValue(Buffer.from("hi")), "aGk=");
@@ -20,24 +25,32 @@ test("serializeValue: Date/bayt/BigInt", () => {
 test("buildBackup + dosya adi", () => {
   const d = new Date("2026-11-23T04:05:00Z");
   assert.equal(backupStamp(d), "2026-11-23-0405");
-  assert.equal(backupFileName(d), "etsy-yedek-2026-11-23-0405.json");
-  assert.equal(backupFileName(d, "json.gz.enc"), "etsy-yedek-2026-11-23-0405.json.gz.enc");
+  assert.equal(backupFileName(d, scope), "etsy-yedek-v3-preview-owner-0-2026-11-23-0405.json.gz.enc");
   const b = buildBackup({
+    scope, omittedSettings: 0,
     createdAt: d,
     migrations: ["a"],
     tables: { B: { fields: [], rows: [{ x: d }] }, A: { fields: [], rows: [] } },
   });
   assert.deepEqual(Object.keys(b.tables), ["A", "B"]);
   assert.equal(b.tables.B.rows[0].x, d.toISOString());
-  assert.equal(b.version, 1);
+  assert.equal(b.version, 3);
+  assert.deepEqual(b.scope, scope);
 });
 
 test("saklama: en yeni 8 kalir, yedek olmayanlara dokunulmaz", () => {
-  const mk = (i: number) => ({ name: `etsy-yedek-2026-11-${String(i).padStart(2, "0")}-0400.json.gz.enc` });
-  const files = [...Array.from({ length: 11 }, (_, i) => mk(i + 1)), { name: "notlar.txt" }];
-  const del = selectBackupsToDelete(files, 8);
+  const mk = (i: number) => ({ name: backupFileName(new Date(Date.UTC(2026, 10, i, 4)), scope) });
+  const files = [
+    ...Array.from({ length: 11 }, (_, i) => mk(i + 1)), { name: "notlar.txt" },
+    { name: "etsy-yedek-2026-11-01-0400.json.gz.enc" },
+    { name: "pending-" + mk(1).name },
+    { name: backupFileName(new Date(0), { ...scope, environment: "production" }) },
+    { name: backupFileName(new Date(0), { ...scope, workspaceId: "other" }) },
+    { name: backupFileName(new Date(0), { ...scope, workspaceCreatedAt: new Date(1).toISOString() }) },
+  ];
+  const del = selectBackupsToDelete(files, scope);
   assert.deepEqual(del.map((f) => f.name), [mk(3).name, mk(2).name, mk(1).name]);
-  assert.equal(selectBackupsToDelete(files.slice(0, 5), 8).length, 0);
+  assert.equal(selectBackupsToDelete(files.slice(0, 5), scope).length, 0);
 });
 
 test("sifreleme gidis-donus ve hatalar", () => {

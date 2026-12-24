@@ -320,8 +320,10 @@ export class RealEtsyApi implements EtsyApi {
     return this.request<EtsyUser>("/users/me");
   }
 
-  getShop() {
-    return this.request<EtsyShop>(`/shops/${this.requireShopId()}`);
+  async getShop() {
+    const shop = await this.request<EtsyShop>(`/shops/${this.requireShopId()}`);
+    this.checkShop(shop);
+    return shop;
   }
 
   async getShopSections() {
@@ -329,18 +331,30 @@ export class RealEtsyApi implements EtsyApi {
     return r.results ?? [];
   }
 
-  getShopListings(q: ListingsQuery) {
-    return this.request<EtsyListingsPage>(`/shops/${this.requireShopId()}/listings`, {
-      query: { state: q.state, limit: q.limit ?? 100, offset: q.offset ?? 0, includes: q.includeImages===false?undefined:"Images" },
-    });
+  private checkShop(row: { shop_id?: number }) {
+    if (row.shop_id != null && String(row.shop_id) !== this.requireShopId()) {
+      throw new Error("Etsy returned data for another shop. Check the selected shop and reconnect.");
+    }
   }
 
-  getListing(listingId: number) {
-    return this.request<EtsyShopListing>(`/listings/${listingId}`, { query: { includes: "Images" } });
+  async getShopListings(q: ListingsQuery) {
+    const page = await this.request<EtsyListingsPage>(`/shops/${this.requireShopId()}/listings`, {
+      query: { state: q.state, limit: q.limit ?? 100, offset: q.offset ?? 0, includes: q.includeImages===false?undefined:"Images" },
+    });
+    for (const listing of page.results) this.checkShop(listing);
+    return page;
+  }
+
+  async getListing(listingId: number) {
+    const listing = await this.request<EtsyShopListing>(`/listings/${listingId}`, { query: { includes: "Images" } });
+    this.checkShop(listing);
+    return listing;
   }
 
   async createDraftListing(input: CreateDraftListingInput) {
-    return this.send<EtsyShopListing>(req.createDraftListing(this.requireShopId(), input));
+    const listing = await this.send<EtsyShopListing>(req.createDraftListing(this.requireShopId(), input));
+    this.checkShop(listing);
+    return listing;
   }
 
   async updateListing(listingId: number, input: UpdateListingInput) {
@@ -490,6 +504,7 @@ export class RealEtsyApi implements EtsyApi {
         sort_order: "asc",
       },
     });
+    for (const receipt of r.results ?? []) this.checkShop(receipt);
     return { count: r.count ?? 0, results: r.results ?? [] };
   }
 

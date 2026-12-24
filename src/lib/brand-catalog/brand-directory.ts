@@ -1,3 +1,4 @@
+import { getBusinessScope } from "@/lib/business-scope";
 import "server-only";
 import { prisma } from "@/lib/db";
 import { CatalogError } from "./errors";
@@ -15,7 +16,7 @@ export async function ensureBrandIdentity(raw: string) {
   if (!name || [...name].length>80) throw new CatalogError("ctlg.err.name",{max:80});
   if (brandKey(name) === brandKey(UNBRANDED)) return null;
   const normalizedName = brandKey(name);
-  return prisma.catalogBrandIdentity.upsert({where:{normalizedName},create:{name,normalizedName},update:{},select:{id:true,name:true}});
+  return prisma.catalogBrandIdentity.upsert({where:{workspaceId_normalizedName:{workspaceId:(await getBusinessScope()).workspaceId,normalizedName}},create:{name,normalizedName},update:{},select:{id:true,name:true}});
 }
 
 export async function createDirectoryBrand(raw: string) {

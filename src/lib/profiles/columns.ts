@@ -49,6 +49,7 @@ function variationColumns<const I extends 1 | 2 | 3>(i: I) {
 
 export const PROFILE_COLUMNS = [
   { key: "name", required: true, width: 28, description: "Unique profile name. An existing name updates the profile. A new name creates one.", example: "Comfort Colors T-shirt" },
+  { key: "title_template", required: false, width: 32, description: "Optional draft title. Use {sku} for the SKU code.", example: "" },
   { key: "description", required: true, width: 50, description: "English description (max 13,000 characters). Etsy drafts replace {sku}, {title}, {section}, {designs}, {colors}, {sizes}, {price} and {min_price} with listing values.", example: "Soft garment-dyed tee featuring the {sku} design." },
   { key: "price", required: true, width: 10, numeric: true, description: "Base price (USD 0.20–50,000). Used when a size has no price.", example: "24.99" },
   { key: "quantity", required: false, width: 10, numeric: true, description: "Quantity (1–999). Defaults to 999.", example: "999" },
@@ -433,6 +434,7 @@ export function profileRowSummary(row: ProfileRow): string {
 export function rowFromProfile(p: ProfileDTO): ProfileRow {
   const row = emptyProfileRow();
   row.name = p.name;
+  row.title_template = p.titleTemplate ?? "";
   row.description = p.description;
   row.price = money(p.price);
   row.quantity = String(p.quantity);
@@ -672,6 +674,7 @@ export function parseProfileRow(row: ProfileRow): ParsedProfileRow {
 
   const input: ProfileInput = {
     name: row.name,
+    titleTemplate: row.title_template,
     description: row.description,
     price: price as number, // undefined ise zod "Baz fiyat gerekli" der
     quantity: quantity ?? undefined,

@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { EtsyCatalogTree } from "@/components/catalog/etsy-catalog-tree";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { listCategories } from "@/lib/brand-catalog/tree";
 import { listSubcategories } from "@/lib/brand-catalog/subcategories";
 import { loadTaxonomyTree } from "@/lib/etsy/load-options";
@@ -11,7 +11,7 @@ import { loadTaxonomyTree } from "@/lib/etsy/load-options";
 type Params = Promise<{ cat?: string }>;
 async function Content({ searchParams }: { searchParams: Params }) {
   await connection();
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const { cat } = await searchParams;
   const [nodes, categories] = await Promise.all([loadTaxonomyTree().catch(() => []), listCategories()]);
   const selected = cat ? categories.find((c) => c.id === cat && c.taxonomyId !== null) : undefined;

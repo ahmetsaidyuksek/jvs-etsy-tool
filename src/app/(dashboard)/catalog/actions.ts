@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
-import { requireSession } from "@/lib/auth";
+import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import {
   CatalogError,
   addStyleColors,
@@ -58,7 +58,7 @@ function refresh() {
 const colorIds = z.array(z.string().min(1).max(64)).min(1).max(300);
 
 export async function addStyleColorsAction(key: string, ids: string[]): Promise<CatalogResult<{ added: number; skipped: number }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ key: styleKey, ids: colorIds }).safeParse({ key, ids });
   if (!p.success) return invalid();
   try {
@@ -72,7 +72,7 @@ export async function addStyleColorsAction(key: string, ids: string[]): Promise<
 }
 
 export async function removeStyleColorsAction(key: string, ids: string[]): Promise<CatalogResult<{ removed: number }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ key: styleKey, ids: colorIds }).safeParse({ key, ids });
   if (!p.success) return invalid();
   try {
@@ -113,7 +113,7 @@ const modelSchema = z.object({
 });
 
 async function run<T>(fn: () => Promise<T>, label: string): Promise<CatalogResult<T>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   try {
     const data = await fn();
     await logActivity({ action: "edit.catalog", entityType: "settings", label });
@@ -137,7 +137,7 @@ export async function deleteSubcategoryAction(id: string): Promise<CatalogResult
 
 
 export async function listSupplierNamesAction(): Promise<string[]> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   return listSupplierNames();
 }
 
@@ -198,12 +198,12 @@ export async function setModelCostsAction(id: string, costs: Record<string, numb
 
 /** Etsy kategori listesi (yalnizca okuma; model/ana tur kategori seciminde istenince yuklenir). */
 export async function loadTaxonomyAction(): Promise<TaxonomyOption[]> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   return loadTaxonomyOptions();
 }
 /** Refresh the read-only Etsy tree. */
 export async function reloadEtsyCatalogTreeAction(): Promise<CatalogResult<Awaited<ReturnType<typeof loadTaxonomyTree>>>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   try {
     return { ok: true, data: await loadTaxonomyTree(true) };
   } catch {
@@ -214,7 +214,7 @@ export async function reloadEtsyCatalogTreeAction(): Promise<CatalogResult<Await
 
 /** Import an actual seller taxonomy ID rather than accepting an unverified client-supplied label. */
 export async function importEtsyCatalogCategoryAction(taxonomyId: number, parentCategoryId?: string): Promise<CatalogResult<{ id: string; name: string; taxonomyId: number | null }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.number().int().positive().safeParse(taxonomyId);
   if (!p.success) return invalid();
   return run(async () => {
@@ -237,7 +237,7 @@ export async function importEtsyCatalogCategoryAction(taxonomyId: number, parent
 
 /** Import the selected seller node and its complete ancestry; existing local IDs stay intact. */
 export async function importEtsyCatalogPathAction(taxonomyId: number, categoryId?: string, scopeId?: number): Promise<CatalogResult<{ categoryId: string; subcategoryId: string | null; name: string }>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ taxonomyId: z.number().int().positive(), categoryId: id64.optional(), scopeId: z.number().int().positive().optional() }).safeParse({ taxonomyId, categoryId, scopeId });
   if (!p.success) return invalid();
   return run(async () => {
@@ -279,7 +279,7 @@ const maxSizeSchema = z.string().max(40).nullable().optional();
 const layoutSchema = z.enum(["combined", "split"]).optional();
 
 export async function previewProfileFromModelsAction(entries: ProfileModelEntry[], maxSize?: string | null, layout?: "combined" | "split"): Promise<CatalogResult<ComposePreview>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ entries: entriesSchema, maxSize: maxSizeSchema, layout: layoutSchema }).safeParse({ entries, maxSize, layout });
   if (!p.success) return invalid();
   try {
@@ -290,7 +290,7 @@ export async function previewProfileFromModelsAction(entries: ProfileModelEntry[
 }
 
 export async function createProfileFromModelsAction(entries: ProfileModelEntry[], name: string, maxSize?: string | null, layout?: "combined" | "split"): Promise<CatalogResult<ProfileFromStyleResult>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ entries: entriesSchema, name: z.string().max(80), maxSize: maxSizeSchema, layout: layoutSchema }).safeParse({ entries, name, maxSize, layout });
   if (!p.success) return invalid();
   try {
@@ -305,7 +305,7 @@ export async function createProfileFromModelsAction(entries: ProfileModelEntry[]
 }
 
 export async function previewProfileSyncAction(profileId: string): Promise<CatalogResult<SyncPreview>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   if (!id64.safeParse(profileId).success) return invalid();
   try {
     return { ok: true, data: await previewProfileSync(profileId) };
@@ -315,7 +315,7 @@ export async function previewProfileSyncAction(profileId: string): Promise<Catal
 }
 
 export async function applyProfileSyncAction(profileId: string): Promise<CatalogResult<SyncPreview>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   if (!id64.safeParse(profileId).success) return invalid();
   try {
     const r = await applyProfileSync(profileId);
@@ -328,7 +328,7 @@ export async function applyProfileSyncAction(profileId: string): Promise<Catalog
 }
 
 export async function setProfileModelMediaAction(profileId: string, mediaId: string, on: boolean): Promise<CatalogResult<void>> {
-  await requireSession();
+  await requireOwnerWorkspaceSession();
   const p = z.object({ profileId: id64, mediaId: id64, on: z.boolean() }).safeParse({ profileId, mediaId, on });
   if (!p.success) return invalid();
   try {

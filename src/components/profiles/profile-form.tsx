@@ -106,6 +106,7 @@ export type ProfileFormOptions = {
 type Values = {
   name: string;
   isActive: boolean;
+  titleTemplate: string;
   description: string;
   price: string;
   quantity: string;
@@ -150,6 +151,7 @@ function initialValues(p: ProfileDTO | null): Values {
   return {
     name: p?.name ?? "",
     isActive: p?.isActive ?? true,
+    titleTemplate: p?.titleTemplate ?? "",
     description: p?.description ?? "",
     price: p ? dollars(p.price) : "",
     quantity: String(p?.quantity ?? 999),
@@ -195,6 +197,7 @@ function toInput(v: Values): ProfileInput {
   return {
     name: v.name,
     isActive: v.isActive,
+    titleTemplate: v.titleTemplate,
     description: v.description,
     price: num(v.price) as number,
     quantity: qty ?? 999,
@@ -740,9 +743,12 @@ export function ProfileForm({
                   </div>
                 </div>
 
+                <Label htmlFor="titleTemplate">Draft title template</Label>
+                <Input id="titleTemplate" maxLength={140} value={values.titleTemplate} onChange={(event) => set("titleTemplate", event.target.value)} />
+                <FieldError message={errors.titleTemplate} />
                 <p className="flex items-start gap-2 rounded-lg bg-muted/60 p-3 text-sm text-muted-foreground">
                   <Info className="mt-0.5 size-4 shrink-0" />
-                  <span>{t("profiles.editor.product.titleHint", { code: "CHR-0001" })}</span>
+                  <span>Leave the title blank to use the SKU. Use {"{sku}"} to insert it into a title.</span>
                 </p>
 
                 {/* Geniş ekranda açıklama ve önizleme yan yana, dar ekranda alt alta */}

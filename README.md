@@ -88,14 +88,14 @@ Yerel veritabanı dosyası proje kökünde `dev.db` olarak oluşur ve git'e ekle
 
 Normal giriş ve kayıt ekranlarından e-posta/şifre veya Google ile hesap kullanılabilir. Her kullanıcı bağımsız çalışma alanına sahip olur. Mevcut veriler sahip hesabına ait kalır; eski veriler varken ayrılan `AUTH_OWNER_EMAIL` ile mevcut site şifresini normal giriş ekranına bir kez girmek gerekir. Temiz Preview veritabanı için `AUTH_EMPTY_OWNER_SIGNUP=1` ile ilk normal kayıt yapılabilir; bu işlem iş tablolarında herhangi bir kayıt varsa reddedilir. Production üyeliği henüz kapalıdır.
 
-Yeni hesapların kendi çalışma alanı ve hesap ayarları vardır. Mevcut sahibin katalog, ilan, sipariş ve bağlantı verilerine erişemezler; iş özellikleri ve çoklu mağaza bağlama ancak tüm veriler tenant bazlı izole edildikten sonra açılacaktır.
+Her hesabın kendi çalışma alanı vardır. Katalog ve tasarımlar çalışma alanında paylaşılır. İlanlar, siparişler, Etsy ayarları ve satış raporları seçili mağazaya aittir. Tüm Mağazalar görünümü toplu inceleme içindir. İlan oluşturmak veya eşitlemek için etkin bir mağaza seçin.
 
 `SESSION_SECRET` korunmalıdır. Önceki paylaşılan şifre değişkenleri yeni giriş doğrulandıktan sonra kaldırılabilir. Google giriş için ayrı `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET`, `GOOGLE_AUTH_REDIRECT_URI` kullanılır. Google Drive istemcisi ayrıdır. Mağaza Drive yedeği kullanıcı kimlik doğrulama tablolarını içermez; bunların sistem yöneticisine özel veritabanı yedeği gereklidir.
 
 ## Veritabanı yedeği
 
-- **Haftalık Drive yedeği**: `vercel.json` cron'u `/api/cron/backup` her **Pazartesi 04:00 UTC** çalışır (`CRON_SECRET` Bearer doğrulaması; `maxDuration = 60`). Auth* kimlik doğrulama kayıtları hariç iş modellerinin alan ve satırlarını, migration listesini içeren JSON gzip'lenir, **AES-256-GCM** ile şifrelenir (anahtar `SESSION_SECRET`'ten HKDF-SHA256, etiket `backup-v1`) ve Drive'da ana klasör altındaki **Yedekler** klasörüne `etsy-yedek-...json.gz.enc` olarak yüklenir. Son **8** yedek tutulur, fazlası Drive çöpüne taşınır. Drive bağlı değilse cron uyarı kaydı yazar ve 200 döner. Sonuçlar Günlük'te "Yedek" kategorisindedir.
-- **Şifre çözme**: `SESSION_SECRET=... node scripts/decrypt-backup.mjs etsy-yedek-2026-11-23-0400.json.gz.enc` aynı ada `.json` yazar. Dosya biçimi: `EBK1` (4) + sürüm (1) + iv (12) + tag (16) + şifreli gzip. **`SESSION_SECRET`'i değiştirirseniz eski Drive yedekleri çözülemez**; eski değeri saklayın.
+- **Haftalık Drive yedeği** her pazartesi 04.00 UTC için tanımlıdır. `/api/cron/backup` bağlı her çalışma alanının izinli iş verilerini, mağaza giderlerini ve tanımlı ayarlarını ayrı bir dosyada şifreler. Yüklemeyi geri okuyarak doğrular. Aynı ortam ve işletme için son **8** v3 dosyayı tutar. v1 ve v2 dosyaları ayrıca saklanır. [Yedek kapsamı ve kurtarma koşulları](BACKUP.md)
+- **Şifre çözme**: `SESSION_SECRET=... node scripts/decrypt-backup.mjs etsy-yedek-v3-preview-owner-0-2026-11-23-0400.json.gz.enc` aynı ada `.json` yazar. Dosya biçimi: `EBK1` (4) + sürüm (1) + iv (12) + tag (16) + şifreli gzip. **`SESSION_SECRET`'i değiştirirseniz eski Drive yedekleri çözülemez**; eski değeri saklayın.
 
 ## Etsy Bağlantısı
 

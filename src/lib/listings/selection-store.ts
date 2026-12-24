@@ -2,6 +2,7 @@
 
 // Ilanlar sayfasinin paylasilan secimi: liste ve tablo gorunumu ayni kumeyi kullanir.
 // Modul duzeyinde durur (gorunum degisince bilesenler yeniden kurulsa da korunur) ve sessionStorage'a yazilir.
+import { storageKeyForView } from "@/lib/browser-scope";
 import { useCallback, useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "listings-selection-v1";
@@ -13,14 +14,19 @@ const EMPTY: ReadonlySet<string> = new Set();
 let selected: ReadonlySet<string> = EMPTY;
 let scope = "";
 let dirtyCount = 0;
-let loaded = false;
+let loadedKey = "";
 const listeners = new Set<() => void>();
 
 function load() {
-  if (loaded || typeof window === "undefined") return;
-  loaded = true;
+  if (typeof window === "undefined") return;
+  const key = storageKeyForView(STORAGE_KEY);
+  if (loadedKey === key) return;
+  loadedKey = key;
+  selected = EMPTY;
+  scope = "";
+  dirtyCount = 0;
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(key);
     if (!raw) return;
     const parsed = JSON.parse(raw) as Persisted;
     if (parsed && typeof parsed.scope === "string" && Array.isArray(parsed.ids)) {
@@ -34,7 +40,7 @@ function load() {
 
 function persist() {
   try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ scope, ids: [...selected] } satisfies Persisted));
+    window.sessionStorage.setItem(storageKeyForView(STORAGE_KEY), JSON.stringify({ scope, ids: [...selected] } satisfies Persisted));
   } catch {
     // yok say
   }

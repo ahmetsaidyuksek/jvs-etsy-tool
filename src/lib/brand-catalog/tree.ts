@@ -241,7 +241,7 @@ export async function importTaxonomyCategory(node: { id: number; name: string })
     if (already) return already;
     const suffix = attempt === 0 ? "" : attempt === 1 ? ` (#${node.id})` : ` (#${node.id}-${attempt})`;
     const name = [...base].slice(0, MAX_NAME - suffix.length).join("") + suffix;
-    if (await prisma.catalogCategory.findUnique({ where: { name }, select: { id: true } })) continue;
+    if (await prisma.catalogCategory.findFirst({ where: { name }, select: { id: true } })) continue;
     try {
       const agg = await prisma.catalogCategory.aggregate({ _max: { sortOrder: true } });
       return await prisma.catalogCategory.create({ data: { name, taxonomyId: node.id, sortOrder: nextOrder(agg._max.sortOrder) }, select });

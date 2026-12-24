@@ -35,7 +35,7 @@ export function MobileSidebar({profile,shops,selectedId,legacyBusiness=true,isol
       <SheetContent side="left" className="w-68 p-0">
         <SheetHeader className="border-b px-4 py-3">
           <SheetTitle>
-            <Link href={isolated?"/workspace":"/"} onClick={() => setOpen(false)}>{t("app.name")}</Link>
+            <Link href={isolated?"/shops":"/"} onClick={() => setOpen(false)}>{t("app.name")}</Link>
           </SheetTitle>
           <SheetDescription className="sr-only">{t("nav.menuDescription")}</SheetDescription>
         </SheetHeader>

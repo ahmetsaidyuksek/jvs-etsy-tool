@@ -123,7 +123,7 @@ export function buildListingInputFromProfile(
   }));
 
   return {
-    title: truncateAtWord(skuCode, 140),
+    title: truncateAtWord(profile.titleTemplate?.trim().replaceAll("{sku}", skuCode) || skuCode, 140),
     description: profile.description,
     price: pricing.priceCents / 100,
     quantity: profile.quantity,
