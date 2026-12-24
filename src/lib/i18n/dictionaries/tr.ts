@@ -12,6 +12,10 @@ export const tr = {
     name: APP_NAME,
     title: APP_NAME,
   },
+  ux: {
+    working: "İşlem devam ediyor",
+    loadingPage: "Sayfa yükleniyor",
+  },
   nav: {
     openMenu: "Menüyü aç",
     menuDescription: "Gezinme menüsü",

@@ -1,7 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useRouter } from "@/lib/ux/router";
+
 import { Layers } from "lucide-react";
 import { setScopeAction } from "@/app/(dashboard)/scope-actions";
 import { SingleSelect } from "@/components/profiles/multi-select";

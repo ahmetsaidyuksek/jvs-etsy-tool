@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useCallback, useState } from "react";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, CircleAlert, CircleDashed, Loader2, MinusCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { syncAllListingsAction } from "@/app/(dashboard)/listings/actions";

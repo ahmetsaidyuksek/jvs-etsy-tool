@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { notFound } from "next/navigation";
 import { GeneratedMockupsCard } from "@/components/skus/generated-mockups-card";
 import { SectionTabs } from "@/components/section-tabs";

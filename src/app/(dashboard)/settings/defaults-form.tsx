@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -234,7 +236,7 @@ export function DefaultsForm(props: DefaultsFormProps) {
           </span>
         </label>
 
-        <Button onClick={save} disabled={pending || !props.connected}>
+        <Button onClick={save} busy={pending} disabled={pending || !props.connected}>
           <Save /> {pending ? t("st.saving") : t("st.save")}
         </Button>
         </fieldset>

@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useTrackedTransition as useTransition, useBusyState } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Download, Info, MoreHorizontal, RefreshCw, Save, Search } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -325,7 +327,7 @@ export function ProfileForm({
   const [savePreview, setSavePreview] = useState<PropagationPreview | null>(null);
   const [dialog, setDialog] = useState<"save" | "apply" | null>(null);
   const [diffPreview, setDiffPreview] = useState<PropagationPreview | null>(null);
-  const [applying, setApplying] = useState(false);
+  const [applying, setApplying] = useBusyState(false);
 
   const profileId = profile?.id ?? null;
   const mediaKey = JSON.stringify([
@@ -460,6 +462,7 @@ export function ProfileForm({
   }, [values, defaults, attrState, media, profile]);
 
   function submit() {
+    if (pending) return;
     setShowErrors(true);
     const parsed = profileInputSchema.safeParse(toInput(values));
     if (!parsed.success) {
@@ -613,7 +616,7 @@ export function ProfileForm({
               {t(linkedCount === 1 ? "profiles.editor.linkedOne" : "profiles.editor.linkedMany", { count: linkedCount })}
             </Button>
           )}
-          <Button type="submit" disabled={pending || overLimit}>
+          <Button type="submit" busy={pending} disabled={pending || overLimit}>
             <Save /> {pending ? t("profiles.editor.saving") : t("profiles.editor.save")}
           </Button>
           <DropdownMenu>
@@ -1085,7 +1088,7 @@ export function ProfileForm({
           <Link href="/profiles" className={buttonVariants({ variant: "outline" })}>
             {t("profiles.editor.cancel")}
           </Link>
-          <Button type="submit" disabled={pending || overLimit}>
+          <Button type="submit" busy={pending} disabled={pending || overLimit}>
             <Save /> {pending ? t("profiles.editor.saving") : t("profiles.editor.save")}
           </Button>
         </div>

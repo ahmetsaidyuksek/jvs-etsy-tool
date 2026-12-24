@@ -1,7 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useRouter } from "@/lib/ux/router";
+import { useState } from "react";
 import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -75,7 +77,7 @@ export function SyncAllButton({ disabledReason, label, size, onDone }: { disable
   return (
     <>
       <span className="inline-flex flex-col items-start gap-1">
-        <Button type="button" size={size} onClick={start} disabled={Boolean(disabledReason) || planning || applying}>
+        <Button type="button" size={size} onClick={start} busy={planning || applying} disabled={Boolean(disabledReason) || planning || applying}>
           <RefreshCw className={planning ? "animate-spin" : undefined} />
           {planning ? t("syncUi.checking") : (label ?? t("syncUi.all.defaultLabel"))}
         </Button>
@@ -129,7 +131,7 @@ export function SyncAllButton({ disabledReason, label, size, onDone }: { disable
                 <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={applying}>
                   {t("syncUi.cancel")}
                 </Button>
-                <Button type="button" onClick={apply} disabled={applying || total === 0}>
+                <Button type="button" onClick={apply} busy={applying} disabled={applying || total === 0}>
                   {applying ? t("syncUi.applying") : t("syncUi.applyAll", { total })}
                 </Button>
               </DialogFooter>

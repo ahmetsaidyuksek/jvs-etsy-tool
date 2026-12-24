@@ -1,7 +1,9 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,7 +30,7 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
   const t = useT();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -199,7 +201,7 @@ export function ProfileImportDialog({ open, onOpenChange }: { open: boolean; onO
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             {t("pimport.close")}
           </Button>
-          <Button disabled={!preview || preview.inputs.length === 0 || busy} onClick={() => void commit()}>
+          <Button busy={busy} disabled={!preview || preview.inputs.length === 0 || busy} onClick={() => void commit()}>
             {t("pimport.submit")}{preview && preview.inputs.length > 0 ? ` (${preview.inputs.length})` : ""}
           </Button>
         </DialogFooter>

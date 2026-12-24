@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useState } from "react";
 import { toast } from "sonner";
 import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -46,7 +48,7 @@ export function CostCard({ initial }: { initial: CostDefaults }) {
           ))}
         </div>
         <div className="flex items-center gap-3">
-          <Button onClick={save} disabled={pending}>
+          <Button onClick={save} busy={pending} disabled={pending}>
             <Save /> {t("st.save")}
           </Button>
           <span className="text-sm text-muted-foreground">{t("costs.total", { total: `$${total.toFixed(2)}` })}</span>

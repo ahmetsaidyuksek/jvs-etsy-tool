@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useEffect, useMemo, useState } from "react";
 import { MockupStatusTable } from "@/components/catalog/mockup-status-table";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { AlertTriangle, Check, CheckCircle2, Crown, Loader2, Shirt } from "lucide-react";
 import { createProfileFromModelsAction, previewProfileFromModelsAction } from "@/app/(dashboard)/catalog/actions";
@@ -263,7 +265,7 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
                   <Label htmlFor="mp-name">{t("ctlg.multi.name")}</Label>
                   <Input id="mp-name" value={name} maxLength={72} placeholder={t("ctlg.multi.namePh")} onChange={(e) => setName(e.target.value)} />
                 </div>
-                <Button className="w-full" disabled={blocked || pending} onClick={create} data-testid="compose-create">
+                <Button className="w-full" busy={pending} disabled={blocked || pending} onClick={create} data-testid="compose-create">
                   {pending ? <Loader2 className="animate-spin" /> : <Shirt />} {t("ctlg.multi.create")}
                 </Button>
                 <p className="text-xs text-muted-foreground">{t("ctlg.multi.createHint")}</p>

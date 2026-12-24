@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useCallback, useEffect, useState } from "react";
 import { Bell, CheckCheck, CheckCircle2, Circle, ExternalLink, Trash2 } from "lucide-react";
 import {
   clearNotificationsAction,

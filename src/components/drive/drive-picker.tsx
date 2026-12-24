@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useState } from "react";
 import { toast } from "sonner";
 import { FolderOpen, Loader2 } from "lucide-react";
@@ -66,7 +68,7 @@ export function DrivePicker({
 }: DrivePickerProps) {
   const t = useT();
   const locale = useLocale();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [browsing, setBrowsing] = useState(false);
 
   /** Yedek: Google'in kendi secicisi (uygulamanin goremedigi dosyalar icin). */

@@ -1,7 +1,9 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,7 +46,7 @@ function DeleteBody({ target, onClose, onDeleted }: { target: DeleteTarget; onCl
   const [state, setState] = useState<PreviewState>({ status: "loading" });
   const [alsoEtsy, setAlsoEtsy] = useState(false);
   const [typed, setTyped] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
 
   useEffect(() => {
     let live = true;

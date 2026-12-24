@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useState } from "react";
 import { toast } from "sonner";
 import { RotateCcw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -94,7 +96,7 @@ export function FeeCard({ initial }: { initial: Required<EtsyFeeConfig> }) {
           ))}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={save} disabled={pending}>
+          <Button onClick={save} busy={pending} disabled={pending}>
             <Save /> {pending ? t("st.saving") : t("st.save")}
           </Button>
           <Button variant="outline" onClick={reset} disabled={pending}>

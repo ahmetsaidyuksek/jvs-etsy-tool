@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "@/components/ui/navigation-link";
+import { usePathname } from "next/navigation";
+import { useRouter } from "@/lib/ux/router";
 import { ChevronUp, LogOut, PanelLeftClose, PanelLeftOpen, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/app/login/actions";

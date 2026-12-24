@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CopyCheck, Loader2 } from "lucide-react";
@@ -32,7 +34,7 @@ function ApplyBoxesDialog({
 }) {
   const t = useT();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const withBoxes = others.filter((m) => picked.has(m.id) && m.printAreas.length > 0).length;
 
   function toggle(id: string, on: boolean) {
@@ -97,7 +99,7 @@ function ApplyBoxesDialog({
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
             {t("mlib.edit.cancel")}
           </Button>
-          <Button type="button" onClick={() => void apply()} disabled={busy || picked.size === 0} data-testid="apply-boxes-confirm">
+          <Button type="button" onClick={() => void apply()} busy={busy} disabled={busy || picked.size === 0} data-testid="apply-boxes-confirm">
             {busy && <Loader2 className="animate-spin" />} {t("mlib.edit.apply", { count: picked.size })}
           </Button>
         </DialogFooter>
@@ -143,7 +145,7 @@ export function MockupEditDialog({
     views: mockup.views,
     viewNote: mockup.viewNote,
   });
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useBusyState(false);
   const dirty =
     fields.colorId !== mockup.colorId ||
     fields.garmentType !== mockup.garmentType ||
@@ -217,7 +219,7 @@ export function MockupEditDialog({
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
             {dirty ? t("mlib.edit.cancel") : t("mlib.edit.close")}
           </Button>
-          <Button type="button" onClick={() => void save()} disabled={saving || !dirty || !fields.colorId} data-testid="save-boxes">
+          <Button type="button" onClick={() => void save()} busy={saving} disabled={saving || !dirty || !fields.colorId} data-testid="save-boxes">
             {saving ? t("mlib.edit.saving") : t("mlib.edit.save")}
           </Button>
         </DialogFooter>

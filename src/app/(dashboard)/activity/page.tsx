@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AlertTriangle, CircleAlert, Copy, Database, FolderCog, Info, Layers, RefreshCw, Settings, Store, Trash2, Upload, type LucideIcon } from "lucide-react";

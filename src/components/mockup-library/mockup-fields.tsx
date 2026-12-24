@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,7 +35,7 @@ function OptionPick({ id, label, kind, value, onChange, base, onAdded }: { id: s
   const t = useT();
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   async function add() {
     const v = draft.trim();
     if (!v) return;
@@ -96,7 +98,7 @@ export function MockupFields({
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
   const [newShade, setNewShade] = useState<Shade>("light");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [err, setErr] = useState<string | null>(null);
   const patch = (p: Partial<MockupFieldsValue>) => onChange({ ...value, ...p });
   /** Kayitli deger (rol, cinsiyet) -> ekran dili */
@@ -209,7 +211,7 @@ export function MockupFields({
             <Label htmlFor={`${idPrefix}-newshade`}>{t("mlib.fields.shade")}</Label>
             <SingleSelect id={`${idPrefix}-newshade`} className="w-28" value={newShade} onChange={(v) => setNewShade(v === "dark" ? "dark" : "light")} options={SHADES.map((s) => ({ value: s, label: t(`mlib.shade.${s}`) }))} />
           </div>
-          <Button type="button" size="sm" onClick={() => void addColor()} disabled={busy || !newName.trim()}>
+          <Button type="button" size="sm" onClick={() => void addColor()} busy={busy} disabled={busy || !newName.trim()}>
             <Plus /> {t("mlib.fields.add")}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(false)} disabled={busy}>

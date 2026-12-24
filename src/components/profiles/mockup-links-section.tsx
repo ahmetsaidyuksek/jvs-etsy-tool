@@ -1,6 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { useBusyState } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowDown, ArrowUp, ImagePlus, Link2, Plus, Star, Wand2, X } from "lucide-react";
@@ -191,7 +193,7 @@ function PickerDialog({
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
             {t("plinks.cancel")}
           </Button>
-          <Button type="button" disabled={busy || sel.size === 0} onClick={() => onLink([...sel])} data-testid="picker-confirm">
+          <Button type="button" busy={busy} disabled={busy || sel.size === 0} onClick={() => onLink([...sel])} data-testid="picker-confirm">
             <Link2 /> {sel.size > 0 ? t("plinks.linkN", { count: sel.size }) : t("plinks.pickOne")}
           </Button>
         </DialogFooter>
@@ -222,7 +224,7 @@ export function MockupLinksSection({
 }) {
   const t = useT();
   const allLabel = t("plinks.allProduct");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [picker, setPicker] = useState<{ color: string | null; label: string } | null>(null);
   const [autoOpen, setAutoOpen] = useState(false);
 
@@ -472,7 +474,7 @@ export function MockupLinksSection({
             </Button>
             <Button
               type="button"
-              disabled={busy || plan.length === 0}
+              busy={busy} disabled={busy || plan.length === 0}
               onClick={() => void run(() => autoMatchAction(pid, colorValues), (n) => t("plinks.autoDone", { count: n })).then((ok) => ok && setAutoOpen(false))}
               data-testid="auto-match-confirm"
             >

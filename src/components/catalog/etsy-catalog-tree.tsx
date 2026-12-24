@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
+import { useMemo, useState } from "react";
 import { ArrowLeft, ChevronRight, Check, Folder, FolderPlus, Plus, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import { importEtsyCatalogPathAction, reloadEtsyCatalogTreeAction } from "@/app/(dashboard)/catalog/actions";
@@ -60,7 +62,7 @@ export function EtsyCategoryPicker({ initialNodes, existing, destination, scopeI
     });
   }
   function add() {
-    if (!canSelect || !current) return;
+    if (pending || !canSelect || !current) return;
     setAdding(true);
     start(async () => {
       try {
@@ -86,7 +88,7 @@ export function EtsyCategoryPicker({ initialNodes, existing, destination, scopeI
     <div className="min-h-36 max-h-[44vh] overflow-y-auto rounded-xl border divide-y">
       {nodes.length === 0 ? <p className="p-6 text-center text-sm text-muted-foreground">{t("ctlg.etsyTree.failed")}</p>
       : shown.length === 0 ? <p className="p-6 text-center text-sm text-muted-foreground">{searching ? t("ctlg.etsyTree.noMatch") : t("ctlg.etsyTree.noChildren")}</p>
-      : shown.map(node => <button key={node.id} type="button" disabled={pending} onClick={() => browse(node.id)} className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60" data-testid={`etsy-category-${node.id}`}>
+      : shown.map(node => <button data-ux-card="" key={node.id} type="button" disabled={pending} onClick={() => browse(node.id)} className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60" data-testid={`etsy-category-${node.id}`}>
         <span className="rounded-lg bg-muted p-2"><Folder className="size-4 text-muted-foreground" /></span>
         <span className="min-w-0 flex-1"><span className="block font-medium">{node.name}</span><span className="block text-xs text-muted-foreground">{searching ? node.path : t("ctlg.etsyTree.children", {count: childCounts.get(node.id) ?? 0})}</span></span>
         {linked.has(node.id) && <Check className="size-4 text-primary" aria-label={t("ctlg.etsyTree.openCatalog")} />}
@@ -96,7 +98,7 @@ export function EtsyCategoryPicker({ initialNodes, existing, destination, scopeI
     {pageCount > 1 && <div className="flex items-center justify-center gap-2 text-sm"><Button variant="outline" size="sm" disabled={pageNo===0} onClick={() => setPage(pageNo-1)}><ArrowLeft /></Button><span>{pageNo+1} / {pageCount}</span><Button variant="outline" size="sm" disabled={pageNo+1>=pageCount} onClick={() => setPage(pageNo+1)}><ChevronRight /></Button></div>}
     <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-3">
       <div className="min-w-0 flex-1"><p className="text-xs font-medium text-muted-foreground">{t("ctlg.explorer.selection")}</p><p className="break-words text-sm font-medium">{canSelect ? current.path : t("ctlg.explorer.choosePath")}</p></div>
-      <Button disabled={!canSelect || pending || searching} onClick={add}><Plus />{adding ? t("ctlg.etsyTree.adding") : current && linked.has(current.id) ? t("ctlg.etsyTree.openCatalog") : t("ctlg.explorer.addPath")}</Button>
+      <Button busy={pending} disabled={!canSelect || pending || searching} onClick={add}><Plus />{adding ? t("ctlg.etsyTree.adding") : current && linked.has(current.id) ? t("ctlg.etsyTree.openCatalog") : t("ctlg.explorer.addPath")}</Button>
     </div>
   </div>;
 }

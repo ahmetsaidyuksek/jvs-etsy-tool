@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { Loader2, Save } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -163,7 +165,7 @@ export function ProfileTranslationsEditor({
             <Label htmlFor={`ptr-tags-${lang.language}`}>{t("trans.profile.tagsTemplate")}</Label>
             <TagInput id={`ptr-tags-${lang.language}`} value={draft.tags} onChange={(tags) => setDraft({ tags })} max={13} noun="tag" validate={validateTag} placeholder={t("trans.tagsPlaceholder")} />
           </div>
-          <Button type="button" disabled={pending} onClick={save}>
+          <Button type="button" busy={pending} disabled={pending} onClick={save}>
             {pending ? <Loader2 className="animate-spin" /> : <Save />} {t("trans.profile.save")}
           </Button>
         </div>

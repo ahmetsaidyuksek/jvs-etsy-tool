@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useMemo, useState } from "react";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ClipboardPaste, ExternalLink, Trash2 } from "lucide-react";
 import { deleteAdsAction, previewAdsAction, saveAdsAction } from "@/app/(dashboard)/sales/actions";
@@ -214,7 +216,7 @@ function AdsDialog({ onClose, defaultFrom, defaultTo }: { onClose: () => void; d
           </Button>
           {!preview ? (
             <Button
-              disabled={pending || !text.trim()}
+              busy={pending} disabled={pending || !text.trim()}
               onClick={() =>
                 start(async () => {
                   const r = await previewAdsAction(text);
@@ -228,7 +230,7 @@ function AdsDialog({ onClose, defaultFrom, defaultTo }: { onClose: () => void; d
             </Button>
           ) : (
             <Button
-              disabled={pending || !from || !to || from > to}
+              busy={pending} disabled={pending || !from || !to || from > to}
               onClick={() =>
                 start(async () => {
                   const r = await saveAdsAction(from, to, text);

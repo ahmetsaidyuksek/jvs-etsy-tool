@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useState } from "react";
 import { toast } from "sonner";
 import { ExternalLink, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -101,7 +103,7 @@ export function FeatureFolders({ rows, rootName, pickerConfigured }: { rows: Fea
             <Button variant="outline" onClick={() => setPick(null)} disabled={pending}>
               {t("st.drive.cancel")}
             </Button>
-            <Button onClick={apply} disabled={pending}>
+            <Button onClick={apply} busy={pending} disabled={pending}>
               {t("st.drive.confirm")}
             </Button>
           </DialogFooter>

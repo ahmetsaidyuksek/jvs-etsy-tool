@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Upload } from "lucide-react";
 import { SkuGrid } from "@/components/skus/sku-grid";

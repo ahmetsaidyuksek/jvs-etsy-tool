@@ -12,6 +12,10 @@ export const de: Dictionary = {
     name: APP_NAME,
     title: APP_NAME,
   },
+  ux: {
+    working: "Vorgang läuft",
+    loadingPage: "Seite wird geladen",
+  },
   nav: {
     openMenu: "Menü öffnen",
     menuDescription: "Navigationsmenü",

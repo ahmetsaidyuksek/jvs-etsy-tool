@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -34,7 +36,7 @@ export function DriveImportLibrary({
   const t = useT();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [move, setMove] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useBusyState(false);
 
   function patch(i: number, fields: MockupFieldsValue) {
     setRows((r) => r && r.map((x, k) => (k === i ? { ...x, fields } : x)));
@@ -117,7 +119,7 @@ export function DriveImportLibrary({
             <Button type="button" variant="outline" onClick={() => setRows(null)} disabled={saving}>
               {t("mlib.import.cancel")}
             </Button>
-            <Button type="button" onClick={() => void save()} disabled={saving || invalid}>
+            <Button type="button" onClick={() => void save()} busy={saving} disabled={saving || invalid}>
               {saving && <Loader2 className="animate-spin" />} {t("mlib.import.submit", { count: rows?.length ?? 0 })}
             </Button>
           </DialogFooter>

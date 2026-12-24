@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useEffect, useRef } from "react";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { Link2, Link2Off, PlugZap } from "lucide-react";
 import { Button } from "@/components/ui/button";

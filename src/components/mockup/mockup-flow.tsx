@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useTrackedTransition as useTransition, useBusyState } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ImagePlus, Wand2 } from "lucide-react";
 import { createDraftsAction } from "@/app/(dashboard)/mockup/actions";
@@ -135,12 +137,12 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
   const [result, setResult] = useState<Result | null>(null);
   const [pending, startTransition] = useTransition();
   const [run, setRun] = useState<{ id: number; sectionId: string | null; pairs: RunPair[]; auto: boolean } | null>(null);
-  const [runBusy, setRunBusy] = useState(false);
+  const [runBusy, setRunBusy] = useBusyState(false);
   const [runResults, setRunResults] = useState<RunResults | null>(null);
   const [detailed, setDetailed] = useState(false);
   const [editSkus, setEditSkus] = useState(false);
   const runRef = useRef<HTMLDivElement>(null);
-  const onRunBusy = useCallback((b: boolean) => setRunBusy(b), []);
+  const onRunBusy = useCallback((b: boolean) => setRunBusy(b), [setRunBusy]);
 
   const visibleDesigns = useMemo(
     () =>
@@ -559,7 +561,7 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
                 <Button
                   type="button"
                   className="w-full"
-                  disabled={!googleConnected || runPairsNow.length === 0 || runOverLimit || runBusy}
+                  busy={runBusy} disabled={!googleConnected || runPairsNow.length === 0 || runOverLimit || runBusy}
                   onClick={startRun}
                 >
                   <ImagePlus />

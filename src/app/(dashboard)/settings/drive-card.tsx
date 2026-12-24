@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, ExternalLink, Link2, Link2Off, PlugZap, Stethoscope, XCircle } from "lucide-react";
 import type { DiagnoseLine } from "@/lib/drive/picker-diagnose";
@@ -231,7 +233,7 @@ export function DriveCard({ configured, connected, email, rootId, rootName, redi
             <Button variant="outline" onClick={() => setCandidate(null)} disabled={pending}>
               {t("st.drive.cancel")}
             </Button>
-            <Button onClick={applyRoot} disabled={pending}>
+            <Button onClick={applyRoot} busy={pending} disabled={pending}>
               {t("st.drive.confirm")}
             </Button>
           </DialogFooter>

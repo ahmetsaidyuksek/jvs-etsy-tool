@@ -1,10 +1,12 @@
 "use client";
 
+import { useTrackedTransition as useTransition, useBusyState } from "@/lib/ux/pending";
+
 import { ETSY_WRITES_DISABLED_MESSAGE, ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
+import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { FlaskConical, Library, Save, Send, Search, X } from "lucide-react";
 import { PlanDialog } from "@/components/listings/plan-dialog";
@@ -184,7 +186,7 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
     setValues((prev) => ({ ...prev, [key]: value }));
   }
 
-  const [libraryBusy, setLibraryBusy] = useState(false);
+  const [libraryBusy, setLibraryBusy] = useBusyState(false);
 
   /** Bölüm + profil etiket kütüphanesini mevcut etiketlere ekler (13'e kadar); kaydedilmez, kullanıcı gözden geçirir. */
   async function addLibraryTags() {
@@ -273,7 +275,7 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
   }
 
   function submit(push: boolean) {
-    if (readOnly) return;
+    if (readOnly || pending) return;
     const result = validateForm(values, t);
     setSummary(result.messages);
     const input = result.input;
@@ -690,7 +692,7 @@ export function ListingForm({ listingId, initial, options, hints, readOnly = fal
               </Button>
               <Button
                 type="button"
-                disabled={pending || !ETSY_WRITES_ENABLED}
+                busy={pending} disabled={pending || !ETSY_WRITES_ENABLED}
                 title={ETSY_WRITES_ENABLED ? undefined : ETSY_WRITES_DISABLED_MESSAGE}
                 onClick={() => submit(true)}
               >

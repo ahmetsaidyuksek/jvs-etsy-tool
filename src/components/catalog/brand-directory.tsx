@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState,useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
+import { useState } from "react";
 import { Plus,Search,Tag,Folder } from "lucide-react";
 import { toast } from "sonner";
 import { createDirectoryBrandAction } from "@/app/(dashboard)/catalog/actions";
@@ -22,7 +24,7 @@ export function BrandDirectory({brands}:{brands:DirectoryBrandCard[]}) {
   const [pending,start]=useTransition();
   const shown=brands.filter(b=>b.name.toLowerCase().includes(q.trim().toLowerCase()));
   function add(){
-    if(!name.trim())return;
+    if(pending||!name.trim())return;
     start(async()=>{
       try{
         const result=await createDirectoryBrandAction(name);
@@ -39,7 +41,7 @@ export function BrandDirectory({brands}:{brands:DirectoryBrandCard[]}) {
       {shown.map(b=><NavCard key={b.id} href={`/catalog/brands?brand=${encodeURIComponent(b.id)}`} title={<span className="flex items-center gap-2"><Tag className="size-4 shrink-0 text-muted-foreground"/>{b.name}</span>} testId={`directory-brand-${b.id}`}>
         <span className="text-sm text-muted-foreground">{t("ctlg.directory.counts",{categories:b.categories,models:b.models})}</span>
       </NavCard>)}
-      <li><button type="button" data-testid="directory-add-brand" onClick={()=>{setName("");setOpen(true);}} className="group flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/30 bg-muted/10 p-4 text-center text-sm font-medium text-muted-foreground hover:border-primary/50 hover:bg-muted/50 hover:text-foreground">
+      <li><button type="button" data-ux-card="" data-testid="directory-add-brand" onClick={()=>{setName("");setOpen(true);}} className="group flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/30 bg-muted/10 p-4 text-center text-sm font-medium text-muted-foreground hover:border-primary/50 hover:bg-muted/50 hover:text-foreground">
         <span className="rounded-lg bg-muted p-2 group-hover:bg-background"><Plus className="size-5"/></span>{t("ctlg.directory.add")}
       </button></li>
     </ul>
@@ -49,7 +51,7 @@ export function BrandDirectory({brands}:{brands:DirectoryBrandCard[]}) {
         <DialogHeader><DialogTitle>{t("ctlg.directory.add")}</DialogTitle><DialogDescription>{t("ctlg.directory.addHint")}</DialogDescription></DialogHeader>
         <form onSubmit={e=>{e.preventDefault();add();}} className="space-y-4">
           <Input autoFocus maxLength={80} value={name} onChange={e=>setName(e.target.value)} placeholder={t("ctlg.brands.newPlaceholder")} aria-label={t("ctlg.brands.newPlaceholder")} data-testid="directory-brand-name"/>
-          <DialogFooter><Button type="submit" disabled={pending||!name.trim()}>{t("ctlg.directory.add")}</Button></DialogFooter>
+          <DialogFooter><Button type="submit" busy={pending} disabled={pending||!name.trim()}>{t("ctlg.directory.add")}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

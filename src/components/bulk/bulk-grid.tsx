@@ -1,7 +1,9 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/ux/router";
 import { DynamicDataSheetGrid, type DataSheetGridRef } from "react-datasheet-grid";
 import "react-datasheet-grid/dist/style.css";
 import { toast } from "sonner";
@@ -162,10 +164,10 @@ export function BulkGrid({
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [deleteKeys, setDeleteKeys] = useState<string[] | null>(null);
   const [deleteTyped, setDeleteTyped] = useState("");
-  const [deleting, setDeleting] = useState(false);
+  const [deleting, setDeleting] = useBusyState(false);
   const [pushOpen, setPushOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useBusyState(false);
   const [relinkOpen, setRelinkOpen] = useState(false);
   const [relinkApply, setRelinkApply] = useState(true);
   const [relinking, setRelinking] = useState(false);
@@ -577,7 +579,7 @@ export function BulkGrid({
         duration: 8000,
       });
     return failed === 0 && invalidCount === 0;
-  }, [t]);
+  }, [t, setSaving]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -744,7 +746,7 @@ export function BulkGrid({
           >
             <Send /> {t("bulk.pushButton")}
           </Button>
-          <Button onClick={() => void saveAll()} disabled={dirtyCount === 0 || saving}>
+          <Button onClick={() => void saveAll()} busy={saving} disabled={dirtyCount === 0 || saving}>
             {saving ? <Loader2 className="animate-spin" /> : <Save />} {t("bulk.save", { count: dirtyCount })}
           </Button>
         </div>

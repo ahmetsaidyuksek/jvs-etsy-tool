@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Check, ImagePlus, Loader2, Pencil, Ruler, Trash2, X } from "lucide-react";
@@ -382,7 +384,7 @@ export function ChartDialog({
   const [care, setCare] = useState<CareItem[]>(["washCold", "insideOut", "noBleach", "tumbleLow", "noIronPrint", "noDryClean"]);
   const [orderLines, setOrderLines] = useState("Choose your size\nChoose your color\nAdd personalization (if any)\nAdd to cart and check out");
   const [detailLines, setDetailLines] = useState([style.fabric, style.fit, ...style.features.split(/\r?\n|;/)].map((s) => s.trim()).filter(Boolean).join("\n"));
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [st, setSt] = useState<ChartStyle>(loadStyle);
   const [tab, setTab] = useState<StyleTab>("font");
   const [fontsReady, setFontsReady] = useState(0);
@@ -795,7 +797,7 @@ export function ChartDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             {t("st.drive.cancel")}
           </Button>
-          <Button onClick={() => void add()} disabled={busy || !canAdd || !titles[kind].trim()} title={canAdd ? undefined : t("ctlg.media.noDrive")} data-testid="chart-add">
+          <Button onClick={() => void add()} busy={busy} disabled={busy || !canAdd || !titles[kind].trim()} title={canAdd ? undefined : t("ctlg.media.noDrive")} data-testid="chart-add">
             {busy ? <Loader2 className="animate-spin" /> : <ImagePlus />} {t("ctlg.chart.addToModel")}
           </Button>
         </DialogFooter>
@@ -808,7 +810,7 @@ export function ChartDialog({
 export function ModelMedia({ style, colors, initial, driveConnected, storeName = "" }: { style: CatalogStyle; colors: SharedColorDTO[]; initial: ModelMediaDTO[]; driveConnected: boolean; storeName?: string }) {
   const t = useT();
   const [list, setList] = useState(initial);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [title, setTitle] = useState("");
   const [chartOpen, setChartOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -860,7 +862,7 @@ export function ModelMedia({ style, colors, initial, driveConnected, storeName =
           <Button size="sm" variant="outline" disabled={busy || full || !driveConnected} onClick={() => input.current?.click()} data-testid="media-upload">
             {busy ? <Loader2 className="animate-spin" /> : <ImagePlus />} {t("ctlg.media.upload")}
           </Button>
-          <Button size="sm" disabled={busy || full} onClick={() => setChartOpen(true)} data-testid="chart-open">
+          <Button size="sm" busy={busy} disabled={busy || full} onClick={() => setChartOpen(true)} data-testid="chart-open">
             <Ruler /> {t("ctlg.chart.builder")}
           </Button>
           <span className="w-full text-xs text-muted-foreground">{t("ctlg.media.nameHint")}</span>

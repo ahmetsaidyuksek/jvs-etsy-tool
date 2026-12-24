@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
+import { useState } from "react";
 import { Folder, Plus, Search, Tag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteCategoryAction, deleteSubcategoryAction } from "@/app/(dashboard)/catalog/actions";
@@ -125,10 +127,10 @@ export function SubcategoryView({ category, branch, categories, taxonomy, crumbs
         <DialogHeader><DialogTitle>{t("ctlg.explorer.brandPicker")}</DialogTitle><DialogDescription>{t("ctlg.explorer.brandPickerHint")}</DialogDescription></DialogHeader>
         <Input maxLength={80} value={name} placeholder={t("ctlg.explorer.brandPlaceholder")} aria-label={t("ctlg.explorer.brandPicker")} onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==="Enter") choose(name);}}/>
         <div className="max-h-48 overflow-y-auto rounded-lg border divide-y">
-          <button disabled={pending} className="w-full p-3 text-left text-sm font-medium hover:bg-muted" onClick={()=>choose(null)}>{t("ctlg.explorer.unbranded")}</button>
+          <button data-ux-card="" disabled={pending} className="w-full p-3 text-left text-sm font-medium hover:bg-muted" onClick={()=>choose(null)}>{t("ctlg.explorer.unbranded")}</button>
           {brandChoices.map(b=><button key={b} disabled={pending} className="block w-full p-3 text-left text-sm hover:bg-muted" onClick={()=>choose(b)}>{b}</button>)}
         </div>
-        <Button disabled={pending||!name.trim()} onClick={()=>choose(name)}>{t("ctlg.explorer.chooseBrand")}</Button>
+        <Button busy={pending} disabled={pending||!name.trim()} onClick={()=>choose(name)}>{t("ctlg.explorer.chooseBrand")}</Button>
       </DialogContent>
     </Dialog>
     {modelBrand && id && <ModelDialog mode={{kind:"create",brandId:modelBrand.id,brandName:modelBrand.name,newBrandName:modelBrand.newBrandName,categoryName:category.name,subcategoryName:branch.name,catalogPlacement:{categoryId:category.id,subcategoryId:id}}} open onOpenChange={o=>!o&&setModelBrand(null)} colors={colors} categoryTaxonomyId={branch.taxonomyId}/>}

@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ExternalLink, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import {
@@ -234,6 +236,7 @@ function CreateDialog({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (pending) return;
     startTransition(async () => {
       const res = await createSectionAction({ name, code: effectiveCode, categoryId: categoryId || undefined });
       if (!res.ok) {
@@ -308,7 +311,7 @@ function CreateDialog({
           </div>
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>{t("sections.create.cancel")}</DialogClose>
-            <Button type="submit" disabled={pending || validateSectionTitle(name) != null || effectiveCode.length < 2}>
+            <Button type="submit" busy={pending} disabled={pending || validateSectionTitle(name) != null || effectiveCode.length < 2}>
               {pending ? t("sections.create.submitting") : t("sections.create.submit")}
             </Button>
           </DialogFooter>
@@ -336,6 +339,7 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (pending) return;
     startTransition(async () => {
       const res = await renameSectionAction({ id: section.id, name, code: codeLocked ? undefined : code });
       if (!res.ok) {
@@ -393,7 +397,7 @@ function EditForm({ section, onClose }: { section: SectionListItem; onClose: () 
       </div>
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>{t("sections.create.cancel")}</DialogClose>
-        <Button type="submit" disabled={pending || validateSectionTitle(name) != null}>
+        <Button type="submit" busy={pending} disabled={pending || validateSectionTitle(name) != null}>
           {pending ? t("sections.editDialog.saving") : t("sections.editDialog.save")}
         </Button>
       </DialogFooter>

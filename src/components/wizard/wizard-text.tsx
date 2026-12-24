@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useBusyState } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Library, Loader2, Save, Send, Sparkles, Wand2 } from "lucide-react";
@@ -42,10 +44,10 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pattern, setPattern] = useState("");
   const [resolveNow, setResolveNow] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [libraryBusy, setLibraryBusy] = useState(false);
+  const [saving, setSaving] = useBusyState(false);
+  const [libraryBusy, setLibraryBusy] = useBusyState(false);
   const [errorsById, setErrorsById] = useState<Record<string, string>>({});
-  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoBusy, setAutoBusy] = useBusyState(false);
   const [autoNote, setAutoNote] = useState<string | null>(null);
   const autoRan = useRef(false);
 
@@ -235,7 +237,7 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
           <CardDescription>{t("gen.autoHint")}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
-          <Button type="button" disabled={autoBusy} onClick={() => void runAuto(targets, false)} data-testid="wizard-auto-run">
+          <Button type="button" busy={autoBusy} disabled={autoBusy} onClick={() => void runAuto(targets, false)} data-testid="wizard-auto-run">
             {autoBusy ? <Loader2 className="animate-spin" /> : <Sparkles />}
             {selected.size > 0 ? t("gen.autoRunSelected", { count: selected.size }) : t("gen.autoRunAll", { count: rows.length })}
           </Button>
@@ -388,7 +390,7 @@ export function WizardText({ rows, state }: { rows: WizardListingRow[]; state: W
           <Button type="button" variant="outline" disabled={saving} onClick={() => void saveAndContinue()}>
             {t("wizard.text.saveContinue")} <ArrowRight />
           </Button>
-          <Button type="button" disabled={saving || autoBusy} onClick={() => void saveAndSend()} data-testid="wizard-save-send">
+          <Button type="button" busy={saving || autoBusy} disabled={saving || autoBusy} onClick={() => void saveAndSend()} data-testid="wizard-save-send">
             <Send /> {t("gen.saveSend")}
           </Button>
         </div>

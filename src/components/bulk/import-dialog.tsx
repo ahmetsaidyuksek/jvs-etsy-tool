@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useRef, useState } from "react";
 import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,7 +39,7 @@ export function ImportDialog({
 }) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [parsed, setParsed] = useState<Parsed | null>(null);
@@ -177,7 +179,7 @@ export function ImportDialog({
             {t("bulk.close")}
           </Button>
           <Button
-            disabled={!parsed || parsed.rows.length === 0 || busy}
+            busy={busy} disabled={!parsed || parsed.rows.length === 0 || busy}
             onClick={() => {
               if (!parsed) return;
               onImport(parsed.rows);

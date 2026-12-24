@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useBusyState } from "@/lib/ux/pending";
+
 import { toast } from "sonner";
 import { importProfileMediaAction, type ImportOutcome } from "@/app/(dashboard)/profiles/media-actions";
 import { useT } from "@/lib/i18n/client";
@@ -35,7 +36,7 @@ export function DriveImportMedia({
   onChange: (s: ProfileMediaState) => void;
 }) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   async function picked(items: PickedItem[]) {
     setBusy(true);
     try {

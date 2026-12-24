@@ -1,6 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useBusyState } from "@/lib/ux/pending";
+
+import { useRouter } from "@/lib/ux/router";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -47,7 +49,7 @@ function CopyDialogBody({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [skuId, setSkuId] = useState("");
   const [profileId, setProfileId] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
 
   useEffect(() => {
     let cancelled = false;

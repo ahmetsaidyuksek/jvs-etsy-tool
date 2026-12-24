@@ -1,6 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { usePendingFeedback } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -204,6 +206,7 @@ export function UploadClient({
   }, []);
 
   const busy = phase === "uploading" || run.some((g) => g.designs.some((d) => d.files.some((f) => f.status === "uploading")));
+  usePendingFeedback(busy || preparing !== null);
   useEffect(() => {
     if (!busy) return;
     const handler = (e: BeforeUnloadEvent) => {
@@ -1590,7 +1593,7 @@ function RunView({
               {t("upload.run.failedHint", { count: failedFiles })}
             </p>
           )}
-          <Button type="button" onClick={onReset} disabled={busy}>
+          <Button type="button" onClick={onReset} busy={busy} disabled={busy}>
             {addTo ? t("upload.run.addMore") : t("upload.run.newUpload")}
           </Button>
         </div>

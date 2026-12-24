@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { parseProfileModels } from "@/lib/brand-catalog/multi-profile";
 import { getCatalogStyle } from "@/lib/brand-catalog/tree";
 import { notFound } from "next/navigation";

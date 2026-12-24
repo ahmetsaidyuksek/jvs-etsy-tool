@@ -43,13 +43,18 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  busy = false,
+  disabled,
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & { busy?: boolean }) {
   return (
     <ButtonPrimitive
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      disabled={disabled || busy}
+      aria-busy={busy || props["aria-busy"]}
+      data-ux-busy={busy ? "true" : undefined}
     />
   )
 }

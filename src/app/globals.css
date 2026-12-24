@@ -234,3 +234,101 @@
 html[data-sidebar="collapsed"] {
   --sidebar-w: 4rem;
 }
+
+/* Lightweight feedback for real app activity. No fake percentages or blocking overlays. */
+.ux-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 100;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 100ms ease-out;
+}
+.ux-progress[data-active="true"] {
+  opacity: 1;
+  transition-delay: 120ms;
+}
+.ux-progress > span {
+  display: block;
+  width: 32%;
+  height: 100%;
+  background: var(--primary);
+  border-radius: 999px;
+  box-shadow: 0 0 9px var(--primary);
+  transform: translateX(-110%);
+}
+.ux-progress[data-active="true"] > span {
+  animation: ux-progress-slide 1.2s ease-in-out infinite;
+}
+@keyframes ux-progress-slide {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(320%); }
+}
+
+/* The pending marker is layout-neutral, including links rendered as cards. */
+a[data-ux-link] {
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, scale 120ms ease, opacity 150ms ease;
+}
+a[data-ux-link]:active:not([aria-disabled="true"]),
+button[data-ux-card]:active:not(:disabled) { scale: 0.985; }
+button[data-ux-card] { transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, scale 120ms ease; }
+a[data-ux-link]:has(> [data-ux-link-pending="true"]) {
+  opacity: 0.72;
+  cursor: progress;
+  outline: 1px solid var(--ring);
+  outline-offset: 1px;
+}
+[data-slot="button"] { transition-duration: 150ms; }
+[data-slot="button"]:active:not(:disabled):not([aria-disabled="true"]) { scale: 0.98; }
+[data-slot="button"][data-ux-busy="true"] {
+  position: relative;
+  overflow: hidden;
+  cursor: progress;
+}
+[data-slot="button"][data-ux-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  opacity: .95;
+  background: linear-gradient(90deg, transparent 0%, currentColor 45%, transparent 85%);
+  background-size: 220% 100%;
+  animation: ux-shimmer 1s linear infinite;
+  pointer-events: none;
+}
+
+/* Shared skeletons shimmer instead of abruptly flashing or pulsing. */
+[data-slot="skeleton"] {
+  position: relative;
+  overflow: hidden;
+}
+[data-slot="skeleton"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 20%, color-mix(in oklch, var(--foreground) 7%, transparent) 50%, transparent 80%);
+  transform: translateX(-100%);
+  animation: ux-skeleton-slide 1.45s ease-in-out infinite;
+}
+@keyframes ux-skeleton-slide { to { transform: translateX(100%); } }
+@keyframes ux-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ux-progress, a[data-ux-link], button[data-ux-card], [data-slot="button"], [data-slot="skeleton"] {
+    transition: none !important;
+    scale: none !important;
+  }
+  .ux-progress[data-active="true"] > span {
+    width: 100%;
+    animation: none;
+    transform: none;
+  }
+  [data-slot="button"][data-ux-busy="true"]::after, [data-slot="skeleton"]::after {
+    animation: none;
+    transform: none;
+  }
+  .animate-spin, .animate-pulse { animation: none !important; }
+}

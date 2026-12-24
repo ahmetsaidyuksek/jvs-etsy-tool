@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Palette, Pencil, Shirt, Trash2 } from "lucide-react";
 import { FlexibleSpecSummary } from "@/components/catalog/flexible-spec-editor";

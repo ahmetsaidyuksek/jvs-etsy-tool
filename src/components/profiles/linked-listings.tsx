@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { Lock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { StateBadge, SyncBadge } from "@/components/listings/status-badges";

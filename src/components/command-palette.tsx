@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/ux/router";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FileText, FolderTree, Layers, Package, Search, Shirt, Zap, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";

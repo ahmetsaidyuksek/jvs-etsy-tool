@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useState } from "react";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { Languages, Loader2, RefreshCw, Save, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -135,7 +137,7 @@ export function ListingTranslationsPanel({ listingId, hasProfile, languages }: {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Button type="button" disabled={pending} onClick={() => run(() => saveListingTranslationAction(listingId, lang.language, draft), t("trans.saved"))}>
+              <Button type="button" busy={pending} disabled={pending} onClick={() => run(() => saveListingTranslationAction(listingId, lang.language, draft), t("trans.saved"))}>
                 {pending ? <Loader2 className="animate-spin" /> : <Save />} {t("trans.save")}
               </Button>
               <Button

@@ -1,7 +1,9 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { ChevronDown, Copy, Languages, Loader2, PencilRuler, Search, Send, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,7 +58,7 @@ export function ListingsSelectionBar() {
   const t = useT();
   const router = useRouter();
   const [selected] = useListingSelection();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [editKind, setEditKind] = useState<BulkEditKind | null>(null);
   const [options, setOptions] = useState<BulkOptionsResult>(EMPTY_OPTIONS);
   const [pushTargets, setPushTargets] = useState<PushTarget[] | null>(null);
@@ -236,7 +238,7 @@ export function ListingsSelectionBar() {
         className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm"
       >
         <span className="tabular-nums font-medium">{t("listings.bar.selected", { count: ids.length })}</span>
-        <Button size="sm" onClick={() => void openPush()} disabled={busy || pushBlocked} title={pushTitle}>
+        <Button size="sm" onClick={() => void openPush()} busy={busy} disabled={busy || pushBlocked} title={pushTitle}>
           {busy ? <Loader2 className="animate-spin" /> : <Send />} {t("listings.bar.push")}
         </Button>
         <Button size="sm" variant="outline" onClick={() => void openPlan()} disabled={busy} title={t("listings.bar.planTitle")}>

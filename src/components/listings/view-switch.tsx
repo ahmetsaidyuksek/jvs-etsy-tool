@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { LayoutList, Table2 } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import { buildListingsHref, type ListingsFilters, type ListingsView } from "@/lib/listings/filters";

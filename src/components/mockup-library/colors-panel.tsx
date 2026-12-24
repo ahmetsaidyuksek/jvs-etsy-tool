@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, LayoutGrid, List, Pencil, Plus, Search, Trash2, Wand2, X } from "lucide-react";
@@ -271,7 +273,7 @@ export function ColorsPanel({
   const t = useT();
   const view = useSyncExternalStore(subscribeView, readView, () => "cards" as ColorsView);
   const [q, setQ] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [name, setName] = useState("");
   const [shade, setShade] = useState<Shade>("light");
   // Addan otomatik renk ve ton; kullanici elle degistirirse otomatik guncelleme durur
@@ -378,7 +380,7 @@ export function ColorsPanel({
           </label>
           <SingleSelect id="color-new-shade" className="w-28" value={shade} onChange={(v) => (setShade(v === "dark" ? "dark" : "light"), setShadeTouched(true))} options={SHADES.map((s) => ({ value: s, label: t(`mlib.shade.${s}`) }))} />
         </div>
-        <Button type="button" onClick={() => void add()} disabled={busy || !name.trim() || !!err} data-testid="color-add">
+        <Button type="button" onClick={() => void add()} busy={busy} disabled={busy || !name.trim() || !!err} data-testid="color-add">
           <Plus /> {t("mlib.colors.add")}
         </Button>
         {err && <span className="text-xs text-destructive">{err}</span>}

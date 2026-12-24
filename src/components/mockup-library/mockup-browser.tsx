@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, FolderOpen, Layers, Shirt, Tag } from "lucide-react";
 import { useT } from "@/lib/i18n/client";

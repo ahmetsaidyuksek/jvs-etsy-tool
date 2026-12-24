@@ -1,6 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useBusyState } from "@/lib/ux/pending";
+
+import { useRouter } from "@/lib/ux/router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -38,7 +40,7 @@ export function DriveImportDesigns({
   const t = useT();
   const [rows, setRows] = useState<ImportRow[] | null>(null);
   const [move, setMove] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useBusyState(false);
 
   const existingMap = new Map(existing.map((e) => [e.number, new Set(e.roles)]));
   const numbering = rows ? resolveNumbering(rows, existingMap) : null;
@@ -128,7 +130,7 @@ export function DriveImportDesigns({
             <Button type="button" variant="outline" onClick={() => setRows(null)} disabled={saving}>
               {t("skus.drive.cancel")}
             </Button>
-            <Button type="button" onClick={() => void save()} disabled={saving || !numbering?.ok}>
+            <Button type="button" onClick={() => void save()} busy={saving} disabled={saving || !numbering?.ok}>
               {saving && <Loader2 className="animate-spin" />} {t("skus.drive.add", { count: rows?.length ?? 0 })}
             </Button>
           </DialogFooter>

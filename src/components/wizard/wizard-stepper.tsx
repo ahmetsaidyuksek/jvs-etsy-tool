@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { Check } from "lucide-react";
 import { cn } from "cn";
 import { useT } from "@/lib/i18n/client";

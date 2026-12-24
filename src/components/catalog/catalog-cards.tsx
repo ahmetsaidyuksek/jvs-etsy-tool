@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 
 import { useState, type ReactNode } from "react";
 
@@ -153,7 +153,7 @@ export function BrandView({ brand, models, colors, mockupWarnings = {}, subcateg
           </NavCard>
         ))}
         {subcategory && <li>
-          <button type="button" onClick={() => setAdding(true)} className={cn(CARD, "h-full w-full items-center justify-center border-dashed text-muted-foreground hover:text-foreground")} data-testid="catalog-add-model">
+          <button type="button" data-ux-card="" onClick={() => setAdding(true)} className={cn(CARD, "h-full w-full items-center justify-center border-dashed text-muted-foreground hover:text-foreground")} data-testid="catalog-add-model">
             <FolderPlus className="size-5" />
             <span className="text-sm font-medium">{t("ctlg.model.add")}</span>
           </button>

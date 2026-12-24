@@ -1,6 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useBusyState } from "@/lib/ux/pending";
+
+import { useRouter } from "@/lib/ux/router";
 import { useState } from "react";
 import { MAX_DESIGNS_PER_SKU } from "@/lib/etsy/limits";
 import { toast } from "sonner";
@@ -273,7 +275,7 @@ export function SkuEditor({
   const router = useRouter();
   const t = useT();
   const roleLabel = useRoleLabel();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [adding, setAdding] = useState(false);
   const [rev, setRev] = useState(0);
   const [noteText, setNoteText] = useState(notes ?? "");
@@ -363,7 +365,7 @@ export function SkuEditor({
         <Button
           type="button"
           onClick={() => setAdding((v) => !v)}
-          disabled={busy || (!adding && sku.designs.length >= MAX_DESIGNS_PER_SKU)}
+          busy={busy} disabled={busy || (!adding && sku.designs.length >= MAX_DESIGNS_PER_SKU)}
           title={sku.designs.length >= MAX_DESIGNS_PER_SKU ? t("skus.editor.maxDesignsTitle", { max: MAX_DESIGNS_PER_SKU }) : undefined}
         >
           <Plus /> {t("skus.editor.addDesign")}
@@ -417,7 +419,7 @@ export function SkuEditor({
           onChange={(e) => setNoteText(e.target.value)}
         />
         <div className="flex items-center gap-3">
-          <Button type="button" size="sm" disabled={busy || noteText.trim() === savedNote.trim()} onClick={saveNotes}>
+          <Button type="button" size="sm" busy={busy} disabled={busy || noteText.trim() === savedNote.trim()} onClick={saveNotes}>
             {t("skus.editor.saveNote")}
           </Button>
           <span className="text-xs tabular-nums text-muted-foreground">

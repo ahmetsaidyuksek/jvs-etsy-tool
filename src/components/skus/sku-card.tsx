@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { PREVIEW_PX } from "@/lib/profile-media/client";
 import { useState } from "react";
 import { ImageOff } from "lucide-react";

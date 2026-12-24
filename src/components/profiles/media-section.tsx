@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Film, ImagePlus, Loader2, RefreshCw, Ruler, Trash2 } from "lucide-react";
@@ -77,7 +79,7 @@ export function MediaSection({
 }) {
   const t = useT();
   const [uploads, setUploads] = useState<Upload[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [selPhotos, setSelPhotos] = useState<ReadonlySet<string>>(new Set());
   const [chartOpen, setChartOpen] = useState(false);

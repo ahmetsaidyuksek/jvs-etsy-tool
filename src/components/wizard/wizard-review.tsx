@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
 import { useEffect, useRef, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, ListChecks, Plus, Search, Send, XCircle } from "lucide-react";
 import { PushDialog, type PushTarget } from "@/components/bulk/push-dialog";

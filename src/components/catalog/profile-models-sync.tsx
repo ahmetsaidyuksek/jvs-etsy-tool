@@ -1,8 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
+import { useState } from "react";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { Crown, Loader2, RefreshCw } from "lucide-react";
 import { applyProfileSyncAction, previewProfileSyncAction, setProfileModelMediaAction } from "@/app/(dashboard)/catalog/actions";
@@ -93,7 +95,7 @@ export function ProfileModelsSync({ profileId, models }: { profileId: string; mo
                 {t("st.drive.cancel")}
               </Button>
               <Button
-                disabled={pending || preview.changes.length === 0 || preview.report.errors.length > 0}
+                busy={pending} disabled={pending || preview.changes.length === 0 || preview.report.errors.length > 0}
                 onClick={() =>
                   start(async () => {
                     const r = await applyProfileSyncAction(profileId);

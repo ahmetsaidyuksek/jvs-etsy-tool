@@ -1,5 +1,7 @@
 "use client";
 
+import { usePendingFeedback } from "@/lib/ux/pending";
+
 import { useActionState, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
@@ -11,6 +13,7 @@ import { loginAction } from "./actions";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(loginAction, undefined);
+  usePendingFeedback(pending);
   const [show, setShow] = useState(false);
   const t = useT();
   const next = useSearchParams().get("next") ?? "/";
@@ -48,7 +51,7 @@ export function LoginForm() {
           </p>
         )}
       </div>
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" className="w-full" busy={pending} disabled={pending}>
         {pending && <Loader2 className="animate-spin" />}
         {t("login.submit")}
       </Button>

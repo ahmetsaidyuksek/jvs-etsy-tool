@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ListPlus, Loader2 } from "lucide-react";
 import { createColorAction, createColorsBulkAction } from "@/app/(dashboard)/mockup-templates/actions";
@@ -65,7 +67,7 @@ function BulkAddDialog({ open, onOpenChange, existing, onState }: { open: boolea
           <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
             {t("st.drive.cancel")}
           </Button>
-          <Button disabled={pending || fresh.length === 0} onClick={add} data-testid="bulk-colors-add">
+          <Button busy={pending} disabled={pending || fresh.length === 0} onClick={add} data-testid="bulk-colors-add">
             {pending ? <Loader2 className="animate-spin" /> : <ListPlus />} {t("colorsPage.bulk.add", { count: fresh.length })}
           </Button>
         </DialogFooter>

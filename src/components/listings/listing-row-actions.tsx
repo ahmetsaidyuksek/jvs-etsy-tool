@@ -1,11 +1,13 @@
 "use client";
 
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
 import { ETSY_WRITES_ENABLED } from "@/lib/etsy/write-guard";
 import { useT } from "@/lib/i18n/client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import Link from "@/components/ui/navigation-link";
+import { useRouter } from "@/lib/ux/router";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Copy, Eye, MoreHorizontal, Pencil, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";

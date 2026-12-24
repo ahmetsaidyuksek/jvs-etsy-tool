@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { ImageIcon, Lock, Plus, Upload } from "lucide-react";
 import { etsyImageSize } from "@/lib/etsy/image-url";
 import { Badge } from "@/components/ui/badge";

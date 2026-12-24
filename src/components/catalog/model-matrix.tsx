@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { Save } from "lucide-react";
 import { setModelCostsAction, setModelUnavailableAction } from "@/app/(dashboard)/catalog/actions";
@@ -52,7 +54,7 @@ export function ModelCosts({ style }: { style: CatalogStyle }) {
             </span>
           </label>
         ))}
-        <Button size="sm" disabled={pending || !dirty} onClick={save}>
+        <Button size="sm" busy={pending} disabled={pending || !dirty} onClick={save}>
           <Save /> {t("st.save")}
         </Button>
       </CardContent>

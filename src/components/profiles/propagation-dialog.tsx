@@ -131,7 +131,7 @@ export function PropagationDialog({
               {t("pprop.saveOnly")}
             </Button>
           )}
-          <Button disabled={busy || !preview || (mode === "apply" && !canApply)} onClick={onApply}>
+          <Button busy={busy} disabled={busy || !preview || (mode === "apply" && !canApply)} onClick={onApply}>
             {busy && <Loader2 className="animate-spin" />} {t("pprop.apply")}
           </Button>
         </DialogFooter>

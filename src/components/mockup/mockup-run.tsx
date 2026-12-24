@@ -1,6 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { usePendingFeedback } from "@/lib/ux/pending";
+
+import Link from "@/components/ui/navigation-link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Loader2, RotateCcw, SlidersHorizontal, Square, Star, UploadCloud } from "lucide-react";
@@ -170,6 +172,7 @@ export function MockupRun({
   const statesRef = useRef(states);
   const urlsRef = useRef(new Map<string, string[]>());
   const [mode, setModeState] = useState<"idle" | "rendering" | "uploading">("idle");
+  usePendingFeedback(mode !== "idle");
   const modeRef = useRef<"idle" | "rendering" | "uploading">("idle");
   const [renderProg, setRenderProg] = useState({ pair: 0, pairs: 0, done: 0, total: 0 });
   const [queue, setQueue] = useState<{ keys: string[]; index: number } | null>(null);

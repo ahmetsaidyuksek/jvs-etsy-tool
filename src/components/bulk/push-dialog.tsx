@@ -1,5 +1,7 @@
 "use client";
 
+import { usePendingFeedback } from "@/lib/ux/pending";
+
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,6 +52,7 @@ export function PushDialog({
 }) {
   const t = useT();
   const [phase, setPhase] = useState<"confirm" | "running" | "done">("confirm");
+  usePendingFeedback(phase === "running");
   const [runIds, setRunIds] = useState<string[]>([]);
   const [results, setResults] = useState<Record<string, Outcome>>({});
   const [cancelled, setCancelled] = useState(false);
@@ -148,7 +151,7 @@ export function PushDialog({
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               {t("bulk.push.unsaved", { count: unsavedCount })}
             </p>
-            <Button size="sm" onClick={onSaveFirst} disabled={saving}>
+            <Button size="sm" onClick={onSaveFirst} busy={saving} disabled={saving}>
               {saving && <Loader2 className="animate-spin" />} {t("bulk.push.saveFirst")}
             </Button>
           </div>

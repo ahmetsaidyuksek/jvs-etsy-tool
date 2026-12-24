@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { Check, Search } from "lucide-react";
 import { createSubcategoryModelAction, updateModelAction } from "@/app/(dashboard)/catalog/actions";
@@ -195,6 +197,7 @@ export function ModelDialog({
   }
 
   function submit() {
+    if (pending) return;
     if (!name.trim()) return void toast.error(t("ctlg.model.nameRequired"));
     const toIn = (v: string) => {
       const n = num(v);
@@ -394,7 +397,7 @@ export function ModelDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             {t("st.drive.cancel")}
           </Button>
-          <Button onClick={submit} disabled={pending || !name.trim()} data-testid="model-save">
+          <Button onClick={submit} busy={pending} disabled={pending || !name.trim()} data-testid="model-save">
             {mode.kind === "create" ? t("ctlg.model.create") : t("ctlg.model.save")}
           </Button>
         </DialogFooter>

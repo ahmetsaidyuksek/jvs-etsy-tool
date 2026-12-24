@@ -1,7 +1,9 @@
 "use client";
 
+import { useBusyState } from "@/lib/ux/pending";
+
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/ux/router";
 import { toast } from "sonner";
 import { Link2, Loader2, Lock } from "lucide-react";
 import { relinkListingsAction } from "@/app/(dashboard)/listings/actions";
@@ -28,7 +30,7 @@ export function ListingLocks({
   const router = useRouter();
   const t = useT();
   const [group, setGroup] = useState<LockGroup | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
 
   if (locks.length === 0) return null;
 
@@ -90,7 +92,7 @@ export function ListingLocks({
             <Button variant="outline" disabled={busy} onClick={() => void run(false)}>
               {t("lf.locks.onlyUnlock")}
             </Button>
-            <Button disabled={busy} onClick={() => void run(true)}>
+            <Button busy={busy} disabled={busy} onClick={() => void run(true)}>
               {busy && <Loader2 className="animate-spin" />} {t("lf.locks.relinkApply")}
             </Button>
           </DialogFooter>

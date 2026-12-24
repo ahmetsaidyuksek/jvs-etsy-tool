@@ -1,7 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useRouter } from "@/lib/ux/router";
+import { useState } from "react";
 import { toast } from "sonner";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -106,7 +108,7 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
               </p>
             </div>
             <div className="flex gap-2">
-              <Button size="sm" disabled={pending} onClick={() => restore(item)}>
+              <Button size="sm" busy={pending} disabled={pending} onClick={() => restore(item)}>
                 <RotateCcw /> {t("trashUi.list.restore")}
               </Button>
               <Button size="sm" variant="outline" disabled={pending} onClick={() => setPurge(item)}>

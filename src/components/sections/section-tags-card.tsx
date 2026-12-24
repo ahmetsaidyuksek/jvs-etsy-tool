@@ -1,7 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useRouter } from "@/lib/ux/router";
+import { useState } from "react";
 import { Tags } from "lucide-react";
 import { toast } from "sonner";
 import { updateSectionTagsAction } from "@/app/(dashboard)/sections/actions";
@@ -54,7 +56,7 @@ export function SectionTagsCard({ sectionId, initial }: { sectionId: string; ini
           <Button type="button" variant="outline" disabled={!dirty || pending} onClick={() => setTags(saved)}>
             {t("sections.tags.undo")}
           </Button>
-          <Button type="button" disabled={!dirty || pending} onClick={save}>
+          <Button type="button" busy={pending} disabled={!dirty || pending} onClick={save}>
             {pending ? t("sections.tags.saving") : t("sections.tags.save")}
           </Button>
         </div>

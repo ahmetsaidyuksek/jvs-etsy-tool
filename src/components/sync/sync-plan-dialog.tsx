@@ -86,7 +86,7 @@ function PlanView({
         <Button type="button" variant="outline" onClick={onCancel} disabled={applying}>
           {t("syncUi.cancel")}
         </Button>
-        <Button type="button" onClick={() => onApply([...selected])} disabled={applying || selected.size === 0}>
+        <Button type="button" onClick={() => onApply([...selected])} busy={applying} disabled={applying || selected.size === 0}>
           {applying ? t("syncUi.applying") : t("syncUi.apply", { selected: selected.size, total: selectableCount })}
         </Button>
       </DialogFooter>

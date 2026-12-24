@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
+
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { saveMockupBadgesAction } from "./actions";
 import { Button } from "@/components/ui/button";
@@ -82,7 +84,7 @@ export function BadgesCard({ initial }: { initial: MockupBadges }) {
           <div className="flex gap-2">
             <Button
               type="button"
-              disabled={pending || !dirty}
+              busy={pending} disabled={pending || !dirty}
               onClick={() =>
                 start(async () => {
                   const r = await saveMockupBadgesAction(b);

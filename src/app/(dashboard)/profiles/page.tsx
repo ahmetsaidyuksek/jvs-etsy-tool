@@ -1,5 +1,5 @@
 import { HeaderCheck, RowCheck, SelectionProvider } from "@/components/trash/selection";
-import Link from "next/link";
+import Link from "@/components/ui/navigation-link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Plus } from "lucide-react";

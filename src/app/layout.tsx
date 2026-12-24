@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { Inter, Fraunces, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { WorkingIndicator } from "@/components/ui/working-indicator";
 import "./globals.css";
 
 const inter = Inter({
@@ -30,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 async function RequestLocale({ children }: { children: ReactNode }) {
-  return <LocaleProvider locale={await getLocale()}>{children}<Toaster /></LocaleProvider>;
+  return <LocaleProvider locale={await getLocale()}>{children}<WorkingIndicator /><Toaster /></LocaleProvider>;
 }
 
 export default function RootLayout({

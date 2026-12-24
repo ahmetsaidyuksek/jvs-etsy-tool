@@ -1,6 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useBusyState } from "@/lib/ux/pending";
+
+import { useRouter } from "@/lib/ux/router";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -30,7 +32,7 @@ export function ProfileCopyDialog({
   const t = useT();
   const router = useRouter();
   const [withMedia, setWithMedia] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusyState(false);
 
   async function submit() {
     setBusy(true);
@@ -69,7 +71,7 @@ export function ProfileCopyDialog({
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
             {t("profiles.copy.cancel")}
           </Button>
-          <Button type="button" onClick={() => void submit()} disabled={busy}>
+          <Button type="button" onClick={() => void submit()} busy={busy} disabled={busy}>
             {busy && <Loader2 className="animate-spin" />} {t("profiles.copy.submit")}
           </Button>
         </DialogFooter>
