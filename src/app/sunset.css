@@ -9,7 +9,7 @@ html.sunset {
   --card-foreground: #fff3e9;
   --popover: #4f284c;
   --popover-foreground: #fff3e9;
-  --primary: #f5b16c;
+  --primary: #edae75;
   --primary-foreground: #2c1625;
   --secondary: #5d3051;
   --secondary-foreground: #fbdbbe;
@@ -21,34 +21,34 @@ html.sunset {
   --border: #985676;
   --input: #9c587a;
   --ring: #f7bd7f;
-  --chart-1: #f5b16c;
+  --chart-1: #edae75;
   --chart-2: #ee7b9d;
   --chart-3: #f3c667;
   --chart-4: #c29ded;
   --chart-5: #6bddc4;
   --sidebar: #351e3f;
   --sidebar-foreground: #fdede6;
-  --sidebar-primary: #f5b16c;
+  --sidebar-primary: #edae75;
   --sidebar-primary-foreground: #2c1625;
   --sidebar-accent: #703450;
   --sidebar-accent-foreground: #fad9ad;
   --sidebar-border: #83436d;
   --sidebar-ring: #f7bd7f;
+  --sunset-canvas: radial-gradient(ellipse 90% 75% at 100% 0%, rgb(196 75 87 / 46%) 0%, transparent 74%),
+    radial-gradient(ellipse 96% 62% at 95% 108%, rgb(219 106 60 / 51%) 0%, rgb(182 58 97 / 24%) 48%, transparent 85%),
+    radial-gradient(ellipse 85% 95% at 2% 12%, rgb(111 61 165 / 44%) 0%, transparent 76%),
+    linear-gradient(150deg, #281a3b 0%, #3e2146 55%, #622a47 100%);
   --sunset-ink: #2c1625;
   --sunset-surface: linear-gradient(145deg, #542d4a 0%, #43254b 51.5%, #38203e 100%);
   --sunset-raised: linear-gradient(145deg, #63324d 0%, #4c2953 53%, #3c2241 100%);
-  --sunset-glow: linear-gradient(110deg, #f7b964 0%, #f39c68 49.5%, #ef809d 100%);
+  --sunset-glow: linear-gradient(110deg, #efb36d 0%, #eb9d73 49.5%, #e58099 100%);
   --sunset-hairline: rgb(239 144 125 / 38%);
   --shadow-card: 0 12px 30px rgb(19 8 31 / 33%), inset 0 1px 0 rgb(245 172 137 / 23%);
 }
 
 html.sunset body {
   background-color: var(--background);
-  background-image:
-    radial-gradient(ellipse 90% 75% at 100% 0%, rgb(196 75 87 / 51%) 0%, transparent 74%),
-    radial-gradient(ellipse 96% 62% at 95% 108%, rgb(219 106 60 / 57%) 0%, rgb(182 58 97 / 27%) 48%, transparent 85%),
-    radial-gradient(ellipse 85% 95% at 2% 12%, rgb(111 61 165 / 49%) 0%, transparent 76%),
-    linear-gradient(150deg, #281a3b 0%, #3e2146 55%, #622a47 100%);
+  background-image: var(--sunset-canvas);
   background-attachment: fixed;
 }
 
@@ -63,10 +63,13 @@ html.sunset [data-slot="app-sidebar"] {
   backdrop-filter: blur(16px);
 }
 html.sunset [data-slot="app-header"] {
-  background: linear-gradient(180deg, rgb(47 33 55 / 78%) 0%, rgb(47 33 55 / 36%) 72%, transparent 100%);
+  /* The same viewport-anchored canvas continues behind the sticky header. */
+  background-color: var(--background);
+  background-image: var(--sunset-canvas);
+  background-attachment: fixed;
   border: 0;
   box-shadow: none;
-  backdrop-filter: blur(14px);
+  backdrop-filter: none;
 }
 html.sunset [data-slot="app-sidebar"] [data-slot="sidebar-brand"] {
   border-bottom-color: var(--sunset-hairline);
@@ -82,7 +85,7 @@ html.sunset [data-slot="sidebar-link"][aria-current="page"]:not(.bg-sidebar-prim
 }
 html.sunset [data-slot="sidebar-link"][aria-current="page"]::before {
   background: var(--sunset-glow);
-  box-shadow: 0 0 10px rgb(242 147 90 / 57%);
+  box-shadow: 0 0 10px rgb(242 147 90 / 43%);
 }
 html.sunset :is([data-slot="account-trigger"],[data-testid="sidebar-account"]) {
   border-radius: 15px;
@@ -98,7 +101,7 @@ html.sunset [data-slot="account-menu-footer"] { background: transparent; border-
 html.sunset [data-slot="profile-avatar"] {
   background: var(--sunset-glow);
   color: var(--primary-foreground);
-  box-shadow: 0 4px 14px rgb(240 130 80 / 31%);
+  box-shadow: 0 4px 14px rgb(240 130 80 / 25%);
 }
 
 /* Both shared and feature-specific cards, e.g. catalog and design galleries.
