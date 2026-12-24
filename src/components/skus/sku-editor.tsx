@@ -12,7 +12,7 @@ import {
   setDesignPersonAction,
   syncDriveNamesAction,
   updateSkuNotesAction,
-} from "@/app/(dashboard)/bolumler/actions";
+} from "@/app/(dashboard)/sections/actions";
 import { DriveImportDesigns } from "@/components/skus/drive-import-designs";
 import { MoveSkuDialog, type MoveSection } from "@/components/skus/move-sku-dialog";
 import { DeleteDialog, type DeleteTarget } from "@/components/trash/delete-dialog";
@@ -463,7 +463,7 @@ export function SkuEditor({
         target={deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onDeleted={(d) => {
-          if (deleteTarget?.kind === "sku" || d.becameSku) router.push(`/bolumler/${sectionId}`);
+          if (deleteTarget?.kind === "sku" || d.becameSku) router.push(`/sections/${sectionId}`);
         }}
       />
     </div>

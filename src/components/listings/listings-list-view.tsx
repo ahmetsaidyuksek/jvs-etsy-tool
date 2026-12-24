@@ -46,7 +46,7 @@ export function ListingsListView({ t, listings, readiness, seo, sectionNames, to
           <>
             <p className="text-sm text-muted-foreground">{t("listings.list.emptyHint")}</p>
             <div className="flex flex-wrap justify-center gap-2">
-              <Link href="/yeni-urun" className={buttonVariants()}>
+              <Link href="/new-product" className={buttonVariants()}>
                 <Plus /> {t("listings.newProduct")}
               </Link>
               <Link href={`${buildListingsHref({}, { view: "table" })}&import=1`} className={buttonVariants({ variant: "outline" })}>

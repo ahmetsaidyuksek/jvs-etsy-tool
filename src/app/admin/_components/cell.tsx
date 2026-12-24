@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n/client";
 
 import { useState, useTransition } from "react";
 import { revealValueAction } from "../actions";
@@ -14,6 +15,7 @@ export function TextCell({
   cut: boolean;
   full: string | null;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   if (text === null) {
     return <span className="text-muted-foreground italic">NULL</span>;
@@ -27,7 +29,7 @@ export function TextCell({
           className="ml-1 text-primary underline"
           onClick={() => setOpen((v) => !v)}
         >
-          {open ? "Show less" : "Show more"}
+          {open ? t("admin.showLess") : t("admin.showMore")}
         </button>
       )}
     </span>
@@ -46,6 +48,7 @@ export function SecretCell({
   field: string;
   isNull: boolean;
 }) {
+  const t = useT();
   const [value, setValue] = useState<string | null | undefined>(undefined);
   const [err, setErr] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -61,7 +64,7 @@ export function SecretCell({
           className="text-primary underline"
           onClick={() => setValue(undefined)}
         >
-          Hide
+          {t("admin.hide")}
         </button>
       </span>
     );
@@ -81,7 +84,7 @@ export function SecretCell({
           })
         }
       >
-        Show
+        {t("admin.show")}
       </button>
       {err && <span className="ml-1 text-destructive">{err}</span>}
     </span>

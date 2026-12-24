@@ -53,8 +53,8 @@ describe("scoreText / rank", () => {
 
 describe("statik girisler ve gruplama", () => {
   const entries = [
-    { id: "a1", group: "action" as const, title: "Tasarım Yükle", href: "/yeni-urun", keywords: ["yukle"] },
-    { id: "p1", group: "page" as const, title: "Günlük", href: "/gunluk" },
+    { id: "a1", group: "action" as const, title: "Tasarım Yükle", href: "/new-product", keywords: ["yukle"] },
+    { id: "p1", group: "page" as const, title: "Günlük", href: "/activity" },
   ];
   test("matchStatic anahtar kelimeyle ve aksansiz bulur", () => {
     assert.deepEqual(matchStatic("tasarim", entries, 8).map((h) => h.id), ["a1"]);
@@ -64,7 +64,7 @@ describe("statik girisler ve gruplama", () => {
   test("groupHits sabit sirada ve bos gruplar olmadan", () => {
     const hits: SearchHit[] = [
       { id: "l", group: "listing", title: "L", href: "/listings/l" },
-      { id: "s", group: "section", title: "S", href: "/bolumler/s" },
+      { id: "s", group: "section", title: "S", href: "/sections/s" },
     ];
     assert.deepEqual(groupHits(hits).map((g) => g.group), ["section", "listing"]);
   });

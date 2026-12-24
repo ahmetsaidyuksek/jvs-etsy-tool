@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowRight, Library, Loader2, Save, Send, Sparkles, Wand2 } from "lucide-react";
 import { getBulkLibraryTagsAction } from "@/app/(dashboard)/bulk/actions";
-import { autoTitleTagsAction, saveWizardTextAction, type WizardTextItem } from "@/app/(dashboard)/yeni-urun/actions";
+import { autoTitleTagsAction, saveWizardTextAction, type WizardTextItem } from "@/app/(dashboard)/new-product/actions";
 import { isPlaceholderTitle } from "@/lib/seo/score";
 import { TagInput } from "@/components/listings/tag-input";
 import { TemplateCodeChips } from "@/components/templates/template-help";

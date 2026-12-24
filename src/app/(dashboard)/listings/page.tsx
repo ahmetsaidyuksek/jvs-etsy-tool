@@ -63,7 +63,7 @@ async function ListingsHeader({ searchParams }: PageProps) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <ViewSwitch view={query.view} filters={query} />
-        <Link href="/yeni-urun" className={buttonVariants()}>
+        <Link href="/new-product" className={buttonVariants()}>
           <Plus /> {t("listings.newProduct")}
         </Link>
         <Suspense fallback={<Skeleton className="size-8 rounded-lg" />}>

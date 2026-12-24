@@ -35,7 +35,7 @@ export default async function DesignSectionPage({ params }: { params: Promise<{ 
           <p className="text-muted-foreground">{t("designLibrary.skuCount", { count: skus.length })}</p>
         </div>
         {section.isActive && (
-          <Link href="/tasarim-yukle" className={buttonVariants({ variant: "outline" })}>
+          <Link href="/upload-designs" className={buttonVariants({ variant: "outline" })}>
             <Upload /> {t("nav.items.upload")}
           </Link>
         )}

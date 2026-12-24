@@ -13,7 +13,7 @@ export async function setScopeAction(categoryId: string, brandId: string): Promi
   if (!p.success) return { ok: false };
   (await cookies()).set(SCOPE_COOKIE, JSON.stringify(p.data), { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 365 });
   revalidatePath("/profiles");
-  revalidatePath("/renkler");
-  revalidatePath("/bos-mockuplar");
+  revalidatePath("/colors");
+  revalidatePath("/mockup-templates");
   return { ok: true };
 }

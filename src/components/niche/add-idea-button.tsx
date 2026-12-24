@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Check, Loader2, Plus } from "lucide-react";
-import { addIdeaAction } from "@/app/(dashboard)/nisler/actions";
+import { addIdeaAction } from "@/app/(dashboard)/niches/actions";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 

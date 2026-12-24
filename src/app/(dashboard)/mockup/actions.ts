@@ -43,7 +43,7 @@ export async function createDraftsAction(input: CreateDraftsInput): Promise<Crea
     });
     revalidatePath("/mockup");
     revalidatePath("/listings");
-    for (const s of sections) revalidatePath(`/bolumler/${s.sectionId}`);
+    for (const s of sections) revalidatePath(`/sections/${s.sectionId}`);
     return { ok: true, ...outcome };
   } catch (err) {
     if (err instanceof DraftError) return { ok: false, error: err.message };

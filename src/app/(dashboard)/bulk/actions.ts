@@ -126,7 +126,7 @@ export async function deleteBulkListingsAction(
     if (!isConfirmed(preview.confirm, confirmText ?? "")) return { ok: false, error: "The confirmation text did not match. Nothing was deleted." };
     const out = await deleteToTrash(request, { deleteEtsyDrafts: false });
     revalidatePath("/listings");
-    revalidatePath("/silinenler");
+    revalidatePath("/trash");
     return { ok: true, deleted: out.counts.listings + out.counts.importedRemoved };
   } catch (err) {
     return { ok: false, error: messageOf(err, "Could not delete the listings.") };

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { importDesignFilesAction } from "@/app/(dashboard)/bolumler/actions";
+import { importDesignFilesAction } from "@/app/(dashboard)/sections/actions";
 import { DrivePicker } from "@/components/drive/drive-picker";
 import { SimpleSelect } from "@/components/profiles/form-parts";
 import { Button } from "@/components/ui/button";

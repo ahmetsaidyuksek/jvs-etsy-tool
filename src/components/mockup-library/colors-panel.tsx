@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Download, LayoutGrid, List, Pencil, Plus, Search, Trash2, Wand2, X } from "lucide-react";
 import { guessColor, guessColorHex, shadeForHex } from "@/lib/colors/guess";
-import { deleteColorAction, importProfileColorsAction, moveColorAction, setColorSortAction, updateColorAction, type LibResult } from "@/app/(dashboard)/bos-mockuplar/actions";
+import { deleteColorAction, importProfileColorsAction, moveColorAction, setColorSortAction, updateColorAction, type LibResult } from "@/app/(dashboard)/mockup-templates/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SingleSelect } from "@/components/profiles/multi-select";

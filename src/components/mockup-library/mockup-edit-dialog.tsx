@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CopyCheck, Loader2 } from "lucide-react";
-import { applyBoxesToLibraryAction, updateLibraryMockupAction } from "@/app/(dashboard)/bos-mockuplar/actions";
+import { applyBoxesToLibraryAction, updateLibraryMockupAction } from "@/app/(dashboard)/mockup-templates/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n/client";

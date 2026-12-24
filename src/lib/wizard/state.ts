@@ -1,8 +1,8 @@
-// "Liste uret" sihirbazinin URL durumu: /yeni-urun?step=mockup&section=<id>&skus=a,b&listings=x,y
+// "Liste uret" sihirbazinin URL durumu: /new-product?step=mockup&section=<id>&skus=a,b&listings=x,y
 // 1. adim "pick": Drive'daki tasarimlarin bolumleri listelenir; "upload" (sifirdan tasarim at) 1. adimin alternatifidir.
 // Saf fonksiyonlar (istemci/sunucu ortak). Durum URL'de tutulur; yenileme ve devam etme boylece calisir.
 
-export const WIZARD_PATH = "/yeni-urun";
+export const WIZARD_PATH = "/new-product";
 /** Adim cubugundaki adimlar */
 export const WIZARD_STEPS = ["pick", "mockup", "text", "review"] as const;
 /** "upload" = 1. adimin "sifirdan tasarim at" hali (adim cubugunda 1. adim olarak gorunur) */
@@ -60,7 +60,7 @@ export function parseWizardState(sp: Record<string, Param>): WizardState {
   };
 }
 
-/** /yeni-urun?... baglantisi. Varsayilan adim (pick) ve bos alanlar yazilmaz. */
+/** /new-product?... baglantisi. Varsayilan adim (pick) ve bos alanlar yazilmaz. */
 export function buildWizardHref(s: Partial<WizardState> & { step?: WizardStep }): string {
   const q = new URLSearchParams();
   if (s.step && s.step !== "pick") q.set("step", s.step);

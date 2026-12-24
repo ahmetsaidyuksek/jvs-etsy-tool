@@ -95,12 +95,12 @@ export function buildInbox(d: InboxData): InboxCategory[] {
   // Sezonlar: hazirlik penceresindeki sezonda bagli bolumlerde ilan az
   for (const s of d.seasons.prep) {
     if (s.listingCount >= SEASON_MIN_LISTINGS) continue;
-    add("seasons", "seasonPrep", s.listingCount, "/bolumler/takvim", { seasonKey: s.key, days: s.daysLeft, min: SEASON_MIN_LISTINGS }, `:${s.key}`);
+    add("seasons", "seasonPrep", s.listingCount, "/sections/calendar", { seasonKey: s.key, days: s.daysLeft, min: SEASON_MIN_LISTINGS }, `:${s.key}`);
   }
   // Takip edilen nis fikirleri: sezonu basladi ama hala tasarlanmadi
   for (const s of d.seasons.pendingIdeas ?? []) {
     if (s.count <= 0) continue;
-    add("seasons", "nicheIdeasPending", s.count, "/nisler?tab=ideas", { seasonKey: s.key, days: Math.max(0, s.daysToLiveBy) }, `:${s.key}`);
+    add("seasons", "nicheIdeasPending", s.count, "/niches?tab=ideas", { seasonKey: s.key, days: Math.max(0, s.daysToLiveBy) }, `:${s.key}`);
   }
 
   // Mockup
@@ -116,17 +116,17 @@ export function buildInbox(d: InboxData): InboxCategory[] {
 
   // Baglantilar
   const c = d.connections;
-  if (!c.etsyConnected) add("connections", "etsyDisconnected", 0, "/settings#baglanti");
+  if (!c.etsyConnected) add("connections", "etsyDisconnected", 0, "/settings#connection");
   else if (c.etsyTokenAgeDays !== null && c.etsyTokenAgeDays >= ETSY_TOKEN_STALE_DAYS) {
-    add("connections", "etsyTokenStale", 0, "/settings#baglanti", { days: c.etsyTokenAgeDays });
+    add("connections", "etsyTokenStale", 0, "/settings#connection", { days: c.etsyTokenAgeDays });
   }
   if (!c.driveConnected) add("connections", "driveDisconnected", 0, "/settings#drive");
   else if (!c.driveRootFolder) add("connections", "driveNoRoot", 0, "/settings#drive");
-  if (!c.cronSecretOk) add("connections", "cronSecretMissing", 0, "/settings#senkron");
+  if (!c.cronSecretOk) add("connections", "cronSecretMissing", 0, "/settings#sync");
 
   // Saglik
-  if (d.health.syncPending > 0) add("health", "syncIssues", d.health.syncPending, "/settings#senkron", { kinds: d.health.syncKindsWithIssues });
-  if (d.health.syncErrorKinds > 0) add("health", "syncErrors", d.health.syncErrorKinds, "/settings#senkron");
+  if (d.health.syncPending > 0) add("health", "syncIssues", d.health.syncPending, "/settings#sync", { kinds: d.health.syncKindsWithIssues });
+  if (d.health.syncErrorKinds > 0) add("health", "syncErrors", d.health.syncErrorKinds, "/settings#sync");
 
   return INBOX_CATEGORIES.map((id) => {
     const list = tasks.filter((t) => t.category === id);

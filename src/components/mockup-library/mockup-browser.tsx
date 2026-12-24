@@ -141,7 +141,7 @@ export function MockupBrowser({
     body = sorted.length === 0 ? (
       <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground" data-testid="browse-no-colors">
         {t("mlib.browse.noColors")}
-        <Link href={`/katalog?style=${encodeURIComponent(model.id)}`} className="font-medium text-primary hover:underline">
+        <Link href={`/catalog?style=${encodeURIComponent(model.id)}`} className="font-medium text-primary hover:underline">
           {t("mlib.browse.openModel")}
         </Link>
       </div>

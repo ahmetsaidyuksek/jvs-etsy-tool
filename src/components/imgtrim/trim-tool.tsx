@@ -3,7 +3,7 @@
 import { Crop, Download, FileUp, Loader2, Save, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { listTrimSkusAction, prepareTrimUploadAction, type TrimSkuOption } from "@/app/(dashboard)/katalog/kirp/actions";
+import { listTrimSkusAction, prepareTrimUploadAction, type TrimSkuOption } from "@/app/(dashboard)/catalog/trim/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useT } from "@/lib/i18n/client";

@@ -1,3 +1,4 @@
+import { getT } from "@/lib/i18n/server";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -16,7 +17,7 @@ import { EditForm, type FormFieldSpec } from "../../_components/edit-form";
 type Props = { params: Promise<{ model: string; id: string }> };
 
 async function EditBody({ params }: Props) {
-  await connection();
+  await connection(); const { t } = await getT();
   if (!(await isAdminAuthed())) redirect("/admin");
   const p = await params;
   const model = await getModel(decodeURIComponent(p.model));
@@ -30,11 +31,11 @@ async function EditBody({ params }: Props) {
     const sensitive = isSensitiveField(f.name, row);
     const init = initialFormValue(f, row[f.name]);
     const reason = f.isId
-      ? "Primary key (read-only)"
+      ? t("admin.pk")
       : f.isUpdatedAt
-        ? "@updatedAt updates automatically"
+        ? t("admin.updated")
         : kind === "readonly"
-          ? "The general editor does not support this type"
+          ? t("admin.unsupported")
           : "";
     return {
       name: f.name,

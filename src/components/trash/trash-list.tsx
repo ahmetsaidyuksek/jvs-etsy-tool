@@ -8,14 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { emptyTrashAction, purgeTrashEntryAction, restoreTrashAction } from "@/app/(dashboard)/silinenler/actions";
+import { emptyTrashAction, purgeTrashEntryAction, restoreTrashAction } from "@/app/(dashboard)/trash/actions";
 import { COUNT_LABELS } from "@/lib/trash/model";
 import { CONFIRM_WORD, isConfirmed } from "@/lib/trash/confirm";
 import type { TrashItemDTO } from "@/lib/trash/service";
 import { useLocale, useT } from "@/lib/i18n/client";
 import type { TFunction } from "@/lib/i18n/translate";
 
-const INTL_LOCALES = { en: "en-US" } as const;
+import { INTL_TAGS } from "@/lib/i18n/config";
 
 function summary(item: TrashItemDTO, t: TFunction): string {
   const parts = COUNT_LABELS.filter(([k]) => item.counts[k] > 0 && k !== "unlinkedListings" && k !== "importedRemoved")
@@ -28,7 +28,7 @@ export function TrashList({ items }: { items: TrashItemDTO[] }) {
   const router = useRouter();
   const t = useT();
   const locale = useLocale();
-  const dateFormatter = new Intl.DateTimeFormat(INTL_LOCALES[locale], { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
+  const dateFormatter = new Intl.DateTimeFormat(INTL_TAGS[locale], { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
   const [pending, startTransition] = useTransition();
   const [purge, setPurge] = useState<TrashItemDTO | null>(null);
   const [emptyOpen, setEmptyOpen] = useState(false);

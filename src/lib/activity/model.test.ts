@@ -115,10 +115,10 @@ describe("gun gruplama (Europe/Istanbul)", () => {
 
 describe("varlik baglantisi", () => {
   test("sayfa adresleri", () => {
-    assert.equal(entityHref("section", "s1"), "/bolumler/s1");
+    assert.equal(entityHref("section", "s1"), "/sections/s1");
     assert.equal(entityHref("listing", "l1"), "/listings/l1");
     assert.equal(entityHref("profile", "p1"), "/profiles/p1");
-    assert.equal(entityHref("sku", "k1", { sectionId: "s1" }), "/bolumler/s1/sku/k1");
+    assert.equal(entityHref("sku", "k1", { sectionId: "s1" }), "/sections/s1/sku/k1");
     assert.equal(entityHref("sku", "k1"), null);
     assert.equal(entityHref("trash", "t1"), null);
     assert.equal(entityHref("listing", null), null);

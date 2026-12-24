@@ -27,12 +27,12 @@ async function loadCorpus(): Promise<Corpus> {
   ]);
   return {
     sections: sections.map((s) => ({
-      item: { id: `section:${s.id}`, group: "section", title: s.name, subtitle: s.code, href: `/bolumler/${s.id}` },
+      item: { id: `section:${s.id}`, group: "section", title: s.name, subtitle: s.code, href: `/sections/${s.id}` },
       primary: s.name,
       secondary: [s.code],
     })),
     skus: skus.map((s) => ({
-      item: { id: `sku:${s.id}`, group: "sku", title: s.code, subtitle: s.section.name, href: `/bolumler/${s.sectionId}/sku/${s.id}` },
+      item: { id: `sku:${s.id}`, group: "sku", title: s.code, subtitle: s.section.name, href: `/sections/${s.sectionId}/sku/${s.id}` },
       primary: s.code,
       secondary: [...s.designs.map((d) => d.originalName), s.notes],
     })),

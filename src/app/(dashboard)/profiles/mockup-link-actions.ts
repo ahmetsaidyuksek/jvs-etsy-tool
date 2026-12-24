@@ -27,7 +27,7 @@ function fail(err: unknown, fallback: string): { ok: false; error: string } {
 
 function refresh(profileId: string) {
   revalidatePath(`/profiles/${profileId}`);
-  revalidatePath("/bos-mockuplar");
+  revalidatePath("/mockup-templates");
   revalidatePath("/mockup");
 }
 

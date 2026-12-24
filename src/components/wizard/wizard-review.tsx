@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useMemo, useState } from "react";
 import { AlertTriangle, ArrowLeft, CheckCircle2, ListChecks, Plus, Search, Send, XCircle } from "lucide-react";
 import { PushDialog, type PushTarget } from "@/components/bulk/push-dialog";
-import { notifyDraftsSentAction } from "@/app/(dashboard)/yeni-urun/actions";
+import { notifyDraftsSentAction } from "@/app/(dashboard)/new-product/actions";
 import { PlanDialog } from "@/components/listings/plan-dialog";
 import { ReadinessBadge } from "@/components/readiness/readiness-badge";
 import { Badge } from "@/components/ui/badge";

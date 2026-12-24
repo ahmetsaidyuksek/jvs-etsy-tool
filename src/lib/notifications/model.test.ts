@@ -21,7 +21,7 @@ test("setup: all done -> nothing missing; optional steps do not count", () => {
   assert.equal(missingSetupCount(all), 0);
   const partial = buildSetup({ ...base, pickerConfigured: false, catalogColorModels: 0, defaults: { ...base.defaults, readiness: false } });
   assert.equal(missingSetupCount(partial), 1);
-  assert.equal(partial.find((s) => s.key === "readiness")!.href, "/settings#varsayilanlar");
+  assert.equal(partial.find((s) => s.key === "readiness")!.href, "/settings#defaults");
 });
 
 test("setup: drive root needs drive connection", () => {

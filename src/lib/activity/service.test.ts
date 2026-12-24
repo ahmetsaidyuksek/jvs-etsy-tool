@@ -63,7 +63,7 @@ describe("listActivity / purgeOldActivity", () => {
     await log.logActivity({ action: "trash.delete", entityType: "trash", entityId: "t1", label: "Silindi: Halloween" });
     const all = await svc.listActivity({ category: null, q: "", page: 1 });
     assert.equal(all.total, 3);
-    assert.equal(all.rows.find((r) => r.label === "Bolum duzenlendi")?.href, `/bolumler/${section.id}`);
+    assert.equal(all.rows.find((r) => r.label === "Bolum duzenlendi")?.href, `/sections/${section.id}`);
     assert.equal(all.rows.find((r) => r.label === "Silinmis bolum")?.href, null);
     assert.equal(all.rows.find((r) => r.action === "trash.delete")?.href, null);
     const del = await svc.listActivity({ category: "delete", q: "", page: 1 });
@@ -94,9 +94,9 @@ describe("searchAll", () => {
     assert.ok((await ids("sirin")).includes(`sku:${sku.id}`));
     assert.ok((await ids("998877")).includes(`listing:${listing.id}`));
     assert.ok((await ids("comfort")).includes(`profile:${profile.id}`));
-    assert.ok((await ids("Activity log")).includes("page:/gunluk"));
+    assert.ok((await ids("Activity log")).includes("page:/activity"));
     assert.deepEqual(await search.searchAll("c"), []);
     const hit = (await search.searchAll("cad-0001")).find((h) => h.id === `sku:${sku.id}`);
-    assert.equal(hit?.href, `/bolumler/${section.id}/sku/${sku.id}`);
+    assert.equal(hit?.href, `/sections/${section.id}/sku/${sku.id}`);
   });
 });

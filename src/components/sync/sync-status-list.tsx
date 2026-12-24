@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, CircleAlert, CircleDashed, Loader2, MinusCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { syncAllListingsAction } from "@/app/(dashboard)/listings/actions";
-import { syncSalesAction } from "@/app/(dashboard)/satislar/actions";
+import { syncSalesAction } from "@/app/(dashboard)/sales/actions";
 import { Button } from "@/components/ui/button";
 import { INTL_TAGS } from "@/lib/i18n/config";
 import { useLocale, useT } from "@/lib/i18n/client";

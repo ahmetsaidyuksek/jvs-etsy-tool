@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Copy, Layers, Plus, Save, Trash2, X } from "lucide-react";
-import { deleteSpecAction, saveSpecAction } from "@/app/(dashboard)/studyo/actions";
+import { deleteSpecAction, saveSpecAction } from "@/app/(dashboard)/studio/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

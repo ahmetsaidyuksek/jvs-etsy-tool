@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { ChartDialog, type ChartMockupSave, type ChartUpload } from "@/components/catalog/model-media";
-import { completeChartMockupAction, failLibraryUploadAction, prepareChartMockupAction } from "@/app/(dashboard)/bos-mockuplar/actions";
+import { completeChartMockupAction, failLibraryUploadAction, prepareChartMockupAction } from "@/app/(dashboard)/mockup-templates/actions";
 import { putFile } from "@/lib/uploads/browser";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import type { CatalogStyle } from "@/lib/brand-catalog/types";

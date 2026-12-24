@@ -1,3 +1,4 @@
+import { getT } from "@/lib/i18n/server";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -28,7 +29,7 @@ function first(v: string | string[] | undefined): string {
 }
 
 async function ModelBody({ params, searchParams }: Props) {
-  await connection();
+  await connection(); const { t } = await getT();
   if (!(await isAdminAuthed())) redirect("/admin");
   const { model: modelParam } = await params;
   const sp = await searchParams;
@@ -64,20 +65,20 @@ async function ModelBody({ params, searchParams }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <Link href="/admin" className="text-sm text-muted-foreground hover:underline">
-            ← Tables
+            ← {t("admin.back")}
           </Link>
           <h1 className="font-mono text-xl font-semibold">{model.name}</h1>
           <p className="text-sm text-muted-foreground">
-            {total} {total === 1 ? "row" : "rows"}{q ? ` (search for "${q}")` : ""}
+            {t("admin.foundRows", { count: total })}{q ? t("admin.searchFor", { query: q }) : ""}
             {!model.pk && " — Editing and deleting are disabled because this table has no primary key."}
           </p>
         </div>
         <form method="get" action={base} className="flex gap-2">
           {sort && <input type="hidden" name="sort" value={sort} />}
           {sort && <input type="hidden" name="dir" value={dir} />}
-          <Input name="q" defaultValue={q} placeholder="Search text columns" className="w-64" />
+          <Input name="q" defaultValue={q} placeholder={t("admin.searchColumns")} className="w-64" />
           <Button type="submit" variant="outline">
-            Search
+            {t("admin.search")}
           </Button>
         </form>
       </div>
@@ -112,7 +113,7 @@ async function ModelBody({ params, searchParams }: Props) {
           {rows.length === 0 && (
             <TableRow>
               <TableCell colSpan={model.fields.length + 1} className="text-center text-muted-foreground">
-                No records found.
+                {t("admin.empty")}
               </TableCell>
             </TableRow>
           )}
@@ -130,7 +131,7 @@ async function ModelBody({ params, searchParams }: Props) {
                         nativeButton={false}
                         render={<Link href={`${base}/${encodeURIComponent(id)}`} />}
                       >
-                        Edit
+                        {t("admin.edit")}
                       </Button>
                       <DeleteRowButton model={model.name} id={id} />
                     </div>
@@ -179,12 +180,12 @@ async function ModelBody({ params, searchParams }: Props) {
         <div className="flex gap-2">
           {page > 1 && (
             <Button variant="outline" size="sm" nativeButton={false} render={<Link href={href({ page: page - 1 })} />}>
-              Previous
+              {t("admin.previous")}
             </Button>
           )}
           {page < pages && (
             <Button variant="outline" size="sm" nativeButton={false} render={<Link href={href({ page: page + 1 })} />}>
-              Next
+              {t("admin.next")}
             </Button>
           )}
         </div>

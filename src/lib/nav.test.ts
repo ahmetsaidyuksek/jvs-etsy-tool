@@ -7,22 +7,22 @@ const hrefsOf = (id: string) => NAV_GROUPS.find((g) => g.id === id)!.items.map((
 
 test("sade menu: grup -> sayfa (alt baslik yok)", () => {
   assert.deepEqual(NAV_GROUPS.map((g) => g.id), ["main", "list", "designs", "product", "niche", "studio", "system"]);
-  assert.deepEqual(hrefsOf("list"), ["/listings", "/satislar"]);
-  assert.ok(hrefsOf("designs").includes("/tasarim-yukle"));
+  assert.deepEqual(hrefsOf("list"), ["/listings", "/sales"]);
+  assert.ok(hrefsOf("designs").includes("/upload-designs"));
   assert.equal(hrefsOf("designs")[0], "/designs");
   assert.equal(NAV_ITEMS.filter((item) => item.href === "/designs").length, 1);
   assert.equal(isNavActive("/designs/example", "/designs"), true);
-  assert.equal(isNavActive("/designs/example", "/yeni-urun"), false);
-  assert.deepEqual(hrefsOf("niche"), ["/bolumler/takvim", "/nisler", "/fikirler"]);
+  assert.equal(isNavActive("/designs/example", "/new-product"), false);
+  assert.deepEqual(hrefsOf("niche"), ["/sections/calendar", "/niches", "/ideas"]);
   assert.equal(NAV_GROUPS.find((g) => g.id === "list")?.titleKey, undefined);
   assert.ok(!NAV_GROUPS.flatMap((g) => g.items).some((i) => i.href === "/mockup" || i.href === "/studyo/fiyatlar" || i.href === "/studyo/prompt"));
 });
 
 test("en belirgin eslesme aktif: takvim acikken Bolumler, kirp acikken Katalog vurgulanmaz", () => {
-  assert.equal(isNavActive("/bolumler/takvim", "/bolumler/takvim"), true);
-  assert.equal(isNavActive("/bolumler/takvim", "/bolumler"), false);
-  assert.equal(isNavActive("/bolumler/abc", "/bolumler"), true);
-  assert.equal(isNavActive("/katalog/kirp", "/katalog"), false);
+  assert.equal(isNavActive("/sections/calendar", "/sections/calendar"), true);
+  assert.equal(isNavActive("/sections/calendar", "/sections"), false);
+  assert.equal(isNavActive("/sections/abc", "/sections"), true);
+  assert.equal(isNavActive("/catalog/trim", "/catalog"), false);
   assert.equal(isNavActive("/", "/"), true);
   assert.equal(isNavActive("/listings", "/"), false);
 });

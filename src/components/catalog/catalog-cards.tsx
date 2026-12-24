@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { ChevronRight, FolderPlus, Search, Trash2 } from "lucide-react";
 import {
   deleteCategoryAction,
-} from "@/app/(dashboard)/katalog/actions";
+} from "@/app/(dashboard)/catalog/actions";
 import { useTaxonomyPath } from "./taxonomy-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,8 +24,9 @@ export type Crumb = { label: string; href?: string };
 
 /** Ust yol: Katalog › Giyim › Comfort Colors (girip cikmak icin). */
 export function Crumbs({ items }: { items: Crumb[] }) {
+  const t = useT();
   return (
-    <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" data-testid="catalog-crumbs">
+    <nav aria-label={t("header.breadcrumb")} className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground" data-testid="catalog-crumbs">
       {items.map((c, i) => (
         <span key={`${c.label}-${i}`} className="flex items-center gap-1">
           {i > 0 && <ChevronRight className="size-3.5" />}
@@ -95,7 +96,7 @@ function useAct() {
 
 const GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
 
-// --- 1) Ana ekran: ana turler (Renkler ayri sayfa: /renkler) --------------------------------------
+// --- 1) Ana ekran: ana turler (Renkler ayri sayfa: /colors) --------------------------------------
 
 export type CategoryCardView = { id: string; name: string; brands: number; models: number; brandNames: string[]; subcategories: number };
 
@@ -108,22 +109,22 @@ export function CatalogHome({ categories }: { categories: CategoryCardView[] }) 
           <h1 className="text-xl font-semibold tracking-tight">{t("ctlg.title")}</h1>
           <p className="max-w-3xl text-sm text-muted-foreground">{t("ctlg.etsySelect.hint")}</p>
         </div>
-        <Link href="/katalog/models" className="inline-flex h-8 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted" data-testid="catalog-all-models">
+        <Link href="/catalog/models" className="inline-flex h-8 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted" data-testid="catalog-all-models">
           {t("ctlg.allModels.title")}
         </Link>
-        <Link href="/katalog/profil-olustur" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90" data-testid="catalog-compose">
+        <Link href="/catalog/create-profile" className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90" data-testid="catalog-compose">
           {t("ctlg.multi.title")}
         </Link>
       </div>
 
       <ul className={GRID}>
         {categories.map((c) => (
-          <NavCard key={c.id} href={`/katalog?cat=${encodeURIComponent(c.id)}`} title={c.name} testId={`catalog-category-${c.name}`}>
+          <NavCard key={c.id} href={`/catalog?cat=${encodeURIComponent(c.id)}`} title={c.name} testId={`catalog-category-${c.name}`}>
             <span className="text-sm text-muted-foreground">{t("ctlg.subcategories.homeCounts", { subcategories: c.subcategories, models: c.models })}</span>
             {c.brandNames.length > 0 && <span className="mt-auto line-clamp-2 text-xs text-muted-foreground">{c.brandNames.join(" · ")}</span>}
           </NavCard>
         ))}
-        <NavCard href="/katalog/etsy" title={t("ctlg.etsySelect.mainTitle")} testId="catalog-add-category">
+        <NavCard href="/catalog/categories" title={t("ctlg.etsySelect.mainTitle")} testId="catalog-add-category">
           <span className="text-sm text-muted-foreground">{t("ctlg.etsySelect.hint")}</span>
         </NavCard>
       </ul>
@@ -143,25 +144,25 @@ export function CategoryView({ category, brands, subcategories }: { category: { 
   const models = brands.reduce((a, b) => a + b.models, 0);
   function remove() {
     if (!window.confirm(t("ctlg.cats.confirmDelete", { name: category.name, brands: brands.length, models }))) return;
-    void act(deleteCategoryAction(category.id), t("ctlg.cats.deleted", { name: category.name }), () => router.push("/katalog"));
+    void act(deleteCategoryAction(category.id), t("ctlg.cats.deleted", { name: category.name }), () => router.push("/catalog"));
   }
   return (
     <div className="space-y-5" data-testid="catalog-category">
-      <Crumbs items={[{ label: t("ctlg.title"), href: "/katalog" }, { label: category.name }]} />
+      <Crumbs items={[{ label: t("ctlg.title"), href: "/catalog" }, { label: category.name }]} />
       <div className="flex items-center gap-2"><h1 className="text-xl font-semibold">{category.name}</h1><span className="text-sm text-muted-foreground">{t("ctlg.subcategories.homeCounts", { subcategories: subcategories.length, models })}</span><Button className="ml-auto text-destructive" variant="ghost" disabled={pending} onClick={remove}><Trash2 />{t("ctlg.delete")}</Button></div>
       {taxPath && <p className="text-xs text-muted-foreground">{taxPath} · Etsy #{category.taxonomyId}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{t("ctlg.subcategories.title")}</h2>
-        <Link href={`/katalog/models?cat=${encodeURIComponent(category.id)}`} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">{t("ctlg.allModels.title")}</Link>
+        <Link href={`/catalog/models?cat=${encodeURIComponent(category.id)}`} className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">{t("ctlg.allModels.title")}</Link>
       </div>
       <ul className={GRID}>
-        {subcategories.map((sub) => <NavCard key={sub.id} href={`/katalog?cat=${encodeURIComponent(category.id)}&sub=${encodeURIComponent(sub.id)}`} title={sub.name} testId={`subcategory-${sub.id}`}>
+        {subcategories.map((sub) => <NavCard key={sub.id} href={`/catalog?cat=${encodeURIComponent(category.id)}&sub=${encodeURIComponent(sub.id)}`} title={sub.name} testId={`subcategory-${sub.id}`}>
           <span className="text-sm text-muted-foreground">{t("ctlg.brands.counts", { models: sub.models })}</span>
           {sub.taxonomyId && <span className="text-xs text-muted-foreground">Etsy #{sub.taxonomyId}</span>}
         </NavCard>)}
 
-        {category.taxonomyId && <NavCard href={`/katalog/etsy?cat=${encodeURIComponent(category.id)}`} title={t("ctlg.etsySelect.chooseSub")} testId="catalog-add-subcategory"><span className="text-sm text-muted-foreground">{t("ctlg.etsySelect.hint")}</span></NavCard>}
-        {models > subcategories.reduce((a, s) => a + s.models, 0) && <NavCard href={`/katalog?cat=${encodeURIComponent(category.id)}&sub=unassigned`} title={t("ctlg.subcategories.unassigned")} testId="subcategory-unassigned" />}
+        {category.taxonomyId && <NavCard href={`/catalog/categories?cat=${encodeURIComponent(category.id)}`} title={t("ctlg.etsySelect.chooseSub")} testId="catalog-add-subcategory"><span className="text-sm text-muted-foreground">{t("ctlg.etsySelect.hint")}</span></NavCard>}
+        {models > subcategories.reduce((a, s) => a + s.models, 0) && <NavCard href={`/catalog?cat=${encodeURIComponent(category.id)}&sub=unassigned`} title={t("ctlg.subcategories.unassigned")} testId="subcategory-unassigned" />}
       </ul>
 
     </div>
@@ -180,7 +181,7 @@ export function BrandView({ brand, models, colors, mockupWarnings = {}, subcateg
   const sizeRange = (s: string[]) => (s.length === 0 ? "" : s.length === 1 ? s[0] : `${s[0]}–${s[s.length - 1]}`);
   return (
     <div className="space-y-5" data-testid="catalog-brand">
-      <Crumbs items={[{ label: t("ctlg.title"), href: "/katalog" }, { label: brand.category.name, href: `/katalog?cat=${encodeURIComponent(brand.category.id)}` }, { ...(subcategory ? { label: subcategory.name, href: `/katalog?cat=${encodeURIComponent(brand.category.id)}&sub=${encodeURIComponent(subcategory.id)}` } : { label: brand.name }) }, ...(subcategory ? [{ label: brand.name }] : [])]} />
+      <Crumbs items={[{ label: t("ctlg.title"), href: "/catalog" }, { label: brand.category.name, href: `/catalog?cat=${encodeURIComponent(brand.category.id)}` }, { ...(subcategory ? { label: subcategory.name, href: `/catalog?cat=${encodeURIComponent(brand.category.id)}&sub=${encodeURIComponent(subcategory.id)}` } : { label: brand.name }) }, ...(subcategory ? [{ label: brand.name }] : [])]} />
       <div className="flex flex-wrap items-center gap-2"><h1 className="text-xl font-semibold">{brand.name}</h1><span className="text-sm text-muted-foreground">{t("ctlg.brands.counts", { models: models.length })}</span></div>
       {models.length > 3 && (
         <div className="relative w-72 max-w-full">
@@ -192,7 +193,7 @@ export function BrandView({ brand, models, colors, mockupWarnings = {}, subcateg
         {shown.map((m) => (
           <NavCard
             key={m.key}
-            href={`/katalog?style=${encodeURIComponent(m.key)}`}
+            href={`/catalog?style=${encodeURIComponent(m.key)}`}
             testId={`model-card-${m.key}`}
             title={
               <span className="flex flex-col">

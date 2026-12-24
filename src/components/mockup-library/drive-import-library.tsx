@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { importLibraryMockupsAction } from "@/app/(dashboard)/bos-mockuplar/actions";
+import { importLibraryMockupsAction } from "@/app/(dashboard)/mockup-templates/actions";
 import { DrivePicker, type PickedItem } from "@/components/drive/drive-picker";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";

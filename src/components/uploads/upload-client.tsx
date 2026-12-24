@@ -27,7 +27,7 @@ import {
   prepareAddDesignsAction,
   prepareUploadAction,
   retryFileAction,
-} from "@/app/(dashboard)/tasarim-yukle/actions";
+} from "@/app/(dashboard)/upload-designs/actions";
 import { ToneControl } from "@/components/skus/tone-control";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -850,7 +850,7 @@ export function UploadClient({
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
           <p>
             {t("upload.noSections")}{" "}
-            <Link href="/bolumler" className="font-medium underline underline-offset-4">
+            <Link href="/sections" className="font-medium underline underline-offset-4">
               {t("upload.goToSections")}
             </Link>
           </p>
@@ -1587,12 +1587,12 @@ function RunView({
           ) : (
             [...bySection].map(([sid, list]) => (
               <div key={sid} className="space-y-1">
-                <Link href={`/bolumler/${sid}`} className="text-sm font-medium underline-offset-4 hover:underline">
+                <Link href={`/sections/${sid}`} className="text-sm font-medium underline-offset-4 hover:underline">
                   {addTo ? addTo.sectionName : (sections.get(sid)?.name ?? t("upload.run.sectionFallback"))}
                 </Link>
                 <div className="flex flex-wrap gap-1.5">
                   {list.map((g) => (
-                    <Link key={g.id} href={`/bolumler/${sid}/sku/${g.skuId}`}>
+                    <Link key={g.id} href={`/sections/${sid}/sku/${g.skuId}`}>
                       <Badge variant="outline" className="font-mono font-normal">
                         {g.code} · {t("upload.designsCount", { count: g.designs.length })}
                       </Badge>

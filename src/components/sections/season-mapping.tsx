@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { saveSectionSeasonAction } from "@/app/(dashboard)/bolumler/takvim/actions";
+import { saveSectionSeasonAction } from "@/app/(dashboard)/sections/calendar/actions";
 import { useT } from "@/lib/i18n/client";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { SEASON_KEYS, type SeasonKey } from "@/lib/seasons/calendar";

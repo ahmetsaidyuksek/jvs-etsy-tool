@@ -47,7 +47,7 @@ export async function disconnectAction(): Promise<ActionResult> {
     await deleteConnection();
     await logActivity({ action: "settings.etsy_disconnect", entityType: "settings", label: "Disconnected Etsy" });
     revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar");
+    revalidatePath("/mockup-templates");
     return { ok: true };
   } catch (err) {
     return await fail(err, "srv.settings.disconnectFailed");
@@ -103,7 +103,7 @@ export async function saveDefaultsAction(input: DefaultsInput, opts: { applyToDr
       details: applied ?? undefined,
     });
     revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar");
+    revalidatePath("/mockup-templates");
     if (applied) {
       revalidatePath("/listings");
       revalidatePath("/profiles");
@@ -139,7 +139,7 @@ export async function saveFeeConfigAction(input: FeeInput): Promise<ActionResult
     });
     await logActivity({ action: "settings.fees", entityType: "settings", label: "Saved fee settings" });
     revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar");
+    revalidatePath("/mockup-templates");
     revalidatePath("/profiles");
     return { ok: true };
   } catch (err) {
@@ -153,7 +153,7 @@ export async function resetFeeConfigAction(): Promise<ActionResult> {
     await resetFeeConfig();
     await logActivity({ action: "settings.fees", entityType: "settings", label: "Reset fee settings to defaults" });
     revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar");
+    revalidatePath("/mockup-templates");
     revalidatePath("/profiles");
     return { ok: true };
   } catch (err) {
@@ -169,12 +169,12 @@ export async function testDriveAction(): Promise<ActionResult<{ name: string }>>
   try {
     const root = await ensureRootFolder();
     revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar");
+    revalidatePath("/mockup-templates");
     return { ok: true, data: { name: root.name } };
   } catch (err) {
     if (err instanceof DriveError) {
       revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar"); // bağlantı geçersiz olduysa kart güncellensin
+    revalidatePath("/mockup-templates"); // bağlantı geçersiz olduysa kart güncellensin
       return { ok: false, error: err.message };
     }
     return await fail(err, "srv.settings.testFailed");
@@ -187,7 +187,7 @@ export async function disconnectDriveAction(): Promise<ActionResult> {
     await disconnectGoogle();
     await logActivity({ action: "settings.google_disconnect", entityType: "settings", label: "Disconnected Google Drive" });
     revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar");
+    revalidatePath("/mockup-templates");
     return { ok: true };
   } catch (err) {
     return await fail(err, "srv.settings.disconnectFailed");
@@ -271,7 +271,7 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
       level: result.failed.length > 0 ? "warn" : "info",
     });
     revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar");
+    revalidatePath("/mockup-templates");
     return { ok: true, data: result };
   } catch (err) {
     return await fail(err, "srv.settings.rootChangeFailed");
@@ -345,7 +345,7 @@ export async function setFeatureFolderAction(kind: string, folderId: string, opt
       level: r.failed > 0 ? "warn" : "info",
     });
     revalidatePath("/settings");
-    revalidatePath("/bos-mockuplar");
+    revalidatePath("/mockup-templates");
     return { ok: true, data: r };
   } catch (err) {
     return await fail(err, "srv.settings.folderVerifyFailed");

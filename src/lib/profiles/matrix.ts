@@ -159,7 +159,7 @@ export function setCellsEnabled(overrides: readonly CellOverride[], cells: reado
   return out;
 }
 
-/** Etkin kombinasyon sayisi (beden x renk; bir eksen bossa digeri kadar). Yalnizca verilen beden/renklere ait ayarlar sayilir. */
+/** Etkin kombinasyon sayisi (beden x renk; bir eksen bossa digeri kadar). Yalnizca verilen beden/colorse ait ayarlar sayilir. */
 export function enabledCount(
   sizes: readonly { value: string }[],
   colors: readonly { value: string }[],

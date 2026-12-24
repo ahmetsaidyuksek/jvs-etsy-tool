@@ -1,3 +1,5 @@
+import { INTL_TAGS } from "@/lib/i18n/config";
+import { getT } from "@/lib/i18n/server";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -26,17 +28,16 @@ import { BackupNowButton } from "./_components/backup-now";
 import { AdminLoginForm } from "./_components/login-form";
 
 async function AdminBody() {
-  await connection(); // ortam degiskenleri ve cerez istek aninda okunsun
+  await connection(); const { t, locale } = await getT(); // ortam degiskenleri ve cerez istek aninda okunsun
   if (!isAdminConfigured()) {
     return (
       <Card className="mx-auto mt-16 w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Administration</CardTitle>
+          <CardTitle>{t("admin.title")}</CardTitle>
         </CardHeader>
         <CardContent>
           <p role="alert" className="text-sm text-destructive">
-            Admin setup is incomplete. Set ADMIN_PASSWORD (at least 12 characters) and
-            SESSION_SECRET (at least 32 characters).
+            {t("admin.setup")}
           </p>
         </CardContent>
       </Card>
@@ -46,8 +47,8 @@ async function AdminBody() {
     return (
       <Card className="mx-auto mt-16 w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-xl">Admin sign-in</CardTitle>
-          <CardDescription>Database manager</CardDescription>
+          <CardTitle className="text-xl">{t("admin.signIn")}</CardTitle>
+          <CardDescription>{t("admin.manager")}</CardDescription>
         </CardHeader>
         <CardContent>
           <AdminLoginForm />
@@ -63,19 +64,18 @@ async function AdminBody() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold">Database tables</h1>
+        <h1 className="text-xl font-semibold">{t("admin.tables")}</h1>
         <form action={adminLogoutAction}>
           <Button type="submit" variant="outline" size="sm">
-            Sign out
+            {t("admin.signOut")}
           </Button>
         </form>
       </div>
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Backup</CardTitle>
+          <CardTitle className="text-base">{t("admin.backup")}</CardTitle>
           <CardDescription>
-            The backup contains Etsy and Google tokens. Keep it private and do not share it.
-            Weekly Drive backups are encrypted with SESSION_SECRET. The eight most recent backups are kept.
+            {t("admin.backupHint")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -86,7 +86,7 @@ async function AdminBody() {
               href="/admin/backup"
               className="inline-flex h-8 items-center rounded-md border px-3 text-sm hover:bg-muted"
             >
-              Download backup (JSON)
+              {t("admin.download")}
             </a>
             <BackupNowButton />
           </div>
@@ -94,7 +94,7 @@ async function AdminBody() {
             Last Drive backup —{" "}
             {last ? (
               <span className={last.ok ? undefined : "text-destructive"}>
-                {new Intl.DateTimeFormat("en-US", {
+                {new Intl.DateTimeFormat(INTL_TAGS[locale], {
                   timeZone: "Europe/Istanbul",
                   dateStyle: "medium",
                   timeStyle: "short",
@@ -102,7 +102,7 @@ async function AdminBody() {
                 — {last.label}
               </span>
             ) : (
-              "None yet"
+              t("admin.none")
             )}
           </p>
         </CardContent>
@@ -110,9 +110,9 @@ async function AdminBody() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Table</TableHead>
-            <TableHead className="text-right">Rows</TableHead>
-            <TableHead className="text-right">Columns</TableHead>
+            <TableHead>{t("admin.table")}</TableHead>
+            <TableHead className="text-right">{t("admin.rows")}</TableHead>
+            <TableHead className="text-right">{t("admin.columns")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

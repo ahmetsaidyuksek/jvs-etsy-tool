@@ -1,7 +1,7 @@
 // Etsy'ye yazma sahipligi kurallarinin SAF (veritabanisiz) cekirdegi. "server-only" icermez; testlenebilir.
 //
-// Kural: Magazadan iceri aktarilan ilan/bolumler Etsy'ye karsi kalici olarak salt okunurdur. Etsy'de
-// yalnizca uygulamanin kendi olusturdugu ilan/bolumler degistirilebilir; magaza duzeyinde OLUSTURMA
+// Kural: Magazadan iceri aktarilan ilan/sections Etsy'ye karsi kalici olarak salt okunurdur. Etsy'de
+// yalnizca uygulamanin kendi olusturdugu ilan/sections degistirilebilir; magaza duzeyinde OLUSTURMA
 // (POST /shops/{shop}/listings, POST /shops/{shop}/sections) serbesttir.
 
 export const IMPORTED_LISTING_MESSAGE =

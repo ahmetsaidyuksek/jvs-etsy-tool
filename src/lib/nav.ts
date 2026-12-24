@@ -26,7 +26,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "list",
     items: [
       { label: "Listings", labelKey: "nav.items.listings", href: "/listings", icon: Package },
-      { label: "Sales", labelKey: "nav.items.sales", href: "/satislar", icon: TrendingUp },
+      { label: "Sales", labelKey: "nav.items.sales", href: "/sales", icon: TrendingUp },
     ],
   },
   {
@@ -34,9 +34,9 @@ export const NAV_GROUPS: NavGroup[] = [
     titleKey: "nav.sections.designs",
     items: [
       { label: "Designs", labelKey: "nav.items.designs", href: "/designs", icon: Images },
-      { label: "Sections", labelKey: "nav.items.sections", href: "/bolumler", icon: FolderTree },
-      { label: "Upload designs", labelKey: "nav.items.upload", href: "/tasarim-yukle", icon: Upload },
-      { label: "Trim whitespace", labelKey: "nav.items.imgtrim", href: "/katalog/kirp", icon: Crop },
+      { label: "Sections", labelKey: "nav.items.sections", href: "/sections", icon: FolderTree },
+      { label: "Upload designs", labelKey: "nav.items.upload", href: "/upload-designs", icon: Upload },
+      { label: "Trim whitespace", labelKey: "nav.items.imgtrim", href: "/catalog/trim", icon: Crop },
     ],
   },
   {
@@ -44,25 +44,25 @@ export const NAV_GROUPS: NavGroup[] = [
     titleKey: "nav.sections.product",
     items: [
       { label: "Profiles", labelKey: "nav.items.profiles", href: "/profiles", icon: Shirt },
-      { label: "Colors", labelKey: "nav.items.colors", href: "/renkler", icon: Palette },
-      { label: "Catalog", labelKey: "nav.items.brands", href: "/katalog", icon: Tags },
-      { label: "Mockup templates", labelKey: "nav.items.blankMockups", href: "/bos-mockuplar", icon: Images },
+      { label: "Colors", labelKey: "nav.items.colors", href: "/colors", icon: Palette },
+      { label: "Catalog", labelKey: "nav.items.brands", href: "/catalog", icon: Tags },
+      { label: "Mockup templates", labelKey: "nav.items.blankMockups", href: "/mockup-templates", icon: Images },
     ],
   },
   {
     id: "niche",
     titleKey: "nav.sections.niche",
     items: [
-      { label: "Niche calendar", labelKey: "nav.items.seasons", href: "/bolumler/takvim", icon: CalendarDays },
-      { label: "Niche finder", labelKey: "nav.items.niche", href: "/nisler", icon: Radar },
-      { label: "Ideas", labelKey: "nav.items.ideas", href: "/fikirler", icon: Lightbulb },
+      { label: "Niche calendar", labelKey: "nav.items.seasons", href: "/sections/calendar", icon: CalendarDays },
+      { label: "Niche finder", labelKey: "nav.items.niche", href: "/niches", icon: Radar },
+      { label: "Ideas", labelKey: "nav.items.ideas", href: "/ideas", icon: Lightbulb },
     ],
   },
   {
     id: "studio",
     titleKey: "nav.sections.studio",
     items: [
-      { label: "Sets & personalization", labelKey: "nav.items.specs", href: "/studyo/setler", icon: Layers },
+      { label: "Sets & personalization", labelKey: "nav.items.specs", href: "/studio/sets", icon: Layers },
     ],
   },
   {
@@ -70,8 +70,8 @@ export const NAV_GROUPS: NavGroup[] = [
     titleKey: "nav.groups.account",
     pinnedBottom: true,
     items: [
-      { label: "Trash", labelKey: "nav.items.trash", href: "/silinenler", icon: Trash2 },
-      { label: "Activity log", labelKey: "nav.items.log", href: "/gunluk", icon: History },
+      { label: "Trash", labelKey: "nav.items.trash", href: "/trash", icon: Trash2 },
+      { label: "Activity log", labelKey: "nav.items.log", href: "/activity", icon: History },
       { label: "Settings", labelKey: "nav.items.settings", href: "/settings", icon: Settings },
     ],
   },
@@ -79,12 +79,12 @@ export const NAV_GROUPS: NavGroup[] = [
 
 export const NAV_ITEMS: NavItem[] = [
   ...NAV_GROUPS.flatMap((group) => group.items),
-  { label: "Generate Listing", labelKey: "nav.items.newProduct", href: "/yeni-urun", icon: Plus },
+  { label: "Generate Listing", labelKey: "nav.items.newProduct", href: "/new-product", icon: Plus },
 ];
 
 const matches = (pathname: string, href: string): boolean => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
-/** En belirgin (en uzun) eslesen oge aktiftir: /bolumler/takvim acikken ust ogesi "Bolumler" vurgulanmaz. */
+/** En belirgin (en uzun) eslesen oge aktiftir: /sections/calendar acikken ust ogesi "Bolumler" vurgulanmaz. */
 export function isNavActive(pathname: string, href: string): boolean {
   if (!matches(pathname, href)) return false;
   return !NAV_ITEMS.some((i) => i.href.length > href.length && matches(pathname, i.href));

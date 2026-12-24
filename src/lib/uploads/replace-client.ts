@@ -1,7 +1,7 @@
 // Tarayici tarafi: var olan bir tasarimin dosyasini degistirme / arka-kol ekleme. B7a kontrolleri (cozunurluk, saydamlik,
 // bos kenar kirpma, tekrar tespiti) calisir; sonra dosya dogrudan Drive'a yuklenir ve sunucu kaydi gunceller.
-import { completeFileAction, completeReplaceAction, findDuplicateHashesAction, prepareDesignFileAction } from "@/app/(dashboard)/tasarim-yukle/actions";
-import { removeDesignFileAction } from "@/app/(dashboard)/bolumler/actions";
+import { completeFileAction, completeReplaceAction, findDuplicateHashesAction, prepareDesignFileAction } from "@/app/(dashboard)/upload-designs/actions";
+import { removeDesignFileAction } from "@/app/(dashboard)/sections/actions";
 import { FILE_ROLE_LABELS, type FileRole } from "@/lib/sections/types";
 import { putFile } from "./browser";
 import { describeKnownDuplicate } from "./checks/duplicates";

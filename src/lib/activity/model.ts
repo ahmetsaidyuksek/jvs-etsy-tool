@@ -200,10 +200,10 @@ export function entityHref(entityType: string, entityId: string | null, details?
   if (!entityId) return null;
   switch (entityType) {
     case "section":
-      return `/bolumler/${entityId}`;
+      return `/sections/${entityId}`;
     case "sku": {
       const sectionId = details?.sectionId;
-      return typeof sectionId === "string" && sectionId ? `/bolumler/${sectionId}/sku/${entityId}` : null;
+      return typeof sectionId === "string" && sectionId ? `/sections/${sectionId}/sku/${entityId}` : null;
     }
     case "listing":
       return `/listings/${entityId}`;

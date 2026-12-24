@@ -80,7 +80,7 @@ export function MockupStatusTable({ rows, hex = {}, compact = false }: { rows: M
                 <td className="px-2 py-1.5 text-right tabular-nums text-muted-foreground">{r.mockups === 0 ? "—" : `${r.withBox}/${r.mockups}`}</td>
                 <td className="px-2 py-1.5 text-right">
                   {r.state !== "ready" && (
-                    <Link href={`/bos-mockuplar?color=${encodeURIComponent(r.colorId)}`} className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-primary hover:underline">
+                    <Link href={`/mockup-templates?color=${encodeURIComponent(r.colorId)}`} className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-primary hover:underline">
                       {r.state === "missing" ? <Upload className="size-3" /> : <SquareDashed className="size-3" />}
                       {t(r.state === "missing" ? "ctlg.mock.action.upload" : "ctlg.mock.action.box")}
                     </Link>

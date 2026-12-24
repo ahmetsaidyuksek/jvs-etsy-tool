@@ -18,18 +18,34 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "6mb" },
   },
   async redirects() {
-    // "Toplu Duzenle" Ilanlar sayfasinin tablo gorunumu oldu; sorgu parametreleri aynen aktarilir
-    // (eski ?filter=unsynced|error /listings'te sync filtresine cevrilir).
-    // "Tasarim Yukle" sayfasi "Yeni urun" sihirbazinin 1. adimi oldu.
+    // Preserve saved/bookmarked legacy routes and query strings.
     return [
       { source: "/bulk", destination: "/listings?view=table", permanent: false },
-      // "Vektore cevir" -> "Arka plan temizle" -> "Bosluk kirp" (yalnizca kirpma kaldi).
-      { source: "/katalog/vektor", destination: "/katalog/kirp", permanent: false },
-      { source: "/katalog/markalar", destination: "/katalog", permanent: false },
-      { source: "/mockup", destination: "/yeni-urun?step=mockup", permanent: false },
-      { source: "/katalog/arka-plan", destination: "/katalog/kirp", permanent: false },
-      // Eski Satislar panelinin alt sayfalari kaldirildi; yeni sade Satislar sayfasi /satislar.
-      { source: "/satislar/:path+", destination: "/satislar", permanent: false },
+      { source: "/mockup", destination: "/new-product?step=mockup", permanent: false },
+      { source: "/katalog/vektor", destination: "/catalog/trim", permanent: false },
+      { source: "/katalog/arka-plan", destination: "/catalog/trim", permanent: false },
+      { source: "/katalog/markalar", destination: "/catalog", permanent: false },
+      { source: "/katalog/renkler", destination: "/colors", permanent: false },
+      { source: "/katalog/etsy", destination: "/catalog/categories", permanent: false },
+      { source: "/katalog/kirp", destination: "/catalog/trim", permanent: false },
+      { source: "/katalog/profil-olustur", destination: "/catalog/create-profile", permanent: false },
+      { source: "/katalog", destination: "/catalog", permanent: false },
+      { source: "/katalog/:path+", destination: "/catalog/:path+", permanent: false },
+      { source: "/bolumler/takvim", destination: "/sections/calendar", permanent: false },
+      { source: "/bolumler", destination: "/sections", permanent: false },
+      { source: "/bolumler/:path+", destination: "/sections/:path+", permanent: false },
+      { source: "/satislar/:path+", destination: "/sales", permanent: false },
+      { source: "/bos-mockuplar", destination: "/mockup-templates", permanent: false },
+      { source: "/tasarim-yukle", destination: "/upload-designs", permanent: false },
+      { source: "/studyo/setler", destination: "/studio/sets", permanent: false },
+      { source: "/sistem/saglik", destination: "/system/health", permanent: false },
+      { source: "/yeni-urun", destination: "/new-product", permanent: false },
+      { source: "/fikirler", destination: "/ideas", permanent: false },
+      { source: "/gunluk", destination: "/activity", permanent: false },
+      { source: "/nisler", destination: "/niches", permanent: false },
+      { source: "/renkler", destination: "/colors", permanent: false },
+      { source: "/satislar", destination: "/sales", permanent: false },
+      { source: "/silinenler", destination: "/trash", permanent: false },
     ];
   },
   turbopack: {

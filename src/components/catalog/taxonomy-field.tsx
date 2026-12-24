@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, Tags, X } from "lucide-react";
-import { loadTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
+import { loadTaxonomyAction } from "@/app/(dashboard)/catalog/actions";
 import { TaxonomyPicker } from "@/components/bulk/taxonomy-picker";
 import { Button } from "@/components/ui/button";
 import type { TaxonomyOption } from "@/lib/etsy/options";

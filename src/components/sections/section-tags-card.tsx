@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Tags } from "lucide-react";
 import { toast } from "sonner";
-import { updateSectionTagsAction } from "@/app/(dashboard)/bolumler/actions";
+import { updateSectionTagsAction } from "@/app/(dashboard)/sections/actions";
 import { TagInput } from "@/components/listings/tag-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

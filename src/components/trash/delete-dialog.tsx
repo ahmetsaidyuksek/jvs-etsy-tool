@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { deleteToTrashAction, previewDeleteAction } from "@/app/(dashboard)/silinenler/actions";
+import { deleteToTrashAction, previewDeleteAction } from "@/app/(dashboard)/trash/actions";
 import { isConfirmed } from "@/lib/trash/confirm";
 import { useT } from "@/lib/i18n/client";
 import { COUNT_LABELS, type TrashKind } from "@/lib/trash/model";

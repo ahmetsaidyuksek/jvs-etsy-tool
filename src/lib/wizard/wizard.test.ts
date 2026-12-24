@@ -42,17 +42,17 @@ describe("sihirbaz durumu <-> URL", () => {
   test("build -> parse gidis donus", () => {
     const state = { step: "text" as const, section: "sec1", skus: ["a", "b"], listings: ["x", "y", "z"] };
     const href = buildWizardHref(state);
-    assert.equal(href, "/yeni-urun?step=text&section=sec1&skus=a%2Cb&listings=x%2Cy%2Cz");
+    assert.equal(href, "/new-product?step=text&section=sec1&skus=a%2Cb&listings=x%2Cy%2Cz");
     const sp = Object.fromEntries(new URL(href, "http://x").searchParams);
     assert.deepEqual(parseWizardState(sp), { ...state, auto: false });
   });
 
   test("varsayilan adim ve bos alanlar yazilmaz", () => {
-    assert.equal(buildWizardHref({}), "/yeni-urun");
-    assert.equal(buildWizardHref({ step: "pick" }), "/yeni-urun");
-    assert.equal(buildWizardHref({ step: "upload" }), "/yeni-urun?step=upload");
-    assert.equal(buildWizardHref({ step: "review", listings: ["a"], auto: true }), "/yeni-urun?step=review&listings=a&auto=1");
-    assert.equal(buildWizardHref({ step: "mockup", section: "s" }), "/yeni-urun?step=mockup&section=s");
+    assert.equal(buildWizardHref({}), "/new-product");
+    assert.equal(buildWizardHref({ step: "pick" }), "/new-product");
+    assert.equal(buildWizardHref({ step: "upload" }), "/new-product?step=upload");
+    assert.equal(buildWizardHref({ step: "review", listings: ["a"], auto: true }), "/new-product?step=review&listings=a&auto=1");
+    assert.equal(buildWizardHref({ step: "mockup", section: "s" }), "/new-product?step=mockup&section=s");
   });
 
   test("adim erisilebilirligi", () => {
@@ -64,7 +64,7 @@ describe("sihirbaz durumu <-> URL", () => {
     const withSkus = parseWizardState({ section: "s", skus: "a" });
     assert.equal(isStepReachable(withSkus, "mockup"), true);
     assert.equal(isStepReachable(withSkus, "review"), true);
-    assert.equal(stepHref(withSkus, "text"), "/yeni-urun?step=text&section=s&skus=a");
+    assert.equal(stepHref(withSkus, "text"), "/new-product?step=text&section=s&skus=a");
   });
 });
 

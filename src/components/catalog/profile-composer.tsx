@@ -5,7 +5,7 @@ import { MockupStatusTable } from "@/components/catalog/mockup-status-table";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, Check, CheckCircle2, Crown, Loader2, Shirt } from "lucide-react";
-import { createProfileFromModelsAction, previewProfileFromModelsAction } from "@/app/(dashboard)/katalog/actions";
+import { createProfileFromModelsAction, previewProfileFromModelsAction } from "@/app/(dashboard)/catalog/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -97,7 +97,7 @@ export function ProfileComposer({ models, preselect }: { models: ComposerModel[]
 
   return (
     <div className="space-y-5" data-testid="profile-composer">
-      <Crumbs items={[{ label: t("ctlg.title"), href: "/katalog" }, { label: t("ctlg.multi.title") }]} />
+      <Crumbs items={[{ label: t("ctlg.title"), href: "/catalog" }, { label: t("ctlg.multi.title") }]} />
       <div>
         <h1 className="text-xl font-semibold tracking-tight">{t("ctlg.multi.title")}</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">{t("ctlg.multi.subtitle")}</p>

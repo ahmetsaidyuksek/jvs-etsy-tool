@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ListPlus, Loader2 } from "lucide-react";
-import { createColorAction, createColorsBulkAction } from "@/app/(dashboard)/bos-mockuplar/actions";
+import { createColorAction, createColorsBulkAction } from "@/app/(dashboard)/mockup-templates/actions";
 import { ColorsPanel } from "@/components/mockup-library/colors-panel";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -74,7 +74,7 @@ function BulkAddDialog({ open, onOpenChange, existing, onState }: { open: boolea
   );
 }
 
-/** Renkler (/renkler): ortak renk listesini yonetir (ekle, toplu ekle, yeniden adlandir, renk kodu, ton, sirala, sil). */
+/** Renkler (/colors): ortak renk listesini yonetir (ekle, toplu ekle, yeniden adlandir, renk kodu, ton, sirala, sil). */
 export function SharedColors({ initial, profiles, scopeColorIds = null, scopeBar }: { initial: LibraryState; profiles: ColorProfileOption[]; /** Tur/marka kapsami: gosterilecek renkler (null = tumu) */ scopeColorIds?: string[] | null; scopeBar?: ReactNode }) {
   const t = useT();
   const [state, setState] = useState(initial);

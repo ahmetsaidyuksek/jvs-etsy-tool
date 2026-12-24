@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Crown, Loader2, RefreshCw } from "lucide-react";
-import { applyProfileSyncAction, previewProfileSyncAction, setProfileModelMediaAction } from "@/app/(dashboard)/katalog/actions";
+import { applyProfileSyncAction, previewProfileSyncAction, setProfileModelMediaAction } from "@/app/(dashboard)/catalog/actions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { mediaThumbUrl } from "@/lib/profile-media/client";
 import { cn } from "@/lib/utils";
@@ -44,7 +44,7 @@ export function ProfileModelsSync({ profileId, models }: { profileId: string; mo
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-2">
         {models.map((m, i) => (
-          <Link key={m.id} href={`/katalog?style=${encodeURIComponent(m.id)}`} className="inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-sm hover:bg-muted">
+          <Link key={m.id} href={`/catalog?style=${encodeURIComponent(m.id)}`} className="inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-sm hover:bg-muted">
             {i === 0 && <Crown className="size-3.5 text-primary" aria-label={t("ctlg.multi.main")} />}
             {m.label && <span className="font-medium">{m.label}:</span>}
             {m.title}

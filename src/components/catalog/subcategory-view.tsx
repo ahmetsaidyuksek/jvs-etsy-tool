@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ChevronRight, Plus, Tag } from "lucide-react";
 import { toast } from "sonner";
-import { addSubcategoryBrandAction, deleteSubcategoryAction } from "@/app/(dashboard)/katalog/actions";
+import { addSubcategoryBrandAction, deleteSubcategoryAction } from "@/app/(dashboard)/catalog/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
@@ -29,7 +29,7 @@ export function SubcategoryView({ category, subcategory, brands, models }: {
   const id = subcategory?.id ?? null;
   const title = subcategory?.name ?? t("ctlg.subcategories.unassigned");
   const shown = models.filter((m) => (m.subcategoryId ?? null) === id);
-  const categoryHref = `/katalog?cat=${encodeURIComponent(category.id)}`;
+  const categoryHref = `/catalog?cat=${encodeURIComponent(category.id)}`;
   const taxPath = useTaxonomyPath(subcategory?.taxonomyId);
   function brandHref(brandId: string) { return `${categoryHref}&sub=${encodeURIComponent(id!)}&brand=${encodeURIComponent(brandId)}`; }
   function add() {
@@ -42,11 +42,11 @@ export function SubcategoryView({ category, subcategory, brands, models }: {
     });
   }
   return <div className="space-y-5" data-testid="subcategory-view">
-    <Crumbs items={[{ label: t("ctlg.title"), href: "/katalog" }, { label: category.name, href: categoryHref }, { label: title }]} />
+    <Crumbs items={[{ label: t("ctlg.title"), href: "/catalog" }, { label: category.name, href: categoryHref }, { label: title }]} />
     <div className="flex flex-wrap items-center gap-2">
       <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
       <span className="text-sm text-muted-foreground">{t("ctlg.brands.counts", { models: shown.length })}</span>
-      <Link href={`/katalog/models?cat=${encodeURIComponent(category.id)}&sub=${encodeURIComponent(id ?? "unassigned")}`} className="ml-auto inline-flex h-8 items-center rounded-md border px-3 text-sm hover:bg-muted">{t("ctlg.allModels.title")}</Link>
+      <Link href={`/catalog/models?cat=${encodeURIComponent(category.id)}&sub=${encodeURIComponent(id ?? "unassigned")}`} className="ml-auto inline-flex h-8 items-center rounded-md border px-3 text-sm hover:bg-muted">{t("ctlg.allModels.title")}</Link>
       {subcategory && <Button variant="ghost" className="text-destructive" size="sm" disabled={pending} onClick={() => {
         if (!window.confirm(t("ctlg.subcategories.confirmDelete", { name: subcategory.name }))) return;
         start(async () => { const result = await deleteSubcategoryAction(subcategory.id); if (!result.ok) { toast.error(result.error); return; } router.push(categoryHref); router.refresh(); });
@@ -66,6 +66,6 @@ export function SubcategoryView({ category, subcategory, brands, models }: {
       </div> : <button type="button" onClick={() => setAdding(true)} className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-4 text-sm text-muted-foreground hover:bg-muted/40">
         <Plus className="size-5" />{t("ctlg.brands.add")}
       </button>}</li>
-    </ul> : <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{shown.map((m) => <li key={m.key}><Link href={`/katalog?style=${encodeURIComponent(m.key)}`} className="block rounded-xl border bg-card p-4 hover:bg-muted/40"><p className="font-semibold">{m.name}</p><p className="text-xs text-muted-foreground">{m.brand} · {m.style}</p><SwatchRow swatches={m.swatches} total={m.colorCount} /></Link></li>)}</ul>}
+    </ul> : <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{shown.map((m) => <li key={m.key}><Link href={`/catalog?style=${encodeURIComponent(m.key)}`} className="block rounded-xl border bg-card p-4 hover:bg-muted/40"><p className="font-semibold">{m.name}</p><p className="text-xs text-muted-foreground">{m.brand} · {m.style}</p><SwatchRow swatches={m.swatches} total={m.colorCount} /></Link></li>)}</ul>}
   </div>;
 }

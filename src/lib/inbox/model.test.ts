@@ -45,7 +45,7 @@ describe("buildInbox", () => {
     assert.equal(tasks[0].vars.seasonKey, "halloween");
     assert.equal(tasks[0].vars.days, 40);
     assert.equal(tasks[0].vars.min, SEASON_MIN_LISTINGS);
-    assert.equal(tasks[0].href, "/bolumler/takvim");
+    assert.equal(tasks[0].href, "/sections/calendar");
   });
 
   test("mockup: profil basina gorev, renk listesi kisaltilir; SKU baglantisi tek bolumde on secim", () => {
@@ -61,7 +61,7 @@ describe("buildInbox", () => {
     const [cat] = buildInbox(d);
     assert.equal(cat.id, "mockups");
     assert.equal(cat.tasks.length, 2);
-    assert.equal(cat.tasks[0].href, "/yeni-urun?step=mockup&section=x&skus=s1%2Cs2");
+    assert.equal(cat.tasks[0].href, "/new-product?step=mockup&section=x&skus=s1%2Cs2");
     assert.equal(cat.tasks[1].id, "profileColors:p1");
     assert.equal(cat.tasks[1].vars.colors, "A, B, C, D +2");
     assert.equal(cat.tasks[1].href, "/profiles/p1#bos-mockup");
@@ -73,9 +73,9 @@ describe("buildInbox", () => {
         { id: "a", sectionId: "x" },
         { id: "b", sectionId: "y" },
       ]),
-      "/yeni-urun?step=mockup",
+      "/new-product?step=mockup",
     );
-    assert.equal(mockupLinkForSkus([]), "/yeni-urun?step=mockup");
+    assert.equal(mockupLinkForSkus([]), "/new-product?step=mockup");
   });
 
   test("baglantilar: Etsy yok, Drive kok yok, cron sirri yok; jeton eskiyse uyari", () => {
@@ -119,7 +119,7 @@ describe("buildInbox: bekleyen nis fikirleri", () => {
     assert.equal(cat.id, "seasons");
     assert.equal(cat.tasks.length, 1);
     assert.equal(cat.tasks[0].taskKey, "nicheIdeasPending");
-    assert.equal(cat.tasks[0].href, "/nisler?tab=ideas");
+    assert.equal(cat.tasks[0].href, "/niches?tab=ideas");
     assert.equal(cat.tasks[0].vars.seasonKey, "christmas");
     assert.equal(cat.tasks[0].vars.days, 0);
   });

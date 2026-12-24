@@ -3,6 +3,7 @@ import { MobileSidebar } from "@/components/mobile-sidebar";
 import { CommandPalette } from "@/components/command-palette";
 import { NotificationBell } from "@/components/notification-bell";
 import { SyncPanel } from "@/components/sync/sync-panel";
+import { LanguageSwitch } from "@/components/language-switch";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AppTitle } from "@/components/app-title";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -29,6 +30,7 @@ export default function DashboardLayout({
               <CommandPalette />
               <SyncPanel />
               <NotificationBell />
+              <LanguageSwitch compact />
               <ThemeToggle />
             </div>
           </header>

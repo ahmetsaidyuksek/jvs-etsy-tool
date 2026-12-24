@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n/client";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -22,6 +23,7 @@ export function DeleteRowButton({
   id: string;
   redirectTo?: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -38,15 +40,14 @@ export function DeleteRowButton({
           setOpen(true);
         }}
       >
-        Delete
+        {t("admin.delete")}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete record</DialogTitle>
+            <DialogTitle>{t("admin.deleteRecord")}</DialogTitle>
             <DialogDescription>
-              The record in <span className="font-mono">{model}</span> with ID{" "}
-              <span className="font-mono break-all">{id}</span> will be deleted. Cascade rules may also affect related records. You cannot undo this action.
+              {t("admin.deleteHint", { model, id })}
             </DialogDescription>
           </DialogHeader>
           {error && (
@@ -60,7 +61,7 @@ export function DeleteRowButton({
               variant="outline"
               onClick={() => setOpen(false)}
             >
-              Cancel
+              {t("admin.cancel")}
             </Button>
             <Button
               type="button"
@@ -79,7 +80,7 @@ export function DeleteRowButton({
                 })
               }
             >
-              {pending ? "Deleting…" : "Yes, delete"}
+              {pending ? t("admin.deleting") : t("admin.yesDelete")}
             </Button>
           </DialogFooter>
         </DialogContent>

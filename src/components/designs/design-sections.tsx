@@ -41,14 +41,14 @@ export function DesignSections({ sections }: { sections: DesignSection[] }) {
           <Input value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" placeholder={t("gen.search")} aria-label={t("gen.search")} />
         </div>
         <span className="text-sm text-muted-foreground tabular-nums">{t("designLibrary.summary", { sections: sections.length, skus: sections.reduce((n, s) => n + s.skuCount, 0) })}</span>
-        <Link href="/tasarim-yukle" className={buttonVariants({ variant: "outline", className: "sm:ml-auto" })}>
+        <Link href="/upload-designs" className={buttonVariants({ variant: "outline", className: "sm:ml-auto" })}>
           <Upload /> {t("nav.items.upload")}
         </Link>
       </div>
       {sections.length === 0 ? (
         <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
           <p>{t("sections.emptyTitle")}</p>
-          <Link href="/bolumler" className="mt-2 inline-block font-medium underline underline-offset-4">{t("nav.items.sections")}</Link>
+          <Link href="/sections" className="mt-2 inline-block font-medium underline underline-offset-4">{t("nav.items.sections")}</Link>
         </div>
       ) : shown.length === 0 ? (
         <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{t("gen.noMatch")}</p>

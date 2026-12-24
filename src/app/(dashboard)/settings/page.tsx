@@ -13,6 +13,7 @@ import { BadgesCard } from "./badges-card";
 import { SectionTabs, type SectionTabDef } from "@/components/section-tabs";
 import { ConnectionCard } from "./connection-card";
 import { DefaultsForm } from "./defaults-form";
+import { LanguageSwitch } from "@/components/language-switch";
 import { PartnersCard } from "./partners-card";
 import type { EtsyProductionPartner } from "@/lib/etsy/types";
 import { DriveCard } from "./drive-card";
@@ -116,8 +117,9 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
   };
   const syncStatus = await getSyncStatus();
   const tabs: SectionTabDef[] = [
+    { id: "language", label: t("header.language"), content: <div className="rounded-xl border bg-card p-5"><h2 className="mb-2 font-semibold">{t("header.language")}</h2><p className="mb-4 text-sm text-muted-foreground">{t("header.languageHint")}</p><LanguageSwitch /></div> },
     {
-      id: "baglanti",
+      id: "connection", anchors: ["baglanti"],
       label: t("st.tabs.connection"),
       badge: usable ? null : "!",
       badgeTone: "warn",
@@ -132,7 +134,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       ),
     },
     {
-      id: "varsayilanlar",
+      id: "defaults", anchors: ["varsayilanlar"],
       label: t("st.tabs.defaults"),
       badge: loadError ? "!" : null,
       badgeTone: "error",
@@ -151,11 +153,11 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       content: <DefaultsForm {...formProps} scope="production" loadError={partnerError} />,
     },
     {
-      id: "mockup-etiket",
+      id: "mockup-badges", anchors: ["mockup-etiket"],
       label: t("badges.tab"),
       content: <BadgesCard initial={badges} />,
     },
-    { id: "ucretler", label: t("st.tabs.fees"), content: (
+    { id: "fees", anchors: ["ucretler"], label: t("st.tabs.fees"), content: (
         <div className="space-y-5">
           <FeeCard initial={feeConfig} />
           <CostCard initial={costDefaults} />
@@ -181,7 +183,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
       ),
     },
     {
-      id: "senkron",
+      id: "sync", anchors: ["senkron"],
       label: t("st.tabs.sync"),
       content: (
         <SyncStatusSection initial={syncStatus} />
@@ -189,7 +191,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
     },
   ];
   // Baglanti donusu (?connected / ?error / ?gconnected / ?gerror) ilgili sekmede acilir.
-  const defaultTab = gerror || gconnected ? "drive" : error || connected ? "baglanti" : undefined;
+  const defaultTab = gerror || gconnected ? "drive" : "connection";
 
   return <SectionTabs tabs={tabs} defaultTab={defaultTab} ariaLabel={t("st.tabsAria")} />;
 }

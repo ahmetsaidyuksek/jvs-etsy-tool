@@ -10,7 +10,7 @@ import {
   prepareLibraryUploadAction,
   refreshLibraryAction,
   retryLibraryUploadAction,
-} from "@/app/(dashboard)/bos-mockuplar/actions";
+} from "@/app/(dashboard)/mockup-templates/actions";
 import { DeleteDialog, type DeleteTarget } from "@/components/trash/delete-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -404,7 +404,7 @@ export function LibraryClient({ initial, options, driveConnected, initialColor =
       {colors.length === 0 && (
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-700 dark:text-amber-400" data-testid="no-colors-warning">
           {t("mlib.client.noColorsWarn")}{" "}
-          <Link href="/renkler" className="font-medium underline">
+          <Link href="/colors" className="font-medium underline">
             {t("ctlg.colorsCard.title")} →
           </Link>
         </p>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { ArrowLeft, ArrowRight, FolderTree, Plus, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
-import { importEtsyCatalogCategoryAction, reloadEtsyCatalogTreeAction } from "@/app/(dashboard)/katalog/actions";
+import { importEtsyCatalogCategoryAction, reloadEtsyCatalogTreeAction } from "@/app/(dashboard)/catalog/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -45,7 +45,7 @@ export function EtsyCatalogTree({ initialNodes, existing, destination }: {
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageNo = Math.min(page, pageCount - 1);
   const shown = filtered.slice(pageNo * PAGE_SIZE, (pageNo + 1) * PAGE_SIZE);
-  const back = destination ? `/katalog?cat=${encodeURIComponent(destination.id)}` : "/katalog";
+  const back = destination ? `/catalog?cat=${encodeURIComponent(destination.id)}` : "/catalog";
   function browse(id: number | null) { setParent(id); setQuery(""); setPage(0); }
   function refresh() {
     start(async () => {
@@ -54,7 +54,7 @@ export function EtsyCatalogTree({ initialNodes, existing, destination }: {
       setNodes(result.data); browse(root);
     });
   }
-  function href(id: string) { return destination ? `/katalog?cat=${encodeURIComponent(destination.id)}&sub=${encodeURIComponent(id)}` : `/katalog?cat=${encodeURIComponent(id)}`; }
+  function href(id: string) { return destination ? `/catalog?cat=${encodeURIComponent(destination.id)}&sub=${encodeURIComponent(id)}` : `/catalog?cat=${encodeURIComponent(id)}`; }
   function add(id: number) {
     setAdding(id);
     start(async () => {

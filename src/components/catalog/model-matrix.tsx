@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Save } from "lucide-react";
-import { setModelCostsAction, setModelUnavailableAction } from "@/app/(dashboard)/katalog/actions";
+import { setModelCostsAction, setModelUnavailableAction } from "@/app/(dashboard)/catalog/actions";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

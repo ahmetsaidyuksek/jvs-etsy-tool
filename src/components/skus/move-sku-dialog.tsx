@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRightLeft, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { moveSkuAction, previewMoveSkuAction } from "@/app/(dashboard)/bolumler/actions";
+import { moveSkuAction, previewMoveSkuAction } from "@/app/(dashboard)/sections/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n/client";
@@ -78,7 +78,7 @@ export function MoveSkuDialog({
       toast.success(t("skus.move.moved", { from: skuCode, to: d.newCode }));
     }
     setOpen(false);
-    router.replace(`/bolumler/${d.sectionId}/sku/${d.skuId}`);
+    router.replace(`/sections/${d.sectionId}/sku/${d.skuId}`);
     router.refresh();
   }
 

@@ -106,7 +106,7 @@ export function ImagesEditor({
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-2">
-                  {index === 0 && <Badge variant="secondary">Kapak</Badge>}
+                  {index === 0 && <Badge variant="secondary">{t("header.cover")}</Badge>}
                   <p className="truncate text-xs text-muted-foreground" title={row.url}>
                     {row.url}
                   </p>

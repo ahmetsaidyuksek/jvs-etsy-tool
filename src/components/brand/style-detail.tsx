@@ -13,7 +13,7 @@ import type { ModelMockupStatus } from "@/lib/brand-catalog/mockup-match";
 import { MockupStatusTable } from "@/components/catalog/mockup-status-table";
 import { TaxonomyField } from "@/components/catalog/taxonomy-field";
 import { Crumbs } from "@/components/catalog/catalog-cards";
-import { deleteModelAction, setModelTaxonomyAction } from "@/app/(dashboard)/katalog/actions";
+import { deleteModelAction, setModelTaxonomyAction } from "@/app/(dashboard)/catalog/actions";
 import { SingleSelect } from "@/components/profiles/multi-select";
 import type { SharedColorDTO } from "@/lib/brand-catalog/service";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +57,7 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
       const r = await deleteModelAction(style.key);
       if (!r.ok) return void toast.error(r.error);
       toast.success(t("ctlg.model.deleted"));
-      router.push(style.subcategoryId ? `/katalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}&brand=${encodeURIComponent(style.brandId)}` : `/katalog?brand=${encodeURIComponent(style.brandId)}`);
+      router.push(style.subcategoryId ? `/catalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}&brand=${encodeURIComponent(style.brandId)}` : `/catalog?brand=${encodeURIComponent(style.brandId)}`);
     });
   }
 
@@ -76,10 +76,10 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
       <div className="space-y-2">
         <Crumbs
           items={[
-            { label: t("ctlg.title"), href: "/katalog" },
-            { label: style.category, href: `/katalog?cat=${encodeURIComponent(style.categoryId)}` },
-            ...(style.subcategoryId ? [{ label: style.subcategory ?? "", href: `/katalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}` }] : []),
-            { label: style.brand, href: style.subcategoryId ? `/katalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}&brand=${encodeURIComponent(style.brandId)}` : `/katalog?brand=${encodeURIComponent(style.brandId)}` },
+            { label: t("ctlg.title"), href: "/catalog" },
+            { label: style.category, href: `/catalog?cat=${encodeURIComponent(style.categoryId)}` },
+            ...(style.subcategoryId ? [{ label: style.subcategory ?? "", href: `/catalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}` }] : []),
+            { label: style.brand, href: style.subcategoryId ? `/catalog?cat=${encodeURIComponent(style.categoryId)}&sub=${encodeURIComponent(style.subcategoryId)}&brand=${encodeURIComponent(style.brandId)}` : `/catalog?brand=${encodeURIComponent(style.brandId)}` },
             { label: style.style || style.name },
           ]}
         />
@@ -88,7 +88,7 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
             {style.brand} {style.style} <span className="font-normal text-muted-foreground">· {style.name}</span>
           </h1>
           <div className="ml-auto flex gap-2">
-            <Link href={`/katalog/profil-olustur?model=${encodeURIComponent(style.key)}`} className={cn(buttonVariants({ size: "sm" }))} data-testid="model-compose">
+            <Link href={`/catalog/create-profile?model=${encodeURIComponent(style.key)}`} className={cn(buttonVariants({ size: "sm" }))} data-testid="model-compose">
               <Shirt /> {t("ctlg.multi.title")}
             </Link>
             <Button type="button" size="sm" variant="outline" onClick={() => setEditOpen(true)} data-testid="model-edit">
@@ -185,7 +185,7 @@ export function StyleDetail({ style, colors, all, media, driveConnected, mockupS
               <Palette className="size-6" />
               {all.length === 0 ? t("ctlg.pick.noShared") : t("ctlg.pick.noneOnModel")}
               {all.length === 0 ? (
-                <Link href="/renkler" className="font-medium text-primary hover:underline">
+                <Link href="/colors" className="font-medium text-primary hover:underline">
                   {t("ctlg.colorsCard.open")}
                 </Link>
               ) : (

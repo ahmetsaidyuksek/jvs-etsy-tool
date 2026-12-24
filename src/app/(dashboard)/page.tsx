@@ -26,7 +26,7 @@ async function InboxContent() {
           <p className="text-sm text-muted-foreground">{t("inbox.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <StatusPill label={t("inbox.status.etsy")} ok={c.etsyConnected} okLabel={t("inbox.status.connected")} badLabel={t("inbox.status.disconnected")} href="/settings#baglanti" />
+          <StatusPill label={t("inbox.status.etsy")} ok={c.etsyConnected} okLabel={t("inbox.status.connected")} badLabel={t("inbox.status.disconnected")} href="/settings#connection" />
           <StatusPill label={t("inbox.status.drive")} ok={c.driveConnected} okLabel={t("inbox.status.connected")} badLabel={t("inbox.status.disconnected")} href="/settings#drive" />
         </div>
       </div>

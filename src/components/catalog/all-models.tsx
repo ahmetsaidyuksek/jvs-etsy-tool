@@ -44,7 +44,7 @@ export function AllModels({ rows, categoryFacets, initialCategory = "", initialS
   const current = Math.min(page, pages);
   const visible = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   return <div className="space-y-5" data-testid="all-models">
-    <Crumbs items={[{ label: t("ctlg.title"), href: "/katalog" }, { label: t("ctlg.allModels.title") }]} />
+    <Crumbs items={[{ label: t("ctlg.title"), href: "/catalog" }, { label: t("ctlg.allModels.title") }]} />
     <div>
       <h1 className="text-xl font-semibold tracking-tight">{t("ctlg.allModels.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("ctlg.allModels.subtitle")}</p>
@@ -70,7 +70,7 @@ export function AllModels({ rows, categoryFacets, initialCategory = "", initialS
     <p className="text-sm text-muted-foreground" aria-live="polite">{t("ctlg.allModels.count", { shown: shown.length, total: rows.length })}</p>
     {visible.length ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
       {visible.map((m) => <li key={m.id}>
-        <Link href={`/katalog?style=${encodeURIComponent(m.id)}`} className="group flex h-full min-h-32 flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs transition-colors hover:border-primary/50 hover:bg-muted/40" data-testid={`all-model-${m.id}`}>
+        <Link href={`/catalog?style=${encodeURIComponent(m.id)}`} className="group flex h-full min-h-32 flex-col gap-2 rounded-xl border bg-card p-4 shadow-xs transition-colors hover:border-primary/50 hover:bg-muted/40" data-testid={`all-model-${m.id}`}>
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               {m.code && <p className="font-mono text-xs text-muted-foreground">{m.code}</p>}

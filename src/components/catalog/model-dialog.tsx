@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Search } from "lucide-react";
-import { createSubcategoryModelAction, updateModelAction } from "@/app/(dashboard)/katalog/actions";
+import { createSubcategoryModelAction, updateModelAction } from "@/app/(dashboard)/catalog/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -209,7 +209,7 @@ export function ModelDialog({
       if (!r.ok) return void toast.error(r.error);
       toast.success(mode.kind === "create" ? t("ctlg.model.created", { name: name.trim() }) : t("ctlg.model.updated"));
       onOpenChange(false);
-      if (mode.kind === "create" && typeof r.data === "string") router.push(`/katalog?style=${encodeURIComponent(r.data)}`);
+      if (mode.kind === "create" && typeof r.data === "string") router.push(`/catalog?style=${encodeURIComponent(r.data)}`);
       else router.refresh();
     });
   }

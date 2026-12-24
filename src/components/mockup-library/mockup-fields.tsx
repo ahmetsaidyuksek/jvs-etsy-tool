@@ -10,7 +10,7 @@ import { MultiSelect, SingleSelect } from "@/components/profiles/multi-select";
 import { optionsWith, type MockupOptionLists } from "@/lib/profile-media/options";
 import { ANGLES, valueLabelKey } from "@/lib/mockups/placements";
 import { toast } from "sonner";
-import { addMockupOptionAction } from "@/app/(dashboard)/bos-mockuplar/actions";
+import { addMockupOptionAction } from "@/app/(dashboard)/mockup-templates/actions";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { MOCKUP_AGE_GROUPS, SHADES, colorNameError, type CatalogModelOption, type MockupColorDTO, type Shade } from "@/lib/mockup-library/types";
 

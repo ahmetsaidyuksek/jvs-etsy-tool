@@ -344,7 +344,7 @@ export function MockupLinksSection({
           </Button>
         )}
         {hasColors && plan.length === 0 && <span className="text-xs text-muted-foreground">{t("plinks.noSameName")}</span>}
-        <Link href="/bos-mockuplar" className="ml-auto text-sm text-primary hover:underline" data-testid="library-link">
+        <Link href="/mockup-templates" className="ml-auto text-sm text-primary hover:underline" data-testid="library-link">
           {t("plinks.libraryLink")}
         </Link>
       </div>
@@ -364,7 +364,7 @@ export function MockupLinksSection({
       )}
       {mockups.length === 0 && (
         <p className="text-sm text-muted-foreground" data-testid="empty-library">
-          {t("plinks.emptyLibA")}<Link href="/bos-mockuplar" className="text-primary hover:underline">{t("plinks.emptyLibLink")}</Link>{t("plinks.emptyLibB")}
+          {t("plinks.emptyLibA")}<Link href="/mockup-templates" className="text-primary hover:underline">{t("plinks.emptyLibLink")}</Link>{t("plinks.emptyLibB")}
         </p>
       )}
 

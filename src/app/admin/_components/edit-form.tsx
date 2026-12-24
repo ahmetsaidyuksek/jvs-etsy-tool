@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n/client";
 
 import { useActionState, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ function FieldRow({
   id: string;
   spec: FormFieldSpec;
 }) {
+  const t = useT();
   const [isNull, setIsNull] = useState(spec.isNull);
   const [value, setValue] = useState(spec.text);
   const [checked, setChecked] = useState(spec.text === "true");
@@ -74,10 +76,10 @@ function FieldRow({
               })
             }
           >
-            Show
+            {t("admin.show")}
           </Button>
           <span className="text-xs text-muted-foreground">
-            (This field stays unchanged unless you reveal it.)
+            {t("admin.unchangedHint")}
           </span>
           {revealErr && (
             <span className="text-xs text-destructive">{revealErr}</span>
@@ -201,6 +203,7 @@ export function EditForm({
   id: string;
   fields: FormFieldSpec[];
 }) {
+  const t = useT();
   const [state, action, pending] = useActionState(
     updateRowAction.bind(null, model, id),
     undefined,
@@ -230,15 +233,14 @@ export function EditForm({
         onClick={() => setConfirmOpen(true)}
         disabled={pending}
       >
-        {pending ? "Saving…" : "Save"}
+        {pending ? t("admin.saving") : t("admin.save")}
       </Button>
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Save changes</DialogTitle>
+            <DialogTitle>{t("admin.saveChanges")}</DialogTitle>
             <DialogDescription>
-              The record <span className="font-mono">{model}</span> /{" "}
-              <span className="font-mono break-all">{id}</span> will be updated directly in the database.
+              {t("admin.saveHint", { model, id })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -247,10 +249,10 @@ export function EditForm({
               variant="outline"
               onClick={() => setConfirmOpen(false)}
             >
-              Cancel
+              {t("admin.cancel")}
             </Button>
             <Button type="submit" form="admin-edit-form">
-              Confirm and save
+              {t("admin.confirmSave")}
             </Button>
           </DialogFooter>
         </DialogContent>

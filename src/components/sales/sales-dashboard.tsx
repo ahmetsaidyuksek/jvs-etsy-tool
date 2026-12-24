@@ -5,7 +5,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ClipboardPaste, ExternalLink, Trash2 } from "lucide-react";
-import { deleteAdsAction, previewAdsAction, saveAdsAction } from "@/app/(dashboard)/satislar/actions";
+import { deleteAdsAction, previewAdsAction, saveAdsAction } from "@/app/(dashboard)/sales/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -287,14 +287,14 @@ export function SalesDashboard({ data, range, preset }: { data: SalesPageData; r
 
       <div className="flex flex-wrap items-end gap-2">
         {PRESETS.map((p) => (
-          <Link key={p} href={`/satislar?p=${p}`} className={cn("rounded-md border px-2.5 py-1 text-sm", preset === p ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
+          <Link key={p} href={`/sales?p=${p}`} className={cn("rounded-md border px-2.5 py-1 text-sm", preset === p ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}>
             {t(`sales2.preset.${p}`)}
           </Link>
         ))}
         <span className="mx-1 hidden h-6 w-px bg-border sm:block" />
         <Input type="date" className="h-8 w-40" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t("sales2.from")} />
         <Input type="date" className="h-8 w-40" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("sales2.to")} />
-        <Button size="sm" variant="outline" disabled={!from || !to || from > to} onClick={() => router.push(`/satislar?from=${from}&to=${to}`)}>
+        <Button size="sm" variant="outline" disabled={!from || !to || from > to} onClick={() => router.push(`/sales?from=${from}&to=${to}`)}>
           {t("sales2.apply")}
         </Button>
       </div>

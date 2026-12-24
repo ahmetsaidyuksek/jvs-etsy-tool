@@ -116,7 +116,7 @@ export function toVariationImageItems(plan: VariationImagePlan): { items: Variat
   return { items, skipped };
 }
 
-/** Deneme/gunluk metni: "Black → görsel 3". */
+/** Deneme/activity metni: "Black → görsel 3". */
 export function describeVariationImages(plan: VariationImagePlan): string[] {
   return plan.entries.map((e) => `${e.color} → image ${e.imageRank}`);
 }

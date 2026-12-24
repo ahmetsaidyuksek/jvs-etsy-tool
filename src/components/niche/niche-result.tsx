@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, Copy, ExternalLink, Info, Loader2, Refresh
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { saveNicheIdeaAction } from "@/app/(dashboard)/nisler/actions";
+import { saveNicheIdeaAction } from "@/app/(dashboard)/niches/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

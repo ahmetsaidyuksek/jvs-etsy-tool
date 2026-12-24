@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DEFAULT_LOCALE, LOCALES, INTL_TAGS } from "./config";
+import { DEFAULT_LOCALE, LOCALES, INTL_TAGS, normalizeLocale } from "./config";
 import { tr } from "./dictionaries/tr";
 import { en } from "./dictionaries/en";
 import { de } from "./dictionaries/de";
@@ -52,9 +52,13 @@ describe("i18n", () => {
     assert.equal(t("yok.boyle.anahtar" as never), "yok.boyle.anahtar");
   });
 
-  test("English is the only UI language and the default for helpers", () => {
+  test("English and Turkish are selectable; English remains the safe default", () => {
     assert.equal(DEFAULT_LOCALE, "en");
-    assert.deepEqual([...LOCALES], ["en"]);
+    assert.deepEqual([...LOCALES], ["en", "tr"]);
+    assert.equal(normalizeLocale("tr"), "tr");
+    assert.equal(normalizeLocale("de"), "en");
+    assert.equal(INTL_TAGS.tr, "tr-TR");
+    assert.equal(createT(tr)("nav.items.brands"), "Katalog");
     assert.equal(INTL_TAGS[DEFAULT_LOCALE], "en-US");
     assert.equal(DEFAULT_T("nav.items.home"), "Dashboard");
   });

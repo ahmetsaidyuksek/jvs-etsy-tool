@@ -32,7 +32,7 @@ export function SkuGrid({
 }: {
   skus: SkuCardDTO[];
   selection?: SkuSelection;
-  /** Verilirse kartlar SKU sayfasına (/bolumler/<bölüm>/sku/<sku>) bağlanır */
+  /** Verilirse kartlar SKU sayfasına (/sections/<bölüm>/sku/<sku>) bağlanır */
   sectionId?: string;
   showListingBadges?: boolean;
 }) {
@@ -117,7 +117,7 @@ export function SkuGrid({
               key={d.id}
               sku={d}
               showListingBadges={showListingBadges}
-              href={sectionId ? `/bolumler/${sectionId}/sku/${d.id}` : undefined}
+              href={sectionId ? `/sections/${sectionId}/sku/${d.id}` : undefined}
               selectable={!!selection}
               selected={selection?.selectedIds.has(d.id) ?? false}
               onSelectChange={

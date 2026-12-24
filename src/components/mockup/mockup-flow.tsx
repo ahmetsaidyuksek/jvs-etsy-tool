@@ -280,7 +280,7 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
             <p className="font-medium">{t("mockupFlow.noSections")}</p>
             <p className="text-muted-foreground">
               {t("mockupFlow.noSectionsHintBefore")}{" "}
-              <Link href="/bolumler" className="underline underline-offset-4">
+              <Link href="/sections" className="underline underline-offset-4">
                 {t("nav.items.sections")}
               </Link>{" "}
               {t("mockupFlow.noSectionsHintAfter")}
@@ -325,7 +325,7 @@ export function MockupFlow({ sections, selectedSectionId, skus: designs, profile
                 {designs.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     {t("mockupFlow.noReadyDesigns")}{" "}
-                    <Link href={`/bolumler/${selectedSection.id}`} className="underline underline-offset-4">
+                    <Link href={`/sections/${selectedSection.id}`} className="underline underline-offset-4">
                       {t("mockupFlow.goToSection")}
                     </Link>
                   </p>

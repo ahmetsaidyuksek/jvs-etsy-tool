@@ -21,7 +21,7 @@ test("renk siralama: A-Z, once koyu, once acik, liste sirasi", () => {
   assert.deepEqual(sortColors(c, "list").map((x) => x.name), ["White", "Pepper", "black", "Butter"]);
 });
 
-test("olmayan kombinasyonlar: yalnizca modelin beden/renkleri kalir; renk icin eksik bedenler", () => {
+test("olmayan kombinasyonlar: yalnizca modelin beden/colorsi kalir; renk icin eksik bedenler", () => {
   const u = cleanUnavailable(JSON.stringify([comboKey("3XL", "c1"), comboKey("XS", "c1"), comboKey("3XL", "eski"), 5]), ["S", "3XL"], ["c1", "c2"]);
   assert.deepEqual(u, ["3XL|c1"]);
   assert.deepEqual(missingSizesFor(["3XL|c1", "S|c2"], "c1"), ["3XL"]);

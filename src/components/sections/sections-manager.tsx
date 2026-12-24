@@ -9,7 +9,7 @@ import {
   createSectionAction,
   createSectionFolderAction,
   renameSectionAction,
-} from "@/app/(dashboard)/bolumler/actions";
+} from "@/app/(dashboard)/sections/actions";
 import { DeleteDialog } from "@/components/trash/delete-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -111,7 +111,7 @@ export function SectionsManager({ sections, driveConnected, categories = [] }: P
                 <TableRow key={s.id}>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <Link href={`/bolumler/${s.id}`} className="font-medium hover:underline">
+                      <Link href={`/sections/${s.id}`} className="font-medium hover:underline">
                         {s.name}
                       </Link>
                       {!s.isActive && <Badge variant="secondary">{t("sections.inactive")}</Badge>}

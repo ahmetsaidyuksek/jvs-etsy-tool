@@ -98,19 +98,19 @@ const SETTINGS = "/settings";
 /** Kurulum adimlari (sira onemli: once baglantilar, sonra varsayilanlar, sonra icerik). */
 export function buildSetup(i: SetupInput): SetupItem[] {
   return [
-    { key: "etsyConnected", done: i.etsyConnected, href: `${SETTINGS}#baglanti` },
+    { key: "etsyConnected", done: i.etsyConnected, href: `${SETTINGS}#connection` },
     { key: "driveConnected", done: i.driveConnected, href: `${SETTINGS}#drive` },
     { key: "driveRoot", done: i.driveConnected && i.driveRoot, href: `${SETTINGS}#drive` },
     { key: "pickerConfigured", done: i.pickerConfigured, href: `${SETTINGS}#drive`, optional: true },
-    { key: "cronSecret", done: i.cronSecret, href: "/settings#senkron" },
-    { key: "shipping", done: i.defaults.shipping, href: `${SETTINGS}#varsayilanlar` },
-    { key: "returnPolicy", done: i.defaults.returnPolicy, href: `${SETTINGS}#varsayilanlar` },
-    { key: "readiness", done: i.defaults.readiness, href: `${SETTINGS}#varsayilanlar` },
-    { key: "taxonomy", done: i.defaults.taxonomy, href: `${SETTINGS}#varsayilanlar` },
-    { key: "section", done: i.sections > 0, href: "/bolumler" },
+    { key: "cronSecret", done: i.cronSecret, href: "/settings#sync" },
+    { key: "shipping", done: i.defaults.shipping, href: `${SETTINGS}#defaults` },
+    { key: "returnPolicy", done: i.defaults.returnPolicy, href: `${SETTINGS}#defaults` },
+    { key: "readiness", done: i.defaults.readiness, href: `${SETTINGS}#defaults` },
+    { key: "taxonomy", done: i.defaults.taxonomy, href: `${SETTINGS}#defaults` },
+    { key: "section", done: i.sections > 0, href: "/sections" },
     { key: "profile", done: i.activeProfiles > 0, href: "/profiles" },
-    { key: "mockupTemplate", done: i.mockupTemplates > 0, href: "/bos-mockuplar" },
-    { key: "catalogColors", done: i.catalogColorModels > 0, href: "/katalog", optional: true },
+    { key: "mockupTemplate", done: i.mockupTemplates > 0, href: "/mockup-templates" },
+    { key: "catalogColors", done: i.catalogColorModels > 0, href: "/catalog", optional: true },
   ];
 }
 

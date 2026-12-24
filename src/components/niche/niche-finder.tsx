@@ -4,7 +4,7 @@ import { Loader2, Search, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { deleteNicheIdeaAction, getNicheSearchAction, searchNicheAction, updateNicheIdeaAction } from "@/app/(dashboard)/nisler/actions";
+import { deleteNicheIdeaAction, getNicheSearchAction, searchNicheAction, updateNicheIdeaAction } from "@/app/(dashboard)/niches/actions";
 import { NicheResultView } from "@/components/niche/niche-result";
 import { NewsPanel, SearchBarPanel, TrendsPanel } from "@/components/niche/niche-pulse";
 import { Button } from "@/components/ui/button";

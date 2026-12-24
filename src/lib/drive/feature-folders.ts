@@ -64,7 +64,7 @@ export const DESIGNS_FOLDER_NAME = "Designs";
 export const PER_CATEGORY_KINDS: readonly FeatureFolderKind[] = ["profiles", "mockupLibrary", "catalog"];
 
 /** Drive klasor adi olarak ana tur adi ("/" ve gecersiz karakterler temizlenir). */
-export const categoryFolderName = (name: string): string => name.replace(/[\\/:*?"<>|]+/g, "-").trim().slice(0, 100) || "Genel";
+export const categoryFolderName = (name: string): string => name.replace(/[\\/:*?"<>|]+/g, "-").trim().slice(0, 100) || "General";
 
 /** Ana tur (verilmezse ilk ana tur); hic yoksa null. */
 async function categoryOrFirst(categoryId?: string | null): Promise<{ id: string; name: string } | null> {

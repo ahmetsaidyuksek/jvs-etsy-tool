@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/card";
 import { getT } from "@/lib/i18n/server";
 import { isAuthConfigured } from "@/lib/session-token";
+import { LanguageSwitch } from "@/components/language-switch";
 import { LoginForm } from "./login-form";
 
 async function LoginBody() {
@@ -28,6 +29,7 @@ async function LoginBody() {
             {t("login.configMissing")}
           </p>
         )}
+        <div className="mt-4 flex justify-end"><LanguageSwitch compact /></div>
       </CardContent>
     </Card>
   );

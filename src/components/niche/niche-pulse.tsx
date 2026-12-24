@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Flame, Loader2, Newspaper, RefreshCw, Search, TextSearch } from "lucide-react";
-import { analyzeSearchBarAction, getNewsAction, getTrendsAction } from "@/app/(dashboard)/nisler/actions";
+import { analyzeSearchBarAction, getNewsAction, getTrendsAction } from "@/app/(dashboard)/niches/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
