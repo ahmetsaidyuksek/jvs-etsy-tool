@@ -397,6 +397,12 @@ export const restPartsDe: RestParts = {
       errState: "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuche es erneut.",
       errExchange: "Die Verbindung zu Etsy konnte nicht hergestellt werden. Bitte versuche es erneut.",
       errGeneric: "Beim Verbinden mit Etsy ist ein Fehler aufgetreten.",
+      errShopMismatch: "Dieser Arbeitsbereich gehört zu einem anderen Etsy-Shop. Verbinde den ursprünglichen Shop erneut.",
+      errShopUnknown: "Vorhandene Shopdaten haben keine bestätigte Shop-ID. Wende dich vor dem Verbinden an den Support.",
+      errNoShop: "Das autorisierte Etsy-Konto hat keinen Shop.",
+      errConnectionChanged: "Die Etsy-Verbindung wurde geändert. Verbinde dich erneut oder versuche es noch einmal.",
+      workspaceBound: "Shop des Arbeitsbereichs: #{id}. Das Trennen ändert die Eigentümerschaft bestehender Daten nicht.",
+      workspaceUnbound: "Dieser Arbeitsbereich wird mit dem ersten bestätigten Etsy-Shop verknüpft.",
     },
     production: {
       partnersTab: "Produktionspartner",

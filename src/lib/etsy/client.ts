@@ -216,13 +216,19 @@ export class RealEtsyApi implements EtsyApi {
     }
   }
 
-  private async getAccessToken(): Promise<string> {
-    let tokens = await this.store.load();
-    if (tokens.expiresAt.getTime() - Date.now() < 60_000) {
-      tokens = await refreshAccessToken(tokens.refreshToken);
-      await this.store.save(tokens);
-    }
-    return tokens.accessToken;
+  private tokenLoad: Promise<string> | null = null;
+
+  private getAccessToken(): Promise<string> {
+    if (this.tokenLoad) return this.tokenLoad;
+    this.tokenLoad = (async () => {
+      let tokens = await this.store.load();
+      if (tokens.expiresAt.getTime() - Date.now() < 60_000) {
+        tokens = await refreshAccessToken(tokens.refreshToken);
+        await this.store.save(tokens);
+      }
+      return tokens.accessToken;
+    })().finally(() => { this.tokenLoad = null; });
+    return this.tokenLoad;
   }
 
   private async request<T>(path: string, opts: RequestOptions = {}): Promise<T> {

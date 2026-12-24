@@ -395,6 +395,12 @@ export const restPartsTr = {
       errState: "Güvenlik doğrulaması başarısız oldu. Lütfen tekrar deneyin.",
       errExchange: "Etsy ile bağlantı kurulamadı. Lütfen tekrar deneyin.",
       errGeneric: "Etsy bağlantısı sırasında bir hata oluştu.",
+      errShopMismatch: "Bu çalışma alanı başka bir Etsy mağazasına ait. Önceki mağazanı yeniden bağla.",
+      errShopUnknown: "Mevcut mağaza verisinin mağaza kimliği doğrulanamıyor. Yeniden bağlamadan önce destek al.",
+      errNoShop: "Yetkilendirilen Etsy hesabında mağaza bulunamadı.",
+      errConnectionChanged: "Etsy bağlantısı değişti. Yeniden bağlan veya tekrar dene.",
+      workspaceBound: "Çalışma alanı mağazası: #{id}. Bağlantıyı kesmek mevcut verilerin sahipliğini değiştirmez.",
+      workspaceUnbound: "Bu çalışma alanı ilk doğrulanan Etsy mağazasına bağlanır.",
     },
     production: {
       partnersTab: "Partners you work with (Çalıştığınız üretim ortakları)",

@@ -397,6 +397,12 @@ export const restPartsEn: RestParts = {
       errState: "Security verification failed. Please try again.",
       errExchange: "Could not connect to Etsy. Please try again.",
       errGeneric: "An error occurred while connecting to Etsy.",
+      errShopMismatch: "This workspace belongs to a different Etsy shop. Reconnect the original shop.",
+      errShopUnknown: "Existing shop data has no verified shop ID. Contact support before reconnecting.",
+      errNoShop: "The authorized Etsy account does not have a shop.",
+      errConnectionChanged: "The Etsy connection changed. Reconnect or try again.",
+      workspaceBound: "Workspace shop: #{id}. Disconnecting does not change ownership of existing data.",
+      workspaceUnbound: "This workspace will be bound to the first verified Etsy shop.",
     },
     production: {
       partnersTab: "Partners you work with",

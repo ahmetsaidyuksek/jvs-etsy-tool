@@ -8,6 +8,7 @@ import {
   isAuthConfigured,
   signSessionToken,
   verifySessionToken,
+  verifySessionPrincipal,
 } from "@/lib/session-token";
 
 export { isAuthConfigured, verifySessionToken };
@@ -39,14 +40,13 @@ export async function deleteSession(): Promise<void> {
   store.delete(SESSION_COOKIE);
 }
 
-export async function getSession(): Promise<{ sub: "owner" } | null> {
+export async function getSession() {
   const store = await cookies();
-  const ok = await verifySessionToken(store.get(SESSION_COOKIE)?.value);
-  return ok ? { sub: "owner" } : null;
+  return verifySessionPrincipal(store.get(SESSION_COOKIE)?.value);
 }
 
 /** Server action / route handler icin: oturum yoksa /login'e yonlendirir. */
-export async function requireSession(): Promise<{ sub: "owner" }> {
+export async function requireSession() {
   const session = await getSession();
   if (!session) redirect("/login");
   return session;

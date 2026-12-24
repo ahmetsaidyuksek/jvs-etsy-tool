@@ -14,7 +14,10 @@ export { EtsyApiError, EtsyNotConnectedError, buildApiKeyHeader } from "./client
 export type { ActiveSearchQuery } from "./client";
 export type { EtsyApi } from "./client";
 
-export const CONNECTION_ID = "default";
+import { boundShopId, claimWorkspaceShop, CONNECTION_ID, isShopId } from "./workspace-shop";
+import { WorkspaceShopError } from "@/lib/workspace";
+export { CONNECTION_ID } from "./workspace-shop";
+export { WorkspaceShopError } from "@/lib/workspace";
 export const ETSY_SCOPES = [
   "listings_r", ...(ETSY_WRITES_ENABLED ? ["listings_w", "listings_d"] : []),
   "shops_r", "transactions_r", "profile_r",
@@ -25,15 +28,17 @@ export type ConnectionStatus = {
   shopName: string | null;
   shopId: string | null;
   expiresAt: Date | null;
+  boundShopId: string | null;
 };
 
 export async function getConnectionStatus(): Promise<ConnectionStatus> {
-  const conn = await prisma.etsyConnection.findUnique({ where: { id: CONNECTION_ID } });
+  const conn = await prisma.etsyConnection.findUnique({ where: { id: CONNECTION_ID }, select: { shopName: true, shopId: true, expiresAt: true } });
   return {
     connected: Boolean(conn),
     shopName: conn?.shopName ?? null,
     shopId: conn?.shopId ?? null,
     expiresAt: conn?.expiresAt ?? null,
+    boundShopId: (await boundShopId().catch(() => null)) ?? conn?.shopId ?? null,
   };
 }
 
@@ -54,44 +59,56 @@ export async function saveConnection(args: {
     expiresAt: args.tokens.expiresAt,
     scopes: args.scopes ?? ETSY_SCOPES.join(" "),
   };
-  await prisma.etsyConnection.upsert({
-    where: { id: CONNECTION_ID },
-    create: { id: CONNECTION_ID, ...data },
-    update: data,
+  await prisma.$transaction(async (tx) => {
+    await claimWorkspaceShop(tx, args.shopId);
+    await tx.etsyConnection.upsert({ where: { id: CONNECTION_ID }, create: { id: CONNECTION_ID, ...data }, update: data });
   });
 }
 
 export async function deleteConnection(): Promise<void> {
-  await prisma.etsyConnection.deleteMany({ where: { id: CONNECTION_ID } });
+  await prisma.$transaction(async (tx) => {
+    const conn = await tx.etsyConnection.findUnique({ where: { id: CONNECTION_ID }, select: { shopId: true } });
+    if (conn?.shopId && !(await boundShopId(tx))) await claimWorkspaceShop(tx, conn.shopId);
+    await tx.etsyConnection.deleteMany({ where: { id: CONNECTION_ID } });
+  });
 }
 
-const dbTokenStore: EtsyTokenStore = {
-  async load() {
-    const conn = await prisma.etsyConnection.findUnique({ where: { id: CONNECTION_ID } });
-    if (!conn) throw new EtsyNotConnectedError();
-    return {
-      accessToken: decrypt(conn.accessToken),
-      refreshToken: decrypt(conn.refreshToken),
-      expiresAt: conn.expiresAt,
-    };
-  },
-  async save(tokens) {
-    await prisma.etsyConnection.update({
-      where: { id: CONNECTION_ID },
-      data: {
-        accessToken: encrypt(tokens.accessToken),
-        refreshToken: encrypt(tokens.refreshToken),
-        expiresAt: tokens.expiresAt,
-      },
-    });
-  },
-};
+// Token refresh is scoped to the shop and to the exact refresh token loaded.
+// A stale client must not overwrite a newly connected account or resurrect a deleted one.
+export function makeDbTokenStore(shopId: string, userId: string | null): EtsyTokenStore {
+  let loadedRefreshToken: string | null = null;
+  return {
+    async load() {
+      const conn = await prisma.etsyConnection.findUnique({ where: { id: CONNECTION_ID } });
+      if (!conn) throw new EtsyNotConnectedError();
+      if (conn.shopId !== shopId || conn.userId !== userId || await boundShopId() !== shopId) {
+        throw new WorkspaceShopError("connectionChanged");
+      }
+      loadedRefreshToken = conn.refreshToken;
+      return { accessToken: decrypt(conn.accessToken), refreshToken: decrypt(conn.refreshToken), expiresAt: conn.expiresAt };
+    },
+    async save(tokens) {
+      if (!loadedRefreshToken) throw new WorkspaceShopError("connectionChanged");
+      const refreshToken = encrypt(tokens.refreshToken);
+      const result = await prisma.etsyConnection.updateMany({
+        where: { id: CONNECTION_ID, shopId, userId, refreshToken: loadedRefreshToken },
+        data: { accessToken: encrypt(tokens.accessToken), refreshToken, expiresAt: tokens.expiresAt },
+      });
+      if (result.count !== 1) throw new WorkspaceShopError("connectionChanged");
+      loadedRefreshToken = refreshToken;
+    },
+  };
+}
 
 /** Saklanan baglantiyla gercek istemci; baglanti yoksa EtsyNotConnectedError. */
 export async function getEtsy(): Promise<EtsyApi> {
   const conn = await prisma.etsyConnection.findUnique({ where: { id: CONNECTION_ID } });
   if (!conn) throw new EtsyNotConnectedError();
-  return new RealEtsyApi(dbTokenStore, conn.shopId);
+  if (!isShopId(conn.shopId)) throw new WorkspaceShopError("noShop");
+  const bound = await boundShopId();
+  if (bound && bound !== conn.shopId) throw new WorkspaceShopError("shopMismatch");
+  const shopId = bound ?? await prisma.$transaction((tx) => claimWorkspaceShop(tx, conn.shopId));
+  return new RealEtsyApi(makeDbTokenStore(shopId, conn.userId), shopId);
 }
 
 /** Jeton gerektirmeyen acik uclar (Nis bulucu aramasi) icin istemci: jeton istenirse hata verir, magaza kimligi yoktur. */

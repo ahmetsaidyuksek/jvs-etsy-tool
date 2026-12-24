@@ -8,19 +8,21 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useT } from "@/lib/i18n/client";
+import { WORKSPACE_SHOP_ERROR_KEYS } from "@/lib/workspace";
 import { disconnectAction, testConnectionAction } from "./actions";
 
-const ERROR_KEYS = { config: "st.conn.errConfig", denied: "st.conn.errDenied", state: "st.conn.errState", exchange: "st.conn.errExchange" } as const;
+const ERROR_KEYS = { config: "st.conn.errConfig", denied: "st.conn.errDenied", state: "st.conn.errState", exchange: "st.conn.errExchange", ...WORKSPACE_SHOP_ERROR_KEYS } as const;
 
 type Props = {
   connected: boolean;
   shopName: string | null;
   shopId: string | null;
+  boundShopId: string | null;
   expiresAtLabel: string | null;
   flash: { connected: boolean; error: string | null };
 };
 
-export function ConnectionCard({ connected, shopName, shopId, expiresAtLabel, flash }: Props) {
+export function ConnectionCard({ connected, shopName, shopId, boundShopId, expiresAtLabel, flash }: Props) {
   const router = useRouter();
   const t = useT();
   const [pending, startTransition] = useTransition();
@@ -74,6 +76,7 @@ export function ConnectionCard({ connected, shopName, shopId, expiresAtLabel, fl
           )}
         </div>
 
+        <p className="text-sm text-muted-foreground">{boundShopId ? t("st.conn.workspaceBound", { id: boundShopId }) : t("st.conn.workspaceUnbound")}</p>
         <div className="flex flex-wrap gap-2">
           {connected ? (
             <>

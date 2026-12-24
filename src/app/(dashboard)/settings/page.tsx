@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { processingLabel } from "@/lib/etsy/processing";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getConnectionStatus, getEtsy } from "@/lib/etsy";
+import { WorkspaceShopError, WORKSPACE_SHOP_ERROR_KEYS } from "@/lib/workspace";
 import { flattenTaxonomy, whoMadeLabelT, whenMadeLabelT, type Option, type TaxonomyOption } from "@/lib/etsy/options";
 import { getT } from "@/lib/i18n/server";
 import { INTL_TAGS, type Locale } from "@/lib/i18n/config";
@@ -99,7 +100,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
 
       taxonomy = flattenTaxonomy(tx);
     } catch (err) {
-      loadError = err instanceof Error ? err.message : t("st.unknownError");
+      loadError = err instanceof WorkspaceShopError ? t(WORKSPACE_SHOP_ERROR_KEYS[err.code]) : err instanceof Error ? err.message : t("st.unknownError");
       if (!partnerLoaded && !partnerError) partnerError = loadError;
     }
   }
@@ -128,6 +129,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Record<
           connected={status.connected}
           shopName={status.shopName}
           shopId={status.shopId}
+          boundShopId={status.boundShopId}
           expiresAtLabel={status.expiresAt ? formatDate(status.expiresAt, locale) : null}
           flash={{ connected, error }}
         />

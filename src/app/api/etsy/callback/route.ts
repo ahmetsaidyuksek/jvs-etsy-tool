@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { logActivity } from "@/lib/activity/log";
 import { requireSession } from "@/lib/auth";
 import { exchangeAuthorizationCode } from "@/lib/etsy/client";
-import { createEphemeralClient, saveConnection } from "@/lib/etsy";
+import { createEphemeralClient, saveConnection, WorkspaceShopError } from "@/lib/etsy";
 
 const COOKIE = "etsy_oauth";
 
@@ -51,7 +51,8 @@ export async function GET(request: NextRequest) {
       shopName = shop.shop_name;
     }
     await saveConnection({ tokens, shopId, shopName, userId: String(me.user_id) });
-  } catch {
+  } catch (err) {
+    if (err instanceof WorkspaceShopError) return fail(err.code);
     return fail("exchange");
   }
 
