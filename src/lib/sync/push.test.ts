@@ -390,7 +390,6 @@ describe("gönderim hattı", () => {
 
     const w = f.writes().map((c) => `${c.method} ${c.path}`);
     assert.deepEqual(w, [
-      "POST /shops/9/sections",
       "POST /shops/9/listings",
       `PUT /listings/${f.id}/inventory`,
       `POST /shops/9/listings/${f.id}/images`,
@@ -400,8 +399,8 @@ describe("gönderim hattı", () => {
       `POST /shops/9/listings/${f.id}/personalization`,
       `PUT /shops/9/listings/${f.id}/properties/200`,
     ]);
-    const create = f.writes()[1];
-    assert.equal(create.form!.shop_section_id, String(f.state.sections[f.state.sections.length - 1].shop_section_id));
+    const create = f.writes()[0];
+    assert.equal(create.form!.shop_section_id, undefined);
     assert.equal(JSON.stringify(f.calls).includes('"state"') || f.calls.some((c) => c.form && "state" in c.form), false);
     assert.equal(f.calls.every((c) => !(c.form && "state" in c.form)), true);
     assert.deepEqual(f.state.images.map((i) => i.rank), [1, 2, 3]);
@@ -415,7 +414,7 @@ describe("gönderim hattı", () => {
     const log = push.parsePushLog(row!.pushLog)!;
     assert.deepEqual(log.steps.map((s) => s.status), ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"]);
     const sectionRow = await prisma.section.findUnique({ where: { id: sec.id } });
-    assert.equal(sectionRow!.etsySectionId, "600");
+    assert.equal(sectionRow!.etsySectionId, null);
     // görsel dosya adları/ranklar
     const up = f.writes().filter((c) => c.path.endsWith("/images"));
     assert.deepEqual(up.map((c) => c.multipart!.fields.rank), ["1", "2", "3"]);
@@ -429,19 +428,30 @@ describe("gönderim hattı", () => {
     const sec = await prisma.section.create({ data: { name: "Imp Sec", code: "IMP", origin: "imported", etsySectionId: "501" } });
     const id = await mkListing({ sectionId: sec.id });
     const f = newFake();
+    f.state.sections.push({ shop_section_id: 501, title: "Renamed" });
     await push.runPush(id, depsOf(f));
     assert.equal(f.writes().some((c) => c.path.includes("/sections")), false);
     assert.equal(f.writes().find((c) => c.path === "/shops/9/listings")!.form!.shop_section_id, "501");
   });
 
-  test("Etsy'de aynı adlı bölüm varsa yeni oluşturulmaz, atanır", async () => {
+  test("A matching title never links the design folder to Etsy", async () => {
     const sec = await prisma.section.create({ data: { name: "existing sec", code: "EXS", origin: "app" } });
     const id = await mkListing({ sectionId: sec.id });
     const f = newFake();
     await push.runPush(id, depsOf(f));
     assert.equal(f.writes().some((c) => c.path === "/shops/9/sections"), false);
-    assert.equal(f.writes().find((c) => c.path === "/shops/9/listings")!.form!.shop_section_id, "500");
-    assert.equal((await prisma.section.findUnique({ where: { id: sec.id } }))!.origin, "imported");
+    assert.equal(f.writes().find(c => c.path === "/shops/9/listings")!.form!.shop_section_id, undefined);
+    assert.equal((await prisma.section.findUniqueOrThrow({ where: { id: sec.id } })).etsySectionId, null);
+  });
+
+  test("foreign or deleted section blocks listing writes even when the title matches", async () => {
+    const sec = await prisma.section.create({ data: { name: "Stale", code: "STL", etsySectionId: "99999" } });
+    const id = await mkListing({ sectionId: sec.id });
+    const f = newFake();
+    await assert.rejects(push.runPush(id, depsOf(f)), /section/i);
+    assert.equal(f.writes().length, 0);
+    await assert.rejects(push.runPush(id, { ...depsOf(f), shopId: "42" }), /shop/i);
+    assert.equal(f.writes().length, 0);
   });
 
   test("kişiselleştirme: çoklu soru reddedilir (400) -> tek metin sorusuna düşer, mod kaydedilir", async () => {
@@ -570,6 +580,7 @@ describe("şablon kodları (canlı çözümleme)", () => {
     const tpl = "{title} / {sku} / {design} / {section} / {designs} designs / {colors} / {sizes} / {price} / {min_price}";
     const id = await mkListing({ variations: true, sectionId: sec.id, skuId: sku.id, description: tpl, title: "Cool Tee {sku}" });
     const f = newFake();
+    f.state.sections.push({ shop_section_id: Number(sec.etsySectionId), title: sec.name });
     const plan = await push.buildPushPlan(id, depsOf(f));
     assert.equal(plan.ok, true, plan.errors.join("; "));
     const expected = "Cool Tee TPL-0001 / TPL-0001 / TPL-0001 / Sec TPL-0001 / 3 designs / Black, White / S, M / $24.99 / $20.00";

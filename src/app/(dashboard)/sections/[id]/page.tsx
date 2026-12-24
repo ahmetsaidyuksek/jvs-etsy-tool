@@ -53,7 +53,7 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
             <EtsyBadge linked={section.etsySectionId !== null} origin={section.origin} />
           </h1>
           <p className="text-muted-foreground">
-            <Link href="/sections" className="hover:underline">
+            <Link href="/designs?view=folders" className="hover:underline">
               {t("sections.page.back")}
             </Link>
             {" · "}
@@ -71,7 +71,7 @@ export default async function SectionPage({ params }: { params: Promise<{ id: st
               <ExternalLink /> {t("sections.openInDrive")}
             </a>
           ) : (
-            <Link href="/sections" className={buttonVariants({ variant: "outline" })}>
+            <Link href="/designs?view=folders" className={buttonVariants({ variant: "outline" })}>
               {t("sections.page.noDriveFolder")}
             </Link>
           )}

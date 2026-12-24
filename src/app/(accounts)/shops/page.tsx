@@ -1,3 +1,5 @@
+import { listWorkspaceShops } from "@/lib/etsy/shop-registry";
+import { WorkspaceLinks } from "@/components/workspace-links";
 import { Suspense } from "react";
 import { Archive, CheckCircle2, Plus, ShieldCheck, Store } from "lucide-react";
 import { requireAccountSession } from "@/lib/auth";
@@ -19,7 +21,7 @@ const errors:Record<string,TranslationKey>={
 type Params=Promise<Record<string,string|string[]|undefined>>;
 async function ShopsContent({searchParams}:{searchParams:Params}) {
   const session=await requireAccountSession(),{t}=await getT(),params=await searchParams;
-  const {shops,view}=await currentShopState(session);
+  const [{view},shops]=await Promise.all([currentShopState(session),listWorkspaceShops(session)]);
   const active=shops.filter(s=>!s.archivedAt),archived=shops.filter(s=>s.archivedAt);
   const selected=params.view==="manage"?undefined:typeof params.shop==="string"?shops.find(s=>s.id===params.shop):shops.find(s=>s.id===view.selectedId&&!s.archivedAt);
   const displayed=selected?[selected]:[...active,...archived];
@@ -36,6 +38,7 @@ async function ShopsContent({searchParams}:{searchParams:Params}) {
         <Button nativeButton={false} render={<a href="/api/etsy/connect?mode=manage"/>}><Plus/>{t("shops.add")}</Button>
       </div>
     </div>
+    <WorkspaceLinks/>
     {params.unavailable==="1"&&<div role="status" className="flex gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm"><ShieldCheck className="size-5 shrink-0 text-primary"/>{t("shops.scopeNotice")}</div>}
     {params.connected==="1"&&<div role="status" className="flex gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm"><CheckCircle2 className="size-5 shrink-0 text-primary"/>{t("shops.connectedSuccess")}</div>}
     {error&&<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm">{t(error)}</div>}

@@ -23,7 +23,6 @@ let repo: typeof import("@/lib/repositories/listings");
 let sections: typeof import("@/lib/repositories/sections");
 let sync: typeof import("@/lib/sync/listings");
 let bulkSave: typeof import("@/lib/bulk/save");
-let sectionService: typeof import("@/lib/sections/service");
 
 const IMPORTED_ID = "111111";
 const APP_ID = "222222";
@@ -74,7 +73,6 @@ before(async () => {
     sections = await import("@/lib/repositories/sections");
     sync = await import("@/lib/sync/listings");
     bulkSave = await import("@/lib/bulk/save");
-    sectionService = await import("@/lib/sections/service");
 
     await prisma.listing.create({ data: { ...baseListing, title: "Imported", etsyListingId: IMPORTED_ID, origin: "imported" } });
     await prisma.listing.create({ data: { ...baseListing, title: "App created", etsyListingId: APP_ID, origin: "app", etsyCreatedAt: new Date() } });
@@ -398,6 +396,7 @@ describe("içe aktarma yolu origin=imported yazar", () => {
   const remote = (id: number, title: string) =>
     ({
       listing_id: id,
+      shop_id: 9,
       title,
       description: "d",
       price: { amount: 1999, divisor: 100, currency_code: "USD" },
@@ -435,22 +434,33 @@ describe("içe aktarma yolu origin=imported yazar", () => {
     assert.ok(row.etsyCreatedAt);
   });
 
-  test("bölüm eşitleme: oluşturulan ve eşlenen bölümler imported olur", async () => {
-    await prisma.section.create({ data: { name: "Local Match", code: "LMA" } });
-    const fakeApi = {
-      getShopSections: async () => [
-        { shop_section_id: 3001, title: "Local Match" },
-        { shop_section_id: 3002, title: "Brand New Remote" },
-        { shop_section_id: Number(APP_SECTION), title: "App Sec" },
-      ],
-    } as unknown as EtsyApi;
-    await sectionService.syncSectionsFromEtsyWith(fakeApi);
-    const linked = await prisma.section.findFirstOrThrow({ where: { workspaceId: "owner", etsySectionId: "3001" } });
-    const created = await prisma.section.findFirstOrThrow({ where: { workspaceId: "owner", etsySectionId: "3002" } });
-    assert.equal(linked.origin, "imported");
-    assert.equal(linked.name, "Local Match");
-    assert.equal(created.origin, "imported");
-    const appSec = await prisma.section.findFirstOrThrow({ where: { workspaceId: "owner", etsySectionId: APP_SECTION } });
-    assert.equal(appSec.origin, "app", "uygulamanın kendi bölümü değişmez");
+  test("section refresh isolates shops and keeps folders separate even for identical titles", async () => {
+    const { refreshShopSections, readSectionSnapshot } = await import("@/lib/sections/remote");
+    const { shop } = await (await import("@/lib/business-scope")).getBusinessScope();
+    assert.ok(shop);
+    const folder = await prisma.section.create({ data: { name: "Local Match", code: "LMA" } });
+    const total = await prisma.section.count();
+    const api = { getShopSections: async () => [{ shop_section_id: 3001, title: "Local Match" }] };
+    await refreshShopSections("owner", shop, api);
+    const good = await refreshShopSections("owner", shop, api);
+    assert.equal(good.sections.length, 1);
+    assert.equal(await prisma.section.count(), total);
+    assert.equal((await prisma.section.findFirstOrThrow({ where: { code: "LMA" } })).etsySectionId, null);
+    assert.equal(await readSectionSnapshot("owner", "other-shop"), null);
+    const { mapDesignFolder } = await import("@/lib/sections/shop-binding");
+    await assert.rejects(mapDesignFolder("other-shop", folder.id, "3001", false));
+    await assert.rejects(mapDesignFolder(shop.id, folder.id, "3002", false));
+    await mapDesignFolder(shop.id, folder.id, "3001", false);
+    assert.equal((await prisma.section.findUniqueOrThrow({ where: { id: folder.id } })).etsySectionId, "3001");
+    await mapDesignFolder(shop.id, folder.id, "3001", true);
+    assert.equal((await prisma.section.findUniqueOrThrow({ where: { id: folder.id } })).etsySectionId, null);
+    await assert.rejects(refreshShopSections("owner", shop, {
+      getShopSections: async () => [{ shop_section_id: 3001, shop_id: 77, title: "Local Match" }],
+    }));
+    await assert.rejects(refreshShopSections("owner", shop, { getShopSections: async () => { throw new Error("offline"); } }));
+    await assert.rejects(refreshShopSections("owner", shop, { getShopSections: async () => [...await api.getShopSections(), ...await api.getShopSections()] }));
+    assert.deepEqual(await readSectionSnapshot("owner", shop.id), good);
+    await refreshShopSections("owner", shop, { getShopSections: async () => [] });
+    assert.deepEqual((await readSectionSnapshot("owner", shop.id))?.sections, []);
   });
 });

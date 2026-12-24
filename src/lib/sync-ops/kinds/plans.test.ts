@@ -16,58 +16,16 @@ describe("sections-etsy plan", () => {
     { id: "3", title: "Stickers" },
   ];
 
-  test("baslik buyuk/kucuk harf duyarsiz baglanir, Etsy-only yerel olusturulur, eslileri degismez", () => {
-    const plan = planSectionsEtsy({
-      writesEnabled: true,
-      remote,
-      local: [
-        { id: "a", name: "hoodies", etsySectionId: null, origin: "app" },
-        { id: "b", name: "Mugs", etsySectionId: "2", origin: "imported" },
-      ],
-    });
-    assert.deepEqual(ids(plan, "link"), ["link:a:1"]);
-    assert.deepEqual(ids(plan, "create"), ["create-local:3"]);
-    assert.deepEqual(ids(plan, "unchanged"), ["ok:b"]);
-    assert.equal(plan.items.find((i) => i.id === "link:a:1")?.payload?.etsySectionId, "1");
-  });
-
-  test("Etsy de olmayan app bolumu Etsy de olusturulur; imported asla yazilmaz", () => {
-    const plan = planSectionsEtsy({
-      writesEnabled: true,
-      remote: [],
-      local: [
-        { id: "a", name: "Yeni", etsySectionId: null, origin: "app" },
-        { id: "i", name: "Eski", etsySectionId: null, origin: "imported" },
-        { id: "j", name: "Kayip", etsySectionId: "99", origin: "imported" },
-      ],
-    });
-    assert.deepEqual(ids(plan, "create"), ["create-etsy:a"]);
-    const missing = plan.items.filter((i) => i.action === "mark-missing");
-    assert.deepEqual(missing.map((m) => m.id).sort(), ["missing:i", "missing:j"]);
-    assert.ok(missing.every((m) => m.informational));
-    assert.ok(!plan.items.some((i) => i.id === "create-etsy:i" || i.id === "create-etsy:j"));
-  });
-
-  test("yazma kapaliyken Etsy olusturma ogesi yok, uyari var", () => {
-    const plan = planSectionsEtsy({
-      writesEnabled: false,
-      remote: [],
-      local: [{ id: "a", name: "Yeni", etsySectionId: null, origin: "app" }],
-    });
-    assert.equal(plan.items.length, 0);
-    assert.equal(plan.warnings.length, 1);
-    assert.match(plan.warnings[0], /disabled/);
-  });
-
-  test("bagli bolumde baslik farki yalnizca bilgi (update, informational)", () => {
-    const plan = planSectionsEtsy({
-      writesEnabled: true,
-      remote: [{ id: "1", title: "Hoodie" }],
-      local: [{ id: "a", name: "Hoodies", etsySectionId: "1", origin: "app" }],
-    });
-    const it = plan.items[0];
-    assert.equal(it.action, "update");
-    assert.equal(it.informational, true);
+  test("shop refresh imports a complete snapshot without linking or creating design folders", () => {
+    const first = planSectionsEtsy({ shopRecordId: "a", remote, local: null });
+    assert.deepEqual(first.items.filter(i => !i.informational).map(i => i.id), ["refresh:a"]);
+    assert.deepEqual(ids(first, "link"), []);
+    assert.deepEqual(ids(first, "create"), []);
+    const repeat = planSectionsEtsy({ shopRecordId: "a", remote, local: remote });
+    assert.equal(repeat.items.every(i => i.informational), true);
+    const empty = planSectionsEtsy({ shopRecordId: "b", remote: [], local: remote });
+    assert.deepEqual(ids(empty, "update"), ["refresh:b"]);
+    assert.equal(ids(empty, "mark-missing").length, 3);
   });
 });
 

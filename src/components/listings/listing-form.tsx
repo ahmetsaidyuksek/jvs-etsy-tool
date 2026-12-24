@@ -73,6 +73,9 @@ export type FormOptions = {
 };
 
 export type ListingFormProps = {
+  etsySections?: { id: string; title: string }[];
+  etsySectionOverride?: string | null;
+  folderDefault?: string | null;
   listingId: string;
   initial: ListingFormValues;
   currencyCode?: string;
@@ -171,12 +174,13 @@ function Section({
   );
 }
 
-export function ListingForm({ listingId, initial, currencyCode = "USD", options, hints, readOnly = false, willDetachFromProfile = false, templateInfo, extraTabs = [] }: ListingFormProps) {
+export function ListingForm({ etsySections = [], etsySectionOverride = null, folderDefault, listingId, initial, currencyCode = "USD", options, hints, readOnly = false, willDetachFromProfile = false, templateInfo, extraTabs = [] }: ListingFormProps) {
   const t = useT();
   const [activeTab, setActiveTab] = useState<string>("temel");
   const router = useRouter();
   const [values, setValues] = useState<ListingFormValues>(initial);
   const [summary, setSummary] = useState<string[]>([]);
+  const [sectionChoice, setSectionChoice] = useState(etsySectionOverride ?? "");
   const [planOpen, setPlanOpen] = useState(false);
   const [pending, startTransition] = useTransition();
   const [taxQuery, setTaxQuery] = useState("");
@@ -288,7 +292,7 @@ export function ListingForm({ listingId, initial, currencyCode = "USD", options,
     }
 
     startTransition(async () => {
-      const res = await updateListingAction(listingId, input, { push });
+      const res = await updateListingAction(listingId, { ...input, etsySectionOverride: sectionChoice || null }, { push });
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -465,6 +469,16 @@ export function ListingForm({ listingId, initial, currencyCode = "USD", options,
           </p>
         )}
 
+        <div className="space-y-2">
+          <Label htmlFor="listing-etsy-section">{t("sections.remoteTitle")}</Label>
+          <select id="listing-etsy-section" className="w-full rounded-md border bg-background px-3 py-2 text-sm"
+            value={sectionChoice} onChange={event => setSectionChoice(event.target.value)}>
+            <option value="">{t("sections.folderDefault")}{folderDefault && " · #" + folderDefault}</option>
+            {sectionChoice && !etsySections.some(item => item.id === sectionChoice) &&
+              <option disabled value={sectionChoice}>{t("sections.stale")} #{sectionChoice}</option>}
+            {etsySections.map(item => <option key={item.id} value={item.id}>{item.title} · #{item.id}</option>)}
+          </select>
+        </div>
         <div className="space-y-2">
           <Label htmlFor="taxonomy-search">{t("lf.form.category")}</Label>
           <div className="flex flex-wrap items-center gap-2 text-sm">

@@ -28,7 +28,7 @@ export async function changePasswordAction(_prev:AccountState,formData:FormData)
    if(!await allowAuthAttempt(await requestIp()))return {error:t("login.rateLimited")};
    const account=await changeAccountPassword(session,formData.get("current"),password,formData.get("confirmation"));
    if(!account)return {error:t("authAccount.passwordChangeFailed")};
-   await createSession(account,"password");
+   await createSession(account,"password",session.mfaVerifiedAt ?? undefined);
  }catch{return {error:t("login.unavailable")};}
  redirect("/account?password=changed");
 }

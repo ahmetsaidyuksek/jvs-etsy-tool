@@ -18,6 +18,7 @@ datasource db {
 }
 
 model Listing {
+  etsySectionOverride String?
   workspaceId String @default("owner")
   shopRecordId String @default("")
 
@@ -209,6 +210,8 @@ model Setting {
 
 /// Bir urun tipinin (ornegin Comfort Colors tisort) Etsy ilani icin gereken her seyi tutar.
 model ListingProfile {
+  homeShopId String @default("")
+  @@index([workspaceId, homeShopId])
   workspaceId String @default("owner")
   titleTemplate String @default("")
 
@@ -289,7 +292,7 @@ model ListingProfile {
   updatedAt            DateTime             @updatedAt
 
   @@index([workspaceId])
-  @@unique([workspaceId, name])
+  @@unique([workspaceId, homeShopId, name])
 }
 
 /// Profilden uretilen her ilana eklenen sabit fotograf (olcu tablosu, bakim bilgisi...) veya tek video.
@@ -378,6 +381,8 @@ model MockupColor {
 /// Kutuphane bos mockup'i: profilden bagimsiz; baski kutulari mockup'a aittir (tum profiller paylasir).
 /// Eski BlankMockup satirlari AYNI kimlikle buraya kopyalandi (GeneratedMockup.blankMockupId calismaya devam eder). Renk: colorId -> MockupColor.
 model LibraryMockup {
+  homeShopId String @default("")
+  @@index([workspaceId, homeShopId])
   workspaceId String @default("owner")
 
   /// Yas grubu: adult | youth | baby (bos = belirtilmemis)
@@ -442,6 +447,8 @@ model ProfileMockupLink {
 
 /// Etsy magaza bolumu (shop section), ornegin Halloween (HAL). Drive'da "JVS - Listing Tool/<ad>" klasorune karsilik gelir.
 model Section {
+  homeShopId String @default("")
+  @@index([workspaceId, homeShopId])
   workspaceId String @default("owner")
 
   id            String    @id @default(cuid())
@@ -468,7 +475,7 @@ model Section {
   updatedAt     DateTime  @updatedAt
 
   @@index([workspaceId])
-  @@unique([workspaceId, name])
+  @@unique([workspaceId, homeShopId, name])
   @@unique([workspaceId, code])
   @@unique([workspaceId, etsySectionId])
 }
@@ -1186,6 +1193,8 @@ model CatalogModelSupplier {
 
 // Independent accounts and workspace memberships. Legacy business data is still owner-gated.
 model AuthAccount {
+  authenticator AuthAuthenticator?
+  challenges AuthChallenge[]
   id             String        @id
   email          String        @unique
   passwordHash   String
@@ -1203,6 +1212,7 @@ model AuthAccount {
 }
 
 model AuthSession {
+  mfaVerifiedAt DateTime?
   tokenHash      String      @id
   accountId      String
   workspaceId    String      @default("owner")
@@ -1235,6 +1245,8 @@ model AuthWorkspace {
 }
 
 model AuthMembership {
+  suspendedAt DateTime?
+  assignments TeamAssignment[]
   accountId   String
   workspaceId String
   role        String        @default("owner")
@@ -1327,4 +1339,90 @@ model ShopSection {
 
   @@unique([workspaceId, shopRecordId, sectionId])
   @@unique([workspaceId, shopRecordId, etsySectionId])
+}
+
+model AuthAuthenticator {
+  accountId String @id
+  secret String
+  lastStep BigInt
+  recoveryHashes String
+  createdAt DateTime @default(now())
+  account AuthAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+model AuthChallenge {
+  tokenHash String @id
+  accountId String
+  accountVersion Int
+  workspaceId String
+  method String
+  next String
+  pendingSecret String?
+  attempts Int @default(0)
+  expiresAt DateTime
+  account AuthAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  @@index([expiresAt])
+  @@index([accountId])
+}
+
+model TeamAssignment {
+  accountId String
+  workspaceId String
+  shopRecordId String
+  roleId String?
+  overrides String
+  expiresAt DateTime?
+  membership AuthMembership @relation(fields:[accountId, workspaceId], references:[accountId,workspaceId],onDelete:Cascade)
+  role TeamRole? @relation(fields:[roleId], references:[id], onDelete:Restrict)
+  @@id([accountId,workspaceId,shopRecordId])
+  @@index([workspaceId,shopRecordId])
+}
+model TeamRole {
+  id String @id @default(cuid())
+  workspaceId String
+  name String
+  permissions String
+  assignments TeamAssignment[]
+  updatedAt DateTime @updatedAt
+  @@unique([workspaceId,name])
+}
+model TeamInvitation {
+  id String @id @default(cuid())
+  workspaceId String
+  email String
+  tokenHash String @unique
+  scope String
+  status String @default("pending")
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([workspaceId,email,status])
+}
+model TeamEvent {
+  id String @id @default(cuid())
+  workspaceId String
+  actorId String
+  target String
+  shopRecordId String?
+  action String
+  result String @default("ok")
+  createdAt DateTime @default(now())
+  @@index([workspaceId,createdAt])
+}
+
+model ShopGroup {
+  id String @id @default(cuid())
+  workspaceId String
+  name String
+  shopIds String @default("[]")
+  @@unique([workspaceId,name])
+}
+
+model ResourceGrant {
+  id String @id @default(cuid())
+  workspaceId String
+  kind String
+  resourceId String
+  target String
+  @@unique([workspaceId,kind,resourceId,target])
+  @@index([workspaceId,target])
 }

@@ -1,3 +1,4 @@
+import { selectedShop } from "@/lib/sections/remote";
 import "server-only";
 import { prisma } from "@/lib/db";
 import { getBusinessScope } from "@/lib/business-scope";
@@ -74,31 +75,44 @@ export async function runSyncAll(api: ReadOnlyEtsyApi): Promise<SyncSummary> {
   let appStatusUpdated = 0;
   let unchanged = 0;
 
-  // Herhangi bir sayfa hata verirse hata yukselir ve "bulunamadi" isaretlemesi HIC yapilmaz (eksik veriyle silinmis sanilmasin).
+  // Validate every page before touching the mirror. A later failed or
+  // foreign page must not leave the earlier pages applied to this shop.
+  const { shop } = await selectedShop();
+  const incoming: EtsyShopListing[] = [];
   for (const state of SYNC_STATES) {
     for (let offset = 0; ; offset += PAGE_LIMIT) {
       const page = await api.getShopListings({ state, limit: PAGE_LIMIT, offset });
-      for (const r of page.results as EtsyShopListing[]) {
-        const key = String(r.listing_id);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const local = byEtsyId.get(key);
-        if (classifyListing(local) === "status-only" && local) {
-          const nextState = normalizeState(r.state);
-          const changed = local.state !== nextState || local.etsyMissingAt !== null;
-          await prisma.listing.update({
-            where: { id: local.id },
-            data: { state: nextState, lastSyncedAt: new Date(), etsyMissingAt: null },
-          });
-          if (changed) appStatusUpdated++;
-          else unchanged++;
-        } else {
-          const existed = await upsertFromEtsy(r);
-          if (existed) updated++;
-          else created++;
-        }
+      if (!Array.isArray(page.results) || !Number.isSafeInteger(page.count) || page.count < 0 ||
+          (page.results.length < PAGE_LIMIT && offset + page.results.length < page.count)) {
+        throw new Error("Incomplete listing response.");
       }
-      if (page.results.length < PAGE_LIMIT || offset + PAGE_LIMIT >= page.count) break;
+      for (const row of page.results) {
+        if (String(row.shop_id) !== shop.etsyShopId || !Number.isSafeInteger(row.listing_id) || row.listing_id <= 0) {
+          throw new Error("Listing does not belong to the selected shop.");
+        }
+        incoming.push(row);
+      }
+      if (offset + page.results.length >= page.count) break;
+    }
+  }
+  for (const r of incoming) {
+    const key = String(r.listing_id);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const local = byEtsyId.get(key);
+    if (classifyListing(local) === "status-only" && local) {
+      const nextState = normalizeState(r.state);
+      const changed = local.state !== nextState || local.etsyMissingAt !== null;
+      await prisma.listing.update({
+        where: { id: local.id },
+        data: { state: nextState, lastSyncedAt: new Date(), etsyMissingAt: null },
+      });
+      if (changed) appStatusUpdated++;
+      else unchanged++;
+    } else {
+      const existed = await upsertFromEtsy(r);
+      if (existed) updated++;
+      else created++;
     }
   }
 

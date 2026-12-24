@@ -2,7 +2,7 @@ import "../../test-support/server-only-stub";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NextRequest } from "next/server";
-import { applyMigrations, createScratchDb } from "../../test-support/scratch-db";
+import { applyMigrations, listMigrations, createScratchDb } from "../../test-support/scratch-db";
 import { accountLabel, initials, personNames, profileNames } from "./profile";
 test("legacy and separately saved names display naturally, including compound given names",()=>{
  const legacy={displayName:"Ahmet Said Yüksek",email:"test@example.test"};
@@ -22,7 +22,7 @@ test("name migration preserves account and credentials; profile update changes o
   const before=(await scratch.client.execute("SELECT id,email,passwordHash,displayName FROM AuthAccount")).rows;
   await applyMigrations(scratch.client,["20270109000000_account_names"]);
   assert.deepEqual((await scratch.client.execute("SELECT id,email,passwordHash,displayName FROM AuthAccount")).rows,before);
-  await applyMigrations(scratch.client,["20270110000000_workspace_shops"]);
+  await applyMigrations(scratch.client,listMigrations().filter(x=>x>"20270109000000_account_names"));
   process.env.DATABASE_URL=scratch.url;process.env.SESSION_SECRET="account-profile-test-secret".repeat(2);process.env.VERCEL_ENV="development";delete process.env.AUTH_EMAIL_OTP_REQUIRED;delete process.env.AUTH_OWNER_EMAIL;
   const store=await import("./store"), {prisma}=await import("../db"), {proxy}=await import("../../proxy"), token=await import("../session-token");
   const pass="strong example password";

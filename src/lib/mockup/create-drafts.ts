@@ -1,3 +1,5 @@
+import { availableProfiles } from "@/lib/profiles/availability";
+import { selectedShop } from "@/lib/sections/remote";
 import "server-only";
 import { prisma } from "@/lib/db";
 import { buildListingInputFromProfile } from "@/lib/profiles/build-listing";
@@ -43,6 +45,7 @@ function noColorsReason(inkTone: InkTone): string {
 export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraftsOutcome> {
   const parsed = createDraftsSchema.safeParse(input);
   if (!parsed.success) throw new DraftError(parsed.error.issues[0]?.message ?? "Invalid request.");
+  await selectedShop();
   const { skuIds, profileIds } = parsed.data;
 
   const [skuRows, profileRows] = await Promise.all([
@@ -61,6 +64,9 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
   if (inactive.length > 0) {
     throw new DraftError(`Inactive profiles cannot be used: ${inactive.map((p) => p.name).join(", ")}`);
   }
+
+  const permitted = await availableProfiles(profileIds);
+  if (profileIds.some(id => !permitted.has(id))) throw new DraftError("Profile resources unavailable for this shop.");
 
   const skus = skuIds.map((id) => skuRows.find((s) => s.id === id)!);
   const profiles: ProfileDTO[] = [];

@@ -1,3 +1,5 @@
+import { refreshShopSections } from "@/lib/sections/remote";
+import { platformPrisma } from "@/lib/db";
 import { NextResponse, type NextRequest } from "next/server";
 import { logActivity } from "@/lib/activity/log";
 import { requireAccountSession } from "@/lib/auth";
@@ -28,13 +30,24 @@ export async function GET(request: NextRequest) {
     const shop=await createEphemeralClient(tokens,String(me.shop_id)).getShop();
     const identity=verifiedEtsyIdentity(me,shop,flow.expectedShopId);
     if(!identity)return fail("shopMismatch");
+    // A failed first pull must not undo a verified connection. The Sections
+    // screen retries it and continues to show any prior successful snapshot.
+    const pull = async () => {
+      const target = await platformPrisma.authWorkspaceShop.findFirstOrThrow({
+        where: { workspaceId: session.workspaceId, etsyShopId: identity.etsyShopId, archivedAt: null },
+        select: { id: true, etsyShopId: true },
+      });
+      await refreshShopSections(session.workspaceId, target, createEphemeralClient(tokens, identity.etsyShopId));
+    };
     if(flow.mode==="legacy"){
       if(!session.legacyAccess)return fail("unavailable");
       await saveConnection({tokens,shopId:identity.etsyShopId,shopName:identity.name,userId:identity.etsyUserId});
+      await pull().catch(() => null);
       await logActivity({action:"settings.etsy_connect",entityType:"settings",label:"Connected Etsy shop"});
       return finish("connected=1"+(destination==="shops"?"&view=manage":""));
     }
     await storeVerifiedShop(session,{...identity,tokens,scopes:ETSY_SCOPES.join(" ")});
+    await pull().catch(() => null);
     // Do not log managed shop identity to the unscoped legacy activity table.
     return finish("connected=1&view=manage");
   } catch(err) {

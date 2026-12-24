@@ -1,3 +1,4 @@
+import { getBusinessScope } from "@/lib/business-scope";
 // Katalog islemleri (yalnizca YEREL veritabani; Etsy'ye hicbir cagri yok).
 // Renkler TEK ortak listede (MockupColor; Katalog -> Renkler'de olusturulur). Modeller bu listeden renk secer (CatalogModelColor);
 // model icinde yeni renk olusturulamaz.
@@ -106,7 +107,8 @@ export async function previewProfileFromModels(entries: readonly ProfileModelEnt
 export async function profileModelMedia(profileId: string): Promise<{ id: string; title: string; fileName: string; model: string; on: boolean }[]> {
   const p = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { catalogStyle: true, catalogModels: true, modelMediaOff: true } });
   if (!p) return [];
-  const ids = profileModelIds(p);
+  const { grants } = await getBusinessScope();
+  const ids = profileModelIds(p).filter(id => !grants?.CatalogModel || grants.CatalogModel.includes(id));
   const off = new Set(parseIdList(p.modelMediaOff));
   const rows = await prisma.modelMedia.findMany({ where: { modelId: { in: ids }, include: true, status: "uploaded" }, include: { model: { select: { code: true, name: true } } }, orderBy: [{ rank: "asc" }, { createdAt: "asc" }] });
   const order = new Map(ids.map((id, i) => [id, i]));
@@ -177,8 +179,9 @@ export async function profileModelEntries(profileId: string): Promise<ProfileMod
   const p = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { catalogStyle: true, catalogModels: true } });
   if (!p) return [];
   const list = parseProfileModels(p.catalogModels);
-  if (list.length) return list;
-  return p.catalogStyle ? [{ id: p.catalogStyle, label: "" }] : [];
+  const { grants } = await getBusinessScope();
+  const entries = list.length ? list : p.catalogStyle ? [{ id: p.catalogStyle, label: "" }] : [];
+  return entries.filter(item => !grants?.CatalogModel || grants.CatalogModel.includes(item.id));
 }
 
 export type SyncPreview = { report: BuildReport; changes: string[]; linkedMockups?: number };

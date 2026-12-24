@@ -1,3 +1,5 @@
+import { availableProfiles } from "@/lib/profiles/availability";
+import { readSectionSnapshot, selectedShop } from "@/lib/sections/remote";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
@@ -93,6 +95,7 @@ function toBaseDTO(row: Listing): Omit<ListingDTO, "images" | "variations"> {
     priceMatrix: parsePriceMatrix(row.priceMatrix),
     priceVaryOn: parsePriceVaryOn(row.priceVaryOn),
     profileId: row.profileId,
+    etsySectionOverride: row.etsySectionOverride,
     sectionId: row.sectionId,
     skuId: row.skuId,
     state: row.state as ListingState,
@@ -197,6 +200,7 @@ function buildScalarUpdate(input: Partial<ParsedListingInput>): Prisma.ListingUn
   if (input.priceMatrix !== undefined) data.priceMatrix = JSON.stringify(normalizePriceMatrix(input.priceMatrix));
   if (input.priceVaryOn !== undefined) data.priceVaryOn = input.priceVaryOn;
   if (input.profileId !== undefined) data.profileId = input.profileId;
+  if (input.etsySectionOverride !== undefined) data.etsySectionOverride = input.etsySectionOverride;
   if (input.sectionId !== undefined) data.sectionId = input.sectionId;
   if (input.skuId !== undefined) data.skuId = input.skuId;
   if (input.state !== undefined) data.state = input.state;
@@ -286,8 +290,37 @@ export async function getListing(id: string): Promise<ListingDTO | null> {
 
 // --- Yazma -------------------------------------------------------------------
 
+type ListingLinks = Pick<ListingInput, "etsySectionOverride" | "sectionId" | "skuId" | "profileId">;
+
+// Check foreign keys using the current shop's visible resources. A listing can
+// keep a design folder for SKU/template fields and choose a different Etsy ID.
+async function validateListingLinks(input: ListingLinks, current?: ListingLinks) {
+  const { shop, workspaceId } = await selectedShop();
+  const sectionId = input.sectionId === undefined ? current?.sectionId : input.sectionId;
+  const skuId = input.skuId === undefined ? current?.skuId : input.skuId;
+  const profileId = input.profileId === undefined ? current?.profileId : input.profileId;
+  const override = input.etsySectionOverride === undefined ? current?.etsySectionOverride : input.etsySectionOverride;
+  const [section, sku, profile] = await Promise.all([
+    sectionId ? prisma.section.findUnique({ where: { id: sectionId }, select: { id: true, etsySectionId: true } }) : null,
+    skuId ? prisma.sku.findUnique({ where: { id: skuId }, select: { sectionId: true } }) : null,
+    profileId ? prisma.listingProfile.findUnique({ where: { id: profileId }, select: { id: true } }) : null,
+  ]);
+  if ((sectionId && !section) || (skuId && !sku) || (profileId && !profile) || (sectionId && sku && sku.sectionId !== sectionId)) {
+    throw new Error("Invalid listing resources for the selected shop.");
+  }
+  if (profileId && !(await availableProfiles([profileId])).has(profileId)) {
+    throw new Error("Profile catalog unavailable for this shop.");
+  }
+  const etsyId = override ?? section?.etsySectionId;
+  if (etsyId) {
+    const snapshot = await readSectionSnapshot(workspaceId, shop.id);
+    if (!snapshot?.sections.some(row => row.id === etsyId)) throw new Error("Unknown Etsy section for this shop.");
+  }
+}
+
 export async function createListing(input: ListingInput): Promise<ListingDTO> {
   const parsed = listingInputSchema.parse(input);
+  await validateListingLinks(parsed);
   assertAtLeastOneEnabled(
     (parsed.variations ?? []).map((v) => ({ propertyName: v.propertyName, value: v.value, isEnabled: v.isEnabled ?? true })),
     parsed.priceMatrix ?? [],
@@ -327,6 +360,7 @@ export async function createListing(input: ListingInput): Promise<ListingDTO> {
       priceMatrix: JSON.stringify(normalizePriceMatrix(parsed.priceMatrix ?? [])),
       priceVaryOn: parsed.priceVaryOn ?? null,
       profileId: parsed.profileId ?? null,
+      etsySectionOverride: parsed.etsySectionOverride ?? null,
       sectionId: parsed.sectionId ?? null,
       skuId: parsed.skuId ?? null,
       state: parsed.state ?? DEFAULT_LISTING_STATE,
@@ -364,10 +398,16 @@ export async function updateListing(
   opts: { source: UpdateSource },
 ): Promise<ListingDTO | null> {
   const parsed = listingInputSchema.partial().parse(input);
+  const refs = await prisma.listing.findUnique({
+    where: { id }, select: { sectionId: true, skuId: true, profileId: true, etsySectionOverride: true, origin: true },
+  });
+  if (!refs) return null;
+  if (refs.origin === "imported") throw new ImportedListingReadOnlyError();
+  await validateListingLinks(parsed, refs);
 
   const found = await prisma.$transaction(async (tx) => {
     const current = await tx.listing.findUnique({
-      where: { id },
+      where: { id, sectionId: refs.sectionId, skuId: refs.skuId, profileId: refs.profileId, etsySectionOverride: refs.etsySectionOverride },
       select: {
         origin: true,
         syncStatus: true,

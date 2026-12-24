@@ -67,7 +67,7 @@ async function DashboardContent({searchParams}:{searchParams:Promise<Record<stri
   const href = "/" + (query.size ? "?" + query : "") + "#operations";
   return (
     <>
-      <PerformanceDashboard session={session} shops={state.shops} selectedId={state.view.selectedId} params={params}/>
+      <PerformanceDashboard groupName={state.view.groupName} session={session} shops={state.shops} selectedId={state.view.selectedId} params={params}/>
       {selected && (
         <section id="operations" className="scroll-mt-16 rounded-xl border bg-card p-4">
           <Link href={href} prefetch={false} replace aria-expanded={expanded} aria-controls="operations-content"

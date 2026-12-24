@@ -1,5 +1,5 @@
 import { ShopConfig } from "@/components/profiles/shop-config";
-import { sharedPrisma } from "@/lib/db";
+import { prisma, sharedPrisma } from "@/lib/db";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,6 +30,15 @@ export const instant = false;
 
 async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
   const { shop } = await getBusinessScope();
+  const home = await prisma.listingProfile.findUniqueOrThrow({ where: { id: profile.id }, select: { homeShopId: true } });
+  const linkedTemplate = shop && home.homeShopId !== shop.id;
+  if (linkedTemplate) {
+    const options = await loadEtsyOptions();
+    return <>
+      <h1 className="mb-4 text-xl font-semibold">{profile.name}</h1>
+      <ShopConfig profile={profile} options={options} />
+    </>;
+  }
   const [options, feeConfig, defaults, media, drive, linked, library, mockupLinks, templates] = await Promise.all([
     shop ? loadEtsyOptions() : { shippingProfiles: [], returnPolicies: [], productionPartners: [], readinessStates: [], taxonomy: [], error: null },
     getFeeConfig(shop ? undefined : []),
@@ -103,7 +112,10 @@ async function EditProfileContent({ profile }: { profile: ProfileDTO }) {
 export default async function EditProfilePage({ params }: { params: Promise<{ id: string }> }) {
   await requireOwnerWorkspaceSession();
   const { id } = await params;
-  const profile = await getProfile(id, sharedPrisma);
+  const { shop } = await getBusinessScope();
+  const owner = await sharedPrisma.listingProfile.findUnique({ where: { id }, select: { homeShopId: true } });
+  if (!owner) notFound();
+  const profile = await getProfile(id, shop && owner.homeShopId !== shop.id ? prisma : sharedPrisma);
   if (!profile) notFound();
 
   return (

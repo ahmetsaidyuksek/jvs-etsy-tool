@@ -43,7 +43,11 @@ export async function copyProfile(sourceId: string, opts: { withMedia: boolean }
     },
   });
   if (!src) return null;
-  const { id: _id, createdAt: _c, updatedAt: _u, media, mockupLinks, driveFolderId: _d, ...fields } = src;
+  const { id: _id, homeShopId, createdAt: _c, updatedAt: _u, media, mockupLinks, driveFolderId: _d, ...fields } = src;
+  const { getBusinessScope }=await import("@/lib/business-scope");
+  if(homeShopId!==(await getBusinessScope()).shopRecordId){
+    Object.assign(fields,{shippingProfileId:null,returnPolicyId:null,readinessStateId:null,productionPartnerIds:"[]"});
+  }
   void _id;
   void _c;
   void _u;

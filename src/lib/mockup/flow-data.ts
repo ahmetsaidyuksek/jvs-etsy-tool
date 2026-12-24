@@ -1,3 +1,4 @@
+import { availableProfiles } from "@/lib/profiles/availability";
 // Mockup akisinin (/mockup ve "Yeni urun" 2. adimi) sunucu verisi: bolumler, SKU'lar, profiller ve profil kullanim sayilari.
 import "server-only";
 import { prisma } from "@/lib/db";
@@ -55,8 +56,9 @@ export async function loadMockupFlowData(sectionParam: string | undefined, reque
     : [];
   const profileUsage: ProfileUsage[] = usageRows.flatMap((r) => (r.profileId ? [{ profileId: r.profileId, count: r._count._all }] : []));
 
+  const permitted = await availableProfiles(profiles.map(p => p.id));
   const activeProfiles: MockupProfile[] = profiles
-    .filter((p) => p.isActive)
+    .filter((p) => p.isActive && permitted.has(p.id))
     .map((p) => {
       const prices = listCells(p.variationModel, { priceCents: p.price, costCents: p.baseCostCents }).map((c) => c.priceCents);
       const shadeOf = new Map(p.colors.map((c) => [c.value, c.shade]));

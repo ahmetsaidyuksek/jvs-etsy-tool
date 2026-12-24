@@ -1,4 +1,10 @@
 import "server-only";
+import type { Grants } from "./resource-scope";
+async function grantsFor(workspaceId:string,id:string) {
+  const { platformPrisma } = await import("./db");
+  const {shopGrants} = await import("./resource-scope");
+  return shopGrants(platformPrisma,workspaceId,id);
+}
 import { AsyncLocalStorage } from "node:async_hooks";
 import { headers } from "next/headers";
 import type { AuthSession } from "@/lib/auth/store";
@@ -14,6 +20,7 @@ export type BusinessScope = {
   shop: BusinessShop | null;
   allShops: boolean;
   activeIds: string[];
+  grants?: Grants;
 };
 
 const jobs = new AsyncLocalStorage<BusinessScope>();
@@ -40,6 +47,7 @@ async function resolveRequest(): Promise<BusinessScope> {
   return {
     workspaceId: session.workspaceId, accountId: session.accountId, session, system: false,
     shopRecordId: shop?.id ?? null, shop, allShops: view.selectedId === ALL_SHOPS,
+    grants: shop ? await grantsFor(session.workspaceId,shop.id) : {},
     activeIds: active.map(s => s.id),
   };
 }
@@ -74,6 +82,7 @@ export async function withJobScope<T>(workspaceId: string, shopRecordId: string 
   }
   return jobs.run({
     workspaceId, accountId: member.accountId, session: null, system: true, shopRecordId, shop,
+    grants: shop ? await grantsFor(workspaceId,shop.id) : {},
     allShops: false, activeIds: shop ? [shop.id] : [],
   }, work);
 }

@@ -34,7 +34,7 @@ function rangeOf(sp: SearchParams): { from: Date; to: Date; preset: string | nul
 async function Content({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
   const session=await requireAccountSession(),state=await currentShopState(session);
-  if(!state.shops.some(shop => shop.id === state.view.selectedId && !shop.archivedAt))return <ScopedSales session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>;
+  if(!state.shops.some(shop => shop.id === state.view.selectedId && !shop.archivedAt))return <ScopedSales groupName={state.view.groupName} session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>;
   await requireSession();
   const params = await searchParams;
   const r = rangeOf(params);

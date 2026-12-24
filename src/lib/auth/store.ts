@@ -5,7 +5,7 @@ import { OWNER_WORKSPACE_ID } from "@/lib/workspace";
 import { SESSION_MAX_AGE, signSessionToken, verifySessionEnvelope, isAuthConfigured } from "@/lib/session-token";
 import { hashPassword, hashBootstrapPassword, normalizeEmail, validLoginPassword, validPassword, verifyBootstrapPassword, verifyPassword } from "./password";
 import { consumeEmailCode } from "./email-otp";
-import { requiresEmailVerification, needsEmailVerification } from "./email-policy";
+import { requiresMfa, requiresEmailVerification, needsEmailVerification } from "./email-policy";
 import { personNames, fullName, splitDisplayName, profileNames, type PersonNames } from "./profile";
 
 export const OWNER_ID = OWNER_WORKSPACE_ID;
@@ -28,6 +28,7 @@ export type AuthSession = {
   version: number;
   tokenHash: string;
   method: AuthMethod;
+  mfaVerifiedAt?: Date | null;
   createdAt: Date;
   legacyAccess: boolean;
 };
@@ -89,9 +90,13 @@ export async function authenticateAccount(emailInput: unknown, password: unknown
   return account && valid ? proofFor(account) : null;
 }
 
-async function createWorkspaceAccount(input: { email: string; name: string; passwordHash: string; googleSubject?: string; googleEmail?: string; verifiedEmail?: boolean; names?: PersonNames }): Promise<AccountProof | null> {
+async function registrationAllowed(email: string, token?: string) {
+  return await canRegister() || (!!token && await (await import("@/lib/team/invite")).canRegisterByInvitation(token,email));
+}
+
+async function createWorkspaceAccount(input: { invitationToken?: string; email: string; name: string; passwordHash: string; googleSubject?: string; googleEmail?: string; verifiedEmail?: boolean; names?: PersonNames }): Promise<AccountProof | null> {
   // Protect the reserved existing workspace even if an email is used maliciously.
-  if (!await canRegister() || input.email === reservedOwnerEmail()) return null;
+  if (!await registrationAllowed(input.email,input.invitationToken) || input.email === reservedOwnerEmail()) return null;
   const id = randomId();
   const workspaceId = randomId();
   try {
@@ -154,16 +159,16 @@ async function createEmptyOwner(input: { email: string; name: string; passwordHa
   }
 }
 
-export async function registerAccount(emailInput: unknown, nameInput: unknown, password: unknown, confirm: unknown, code?: unknown): Promise<AccountProof | null> {
+export async function registerAccount(emailInput: unknown, nameInput: unknown, password: unknown, confirm: unknown, code?: unknown, invitationToken?: string): Promise<AccountProof | null> {
   const email = normalizeEmail(emailInput);
-  if (!email || !validPassword(password) || password !== confirm || !await canRegister()) return null;
+  if (!email || !validPassword(password) || password !== confirm || !await registrationAllowed(email,invitationToken)) return null;
   if (await prisma.authAccount.findUnique({where:{email}})) return null;
-  const verifiedEmail = requiresEmailVerification();
+  const verifiedEmail = requiresEmailVerification() || !!invitationToken;
   if (verifiedEmail && !await consumeEmailCode(email, "register", code)) return null;
   const passwordHash = await hashPassword(password);
   const names=typeof nameInput==="object"&&nameInput!==null?personNames((nameInput as PersonNames).firstName,(nameInput as PersonNames).lastName):splitDisplayName(displayName(nameInput,email));
   if(!names)return null;
-  const input={email,name:fullName(names),names,passwordHash,verifiedEmail};
+  const input={email,invitationToken,name:fullName(names),names,passwordHash,verifiedEmail};
   if (emptyOwnerSignupEnabled(email) && !await getOwner()) {
     const first = await createEmptyOwner(input);
     if (first) return first;
@@ -174,13 +179,13 @@ export async function registerAccount(emailInput: unknown, nameInput: unknown, p
 
 /** Google can create a new isolated account, not claim the legacy workspace or
  * automatically merge into an existing email/password account. */
-export async function authenticateGoogle(subject: string, verifiedEmail?: string): Promise<AccountProof | null> {
+export async function authenticateGoogle(subject: string, verifiedEmail?: string, invitationToken?: string): Promise<AccountProof | null> {
   if (!subject || subject.length > 255 || !isAuthConfigured()) return null;
   const linked = await prisma.authAccount.findUnique({ where: { googleSubject: subject } });
   if (linked) return proofFor(linked);
   const email = normalizeEmail(verifiedEmail);
-  if (!email || !await canRegister() || await prisma.authAccount.findUnique({ where: { email } })) return null;
-  const input={email,name:displayName(null,email),passwordHash:"",googleSubject:subject,googleEmail:email};
+  if (!email || !await registrationAllowed(email,invitationToken) || await prisma.authAccount.findUnique({ where: { email } })) return null;
+  const input={email,invitationToken,name:displayName(null,email),passwordHash:"",googleSubject:subject,googleEmail:email};
   if (emptyOwnerSignupEnabled(email) && !await getOwner()) {
     const first = await createEmptyOwner(input);
     if (first) return first;
@@ -207,15 +212,16 @@ export async function linkGoogle(session: AuthSession, subject: string, email: s
     return result.count === 1;
   } catch { return false; }
 }
-export async function issueSession(account: AccountProof, method: AuthMethod): Promise<string | null> {
+export async function issueSession(account: AccountProof, method: AuthMethod, mfaVerifiedAt?: Date): Promise<string | null> {
+  if(requiresMfa() && !mfaVerifiedAt) return null;
   if (!isAuthConfigured()) return null;
   const validMember = await prisma.authMembership.findUnique({ where: { accountId_workspaceId: { accountId: account.id, workspaceId: account.workspaceId } } });
-  if (!validMember || validMember.role !== "owner" || ((account.workspaceId === OWNER_WORKSPACE_ID) !== (account.id === OWNER_ID))) return null;
+  if (!validMember || validMember.suspendedAt || validMember.role !== "owner" || ((account.workspaceId === OWNER_WORKSPACE_ID) !== (account.id === OWNER_ID))) return null;
   const sessionId = randomBytes(32).toString("base64url");
   const token = await signSessionToken(sessionId, account.id, account.workspaceId);
   if (!token) return null;
   const now = new Date();
-  await prisma.authSession.create({ data: { tokenHash: digest(sessionId), accountId: account.id, workspaceId: account.workspaceId, accountVersion: account.sessionVersion, method, expiresAt: new Date(now.getTime() + SESSION_MAX_AGE * 1000) } });
+  await prisma.authSession.create({ data: { tokenHash: digest(sessionId), accountId: account.id, workspaceId: account.workspaceId, accountVersion: account.sessionVersion, method, mfaVerifiedAt, expiresAt: new Date(now.getTime() + SESSION_MAX_AGE * 1000) } });
   await Promise.allSettled([
     prisma.authSession.deleteMany({ where: { expiresAt: { lte: now } } }),
     prisma.authRateLimit.deleteMany({ where: { expiresAt: { lte: now } } }),
@@ -234,7 +240,7 @@ export function invalidateRequestShops(session: object) { requestShops.delete(se
 type SessionRow = {
   email: string; displayName: string | null; firstName: string | null; lastName: string | null;
   verified: bigint; googleEmail: string | null; linked: bigint; hasPassword: bigint;
-  workspaceName: string; version: bigint; method: AuthMethod; issued: string; expires: string;
+  workspaceName: string; version: bigint; method: AuthMethod; mfaAt: string | null; issued: string; expires: string;
   shopId: string | null; shopName: string | null; etsyShopId: string;
   source: string; archived: string | null; created: string; updated: string;
 };
@@ -255,13 +261,13 @@ async function verifiedSnapshot(token: string | null | undefined, rememberShops:
     SELECT a.email, a.displayName, a.firstName, a.lastName, a.googleEmail,
            a.emailVerifiedAt IS NOT NULL AS verified, COALESCE(a.googleSubject, '') <> '' AS linked,
            COALESCE(a.passwordHash, '') <> '' AS hasPassword, w.name AS workspaceName,
-           s.accountVersion AS version, s.method, CAST(s.createdAt AS TEXT) AS issued,
+           s.accountVersion AS version, s.method, CAST(s.mfaVerifiedAt AS TEXT) AS mfaAt, CAST(s.createdAt AS TEXT) AS issued,
            CAST(s.expiresAt AS TEXT) AS expires, sh.id AS shopId, sh.name AS shopName,
            sh.etsyShopId, sh.source, CAST(sh.archivedAt AS TEXT) AS archived,
            CAST(sh.createdAt AS TEXT) AS created, CAST(sh.updatedAt AS TEXT) AS updated
       FROM AuthSession s
       JOIN AuthAccount a ON a.id = s.accountId AND a.sessionVersion = s.accountVersion
-      JOIN AuthMembership m ON m.accountId = s.accountId AND m.workspaceId = s.workspaceId AND m.role = 'owner'
+      JOIN AuthMembership m ON m.accountId = s.accountId AND m.workspaceId = s.workspaceId AND m.role = 'owner' AND m.suspendedAt IS NULL
       JOIN AuthWorkspace w ON w.id = m.workspaceId
       LEFT JOIN AuthWorkspaceShop sh ON sh.workspaceId = w.id
      WHERE s.tokenHash = ${tokenHash} AND s.accountId = ${accountId} AND s.workspaceId = ${workspaceId}
@@ -269,12 +275,12 @@ async function verifiedSnapshot(token: string | null | undefined, rememberShops:
          OR (s.method = 'google' AND COALESCE(a.googleSubject, '') <> ''))
      ORDER BY sh.archivedAt, sh.createdAt, sh.id`;
   const row = rows[0];
-  if (!row || !(sessionDate(row.expires).getTime() > Date.now())) return null;
+  if (!row || (requiresMfa() && (!row.mfaAt || !Number(row.verified))) || !(sessionDate(row.expires).getTime() > Date.now())) return null;
   const session: AuthSession = {
     sub: accountId, accountId, workspaceId, workspaceName: row.workspaceName, role: "owner",
     email: row.email, displayName: row.displayName, ...profileNames(row), emailVerified: !!Number(row.verified),
     googleEmail: row.googleEmail, googleLinked: !!Number(row.linked), hasPassword: !!Number(row.hasPassword),
-    version: Number(row.version), tokenHash, method: row.method, createdAt: sessionDate(row.issued),
+    version: Number(row.version), tokenHash, method: row.method, mfaVerifiedAt: row.mfaAt ? sessionDate(row.mfaAt) : null, createdAt: sessionDate(row.issued),
     legacyAccess: accountId === OWNER_ID && workspaceId === OWNER_WORKSPACE_ID,
   };
   if (rememberShops && !needsEmailVerification(session)) {

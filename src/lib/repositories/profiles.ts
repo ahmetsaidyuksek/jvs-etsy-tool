@@ -1,3 +1,4 @@
+import { invalidateShopData } from "@/lib/scoped-data";
 import "server-only";
 import { getBusinessScope } from "@/lib/business-scope";
 import { prisma, sharedPrisma } from "@/lib/db";
@@ -219,12 +220,16 @@ async function withKnownCatalog<T extends ParsedProfileInput>(p: T): Promise<T> 
 export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
   const parsed = await withKnownCatalog(profileInputSchema.parse(input));
   try {
-    const { shop, workspaceId } = await getBusinessScope();
+    const scope = await getBusinessScope();
+    const { shop, workspaceId } = scope;
     const data = toData(parsed);
     const overrides = JSON.stringify({
       shippingProfileId: data.shippingProfileId, returnPolicyId: data.returnPolicyId,
       readinessStateId: data.readinessStateId, productionPartnerIds: data.productionPartnerIds,
     });
+    if (shop?.source === "managed") {
+      Object.assign(data, { shippingProfileId: null, returnPolicyId: null, readinessStateId: null, productionPartnerIds: "[]" });
+    }
     const created = await prisma.$transaction(async tx => {
       const row = await tx.listingProfile.create({ data });
       if (shop?.source === "managed") {
@@ -232,7 +237,8 @@ export async function createProfile(input: ProfileInput): Promise<ProfileDTO> {
       }
       return row;
     });
-    return toDTO(created);
+    invalidateShopData(scope);
+    return toDTO(await prisma.listingProfile.findUniqueOrThrow({ where: { id: created.id } }));
   } catch (err) {
     if (isUniqueViolation(err)) throw new ProfileError("A profile with this name already exists.");
     throw err;
@@ -243,7 +249,31 @@ export async function updateProfile(id: string, input: ProfileInput): Promise<Pr
   const parsed = await withKnownCatalog(profileInputSchema.parse(input));
   try {
     const before = await sharedPrisma.listingProfile.findUnique({ where: { id } });
-    const row = await prisma.listingProfile.update({ where: { id }, data: toData(parsed, before ?? undefined) });
+    const scope = await getBusinessScope();
+    if (!scope.shop || !before || scope.shop.id !== before.homeShopId) return null;
+    const data = toData(parsed, before);
+    const { workspaceId, shop } = scope;
+    if (shop.source === "managed") {
+      // The base template must never retain a second shop's Etsy policy IDs.
+      const where = { workspaceId, shopRecordId: shop.id, profileId: id };
+      const config = await prisma.shopProfileConfig.findFirst({ where });
+      const overrides = JSON.stringify({
+        ...(config ? JSON.parse(config.overrides) : {}),
+        shippingProfileId: data.shippingProfileId, returnPolicyId: data.returnPolicyId,
+        readinessStateId: data.readinessStateId, productionPartnerIds: data.productionPartnerIds,
+      });
+      Object.assign(data, { shippingProfileId: null, returnPolicyId: null, readinessStateId: null, productionPartnerIds: "[]" });
+      await prisma.$transaction(async tx => {
+        await tx.listingProfile.update({ where: { id }, data });
+        await tx.shopProfileConfig.upsert({
+          where: { workspaceId_shopRecordId_profileId: where }, create: { ...where, overrides }, update: { overrides },
+        });
+      });
+      invalidateShopData(scope);
+    } else {
+      await prisma.listingProfile.update({ where: { id }, data });
+    }
+    const row = await prisma.listingProfile.findUniqueOrThrow({ where: { id } });
     // Profil adi degistiyse Drive klasoru de yeniden adlandirilir (en iyi caba).
     if (before?.driveFolderId && before.name !== row.name) await renameProfileFolder(before.driveFolderId, row.name);
     return toDTO(row);

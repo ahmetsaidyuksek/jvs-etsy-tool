@@ -1,5 +1,6 @@
+import { availableProfiles } from "@/lib/profiles/availability";
+import { selectedShop, validateShopSections } from "@/lib/sections/remote";
 import "server-only";
-import { bindShopSection } from "@/lib/sections/shop-binding";
 import { loadCatalogRegistry } from "@/lib/brand-catalog/tree";
 import { parseProfileModels } from "@/lib/brand-catalog/multi-profile";
 import { createHash, randomUUID } from "node:crypto";
@@ -20,7 +21,6 @@ import { VIDEO_MAX_BYTES, VIDEO_MIME_TYPES } from "@/lib/etsy/limits";
 import { toEtsyQuestions } from "@/lib/personalization";
 import type { ListingDTO } from "@/lib/listing-types";
 import { getListing, recordEtsyListingCreated } from "@/lib/repositories/listings";
-import { recordEtsySectionCreated } from "@/lib/repositories/sections";
 import { getListingDefaults } from "@/lib/settings";
 import { DriveError } from "@/lib/drive/errors";
 import { SyncError } from "./errors";
@@ -124,7 +124,6 @@ type ImageFile = { filename: string; contentType: string; size: number | null; r
 type VideoFile = { filename: string; contentType: string; size: number | null; data: Buffer | null };
 
 interface PushOps {
-  createShopSection(title: string): Promise<Id>;
   createDraftListing(input: CreateDraftListingInput): Promise<Id>;
   updateListing(id: Id, input: UpdateListingInput): Promise<void>;
   updateInventory(id: Id, input: UpdateInventoryInput): Promise<void>;
@@ -143,7 +142,6 @@ interface PushOps {
 function realOps(api: EtsyApi): PushOps {
   const n = (v: Id) => Number(v);
   return {
-    createShopSection: async (title) => (await api.createShopSection(title)).shop_section_id,
     createDraftListing: async (input) => (await api.createDraftListing(input)).listing_id,
     updateListing: async (id, input) => void (await api.updateListing(n(id), input)),
     updateInventory: async (id, input) => void (await api.updateListingInventory(n(id), input)),
@@ -184,7 +182,6 @@ function planOps(shop: Id, rec: Recorder): PushOps {
   let imageSeq = 0;
   const w = (spec: EtsyRequestSpec, note?: string) => rec.record(spec, false, note);
   return {
-    createShopSection: async (title) => (w(req.createShopSection(shop, title)), "{shop_section_id}"),
     createDraftListing: async (input) => (w(req.createDraftListing(shop, input)), "{listing_id}"),
     updateListing: async (id, input) => w(req.updateListing(shop, id, input)),
     updateInventory: async (id, input) => w(req.updateListingInventory(id, input)),
@@ -240,6 +237,8 @@ function imageFileName(meta: MediaMeta, index: number, ext: string): string {
  */
 async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<PushPlan> {
   const { api, media } = deps;
+  const { shop: target } = await selectedShop();
+  if (deps.shopId !== target.etsyShopId) throw new SyncError("Shop selection changed.");
   const listingMaybe = await getListing(localId);
   if (!listingMaybe) throw new SyncError("Listing not found.");
   const listing: ListingDTO = listingMaybe;
@@ -251,12 +250,21 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   const row: NonNullable<typeof rowMaybe> = rowMaybe;
   const defaults = await getListingDefaults();
   const sectionRow = listing.sectionId ? await prisma.section.findUnique({ where: { id: listing.sectionId } }) : null;
+  if (listing.sectionId && !sectionRow) throw new SyncError("Design folder unavailable in the selected shop.");
   // Sablon kodlari ({sku}, {section}, {designs}) gonderim anindaki guncel SKU/bolum verisiyle cozulur
   const skuRow = listing.skuId
-    ? await prisma.sku.findUnique({ where: { id: listing.skuId }, select: { code: true, _count: { select: { designs: true } } } })
+    ? await prisma.sku.findUnique({ where: { id: listing.skuId }, select: { code: true, sectionId: true, _count: { select: { designs: true } } } })
     : null;
   await loadCatalogRegistry();
   const profileRow = listing.profileId ? await prisma.listingProfile.findUnique({ where: { id: listing.profileId }, select: { catalogStyle: true, catalogModels: true } }) : null;
+  if ((listing.skuId && !skuRow) || (listing.profileId && !profileRow) ||
+      (sectionRow && skuRow && skuRow.sectionId !== sectionRow.id)) {
+    throw new SyncError("Listing resources unavailable for this shop.");
+  }
+  if (listing.profileId && !(await availableProfiles([listing.profileId])).has(listing.profileId)) {
+    throw new SyncError("Profile catalog unavailable for this shop.");
+  }
+  const etsySectionId = listing.etsySectionOverride ?? sectionRow?.etsySectionId ?? undefined;
   const template = { skuCode: skuRow?.code ?? listing.sku, sectionName: sectionRow?.name ?? null, designCount: skuRow?._count.designs ?? null, catalogStyle: profileRow?.catalogStyle ?? null, catalogModels: parseProfileModels(profileRow?.catalogModels) };
 
   const steps: PlanStep[] = STEP_IDS.map((id) => ({ id, title: STEP_TITLES[id], requests: [], alternatives: [], notes: [] }));
@@ -290,7 +298,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   // Kimlik ve sahiplik: iceri aktarilan ilan hicbir zaman gonderilmez.
   const baseResolved = resolveListing(listing, {
     defaults,
-    etsySectionId: sectionRow?.etsySectionId ?? undefined,
+    etsySectionId,
     template,
   });
   if (listing.origin === "imported") {
@@ -375,6 +383,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   }
 
   // Varyasyon gorselleri idempotent (tam degistirme) ve hata verse de gonderimi bozmaz: onceki denemede "tamam" sayilsa da her seferinde yeniden denenir.
+  completed.delete("section");
   completed.delete("variationImages");
   // Ceviriler de her gonderimde yeniden gonderilir (idempotent PUT; hata gonderimi bozmaz).
   completed.delete("translations");
@@ -396,21 +405,11 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   }
 
   let etsyId: Id | null = row.etsyListingId ? Number(row.etsyListingId) : null;
-  let etsySectionId: Id | null = sectionRow?.etsySectionId ? Number(sectionRow.etsySectionId) : null;
-  let resolved: ResolvedListing = baseResolved;
+  const resolved: ResolvedListing = baseResolved;
   let personalizationMode: PersonalizationMode = completed.has("personalization") ? (prev?.personalizationMode ?? "none") : "none";
   let finalImageCount = locals.length;
   /** Yerel gorsel kimligi -> Etsy gorsel kimligi (ya da deneme yer tutucusu); varyasyon gorselleri icin */
   const imageRefById = new Map<string, string>();
-
-  const withSection = (r: ResolvedListing): ResolvedListing => {
-    if (etsySectionId == null) return r;
-    return {
-      ...r,
-      create: r.create ? { ...r.create, shop_section_id: etsySectionId as number } : r.create,
-      update: { ...r.update, shop_section_id: etsySectionId as number },
-    };
-  };
 
   async function runStep(id: StepId, fn: () => Promise<void>) {
     current = id;
@@ -442,31 +441,17 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
   async function body() {
     // 1) Bolum
     await runStep("section", async () => {
-      if (!sectionRow) {
-        stepOf("section").skipped = "Listing has no section.";
+      if (!etsySectionId) {
+        stepOf("section").skipped = "No Etsy section assigned.";
         return;
       }
-      if (sectionRow.etsySectionId) {
-        stepOf("section").notes.push(`Assign existing Etsy section #${sectionRow.etsySectionId} (${sectionRow.origin === "imported" ? "imported, assign only" : "app-created section"}).`);
-        return;
-      }
-      if (sectionRow.origin !== "app") throw new SyncError("Section is unlinked and was not created by this app.");
       noteRead(req.getShopSections(shop));
-      const remote = await api.getShopSections();
-      const title = sectionRow.name.trim().toLowerCase();
-      const same = remote.find((s) => (s.title ?? "").trim().toLowerCase() === title);
-      if (same) {
-        // Etsy'de ayni adli bolum zaten var: yenisi olusturulmaz; atanir ve "imported" olarak baglanir (degistirilmez).
-        etsySectionId = same.shop_section_id;
-        stepOf("section").notes.push(`Etsy section "${same.title}" already exists (#${same.shop_section_id}). Assign it as an import.`);
-        if (!dry) await bindShopSection(sectionRow.id, String(same.shop_section_id), "imported");
-        return;
+      const remote = validateShopSections(await api.getShopSections(), target.etsyShopId);
+      if (!remote.some(row => row.id === etsySectionId)) {
+        throw new SyncError("The linked Etsy section is unavailable for this shop.");
       }
-      const created = await ops.createShopSection(sectionRow.name.trim());
-      etsySectionId = created;
-      if (!dry) await recordEtsySectionCreated(sectionRow.id, created);
+      stepOf("section").notes.push(`Assign Etsy section #${etsySectionId}.`);
     });
-    resolved = withSection(resolveListing(listing, { defaults, etsySectionId: undefined, template }));
 
     // 2) Ilan (olustur ya da guncelle)
     await runStep("listing", async () => {

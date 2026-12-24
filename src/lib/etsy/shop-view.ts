@@ -9,7 +9,7 @@ import { listWorkspaceShops } from "./shop-registry";
 export const SHOP_VIEW_COOKIE = "jvs_shop_view";
 export const ALL_SHOPS = "all";
 type Shop = { id: string; source: string; archivedAt: Date | null };
-type ShopView = { selectedId: string | null; legacyBusiness: boolean };
+type ShopView = { groupId?:string; groupName?:string; selectedId: string | null; legacyBusiness: boolean };
 type Principal = Pick<AuthSession, "tokenHash" | "legacyAccess">;
 
 // A preference is never an authorization grant. Revalidate against the active
@@ -48,12 +48,17 @@ export async function decodeShopView(session: Principal, value: string | undefin
 
 export async function readShopState(session: AuthSession, preferenceCookie: string | undefined) {
   const [shops, preference] = await Promise.all([listWorkspaceShops(session), decodeShopView(session, preferenceCookie)]);
+  if(preference?.startsWith("group:")){
+    const {listShopGroups}=await import("@/lib/shop-groups");
+    const group=(await listShopGroups(session.workspaceId)).find(g=>g.id===preference.slice(6));
+    if(group) return {shops:shops.filter(s=>group.shopIds.includes(s.id)),view:{groupId:group.id,groupName:group.name,selectedId:ALL_SHOPS,legacyBusiness:false} as ShopView};
+  }
   return { shops, view: resolveShopView(shops, preference, session.legacyAccess) };
 }
 
 // The browser receives only a digest, never the session token or its database key.
 export function mutationScope(session: AuthSession, view: ShopView) {
-  return createHash("sha256").update(JSON.stringify([session.tokenHash, session.workspaceId, view.selectedId, view.legacyBusiness])).digest("hex");
+  return createHash("sha256").update(JSON.stringify([session.tokenHash, session.workspaceId, view.selectedId, view.legacyBusiness, view.groupId])).digest("hex");
 }
 
 export async function assertMutationScope(session: AuthSession, view: ShopView) {

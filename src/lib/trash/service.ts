@@ -180,6 +180,12 @@ export async function deleteToTrash(
     throw new TrashError(await tr("shops.choose"));
   }
   const first = await buildPlan(prisma, req);
+  for(const kind of ["Section","ListingProfile","LibraryMockup"] as const){
+    const ids=rowsOf(first.snapshot,kind).map(row=>String(row.id));
+    if(ids.length && await prisma.resourceGrant.count({where:{kind,resourceId:{in:ids}}})){
+      throw new TrashError("Shared resource. Review affected shops and remove its links in Shared Library first.");
+    }
+  }
   let etsyDeleted: DraftCandidate[] = [];
   let skipped: DraftSkip[] = [];
   if (opts.deleteEtsyDrafts && first.etsyCandidates.length > 0) {
@@ -195,6 +201,10 @@ export async function deleteToTrash(
     const result = await prisma.$transaction(
       async (tx) => {
         const p = await buildPlan(tx, req, keep);
+        for(const kind of ["Section","ListingProfile","LibraryMockup"] as const){
+          const ids=rowsOf(p.snapshot,kind).map(row=>String(row.id));
+          if(ids.length && await tx.resourceGrant.count({where:{kind,resourceId:{in:ids}}}))throw new TrashError("Resource is shared");
+        }
         const inPlan = new Set(rowsOf(p.snapshot, "Listing").map((r) => String(r.id)));
         const draftsDeleted = etsyDeleted.filter((d) => inPlan.has(d.listingId));
         const now = ports.now();

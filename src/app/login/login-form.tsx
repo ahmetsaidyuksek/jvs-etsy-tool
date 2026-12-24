@@ -24,7 +24,7 @@ export function LoginForm({ registration, registrationOpen, googleConfigured, ot
   const params = useSearchParams();
   const next = params.get("next") ?? "/";
   const googleError = params.get("google");
-  const error = googleError === "not-linked" ? t("login.googleNotLinked") : googleError ? t("login.googleFailed") : null;
+  const error = params.get("challenge") === "expired" ? t("login.mfaExpired") : googleError === "not-linked" ? t("login.googleNotLinked") : googleError ? t("login.googleFailed") : null;
 
   if (registration && !registrationOpen) return <div className="space-y-4">
     <p role="status" className="text-sm text-muted-foreground">{t("login.registrationClosed")}</p>
@@ -76,7 +76,7 @@ export function LoginForm({ registration, registrationOpen, googleConfigured, ot
     </form>}
     <div className="space-y-2 border-t pt-4">
       <p className="text-center text-sm text-muted-foreground">{registration ? t("login.haveAccount") : t("login.noAccount")}</p>
-      <Link className={buttonVariants({ variant: "outline", className: "w-full h-11" })} href={registration ? "/login" : "/register"}>{registration ? t("login.submit") : t("login.createAccount")}</Link>
+      <Link className={buttonVariants({ variant: "outline", className: "w-full h-11" })} href={(registration ? "/login" : "/register") + (next === "/invitation" ? "?next=/invitation" : "")}>{registration ? t("login.submit") : t("login.createAccount")}</Link>
     </div>
   </div>;
 }

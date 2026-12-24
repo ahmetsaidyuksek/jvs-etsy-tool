@@ -1,5 +1,7 @@
 "use server";
 
+import { cookies } from "next/headers";
+import { canRegisterByInvitation } from "@/lib/team/invite";
 import { redirect } from "next/navigation";
 import { getSession, createSession, deleteSession, requestIp } from "@/lib/auth";
 import { allowAuthAttempt, canRegister, verifyAccountEmail, resetPasswordWithCode } from "@/lib/auth/store";
@@ -19,7 +21,7 @@ async function requestCode(formData: FormData, purpose: OtpPurpose): Promise<Ema
   if (!email) return {error:t("login.invalidEmail")};
   try {
     if (!await allowAuthAttempt(await requestIp())) return {error:t("login.rateLimited"),email};
-    if (purpose==="register" && !await canRegister()) return {error:t("login.registrationClosed")};
+    if (purpose==="register" && !await canRegister() && !await canRegisterByInvitation((await cookies()).get("team-invitation")?.value, email)) return {error:t("login.registrationClosed")};
     const account=purpose==="verify" ? null : await prisma.authAccount.findUnique({where:{email},select:{id:true}});
     // Keep the response generic for an existing registration or unknown reset email.
     if ((purpose==="register" && account) || (purpose==="reset" && !account)) return {email,sent:true};

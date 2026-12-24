@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
 import type { Prisma } from "@/generated/prisma/client";
 import { shopsForRequest, invalidateRequestShops, type AuthSession } from "@/lib/auth/store";
-import { requiresEmailVerification } from "@/lib/auth/email-policy";
+import { requiresMfa, requiresEmailVerification } from "@/lib/auth/email-policy";
 import { OWNER_WORKSPACE_ID, WorkspaceShopError } from "@/lib/workspace";
 import type { EtsyTokens, EtsyTokenStore } from "@/lib/etsy/client";
 import { isShopId } from "@/lib/etsy/workspace-shop";
@@ -26,9 +26,10 @@ export async function authorizeShopSession(db: Db, principal: Principal) {
   const row = await db.authSession.findFirst({
     where: {
       tokenHash, accountId, workspaceId, accountVersion: version, expiresAt: { gt: new Date() },
+      ...(requiresMfa() ? { mfaVerifiedAt:{not:null} } : {}),
       account: {
         sessionVersion: version,
-        memberships: { some: { workspaceId, role: "owner" } },
+        memberships: { some: { workspaceId, role: "owner", suspendedAt:null } },
         ...(requiresEmailVerification() ? { emailVerifiedAt: { not: null } } : {}),
       },
     },

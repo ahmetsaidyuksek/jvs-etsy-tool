@@ -3,8 +3,8 @@
 import Link from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import { AccountMenu, type SidebarProfile } from "@/components/account-menu";
-import { ShopSwitcher, type ShopMenuEntry } from "@/components/shop-switcher";
-import { Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ShopSwitcher, type ShopMenuEntry, type SwitcherOptions } from "@/components/shop-switcher";
+import { FolderCog, Library, Users, ClipboardList, Store, HardDrive, Truck, Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_GROUPS, isNavActive, type NavGroup, type NavItem } from "@/lib/nav";
 import { useT } from "@/lib/i18n/client";
@@ -28,6 +28,7 @@ function toggleCollapsed() {
 }
 
 type SidebarNavProps = {
+  switcher: SwitcherOptions;
   profile: SidebarProfile;
   shops: ShopMenuEntry[];
   selectedId: string | null;
@@ -40,7 +41,7 @@ type SidebarNavProps = {
 
 function NavLink({ item, pathname, onNavigate, desktop, disabled=false }: { item: NavItem; pathname: string; onNavigate?: () => void; desktop: boolean; disabled?:boolean }) {
   const t = useT();
-  const isActive = isNavActive(pathname, item.href);
+  const isActive = isNavActive(pathname, item.href.split(/[?#]/)[0]) && !item.href.includes("?view=") && !item.href.includes("#");
   const Icon = item.icon;
   const label = t(item.labelKey);
 
@@ -78,24 +79,46 @@ function NavLink({ item, pathname, onNavigate, desktop, disabled=false }: { item
   );
 }
 
-export function SidebarNav({ profile, shops, selectedId, legacyBusiness=false, onNavigate, desktop = false }: SidebarNavProps) {
+export function SidebarNav({ profile, switcher, shops, selectedId, legacyBusiness=false, onNavigate, desktop = false }: SidebarNavProps) {
   const pathname = usePathname();
   const t = useT();
-  const groups:NavGroup[]=NAV_GROUPS;
+  const single = selectedId !== null && selectedId !== "all";
+  const group = switcher.groups.find(g => g.id === switcher.groupId);
+  const items = NAV_GROUPS.flatMap(g => g.items);
+  const byPath = (path: string) => items.find(i => i.href === path)!;
+  const upper = [byPath("/"), byPath("/listings"), byPath("/sales")];
+  if (single || legacyBusiness) upper.push(byPath("/sections"), byPath("/designs"), byPath("/profiles"),
+    byPath("/mockup-templates"), { ...byPath("/settings"), labelKey: "shopGroups.shopSettings" });
+  else if (group) upper.push({ href: "/groups?id=" + encodeURIComponent(group.id), label: "Group Settings", labelKey: "shopGroups.settings", icon: FolderCog });
+  const groups: NavGroup[] = [
+    { id: "main", items: upper },
+    { id: "product", titleKey: "shopGroups.resources", items: [
+      byPath("/catalog"), byPath("/colors"),
+      { href: "/library?view=CatalogSupplier", label: "Suppliers & Partners", labelKey: "shopGroups.partners", icon: Truck },
+      { href: "/library", label: "Shared Library", labelKey: "shopGroups.library", icon: Library },
+      { href: "/settings#drive", label: "Google Drive", labelKey: "shopGroups.drive", icon: HardDrive },
+    ]},
+    { id: "system", pinnedBottom: true, items: [
+      { href: "/workspace", label: "Workspace", labelKey: "shops.workspaceShops", icon: Store },
+      { href: "/team", label: "Team", labelKey: "shopGroups.team", icon: Users },
+      { href: "/assigned", label: "Assigned", labelKey: "shopGroups.assigned", icon: ClipboardList },
+      ...NAV_GROUPS.filter(g => g.pinnedBottom).flatMap(g => g.items).filter(i => !single || i.href !== "/settings"),
+    ]},
+  ];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ShopSwitcher shops={shops} selectedId={selectedId} desktop={desktop} onNavigate={onNavigate}/>
+      <ShopSwitcher {...switcher} shops={shops} selectedId={selectedId} desktop={desktop} onNavigate={onNavigate}/>
       <nav className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3", desktop && "sb-collapsed:gap-2 sb-collapsed:px-2")}>
         {groups.filter((group) => !group.pinnedBottom).map((group) => (
-          <div key={group.id} className="flex flex-col gap-0.5">
+          <div key={group.id} className={cn("flex flex-col gap-0.5",group.id === "product" && "mt-auto border-t pt-3")}>
             {group.titleKey && (
               <h2 className={cn("px-3 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground", desktop && "sb-collapsed:sr-only")}>
                 {t(group.titleKey)}
               </h2>
             )}
             {group.items.map((item) => (
-              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} desktop={desktop} disabled={!accessiblePath(item.href, selectedId, legacyBusiness)}/>
+              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} desktop={desktop} disabled={!accessiblePath(item.href.split(/[?#]/)[0], selectedId, legacyBusiness)}/>
             ))}
           </div>
         ))}
@@ -106,7 +129,7 @@ export function SidebarNav({ profile, shops, selectedId, legacyBusiness=false, o
 }
 
 /** Fixed left sidebar, visible on md and up. Daraltilabilir (yalnizca ikonlar). */
-export function AppSidebar({profile,shops,selectedId,legacyBusiness=true,isolated=false}:{profile:SidebarProfile;shops:ShopMenuEntry[];selectedId:string|null;legacyBusiness?:boolean;isolated?:boolean}) {
+export function AppSidebar({profile,switcher,shops,selectedId,legacyBusiness=true,isolated=false}:{profile:SidebarProfile;switcher:SwitcherOptions;shops:ShopMenuEntry[];selectedId:string|null;legacyBusiness?:boolean;isolated?:boolean}) {
   const t = useT();
   return (
     <aside data-slot="app-sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-(--sidebar-w) flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
@@ -131,7 +154,7 @@ export function AppSidebar({profile,shops,selectedId,legacyBusiness=true,isolate
           <span className="sr-only hidden sb-collapsed:inline">{t("nav.expand")}</span>
         </button>
       </div>
-      <SidebarNav profile={profile} shops={shops} selectedId={selectedId} legacyBusiness={legacyBusiness} isolated={isolated} desktop />
+      <SidebarNav switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} legacyBusiness={legacyBusiness} isolated={isolated} desktop />
     </aside>
   );
 }

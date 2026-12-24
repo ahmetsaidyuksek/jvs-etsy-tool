@@ -35,6 +35,7 @@ const idSchema = z.string().min(1).max(64);
 
 function refresh(id?: string) {
   revalidatePath("/sections");
+  revalidatePath("/designs");
   revalidatePath("/mockup");
   if (id) revalidatePath(`/sections/${id}`);
 }

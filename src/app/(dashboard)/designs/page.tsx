@@ -1,3 +1,4 @@
+import { DesignFolders } from "@/components/designs/design-folders";
 import Link from "@/components/ui/navigation-link";
 import { ArrowLeft } from "lucide-react";
 import { Suspense } from "react";
@@ -19,6 +20,13 @@ async function DesignsContent({searchParams}:{searchParams:Search}) {
   await requireOwnerWorkspaceSession();
   const {t}=await getT();
   const query=await searchParams;
+  if(query.view==="folders") return <>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-semibold tracking-tight">{t("sections.folders")}</h1>
+      <Link href="/designs" className={buttonVariants({ variant:"outline" })}><ArrowLeft className="size-4"/>{t("designLibrary.back")}</Link>
+    </div>
+    <DesignFolders />
+  </>;
   if(query.view==="upload"){
     const [sections,drive]=await Promise.all([listSections(),getConnectionInfo()]);
     const active=sections.filter(s=>s.isActive).map(s=>({id:s.id,name:s.name,code:s.code,nextSkuNumber:s.nextSkuNumber,freeSkuNumbers:s.freeSkuNumbers}));
@@ -40,6 +48,7 @@ async function DesignsContent({searchParams}:{searchParams:Search}) {
   });
   return <>
     <div><h1 className="text-2xl font-semibold tracking-tight">{t("nav.items.designs")}</h1><p className="text-muted-foreground">{t("designLibrary.subtitle")}</p></div>
+    <Link href="/designs?view=folders" className={buttonVariants({ variant:"outline" })}>{t("sections.folders")}</Link>
     <DesignSections sections={sections.map(s=>({id:s.id,name:s.name,code:s.code,isActive:s.isActive,skuCount:s._count.skus,previewSkuIds:s.skus.map(sku=>sku.id)}))}/>
   </>;
 }

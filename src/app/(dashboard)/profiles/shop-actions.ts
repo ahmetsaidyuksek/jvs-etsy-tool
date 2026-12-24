@@ -1,10 +1,12 @@
 "use server";
 
+import { loadEtsyOptions } from "@/lib/etsy/load-options";
+
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/lib/auth";
 import { invalidateShopData } from "@/lib/scoped-data";
 import { getBusinessScope } from "@/lib/business-scope";
-import { prisma, sharedPrisma } from "@/lib/db";
+import { prisma } from "@/lib/db";
 import { toCents } from "@/lib/listing-types";
 import { profileInputSchema } from "@/lib/profiles/types";
 import { rowToModel } from "@/lib/variations/legacy";
@@ -15,7 +17,7 @@ export async function saveShopConfig(profileId: string, expectedShop: string, fo
   const scope = await getBusinessScope();
   const { shopRecordId, workspaceId } = scope;
   if (!shopRecordId || shopRecordId !== expectedShop) throw new Error("Shop changed. Reload the profile.");
-  const profile = await sharedPrisma.listingProfile.findUnique({ where: { id: profileId } });
+  const profile = await prisma.listingProfile.findUnique({ where: { id: profileId } });
   if (!profile) throw new Error("Profile not found.");
   const patch: ShopOverrides = {};
   for (const key of shopFields) {
@@ -46,6 +48,17 @@ export async function saveShopConfig(profileId: string, expectedShop: string, fo
         break;
       default:
         patch[key] = fields[key].parse(value);
+    }
+  }
+  // A stale form may contain valid numeric identifiers from a different
+  // shop. Resolve them against this shop's own policy and partner lists.
+  if (patch.shippingProfileId || patch.returnPolicyId || patch.readinessStateId || patch.productionPartnerIds) {
+    const options = await loadEtsyOptions();
+    const valid = (value: unknown, list: { value: string }[]) => !value || list.some(option => option.value === value);
+    const partners: string[] = JSON.parse(String(patch.productionPartnerIds ?? "[]"));
+    if (!valid(patch.shippingProfileId, options.shippingProfiles) || !valid(patch.returnPolicyId, options.returnPolicies) ||
+        !valid(patch.readinessStateId, options.readinessStates) || partners.some(id => !valid(id, options.productionPartners))) {
+      throw new Error("Unavailable settings for this shop.");
     }
   }
   const amounts: ShopAmounts = {};

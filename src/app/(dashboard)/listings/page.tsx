@@ -189,7 +189,7 @@ function ListingsSkeleton() {
 
 async function ListingsPageContent({searchParams}:PageProps){
   const session=await requireAccountSession(),state=await currentShopState(session);
-  if(!state.shops.some(shop => shop.id === state.view.selectedId && !shop.archivedAt))return <ScopedListings session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>;
+  if(!state.shops.some(shop => shop.id === state.view.selectedId && !shop.archivedAt))return <ScopedListings groupName={state.view.groupName} session={session} shops={state.shops} selectedId={state.view.selectedId} params={await searchParams}/>;
   const selected = state.shops.find(shop => shop.id === state.view.selectedId);
   return (
     <div className="mx-auto w-full max-w-[1800px] min-w-0 space-y-5">

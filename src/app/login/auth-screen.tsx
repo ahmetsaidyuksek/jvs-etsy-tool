@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Image from "next/image";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,7 +27,7 @@ export async function AuthBody({ registration = false, emailFlow }: { registrati
       if(emailFlow==="verify") destination=!session?"/login":needsEmailVerification(session)?null:session.legacyAccess?"/":"/workspace";
       else if(emailFlow==="reset") destination=requiresEmailVerification()?null:"/login";
       else destination = session ? (needsEmailVerification(session)?"/verify-email":session.legacyAccess ? "/" : "/workspace") : null;
-      signup = open;
+      signup = open || !!(await cookies()).get("team-invitation")?.value;
     } catch { ready = false; }
   }
   if (destination) redirect(destination);

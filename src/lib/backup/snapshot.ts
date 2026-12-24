@@ -101,6 +101,11 @@ export async function workspaceScope(tx: Tx, workspaceId: string): Promise<Selle
 
 export function checkSellerRow(name: SellerTable, row: Row, scope: SellerScope) {
   if (row.workspaceId !== scope.workspaceId) throw new Error("Invalid backup workspace");
+  if (row.homeShopId && !scope.shops.some(shop=>shop.id===row.homeShopId)) throw new Error("Invalid resource owner");
+  if (name==="ShopGroup") {
+    const ids:unknown=JSON.parse(String(row.shopIds));
+    if(!Array.isArray(ids)||ids.some(id=>!scope.shops.some(shop=>shop.id===id))) throw new Error("Invalid group membership");
+  }
   if ("shopRecordId" in row) {
     const shared = ["ActivityLog", "TrashEntry", "Notification"].includes(name) && row.shopRecordId === "";
     if (!shared && !scope.shops.some(shop => shop.id === row.shopRecordId)) {
@@ -148,6 +153,11 @@ export async function checkSellerLinks(tx: Tx, tables: Record<string, BackupTabl
       (tables.Section.rows.some(row => row.etsySectionId != null) ||
        tables.ListingProfile.rows.some(row => row.shippingProfileId || row.returnPolicyId || row.readinessStateId))) {
     throw new Error("Unbound legacy records require manual review");
+  }
+  const targets = new Set([...scope.shops.map(s=>"shop:"+s.id), ...tables.ShopGroup.rows.map(g=>"group:"+g.id)]);
+  for (const row of tables.ResourceGrant.rows) {
+    if (!targets.has(String(row.target)) || !["Section","ListingProfile","LibraryMockup","CatalogModel","MockupColor","CatalogSupplier"].includes(String(row.kind)) ||
+        !tables[String(row.kind)].rows.some(r=>r.id===row.resourceId)) throw new Error("Invalid shared resource");
   }
   for (const row of tables.Notification.rows) {
     if (typeof row.accountId !== "string" || !members.has(row.accountId)) throw new Error("Unknown notification owner");

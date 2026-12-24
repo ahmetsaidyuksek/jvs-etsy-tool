@@ -48,7 +48,7 @@ export function DesignSections({ sections }: { sections: DesignSection[] }) {
       {sections.length === 0 ? (
         <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
           <p>{t("sections.emptyTitle")}</p>
-          <Link href="/sections" className="mt-2 inline-block font-medium underline underline-offset-4">{t("nav.items.sections")}</Link>
+          <Link href="/designs?view=folders" className="mt-2 inline-block font-medium underline underline-offset-4">{t("sections.folders")}</Link>
         </div>
       ) : shown.length === 0 ? (
         <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">{t("gen.noMatch")}</p>

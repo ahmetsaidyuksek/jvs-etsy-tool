@@ -1,3 +1,4 @@
+import { selectedShop, readSectionSnapshot } from "@/lib/sections/remote";
 import Link from "@/components/ui/navigation-link";
 import { parseProfileModels } from "@/lib/brand-catalog/multi-profile";
 import { getCatalogStyle } from "@/lib/brand-catalog/tree";
@@ -121,13 +122,15 @@ function SyncInfo({ listing, t, locale }: { listing: ListingDTO; t: TFunction; l
 
 async function EditListingContent({ listing }: { listing: ListingDTO }) {
   const { t, locale } = await getT();
-  const [defaults, options, profile, skuRow, sectionRow, readiness] = await Promise.all([
+  const { workspaceId, shop } = await selectedShop();
+  const [defaults, options, profile, skuRow, sectionRow, readiness, remote] = await Promise.all([
     getListingDefaults(),
     loadEtsyOptions(),
     listing.profileId ? prisma.listingProfile.findUnique({ where: { id: listing.profileId }, select: { name: true, catalogStyle: true, catalogModels: true } }) : null,
     listing.skuId ? prisma.sku.findUnique({ where: { id: listing.skuId }, select: { code: true, _count: { select: { designs: true } } } }) : null,
-    listing.sectionId ? prisma.section.findUnique({ where: { id: listing.sectionId }, select: { name: true } }) : null,
+    listing.sectionId ? prisma.section.findUnique({ where: { id: listing.sectionId }, select: { name: true, etsySectionId: true } }) : null,
     computeReadiness([listing], t),
+    readSectionSnapshot(workspaceId, shop.id),
   ]);
   const readinessResult = readiness.get(listing.id);
   const catalogModel = await getCatalogStyle(profile?.catalogStyle);
@@ -190,6 +193,9 @@ async function EditListingContent({ listing }: { listing: ListingDTO }) {
     <div className="space-y-6">
       <SyncInfo listing={listing} t={t} locale={locale} />
       <ListingForm
+        etsySections={remote?.sections ?? []}
+        folderDefault={sectionRow?.etsySectionId ?? null}
+        etsySectionOverride={listing.etsySectionOverride ?? null}
         extraTabs={extraTabs}
         readOnly={listing.origin === "imported"}
         willDetachFromProfile={listing.profileId != null && !listing.lockedGroups.includes("pricing")}

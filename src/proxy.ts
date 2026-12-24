@@ -8,7 +8,7 @@ import { mutationScope, readShopState, SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (pathname === "/login" || pathname === "/register" || pathname === "/verify-email" || pathname === "/forgot-password" || pathname === "/api/auth/google/start" || pathname === "/api/auth/google/callback" ||
+  if (pathname === "/authenticate" || pathname === "/invitation" || pathname === "/login" || pathname === "/register" || pathname === "/verify-email" || pathname === "/forgot-password" || pathname === "/api/auth/google/start" || pathname === "/api/auth/google/callback" ||
       pathname === "/api/cron/purge-trash" || pathname === "/api/cron/backup") return NextResponse.next();
   let session = null;
   const token = request.cookies.get(SESSION_COOKIE)?.value;

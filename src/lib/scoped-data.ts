@@ -4,6 +4,7 @@ import { getBusinessScope, type BusinessScope } from "./business-scope";
 import { applyShopProfileConfig } from "./profiles/shop-config";
 import { OWNER_WORKSPACE_ID } from "./workspace";
 
+const resourceRoots = new Set(["Section","ListingProfile","LibraryMockup"]);
 const shops = new Set(["Listing","ListingImage","ListingVariation","ListingTranslation","SaleOrder","SaleItem","AdsSpend","GeneratedMockup","SyncRun","ShopProfileConfig","ShopSection"]);
 const mixed = new Set(["TrashEntry","Notification","ActivityLog"]);
 const writes = new Set(["create", "createMany", "createManyAndReturn", "update", "updateMany", "updateManyAndReturn", "upsert", "delete", "deleteMany"]);
@@ -49,6 +50,28 @@ function each(value: unknown, fn: (row: Obj) => void) {
 
 function scopeFilter(model: string, scope: BusinessScope, write: boolean): Obj {
   const { workspaceId, shopRecordId, accountId } = scope;
+  if(shopRecordId && scope.grants && !write){
+    const {CatalogModel:models,MockupColor:colors,CatalogSupplier:suppliers}=scope.grants;
+    if(model==="CatalogModel"&&models)return {workspaceId,id:{in:models}};
+    if(model==="ModelMedia"&&models)return {workspaceId,modelId:{in:models}};
+    if(model==="CatalogSupplier"&&suppliers)return {workspaceId,id:{in:suppliers}};
+    if(model==="MockupColor"&&colors)return {workspaceId,id:{in:colors}};
+    if(model==="CatalogModelColor")return {workspaceId,...(models?{modelId:{in:models}}:{}),...(colors?{colorId:{in:colors}}:{})};
+    if(model==="CatalogModelSupplier")return {workspaceId,...(models?{modelId:{in:models}}:{}),...(suppliers?{supplierId:{in:suppliers}}:{})};
+  }
+  if (shopRecordId && (resourceRoots.has(model) || ["Sku","SkuFile","SkuDesign","ProfileMedia","BlankMockup","ProfileTranslation","ProfileMockupLink"].includes(model))) {
+    const allowed = (key:"Section"|"ListingProfile"|"LibraryMockup",readonly=write) => {
+      const ids=scope.grants?.[key];
+      return !readonly && ids?.length ? {OR:[{homeShopId:shopRecordId},{id:{in:ids}}]} : {homeShopId:shopRecordId};
+    };
+    const colors=scope.grants?.MockupColor;
+    const mockups={...allowed("LibraryMockup",false),...(colors?{colorId:{in:colors}}:{})};
+    if(model==="LibraryMockup"&&!write)return {workspaceId,...mockups};
+    if(model==="Section"||model==="ListingProfile"||model==="LibraryMockup") return {workspaceId,...allowed(model)};
+    if(model==="Sku") return {workspaceId,section:allowed("Section")};
+    if(model==="SkuFile"||model==="SkuDesign") return {workspaceId,sku:{section:allowed("Section")}};
+    return {workspaceId,profile:allowed("ListingProfile"),...(model==="ProfileMockupLink"?{libraryMockup:mockups}:{})};
+  }
   if (shops.has(model)) {
     if (!shopRecordId && write) throw new Error("Select an active shop before making changes.");
     return { workspaceId, shopRecordId: shopRecordId ?? { in: scope.allShops ? scope.activeIds : [] } };
@@ -81,6 +104,7 @@ function filterRelations(model: string, where: Obj, scope: BusinessScope) {
 }
 
 function selections(model: string, args: Obj, scope: BusinessScope) {
+  if(object(args.select)&&model==="ListingProfile"&&scope.shopRecordId)args.select.homeShopId=true;
   if (object(args.select) && (model === "Section" || model === "ListingProfile")) args.select.id = true;
   for (const part of [args.select, args.include]) {
     if (!object(part)) continue;
@@ -98,7 +122,7 @@ function selections(model: string, args: Obj, scope: BusinessScope) {
         if (list) {
           const where = object(detail.where) ? detail.where : {};
           filterRelations(child, where, scope);
-          detail.where = { ...where, ...scopeFilter(child, scope, false) };
+          detail.where = { AND:[where, scopeFilter(child,scope,false)] };
         }
         selections(child, detail, scope);
       }
@@ -109,6 +133,10 @@ function selections(model: string, args: Obj, scope: BusinessScope) {
 function writeFields(model: string, row: Obj, scope: BusinessScope, create: boolean) {
   const { workspaceId, shopRecordId, accountId } = scope;
   const owner: Obj = { workspaceId };
+  if(resourceRoots.has(model)){
+    if(create) owner.homeShopId=shopRecordId??"";
+    else delete row.homeShopId;
+  }
   if (shops.has(model)) {
     if (!shopRecordId) throw new Error("An active shop is required");
     owner.shopRecordId = shopRecordId;
@@ -167,10 +195,9 @@ function queryArgs(model: string, operation: string, args: Obj, scope: BusinessS
   if (!create) {
     filterRelations(model, where, scope);
     const scoped = scopeFilter(model, scope, write);
-    const requested = Object.keys(scoped).filter(key => key in where);
-    args.where = { ...where, ...scoped, ...(requested.length ? {
-      AND: [ ...(where.AND ? [where.AND].flat() : []), Object.fromEntries(requested.map(k => [k, where[k]])) ],
-    } : {}) };
+    // Keep unique keys at the top level (findUnique / update) and intersect
+    // filters instead of replacing the caller's id, OR or relation clauses.
+    args.where = { ...where, AND:[...(where.AND ? [where.AND].flat() : []),scoped] };
   }
   if (write) {
     each(args.data, data => writeFields(model, data, scope, create));
@@ -196,6 +223,10 @@ function project(model: string, result: unknown, s: BusinessScope, profiles?: Pr
       if (row.key.startsWith(prefix)) row.key = row.key.slice(prefix.length);
     }
     if (model === "ListingProfile" && profiles) {
+      if(s.shop?.source==="legacy" && row.homeShopId && row.homeShopId!==s.shopRecordId){
+        const cleared={shippingProfileId:null,returnPolicyId:null,readinessStateId:null,productionPartnerIds:"[]"};
+        for(const [key,value] of Object.entries(cleared))if(key in row)row[key]=value;
+      }
       if (profiles.shopDefaults) {
         for (const [key, value] of Object.entries(profiles.shopDefaults)) if (key in row) row[key] = value;
       }
@@ -233,7 +264,7 @@ export function scopedClient(db: PrismaClient, template = false): PrismaClient {
           // An existence check must not open a second connection to load overrides
           // inside a write transaction. Only project fields that were requested.
           const select = object(input.select) ? input.select : null;
-          const idOnly = select && Object.keys(select).every(key => key === "id");
+          const idOnly = select && Object.keys(select).every(key => key === "id" || key==="homeShopId");
           const picks = read && !idOnly ? JSON.stringify([input.include, input.select]) : "";
           let profiles: Profiles | undefined, sections: Sections | undefined;
           if (target && read && !idOnly && !template && (model === "ListingProfile" || picks.includes('"profile"'))) {

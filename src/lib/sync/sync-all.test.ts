@@ -73,6 +73,17 @@ describe("classifyListing", () => {
 });
 
 describe("runSyncAll", () => {
+  test("a foreign or failed later page leaves the last successful mirror intact", async () => {
+    await reset();
+    const first = etsyListing(9087, "active", "Old title");
+    await syncAll.runSyncAll(fakeApi({ active: [first] }).api);
+    const changed = { ...first, title: "New title" };
+    const foreign = { ...etsyListing(9088, "draft"), shop_id: 44 };
+    await assert.rejects(syncAll.runSyncAll(fakeApi({ active: [changed], draft: [foreign] }).api), /shop/);
+    await assert.rejects(syncAll.runSyncAll(fakeApi({ active: [changed] }, { failOn: "expired" }).api), /boom/);
+    assert.deepEqual(await prisma.listing.findMany({ select: { title: true } }), [{ title: "Old title" }]);
+  });
+
   test("tum durumlar sayfalanarak okunur; yeni ilan imported olarak olusur", async () => {
     await reset();
     const many = Array.from({ length: 150 }, (_, i) => etsyListing(1000 + i, "active"));

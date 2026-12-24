@@ -1,3 +1,4 @@
+import { getBusinessScope } from "@/lib/business-scope";
 // Katalog agaci: ana tur -> marka -> model (kullanici yonetir). Yalnizca YEREL veritabani.
 import "server-only";
 import { prisma } from "@/lib/db";
@@ -266,6 +267,7 @@ async function cleanupModels(ids: readonly string[]): Promise<void> {
 }
 
 export async function deleteCategory(id: string): Promise<void> {
+  await assertCatalogEditable();
   const ids = (await prisma.catalogModel.findMany({ where: { brand: { categoryId: id } }, select: { id: true } })).map((m) => m.id);
   await cleanupModels(ids);
   await prisma.catalogCategory.deleteMany({ where: { id } });
@@ -290,6 +292,7 @@ export async function renameBrand(id: string, rawName: string): Promise<void> {
 }
 
 export async function deleteBrand(id: string): Promise<void> {
+  await assertCatalogEditable();
   const ids = (await prisma.catalogModel.findMany({ where: { brandId: id }, select: { id: true } })).map((m) => m.id);
   await cleanupModels(ids);
   await prisma.catalogBrand.deleteMany({ where: { id } });
@@ -369,6 +372,13 @@ async function validColorIds(ids: readonly string[] | undefined): Promise<string
   return uniq.filter((id) => ok.has(id)).slice(0, 120);
 }
 
+// A restricted selection is a partial view. Editing through it would
+// silently remove hidden colors or supplier links in a shared catalog.
+async function assertCatalogEditable() {
+  const { grants } = await getBusinessScope();
+  if (grants?.CatalogModel || grants?.MockupColor || grants?.CatalogSupplier) throw new CatalogError("ctlg.err.notFound");
+}
+
 async function setModelColors(tx: Prisma.TransactionClient, modelId: string, ids: readonly string[]): Promise<void> {
   await tx.catalogModelColor.deleteMany({ where: { modelId, colorId: { notIn: [...ids] } } });
   const have = new Set((await tx.catalogModelColor.findMany({ where: { modelId }, select: { colorId: true } })).map((r) => r.colorId));
@@ -377,6 +387,7 @@ async function setModelColors(tx: Prisma.TransactionClient, modelId: string, ids
 }
 
 export async function createModel(brandId: string, input: ModelInput, subcategoryId: string | null = null): Promise<string> {
+  await assertCatalogEditable();
   const brand = await prisma.catalogBrand.findUnique({ where: { id: brandId }, select: { categoryId: true } });
   if (!brand) throw new CatalogError("ctlg.err.notFound");
   if (subcategoryId && !await prisma.catalogSubcategory.findFirst({ where: { id: subcategoryId, categoryId: brand.categoryId }, select: { id: true } })) throw new CatalogError("ctlg.err.notFound");
@@ -391,6 +402,7 @@ export async function createModel(brandId: string, input: ModelInput, subcategor
 }
 
 export async function updateModel(id: string, input: ModelInput): Promise<void> {
+  await assertCatalogEditable();
   if (!(await prisma.catalogModel.findUnique({ where: { id } }))) throw new CatalogError("ctlg.err.notFound");
   const given = await validColorIds(input.colorIds);
   const colorIds = given ?? (await prisma.catalogModelColor.findMany({ where: { modelId: id }, select: { colorId: true } })).map((r) => r.colorId);
@@ -405,6 +417,7 @@ export async function updateModel(id: string, input: ModelInput): Promise<void> 
 
 /** Model sayfasindaki tablo: olmayan beden-renk kombinasyonlari. */
 export async function setModelUnavailable(id: string, list: readonly string[]): Promise<string[]> {
+  await assertCatalogEditable();
   const style = await getCatalogStyle(id);
   if (!style) throw new CatalogError("ctlg.err.notFound");
   const clean = cleanUnavailable([...list], style.sizes, style.colorIds ?? []);
@@ -414,6 +427,7 @@ export async function setModelUnavailable(id: string, list: readonly string[]): 
 
 /** Model sayfasi: beden basina maliyet. */
 export async function setModelCosts(id: string, costs: Record<string, number>): Promise<void> {
+  await assertCatalogEditable();
   const style = await getCatalogStyle(id);
   if (!style) throw new CatalogError("ctlg.err.notFound");
   await prisma.catalogModel.update({ where: { id }, data: { costs: JSON.stringify(cleanCosts(costs, style.sizes)) } });
@@ -426,12 +440,15 @@ export async function setCategoryTaxonomy(id: string, taxonomyId: number | null)
 }
 
 export async function deleteModel(id: string): Promise<void> {
+  await assertCatalogEditable();
+
   await cleanupModels([id]);
   await prisma.catalogModel.deleteMany({ where: { id } });
 }
 
 /** Modelin Etsy kategorisi (null = ana turun varsayilani). */
 export async function setModelTaxonomy(id: string, taxonomyId: number | null): Promise<void> {
+  await assertCatalogEditable();
   if (!(await prisma.catalogModel.findUnique({ where: { id } }))) throw new CatalogError("ctlg.err.notFound");
   await prisma.catalogModel.update({ where: { id }, data: { taxonomyId: taxonomyId && taxonomyId > 0 ? Math.round(taxonomyId) : null } });
 }

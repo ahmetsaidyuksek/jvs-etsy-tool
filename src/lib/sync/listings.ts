@@ -1,3 +1,4 @@
+import { selectedShop } from "@/lib/sections/remote";
 import "server-only";
 import { prisma } from "@/lib/db";
 import { getConnectionStatus, getEtsy, EtsyApiError } from "@/lib/etsy";
@@ -26,12 +27,15 @@ function describeError(err: unknown): string {
  */
 async function assertNotImported(localId: string): Promise<void> {
   const row = await prisma.listing.findUnique({ where: { id: localId }, select: { origin: true } });
-  if (row?.origin === "imported") throw new SyncError(IMPORTED_LISTING_MESSAGE);
+  if (!row) throw new SyncError("Listing unavailable in this shop.");
+  if (row.origin === "imported") throw new SyncError(IMPORTED_LISTING_MESSAGE);
 }
 
 async function realDeps(): Promise<PushDeps> {
-  const api = await getEtsy();
+  const { shop } = await selectedShop();
   const conn = await getConnectionStatus();
+  if (conn.shopId !== shop.etsyShopId) throw new SyncError("Shop selection changed.");
+  const api = await getEtsy();
   return { api, media: realMediaSource, shopId: conn?.shopId ?? null };
 }
 
@@ -87,6 +91,10 @@ export const LOCAL_STATES = new Set(["draft", "active", "inactive", "sold_out", 
 
 /** @returns true ise kayit zaten vardi (guncellendi) */
 export async function upsertFromEtsy(r: EtsyShopListing): Promise<boolean> {
+  const { shop } = await selectedShop();
+  if (String(r.shop_id) !== shop.etsyShopId || !Number.isSafeInteger(r.listing_id) || r.listing_id <= 0) {
+    throw new SyncError("Listing does not belong to the selected shop.");
+  }
   const etsyListingId = String(r.listing_id);
   const data = {
     title: r.title,

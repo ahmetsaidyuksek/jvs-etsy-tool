@@ -22,8 +22,8 @@ export async function boundShopId(db: Db = prisma): Promise<string | null> {
 async function hasLegacyShopData(db: Db): Promise<boolean> {
   const [listing, profile, section, order, ads, trash, defaults] = await Promise.all([
     db.listing.findFirst({ where: { OR: [{ etsyListingId: { not: null } }, { origin: "imported" }, {shippingProfileId: {not: null}}, {returnPolicyId: {not: null}}, {readinessStateId: {not: null}}, {productionPartnerIds: {not: "[]"}}] }, select: { id: true } }),
-    db.listingProfile.findFirst({ where: { OR: [{shippingProfileId: {not: null}}, {returnPolicyId: {not: null}}, {readinessStateId: {not: null}}, {productionPartnerIds: {not: "[]"}}] }, select: { id: true } }),
-    db.section.findFirst({ where: { OR: [{ etsySectionId: { not: null } }, { origin: "imported" }] }, select: { id: true } }),
+    db.listingProfile.count({ where: { OR: [{shippingProfileId: {not: null}}, {returnPolicyId: {not: null}}, {readinessStateId: {not: null}}, {productionPartnerIds: {not: "[]"}}] } }),
+    db.section.count({ where: { OR: [{ etsySectionId: { not: null } }, { origin: "imported" }] } }),
     db.saleOrder.findFirst({ select: { id: true } }),
     db.adsSpend.findFirst({ select: { id: true } }),
     db.trashEntry.findFirst({ where: { OR: [

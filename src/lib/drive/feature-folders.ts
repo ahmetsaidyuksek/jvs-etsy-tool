@@ -1,6 +1,7 @@
 // Ozellik basina Drive klasoru: Profiller, Mockup sablonlari (bos mockup kutuphanesi) ve Yedekler icin ayri kok secilebilir.
 // Secilmezse eskisi gibi ana klasorun (Tasarimlar koku) altindaki varsayilan alt klasor kullanilir.
 import "server-only";
+import { getBusinessScope } from "@/lib/business-scope";
 import { prisma } from "@/lib/db";
 import { BACKUP_FOLDER_NAME } from "@/lib/backup/format";
 import { LIBRARY_FOLDER_NAME } from "@/lib/mockup-library/types";
@@ -73,11 +74,18 @@ async function categoryOrFirst(categoryId?: string | null): Promise<{ id: string
 }
 
 /** <kok>/<ana tur> klasoru (gerekirse olusturulur); ana tur yoksa kok. */
-export async function ensureCategoryFolder(categoryId?: string | null): Promise<string> {
+async function shopRoot(rootId:string){
+  const {shopRecordId}=await getBusinessScope();
+  if(!shopRecordId) return rootId;
+  const parent=await ensureFolderPath(rootId,"Shops");
+  return (await ensureFolderPath(parent.id,shopRecordId)).id;
+}
+export async function ensureCategoryFolder(categoryId?: string | null, common=false): Promise<string> {
   const root = await ensureRootFolder();
+  const base = common ? root.id : await shopRoot(root.id);
   const cat = await categoryOrFirst(categoryId);
-  if (!cat) return root.id;
-  return (await ensureFolderPath(root.id, categoryFolderName(cat.name))).id;
+  if (!cat) return base;
+  return (await ensureFolderPath(base, categoryFolderName(cat.name))).id;
 }
 
 /** Yeni ana tur: <kok>/<ana tur> ve alt klasorleri (Profiles, Blank Mockups, Catalog Images, Designs) olusturulur. */
@@ -113,8 +121,8 @@ export async function categoryIdOfModels(modelIds: readonly string[]): Promise<s
  */
 export async function ensureFeatureFolder(kind: FeatureFolderKind, categoryId?: string | null): Promise<string> {
   const custom = await usableCustom(kind);
-  if (custom) return custom.id;
-  const base = PER_CATEGORY_KINDS.includes(kind) ? await ensureCategoryFolder(categoryId) : (await ensureRootFolder()).id;
+  if (custom) return kind==="profiles"||kind==="mockupLibrary" ? shopRoot(custom.id) : custom.id;
+  const base = PER_CATEGORY_KINDS.includes(kind) ? await ensureCategoryFolder(categoryId,kind==='catalog') : (await ensureRootFolder()).id;
   return (await ensureFolderPath(base, FEATURE_DEFAULT_NAMES[kind])).id;
 }
 

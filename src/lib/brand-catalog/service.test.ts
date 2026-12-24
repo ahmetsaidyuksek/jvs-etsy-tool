@@ -388,3 +388,18 @@ test("standalone directory brands are reusable in multiple category roots and ke
   const unbranded=await subs.addSubcategoryBrand(catB,subB,"Unbranded");
   assert.equal((await prisma.catalogBrand.findUnique({where:{id:unbranded.id}}))?.identityId,null);
 });
+test("Generate filters profile model references and hidden palette links", async () => {
+  const { getBusinessScope, runWithTestScope } = await import("@/lib/business-scope");
+  const { availableProfiles } = await import("@/lib/profiles/availability");
+  const scope = await getBusinessScope();
+  const colors = await seedList();
+  await tree.updateModel(K.cc, { code: "1717", name: "Tee", sizes: CC_SIZES, colorIds: [colors.Black, colors.White] });
+  const profile = await prisma.listingProfile.create({
+    data: { name: "Scoped catalog", description: "", price: 100, catalogStyle: K.cc },
+  });
+  const canUse = (grants: NonNullable<typeof scope.grants>) =>
+    runWithTestScope({ ...scope, grants }, async () => (await availableProfiles([profile.id])).has(profile.id));
+  assert.equal(await canUse({ CatalogModel: [K.g] }), false);
+  assert.equal(await canUse({ CatalogModel: [K.cc], MockupColor: [colors.White] }), false);
+  assert.equal(await canUse({ CatalogModel: [K.cc], MockupColor: [colors.White, colors.Black] }), true);
+});

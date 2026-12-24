@@ -48,9 +48,10 @@ function ProfitCompare({rows,currency,locale,title,notReady}:{rows:FinanceRow[];
     </CardContent></Card>;
 }
 function Metric({label,value,icon:Icon,sub}:{label:string;value:string;icon:typeof Store;sub?:string}){return <Card className="min-w-0"><CardContent className="flex items-start justify-between gap-2 pt-5"><div className="min-w-0"><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-1 break-words text-2xl font-semibold tracking-tight tabular-nums">{value}</p>{sub&&<p className="mt-1 text-xs text-muted-foreground">{sub}</p>}</div><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5"/></span></CardContent></Card>;}
-export async function PerformanceDashboard({session,shops,selectedId,params}:{session:AuthSession;shops:ShopRecord[];selectedId:string|null;params:Record<string,unknown>}){
+export async function PerformanceDashboard({session,shops,selectedId,params,groupName}:{groupName?:string;session:AuthSession;shops:ShopRecord[];selectedId:string|null;params:Record<string,unknown>}){
   const {t,locale}=await getT(),loc=INTL_TAGS[locale],range=dashboardRange(params),active=activeViewShops(shops,selectedId);
-  const selected=active.find(s=>s.id===selectedId),scope=selected?selected.name??"#"+selected.etsyShopId:t("shops.all");
+  const selected=active.find(s=>s.id===selectedId),scope=selected?selected.name??"#"+selected.etsyShopId:groupName??t("shops.all");
+  if(!active.length && groupName) return <Card><CardContent className="space-y-4 py-10 text-center"><h1 className="font-semibold">{groupName}</h1><p>{t("shopGroups.empty")}</p><Button nativeButton={false} render={<Link href="/groups"/>}>{t("shopGroups.settings")}</Button></CardContent></Card>;
   if(!active.length)return <Card><CardContent className="py-10 text-center space-y-3"><Store className="mx-auto size-8 text-muted-foreground"/><h2 className="font-semibold">{t("shops.firstShop")}</h2><p className="text-sm text-muted-foreground">{t("shops.firstDescription")}</p><Button nativeButton={false} render={<Link href="/shops?view=manage"/>}>{t("shops.manage")}</Button></CardContent></Card>;
   const operations = params.operations === "1";
   return <div className="space-y-6">

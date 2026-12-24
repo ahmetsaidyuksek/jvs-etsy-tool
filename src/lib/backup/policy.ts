@@ -28,7 +28,7 @@ export const SELLER_FIELDS = {
     "id", "modelId", "title", "fileName", "source", "chartKind", "mimeType", "sizeBytes", "width",
     "height", "rank", "include", "driveFileId", "status", "createdAt", "updatedAt",
   ],
-  ListingProfile: [
+  ListingProfile: ["homeShopId",
     "workspaceId", "titleTemplate",
     "id", "name", "isActive", "description", "price", "quantity", "sizeName", "sizeOptions",
     "colorName", "colorOptions", "taxonomyId", "shippingProfileId", "returnPolicyId",
@@ -50,7 +50,7 @@ export const SELLER_FIELDS = {
     "views", "rank", "fileName", "originalName", "mimeType", "sizeBytes", "width", "height",
     "driveFileId", "status", "printAreas", "createdAt", "updatedAt",
   ],
-  LibraryMockup: [
+  LibraryMockup: ["homeShopId",
     "workspaceId",
     "ageGroup", "angle", "categories", "themes", "id", "colorId", "viewLabel", "viewNote",
     "garmentType", "modelIds", "genders", "placements", "views", "rank", "fileName", "originalName",
@@ -62,7 +62,7 @@ export const SELLER_FIELDS = {
     "workspaceId",
     "id", "profileId", "language", "title", "description", "tags", "createdAt", "updatedAt",
   ],
-  Section: [
+  Section: ["homeShopId",
     "workspaceId",
     "id", "categoryId", "name", "code", "etsySectionId", "origin", "etsyCreatedAt", "driveFolderId",
     "nextSkuNumber", "sortOrder", "isActive", "tags", "createdAt", "updatedAt",
@@ -83,7 +83,7 @@ export const SELLER_FIELDS = {
     "id", "skuId", "profileId", "runId", "designId", "designNumber", "blankMockupId", "driveFileId",
     "fileName", "sizeBytes", "selected", "rank", "status", "createdAt", "updatedAt",
   ],
-  Listing: [
+  Listing: ["etsySectionOverride",
     "workspaceId", "shopRecordId",
     "id", "etsyListingId", "origin", "etsyCreatedAt", "title", "description", "price", "currencyCode",
     "quantity", "sku", "tags", "materials", "taxonomyId", "whoMade", "whenMade", "isSupply",
@@ -156,6 +156,8 @@ export const SELLER_FIELDS = {
   SyncRun: ["workspaceId", "shopRecordId", "id", "kind", "phase", "trigger", "status", "summary", "startedAt", "finishedAt"],
   Notification: ["workspaceId", "shopRecordId", "accountId", "id", "kind", "vars", "href", "dedupeKey", "readAt", "createdAt"],
   ShopProfileConfig: ["id", "workspaceId", "shopRecordId", "profileId", "overrides", "updatedAt"],
+  ShopGroup: ["id","workspaceId","name","shopIds"],
+  ResourceGrant: ["id","workspaceId","kind","resourceId","target"],
   ShopSection: ["id", "workspaceId", "shopRecordId", "sectionId", "etsySectionId", "origin", "etsyCreatedAt"],
   AuthWorkspaceShopExpense: [
     "workspaceId", "shopRecordId", "from", "to", "currency", "etsyFees", "production", "shipping",
@@ -169,6 +171,7 @@ export const SELLER_TABLES = Object.keys(SELLER_FIELDS) as SellerTable[];
 
 // Platform-only. Shop identity is checked as metadata and is never recreated from a seller file.
 export const PLATFORM_TABLES = [
+  "AuthAuthenticator","AuthChallenge","TeamAssignment","TeamRole","TeamInvitation","TeamEvent",
   "AuthAccount", "AuthMembership", "AuthSession", "AuthRateLimit", "AuthWorkspace",
   "AuthWorkspaceShop", "AuthWorkspaceShopCredential", "EtsyConnection", "GoogleConnection",
 ] as const;

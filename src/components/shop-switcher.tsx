@@ -1,42 +1,140 @@
 "use client";
 
+import { useState } from "react";
+import { Popover } from "@base-ui/react/popover";
 import { toast } from "sonner";
 import { usePathname, useSearchParams } from "next/navigation";
 import { selectShopAction } from "@/app/(accounts)/shops/actions";
 import { useTrackedTransition } from "@/lib/ux/pending";
-import { Check, ChevronDown, LayoutGrid, Settings2, Store, Plus } from "lucide-react";
+import { Check, ChevronDown, FolderTree, LayoutGrid, Settings2, Star, Store } from "lucide-react";
 import { useRouter } from "@/lib/ux/router";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import type { ShopGroupView } from "@/lib/shop-groups";
+import { Input } from "@/components/ui/input";
 
 export type ShopMenuEntry = { id: string; name: string | null; etsyShopId: string; source: string; archived: boolean };
-export function ShopSwitcher({shops,selectedId,desktop,onNavigate}:{shops:ShopMenuEntry[];selectedId:string|null;desktop:boolean;onNavigate?:()=>void}) {
-  const t=useT(),router=useRouter(),pathname=usePathname(),params=useSearchParams(),[pending,start]=useTrackedTransition();
-  const active=shops.filter(shop=>!shop.archived);
-  const selected=active.find(shop=>shop.id===selectedId);
-  const label=selected?(selected.name??"#"+selected.etsyShopId):selectedId==="all"?t("shops.all"):t("shops.choose");
-  const go=(href:string)=>{router.push(href);onNavigate?.();};
-  const select=(id:string)=>start(async()=>{
-    const result=await selectShopAction(id,pathname+(params.size?"?"+params.toString():""));
-    if(result?.error)toast.error(result.error);
-    else onNavigate?.();
-  });
-  return <div className={cn("shrink-0 px-3 pt-3",desktop&&"sb-collapsed:px-2")}>
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<button type="button" data-testid="shop-switcher" disabled={pending} aria-busy={pending} aria-label={t("shops.choose")+" · "+label} title={label}
-        className={cn("group flex w-full items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar-accent/30 px-2.5 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring",desktop&&"sb-collapsed:justify-center sb-collapsed:px-0")}/>}>
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary"><Store className="size-4"/></span>
-        <span className={cn("min-w-0 flex-1 text-left",desktop&&"sb-collapsed:sr-only")}><span className="block truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{t("shops.workspaceShops")}</span><span className="block truncate font-semibold">{label}</span></span>
-        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform group-data-popup-open:rotate-180",desktop&&"sb-collapsed:hidden")}/>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="bottom" align="start" sideOffset={5} className="w-60 max-h-[70vh] overflow-y-auto p-1.5 max-w-[calc(100vw-2rem)]">
-        <DropdownMenuItem className="gap-2 py-2 cursor-pointer" disabled={pending} onClick={()=>select("all")}><LayoutGrid/>{t("shops.all")}{selectedId==="all"&&<Check className="ml-auto text-primary"/>}</DropdownMenuItem>
-        {active.map(shop=><DropdownMenuItem key={shop.id} className="gap-2 py-2 cursor-pointer" disabled={pending} onClick={()=>select(shop.id)}><Store/><span className="min-w-0 flex-1 truncate">{shop.name??"#"+shop.etsyShopId}</span>{selected?.id===shop.id&&<Check className="ml-auto text-primary"/>}</DropdownMenuItem>)}
-        <DropdownMenuSeparator/>
-        <DropdownMenuItem className="gap-2 py-2 cursor-pointer" onClick={()=>go("/shops?view=manage")}><Settings2/>{t("shops.manage")}</DropdownMenuItem>
-        <DropdownMenuItem className="gap-2 py-2 cursor-pointer" onClick={()=>go("/shops?view=manage#add-shop")}><Plus/>{t("shops.add")}</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+export type SwitcherOptions = { groups: ShopGroupView[]; groupId?: string; preferenceKey: string };
+type Props = SwitcherOptions & {
+  shops: ShopMenuEntry[];
+  selectedId: string | null;
+  desktop: boolean;
+  onNavigate?: () => void;
+};
+
+const nameOf = (shop: ShopMenuEntry) => shop.name || "#" + shop.etsyShopId;
+const row = "flex min-h-10 w-full items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-primary";
+function favoritesFor(key: string) {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return new Set(Array.isArray(data) ? data.filter((x): x is string => typeof x === "string") : []);
+  } catch { return new Set<string>(); }
+}
+
+export function ShopSwitcher({ shops, groups, selectedId, groupId, preferenceKey, desktop, onNavigate }: Props) {
+  const t = useT(), router = useRouter(), pathname = usePathname(), params = useSearchParams();
+  const [pending, start] = useTrackedTransition();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState(new Set<string>());
+  const [limit, setLimit] = useState(60);
+  const [favorites, setFavorites] = useState(new Set<string>());
+  const active = shops.filter(shop => !shop.archived);
+  const selected = active.find(shop => shop.id === selectedId);
+  const group = groups.find(g => g.id === groupId);
+  const label = group?.name ?? (selected ? nameOf(selected) : selectedId === "all" ? t("shops.all") : t("shops.choose"));
+  const term = query.trim().toLocaleLowerCase();
+  const matching = active.filter(shop => nameOf(shop).toLocaleLowerCase().includes(term));
+  const grouped = new Set(groups.flatMap(g => g.shopIds));
+  const pinned = active.filter(s => favorites.has(s.id));
+  const ungrouped = active.filter(s => !grouped.has(s.id));
+
+  function toggleFavorite(id: string) {
+    const next = new Set(favorites);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setFavorites(next);
+    try { localStorage.setItem(preferenceKey, JSON.stringify([...next])); } catch { /* Keep in memory. */ }
+  }
+  function go(href: string) {
+    setOpen(false);
+    router.push(href);
+    onNavigate?.();
+  }
+  function select(id: string) {
+    start(async () => {
+      const result = await selectShopAction(id, pathname + (params.size ? "?" + params.toString() : ""));
+      if (result?.error) toast.error(result.error);
+      else { setOpen(false); onNavigate?.(); }
+    });
+  }
+  function entries(rows: ShopMenuEntry[]) {
+    if (!rows.length) return <p className="p-2 text-xs text-muted-foreground">{t("shopGroups.empty")}</p>;
+    return <>{rows.slice(0, limit).map(shop => <div key={shop.id} className="flex min-w-0 items-center">
+      <button type="button" className={cn(row, "min-w-0 flex-1")} onClick={() => select(shop.id)} disabled={pending}>
+        <Store className="size-4 shrink-0"/><span className="truncate">{nameOf(shop)}</span>
+        {shop.id === selectedId && <Check className="ml-auto size-4 shrink-0 text-primary"/>}
+      </button>
+      <button type="button" className="p-2 rounded-md hover:bg-accent" aria-label={t("shopGroups.favorite") + " · " + nameOf(shop)}
+        aria-pressed={favorites.has(shop.id)} onClick={() => toggleFavorite(shop.id)}>
+        <Star className={cn("size-4 text-muted-foreground", favorites.has(shop.id) && "fill-amber-400 text-amber-500")}/>
+      </button>
+    </div>)}
+    {rows.length > limit && <button type="button" className={row} onClick={() => setLimit(n => n + 60)}>{t("shopGroups.more")}</button>}
+    </>;
+  }
+  return <div className={cn("shrink-0 px-3 pt-3", desktop && "sb-collapsed:px-2")}>
+    <Popover.Root open={open} onOpenChange={value => {
+      if (value) { setQuery(""); setLimit(60); setFavorites(favoritesFor(preferenceKey)); }
+      setOpen(value);
+    }}>
+      <Popover.Trigger data-testid="shop-switcher" disabled={pending} aria-busy={pending} aria-label={t("shops.choose") + " · " + label} title={label}
+        className={cn("group flex w-full items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar-accent/30 px-2.5 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent/60", desktop && "sb-collapsed:justify-center sb-collapsed:px-0")}>
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">{group ? <FolderTree className="size-4"/> : <Store className="size-4"/>}</span>
+        <span className={cn("min-w-0 flex-1 text-left", desktop && "sb-collapsed:sr-only")}>
+          <span className="block truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{t("shops.workspaceShops")}</span>
+          <span className="block truncate font-semibold">{label}</span>
+        </span>
+        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground", desktop && "sb-collapsed:hidden")}/>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner side="bottom" align="start" sideOffset={5} className="z-50">
+          <Popover.Popup className="flex max-h-[min(75svh,var(--available-height))] w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border bg-popover p-2 text-popover-foreground shadow-lg">
+            <Popover.Title className="sr-only">{t("shops.choose")}</Popover.Title>
+            <Input type="search" aria-label={t("shopGroups.search")} placeholder={t("shopGroups.search")} value={query} onChange={e => setQuery(e.target.value)}/>
+            <div className="overflow-auto">
+              {!term && <button type="button" className={row} onClick={() => select("all")} disabled={pending}>
+                <LayoutGrid className="size-4"/>{t("shops.all")}{selectedId === "all" && !group && <Check className="ml-auto size-4 text-primary"/>}
+              </button>}
+              {!term && !!pinned.length && <section><h3 className="p-2 text-xs font-medium uppercase text-muted-foreground">{t("shopGroups.favorites")}</h3>{entries(pinned)}</section>}
+              {groups.filter(g => g.name.toLocaleLowerCase().includes(term)).map(g =>
+                <details key={g.id} className="group" onToggle={event => {
+                  const show = event.currentTarget.open;
+                  setExpanded(previous => {
+                    const next = new Set(previous);
+                    if (show) next.add(g.id);
+                    else next.delete(g.id);
+                    return next;
+                  });
+                }}>
+                  <summary className="flex items-center gap-1 list-none">
+                    <button type="button" className={cn(row, "min-w-0 flex-1", groupId === g.id && "bg-primary/10 font-semibold")} disabled={pending} onClick={e => { e.preventDefault(); select("group:" + g.id); }}>
+                      <FolderTree className="size-4 shrink-0"/><span className="truncate">{g.name}</span>
+                    </button>
+                    <span className="p-2 cursor-pointer" aria-label={g.name}><ChevronDown className="size-4 group-open:rotate-180"/></span>
+                  </summary>
+                  <div className="pl-3">{expanded.has(g.id) && entries(active.filter(s => g.shopIds.includes(s.id)))}</div>
+                </details>)}
+              {term || !groups.length ? (matching.length ? entries(matching) : <p className="p-2 text-sm text-muted-foreground">{t("shopGroups.noResults")}</p>) :
+                <details open={!!ungrouped.length}><summary className="cursor-pointer p-2 text-sm">{t("shopGroups.ungrouped")} ({ungrouped.length})</summary>{entries(ungrouped)}</details>}
+            </div>
+            <div className="border-t pt-1">
+              <button type="button" className={row} onClick={() => go("/groups")}><FolderTree className="size-4"/>{t("shopGroups.title")}</button>
+              <button type="button" className={row} onClick={() => go("/shops?view=manage")}><Settings2 className="size-4"/>{t("shops.manage")}</button>
+            </div>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   </div>;
 }

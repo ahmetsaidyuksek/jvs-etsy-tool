@@ -327,8 +327,11 @@ export class RealEtsyApi implements EtsyApi {
   }
 
   async getShopSections() {
-    const r = await this.request<{ results?: EtsyShopSection[] }>(`/shops/${this.requireShopId()}/sections`);
-    return r.results ?? [];
+    const r = await this.request<{ count?: number; results?: EtsyShopSection[] }>(`/shops/${this.requireShopId()}/sections`);
+    if (!Array.isArray(r.results) || (r.count != null && r.count !== r.results.length)) {
+      throw new Error("Incomplete Etsy section response");
+    }
+    return r.results;
   }
 
   private checkShop(row: { shop_id?: number }) {

@@ -340,6 +340,7 @@ export type ListingDTO = {
   /** Fiyat neye gore degisir; null = fiyat matrisinden cikar (eski ilanlar) */
   priceVaryOn: PriceVaryOn | null;
   profileId: string | null;
+  etsySectionOverride?: string | null;
   sectionId: string | null;
   skuId: string | null;
   state: ListingState;
@@ -486,6 +487,7 @@ export const listingInputSchema = z.object({
   priceMatrix: priceMatrixInputSchema.optional(),
   priceVaryOn: z.enum(PRICE_VARY_ON, "Invalid pricing mode").nullable().optional(),
   profileId: z.string().trim().min(1).nullable().optional(),
+  etsySectionOverride: z.string().regex(/^[1-9][0-9]{0,18}$/).nullable().optional(),
   sectionId: z.string().trim().min(1).nullable().optional(),
   skuId: z.string().trim().min(1).nullable().optional(),
   state: z.enum(LISTING_STATES).optional(),

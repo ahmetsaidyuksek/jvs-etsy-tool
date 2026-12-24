@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE } from "@/lib/session-token";
-import { safeNextPath, sessionCookieOptions } from "@/lib/auth";
-import { authenticateGoogle, issueSession, revokeSession } from "@/lib/auth/store";
+import { startSignIn } from "@/lib/auth";
+import { authenticateGoogle } from "@/lib/auth/store";
 import { exchangeGoogleCode, getGoogleAuthConfig, GOOGLE_FLOW_COOKIE, GOOGLE_FLOW_PATH, readGoogleFlow } from "@/lib/auth/google";
 
 export async function GET(request: NextRequest) {
@@ -20,16 +19,9 @@ export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   if (!code) return fail("failed");
   try {
-    const existingCookie = request.cookies.get(SESSION_COOKIE)?.value;
     const identity = await exchangeGoogleCode(config, flow, code);
-    const account = await authenticateGoogle(identity.subject, identity.email);
+    const account = await authenticateGoogle(identity.subject, identity.email, request.cookies.get("team-invitation")?.value);
     if (!account) return fail("not-linked");
-    const token = await issueSession(account, "google");
-    if (!token) return fail("failed");
-    await revokeSession(existingCookie);
-    const response = respond(account.workspaceId === "owner" ? safeNextPath(flow.next) : "/workspace");
-    response.cookies.delete("etsy_session");
-    response.cookies.set(SESSION_COOKIE, token, sessionCookieOptions());
-    return response;
+    return respond(await startSignIn(account, "google", flow.next));
   } catch { return fail("failed"); }
 }

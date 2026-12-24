@@ -56,7 +56,13 @@ before(async () => {
   await applyMigrations(scratch.client, [MIGRATION]);
   await applyMigrations(scratch.client, listMigrations().filter(name => name > MIGRATION));
   process.env.DATABASE_URL = scratch.url;
+  // Both fixtures represent the known original shop. Assign it explicitly
+  // after the migration, which leaves unidentified templates for review.
   await seedBusinessScope();
+  await scratch.client.execute({
+    sql: `UPDATE "ListingProfile" SET "homeShopId" = ? WHERE id IN ('old1','old2')`,
+    args: ["scratch-shop"],
+  });
   ({ prisma } = await import("@/lib/db"));
   repo = await import("./profiles");
 });

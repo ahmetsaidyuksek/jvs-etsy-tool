@@ -10,13 +10,18 @@ import { AppTitle } from "@/components/app-title";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { requireAccountSession } from "@/lib/auth";
 import { ScopeGuard } from "@/components/scope-guard";
+import { listWorkspaceShops } from "@/lib/etsy/shop-registry";
+import { listShopGroups } from "@/lib/shop-groups";
 import { currentShopState, mutationScope } from "@/lib/etsy/shop-view";
 import { Skeleton } from "@/components/ui/skeleton";
 
 async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}){
   const session=await requireAccountSession();
   if(ownerOnly&&!session.legacyAccess)redirect("/workspace");
-  const state=await currentShopState(session);
+  const [state,available,groups] = await Promise.all([
+    currentShopState(session), listWorkspaceShops(session), listShopGroups(session.workspaceId),
+  ]);
+  const switcher = { groups, groupId: state.view.groupId, preferenceKey: "shop-favorites:" + session.workspaceId + ":" + session.accountId };
   if(ownerOnly&&!state.view.legacyBusiness)redirect("/shops?unavailable=1");
   const profile={firstName:session.firstName,lastName:session.lastName,displayName:session.displayName,email:session.email};
   const legacyBusiness=state.view.legacyBusiness;
@@ -24,13 +29,13 @@ async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}
   const selectedShop=state.shops.find(s=>s.id===state.view.selectedId&&!s.archivedAt);
   const selectedId=state.view.selectedId;
   const scope=mutationScope(session,state.view);
-  const shops=state.shops.map(({id,name,etsyShopId,source,archivedAt})=>({id,name,etsyShopId,source,archived:!!archivedAt}));
+  const shops=available.map(({id,name,etsyShopId,source,archivedAt})=>({id,name,etsyShopId,source,archived:!!archivedAt}));
   return <TooltipProvider><div key={scope} className="min-h-screen" data-workspace={session.workspaceId} data-shop={selectedId??""}>
     <ScopeGuard scope={scope}/>
-    <div className="print:hidden"><AppSidebar profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/></div>
+    <div className="print:hidden"><AppSidebar switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/></div>
     <div className="flex min-h-screen flex-col md:pl-(--sidebar-w) print:pl-0">
       <header data-slot="app-header" className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between gap-2 bg-background/80 px-4 backdrop-blur">
-        <div className="flex items-center gap-2"><MobileSidebar profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/><AppTitle/></div>
+        <div className="flex items-center gap-2"><MobileSidebar switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/><AppTitle/></div>
         <div className="flex items-center gap-1"><CommandPalette selectedId={selectedId} legacyBusiness={legacyBusiness}/>{selectedShop&&<HeaderPanels/>}<ThemeToggle/></div>
       </header>
       <main className="flex-1 p-4 md:p-6 print:p-0">{children}</main>

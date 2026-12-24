@@ -28,14 +28,29 @@ export async function deliverOtp(email: string, code: string, purpose: OtpPurpos
   const tr = locale === "tr";
   const subject = purpose === "reset" ? (tr ? "Şifre sıfırlama kodun" : "Your password reset code") : (tr ? "E-posta doğrulama kodun" : "Your email verification code");
   const message = tr ? "Bu kod 10 dakika geçerlidir. Bu işlemi sen başlatmadıysan mesajı yok say." : "This code expires in 10 minutes. If you did not request it, ignore this email.";
+  const html = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:24px auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px"><p style="color:#46576a;font-weight:bold">JavinSenseStudios</p><h2>' + subject + '</h2><div style="font-size:32px;letter-spacing:8px;font-weight:bold">' + code + '</div><p style="color:#46576a">' + message + '</p></div>';
+  return sendSecurityEmail(email, subject, subject + ": " + code + "\n\n" + message, html);
+}
+
+export async function notifyAuthenticatorChange(email: string, locale: Locale) {
+  const tr = locale === "tr";
+  const subject = tr ? "Authenticator değişikliği başlatıldı" : "Authenticator replacement started";
+  const text = tr
+    ? "Hesabında yeni bir Authenticator kurulumu başlatıldı. Tüm oturumları kapattık. Bunu sen yapmadıysan hemen şifreni değiştir ve hesabını kontrol et."
+    : "Someone started replacing your authenticator. We signed out all devices. If this wasn’t you, reset your password immediately and review your account.";
+  await sendSecurityEmail(email, subject, text);
+}
+
+async function sendSecurityEmail(email: string, subject: string, text: string, html?: string) {
+  if (!emailOtpConfigured()) throw new Error("Email provider unavailable");
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: "JavinSenseStudios <no-reply@" + process.env.RESEND_EMAIL_DOMAIN!.trim() + ">",
       to: [email], subject,
-      text: subject + ": " + code + "\n\n" + message,
-      html: '<div style="font-family:Arial,sans-serif;max-width:480px;margin:24px auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px"><p style="color:#46576a;font-weight:bold">JavinSenseStudios</p><h2>' + subject + '</h2><div style="font-size:32px;letter-spacing:8px;font-weight:bold">' + code + '</div><p style="color:#46576a">' + message + '</p></div>',
+      text,
+      html,
     }),
     signal: AbortSignal.timeout(12_000),
     cache: "no-store",
