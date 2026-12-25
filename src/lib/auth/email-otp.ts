@@ -5,7 +5,7 @@ import { normalizeEmail } from "./password";
 import { authKey } from "@/lib/session-token";
 import type { Locale } from "@/lib/i18n/config";
 
-export type OtpPurpose = "register" | "verify" | "reset";
+export type OtpPurpose = "register" | "verify" | "reset" | `recover:${string}`;
 export const OTP_TTL_MS = 10 * 60_000;
 const COOLDOWN_MS = 60_000;
 const MAX_ATTEMPTS = 5;
@@ -28,8 +28,9 @@ export async function deliverOtp(email: string, code: string, purpose: OtpPurpos
   const tr = locale === "tr";
   const subject = purpose === "reset" ? (tr ? "Şifre sıfırlama kodun" : "Your password reset code") : (tr ? "E-posta doğrulama kodun" : "Your email verification code");
   const message = tr ? "Bu kod 10 dakika geçerlidir. Bu işlemi sen başlatmadıysan mesajı yok say." : "This code expires in 10 minutes. If you did not request it, ignore this email.";
-  const html = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:24px auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px"><p style="color:#46576a;font-weight:bold">JavinSenseStudios</p><h2>' + subject + '</h2><div style="font-size:32px;letter-spacing:8px;font-weight:bold">' + code + '</div><p style="color:#46576a">' + message + '</p></div>';
-  return sendSecurityEmail(email, subject, subject + ": " + code + "\n\n" + message, html);
+  const title = purpose.startsWith("recover:") ? (tr ? "Authenticator kurtarma kodun" : "Your authenticator recovery verification code") : subject;
+  const html = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:24px auto;padding:24px;border:1px solid #e5e7eb;border-radius:16px"><p style="color:#46576a;font-weight:bold">JavinSenseStudios</p><h2>' + title + '</h2><div style="font-size:32px;letter-spacing:8px;font-weight:bold">' + code + '</div><p style="color:#46576a">' + message + '</p></div>';
+  return sendSecurityEmail(email, title, title + ": " + code + "\n\n" + message, html);
 }
 
 export async function notifyAuthenticatorChange(email: string, locale: Locale) {
@@ -93,11 +94,27 @@ export async function sendEmailCode(emailInput: unknown, purpose: OtpPurpose, lo
   }
 }
 
+async function signupKey(email: string, proof: string) {
+  const { hmac } = await keyFor("register", email);
+  return "otp:signup:" + hmac(JSON.stringify([email, proof]));
+}
+
+export async function confirmSignup(email: string, code: unknown) {
+  const proof = "signup:" + randomBytes(32).toString("base64url");
+  const key = await signupKey(email, proof);
+  return await consumeEmailCode(email, "register", code, new Date(), key) ? proof : null;
+}
+
 /** Compare in constant time, allow at most five attempts, and consume once.
  * The update/delete is conditional, so parallel requests cannot replay a code. */
-export async function consumeEmailCode(emailInput: unknown, purpose: OtpPurpose, codeInput: unknown, now = new Date()): Promise<boolean> {
+export async function consumeEmailCode(emailInput: unknown, purpose: OtpPurpose, codeInput: unknown, now = new Date(), receiptKey?: string): Promise<boolean> {
   const email = normalizeEmail(emailInput);
-  if (!email || typeof codeInput !== "string" || !/^\d{6}$/.test(codeInput)) return false;
+  if (!email || typeof codeInput !== "string") return false;
+  if (purpose === "register" && /^signup:[\w-]{43}$/.test(codeInput)) {
+    const key = await signupKey(email, codeInput);
+    return (await prisma.authRateLimit.deleteMany({ where: { key, expiresAt: { gt: now } } })).count === 1;
+  }
+  if (!/^\d{6}$/.test(codeInput)) return false;
   const { prefix, hmac } = await keyFor(purpose, email);
   const row = await prisma.authRateLimit.findFirst({where:{key:{startsWith:prefix},expiresAt:{gt:now}},orderBy:{expiresAt:"desc"}});
   if (!row || row.count >= MAX_ATTEMPTS) return false;
@@ -106,6 +123,10 @@ export async function consumeEmailCode(emailInput: unknown, purpose: OtpPurpose,
   const actual = hmac("code:" + prefix + nonce + ":" + codeInput);
   const matches = timingSafeEqual(Buffer.from(expected,"hex"),Buffer.from(actual,"hex"));
   const where = {key:row.key,count:{lt:MAX_ATTEMPTS},expiresAt:{gt:now}};
+  if (matches && receiptKey) {
+    // Exchange the OTP atomically. The original expiry still applies.
+    return (await prisma.authRateLimit.updateMany({ where, data: { key: receiptKey } })).count === 1;
+  }
   if (matches) return (await prisma.authRateLimit.deleteMany({where})).count === 1;
   await prisma.authRateLimit.updateMany({where,data:{count:{increment:1}}});
   return false;

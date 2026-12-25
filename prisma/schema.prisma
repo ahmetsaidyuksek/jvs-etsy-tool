@@ -1201,6 +1201,7 @@ model AuthAccount {
   displayName    String?
   firstName      String?
   lastName       String?
+  phoneEncrypted String?
   emailVerifiedAt DateTime?
   googleSubject  String?       @unique
   googleEmail    String?

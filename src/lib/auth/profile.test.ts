@@ -32,6 +32,16 @@ test("name migration preserves account and credentials; profile update changes o
   const sess=(await store.verifyDatabaseSession(cookie))!;
   assert.equal(sess.firstName,"Ada Jane");assert.equal(sess.lastName,"Lovelace");
   assert.equal(await store.updateAccountNames(sess,"Ada","Byron"),true);
+  const { readPhone }=await import("./contact");
+  assert.equal(await readPhone(sess),"");
+  assert.equal(await store.updateAccountNames(sess,"Ada","Byron","555"),false);
+  assert.equal(await store.updateAccountNames(sess,"Ada","Byron","+90 (555) 000-0000"),true);
+  assert.equal(await readPhone(sess),"+905550000000");
+  assert.equal(await readPhone({...sess,accountId:"owner"}),"");
+  const contact=await prisma.authAccount.findUniqueOrThrow({where:{id:sess.accountId},select:{phoneEncrypted:true}});
+  assert.ok(contact.phoneEncrypted && !contact.phoneEncrypted.includes("5550000000"));
+  assert.equal(await store.updateAccountNames(sess,"Ada","Byron",""),true);
+  assert.equal(await readPhone(sess),"");
   assert.equal((await store.verifyDatabaseSession(cookie))?.displayName,"Ada Byron");
   assert.equal((await prisma.authAccount.findUnique({where:{id:"owner"}}))?.displayName,"Former Full Name");
   const req=(path:string)=>new NextRequest("https://preview.example.test"+path,{headers:{cookie:token.SESSION_COOKIE+"="+cookie}});

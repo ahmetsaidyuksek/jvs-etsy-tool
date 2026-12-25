@@ -87,6 +87,16 @@ test("Preview owner requires verified email and authenticator after password, Go
   assert.ok(fresh);
   const recovery = await mfa.beginChallenge(fresh, "password", "/");
   assert.equal((await mfa.challengeView(recovery))?.stage, "login");
+  assert.equal(await mfa.recoverChallenge(recovery, view.codes[0]), false);
+  assert.equal(await mfa.confirmRecoveryEmail(recovery, delivered), false);
+  const { createHash } = await import("node:crypto");
+  const scope = createHash("sha256").update(recovery).digest("hex");
+  assert.equal(await emailOtp.sendEmailCode(email, `recover:${scope}`, "en", sender, new Date(Date.now() + 130_000)), "sent");
+  const other = await mfa.beginChallenge(fresh, "password", "/");
+  assert.equal(await mfa.confirmRecoveryEmail(other, delivered), false);
+  assert.equal(await mfa.confirmRecoveryEmail(recovery, delivered), true);
+  assert.equal(await mfa.confirmRecoveryEmail(recovery, delivered), false);
+  assert.equal(await mfa.recoverChallenge(other, view.codes[0]), false);
   assert.equal(await mfa.recoverChallenge(recovery, "invalid"), false);
   assert.ok(await mfa.recoverChallenge(recovery, view.codes[0]));
   assert.equal(await mfa.recoverChallenge(recovery, view.codes[0]), false);

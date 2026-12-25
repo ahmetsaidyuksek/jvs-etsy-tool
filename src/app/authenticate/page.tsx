@@ -15,13 +15,19 @@ import { challengeRevision } from "@/lib/auth/browser-accounts";
 import { browserLabels } from "@/lib/i18n/dictionaries/browser-accounts";
 import { getSession } from "@/lib/auth";
 
-async function ChallengeBody() {
+import { authStages } from "@/lib/i18n/dictionaries/auth-stages";
+
+type Props = { searchParams: Promise<{ recovery?: string }> };
+async function ChallengeBody({ searchParams }: Props) {
   await connection();
   const { t,locale } = await getT();
   const token = (await cookies()).get(CHALLENGE_COOKIE)?.value;
   const view = await challengeView(token);
   const active = await getSession();
   if (!view) redirect(active ? "/login?add=1&challenge=expired" : "/login?challenge=expired");
+  const labels = authStages[locale];
+  const recovery = view.stage === "login" && (await searchParams).recovery === "1";
+  const stage = recovery ? (view.recoveryVerified ? "backup" : "recovery") : view.stage;
   const qr = view.stage === "setup" ? await toDataURL(authenticator(view.secret, view.email).toString(), { width: 240, margin: 4 }) : null;
   return <main className="min-h-svh bg-muted/40 px-5 py-6">
     <header className="mx-auto flex max-w-4xl justify-between items-center gap-2 text-sm font-semibold">
@@ -30,12 +36,12 @@ async function ChallengeBody() {
     <Card className="mx-auto my-8 max-w-md">
       <CardHeader className="gap-3">
         <ShieldCheck className="size-8 text-primary" />
-        <CardTitle className="text-2xl">{t(view.stage === "email" ? "login.verifyTitle" : view.stage === "setup" ? "login.mfaSetup" : "login.mfaLogin")}</CardTitle>
+        <CardTitle className="text-2xl">{recovery ? labels.recover : t(view.stage === "email" ? "login.verifyTitle" : view.stage === "setup" ? "login.mfaSetup" : "login.mfaLogin")}</CardTitle>
         <CardDescription className="break-words">{view.email}</CardDescription>
-        <p className="text-sm">{t(view.stage === "email" ? "login.verifyDescription" : view.stage === "setup" ? "login.mfaSetupHint" : "login.mfaLoginHint")}</p>
+        <p className="text-sm">{stage === "recovery" ? labels.requirements : stage === "backup" ? t("login.mfaRecoverHint") : t(view.stage === "email" ? "login.verifyDescription" : view.stage === "setup" ? "login.mfaSetupHint" : "login.mfaLoginHint")}</p>
       </CardHeader>
       <CardContent className="space-y-5">
-        <ChallengeForm revision={await challengeRevision()} stage={view.stage}>
+        <ChallengeForm key={stage} revision={await challengeRevision()} stage={stage}>
           {view.stage === "setup" && qr && <>
             <Image src={qr} alt={t("login.mfaSetup")} width={216} height={216} unoptimized className="mx-auto rounded-lg" />
             <details className="text-sm">
@@ -55,6 +61,6 @@ async function ChallengeBody() {
   </main>;
 }
 
-export default function AuthenticatePage() {
-  return <Suspense><ChallengeBody /></Suspense>;
+export default function AuthenticatePage(props: Props) {
+  return <Suspense><ChallengeBody {...props} /></Suspense>;
 }

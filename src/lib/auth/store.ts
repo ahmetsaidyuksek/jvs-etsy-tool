@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { signInColumns, type SignInDetails } from "./sign-in-details";
+import { contactPhone, sealPhone } from "./contact";
 import { prisma } from "@/lib/db";
 import { OWNER_WORKSPACE_ID } from "@/lib/workspace";
 import { SESSION_MAX_AGE, signSessionToken, verifySessionEnvelope, isAuthConfigured } from "@/lib/session-token";
@@ -384,9 +385,11 @@ export async function resetPasswordWithCode(emailInput: unknown, code: unknown, 
 }
 
 /** Only the caller's verified session may change its own profile names. */
-export async function updateAccountNames(session:AuthSession,first:unknown,last:unknown):Promise<boolean> {
+export async function updateAccountNames(session:AuthSession,first:unknown,last:unknown,phone?:string):Promise<boolean> {
   const names=personNames(first,last);
   if(!names || needsEmailVerification(session))return false;
-  const updated=await prisma.authAccount.updateMany({where:{id:session.accountId,sessionVersion:session.version,sessions:{some:{tokenHash:session.tokenHash,accountVersion:session.version,expiresAt:{gt:new Date()}}}},data:{...names,displayName:fullName(names)}});
+  const number=phone===undefined?undefined:contactPhone(phone);
+  if(number===null)return false;
+  const updated=await prisma.authAccount.updateMany({where:{id:session.accountId,sessionVersion:session.version,sessions:{some:{tokenHash:session.tokenHash,accountVersion:session.version,expiresAt:{gt:new Date()}}}},data:{...names,displayName:fullName(names),...(number!==undefined?{phoneEncrypted:sealPhone(session.accountId,number)}:{})}});
   return updated.count===1;
 }

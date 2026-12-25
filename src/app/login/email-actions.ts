@@ -14,7 +14,7 @@ import { browserRevision } from "@/lib/auth/browser-accounts";
 export type EmailFlowState = { error?: string; email?: string; sent?: boolean } | undefined;
 
 async function requestCode(formData: FormData, purpose: OtpPurpose): Promise<EmailFlowState> {
-  if (purpose === "verify" && formData.get("revision") !== await browserRevision()) redirect("/login");
+  if (formData.get("revision") !== await browserRevision()) redirect("/login");
   const {t,locale}=await getT();
   if (!requiresEmailVerification() || !emailOtpConfigured()) return {error:t("login.emailUnavailable")};
   const session = purpose === "verify" ? await getSession() : null;
@@ -66,5 +66,8 @@ export async function resetPasswordAction(_prev:EmailFlowState,form:FormData):Pr
     keepActive=!!active && active.email!==normalizeEmail(form.get("email"));
     if(!keepActive) await deleteSession();
   } catch {return {error:t("login.unavailable")};}
-  redirect(keepActive?"/login?add=1&reset=success":"/login?reset=success");
+  const query = new URLSearchParams({reset:"success"});
+  if (keepActive) query.set("add","1");
+  if (form.get("next")==="/invitation") query.set("next","/invitation");
+  redirect("/login?"+query.toString());
 }

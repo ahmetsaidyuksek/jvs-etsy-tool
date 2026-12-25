@@ -1,3 +1,4 @@
+import { readPhone } from "@/lib/auth/contact";
 import { EndSession } from "./sessions/end-session";
 import Link from "next/link";
 import { accountSessionsText } from "@/lib/i18n/dictionaries/account-sessions";
@@ -25,7 +26,7 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary"><ShieldCheck className="size-4"/>{session.emailVerified?t("authAccount.verified"):t("authAccount.unverified")}</span>
   </CardContent></Card>
   <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start">
-   <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="size-5 text-primary"/>{t("authAccount.personalDetails")}</CardTitle><CardDescription>{t("authAccount.personalDescription")}</CardDescription></CardHeader><CardContent><ProfileForm firstName={session.firstName} lastName={session.lastName} email={session.email}/></CardContent></Card>
+   <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="size-5 text-primary"/>{t("authAccount.personalDetails")}</CardTitle><CardDescription>{t("authAccount.personalDescription")}</CardDescription></CardHeader><CardContent><ProfileForm phone={await readPhone(session)} firstName={session.firstName} lastName={session.lastName} email={session.email}/></CardContent></Card>
    <Card><CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary"/>{t(session.hasPassword?"authAccount.changePassword":"authAccount.setPassword")}</CardTitle><CardDescription>{t("authAccount.passwordDescription")}</CardDescription></CardHeader><CardContent>{session.hasPassword||canSetFirstPassword(session)?<AccountPasswordForm hasPassword={session.hasPassword}/>:<p className="text-sm text-muted-foreground">{t("authAccount.reauthGoogle")}</p>}</CardContent></Card>
   </div>
   <Card><CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pt-6"><div className="space-y-1"><h3 className="flex items-center gap-2 font-semibold"><Fingerprint className="size-5 text-primary"/>{t("authAccount.sessions")}</h3><p className="text-sm text-muted-foreground">{t("authAccount.sessionDescription")}</p></div><div className="flex flex-wrap items-center gap-3">

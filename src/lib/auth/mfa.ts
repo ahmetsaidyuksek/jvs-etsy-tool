@@ -70,7 +70,8 @@ export async function challengeView(token: string | undefined) {
     const { secret, codes } = openSecret<Setup>(row.accountId, row.pendingSecret);
     return { stage: "setup" as const, email, secret, codes };
   }
-  return { stage: "login" as const, email };
+  const receipt = await db.authRateLimit.findUnique({ where: { key: recoveryKey(row) } });
+  return { stage: "login" as const, email, recoveryVerified: !!receipt && receipt.expiresAt > new Date() };
 }
 
 export async function confirmChallengeEmail(token: string | undefined, code: unknown) {
@@ -98,31 +99,29 @@ async function reserveAttempt(row: Challenge) {
   return result.count === 1;
 }
 
+const recoveryKey = (row: Challenge) => "otp:verified-recovery:" + row.tokenHash;
+
+export async function confirmRecoveryEmail(token: string | undefined, code: unknown) {
+  const row = await findChallenge(token);
+  if (!row?.account.emailVerifiedAt || !row.account.authenticator || row.pendingSecret) return false;
+  return consumeEmailCode(row.account.email, `recover:${row.tokenHash}`, code, new Date(), recoveryKey(row));
+}
+
 /** Redeem a backup code only after the primary sign-in. Keep the old device
  * registered until the replacement is confirmed, even if setup is abandoned. */
-export async function recoverChallenge(token: string | undefined, code: unknown, replaceDevice = false) {
+export async function recoverChallenge(token: string | undefined, code: unknown) {
   const row = await findChallenge(token);
   const factor = row?.account.authenticator;
   if (!row || !factor || !row.account.emailVerifiedAt || row.pendingSecret || !await reserveAttempt(row)) return false;
-  if (replaceDevice) {
-    const now = new Date();
-    const lastStep = validStep(openSecret(row.accountId, factor.secret).secret, code, now);
-    if (lastStep === null) return false;
-    return db.$transaction(async tx => {
-      const verified = await tx.authAuthenticator.updateMany({
-        where: { accountId: row.accountId, secret: factor.secret, lastStep: { lt: lastStep } },
-        data: { lastStep },
-      });
-      if (!verified.count) return false;
-      await prepareReplacement(tx, row);
-      return true;
-    });
-  }
   if (typeof code !== "string" || !/^[a-f0-9]{5}(-[a-f0-9]{5}){3}$/i.test(code)) return false;
   const hashes: string[] = JSON.parse(factor.recoveryHashes);
   const used = hash(code.toLowerCase());
   if (!hashes.includes(used)) return false;
   return db.$transaction(async tx => {
+    const verified = await tx.authRateLimit.deleteMany({
+      where: { key: recoveryKey(row), expiresAt: { gt: new Date() } },
+    });
+    if (!verified.count) return false;
     const consumed = await tx.authAuthenticator.updateMany({
       where: { accountId: row.accountId, recoveryHashes: factor.recoveryHashes },
       data: { recoveryHashes: JSON.stringify(hashes.filter(value => value !== used)) },

@@ -34,7 +34,12 @@ test("registration needs a code for that exact email before creating a verified 
  assert.equal(await store.registerAccount(alice,"Alice",password,password,"123456"),null);
  assert.equal(await otp.sendEmailCode(alice,"register","en",sender),"sent");
  assert.equal(await store.registerAccount("other@example.test","Other",password,password,latest),null);
- const a=await store.registerAccount(alice,"Alice",password,password,latest);assert.ok(a);
+ const proof=await otp.confirmSignup(alice,latest);assert.ok(proof);
+ assert.equal(await otp.confirmSignup(alice,latest),null);
+ assert.equal(await otp.consumeEmailCode("other@example.test","register",proof),false);
+ assert.equal(await otp.consumeEmailCode(alice,"reset",proof),false);
+ const a=await store.registerAccount(alice,"Alice",password,password,proof);assert.ok(a);
+ assert.equal(await otp.consumeEmailCode(alice,"register",proof),false);
  assert.notEqual(a.workspaceId,"owner");
  const sess=await store.verifyDatabaseSession(await store.issueSession(a,"password"));assert.equal(sess?.emailVerified,true);
  assert.equal(await otp.consumeEmailCode(alice,"register",latest),false);
