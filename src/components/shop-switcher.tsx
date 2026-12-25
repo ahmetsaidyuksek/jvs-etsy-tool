@@ -15,6 +15,7 @@ import type { OwnerPage } from "@/lib/owner-directory";
 import { cn } from "@/lib/utils";
 import type { ShopGroupView } from "@/lib/shop-groups";
 import { Input } from "@/components/ui/input";
+import Link from "@/components/ui/navigation-link";
 
 import { directoryPage, pageSize, type ShopMenuEntry, type ShopPage, type SharedShop } from "@/lib/shop-directory";
 export type { ShopMenuEntry } from "@/lib/shop-directory";
@@ -24,6 +25,7 @@ export type SwitcherOptions = {
   groupId?:string;
   preferenceKey:string;
   shared?:(SharedShop & {ownerKey:string})|null;
+  overview?:{key:string;name:string};
   hasShared?:boolean;
   allowed?:string[];
 };
@@ -127,11 +129,13 @@ function uniqueShops(pages:OwnerPage[]){
   return [...new Map(pages.flatMap(page=>page.shops.map(shop=>[shop.id,shop] as const))).values()];
 }
 
-function OwnerGroup({owner,items,searching,defaultOpen,duplicate,...list}:ShopListProps & {
+function OwnerGroup({owner,items,searching,defaultOpen,duplicate,onNavigate,overview,...list}:ShopListProps & {
+  onNavigate?:()=>void;overview?:string;
   owner:Owner;items:OwnerPage["shops"];searching:boolean;defaultOpen:boolean;duplicate:boolean;
 }){
   const d=sharedSwitcher[useLocale()];
   const [open,setOpen]=useState(defaultOpen);
+  const t=useT();
   const panel=useId();
   const label=duplicate && owner.workspace!==owner.name ? owner.name+" · "+owner.workspace : owner.name;
   // Reuse a full first page. A partial slice at the page boundary must be
@@ -147,6 +151,12 @@ function OwnerGroup({owner,items,searching,defaultOpen,duplicate,...list}:ShopLi
       </button>
     </h3>
     <div id={panel} hidden={!open} className="mb-1 ml-4 border-l pl-1.5">
+      {open && <Link href={"/managed?owner="+owner.key} onClick={onNavigate}
+        aria-current={overview===owner.key?"page":undefined}
+        className={cn(row,"font-medium text-primary aria-[current=page]:bg-primary/5")}>
+        <LayoutGrid className="size-4"/>{t("shops.all")}
+        {overview===owner.key && <Check className="ml-auto size-4"/>}
+      </Link>}
       {open && (complete ? <OwnerShops {...list} owner={owner} items={items}/> :
         <RemotePages<OwnerPage> term="" filters={JSON.stringify({mode:"owners",owner:owner.key,desc:false})}
           initial={items.length===pageSize?{shops:items,owners:[owner],total:owner.count,more:true}:undefined}
@@ -157,7 +167,8 @@ function OwnerGroup({owner,items,searching,defaultOpen,duplicate,...list}:ShopLi
   </div>;
 }
 
-export function SharedDirectory({term,selected,activeOwner,pending,choose,initial}:{
+export function SharedDirectory({term,selected,activeOwner,pending,choose,initial,onNavigate,overview}:{
+  onNavigate?:()=>void;overview?:string;
   term:string;selected?:string;activeOwner?:string;pending:boolean;choose:(key:string)=>void;initial?:OwnerPage;
 }){
   const locale=useLocale(),d=sharedSwitcher[locale],labels=ownerLabels[locale];
@@ -195,6 +206,7 @@ export function SharedDirectory({term,selected,activeOwner,pending,choose,initia
             const items=groups.get(owner.key)??[];
             if(searching && !items.length)return null;
             return <OwnerGroup key={owner.key} owner={owner} items={items} searching={searching} wide={wide}
+              overview={overview} onNavigate={onNavigate}
               defaultOpen={searching || activeOwner===owner.key} duplicate={duplicates.has(owner.name)}
               selected={selected} pending={pending} choose={choose}/>;
           });
@@ -204,19 +216,19 @@ export function SharedDirectory({term,selected,activeOwner,pending,choose,initia
   </section>;
 }
 
-export function ShopSwitcher({ remote, shops, groups, shared, hasShared, selectedId, groupId, preferenceKey, desktop, onNavigate }: Props) {
+export function ShopSwitcher({ remote, shops, groups, shared, overview, hasShared, selectedId, groupId, preferenceKey, desktop, onNavigate }: Props) {
   const t = useT(), router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const [pending, start] = useTrackedTransition();
   const d=sharedSwitcher[useLocale()];
-  const showShared=!!hasShared || !!shared;
+  const showShared=!!hasShared || !!shared || !!overview;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(new Set<string>());
   const [favorites, setFavorites] = useState(new Set<string>());
   const selected = !shared && shops.find(shop => shop.id === selectedId);
   const group = !shared ? groups.find(g => g.id === groupId) : undefined;
-  const label = shared?.name ?? group?.name ?? (selected ? nameOf(selected) : selectedId === "all" ? t("shops.all") : t("shops.choose"));
-  const identity = shared ? [d.shared,label,shared.workspace,shared.role || d.custom].join(" · ") : label;
+  const label = overview ? t("shops.all") : shared?.name ?? group?.name ?? (selected ? nameOf(selected) : selectedId === "all" ? t("shops.all") : t("shops.choose"));
+  const identity = overview ? [d.shared,overview.name,label].join(" · ") : shared ? [d.shared,label,shared.workspace,shared.role || d.custom].join(" · ") : label;
   const term = query.trim();
   const source = {remote,shops,groups,favorites};
   function toggleFavorite(id: string) {
@@ -259,10 +271,11 @@ export function ShopSwitcher({ remote, shops, groups, shared, hasShared, selecte
     }}>
       <Popover.Trigger data-testid="shop-switcher" disabled={pending} aria-busy={pending} aria-label={t("shops.choose") + " · " + identity} title={identity}
         className={cn("group flex w-full items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar-accent/30 px-2.5 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent/60", desktop && "sb-collapsed:justify-center sb-collapsed:px-0")}>
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">{shared ? <Users className="size-4"/> : group ? <FolderTree className="size-4"/> : <Store className="size-4"/>}</span>
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">{overview ? <LayoutGrid className="size-4"/> : shared ? <Users className="size-4"/> : group ? <FolderTree className="size-4"/> : <Store className="size-4"/>}</span>
         <span className={cn("min-w-0 flex-1 text-left", desktop && "sb-collapsed:sr-only")}>
-          <span className="block truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{shared ? d.shared : d.mine}</span>
+          <span className="block truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{shared || overview ? d.shared : d.mine}</span>
           <span className="block truncate font-semibold">{label}</span>
+          {overview && <span className="block truncate text-xs text-muted-foreground">{overview.name}</span>}
           {shared && <span className="mt-0.5 flex items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{shared.workspace}</span>
             <span className={cn(badge,"max-w-[48%]")}>{shared.role || d.custom}</span>
@@ -314,7 +327,8 @@ export function ShopSwitcher({ remote, shops, groups, shared, hasShared, selecte
                 </div>
               </section>
               {showShared && open && <SharedDirectory key={preferenceKey} term={term} selected={shared?.id}
-                activeOwner={shared?.ownerKey} pending={pending} choose={select}/>}
+                activeOwner={overview?.key??shared?.ownerKey} pending={pending} choose={select} overview={overview?.key}
+                onNavigate={()=>{setOpen(false);onNavigate?.();}}/>}
             </div>
             <div className="grid shrink-0 grid-cols-2 gap-1 border-t pt-1">
               <button type="button" className={cn(row,"text-xs")} onClick={() => go("/groups")}><FolderTree className="size-4"/>{t("shopGroups.title")}</button>

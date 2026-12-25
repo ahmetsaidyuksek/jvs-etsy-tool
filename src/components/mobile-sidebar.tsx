@@ -34,7 +34,7 @@ export function MobileSidebar({switcher,shops,selectedId,legacyBusiness=true,iso
       <SheetContent side="left" className="w-68 p-0">
         <SheetHeader className="border-b px-4 py-3">
           <SheetTitle>
-            <Link href={isolated?"/shops":"/"} onClick={() => setOpen(false)}>{t("app.name")}</Link>
+            <Link href={switcher.overview?"/managed?owner="+switcher.overview.key:isolated?"/shops":"/"} onClick={() => setOpen(false)}>{t("app.name")}</Link>
           </SheetTitle>
           <SheetDescription className="sr-only">{t("nav.menuDescription")}</SheetDescription>
         </SheetHeader>

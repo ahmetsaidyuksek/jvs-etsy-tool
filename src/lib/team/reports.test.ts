@@ -3,6 +3,7 @@ import { businessTest as test, seedBusinessScope } from "../../test-support/busi
 import { createScratchDb } from "../../test-support/scratch-db";
 import assert from "node:assert/strict";
 import { after, before } from "node:test";
+import { ownerKey } from "../owner-recent";
 
 let scratch: Awaited<ReturnType<typeof createScratchDb>>;
 let reports: typeof import("./reports");
@@ -88,6 +89,32 @@ test("assigned workspace and overlapping groups apply each permission independen
   assert.deepEqual(reportLinks.map(row => row.id).sort(), ["different", workspaceId].sort());
   const all = await report();
   assert.ok(all);
+  const key=ownerKey(actor.accountId,workspaceId);
+  const overview=()=>reports.managedOverview(actor,key,range);
+  const summary=await overview();
+  assert.ok(summary);
+  assert.equal(summary.total,5);
+  assert.deepEqual(summary.coverage,{listings:2,orders:2,revenue:2,cost:3,profit:1});
+  assert.deepEqual(summary.totals,all.totals);
+  assert.deepEqual(summary.charts.money.find(c=>c.currency==="USD")?.profit,[{id:"r0",name:"r0",value:800}]);
+  assert.deepEqual(summary.charts.orders.map(item=>item.id),["r0","r2"]);
+  assert.doesNotMatch(JSON.stringify(summary), /Private shop|Sensitive listing|Never expose|receipt-|other|different|@/i);
+  assert.equal(await reports.managedOverview(actor,workspaceId,range),null);
+  assert.equal(await reports.managedOverview(actor,ownerKey("another-user",workspaceId),range),null);
+  assert.equal(await reports.managedOverview(actor,ownerKey(actor.accountId,actor.workspaceId),range),null);
+  assert.equal(await reports.managedOverview(actor,key,{...range,from:"2025-02-30"}),null);
+  assert.equal(await reports.managedOverview(actor,[key],range),null);
+  assert.equal((await reports.managedOverview(actor,key,{from:range.from,to:range.from}))?.totals.orders,3);
+  await db.teamAssignment.create({data:{...membership,shopRecordId:"r4",fixedRole:"fixed:designer",overrides:"{}"}});
+  const withDesigner=await overview();
+  assert.equal(withDesigner?.total,6);
+  assert.deepEqual(withDesigner?.totals,all.totals);
+  assert.deepEqual(withDesigner?.charts,summary.charts);
+  assert.deepEqual(withDesigner?.rows.find(row=>row.id==="r4"),{
+    id:"r4",name:"Private shop",role:"Designer",financial:false,orders:null,listings:null,amounts:[],
+  });
+  await db.teamAssignment.deleteMany({where:{...membership,shopRecordId:"r4"}});
+  assert.equal((await overview())?.total,5);
   assert.deepEqual(all.rows.map(row => row.id).sort(), ["r0","r1","r2","r3","r6"]);
   assert.equal(all.totals.orders, 5);
   assert.equal(all.totals.listings, 2);
@@ -115,6 +142,7 @@ test("assigned workspace and overlapping groups apply each permission independen
   } });
   await db.authWorkspaceShopExpense.deleteMany({ where: { workspaceId, shopRecordId: "r1" } });
   const incomplete = await report();
+  assert.equal((await overview())?.missingCosts,true);
   assert.equal(incomplete?.totals.amounts.find(row => row.currency === "USD")?.profit, null);
   await db.teamAssignment.updateMany({ where: { ...membership, shopRecordId: "r1" },
     data: { overrides: JSON.stringify({ "sales.revenue": true, "sales.cost": true }) } });
@@ -126,12 +154,15 @@ test("assigned workspace and overlapping groups apply each permission independen
   assert.equal(changed.show.profit, false);
   assert.equal(changed.choices[0].name, null);
   await db.teamAssignment.updateMany({ where: membership, data: { expiresAt: new Date(0) } });
+  assert.equal(await overview(),null);
   assert.equal(await report(), null);
   await db.teamAssignment.updateMany({ where: membership, data: { expiresAt: null } });
   await db.authMembership.updateMany({ where: membership, data: { suspendedAt: new Date() } });
+  assert.equal(await overview(),null);
   assert.equal(await report(), null);
   assert.ok(await report("other", "different"));
   await db.authWorkspaceShop.update({ where: { id: "r5" }, data: { archivedAt: new Date() } });
+  assert.equal(await reports.managedOverview(actor,ownerKey(actor.accountId,"different"),range),null);
   assert.equal(await report("other", "different"), null);
   await db.authWorkspaceShop.update({ where: { id: "r5" }, data: { archivedAt: null } });
   // Cross SQLite's parameter limit, including compound membership keys.
@@ -148,6 +179,12 @@ test("assigned workspace and overlapping groups apply each permission independen
   const large=await reports.assignedReport(actor,{report:"different",...range});
   assert.equal(large?.rows.length,1101);
   assert.equal(large?.rows.filter(r=>r.orders===0).length,1100);
+  const last=await reports.managedOverview(actor,ownerKey(actor.accountId,"different"),{...range,page:"999"});
+  assert.equal(last?.total,1101);
+  assert.equal(last?.page,45);
+  assert.equal(last?.rows.length,1);
+  assert.deepEqual(last?.totals,large?.totals);
+  assert.equal(last?.charts.orders.length,5);
   await db.authSession.delete({ where: { tokenHash: actor.tokenHash } });
   await assert.rejects(report("other", "different"));
 

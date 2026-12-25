@@ -10,5 +10,5 @@ export function SelectShopButton({id,label,icon,destination}:{id:string;label:st
   return <Button variant="outline" disabled={pending} aria-busy={pending} onClick={()=>start(async()=>{
     const result=await selectShopAction(id, destination);
     if(result?.error)toast.error(result.error);
-  })}>{icon==="all"&&<LayoutGrid/>}{label}{icon==="open"&&<ArrowUpRight/>}</Button>;
+  })} className="max-w-full">{icon==="all"&&<LayoutGrid/>}<span className="truncate">{label}</span>{icon==="open"&&<ArrowUpRight/>}</Button>;
 }

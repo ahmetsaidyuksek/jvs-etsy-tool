@@ -95,7 +95,9 @@ export function SidebarNav({ switcher, shops, selectedId, legacyBusiness=false, 
   const team:NavItem={ href: "/team", label: "Team", labelKey: "shopGroups.team", icon: Users };
   const workspace:NavItem={ href: "/workspace", label: "Workspace", labelKey: "shops.workspaceShops", icon: Store };
   const shopTools=[byPath("/activity"),byPath("/trash")];
-  const groups: NavGroup[] = allowed ? [
+  const groups: NavGroup[] = switcher.overview ? [
+    {id:"main",items:[{...byPath("/"),href:"/managed?owner="+switcher.overview.key},workspace]},
+  ] : allowed ? [
     {id:"main",items:[...upper,byPath("/catalog")].filter(item=>allowed.includes(item.href))},
     {id:"system",items:allowed.includes("/team")?[workspace,team]:[workspace]},
     {id:"list",items:shopTools.filter(item=>allowed.includes(item.href))},
@@ -139,7 +141,7 @@ export function AppSidebar({switcher,shops,selectedId,legacyBusiness=true,isolat
     <aside data-slot="app-sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-(--sidebar-w) flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
       <div data-slot="sidebar-brand" className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-4 sb-collapsed:h-auto sb-collapsed:flex-col sb-collapsed:px-0 sb-collapsed:py-2">
         <Link
-          href={isolated?"/shops":"/"}
+          href={switcher.overview?"/managed?owner="+switcher.overview.key:isolated?"/shops":"/"}
           title={t("nav.items.home")}
           className="truncate rounded-md font-heading text-lg font-semibold hover:text-sidebar-primary focus-visible:ring-2 focus-visible:ring-sidebar-ring sb-collapsed:grid sb-collapsed:size-8 sb-collapsed:place-items-center"
         >

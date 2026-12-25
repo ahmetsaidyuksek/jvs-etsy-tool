@@ -10,6 +10,7 @@ import { listShopGroups } from "@/lib/shop-groups";
 import { archiveWorkspaceShop, listWorkspaceShops } from "@/lib/etsy/shop-registry";
 import { deleteConnection } from "@/lib/etsy";
 import { getT } from "@/lib/i18n/server";
+import { validRange } from "@/lib/etsy/dashboard-metrics";
 
 export async function selectShopAction(id: string, path?: string): Promise<{error:string}|never> {
   const session=await requireAccountSession(),{t}=await getT();
@@ -22,6 +23,11 @@ export async function selectShopAction(id: string, path?: string): Promise<{erro
     if(!grant)return {error:t("shops.unavailable")};
     await saveShopSelection(session,id,grant.workspaceId);
     revalidatePath("/","layout");
+    if(typeof path==="string" && path.startsWith("/managed?") && path.length<500){
+      const params=new URLSearchParams(path.slice(9));
+      const from=params.get("from"),to=params.get("to");
+      if(validRange(from,to))redirect("/?from="+from+"&to="+to);
+    }
     redirect("/");
   }
   const shops=await listWorkspaceShops(session);

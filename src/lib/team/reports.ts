@@ -7,6 +7,8 @@ import { idsOf } from "@/lib/shop-groups";
 import { assignments, type Access } from "./access";
 import type { Prisma } from "@/generated/prisma/client";
 import type { Permission } from "./permissions";
+import { ownerKey } from "../owner-recent";
+import { fullName, profileNames } from "../auth/profile";
 
 export type ReportParams = { report?: string; group?: string; from?: string; to?: string };
 const metrics: Permission[] = ["sales.count", "sales.revenue", "sales.cost", "sales.profit", "listings.view"];
@@ -93,6 +95,60 @@ export async function assignedReport(session: AuthSession, input: ReportParams, 
   }, { timeout: 15_000 });
 }
 export type AssignedReport = NonNullable<Awaited<ReturnType<typeof assignedReport>>>;
+
+// An overview is independent of the last shop selected in the browser.
+// Resolve the opaque directory key from live grants inside the same snapshot
+// as the metrics. It never grants owner privileges or broadens shop access.
+export async function managedOverview(session:AuthSession, key:unknown, query:Search) {
+  if(typeof key!=="string" || !/^[a-f0-9]{24}$/.test(key))return null;
+  if((query.from!==undefined || query.to!==undefined) && !validRange(query.from,query.to))return null;
+  const range=dashboardRange(query);
+  return db.$transaction(async tx=>{
+    const grants=await assignments(tx,session);
+    const workspaceId=[...new Set(grants.map(shop=>shop.workspaceId))]
+      .find(id=>ownerKey(session.accountId,id)===key);
+    if(!workspaceId)return null;
+    const shops=grants.filter(shop=>shop.workspaceId===workspaceId);
+    const membership=await tx.authMembership.findFirst({
+      where:{workspaceId,role:"owner",suspendedAt:null},orderBy:{accountId:"desc"},
+      select:{account:{select:{firstName:true,lastName:true,displayName:true}}},
+    });
+    const name=membership && fullName(profileNames(membership.account));
+    const workspace=shops[0].workspace;
+    const owner={key,name:name && !name.includes("@")?name:workspace};
+    // Keep even a design-only shop in the list. metricRows restricts each
+    // query to its own permission and leaves inaccessible values null.
+    const {rows,totals,show}=await metricRows(tx,workspaceId,shops,range.from,range.to);
+    const count=(permission:Permission)=>shops.filter(shop=>shop.keys.includes(permission)).length;
+    const coverage={
+      listings:count("listings.view"),orders:count("sales.count"),revenue:count("sales.revenue"),
+      cost:count("sales.cost"),profit:count("sales.profit"),
+    };
+    const compare=new Intl.Collator("en",{numeric:true,sensitivity:"base"}).compare;
+    const sorted=rows.map((row,i)=>({...row,role:shops[i].roleName,
+      financial:shops[i].keys.includes("sales.revenue")||shops[i].keys.includes("sales.cost")}))
+      .sort((a,b)=>compare(a.name,b.name)||a.id.localeCompare(b.id));
+    const pages=Math.ceil(sorted.length/pageSize);
+    const page=Math.min(pageOf(query.page),pages);
+    const top=(read:(row:Row)=>number|null)=>sorted.flatMap(row=>{
+      const value=read(row);
+      return value===null?[]:[{id:row.id,name:row.name,value}];
+    }).sort((a,b)=>b.value-a.value).slice(0,5);
+    const charts={
+      listings:top(row=>row.listings),orders:top(row=>row.orders),
+      money:totals.amounts.map(({currency})=>({
+        currency,
+        revenue:top(row=>row.amounts.find(v=>v.currency===currency)?.revenue??null),
+        profit:top(row=>row.amounts.find(v=>v.currency===currency)?.profit??null),
+      })),
+    };
+    const missingCosts=rows.some((row,i)=>shops[i].keys.includes("sales.cost")
+      && row.amounts.some(v=>v.revenue!==null && v.cost===null));
+    return {owner,workspace,range,coverage,totals,show,charts,missingCosts,total:rows.length,page,pages,
+      rows:sorted.slice((page-1)*pageSize,page*pageSize)};
+  },{timeout:15_000});
+}
+export type ManagedOverview=NonNullable<Awaited<ReturnType<typeof managedOverview>>>;
 
 type SelectedShop = Pick<Access, "workspaceId" | "shopRecordId">;
 type Search = Record<string, string | string[] | undefined>;
