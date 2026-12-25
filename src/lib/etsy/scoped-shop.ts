@@ -15,6 +15,13 @@ function readOnly(api:EtsyApi):ShopReadApi {
 }
 export const LIST_STATES = ["active","draft","inactive","expired","sold_out"] as const;
 
+// Dashboard totals always use the owner's registry, even with a group selected.
+export async function ownerDashboardShops(session: AuthSession) {
+  const shops = await listWorkspaceShops(session);
+  return shops.filter(shop => !shop.archivedAt &&
+    (shop.source === "managed" || (shop.source === "legacy" && session.legacyAccess)));
+}
+
 export function activeViewShops(shops: ShopRecord[], selectedId: string | null) {
   const active=shops.filter(s=>!s.archivedAt);
   return selectedId===ALL_SHOPS?active:active.filter(s=>s.id===selectedId);

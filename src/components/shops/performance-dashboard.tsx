@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { getT } from "@/lib/i18n/server";
 import { INTL_TAGS } from "@/lib/i18n/config";
 import type { AuthSession } from "@/lib/auth/store";
-import { activeViewShops, type ShopRecord } from "@/lib/etsy/scoped-shop";
+import { ownerDashboardShops, type ShopRecord } from "@/lib/etsy/scoped-shop";
 import { aggregateFinance, currencyScale, dashboardRange, expenseTotal, financialRows, formatMinor, type DashboardMetrics, type FinanceRow, type DashboardRange } from "@/lib/etsy/dashboard-metrics";
 import { readShopExpenses } from "@/lib/etsy/shop-expenses";
 import { ExpenseEditor } from "./expense-editor";
@@ -48,10 +48,10 @@ function ProfitCompare({rows,currency,locale,title,notReady}:{rows:FinanceRow[];
     </CardContent></Card>;
 }
 function Metric({label,value,icon:Icon,sub}:{label:string;value:string;icon:typeof Store;sub?:string}){return <Card className="min-w-0"><CardContent className="flex items-start justify-between gap-2 pt-5"><div className="min-w-0"><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-1 break-words text-2xl font-semibold tracking-tight tabular-nums">{value}</p>{sub&&<p className="mt-1 text-xs text-muted-foreground">{sub}</p>}</div><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5"/></span></CardContent></Card>;}
-export async function PerformanceDashboard({session,shops,selectedId,params,groupName}:{groupName?:string;session:AuthSession;shops:ShopRecord[];selectedId:string|null;params:Record<string,unknown>}){
-  const {t,locale}=await getT(),loc=INTL_TAGS[locale],range=dashboardRange(params),active=activeViewShops(shops,selectedId);
-  const selected=active.find(s=>s.id===selectedId),scope=selected?selected.name??"#"+selected.etsyShopId:groupName??t("shops.all");
-  if(!active.length && groupName) return <Card><CardContent className="space-y-4 py-10 text-center"><h1 className="font-semibold">{groupName}</h1><p>{t("shopGroups.empty")}</p><Button nativeButton={false} render={<Link href="/groups"/>}>{t("shopGroups.settings")}</Button></CardContent></Card>;
+export async function PerformanceDashboard({session,params}:{session:AuthSession;params:Record<string,unknown>}){
+  const [{t,locale},active]=await Promise.all([getT(),ownerDashboardShops(session)]);
+  const loc=INTL_TAGS[locale],range=dashboardRange(params);
+  const scope=t("shops.all");
   if(!active.length)return <Card><CardContent className="py-10 text-center space-y-3"><Store className="mx-auto size-8 text-muted-foreground"/><h2 className="font-semibold">{t("shops.firstShop")}</h2><p className="text-sm text-muted-foreground">{t("shops.firstDescription")}</p><Button nativeButton={false} render={<Link href="/shops?view=manage"/>}>{t("shops.manage")}</Button></CardContent></Card>;
   const operations = params.operations === "1";
   return <div className="space-y-6">
@@ -59,7 +59,7 @@ export async function PerformanceDashboard({session,shops,selectedId,params,grou
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3"><div className="flex flex-wrap gap-1">{[["7",t("shopDash.last7")],["30",t("shopDash.last30")],["90",t("shopDash.last90")],["month",t("shopDash.month")],["lastMonth",t("shopDash.lastMonth")]].map(([p,label])=><Link key={p} href={"/?p="+p+(operations?"&operations=1":"")} prefetch={false} className={buttonVariants({variant:range.preset===p?"default":"ghost",size:"sm"})}>{label}</Link>)}</div>
       <form method="get" action="/" className="flex flex-wrap items-center gap-2">{operations&&<input type="hidden" name="operations" value="1"/>}<Input aria-label={t("shopDash.from")} type="date" name="from" defaultValue={range.from} required className="w-36"/><Input aria-label={t("shopDash.to")} type="date" name="to" defaultValue={range.to} required className="w-36"/><Button type="submit" size="sm" variant="outline">{t("shopDash.apply")}</Button></form>
     </div>
-    <Suspense key={JSON.stringify([selectedId, range.from, range.to])} fallback={
+    <Suspense key={JSON.stringify([active.map(shop=>shop.id), range.from, range.to])} fallback={
       <div aria-busy="true" className="space-y-6">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric label={t("shopDash.stores")} value={number(active.length,loc)} icon={Store}/>

@@ -227,7 +227,7 @@ export function ShopSwitcher({ remote, shops, groups, shared, overview, hasShare
   const [favorites, setFavorites] = useState(new Set<string>());
   const selected = !shared && shops.find(shop => shop.id === selectedId);
   const group = !shared ? groups.find(g => g.id === groupId) : undefined;
-  const label = overview ? t("shops.all") : shared?.name ?? group?.name ?? (selected ? nameOf(selected) : selectedId === "all" ? t("shops.all") : t("shops.choose"));
+  const label = overview ? t("shops.all") : shared?.name ?? group?.name ?? (selected ? nameOf(selected) : t("shops.choose"));
   const identity = overview ? [d.shared,overview.name,label].join(" · ") : shared ? [d.shared,label,shared.workspace,shared.role || d.custom].join(" · ") : label;
   const term = query.trim();
   const source = {remote,shops,groups,favorites};
@@ -297,9 +297,6 @@ export function ShopSwitcher({ remote, shops, groups, shared, overview, hasShare
                   </button>
                 </div>
                 <div className="min-h-0 overflow-y-auto">
-                  {!term && <button type="button" className={row} onClick={() => select("all")} disabled={pending}>
-                    <LayoutGrid className="size-4"/>{t("shops.all")}{selectedId === "all" && !group && !shared && <Check className="ml-auto size-4 text-primary"/>}
-                  </button>}
                   {open&&<Directory key={term} {...source} term={term}>
                   {({pinned,groups:found,shops:matching,hasGroups,total})=><>
                   {!term && !!pinned.length && <section><h3 className="p-2 text-xs font-medium uppercase text-muted-foreground">{t("shopGroups.favorites")}</h3>{entries(pinned)}</section>}

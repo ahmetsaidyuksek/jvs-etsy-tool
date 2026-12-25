@@ -11,7 +11,7 @@ test("scoped read APIs isolate shops, validate response ownership, and discard b
   const {prisma}=await import("@/lib/db");
   const {issueSession,verifyDatabaseSession}=await import("@/lib/auth/store");
   const {storeVerifiedShop,listWorkspaceShops,archiveWorkspaceShop}=await import("./shop-registry");
-  const {getShopReadApi,activeViewShops,fetchListings,fetchReceipts,mapShopView,listingSummary,receiptSummary,money}=await import("./scoped-shop");
+  const {getShopReadApi,ownerDashboardShops,activeViewShops,fetchListings,fetchReceipts,mapShopView,listingSummary,receiptSummary,money}=await import("./scoped-shop");
   const originalFetch=globalThis.fetch;
   try{
     async function session(id:string){
@@ -33,6 +33,7 @@ test("scoped read APIs isolate shops, validate response ownership, and discard b
     };
     const shops=await listWorkspaceShops(a);
     assert.deepEqual(activeViewShops(shops,sa2.id).map(s=>s.id),[sa2.id]);
+    assert.deepEqual((await ownerDashboardShops(a)).map(s=>s.id).sort(),[sa.id,sa2.id].sort());
     const results=await mapShopView(a,activeViewShops(shops,"all"),(api,shop)=>fetchListings(api,shop,"active",1));
     assert.equal(results.length,2);assert.deepEqual(results.map(r=>r.data?.rows[0].title).sort(),["Listing 101","Listing 102"]);
     const api=await getShopReadApi(a,sa2.id);
@@ -45,6 +46,7 @@ test("scoped read APIs isolate shops, validate response ownership, and discard b
     assert.equal(money({amount:15,divisor:10,currency_code:"GBP"})?.amount,1.5);
     assert.equal(money({amount:1,divisor:0,currency_code:"USD"}),null);
     await archiveWorkspaceShop(a,sa2.id);
+    assert.deepEqual((await ownerDashboardShops(a)).map(s=>s.id),[sa.id]);
     await assert.rejects(getShopReadApi(a,sa2.id));await assert.rejects(api.getShopListings({state:"active"}));
     assert.deepEqual(seen.sort(),["101:listings","102:listings","102:receipts"]);
   }finally{globalThis.fetch=originalFetch;await prisma.$disconnect();scratch.cleanup();}

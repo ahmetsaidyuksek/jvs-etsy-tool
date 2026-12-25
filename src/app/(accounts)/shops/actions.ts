@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { assignments } from "@/lib/team/access";
 import { platformPrisma } from "@/lib/db";
 import { redirect } from "next/navigation";
-import { assertMutationScope, currentShopState, ALL_SHOPS, saveShopSelection } from "@/lib/etsy/shop-view";
+import { assertMutationScope, currentShopState, saveShopSelection } from "@/lib/etsy/shop-view";
 import { requireAccountSession } from "@/lib/auth";
 import { scopedShopPath, workspacePath } from "@/lib/auth/policy";
 import { listShopGroups } from "@/lib/shop-groups";
@@ -33,7 +33,7 @@ export async function selectShopAction(id: string, path?: string): Promise<{erro
   const shops=await listWorkspaceShops(session);
   const group=id.startsWith("group:") && (await listShopGroups(session.workspaceId)).some(g=>g.id===id.slice(6));
   const shop=shops.find(s=>s.id===id && !s.archivedAt);
-  if(!group && id!==ALL_SHOPS && (!shop || (shop.source==="legacy"&&!session.legacyAccess)))return {error:t("shops.unavailable")};
+  if(!group && (!shop || (shop.source==="legacy"&&!session.legacyAccess)))return {error:t("shops.unavailable")};
   await saveShopSelection(session,id);
   revalidatePath("/","layout");
   let destination="/";

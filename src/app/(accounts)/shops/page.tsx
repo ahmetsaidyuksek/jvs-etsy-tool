@@ -34,7 +34,7 @@ async function ShopsContent({searchParams}:{searchParams:Params}) {
         <p className="mt-1 text-sm text-muted-foreground">{t("shops.description")}</p>
       </div>
       <div className="flex flex-wrap gap-2" id="add-shop">
-        {selected&&<SelectShopButton id="all" label={t("shops.all")} icon="all"/>}
+        {selected&&<Button nativeButton={false} variant="outline" render={<a href="/shops?view=manage"/>}><Store/>{t("shops.manage")}</Button>}
         <Button nativeButton={false} render={<a href="/api/etsy/connect?mode=manage"/>}><Plus/>{t("shops.add")}</Button>
       </div>
     </div>
