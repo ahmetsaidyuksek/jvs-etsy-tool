@@ -1,8 +1,10 @@
+import { after } from "next/server";
+import { initializeTree } from "@/lib/drive/tree";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { logActivity } from "@/lib/activity/log";
 import { requireOwnerWorkspaceSession } from "@/lib/auth";
-import { saveGoogleConnection } from "@/lib/drive/connection";
+import { saveGoogleConnection, driveLinked } from "@/lib/drive/connection";
 import { ensureRootFolder } from "@/lib/drive/client";
 import {
   DRIVE_FILE_SCOPE,
@@ -23,6 +25,7 @@ function safeEqual(a: string, b: string): boolean {
 export async function GET(request: NextRequest) {
   const session=await requireOwnerWorkspaceSession();
   const origin = request.nextUrl.origin;
+  const linked = await driveLinked();
   const done = (query: string) => {
     const res = NextResponse.redirect(new URL(`/?drive=1&${query}#drive`, origin));
     res.cookies.delete({ name: COOKIE, path: "/api/google" });
@@ -68,7 +71,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    await ensureRootFolder();
+    const root=await ensureRootFolder();
+    if(!linked||root.created)after(()=>initializeTree().catch(()=>console.warn("Drive setup incomplete. Check folders on Dashboard.")));
   } catch {
     return fail("folder");
   }

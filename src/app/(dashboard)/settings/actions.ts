@@ -31,7 +31,8 @@ import {
   keyConsumerProject,
   type DiagnoseLine,
 } from "@/lib/drive/picker-diagnose";
-import { prepareDriveFolder, SHOP_ROOT, SHARED_ROOT } from "@/lib/drive/feature-folders";
+import { inspectTree, repairTree } from "@/lib/drive/tree";
+import { SHOP_ROOT, SHARED_ROOT } from "@/lib/drive/feature-folders";
 import { applyDefaultsToDrafts, resetFeeConfig, saveFeeConfig, saveListingDefaults, type ApplyDefaultsResult, type ListingDefaultsScope } from "@/lib/settings";
 import { serverError, tr } from "@/lib/i18n/server-errors";
 import type { TranslationKey } from "@/lib/i18n/types";
@@ -351,12 +352,14 @@ export async function diagnosePickerAction(): Promise<ActionResult<{ lines: Diag
   return { ok: true, data: { lines } };
 }
 
-export async function prepareDriveFolderAction(area: "shop" | "shared", shop: string | null): Promise<ActionResult<string>> {
+export async function checkTreeAction(revision?:string) {
   await requireOwnerWorkspaceSession();
-  try {
-    return { ok: true, data: await prepareDriveFolder(area === "shared", shop) };
-  } catch (err) {
-    return await fail(err, "srv.settings.folderVerifyFailed");
+  try{
+    const {nodes,revision:next}=revision===undefined?await inspectTree():await repairTree(revision);
+    if(revision)await logActivity({action:"settings.drive_root",entityType:"settings",label:"Applied Drive folder repairs"});
+    return {ok:true as const,plan:{nodes,revision:next}};
+  }catch(err){
+    return {ok:false as const,stale:err instanceof Error&&err.message==="stale"};
   }
 }
 

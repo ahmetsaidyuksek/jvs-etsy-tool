@@ -10,7 +10,7 @@ import { IMAGE_MIME_TYPES, MAX_MEDIA_BYTES, driveIdSchema, selectionSchema, type
 export { driveIdSchema, selectionSchema };
 
 /** Drive'da uygulama kok klasorunun altindaki kutuphane klasoru. */
-export const LIBRARY_FOLDER_NAME = "Blank Mockups";
+export const LIBRARY_FOLDER_NAME = "Mockups";
 export const MAX_LIBRARY_MOCKUPS = 500;
 export const MAX_MOCKUP_COLORS = 300;
 /** Etsy varyasyon degeri siniri (20): ortak renk adi mockup, profil ve Etsy'de aynen kullanilir. */

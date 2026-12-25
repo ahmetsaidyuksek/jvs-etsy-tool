@@ -1,49 +1,81 @@
 "use client";
+import {useState,useTransition} from "react";
+import {ChevronRight, ExternalLink, Folder, FolderCheck, RefreshCw} from "lucide-react";
+import {Button} from "@/components/ui/button";
+import {useT,useLocale} from "@/lib/i18n/client";
+import {treeText} from "@/lib/i18n/dictionaries/drive-tree";
+import type {TreeNode} from "@/lib/drive/tree";
+import {checkTreeAction} from "./actions";
 
-import { useState, useTransition } from "react";
-import { ExternalLink, FolderOpen, Library, Store } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { useT } from "@/lib/i18n/client";
-import { prepareDriveFolderAction } from "./actions";
-
-function FolderLink({ area, shopId }: { area: "shop" | "shared"; shopId: string | null }) {
-  const t = useT();
-  const [id, setId] = useState("");
-  const [pending, start] = useTransition();
-  if (id) return <a className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
-    href={"https://drive.google.com/drive/folders/" + encodeURIComponent(id)} target="_blank" rel="noopener noreferrer">
-    {t("st.drive.openInDrive")} <ExternalLink className="size-4" />
-  </a>;
-  return <Button size="sm" variant="outline" disabled={pending} onClick={() => start(async () => {
-    const result = await prepareDriveFolderAction(area, shopId);
-    if (result.ok) setId(result.data!);
-    else toast.error(result.error);
-  })}><FolderOpen />{t("droots.prepare")}</Button>;
+function flatten(nodes:TreeNode[]):TreeNode[]{
+  return nodes.flatMap(n=>[n,...flatten(n.children)]);
 }
 
-export function DriveFolders({ connected, shopId, shopName }: {
-  connected: boolean; shopId: string | null; shopName: string | null;
-}) {
-  const t = useT();
-  return <section className="space-y-3 rounded-xl border bg-card p-5">
-    <h2 className="font-semibold">{t("droots.title")}</h2>
-    <div className="grid gap-3 md:grid-cols-2">
-      <div className="flex min-w-0 flex-col items-start gap-3 rounded-lg border p-4">
-        <h3 className="flex max-w-full items-center gap-2 font-medium"><Store className="size-4 shrink-0 text-primary" />
-          <span className="truncate">Shops{shopName && " / " + shopName}</span>
-        </h3>
-        <p className="flex-1 text-sm text-muted-foreground">{t(shopId ? "droots.shop" : "droots.select")}</p>
-        {shopId && <code className="break-all text-xs">Shops / {shopId}</code>}
-        {connected && shopId && <FolderLink area="shop" shopId={shopId} />}
-      </div>
-      <div className="flex flex-col items-start gap-3 rounded-lg border p-4">
-        <h3 className="flex items-center gap-2 font-medium"><Library className="size-4 text-primary" />Shared Library</h3>
-        <p className="flex-1 text-sm text-muted-foreground">{t("droots.shared")}</p>
-        <code className="text-xs">Shared Library</code>
-        {connected && <FolderLink area="shared" shopId={null} />}
-      </div>
+function Branch({node,level=0}:{node:TreeNode;level?:number}){
+  const d=treeText[useLocale()];
+  const [expanded,setExpanded]=useState(level===0);
+  const children=flatten(node.children);
+  const missing=children.filter(c=>c.status==="missing").length;
+  const conflict=children.some(c=>c.status==="conflict");
+  const status=node.status;
+  const ready=status==="ready"&&!missing&&!conflict;
+  const label=status==="rename"?d.renamed:conflict?d.conflict:missing?missing+" · "+d.missing:d[status];
+  return <li>
+    <div className="flex min-h-10 items-center gap-2 py-1 text-sm">
+      <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left enabled:hover:text-primary"
+        aria-expanded={node.children.length?expanded:undefined} disabled={!node.children.length} onClick={()=>setExpanded(!expanded)}>
+        {node.children.length?<ChevronRight className={"size-4 shrink-0 "+(expanded?"rotate-90":"")}/>:<span className="w-4 shrink-0"/>}
+        <Folder className="size-4 shrink-0 text-primary"/><span className="break-all">{node.name}</span>
+      </button>
+      {status!=="unchecked"&&<span className={"max-w-32 text-right text-xs "+(ready?"text-emerald-700 dark:text-emerald-400":"text-amber-700 dark:text-amber-400")}>{label}</span>}
+      {node.id&&<a className="p-1 text-muted-foreground hover:text-primary" href={"https://drive.google.com/drive/folders/"+encodeURIComponent(node.id)}
+        target="_blank" rel="noreferrer" aria-label={d.open+" · "+node.name}><ExternalLink className="size-3.5"/></a>}
     </div>
-    <p className="text-xs text-muted-foreground">{t("droots.note")}</p>
+    {expanded&&!!node.children.length&&<ul className="ml-2 border-l pl-1.5 sm:pl-4">{node.children.map((child,i)=><Branch key={i} node={child} level={level+1}/>)}</ul>}
+  </li>;
+}
+
+export function DriveFolders({initial}:{initial:TreeNode[]}){
+  const t=useT(),d=treeText[useLocale()];
+  const [plan,setPlan]=useState<{nodes:TreeNode[];revision:string}|null>(null);
+  const [confirm,setConfirm]=useState(false),[message,setMessage]=useState("");
+  const [pending,start]=useTransition();
+  const nodes=plan?.nodes??initial;
+  const all=flatten(nodes);
+  const missing=all.filter(n=>n.status==="missing").length;
+  const rename=all.filter(n=>n.status==="rename").length;
+  const conflicts=all.some(n=>n.status==="conflict");
+  function run(apply=false){
+    setConfirm(false);
+    setMessage("");
+    start(async()=>{
+      try{
+        const result=await checkTreeAction(apply?plan?.revision:undefined);
+        if(result.ok){
+          setPlan(result.plan);
+          if(apply)setMessage(d.changed);
+        }else{
+          setPlan(null);
+          setMessage(result.stale?d.stale:d.failed);
+        }
+      }catch{setPlan(null);setMessage(d.failed)}
+    });
+  }
+  return <section className="space-y-3 rounded-xl border bg-card p-3 sm:p-5">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="font-semibold">{t("droots.title")}</h2>
+      <Button variant="outline" size="sm" disabled={pending} onClick={()=>run()}><RefreshCw className={pending?"animate-spin":""}/>{pending?d.pending:d.check}</Button>
+    </div>
+    <p className="text-xs text-muted-foreground">{d.note}</p>
+    <ul className="max-h-96 divide-y overflow-auto">{nodes.map(n=><Branch key={n.name} node={n}/>)}</ul>
+    {conflicts&&<p className="text-sm text-amber-700">{d.issues}</p>}
+    {message&&<p role="status" className="text-sm">{message}</p>}
+    {!!plan && !!(missing+rename) && !pending && <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm">
+      <p>{d.missing} · {missing} &nbsp; {d.renamed} · {rename}</p>
+      {confirm?<><p>{d.confirm}</p><div className="flex gap-2">
+        <Button variant="outline" onClick={()=>setConfirm(false)}>{d.cancel}</Button>
+        <Button onClick={()=>run(true)}>{d.apply}</Button>
+      </div></>:<Button size="sm" onClick={()=>setConfirm(true)}><FolderCheck/>{rename?(missing?d.both:d.rename):d.fix}</Button>}
+    </div>}
   </section>;
 }

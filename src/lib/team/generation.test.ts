@@ -69,10 +69,14 @@ test("assigned generation binds the ready SKU and profile to one shop, with actu
     const png=(background:string)=>sharp({create:{width:100,height:100,channels:4,background}}).png().toBuffer();
     const uploaded:Buffer[]=[],removed:string[]=[];
     const drive={
-      ensureCategoryFolder:async()=>"folder",
-      ensureFolderPath:async(_parent:string,name:string)=>({id:name,name}),
+      ensureDesignsFolder:async()=>"Designs",
+      ensureFolderPath:async(parent:string,name:string)=>({id:parent+"/"+name,name}),
       downloadFile:async(id:string)=>({body:await png(id==="file-art-00001"?"red":"white"),contentType:"image/png"}),
-      uploadServerFile:async({data}:{data:Uint8Array})=>{uploaded.push(Buffer.from(data));return {id:"output-"+uploaded.length};},
+      uploadServerFile:async({data,parentId}:{data:Uint8Array;parentId:string})=>{
+        assert.equal(parentId,"Designs/Gifts/GF-0001");
+        uploaded.push(Buffer.from(data));
+        return {id:"output-"+uploaded.length};
+      },
       trashFile:async(id:string)=>{removed.push(id);}
     };
     await assert.rejects(generateAssigned(session,"other",request,drive));

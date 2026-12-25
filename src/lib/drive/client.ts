@@ -274,7 +274,25 @@ export async function downloadFile(
 
 // --- Yazma (drive.file kapsamı: yalnızca uygulamanın oluşturduğu dosya/klasörler) --------
 
-export async function createFolder(name: string, parentId?: string): Promise<DriveFile> {
+// Internal folder lookup for uploads. Delegates only receive a resolved path
+// through the scoped services, never a remote folder listing.
+export async function layoutChildren(parentId:string) {
+  await checkFileWrite();
+  const result: LayoutFolder[]=[];
+  let pageToken:string|undefined;
+  do {
+    const page:{files?:LayoutFolder[];nextPageToken?:string}=await fileRequest("/files",{
+      ...LIST_FLAGS, q:"'"+esc(assertId(parentId))+"' in parents and trashed=false and mimeType='"+FOLDER_MIME+"'",
+      fields:"nextPageToken,files(id,name,appProperties)",pageSize:500,pageToken,
+    });
+    result.push(...(page.files??[]));
+    pageToken=page.nextPageToken;
+  }while(pageToken);
+  return result;
+}
+export type LayoutFolder={id:string;name:string;appProperties?:Record<string,string>};
+
+export async function createFolder(name: string, parentId?: string, marker?:string): Promise<DriveFile> {
   if (!parentId && (await getBusinessScope()).delegated) throw new DriveError("Parent required.", 403);
   const clean = name.trim();
   if (!clean || clean.length > 255) throw new DriveError("Folder name must be 1–255 characters.", 400);
@@ -283,7 +301,7 @@ export async function createFolder(name: string, parentId?: string): Promise<Dri
     { fields: "id,name,webViewLink", supportsAllDrives: true },
     {
       method: "POST",
-      json: { name: clean, mimeType: FOLDER_MIME, ...(parentId ? { parents: [assertId(parentId)] } : {}) },
+      json: { name: clean, mimeType: FOLDER_MIME, ...(marker?{appProperties:{jvsShop:marker}}:{}), ...(parentId ? { parents: [assertId(parentId)] } : {}) },
     },
   );
 }

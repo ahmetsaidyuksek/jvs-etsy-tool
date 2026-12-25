@@ -1,6 +1,5 @@
 import "server-only";
-import { categoryIdOfModels, peekFeatureFolder } from "@/lib/drive/feature-folders";
-import { parseIdList } from "@/lib/brand-catalog/multi-profile";
+import { peekFeatureFolder } from "@/lib/drive/feature-folders";
 import { prisma } from "@/lib/db";
 import { getConnectionInfo, renameFile } from "@/lib/drive";
 import { LIBRARY_FOLDER_NAME } from "@/lib/mockup-library/types";
@@ -20,20 +19,14 @@ const nameRow = (m: DbMockup) => ({ id: m.id, colorValue: m.color.name, garmentT
 
 /**
  * Bos mockup KUTUPHANESI: Drive adlari yeni kurala (Renk - Tisort turu - Cinsiyet - Tasarim yeri - Gorunum - Aciklama) uymali ve dosyalar
- * "Etsy Tasarimlari/Bos Mockuplar" klasorunde olmali (eski profil klasorlerindekiler TASINIR; kopyalanmaz). Kapsam kullanilmaz.
+ * "<alan>/Mockups" klasorunde olmali (eski profil klasorlerindekiler TASINIR; kopyalanmaz). Kapsam kullanilmaz.
  */
 async function computePlan() {
   await assertDriveConnected();
   const info = await getConnectionInfo();
   const mockups = await prisma.libraryMockup.findMany({ include: { color: { select: { name: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-  // Her mockup kendi ana turunun klasorunde olmali: <kok>/<ana tur>/Blank Mockups
-  const byCat = new Map<string, string | null>();
-  const expectedFor = async (modelIds: string[]) => {
-    const cat = await categoryIdOfModels(modelIds);
-    const k = cat ?? "";
-    if (!byCat.has(k)) byCat.set(k, await peekFeatureFolder("mockupLibrary", cat));
-    return byCat.get(k) ?? (info?.rootFolderId ? PENDING_FOLDER : null);
-  };
+  const folderId = await peekFeatureFolder("mockupLibrary");
+  const expectedParentId = folderId ?? (info?.rootFolderId ? PENDING_FOLDER : null);
   // Hedef adlar kutuphanenin TUM mockup'lari uzerinden (cakisma eki deterministik) hesaplanir.
   const names = planMockupNames(mockups.map(nameRow));
   const files = [];
@@ -45,7 +38,7 @@ async function computePlan() {
       driveFileId: m.driveFileId,
       status: m.status,
       expectedName: names.get(m.id),
-      expectedParentId: await expectedFor(parseIdList(m.modelIds)),
+      expectedParentId,
       moveNote: `Move the Drive file from the profile folder to "${LIBRARY_FOLDER_NAME}".`,
     });
   }
@@ -72,7 +65,7 @@ export const profileBlankMockupsKind = defineSyncKind({
       move: async (id) => {
         const m = await prisma.libraryMockup.findUnique({ where: { id } });
         if (!m?.driveFileId) throw new Error("Missing Drive file.");
-        const folder = await ensureLibraryFolder(parseIdList(m.modelIds));
+        const folder = await ensureLibraryFolder();
         await moveBackTo(m.driveFileId, folder);
       },
     });

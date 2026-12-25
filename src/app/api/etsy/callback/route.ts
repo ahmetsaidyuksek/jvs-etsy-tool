@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { initializeTree } from "@/lib/drive/tree";
 import { refreshShopSections } from "@/lib/sections/remote";
 import { platformPrisma } from "@/lib/db";
 import { NextResponse, type NextRequest } from "next/server";
@@ -43,11 +45,13 @@ export async function GET(request: NextRequest) {
       if(!session.legacyAccess)return fail("unavailable");
       await saveConnection({tokens,shopId:identity.etsyShopId,shopName:identity.name,userId:identity.etsyUserId});
       await pull().catch(() => null);
+      after(()=>initializeTree(identity.etsyShopId).catch(()=>console.warn("Drive setup incomplete. Check folders on Dashboard.")));
       await logActivity({action:"settings.etsy_connect",entityType:"settings",label:"Connected Etsy shop"});
       return finish("connected=1"+(destination==="shops"?"&view=manage":""));
     }
     await storeVerifiedShop(session,{...identity,tokens,scopes:ETSY_SCOPES.join(" ")});
     await pull().catch(() => null);
+    after(()=>initializeTree(identity.etsyShopId).catch(()=>console.warn("Drive setup incomplete. Check folders on Dashboard.")));
     // Do not log managed shop identity to the unscoped legacy activity table.
     return finish("connected=1&view=manage");
   } catch(err) {

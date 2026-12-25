@@ -32,7 +32,7 @@ export async function copyToCurrentShop(kind:ResourceKind,resourceId:string){
   const code=suggestSectionCode(source.name,codes.map(s=>s.code));
   const name=source.name.slice(0,16)+" "+code;
   const hasFiles=source.skus.some(s=>s.designs.some(d=>d.files.length));
-  const folder=hasFiles?await createFolder(name,await ensureDesignsFolder(source.categoryId)):null;
+  const folder=hasFiles?await createFolder(name,await ensureDesignsFolder()):null;
   try {
     const files=new Map<string,string>(),folders=new Map<string,string>();
     if(folder)for(const sku of source.skus){

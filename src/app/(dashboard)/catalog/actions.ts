@@ -26,8 +26,6 @@ import { listSupplierNames } from "@/lib/brand-catalog/suppliers";
 import { createDirectoryBrand } from "@/lib/brand-catalog/brand-directory";
 import { getT } from "@/lib/i18n/server";
 import { prisma } from "@/lib/db";
-import { getConnectionInfo } from "@/lib/drive";
-import { ensureCategoryTree } from "@/lib/drive/feature-folders";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { loadTaxonomyOptions, loadTaxonomyTree } from "@/lib/etsy/load-options";
 import { isCatalogTaxonomySelection } from "@/lib/etsy/taxonomy-tree";
@@ -229,7 +227,6 @@ export async function importEtsyCatalogCategoryAction(taxonomyId: number, parent
     }
     if (!isCatalogTaxonomySelection(node, null)) throw new CatalogError("ctlg.etsySelect.invalid");
     const category = await importTaxonomyCategory(node);
-    if (await getConnectionInfo()) await ensureCategoryTree(category.id).catch(() => undefined);
     revalidatePath("/catalog/categories");
     return category;
   }, `Imported Etsy taxonomy #${p.data} into Catalog`);
@@ -259,7 +256,6 @@ export async function importEtsyCatalogPathAction(taxonomyId: number, categoryId
       if (!node) throw new CatalogError("ctlg.etsySelect.invalid");
       subcategoryId = (await importTaxonomySubcategory(category.id, node)).id;
     }
-    if (!p.data.categoryId && await getConnectionInfo()) await ensureCategoryTree(category.id).catch(() => undefined);
     revalidatePath("/catalog/categories");
     return { categoryId: category.id, subcategoryId, name: selected.name };
   }, `Imported Etsy category path #${p.data.taxonomyId}`);

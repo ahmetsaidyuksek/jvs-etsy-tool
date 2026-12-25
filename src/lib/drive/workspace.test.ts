@@ -31,26 +31,30 @@ test("assigned Drive requests use the shop workspace, recheck access and hide co
     const keys:Permission[]=["designs.view", "designs.download", "designs.upload", "settings.view"];
     const overrides=(ks:Permission[])=>JSON.stringify(Object.fromEntries(ks.map(k=>[k,true])));
     await db.teamAssignment.create({data:{...own,accountId,overrides:overrides(keys)}});
-    await db.authWorkspaceShop.create({data:{workspaceId,id:shopRecordId,etsyShopId:"example-shop"}});
+    await db.authWorkspaceShop.create({data:{workspaceId,id:shopRecordId,name:"Example Prints",etsyShopId:"example-shop"}});
     const {withAssigned}=await import("../team/delegate");
     const {runWithTestScope}=await import("../business-scope");
     const {encrypt}=await import("../crypto");
     const {checkAssignedDrive}=await import("./status");
-    const {storagePath,ensureCategoryFolder,ensureFeatureFolder,prepareDriveFolder}=await import("./feature-folders");
+    const {ensureDesignsFolder,ensureFeatureFolder,peekFeatureFolder}=await import("./feature-folders");
     const {getConnectionInfo,disconnectGoogle,getAccessTokenInfo,setRootFolder}=await import("./connection");
     const {browseDrive}=await import("./browse");
     const {listChildren,downloadFile,ensureRootFolder}=await import("./client");
     const {assignedDownload, mutateAssignedFile}=await import("../team/files");
     const ownerScope = {
       workspaceId, accountId:"owner-test", shopRecordId, session:null, system:true, allShops:false,
-      activeIds:[shopRecordId], shop:null,
+      activeIds:[shopRecordId], shop:{id:shopRecordId,name:"Example Prints",source:"managed",etsyShopId:"example-shop"},
     };
     const seed = (workspaceId:string) => db.googleConnection.create({data:{
       id:"workspace:"+workspaceId,workspaceId,accessToken:encrypt("fixture-"+workspaceId),refreshToken:encrypt("unused"),
-      expiresAt:new Date(Date.now()+3600000),scopes:"test",rootFolderId:"folder-"+workspaceId,
+      expiresAt:new Date(Date.now()+3600000),scopes:"test",rootFolderId:"folder-"+workspaceId,rootFolderName:"Workspace",
     }});
     await seed(session.workspaceId);
     const requests:string[]=[];
+    const folderById=new Map<string,{id:string;name:string;parents:string[]}>();
+    const folder=(id:string,name:string,parents:string[]=[])=>({
+      id,name,parents,trashed:false,mimeType:"application/vnd.google-apps.folder",
+    });
     let revoke=false;
     const created:{name:string;parents:string[]}[]=[];
     globalThis.fetch=async (url,init)=>{
@@ -58,28 +62,36 @@ test("assigned Drive requests use the shop workspace, recheck access and hide co
       assert.equal(new Headers(init?.headers).get("authorization"),"Bearer fixture-host");
       if(revoke)await db.teamAssignment.deleteMany({where:{...own,accountId}});
       if(String(url).includes("/upload/drive/")) {
-        assert.ok(Buffer.from(init?.body as Uint8Array).toString().includes("fixture-folder-5"));
+        assert.ok(Buffer.from(init?.body as Uint8Array).toString().includes("fixture-folder-13"));
         return Response.json({id:"simulated-upload",name:"test.png"});
       }
       if(init?.method==="POST") {
         const folder = JSON.parse(String(init.body));
         created.push(folder);
-        return Response.json({id:"fixture-folder-"+created.length,name:folder.name});
+        const row={...folder,id:"fixture-folder-"+created.length};
+        folderById.set(row.id,row);
+        return Response.json(row);
       }
-      if (String(url).includes("q="))return Response.json({files:[]});
-      if(String(url).includes("alt=media"))return new Response("pixels");
-      return Response.json({id:"folder-host",mimeType:"application/vnd.google-apps.folder",trashed:false});
+      const parsed=new URL(String(url));
+      const query=parsed.searchParams.get("q");
+      if(query){
+        const matches=[...folderById.values()].filter(row=>
+          query.includes("'"+row.parents[0]+"' in parents") && (!query.includes("name=")||query.includes("name='"+row.name+"'")));
+        return Response.json({files:matches});
+      }
+      if(parsed.searchParams.get("alt")==="media")return new Response("pixels");
+      const id=parsed.pathname.split("/").at(-1)!;
+      if(id==="folder-host")return Response.json(folder(id,"Workspace"));
+      const row=folderById.get(id);
+      return row?Response.json(row):new Response(null,{status:404});
     };
     const key="designs.download";
     const run=<T>(work:()=>Promise<T>)=>withAssigned(session,shopRecordId,key,work);
-    assert.deepEqual(await run(()=>storagePath()), ["Shops",shopRecordId]);
-    assert.deepEqual(await runWithTestScope({...ownerScope,shopRecordId:null},()=>storagePath()), ["Shared Library"]);
-    assert.deepEqual(await runWithTestScope(ownerScope,()=>storagePath(true)), ["Shared Library"]);
     await assert.rejects(run(()=>downloadFile("design-123456")));
     await seed(workspaceId);
     await run(async()=>{
-      await assert.rejects(prepareDriveFolder(false,shopRecordId));
-      await assert.rejects(storagePath(true));
+      await assert.rejects(ensureFeatureFolder("catalog"));
+      await assert.rejects(ensureFeatureFolder("backups"));
       await assert.rejects(getConnectionInfo());
       await assert.rejects(getAccessTokenInfo());
       await assert.rejects(disconnectGoogle());
@@ -94,24 +106,38 @@ test("assigned Drive requests use the shop workspace, recheck access and hide co
     assert.ok(requests[0].includes("/files/folder-host"));
     await withAssigned(session,shopRecordId,"designs.upload",async()=>{
       assert.equal((await ensureRootFolder()).id,"folder-host");
-      assert.equal(await ensureCategoryFolder(),"fixture-folder-2");
+      assert.equal(await ensureDesignsFolder(),"fixture-folder-3");
       assert.deepEqual(created.map(({name,parents})=>[name,...parents]),[
-        ["Shops","folder-host"],[shopRecordId,"fixture-folder-1"],
+        ["Shops","folder-host"],["Example Prints","fixture-folder-1"],["Designs","fixture-folder-2"],
       ]);
     });
     const owner={...ownerScope,session:{workspaceId,role:"owner",accountId:ownerScope.accountId} as AuthSession};
     await runWithTestScope(owner,async()=>{
-      created.length=0;
-      await assert.rejects(prepareDriveFolder(false,"store-b"));
-      await prepareDriveFolder(false,shopRecordId);
-      await prepareDriveFolder(true,null);
-      assert.deepEqual(created.map(f=>f.name),["Shops",shopRecordId,"Shared Library"]);
-      created.length=0;
-      await db.setting.create({data:{workspaceId,key:"drive_folder_profiles",value:JSON.stringify({id:"legacy-folder",name:"Old"})}});
+      for(const feature of ["profiles","backups"]){
+        await db.setting.create({data:{workspaceId,key:"drive_folder_"+feature,value:JSON.stringify({id:"legacy-folder",name:"Old"})}});
+      }
+      await db.catalogCategory.create({data:{workspaceId,name:"Ignored Category"}});
+      assert.equal(await peekFeatureFolder("profiles"),null);
+      assert.equal(created.length,3);
       await ensureFeatureFolder("profiles");
+      await ensureFeatureFolder("mockupLibrary");
       await ensureFeatureFolder("catalog");
-      assert.deepEqual(created.map(f=>f.name),["Shops",shopRecordId,"Profiles","Shared Library","Catalog Images"]);
+      await ensureFeatureFolder("backups");
+      assert.equal(await peekFeatureFolder("profiles"),"fixture-folder-4");
+      assert.equal(await peekFeatureFolder("backups"),"fixture-folder-8");
+      assert.deepEqual(created.map(({name,parents})=>[name,...parents]).slice(3),[
+        ["Profiles","fixture-folder-2"],["Mockups","fixture-folder-2"],
+        ["Shared Library","folder-host"],["Catalog Images","fixture-folder-6"],["Backups","folder-host"],
+      ]);
       assert.ok(!requests.some(r=>r.includes("legacy-folder")));
+    });
+    await runWithTestScope({...owner,shop:null,shopRecordId:null},async()=>{
+      await ensureDesignsFolder();
+      await ensureFeatureFolder("profiles");
+      await ensureFeatureFolder("mockupLibrary");
+      assert.deepEqual(created.slice(8).map(f=>[f.name,...f.parents]),[
+        ["Designs","fixture-folder-6"],["Profiles","fixture-folder-6"],["Mockups","fixture-folder-6"],
+      ]);
     });
     await db.authWorkspaceShop.create({data:{workspaceId,id:"store-b",etsyShopId:"test-shop-b"}});
     for(const homeShopId of [shopRecordId,"store-b"]){
@@ -121,13 +147,17 @@ test("assigned Drive requests use the shop workspace, recheck access and hide co
       await db.skuFile.create({data:{workspaceId,id:homeShopId,skuId:homeShopId,designId:homeShopId,driveFileId:"design-"+homeShopId,
         fileName:"design.png",originalName:"design.png",role:"front",sizeBytes:6,mimeType:"image/png",status:"uploaded"}});
     }
+    // A pre-layout shop folder can still be addressed by the original shop ID.
+    // Reusing its parent must not create a second shop if a name is now set.
+    folderById.set("fixture-folder-2",folder("fixture-folder-2",shopRecordId,["fixture-folder-1"]));
     const upload = new FormData();
     upload.set("action","designs.upload");
     upload.set("record",shopRecordId);
     upload.set("file",new File([Buffer.from("89504e470d0a1a0a0000000d49484452","hex")],"test.png",{type:"image/png"}));
-    created.length=0;
     await mutateAssignedFile(session,shopRecordId,upload);
-    assert.deepEqual(created.map(item=>item.name),["Shops",shopRecordId,"Designs",shopRecordId,shopRecordId]);
+    assert.deepEqual(created.slice(11).map(f=>[f.name,...f.parents]),[
+      [shopRecordId,"fixture-folder-3"],[shopRecordId,"fixture-folder-12"],
+    ]);
     assert.equal(await db.skuFile.count({where:{workspaceId,skuId:shopRecordId,driveFileId:"simulated-upload"}}),1);
     const before=requests.length;
     await assert.rejects(assignedDownload(session,shopRecordId,key,"store-b"));

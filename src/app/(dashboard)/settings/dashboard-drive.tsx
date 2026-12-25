@@ -1,3 +1,4 @@
+import { blueprint,workspaceAreas } from "@/lib/drive/tree";
 import { driveWorkspace } from "@/lib/i18n/dictionaries/drive-workspace";
 import { getT } from "@/lib/i18n/server";
 import { isDriveConfigured } from "@/lib/drive/client";
@@ -20,6 +21,7 @@ export async function DashboardDrive({params}:{params:Record<string,unknown>}) {
   const connected=params.gconnected==="1",error=typeof params.gerror==="string"?params.gerror:null;
   const [drive,scope,{t,locale}] = await Promise.all([getConnectionInfo(),getBusinessScope(),getT()]);
   if(scope.session?.role!=="owner")return null;
+  const areas=drive?await workspaceAreas():[];
   const d = driveWorkspace[locale];
   return <details id="drive" open={params.drive==="1"||connected||!!error} className="group/drive scroll-mt-20 rounded-xl border bg-card">
     <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 p-4 text-sm font-semibold">
@@ -30,7 +32,7 @@ export async function DashboardDrive({params}:{params:Record<string,unknown>}) {
     <div className="space-y-3 p-3 pt-0">
       <p className="px-1 text-sm text-muted-foreground">{drive?d.layout:d.warning}</p>
       <DriveCard configured={isDriveConfigured()} email={drive?.email??null} connected={drive!==null} rootId={drive?.rootFolderId??null} rootName={drive?.rootFolderName??null} redirectOrigin={googleRedirectOrigin()} pickerConfigured={isPickerConfiguredOnServer()} flash={{connected,error}}/>
-      <DriveFolders key={(drive?.rootFolderId??"")+"-"+scope.shopRecordId} connected={!!drive} shopId={scope.shopRecordId} shopName={scope.shop?.name??null}/>
+      {drive && <DriveFolders key={JSON.stringify([drive.rootFolderId,areas])} initial={blueprint(areas)}/>}
     </div>
   </details>;
 }

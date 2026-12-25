@@ -38,14 +38,14 @@ function parseCode(code: string): string {
   return r.data;
 }
 
-/** "JVS - Listing Tool/<Ana tür>/Designs/<Bölüm adı>" klasörünü bulur/oluşturur ve kimliğini bölüme yazar. Hata fırlatabilir. */
+/** "<alan>/Designs/<Bölüm adı>" klasörünü bulur/oluşturur ve kimliğini bölüme yazar. Hata fırlatabilir. */
 export async function ensureSectionFolder(sectionId: string): Promise<{ driveFolderId: string }> {
   const section = await prisma.section.findUnique({ where: { id: sectionId } });
   if (!section) throw new SectionError("Section not found.");
   if(section.driveFolderId)return {driveFolderId:section.driveFolderId};
   if (!(await driveConnected())) throw new SectionError("Connect Google Drive in Settings.");
   try {
-    const designs = await ensureDesignsFolder(section.categoryId);
+    const designs = await ensureDesignsFolder();
     const folder = await ensureFolderPath(designs, section.name);
     await prisma.section.update({ where: { id: section.id }, data: { driveFolderId: folder.id } });
     return { driveFolderId: folder.id };

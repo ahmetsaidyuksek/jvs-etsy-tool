@@ -11,7 +11,7 @@ import {getRenderPlan} from "@/lib/mockup/generate";
 import {composeListingImages,generatedFileName,listingBudget,planRenders} from "@/lib/mockups/plan";
 import {availableProfiles} from "@/lib/profiles/availability";
 import {downloadFile,ensureFolderPath,trashFile,uploadServerFile} from "@/lib/drive/client";
-import {ensureCategoryFolder} from "@/lib/drive/feature-folders";
+import {ensureDesignsFolder} from "@/lib/drive/feature-folders";
 import {assignments} from "./access";
 import {withAssigned,readAssigned} from "./delegate";
 
@@ -28,7 +28,7 @@ export async function generationOptions(session:AuthSession,id:string){
   });
 }
 
-const storage={downloadFile,ensureCategoryFolder,ensureFolderPath,uploadServerFile,trashFile};
+const storage={downloadFile,ensureDesignsFolder,ensureFolderPath,uploadServerFile,trashFile};
 async function prepareCover(skuId:string,profileId:string,drive:typeof storage){
   const plan=await getRenderPlan({skuId,profileId});
   const {jobs}=planRenders(plan.designs,plan.mockups,plan.profile.colors);
@@ -46,11 +46,13 @@ async function prepareCover(skuId:string,profileId:string,drive:typeof storage){
   const media=await prisma.profileMedia.findMany({where:{profileId,status:"uploaded",driveFileId:{not:null}},select:{id:true,driveFileId:true}});
   const byId=new Map(media.map(m=>[m.id,m.driveFileId]));
   const fixed=plan.fixedPhotos.map(m=>m.driveFileId??byId.get(m.id)).filter((v):v is string=>!!v);
-  const sku=await prisma.sku.findUniqueOrThrow({where:{id:skuId},select:{section:{select:{categoryId:true}}}});
+  const sku=await prisma.sku.findUniqueOrThrow({where:{id:skuId},select:{section:{select:{name:true}}}});
   await recheck();
-  const root=await drive.ensureCategoryFolder(sku.section.categoryId);
-  const parent=await drive.ensureFolderPath(root,"Generated Listings");
-  const folder=await drive.ensureFolderPath(parent.id,plan.sku.code);
+  // A linked design can come from a different shop. Generated media belongs
+  // to the selected shop and must never be written into the source folder.
+  const root=await drive.ensureDesignsFolder();
+  const section=await drive.ensureFolderPath(root,sku.section.name);
+  const folder=await drive.ensureFolderPath(section.id,plan.sku.code);
   const fileName=generatedFileName(plan.sku.code,job.designNumber,job.colorValue,job.viewLabel,new Set());
   await recheck();
   const {id:driveFileId}=await drive.uploadServerFile({name:fileName,parentId:folder.id,mimeType:"image/jpeg",data});

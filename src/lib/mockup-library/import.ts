@@ -66,7 +66,7 @@ export async function importLibraryMockups(input: { files: LibraryImportFile[]; 
       ranks.set(f.colorId, rank);
       out.added++;
       // <kok>/<ana tur>/Blank Mockups (ana tur: dosyanin modelinden)
-      const folderId = input.moveIntoFolder ? await ensureLibraryFolder(f.modelIds ?? []) : null;
+      const folderId = input.moveIntoFolder ? await ensureLibraryFolder() : null;
       await tidy(meta, fileName, folderId, out.warnings);
     } catch (err) {
       out.errors.push(message(err, "Could not add file."));

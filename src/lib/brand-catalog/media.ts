@@ -1,7 +1,7 @@
 // Model sabit gorselleri (sunucu): Drive "Katalog gorselleri / <marka model>" klasorune tarayicidan dogrudan yukleme
 // (hazirla -> PUT -> tamamla), ad degistirme (Drive'da da), sira, ilana ekle/ekleme, silme (Drive'da cope).
 import "server-only";
-import { categoryIdOfModels, ensureFeatureFolder } from "@/lib/drive/feature-folders";
+import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
 import { prisma } from "@/lib/db";
 import { DriveError, createResumableUpload, ensureFolderPath, getConnectionInfo, getUploadedFile, renameFile, trashFile } from "@/lib/drive";
 import { UploadError, errorMessage as message } from "@/lib/uploads/core";
@@ -40,7 +40,7 @@ async function modelInfo(modelId: string) {
 async function modelFolder(modelId: string): Promise<string> {
   if (!(await getConnectionInfo())) throw new UploadError("Connect Google Drive in Settings.");
   const m = await modelInfo(modelId);
-  const root = await ensureFeatureFolder("catalog", await categoryIdOfModels([modelId]));
+  const root = await ensureFeatureFolder("catalog");
   return (await ensureFolderPath(root, m.folder)).id;
 }
 
