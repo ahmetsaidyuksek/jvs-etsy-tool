@@ -1,3 +1,4 @@
+import { SettingsTabs } from "@/components/settings-tabs";
 import { listWorkspaceShops } from "@/lib/etsy/shop-registry";
 import { WorkspaceLinks } from "@/components/workspace-links";
 import { Suspense } from "react";
@@ -26,11 +27,12 @@ async function ShopsContent({searchParams}:{searchParams:Params}) {
   const selected=params.view==="manage"?undefined:typeof params.shop==="string"?shops.find(s=>s.id===params.shop):shops.find(s=>s.id===view.selectedId&&!s.archivedAt);
   const displayed=selected?[selected]:[...active,...archived];
   const error=typeof params.error==="string"?(Object.hasOwn(errors,params.error)?errors[params.error]:"st.conn.errGeneric"):null;
-  return <div className="mx-auto max-w-6xl space-y-6">
+  return <div className="mx-auto w-full max-w-6xl space-y-6">
+    <SettingsTabs active="shops" owner={session.role==="owner"}/>
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <p className="mb-1 text-xs uppercase tracking-wide text-muted-foreground">{session.workspaceName}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">{selected?selected.name??"#"+selected.etsyShopId:t("shops.manage")}</h1>
+        <h2 className="text-xl font-semibold tracking-tight">{selected?selected.name??"#"+selected.etsyShopId:t("shops.manage")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t("shops.description")}</p>
       </div>
       <div className="flex flex-wrap gap-2" id="add-shop">
@@ -38,7 +40,7 @@ async function ShopsContent({searchParams}:{searchParams:Params}) {
         <Button nativeButton={false} render={<a href="/api/etsy/connect?mode=manage"/>}><Plus/>{t("shops.add")}</Button>
       </div>
     </div>
-    <WorkspaceLinks/>
+    <WorkspaceLinks hideShops/>
     {params.unavailable==="1"&&<div role="status" className="flex gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm"><ShieldCheck className="size-5 shrink-0 text-primary"/>{t("shops.scopeNotice")}</div>}
     {params.connected==="1"&&<div role="status" className="flex gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm"><CheckCircle2 className="size-5 shrink-0 text-primary"/>{t("shops.connectedSuccess")}</div>}
     {error&&<div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm">{t(error)}</div>}

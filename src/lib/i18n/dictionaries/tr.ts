@@ -1055,6 +1055,7 @@ export const tr = {
     sharedHint: "Mağaza etiketleri erişimi etkiler. Dosyalar yerinde kalır ve ekip yetkileri korunur.",
   },
   shops: {
+    tab: "Mağazalar",
     scopeNotice: "Bu işlem seçili mağazada henüz kullanılamıyor. Mağaza seçimin korunuyor.",
     manage: "Mağazaları Yönet",
     all: "Tüm Mağazalar",

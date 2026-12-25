@@ -1055,6 +1055,7 @@ export const de: Dictionary = {
     sharedHint: "Shop-Tags steuern Freigaben. Dateien und Teamrechte bleiben erhalten.",
   },
   shops: {
+    tab: "Shops",
     scopeNotice: "Dieser Vorgang ist für den ausgewählten Shop noch nicht verfügbar.",
     manage: "Shops verwalten",
     all: "Alle Shops",

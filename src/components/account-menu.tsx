@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "@/lib/ux/router";
-import { Check, Globe, LogOut, UserRound, Loader2, UserPlus, Users, ChevronsUpDown, ArrowLeftRight, Fingerprint } from "lucide-react";
+import { Check, Globe, LogOut, Settings, Loader2, UserPlus, Users, ChevronsUpDown, ArrowLeftRight, Fingerprint } from "lucide-react";
 import { ownerLabels } from "@/lib/i18n/dictionaries/owner-workspace";
 import { cn } from "@/lib/utils";
 import { AccountIdentity, useBrowserAccounts } from "./browser-accounts";
@@ -60,7 +60,7 @@ export function HeaderAccount({profile}:{profile:SidebarProfile}){
     <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account/browser")}><Users/>{labels.manage}</DropdownMenuItem>
     </div>}
     <DropdownMenuSeparator/>
-    <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account")}><UserRound/>{d.profile}</DropdownMenuItem>
+    <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account")}><Settings/>{t("nav.items.settings")}</DropdownMenuItem>
     <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account/sessions")}><Fingerprint/>{d.sessions}</DropdownMenuItem>
     <Languages/>
     <DropdownMenuSeparator/>

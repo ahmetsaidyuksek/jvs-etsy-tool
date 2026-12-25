@@ -1055,6 +1055,7 @@ export const en: Dictionary = {
     sharedHint: "Changing shop tags updates sharing rules. Files stay in place and team permissions still apply.",
   },
   shops: {
+    tab: "Shops",
     scopeNotice: "This operation is not available for the selected shop yet. Your selection is retained.",
     manage: "Manage Shops",
     all: "All Shops",

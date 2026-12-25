@@ -1,3 +1,4 @@
+import { SettingsTabs } from "@/components/settings-tabs";
 import { AccountDrive } from "@/app/(dashboard)/settings/dashboard-drive";
 import { readPhone } from "@/lib/auth/contact";
 import { EndSession } from "./sessions/end-session";
@@ -17,10 +18,17 @@ import { AccountPasswordForm,ProfileForm } from "./account-form";
 
 async function Content({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const session=await requireAccountSession();const {t,locale}=await getT();const sp=await searchParams;
+ const owner=session.role==="owner";
+ if(owner && (sp.drive==="1" || sp.gconnected==="1" || typeof sp.gerror==="string")){
+   return <div className="mx-auto w-full max-w-6xl space-y-6">
+     <SettingsTabs active="drive" owner={owner}/>
+     <AccountDrive params={sp}/>
+   </div>;
+ }
  const profile={firstName:session.firstName,lastName:session.lastName,displayName:session.displayName,email:session.email};
  const flash=sp.profile==="saved"?t("authAccount.profileSaved"):sp.password==="changed"?t("authAccount.passwordChanged"):null;
- return <div className="mx-auto w-full max-w-[1200px] space-y-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 duration-300">
-  <header><h1 className="text-2xl font-semibold tracking-tight">{t("authAccount.menuAccount")}</h1><p className="text-muted-foreground">{t("authAccount.profileDescription")}</p></header>
+ return <div className="mx-auto w-full max-w-6xl space-y-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 duration-300">
+  <SettingsTabs active="account" owner={owner}/>
   {flash&&<p role="status" className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm"><BadgeCheck className="size-5 text-primary"/>{flash}</p>}
   <Card className="overflow-hidden"><CardContent className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-6">
    <div className="flex items-center gap-4 min-w-0"><ProfileAvatar profile={profile} className="size-16 rounded-2xl text-xl"/><div className="min-w-0"><h2 className="truncate text-xl font-semibold">{accountLabel(profile)}</h2><p className="break-all text-sm text-muted-foreground">{session.email}</p></div></div>
@@ -37,7 +45,6 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
      </Link>
      <EndSession locale={locale} target="all" label={t("authAccount.logoutAll")}/>
    </div></CardContent></Card>
-  {session.role==="owner" && <AccountDrive params={sp}/>}
  </div>;
 }
 export default function AccountPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){return <Suspense fallback={<Skeleton className="h-96 w-full max-w-[1200px]"/>}><Content searchParams={searchParams}/></Suspense>;}

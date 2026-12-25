@@ -3,13 +3,13 @@ import { Tags, Library, Store, Users } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { getT } from "@/lib/i18n/server";
 
-export async function WorkspaceLinks() {
+export async function WorkspaceLinks({hideShops=false}:{hideShops?:boolean}={}) {
   const {requireAccountSession}=await import("@/lib/auth");
   const {currentShopState}=await import("@/lib/etsy/shop-view");
   const {view}=await currentShopState(await requireAccountSession());
   const { t } = await getT();
   const links = [
-    { href: "/shops?view=manage", label: t("shops.manage"), icon: Store },
+    ...(hideShops?[]:[{ href: "/shops?view=manage", label: t("shops.manage"), icon: Store }]),
     { href: "/groups", label: t("shopGroups.title"), icon: Tags },
     { href: "/team", label: t("shopGroups.team"), icon: Users },
     { href: "/library", label: t("shopGroups.library"), icon: Library },
