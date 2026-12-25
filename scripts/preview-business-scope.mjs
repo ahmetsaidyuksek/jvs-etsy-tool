@@ -5,7 +5,7 @@ import { createClient } from "@libsql/client";
 import { databaseTarget } from "../src/lib/database-target.ts";
 
 const env = process.env;
-const migrations = ["20270113000000_business_scope", "20270114000000_shop_teams"];
+const migrations = ["20270113000000_business_scope", "20270114000000_shop_teams", "20270115000000_preview_shop_roles"];
 if (env.VERCEL_ENV === "preview" && env.VERCEL_GIT_COMMIT_REF === "preview") {
   const target = databaseTarget(env, () => { throw new Error("A dedicated staging database is required"); });
   // Compare with the Preview function region without printing connection details.

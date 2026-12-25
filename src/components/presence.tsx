@@ -1,0 +1,40 @@
+"use client";
+import {useEffect} from "react";
+import {usePathname,useRouter,useSearchParams} from "next/navigation";
+
+// No background keep-alive. Only visits and interactions on a visible tab count.
+export function Presence({shop=null}:{shop?:string|null}){
+  const path=usePathname();
+  const params=useSearchParams();
+  useEffect(()=>{
+    if(!shop && (path==="/assigned" || ((path==="/team" || path==="/team/online") && params.has("manage"))))return;
+    let dirty=true;
+    const mark=()=>{if(document.visibilityState==="visible")dirty=true};
+    const send=()=>{
+      if(!dirty || document.visibilityState!=="visible" || !document.hasFocus())return;
+      dirty=false;
+      void fetch("/api/account/presence"+(shop?"?shop="+encodeURIComponent(shop):""),{
+        method:"POST",headers:{"x-jvs-presence":"1"},keepalive:true,
+      }).catch(()=>{dirty=true});
+    };
+    const events=["pointerdown","keydown","scroll","focus"];
+    for(const event of events)window.addEventListener(event,mark,true);
+    send();
+    const timer=setInterval(send,45000);
+    return ()=>{
+      clearInterval(timer);
+      for(const event of events)window.removeEventListener(event,mark,true);
+    };
+  },[shop,path,params]);
+  return null;
+}
+export function AutoRefresh(){
+  const router=useRouter();
+  useEffect(()=>{
+    const refresh=()=>{if(document.visibilityState==="visible")router.refresh()};
+    const timer=setInterval(refresh,45000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refresh)};
+  },[router]);
+  return null;
+}

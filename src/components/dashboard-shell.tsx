@@ -1,3 +1,4 @@
+import {Presence} from "@/components/presence";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -32,7 +33,7 @@ async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}
   const selectedId=state.view.selectedId;
   const scope=mutationScope(session,state.view);
   return <TooltipProvider><div key={scope} className="min-h-screen" data-workspace={session.workspaceId} data-shop={selectedId??""}>
-    <ScopeGuard scope={scope}/>
+    <ScopeGuard scope={scope}/><Suspense><Presence/></Suspense>
     <div className="print:hidden"><AppSidebar switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/></div>
     <div className="flex min-h-screen flex-col md:pl-(--sidebar-w) print:pl-0">
       <header data-slot="app-header" className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between gap-2 bg-background/80 px-4 backdrop-blur">

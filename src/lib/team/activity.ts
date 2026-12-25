@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import type { AuthSession } from "@/lib/auth/store";
 import { platformPrisma as db } from "@/lib/db";
-import { ownerCheck } from "./invite";
+import { resolveTeam } from "./authority";
 import { labels } from "./labels";
 
 export type TeamSearch = Record<string, string | string[] | undefined>;
@@ -16,32 +16,33 @@ const filters = z.object({
   page:z.string().regex(/^[1-9]\d{0,7}$/).default("1"),
 }).refine(f=>!f.from || !f.to || f.from<=f.to);
 
-export async function activityPage(session:AuthSession,locale:keyof typeof labels,query:TeamSearch){
+export async function activityPage(session:AuthSession,locale:keyof typeof labels,query:TeamSearch,manage:string|null=null){
   if(session.role!=="owner" || !session.emailVerified || !session.mfaVerifiedAt)throw Error("Owner verification required");
-  const {workspaceId}=session;
+
   return db.$transaction(async tx=>{
-    await ownerCheck(tx,session);
+    const {workspaceId}=await resolveTeam(tx,session,manage);
+    const shopRecordId=manage??undefined;
     // Build all facets within the active workspace. Former and unrelated accounts
     // share one anonymous label, including in filters and serialized props.
     const actors=await tx.authAccount.findMany({
-      where:{memberships:{some:{workspaceId}}},
+      where:{memberships:{some:{workspaceId,assignments:manage?{some:{shopRecordId}}:undefined}}},
       select:{id:true,email:true},orderBy:{email:"asc"},
     });
     const actions=await tx.teamEvent.groupBy({
-      by:["action"],where:{workspaceId},orderBy:{action:"asc"},
+      by:["action"],where:{workspaceId,shopRecordId},orderBy:{action:"asc"},
     });
     const results=await tx.teamEvent.groupBy({
-      by:["result"],where:{workspaceId},orderBy:{result:"asc"},
+      by:["result"],where:{workspaceId,shopRecordId},orderBy:{result:"asc"},
     });
     const shops=await tx.authWorkspaceShop.findMany({
-      where:{workspaceId},select:{id:true},
+      where:{workspaceId,id:shopRecordId},select:{id:true},
     });
     const options={
       actors,actions:actions.map(a=>a.action),results:results.map(r=>r.result),
     };
     const parsed=filters.safeParse(query);
     const f=parsed.data;
-    if(!f || (f.actor && f.actor!=="~other" && !actors.some(a=>a.id===f.actor)) ||
+    if(!f || (manage && f.shop && f.shop!==manage) || (f.actor && f.actor!=="~other" && !actors.some(a=>a.id===f.actor)) ||
        (f.shop && f.shop!=="~none" && !shops.some(s=>s.id===f.shop)) ||
        (f.action && !options.actions.includes(f.action)) ||
        (f.result && !options.results.includes(f.result))) {
@@ -50,7 +51,7 @@ export async function activityPage(session:AuthSession,locale:keyof typeof label
     const where:Prisma.TeamEventWhereInput={
       workspaceId,
       actorId:f.actor==="~other" ? {notIn:actors.map(a=>a.id)} : f.actor || undefined,
-      shopRecordId:f.shop==="~none" ? null : f.shop || undefined,
+      shopRecordId:manage ?? (f.shop==="~none" ? null : f.shop || undefined),
       action:f.action || undefined,
       result:f.result || undefined,
       createdAt:{

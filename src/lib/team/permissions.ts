@@ -1,5 +1,5 @@
 export const permissions = [
-  "sales.count","sales.details","sales.buyer","sales.revenue","sales.cost","sales.profit","sales.export",
+  "sales.count","sales.details","sales.buyer","sales.revenue","sales.cost","sales.profit","sales.export","sales.expenses",
   "listings.view","listings.create","listings.edit","listings.price","listings.delete","listings.push",
   "sections.view","sections.sync","designs.view","designs.folder","designs.upload","designs.download","designs.edit","designs.delete",
   "profiles.use","profiles.create","profiles.generate","mockups.view","mockups.edit","mockups.download",
@@ -19,7 +19,7 @@ export function effectivePermissions(role: string, overrides: string): Permissio
 }
 
 const dependencies: Partial<Record<Permission, Permission[]>> = {
-  "sales.buyer":["sales.details"], "sales.profit":["sales.revenue","sales.cost"], "sales.export":["sales.details"],
+  "sales.expenses":["sales.cost"],"sales.buyer":["sales.details"], "sales.profit":["sales.revenue","sales.cost"], "sales.export":["sales.details"],
   "listings.create":["listings.view"],"listings.edit":["listings.view"],"listings.delete":["listings.view"],
   "listings.price":["listings.view"],"listings.push":["listings.view"],"sections.sync":["sections.view"],
   "designs.folder":["designs.view"],"designs.upload":["designs.view"],"designs.download":["designs.view"],

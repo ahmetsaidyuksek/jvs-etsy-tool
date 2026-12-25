@@ -10,7 +10,7 @@ import {delivery} from "@/lib/team/delivery";
 import {issueInvitation} from "@/lib/team/invite";
 import {changeTeam,operation} from "@/lib/team/management";
 
-export async function updateTeam(payload:unknown,code:string) {
+export async function updateTeam(payload:unknown,code:string,manage:string|null=null) {
   const session = await requireAccountSession();
   const parsed = operation.safeParse(payload);
   if (session.role !== "owner" || !session.emailVerified || !session.mfaVerifiedAt || !parsed.success) return "error";
@@ -21,12 +21,13 @@ export async function updateTeam(payload:unknown,code:string) {
     if (input.action === "invite") {
       const email = normalizeEmail(input.email);
       if(!email) return "error";
-      await issueInvitation(session,email,input.scope,delivery(session,email,await getLocale()));
+      await issueInvitation(session,email,input.scope,delivery(session,email,await getLocale()),manage);
       result = "sent";
-    } else await changeTeam(session,input);
+    } else await changeTeam(session,input,manage);
   } catch(error) {
     result = error instanceof Error && ["Delivery failed","Missing sender","Missing team origin","Invalid origin"].includes(error.message) ? "delivery" : "error";
   }
   revalidatePath("/team");
+  revalidatePath("/assigned");
   return result;
 }

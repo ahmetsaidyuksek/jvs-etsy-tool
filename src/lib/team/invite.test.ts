@@ -51,7 +51,7 @@ test("group selection is a deduplicated snapshot and explicit denies survive tem
   assert.equal(selected.length,2);
   assert.equal(includeGroup(selected,ids)[0],selected[0]);
   const updatedAt = new Date().toISOString();
-  const template={id:"template",name:"Custom",permissions:'["sales.count","listings.view"]',updatedAt};
+  const template={id:"template",shopRecordId:"shop1",name:"Custom",permissions:'["sales.count","listings.view"]',updatedAt};
   const row = {...selected[0],roleId:template.id,roleVersion:updatedAt,overrides:{"sales.count":false}};
   assert.deepEqual(summarize(row,[template]).keys,["listings.view"]);
   assert.equal(summarize({...row,roleVersion:null},[template]).valid,false);
@@ -145,7 +145,7 @@ test("invites are workspace-bound, identity-bound, verified, single-use and leav
 });
 
 test("role edits require current impact review and revoke pending scopes before acceptance",async()=>{
-  await manage.changeTeam(owner,{action:"role",id:null,version:null,name:"Auditor",keys:["sales.count"],impact:[]});
+  await manage.changeTeam(owner,{action:"role",shopRecordId:"shop1",id:null,version:null,name:"Auditor",keys:["sales.count"],impact:[]});
   const role = await db.teamRole.findFirstOrThrow({where:{workspaceId,name:"Auditor"}});
   const version=role.updatedAt.toISOString();
   const row={...rows[0],roleId:role.id,roleVersion:version,overrides:{}};
@@ -153,7 +153,8 @@ test("role edits require current impact review and revoke pending scopes before 
   const sendRole=async()=>{
     await db.teamInvitation.updateMany({where:{workspaceId},data:{createdAt:new Date(0)}});
     let token="";
-    await invites.issueInvitation(owner,member.email,[row,other],async value=>{token=value});
+    await assert.rejects(invites.issueInvitation(owner,member.email,[row,other],async()=>assert.fail()));
+    await invites.issueInvitation(owner,member.email,[row],async value=>{token=value});
     const invite = await invites.reviewInvitation(token,member.email);
     assert.ok(invite);
     return {id:invite.id,token};
@@ -161,10 +162,10 @@ test("role edits require current impact review and revoke pending scopes before 
   const first = await sendRole();
   assert.ok(await invites.answerInvitation(first.token,first.id,member,"accepted"));
   const pending=await sendRole();
-  const change={action:"role" as const,id:role.id,version,name:"Reviewer",keys:["listings.view" as const,"sales.count" as const]};
+  const change={action:"role" as const,shopRecordId:"shop1",id:role.id,version,name:"Reviewer",keys:["listings.view" as const,"sales.count" as const]};
   await assert.rejects(manage.changeTeam(owner,{...change,impact:[]}));
   const current = await db.teamAssignment.findMany({where:{workspaceId,roleId:role.id}});
-  assert.equal(current.length,2);
+  assert.equal(current.length,1);
   const impact=current.map(item=>manage.impactKey(member.email,item.shopRecordId,item.overrides));
   await manage.changeTeam(owner,{...change,impact});
   assert.equal(await invites.answerInvitation(pending.token,pending.id,member,"accepted"),false);

@@ -2,12 +2,14 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { platformPrisma as db } from "@/lib/db";
 import { normalizeEmail } from "@/lib/auth/password";
+import {assignmentData,fixedRoles} from "./roles";
+import {requireScope,resolveTeam,type Actor} from "./authority";
+export {ownerCheck} from "./authority";
 import type { AuthSession } from "@/lib/auth/store";
 import type { Prisma, TeamInvitation } from "@/generated/prisma/client";
 import { scopeSchema, summarize, type Scope } from "./scope";
 
 type Tx = Prisma.TransactionClient;
-type Actor = Pick<AuthSession, "accountId"|"workspaceId"|"email">;
 export const inviteCookie = "team-invitation";
 export const lifetime = 72 * 3600;
 const digest = (token:string) => createHash("sha256")
@@ -21,7 +23,7 @@ export async function checkedScope(tx: Tx, workspaceId: string, input: unknown) 
     select:{id:true,name:true,etsyShopId:true},
   });
   const roles = await tx.teamRole.findMany({where:{workspaceId,id:{in:rows.flatMap(row => row.roleId ? [row.roleId] : [])}}});
-  const templates = roles.map(role => ({...role,updatedAt:role.updatedAt.toISOString()}));
+  const templates = [...fixedRoles,...roles.map(role => ({...role,updatedAt:role.updatedAt.toISOString()}))];
   if (shops.length !== rows.length || rows.some(row => !summarize(row,templates).valid)) throw Error("Invalid scope");
   return {rows, shops, templates};
 }
@@ -30,38 +32,39 @@ export async function logScope(tx:Tx, workspaceId:string, actorId:string, target
   await tx.teamEvent.createMany({data:rows.map(({shopRecordId}) => ({workspaceId,actorId,target,shopRecordId,action,result}))});
 }
 
-export async function ownerCheck(tx: Tx, actor:Actor) {
-  const owner = await tx.authMembership.findFirst({where:{
-    workspaceId:actor.workspaceId, accountId:actor.accountId, role:"owner", suspendedAt:null,
-  }});
-  if (!owner) throw Error("Owner required");
-}
-
-export async function issueInvitation(actor:Actor, emailInput:unknown, input:unknown, send:(token:string, expiresAt:Date, name:string|null)=>Promise<void>) {
+export async function issueInvitation(actor:Actor, emailInput:unknown, input:unknown, send:(token:string, expiresAt:Date, name:string|null,workspace?:string)=>Promise<void>,manage:string|null=null) {
   const email = normalizeEmail(emailInput);
   if (!email || email === actor.email) throw Error("Invalid recipient");
   const token = randomBytes(32).toString("base64url");
   const now = new Date();
   const expiresAt = new Date(now.getTime() + lifetime * 1000);
-  const workspaceId = actor.workspaceId;
+
   const invitation = await db.$transaction(async tx => {
-    await ownerCheck(tx,actor);
+    const {workspaceId,name:workspace}=await resolveTeam(tx,actor,manage);
+    if(await tx.authMembership.findFirst({where:{workspaceId,role:"owner",account:{email}}}))throw Error("Owner cannot be invited");
     const {shops,rows} = await checkedScope(tx,workspaceId,input);
+    requireScope(rows,manage);
     const recent = await tx.teamInvitation.count({where:{workspaceId,createdAt:{gt:new Date(now.getTime()-3600000)}}});
     if (recent >= 30 || await tx.teamInvitation.findFirst({where:{workspaceId,email,createdAt:{gt:new Date(now.getTime()-60000)}}})) throw Error("Rate limited");
-    await tx.teamInvitation.updateMany({where:{workspaceId,email,status:"pending"},data:{status:"revoked"}});
+    const previous=await tx.teamInvitation.findMany({where:{workspaceId,email,status:"pending",expiresAt:{gt:now}}});
+    for(const offer of previous){
+      const scope=scopeSchema.parse(JSON.parse(offer.scope));
+      if(!scope.some(r=>rows.some(next=>next.shopRecordId===r.shopRecordId)))continue;
+      requireScope(scope,manage);
+      await tx.teamInvitation.update({where:{id:offer.id},data:{status:"revoked"}});
+    }
     const created = await tx.teamInvitation.create({data:{
-      workspaceId, email, tokenHash:digest(token), scope:JSON.stringify(rows), expiresAt,
+      workspaceId, email, issuedByAdminId:manage?actor.accountId:null, tokenHash:digest(token), scope:JSON.stringify(rows), expiresAt,
     }});
     await logScope(tx,workspaceId,actor.accountId,email,rows,"invite");
-    return {id:created.id, name:shops.length === 1 ? shops[0].name : null, rows};
+    return {id:created.id,workspaceId,workspace, name:shops.length === 1 ? shops[0].name : null, rows};
   });
   try {
-    await send(token, expiresAt, invitation.name);
+    await send(token, expiresAt, invitation.name,invitation.workspace);
   } catch {
     await db.$transaction(async tx => {
       await tx.teamInvitation.updateMany({where:{id:invitation.id,status:"pending"},data:{status:"revoked"}});
-      await logScope(tx,workspaceId,actor.accountId,email,invitation.rows,"invite","failed");
+      await logScope(tx,invitation.workspaceId,actor.accountId,email,invitation.rows,"invite","failed");
     });
     throw Error("Delivery unavailable");
   }
@@ -69,7 +72,16 @@ export async function issueInvitation(actor:Actor, emailInput:unknown, input:unk
 
 async function pending(tx:Tx, token:unknown) {
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-  return tx.teamInvitation.findFirst({where:{tokenHash:digest(token),status:"pending",expiresAt:{gt:new Date()}}});
+  const invite=await tx.teamInvitation.findFirst({where:{tokenHash:digest(token),status:"pending",expiresAt:{gt:new Date()}}});
+  if(invite?.issuedByAdminId){
+    const scope=scopeSchema.parse(JSON.parse(invite.scope));
+    if(scope.length!==1 || !await tx.teamAssignment.findFirst({where:{
+      workspaceId:invite.workspaceId,shopRecordId:scope[0].shopRecordId,accountId:invite.issuedByAdminId,
+      fixedRole:"fixed:admin",roleId:null,overrides:"{}",membership:{role:"member",suspendedAt:null,account:{emailVerifiedAt:{not:null}}},
+      OR:[{expiresAt:null},{expiresAt:{gt:new Date()}}],
+    }}))return null;
+  }
+  return invite;
 }
 
 export async function canRegisterByInvitation(token:unknown, email:unknown) {
@@ -108,8 +120,8 @@ async function recordResponse(tx:Tx, invitation:TeamInvitation, accountId:string
     });
     if(membership.role !== "member" || membership.suspendedAt) throw Error("Suspended");
     for(const row of rows) {
-      const {shopRecordId,roleId,overrides,expiresAt} = row;
-      const data = {roleId,overrides:JSON.stringify(overrides),expiresAt:expiresAt ? new Date(expiresAt) : null};
+      const {shopRecordId}=row;
+      const data=assignmentData(row);
       await tx.teamAssignment.upsert({
         where:{accountId_workspaceId_shopRecordId:{accountId,workspaceId,shopRecordId}},
         create:{accountId,workspaceId,shopRecordId,...data},update:data,

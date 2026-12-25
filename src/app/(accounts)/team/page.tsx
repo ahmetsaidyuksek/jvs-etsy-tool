@@ -1,3 +1,4 @@
+import {Presence} from "@/components/presence";
 import {Suspense} from "react";
 import Link from "next/link";
 import {requireAccountSession} from "@/lib/auth";
@@ -16,15 +17,19 @@ async function Content({searchParams}:Props) {
   if(session.role !== "owner" || !session.emailVerified || !session.mfaVerifiedAt)
     return <p className="p-6">{d.locked}</p>;
   const query=await searchParams;
-  const data = await dashboard(session);
-  const activity=query.tab==="activity" ? await activityPage(session,locale,query) : null;
+  const manage=query.manage??null;
+  if(Array.isArray(manage))return <p className="p-6">{d.locked}</p>;
+  const data=await dashboard(session,manage).catch(()=>null);
+  if(!data)return <p className="p-6">{d.locked}</p>;
+  const activity=query.tab==="activity" ? await activityPage(session,locale,query,manage) : null;
   return <div className="mx-auto max-w-6xl space-y-5 text-sm">
     <header className="flex items-end justify-between gap-4 flex-wrap">
-      <div><p className="text-xs tracking-wide text-muted-foreground">{session.workspaceName}</p>
+      <div><p className="text-xs tracking-wide text-muted-foreground">{manage?data.shops[0]?.name:session.workspaceName}</p>
       <h1 className="mt-1 text-2xl font-semibold">{d.title}</h1></div>
       <Link className="underline underline-offset-4" href="/assigned">{d.assigned}</Link>
     </header>
-    <Team data={data} locale={locale} activity={activity}/>
+    {manage&&<Presence shop={manage}/>}
+    <Team key={manage??session.workspaceId} data={data} locale={locale} activity={activity}/>
   </div>;
 }
 

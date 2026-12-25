@@ -1,3 +1,5 @@
+import {Presence} from "@/components/presence";
+import { Expenses } from "./expenses";
 import { assignedReports } from "@/lib/i18n/dictionaries/assigned-reports";
 import { assignedReport, reportWorkspaces, type ReportParams } from "@/lib/team/reports";
 import { ReportNav, Reports } from "./reports";
@@ -65,8 +67,10 @@ async function Assigned({params}:{params:Params}){
     {reporting && <Reports data={report} locale={locale} requested={Number(query.page)}/>}
     {!reporting && result&&<p role="status">{result==="partial"?assignedResources[locale].partial:result==="saved"?"Changes saved.":"Could not save. Check your access, required fields, unique names and draft attachments."}</p>}
     {reporting ? null : !view?<p className={card}>{d.denied}</p>:<>
-    <section className={card}><h2>{view.access.name}</h2><p>{view.access.workspace} · {view.access.expiresAt?"Until "+view.access.expiresAt.toISOString().slice(0,10):"No end date"}</p>
+    <Presence shop={id}/><section className={card}><h2>{view.access.name}{view.access.roleName && " · "+view.access.roleName}</h2>
+    {view.access.isAdmin&&<Link className="inline-block underline underline-offset-4" href={"/team?manage="+encodeURIComponent(id)}>{labels[locale].title}</Link>}<p>{view.access.workspace} · {view.access.expiresAt?"Until "+view.access.expiresAt.toISOString().slice(0,10):"No end date"}</p>
     <details><summary className="cursor-pointer">{d.permissions}</summary>{view.access.keys.map(k=><p key={k}>{permissionName(labels[locale],k)}</p>)}</details></section>
+    {can("sales.expenses")&&<Expenses session={session} id={id}/>}
     {can("profiles.generate")&&<Generate session={session} id={id} cover={can("mockups.view")} result={generate}/>}
     <Market session={session} id={id} keys={view.access.keys}/>
     {view.access.keys.some(k=>k.startsWith("sales."))&&<section className={card}><h2>{d.sales}</h2>

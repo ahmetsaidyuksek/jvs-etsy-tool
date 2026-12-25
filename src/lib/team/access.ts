@@ -1,5 +1,6 @@
+import { fixedRole } from "./roles";
 import "server-only";
-import type { Prisma } from "@/generated/prisma/client";
+import type { Prisma,TeamAssignment,TeamRole } from "@/generated/prisma/client";
 import type { AuthSession } from "@/lib/auth/store";
 import { platformPrisma as db } from "@/lib/db";
 import { authorizeShopSession } from "@/lib/etsy/shop-registry";
@@ -10,6 +11,14 @@ import { sectionNameSchema,sectionCodeSchema } from "@/lib/sections/types";
 import { z } from "zod";
 
 type Tx=Prisma.TransactionClient;
+export function grantDetails(row:TeamAssignment & {role:TeamRole|null}){
+  if(row.roleId && (row.role?.workspaceId!==row.workspaceId || row.role.shopRecordId!==row.shopRecordId))return null;
+  const builtin=fixedRole(row.fixedRole);
+  if(row.fixedRole && (!builtin || row.roleId || row.overrides!=="{}"))return null;
+  const keys=effectivePermissions(builtin?.permissions??row.role?.permissions??"[]",row.overrides).filter(key=>availablePermissions.includes(key));
+  if(!keys.length||missingPermissions(keys).length)return null;
+  return {keys,isAdmin:builtin?.id==="fixed:admin",roleName:builtin?.name??row.role?.name??null};
+}
 export async function assignments(tx:Tx,session:AuthSession,id?:string){
   if(!session.emailVerified||!session.mfaVerifiedAt) return [];
   await authorizeShopSession(tx,session);
@@ -48,12 +57,11 @@ export async function assignments(tx:Tx,session:AuthSession,id?:string){
   }
   return rows.flatMap(row=>{
     const shop=byId.get(row.shopRecordId);
-    if(!shop || shop.workspaceId!==row.workspaceId || (shop.source!=="managed" && !(shop.source==="legacy" && shop.workspaceId==="owner")) ||
-       (row.roleId && row.role?.workspaceId!==row.workspaceId))return [];
-    const keys=effectivePermissions(row.role?.permissions??"[]",row.overrides).filter(key=>availablePermissions.includes(key));
-    if(!keys.length||missingPermissions(keys).length)return [];
+    if(!shop || shop.workspaceId!==row.workspaceId || (shop.source!=="managed" && !(shop.source==="legacy" && shop.workspaceId==="owner")))return [];
+    const grant=grantDetails(row);
+    if(!grant)return [];
     return [{shopRecordId:shop.id,workspaceId:shop.workspaceId,name:shop.name||"#"+shop.etsyShopId,
-      workspace:row.membership.workspace.name,keys,expiresAt:row.expiresAt}];
+      ...grant,workspace:row.membership.workspace.name,expiresAt:row.expiresAt}];
   });
 }
 export async function assignedShops(session:AuthSession){return assignments(db,session)}

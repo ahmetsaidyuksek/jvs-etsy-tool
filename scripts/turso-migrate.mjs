@@ -27,6 +27,9 @@ const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "prism
   let applied = 0;
   for (const name of migrations) {
     if (done.has(name)) continue;
+    // The staging runner owns the shop-role backfill. Production must skip it.
+    if (name === "20270115000000_preview_shop_roles" &&
+        !(process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "preview")) continue;
     await client.executeMultiple(fs.readFileSync(path.join(dir, name, "migration.sql"), "utf8"));
     await client.execute({
       sql: "insert into _app_migrations (name, applied_at) values (?, ?)",

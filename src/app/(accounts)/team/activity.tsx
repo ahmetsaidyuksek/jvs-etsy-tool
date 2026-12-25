@@ -10,9 +10,9 @@ import type {ActivityPage} from "@/lib/team/activity";
 import type {Dashboard} from "@/lib/team/dashboard";
 import {card,field} from "./editors";
 
-type Props={page:ActivityPage;locale:keyof typeof labels;shops:Dashboard["shops"]};
+type Props={page:ActivityPage;locale:keyof typeof labels;shops:Dashboard["shops"];manage:string|null};
 
-export function Activity({page,locale,shops}:Props) {
+export function Activity({page,locale,shops,manage}:Props) {
   const router=useRouter();
   const [pending,start]=useTransition();
   const d=labels[locale];
@@ -24,12 +24,16 @@ export function Activity({page,locale,shops}:Props) {
     const permission=permissions.find(p=>p===action);
     if(permission) return permissionName(d,permission);
     if(action==="open")return t.open;
+    if(action==="deleteRole")return d.deleteRole;
+    if(action==="assign")return d.changeRole;
     if(action==="review")return d.reviewEvent;
     return label(d,action);
   }
   function navigate(params:URLSearchParams){
     const target=new URL(window.location.href);
     target.searchParams.set("tab","activity");
+    if(manage)target.searchParams.set("manage",manage);
+    else target.searchParams.delete("manage");
     for(const name of ["action","actor","shop","result","from","to","page"]){
       const value=params.get(name);
       if(value)target.searchParams.set(name,value);
@@ -59,7 +63,7 @@ export function Activity({page,locale,shops}:Props) {
       navigate(params);
     }}>
       <fieldset disabled={pending} className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {fields.map(({name,title,choices})=><label key={name} className="grid min-w-0 gap-1">
+        {fields.filter(f=>!manage || f.name!=="shop").map(({name,title,choices})=><label key={name} className="grid min-w-0 gap-1">
           {title}
           <select name={name} defaultValue={current?.[name]??""} className={field}>
             <option value="">{d.all}</option>

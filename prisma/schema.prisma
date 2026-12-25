@@ -1212,6 +1212,8 @@ model AuthAccount {
 }
 
 model AuthSession {
+  lastActiveAt DateTime?
+  activeShopId String?
   mfaVerifiedAt DateTime?
   tokenHash      String      @id
   accountId      String
@@ -1366,6 +1368,7 @@ model AuthChallenge {
 }
 
 model TeamAssignment {
+  fixedRole String?
   accountId String
   workspaceId String
   shopRecordId String
@@ -1378,15 +1381,17 @@ model TeamAssignment {
   @@index([workspaceId,shopRecordId])
 }
 model TeamRole {
+  shopRecordId String @default("")
   id String @id @default(cuid())
   workspaceId String
   name String
   permissions String
   assignments TeamAssignment[]
   updatedAt DateTime @updatedAt
-  @@unique([workspaceId,name])
+  @@unique([workspaceId,shopRecordId,name])
 }
 model TeamInvitation {
+  issuedByAdminId String?
   id String @id @default(cuid())
   workspaceId String
   email String

@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { accountSessionsText } from "@/lib/i18n/dictionaries/account-sessions";
 import { Suspense } from "react";
 import { BadgeCheck, Fingerprint, KeyRound, ShieldCheck, UserRound } from "lucide-react";
 import { requireAccountSession } from "@/lib/auth";
@@ -10,7 +12,7 @@ import { ProfileAvatar } from "@/components/account-menu";
 import { AccountPasswordForm,ProfileForm,RevokeSessionsButton } from "./account-form";
 
 async function Content({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
- const session=await requireAccountSession();const {t}=await getT();const sp=await searchParams;
+ const session=await requireAccountSession();const {t,locale}=await getT();const sp=await searchParams;
  const profile={firstName:session.firstName,lastName:session.lastName,displayName:session.displayName,email:session.email};
  const flash=sp.profile==="saved"?t("authAccount.profileSaved"):sp.password==="changed"?t("authAccount.passwordChanged"):null;
  return <div className="mx-auto w-full max-w-[1200px] space-y-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 duration-300">
@@ -24,7 +26,12 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
    <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="size-5 text-primary"/>{t("authAccount.personalDetails")}</CardTitle><CardDescription>{t("authAccount.personalDescription")}</CardDescription></CardHeader><CardContent><ProfileForm firstName={session.firstName} lastName={session.lastName} email={session.email}/></CardContent></Card>
    <Card><CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary"/>{t(session.hasPassword?"authAccount.changePassword":"authAccount.setPassword")}</CardTitle><CardDescription>{t("authAccount.passwordDescription")}</CardDescription></CardHeader><CardContent>{session.hasPassword||canSetFirstPassword(session)?<AccountPasswordForm hasPassword={session.hasPassword}/>:<p className="text-sm text-muted-foreground">{t("authAccount.reauthGoogle")}</p>}</CardContent></Card>
   </div>
-  <Card><CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pt-6"><div className="space-y-1"><h3 className="flex items-center gap-2 font-semibold"><Fingerprint className="size-5 text-primary"/>{t("authAccount.sessions")}</h3><p className="text-sm text-muted-foreground">{t("authAccount.sessionDescription")}</p></div><RevokeSessionsButton/></CardContent></Card>
+  <Card><CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pt-6"><div className="space-y-1"><h3 className="flex items-center gap-2 font-semibold"><Fingerprint className="size-5 text-primary"/>{t("authAccount.sessions")}</h3><p className="text-sm text-muted-foreground">{t("authAccount.sessionDescription")}</p></div><div className="flex flex-wrap items-center gap-3">
+     <Link href="/account/sessions" prefetch={false} className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">
+       {accountSessionsText[locale].open}
+     </Link>
+     <RevokeSessionsButton/>
+   </div></CardContent></Card>
  </div>;
 }
 export default function AccountPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){return <Suspense fallback={<Skeleton className="h-96 w-full max-w-[1200px]"/>}><Content searchParams={searchParams}/></Suspense>;}
