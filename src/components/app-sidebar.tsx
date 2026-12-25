@@ -3,7 +3,7 @@
 import Link from "@/components/ui/navigation-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ShopSwitcher, type ShopMenuEntry, type SwitcherOptions } from "@/components/shop-switcher";
-import { FolderCog, Library, Users, Store, HardDrive, Truck, Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { FolderCog, Library, Users, Store, Truck, Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_GROUPS, isNavActive, type NavGroup, type NavItem } from "@/lib/nav";
 import { useT } from "@/lib/i18n/client";
@@ -40,8 +40,7 @@ type SidebarNavProps = {
 function NavLink({ item, pathname, onNavigate, desktop, disabled=false }: { item: NavItem; pathname: string; onNavigate?: () => void; desktop: boolean; disabled?:boolean }) {
   const t = useT();
   const params=useSearchParams();
-  const section=pathname==="/settings" && params.get("tab")==="drive" ? "/settings?tab=drive"
-    : pathname==="/library" && params.get("view")==="CatalogSupplier" ? "/library?view=CatalogSupplier" : null;
+  const section=pathname==="/library" && params.get("view")==="CatalogSupplier" ? "/library?view=CatalogSupplier" : null;
   const isActive = section ? item.href===section : isNavActive(pathname, item.href.split(/[?#]/)[0]) && !item.href.includes("?view=") && !item.href.includes("?tab=") && !item.href.includes("#");
   const Icon = item.icon;
   const label = t(item.labelKey);
@@ -108,7 +107,6 @@ export function SidebarNav({ switcher, shops, selectedId, legacyBusiness=false, 
       byPath("/catalog"), byPath("/colors"),
       { href: "/library?view=CatalogSupplier", label: "Suppliers & Partners", labelKey: "shopGroups.partners", icon: Truck },
       { href: "/library", label: "Shared Library", labelKey: "shopGroups.library", icon: Library },
-      { href: "/settings?tab=drive", label: "Google Drive", labelKey: "shopGroups.drive", icon: HardDrive },
     ]},
     { id:"list", items:[...shopTools,...(!single&&!legacyBusiness&&accessiblePath("/settings",selectedId,legacyBusiness)?[byPath("/settings")]:[])] },
   ];

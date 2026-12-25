@@ -194,12 +194,12 @@ export async function testDriveAction(): Promise<ActionResult<{ name: string }>>
   if (!isDriveConfigured()) return { ok: false, error: (await tr("srv.settings.driveNotConfigured")) };
   try {
     const root = await ensureRootFolder();
-    revalidatePath("/settings");
+    revalidatePath("/");
     revalidatePath("/mockup-templates");
     return { ok: true, data: { name: root.name } };
   } catch (err) {
     if (err instanceof DriveError) {
-      revalidatePath("/settings");
+      revalidatePath("/");
     revalidatePath("/mockup-templates"); // bağlantı geçersiz olduysa kart güncellensin
       return { ok: false, error: err.message };
     }
@@ -212,7 +212,7 @@ export async function disconnectDriveAction(): Promise<ActionResult> {
   try {
     await disconnectGoogle();
     await logActivity({ action: "settings.google_disconnect", entityType: "settings", label: "Disconnected Google Drive" });
-    revalidatePath("/settings");
+    revalidatePath("/");
     revalidatePath("/mockup-templates");
     return { ok: true };
   } catch (err) {
@@ -292,7 +292,7 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
       details: { moved: result.moved.length, skipped: result.skipped.length, failed: result.failed.length, withMedia: opts.move },
       level: result.failed.length > 0 ? "warn" : "info",
     });
-    revalidatePath("/settings");
+    revalidatePath("/");
     revalidatePath("/mockup-templates");
     return { ok: true, data: result };
   } catch (err) {

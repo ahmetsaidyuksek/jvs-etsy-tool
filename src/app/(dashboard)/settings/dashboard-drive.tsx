@@ -1,0 +1,36 @@
+import { driveWorkspace } from "@/lib/i18n/dictionaries/drive-workspace";
+import { getT } from "@/lib/i18n/server";
+import { isDriveConfigured } from "@/lib/drive/client";
+import { getConnectionInfo } from "@/lib/drive/connection";
+import { DriveCard } from "./drive-card";
+import { isPickerConfiguredOnServer } from "@/lib/drive/picker-config";
+import { getBusinessScope } from "@/lib/business-scope";
+import { DriveFolders } from "./feature-folders";
+import { HardDrive, ChevronDown } from "lucide-react";
+
+function googleRedirectOrigin(): string | null {
+  try {
+    return new URL(process.env.GOOGLE_REDIRECT_URI ?? "").origin;
+  } catch {
+    return null;
+  }
+}
+
+export async function DashboardDrive({params}:{params:Record<string,unknown>}) {
+  const connected=params.gconnected==="1",error=typeof params.gerror==="string"?params.gerror:null;
+  const [drive,scope,{t,locale}] = await Promise.all([getConnectionInfo(),getBusinessScope(),getT()]);
+  if(scope.session?.role!=="owner")return null;
+  const d = driveWorkspace[locale];
+  return <details id="drive" open={params.drive==="1"||connected||!!error} className="group/drive scroll-mt-20 rounded-xl border bg-card">
+    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 p-4 text-sm font-semibold">
+      <HardDrive className="size-4 text-primary"/>{t("st.drive.title")}
+      <span className="ml-auto text-xs font-normal text-muted-foreground">{t(drive?"st.drive.connected":"st.drive.notConnected")}</span>
+      <ChevronDown className="size-4 group-open/drive:rotate-180"/>
+    </summary>
+    <div className="space-y-3 p-3 pt-0">
+      <p className="px-1 text-sm text-muted-foreground">{drive?d.layout:d.warning}</p>
+      <DriveCard configured={isDriveConfigured()} email={drive?.email??null} connected={drive!==null} rootId={drive?.rootFolderId??null} rootName={drive?.rootFolderName??null} redirectOrigin={googleRedirectOrigin()} pickerConfigured={isPickerConfiguredOnServer()} flash={{connected,error}}/>
+      <DriveFolders key={(drive?.rootFolderId??"")+"-"+scope.shopRecordId} connected={!!drive} shopId={scope.shopRecordId} shopName={scope.shop?.name??null}/>
+    </div>
+  </details>;
+}

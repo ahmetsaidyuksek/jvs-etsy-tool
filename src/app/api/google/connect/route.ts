@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   const origin = new URL(request.url).origin;
 
   const config = getGoogleConfig();
-  if (!config) return NextResponse.redirect(new URL("/settings?gerror=config", origin));
+  if (!config) return NextResponse.redirect(new URL("/?drive=1&gerror=config#drive", origin));
 
   const { url, state, verifier } = createAuthRequest(config);
   const res = NextResponse.redirect(url);

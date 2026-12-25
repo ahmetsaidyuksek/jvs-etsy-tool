@@ -1,4 +1,4 @@
-import { driveWorkspace } from "@/lib/i18n/dictionaries/drive-workspace";
+import {redirect} from "next/navigation";
 import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { Suspense } from "react";
 import Link from "@/components/ui/navigation-link";
@@ -19,8 +19,6 @@ import { flattenTaxonomy, whoMadeLabelT, whenMadeLabelT, type Option, type Taxon
 import { getT } from "@/lib/i18n/server";
 import { INTL_TAGS, type Locale } from "@/lib/i18n/config";
 import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
-import { isDriveConfigured } from "@/lib/drive/client";
-import { getConnectionInfo } from "@/lib/drive/connection";
 import { getCostDefaults, getFeeConfig, getListingDefaults, getMockupBadges } from "@/lib/settings";
 import { BadgesCard } from "./badges-card";
 import { SectionTabs, type SectionTabDef } from "@/components/section-tabs";
@@ -29,24 +27,11 @@ import { DefaultsForm } from "./defaults-form";
 
 import { PartnersCard } from "./partners-card";
 import type { EtsyProductionPartner } from "@/lib/etsy/types";
-import { DriveCard } from "./drive-card";
-import { isPickerConfiguredOnServer } from "@/lib/drive/picker-config";
-import { getBusinessScope } from "@/lib/business-scope";
-import { DriveFolders } from "./feature-folders";
 
 import { FeeCard } from "./fee-card";
 import { CostCard } from "./cost-card";
 import { SyncStatusSection } from "@/components/sync/sync-status-list";
 import { getSyncStatus } from "@/lib/sync-ops/status";
-
-/** GOOGLE_REDIRECT_URI origin (Picker API anahtari kisiti ipucu). */
-function googleRedirectOrigin(): string | null {
-  try {
-    return new URL(process.env.GOOGLE_REDIRECT_URI ?? "").origin;
-  } catch {
-    return null;
-  }
-}
 
 function formatDate(d: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(INTL_TAGS[locale], { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Istanbul" }).format(d);
@@ -57,8 +42,6 @@ async function SettingsContent({ searchParams,session,recordId,legacy }: { searc
   const sp = await searchParams;
   const error = typeof sp.error === "string" ? sp.error : null;
   const connected = sp.connected === "1";
-  const gerror = typeof sp.gerror === "string" ? sp.gerror : null;
-  const gconnected = sp.gconnected === "1";
 
   const rows=legacy?undefined:await readManagedSettings(session,recordId!);
   const [status, defaults, feeConfig, costDefaults] = await Promise.all([selectedConnectionStatus(session,recordId), getListingDefaults(rows), getFeeConfig(rows), getCostDefaults(rows)]);
@@ -181,23 +164,9 @@ async function SettingsContent({ searchParams,session,recordId,legacy }: { searc
           <CostCard initial={costDefaults} recordId={recordId} />
         </div>
       ) },
-    {id:"drive",label:t("st.tabs.drive"),content:<SharedDriveSettings connected={gconnected} error={gerror}/>},
     ...(syncStatus?[{id:"sync",anchors:["senkron"],label:t("st.tabs.sync"),content:<SyncStatusSection initial={syncStatus}/> }]:[]),
   ];
-  // Baglanti donusu (?connected / ?error / ?gconnected / ?gerror) ilgili sekmede acilir.
-  const defaultTab = sp.tab === "drive" || gerror || gconnected ? "drive" : "connection";
-
-  return <SectionTabs tabs={tabs} defaultTab={defaultTab} ariaLabel={t("st.tabsAria")} />;
-}
-
-async function SharedDriveSettings({connected,error}:{connected:boolean;error:string|null}){
-  const [drive,scope] = await Promise.all([getConnectionInfo(),getBusinessScope()]);
-  const d = driveWorkspace[(await getT()).locale];
-  return <div className="space-y-3">
-    {!drive && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{d.warning}</p>}
-    <DriveCard configured={isDriveConfigured()} email={drive?.email??null} connected={drive!==null} rootId={drive?.rootFolderId??null} rootName={drive?.rootFolderName??null} redirectOrigin={googleRedirectOrigin()} pickerConfigured={isPickerConfiguredOnServer()} flash={{connected,error}}/>
-    <DriveFolders key={(drive?.rootFolderId??"")+"-"+scope.shopRecordId} connected={!!drive} shopId={scope.shopRecordId} shopName={scope.shop?.name??null}/>
-  </div>;
+  return <SectionTabs tabs={tabs} defaultTab="connection" ariaLabel={t("st.tabsAria")} />;
 }
 
 function SettingsSkeleton() {
@@ -230,8 +199,9 @@ async function SettingsPageContent({
   const session=await requireAccountSession(),state=await currentShopState(session);
   const selected=state.shops.find(s=>s.id===state.view.selectedId&&!s.archivedAt);
   const sp=await searchParams;
+  if(sp.tab==="drive"||sp.gconnected||sp.gerror)redirect("/?drive=1#drive");
   const recordId=selected?.id??null;
-  if(!selected&&!state.view.legacyBusiness)return <div className="mx-auto w-full max-w-[1800px] space-y-6"><SettingsHeader/><SettingsShopChooser shops={state.shops.filter(s=>!s.archivedAt).map(s=>({id:s.id,name:s.name??s.etsyShopId}))}/>{<SharedDriveSettings connected={sp.gconnected==="1"} error={typeof sp.gerror==="string"?sp.gerror:null}/>}</div>;
+  if(!selected&&!state.view.legacyBusiness)return <div className="mx-auto w-full max-w-[1800px] space-y-6"><SettingsHeader/><SettingsShopChooser shops={state.shops.filter(s=>!s.archivedAt).map(s=>({id:s.id,name:s.name??s.etsyShopId}))}/></div>;
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <Suspense fallback={<Skeleton className="h-12 w-64" />}>

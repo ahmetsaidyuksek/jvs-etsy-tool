@@ -1,3 +1,4 @@
+import { DashboardDrive } from "./settings/dashboard-drive";
 import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { connection } from "next/server";
 import Link from "@/components/ui/navigation-link";
@@ -32,7 +33,7 @@ async function InboxContent() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill label={t("inbox.status.etsy")} ok={c.etsyConnected} okLabel={t("inbox.status.connected")} badLabel={t("inbox.status.disconnected")} href="/settings#connection" />
-          <StatusPill label={t("inbox.status.drive")} ok={c.driveConnected} okLabel={t("inbox.status.connected")} badLabel={t("inbox.status.disconnected")} href="/settings#drive" />
+          <StatusPill label={t("inbox.status.drive")} ok={c.driveConnected} okLabel={t("inbox.status.connected")} badLabel={t("inbox.status.disconnected")} href="/?drive=1#drive" />
         </div>
       </div>
       <InboxView categories={categories} t={t} />
@@ -69,6 +70,7 @@ async function DashboardContent({searchParams}:{searchParams:Promise<Record<stri
   return (
     <>
       <PerformanceDashboard session={session} params={params}/>
+      <Suspense fallback={<Skeleton className="h-14 w-full"/>}><DashboardDrive params={params}/></Suspense>
       {selected && (
         <section id="operations" className="scroll-mt-16 rounded-xl border bg-card p-4">
           <Link href={href} prefetch={false} replace aria-expanded={expanded} aria-controls="operations-content"

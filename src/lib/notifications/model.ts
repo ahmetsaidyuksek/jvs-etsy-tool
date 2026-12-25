@@ -99,9 +99,9 @@ const SETTINGS = "/settings";
 export function buildSetup(i: SetupInput): SetupItem[] {
   return [
     { key: "etsyConnected", done: i.etsyConnected, href: `${SETTINGS}#connection` },
-    { key: "driveConnected", done: i.driveConnected, href: `${SETTINGS}#drive` },
-    { key: "driveRoot", done: i.driveConnected && i.driveRoot, href: `${SETTINGS}#drive` },
-    { key: "pickerConfigured", done: i.pickerConfigured, href: `${SETTINGS}#drive`, optional: true },
+    { key: "driveConnected", done: i.driveConnected, href: "/?drive=1#drive" },
+    { key: "driveRoot", done: i.driveConnected && i.driveRoot, href: "/?drive=1#drive" },
+    { key: "pickerConfigured", done: i.pickerConfigured, href: "/?drive=1#drive", optional: true },
     { key: "cronSecret", done: i.cronSecret, href: "/settings#sync" },
     { key: "shipping", done: i.defaults.shipping, href: `${SETTINGS}#defaults` },
     { key: "returnPolicy", done: i.defaults.returnPolicy, href: `${SETTINGS}#defaults` },

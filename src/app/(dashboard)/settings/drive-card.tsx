@@ -88,11 +88,11 @@ export function DriveCard({ configured, connected, email, rootId, rootName, redi
     if (flash.connected) {
       shown.current = true;
       toast.success(t("st.drive.okToast"));
-      router.replace("/settings");
+      router.replace("/?drive=1#drive");
     } else if (flash.error) {
       shown.current = true;
       toast.error(t(ERROR_KEYS[flash.error as keyof typeof ERROR_KEYS] ?? "st.drive.errGeneric"));
-      router.replace("/settings");
+      router.replace("/?drive=1#drive");
     }
   }, [flash, router, t]);
 

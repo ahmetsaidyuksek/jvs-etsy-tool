@@ -1,4 +1,5 @@
 "use client";
+import Link from "@/components/ui/navigation-link";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, File, FileImage, FileVideo, Folder, FolderOpen, Home, Loader2, Search, X } from "lucide-react";
@@ -179,9 +180,9 @@ export function DriveBrowser({
         {data && !data.full && (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400" data-testid="drive-reconnect">
             {t("drv.needFull")}{" "}
-            <a href="/settings#drive" className="font-medium underline">
+            <Link href="/?drive=1#drive" className="font-medium underline">
               {t("drv.reconnect")}
-            </a>
+            </Link>
           </p>
         )}
         {data?.full && (

@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const session=await requireOwnerWorkspaceSession();
   const origin = request.nextUrl.origin;
   const done = (query: string) => {
-    const res = NextResponse.redirect(new URL(`/settings?${query}`, origin));
+    const res = NextResponse.redirect(new URL(`/?drive=1&${query}#drive`, origin));
     res.cookies.delete({ name: COOKIE, path: "/api/google" });
     return res;
   };
