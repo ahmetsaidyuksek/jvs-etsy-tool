@@ -12,7 +12,6 @@ import { archiveWorkspaceShop, ShopAccessError } from "@/lib/etsy/shop-registry"
 import { listingDefaultsEntries, FEE_SETTING_KEYS, COSTS_KEY } from "@/lib/settings";
 import { deleteConnection, getEtsy } from "@/lib/etsy";
 import { WHEN_MADE, WHO_MADE } from "@/lib/listing-types";
-import { prisma } from "@/lib/db";
 import {
   DriveError,
   ensureRootFolder,
@@ -32,9 +31,7 @@ import {
   keyConsumerProject,
   type DiagnoseLine,
 } from "@/lib/drive/picker-diagnose";
-import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
-import { clearFeatureFolder, setFeatureFolder, type SetFeatureFolderResult } from "@/lib/drive/feature-folders";
-import { isFeatureFolderKind } from "@/lib/drive/feature-folders-core";
+import { prepareDriveFolder, SHOP_ROOT, SHARED_ROOT } from "@/lib/drive/feature-folders";
 import { applyDefaultsToDrafts, resetFeeConfig, saveFeeConfig, saveListingDefaults, type ApplyDefaultsResult, type ListingDefaultsScope } from "@/lib/settings";
 import { serverError, tr } from "@/lib/i18n/server-errors";
 import type { TranslationKey } from "@/lib/i18n/types";
@@ -247,11 +244,6 @@ export async function checkDriveRootFolderAction(folderId: string): Promise<Acti
 
 export type SetRootResult = { name: string; moved: string[]; skipped: string[]; failed: string[] };
 
-/**
- * Ana klasörü değiştirir. move=true ise uygulamanın eski kökteki üst düzey klasörleri
- * (her Bölüm klasörü ve Profiles) yeni köke taşınır (addParents/removeParents); hiçbir şey silinmez,
- * eski kök klasör olduğu gibi (boş) kalır.
- */
 export async function setDriveRootFolderAction(folderId: string, opts: { move: boolean }): Promise<ActionResult<SetRootResult>> {
   await requireOwnerWorkspaceSession();
   try {
@@ -264,13 +256,14 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
     const oldRootId = info.rootFolderId;
     if (opts.move && oldRootId) {
       const candidates: MoveCandidate[] = [];
-      const sections = await prisma.section.findMany({ where: { driveFolderId: { not: null } }, select: { name: true, driveFolderId: true } });
-      for (const s of sections) candidates.push({ label: s.name, folderId: s.driveFolderId!, parents: null });
-      try {
-        const profiles = await findChildFolderByName(oldRootId, PROFILES_FOLDER_NAME);
-        if (profiles) candidates.push({ label: PROFILES_FOLDER_NAME, folderId: profiles.id, parents: null });
-      } catch {
-        result.failed.push(PROFILES_FOLDER_NAME);
+      for (const label of [SHOP_ROOT, SHARED_ROOT]) {
+        const folder = await findChildFolderByName(oldRootId, label);
+        if (!folder) continue;
+        // Don't merge two independent trees or create ambiguous duplicate folders.
+        if (folder.id === target.id || await findChildFolderByName(target.id, label)) {
+          return { ok: false, error: await tr("srv.settings.folderVerifyFailed") };
+        }
+        candidates.push({ label, folderId: folder.id, parents: null });
       }
       for (const c of candidates) {
         try {
@@ -358,39 +351,12 @@ export async function diagnosePickerAction(): Promise<ActionResult<{ lines: Diag
   return { ok: true, data: { lines } };
 }
 
-// --- Ozellik klasorleri (Profiller, Mockup sablonlari, Yedekler) ---------------------------------
-
-export async function setFeatureFolderAction(kind: string, folderId: string, opts: { move: boolean }): Promise<ActionResult<SetFeatureFolderResult>> {
+export async function prepareDriveFolderAction(area: "shop" | "shared", shop: string | null): Promise<ActionResult<string>> {
   await requireOwnerWorkspaceSession();
-  if (!isFeatureFolderKind(kind)) return { ok: false, error: await tr("srv.settings.folderVerifyFailed") };
   try {
-    if (!(await getConnectionInfo())) return { ok: false, error: await tr("srv.settings.driveNotConnected") };
-    const r = await setFeatureFolder(kind, String(folderId), { move: opts.move === true });
-    await logActivity({
-      action: "settings.drive_root",
-      entityType: "settings",
-      label: `Changed the Drive folder for ${kind} to ${r.name}`,
-      details: { kind, moved: r.moved, failed: r.failed },
-      level: r.failed > 0 ? "warn" : "info",
-    });
-    revalidatePath("/settings");
-    revalidatePath("/mockup-templates");
-    return { ok: true, data: r };
+    return { ok: true, data: await prepareDriveFolder(area === "shared", shop) };
   } catch (err) {
     return await fail(err, "srv.settings.folderVerifyFailed");
-  }
-}
-
-export async function clearFeatureFolderAction(kind: string): Promise<ActionResult> {
-  await requireOwnerWorkspaceSession();
-  if (!isFeatureFolderKind(kind)) return { ok: false, error: await tr("srv.settings.folderVerifyFailed") };
-  try {
-    await clearFeatureFolder(kind);
-    await logActivity({ action: "settings.drive_root", entityType: "settings", label: `Restored the default Drive folder for ${kind}`, details: { kind } });
-    revalidatePath("/settings");
-    return { ok: true };
-  } catch (err) {
-    return await fail(err, "srv.settings.saveFailed");
   }
 }
 

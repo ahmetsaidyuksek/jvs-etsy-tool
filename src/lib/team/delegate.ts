@@ -29,7 +29,7 @@ async function read(session:AuthSession,id:string){
         where:{workspaceId,id,archivedAt:null},select:{id:true,source:true,etsyShopId:true,name:true},
       });
       if(!shop)return null;
-      const grants=await shopGrants(tx,workspaceId,id);
+      const grants=await shopGrants(tx,workspaceId,id,access.keys.includes("resources.use"));
       // Shop catalog restrictions still apply without access to shared files.
       if(!access.keys.includes("resources.use")){
         delete grants.Section;

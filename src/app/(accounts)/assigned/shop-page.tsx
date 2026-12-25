@@ -10,6 +10,7 @@ import {assignedResources} from "@/lib/i18n/dictionaries/assigned-resources";
 import {sharedWork} from "@/lib/i18n/dictionaries/shared-work";
 import {sharedSwitcher} from "@/lib/i18n/dictionaries/shared-switcher";
 import {Market} from "./market";
+import {TaggedFiles} from "@/components/tagged-files";
 
 export type ShopPageProps={searchParams:Promise<Record<string,string|string[]|undefined>>};
 type Props=ShopPageProps & {path:string;owner:()=>ReactNode};
@@ -41,6 +42,7 @@ async function Content({path,searchParams,owner}:Props){
       <span className="rounded-full border bg-card px-3 py-1 text-xs font-medium">{access.roleName??sharedSwitcher[locale].custom}</span>
     </header>
     {query.result&&<p role="status" className="rounded-lg border bg-muted p-3">{query.result==="partial"?assignedResources[locale].partial:query.result==="saved"?d.saved:d.blocked}</p>}
+    {path==="/designs" && <TaggedFiles/>}
     <Page {...props}/>
     {!!market.length&&<Market session={session} keys={market} id={access.shopRecordId}/>}
   </div>;

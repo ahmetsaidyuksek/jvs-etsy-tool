@@ -1,4 +1,5 @@
 import "server-only";
+import { parseRule, fileKinds } from "../tag-rules";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Prisma } from "@/generated/prisma/client";
@@ -155,8 +156,15 @@ export async function checkSellerLinks(tx: Tx, tables: Record<string, BackupTabl
     throw new Error("Unbound legacy records require manual review");
   }
   const targets = new Set([...scope.shops.map(s=>"shop:"+s.id), ...tables.ShopGroup.rows.map(g=>"group:"+g.id)]);
+  const policies=new Set<string>();
   for (const row of tables.ResourceGrant.rows) {
-    if (!targets.has(String(row.target)) || !["Section","ListingProfile","LibraryMockup","CatalogModel","MockupColor","CatalogSupplier"].includes(String(row.kind)) ||
+    const rule=parseRule(String(row.target));
+    if(rule){
+      const key=String(row.kind)+":"+row.resourceId;
+      if(policies.has(key)||[...rule.labels,...rule.tags].some(id=>!targets.has("group:"+id)))throw new Error("Invalid tag rule");
+      policies.add(key);
+    }
+    if ((!rule && !targets.has(String(row.target))) || !["Section","ListingProfile","LibraryMockup","CatalogModel","MockupColor","CatalogSupplier",...(rule?fileKinds:[])].includes(String(row.kind)) ||
         !tables[String(row.kind)].rows.some(r=>r.id===row.resourceId)) throw new Error("Invalid shared resource");
   }
   for (const row of tables.Notification.rows) {

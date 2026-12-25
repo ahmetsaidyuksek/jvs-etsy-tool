@@ -1,5 +1,7 @@
 import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { DesignFolders } from "@/components/designs/design-folders";
+import { TaggedFiles } from "@/components/tagged-files";
+import { tagLabels } from "@/lib/i18n/dictionaries/tags";
 import Link from "@/components/ui/navigation-link";
 import { ArrowLeft } from "lucide-react";
 import { Suspense } from "react";
@@ -19,7 +21,7 @@ type Search = Promise<Record<string,string|string[]|undefined>>;
 async function DesignsContent({searchParams}:{searchParams:Search}) {
   await connection();
   await requireOwnerWorkspaceSession();
-  const {t}=await getT();
+  const {t,locale}=await getT();
   const query=await searchParams;
   if(query.view==="folders") return <>
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -49,7 +51,9 @@ async function DesignsContent({searchParams}:{searchParams:Search}) {
   });
   return <>
     <div><h1 className="text-2xl font-semibold tracking-tight">{t("nav.items.designs")}</h1><p className="text-muted-foreground">{t("designLibrary.subtitle")}</p></div>
-    <Link href="/designs?view=folders" className={buttonVariants({ variant:"outline" })}>{t("sections.folders")}</Link>
+    <div className="flex flex-wrap gap-2"><Link href="/designs?view=folders" className={buttonVariants({ variant:"outline" })}>{t("sections.folders")}</Link>
+    <Link href="/groups?tab=resources&kind=SkuDesign" className={buttonVariants({variant:"outline"})}>{tagLabels[locale].rules}</Link></div>
+    <TaggedFiles/>
     <DesignSections sections={sections.map(s=>({id:s.id,name:s.name,code:s.code,isActive:s.isActive,skuCount:s._count.skus,previewSkuIds:s.skus.map(sku=>sku.id)}))}/>
   </>;
 }

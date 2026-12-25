@@ -19,6 +19,7 @@ test("large directory sends only current labels then pages active shops, overlap
   const index=directoryPage(shops,groups,query);
   assert.deepEqual(index.pinned.map(s=>s.id),["id20","id1900"]);
   assert.equal(index.total,1000);
+  assert.equal(directoryPage(shops,groups,{...query,term:"west"}).total,500);
   assert.equal(index.shops.length,pageSize);
   assert.equal(index.shops[0].id,"id1000");
   assert.equal(index.more,true);

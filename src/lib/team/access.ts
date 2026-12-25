@@ -89,7 +89,7 @@ export function memberView(session:AuthSession,id:string,exporting=false){
     const orders=has("sales.details")?await tx.saleOrder.findMany({where,orderBy:{createdAt:"desc"},take:exporting?undefined:100,
       select:{id:true,createdAt:true,status:true,totalCents:has("sales.revenue"),currency:has("sales.revenue")}}):[];
     if(exporting)return {access,orders};
-    const grants=await shopGrants(tx,workspaceId,shopRecordId);
+    const grants=await shopGrants(tx,workspaceId,shopRecordId,has("resources.use"),true);
     const visible=(kind:"ListingProfile"|"LibraryMockup"|"Section")=>({workspaceId,...visibleResources(kind,shopRecordId,has("resources.use")?grants:{})});
     const summary=has("sales.revenue")?await tx.saleOrder.groupBy({by:["currency"],where:{...where,isPaid:true},_sum:{totalCents:true,refundCents:true}}):[];
     const costs=has("sales.cost")?await tx.authWorkspaceShopExpense.findMany({where,orderBy:{to:"desc"},take:20}):[];

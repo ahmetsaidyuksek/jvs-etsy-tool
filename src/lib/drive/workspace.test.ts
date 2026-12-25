@@ -36,7 +36,7 @@ test("assigned Drive requests use the shop workspace, recheck access and hide co
     const {runWithTestScope}=await import("../business-scope");
     const {encrypt}=await import("../crypto");
     const {checkAssignedDrive}=await import("./status");
-    const {storagePath,ensureCategoryFolder}=await import("./feature-folders");
+    const {storagePath,ensureCategoryFolder,ensureFeatureFolder,prepareDriveFolder}=await import("./feature-folders");
     const {getConnectionInfo,disconnectGoogle,getAccessTokenInfo,setRootFolder}=await import("./connection");
     const {browseDrive}=await import("./browse");
     const {listChildren,downloadFile,ensureRootFolder}=await import("./client");
@@ -78,6 +78,8 @@ test("assigned Drive requests use the shop workspace, recheck access and hide co
     await assert.rejects(run(()=>downloadFile("design-123456")));
     await seed(workspaceId);
     await run(async()=>{
+      await assert.rejects(prepareDriveFolder(false,shopRecordId));
+      await assert.rejects(storagePath(true));
       await assert.rejects(getConnectionInfo());
       await assert.rejects(getAccessTokenInfo());
       await assert.rejects(disconnectGoogle());
@@ -96,6 +98,20 @@ test("assigned Drive requests use the shop workspace, recheck access and hide co
       assert.deepEqual(created.map(({name,parents})=>[name,...parents]),[
         ["Shops","folder-host"],[shopRecordId,"fixture-folder-1"],
       ]);
+    });
+    const owner={...ownerScope,session:{workspaceId,role:"owner",accountId:ownerScope.accountId} as AuthSession};
+    await runWithTestScope(owner,async()=>{
+      created.length=0;
+      await assert.rejects(prepareDriveFolder(false,"store-b"));
+      await prepareDriveFolder(false,shopRecordId);
+      await prepareDriveFolder(true,null);
+      assert.deepEqual(created.map(f=>f.name),["Shops",shopRecordId,"Shared Library"]);
+      created.length=0;
+      await db.setting.create({data:{workspaceId,key:"drive_folder_profiles",value:JSON.stringify({id:"legacy-folder",name:"Old"})}});
+      await ensureFeatureFolder("profiles");
+      await ensureFeatureFolder("catalog");
+      assert.deepEqual(created.map(f=>f.name),["Shops",shopRecordId,"Profiles","Shared Library","Catalog Images"]);
+      assert.ok(!requests.some(r=>r.includes("legacy-folder")));
     });
     await db.authWorkspaceShop.create({data:{workspaceId,id:"store-b",etsyShopId:"test-shop-b"}});
     for(const homeShopId of [shopRecordId,"store-b"]){
@@ -119,6 +135,20 @@ test("assigned Drive requests use the shop workspace, recheck access and hide co
     const result=await assignedDownload(session,shopRecordId,key,shopRecordId);
     assert.equal(result.body.toString(),"pixels");
     assert.ok(requests.at(-1)?.includes("design-store-a"));
+    const {taggedDownload,taggedFiles}=await import("../tag-files");
+    const {encodeRule}=await import("../tag-rules");
+    const rule={workspaceId,kind:"SkuFile",resourceId:"store-b",target:encodeRule({mode:"all",tags:[],labels:[]})};
+    await db.resourceGrant.create({data:rule});
+    assert.deepEqual(await taggedFiles(session,shopRecordId,true),[{id:"store-b",fileName:"design.png"}]);
+    assert.equal((await taggedDownload(session,shopRecordId,"store-b",true)).body.toString(),"pixels");
+    await db.teamAssignment.updateMany({where:{...own,accountId},data:{fixedRole:null,overrides:overrides(keys)}});
+    await assert.rejects(taggedDownload(session,shopRecordId,"store-b",true));
+    await db.teamAssignment.updateMany({where:{...own,accountId},data:{fixedRole:"fixed:admin",overrides:"{}"}});
+    await assert.rejects(taggedDownload(session,shopRecordId,"store-b",true,async(...args)=>{
+      const file=await downloadFile(...args);
+      await db.resourceGrant.deleteMany({where:rule});
+      return file;
+    }),/access changed/i);
     revoke=true;
     await assert.rejects(assignedDownload(session,shopRecordId,key,shopRecordId));
     const after=requests.length;

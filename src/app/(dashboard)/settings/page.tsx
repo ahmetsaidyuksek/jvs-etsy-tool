@@ -31,7 +31,8 @@ import { PartnersCard } from "./partners-card";
 import type { EtsyProductionPartner } from "@/lib/etsy/types";
 import { DriveCard } from "./drive-card";
 import { isPickerConfiguredOnServer } from "@/lib/drive/picker-config";
-import { FEATURE_DEFAULT_NAMES, FEATURE_FOLDER_KINDS, PER_CATEGORY_KINDS, getAllFeatureFolderSettings } from "@/lib/drive/feature-folders";
+import { getBusinessScope } from "@/lib/business-scope";
+import { DriveFolders } from "./feature-folders";
 
 import { FeeCard } from "./fee-card";
 import { CostCard } from "./cost-card";
@@ -190,13 +191,12 @@ async function SettingsContent({ searchParams,session,recordId,legacy }: { searc
 }
 
 async function SharedDriveSettings({connected,error}:{connected:boolean;error:string|null}){
-  const [drive,featureSettings]=await Promise.all([getConnectionInfo(),getAllFeatureFolderSettings()]);
-  const featureFolders=FEATURE_FOLDER_KINDS.map(kind=>({kind,custom:featureSettings[kind],defaultName:FEATURE_DEFAULT_NAMES[kind],perCategory:PER_CATEGORY_KINDS.includes(kind)}));
+  const [drive,scope] = await Promise.all([getConnectionInfo(),getBusinessScope()]);
   const d = driveWorkspace[(await getT()).locale];
   return <div className="space-y-3">
     {!drive && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{d.warning}</p>}
-    <p className="text-sm text-muted-foreground">{d.layout}</p>
-    <DriveCard configured={isDriveConfigured()} email={drive?.email??null} connected={drive!==null} rootId={drive?.rootFolderId??null} rootName={drive?.rootFolderName??null} redirectOrigin={googleRedirectOrigin()} pickerConfigured={isPickerConfiguredOnServer()} flash={{connected,error}} featureFolders={featureFolders}/>
+    <DriveCard configured={isDriveConfigured()} email={drive?.email??null} connected={drive!==null} rootId={drive?.rootFolderId??null} rootName={drive?.rootFolderName??null} redirectOrigin={googleRedirectOrigin()} pickerConfigured={isPickerConfiguredOnServer()} flash={{connected,error}}/>
+    <DriveFolders key={(drive?.rootFolderId??"")+"-"+scope.shopRecordId} connected={!!drive} shopId={scope.shopRecordId} shopName={scope.shop?.name??null}/>
   </div>;
 }
 

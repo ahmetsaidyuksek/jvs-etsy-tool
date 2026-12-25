@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { usePathname, useSearchParams } from "next/navigation";
 import { selectShopAction } from "@/app/(accounts)/shops/actions";
 import { useTrackedTransition } from "@/lib/ux/pending";
-import { ArrowDownAZ, ArrowDownZA, Check, ChevronDown, ChevronRight, FolderTree, LayoutGrid, Settings2, Star, Store, Plus, Users } from "lucide-react";
+import { ArrowDownAZ, ArrowDownZA, Check, ChevronDown, ChevronRight, Tags, LayoutGrid, Settings2, Star, Store, Plus, Users } from "lucide-react";
 import { useRouter } from "@/lib/ux/router";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { sharedSwitcher } from "@/lib/i18n/dictionaries/shared-switcher";
@@ -271,7 +271,7 @@ export function ShopSwitcher({ remote, shops, groups, shared, overview, hasShare
     }}>
       <Popover.Trigger data-testid="shop-switcher" disabled={pending} aria-busy={pending} aria-label={t("shops.choose") + " · " + identity} title={identity}
         className={cn("group flex w-full items-center gap-2.5 rounded-xl border border-sidebar-border bg-sidebar-accent/30 px-2.5 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent/60", desktop && "sb-collapsed:justify-center sb-collapsed:px-0")}>
-        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">{overview ? <LayoutGrid className="size-4"/> : shared ? <Users className="size-4"/> : group ? <FolderTree className="size-4"/> : <Store className="size-4"/>}</span>
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">{overview ? <LayoutGrid className="size-4"/> : shared ? <Users className="size-4"/> : group ? <Tags className="size-4"/> : <Store className="size-4"/>}</span>
         <span className={cn("min-w-0 flex-1 text-left", desktop && "sb-collapsed:sr-only")}>
           <span className="block truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{shared || overview ? d.shared : d.mine}</span>
           <span className="block truncate font-semibold">{label}</span>
@@ -315,7 +315,7 @@ export function ShopSwitcher({ remote, shops, groups, shared, overview, hasShare
                     }}>
                       <summary className="flex items-center gap-1 list-none">
                         <button type="button" className={cn(row, "min-w-0 flex-1", !shared && groupId === g.id && "bg-primary/10 font-semibold")} disabled={pending} onClick={e => { e.preventDefault(); select("group:" + g.id); }}>
-                          <FolderTree className="size-4 shrink-0"/><span className="truncate">{g.name}</span>
+                          <Tags className="size-4 shrink-0"/><span className="truncate">{g.name}</span>
                         </button>
                         <span className="p-2 cursor-pointer" aria-label={g.name}><ChevronDown className="size-4 group-open:rotate-180"/></span>
                       </summary>
@@ -331,7 +331,7 @@ export function ShopSwitcher({ remote, shops, groups, shared, overview, hasShare
                 onNavigate={()=>{setOpen(false);onNavigate?.();}}/>}
             </div>
             <div className="grid shrink-0 grid-cols-2 gap-1 border-t pt-1">
-              <button type="button" className={cn(row,"text-xs")} onClick={() => go("/groups")}><FolderTree className="size-4"/>{t("shopGroups.title")}</button>
+              <button type="button" className={cn(row,"text-xs")} onClick={() => go("/groups")}><Tags className="size-4"/>{t("shopGroups.title")}</button>
               <button type="button" className={cn(row,"text-xs")} onClick={() => go("/shops?view=manage")}><Settings2 className="size-4"/>{t("shops.manage")}</button>
             </div>
           </Popover.Popup>

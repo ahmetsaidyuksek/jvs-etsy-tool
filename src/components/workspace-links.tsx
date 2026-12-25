@@ -1,5 +1,5 @@
 import Link from "@/components/ui/navigation-link";
-import { FolderTree, Library, Store, Users } from "lucide-react";
+import { Tags, Library, Store, Users } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { getT } from "@/lib/i18n/server";
 
@@ -10,7 +10,7 @@ export async function WorkspaceLinks() {
   const { t } = await getT();
   const links = [
     { href: "/shops?view=manage", label: t("shops.manage"), icon: Store },
-    { href: "/groups", label: t("shopGroups.title"), icon: FolderTree },
+    { href: "/groups", label: t("shopGroups.title"), icon: Tags },
     { href: "/team", label: t("shopGroups.team"), icon: Users },
     { href: "/library", label: t("shopGroups.library"), icon: Library },
   ];

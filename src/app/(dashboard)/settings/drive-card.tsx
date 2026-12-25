@@ -22,7 +22,6 @@ import {
   testDriveAction,
   type RootFolderCandidate,
 } from "./actions";
-import { FeatureFolders, type FeatureFolderRow } from "./feature-folders";
 
 const ERROR_KEYS = {
   config: "st.drive.errConfig",
@@ -46,16 +45,15 @@ type Props = {
   pickerConfigured: boolean;
   flash: { connected: boolean; error: string | null };
   /** Ozellik basina Drive klasorleri (Profiller, Mockup sablonlari, Yedekler) */
-  featureFolders?: FeatureFolderRow[];
 };
 
-export function DriveCard({ configured, connected, email, rootId, rootName, redirectOrigin, pickerConfigured, flash, featureFolders = [] }: Props) {
+export function DriveCard({ configured, connected, email, rootId, rootName, redirectOrigin, pickerConfigured, flash }: Props) {
   const router = useRouter();
   const t = useT();
   const [pending, startTransition] = useTransition();
   const shown = useRef(false);
   const [candidate, setCandidate] = useState<RootFolderCandidate | null>(null);
-  const [moveExisting, setMoveExisting] = useState(true);
+  const [moveExisting, setMoveExisting] = useState(false);
   const [diagnosis, setDiagnosis] = useState<DiagnoseLine[] | null>(null);
 
   function onPicked(items: PickedItem[]) {
@@ -65,7 +63,7 @@ export function DriveCard({ configured, connected, email, rootId, rootName, redi
       const res = await checkDriveRootFolderAction(item.id);
       if (!res.ok) return void toast.error(res.error);
       if (res.data!.isCurrent) return void toast.info(t("st.drive.alreadyRoot"));
-      setMoveExisting(true);
+      setMoveExisting(false);
       setCandidate(res.data!);
     });
   }
@@ -187,7 +185,6 @@ export function DriveCard({ configured, connected, email, rootId, rootName, redi
                 <Link2Off /> {t("st.drive.disconnect")}
               </Button>
             </div>
-            {featureFolders.length > 0 && <FeatureFolders rows={featureFolders} rootName={rootName} pickerConfigured={pickerConfigured} />}
             {pickerConfigured && (
               <div className="space-y-2">
                 <Button variant="ghost" size="sm" onClick={diagnose} disabled={pending}>

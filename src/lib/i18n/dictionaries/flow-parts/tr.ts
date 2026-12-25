@@ -6,29 +6,12 @@ export const flowPartsTr = {
     applied: "Kaydedildi ve eşitlendi: {listings} taslak, {profiles} profil ({dirty} taslak Etsy'de bir sonraki gönderimde güncellenecek)."
   },
   droots: {
-    title: "Özellik klasörleri",
-    intro: "Her katalog kategorisinin ana klasör altında kendi klasörü olur; profiller, mockup şablonları, katalog görselleri ve tasarımlar kategori altında saklanır. Yedekler ana klasörde kalır. Her özellik için ayrı klasör seçebilirsin.",
-    kinds: {
-      designs: "Tasarımlar (bölümler)",
-      profiles: "Profiller",
-      mockupLibrary: "Mockup şablonları",
-      backups: "Yedekler",
-      catalog: "Katalog görselleri"
-    },
-    designsHint: "Ana klasör: yukarıdaki \"Klasör seç\" ile değişir",
-    default: "Varsayılan: {root} / {name}",
-    pick: "Klasör seç",
-    pickTitle: "{kind} için klasör seç",
-    useDefault: "Varsayılana dön",
-    dialogTitle: "Klasörü değiştir",
-    dialogBody: "{kind} bundan sonra \"{name}\" klasörüne kaydedilecek.",
-    moveLabel: "Mevcut dosyaları/klasörleri bu klasöre taşı",
-    moveHint: "Profillerde her profil klasörü, mockup şablonlarında her dosya taşınır. Hiçbir şey silinmez; işaretlemezsen eskiler yerinde kalır.",
-    set: "Klasör ayarlandı: {name} ({moved} öğe taşındı)",
-    failed: "{count} öğe taşınamadı; Sağlık ve senkron sayfasından tekrar deneyebilirsin.",
-    reset: "Varsayılan klasöre dönüldü",
-    categoryPh: "‹Ana tür›",
-    sectionPh: "‹Bölüm›"
+    title: "Drive klasörleri",
+    shop: "Her mağazanın tasarımları, profilleri ve mockup şablonları kendi klasöründe kategoriye göre düzenlenir.",
+    select: "Klasörüne erişmek için bir mağaza seçin.",
+    shared: "Katalog görselleri ve çalışma alanının ortak dosyaları burada tutulur. Etiketlerle paylaşım, mağaza dosyasını taşımaz.",
+    note: "Klasörler ilk kullanımda oluşturulur. Mevcut dosyalar ve yedekler yerinde kalır.",
+    prepare: "Klasörü bul veya oluştur",
   },
   notify: {
     title: "Bildirimler",

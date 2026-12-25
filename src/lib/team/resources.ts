@@ -1,4 +1,6 @@
 import "server-only";
+import {assertSeparateRule} from "../tag-hierarchy";
+import {audienceFor,parseRule,policyPrefix,tagIndex} from "../tag-rules";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
@@ -67,16 +69,19 @@ async function audience(tx: Tx, workspaceId: string, shops: Access[]) {
     tx.shopGroup.findMany({ where: { workspaceId }, select: { id: true, shopIds: true } }),
     tx.resourceGrant.findMany({ where: { workspaceId }, select: { resourceId: true, kind: true, target: true } }),
   ]);
-  const members = new Map(groups.map(g => ["group:" + g.id, idsOf(g.shopIds)]));
+  const index=tagIndex(groups.map(g=>({id:g.id,shopIds:idsOf(g.shopIds)})));
+  const active=(await tx.authWorkspaceShop.findMany({where:{workspaceId,archivedAt:null},select:{id:true}})).map(s=>s.id);
+  const controlled=new Set<string>();
   const links = new Map<string, Set<string>>();
   for (const row of rows) {
     const key = row.kind + ":" + row.resourceId;
     const ids = links.get(key) ?? new Set<string>();
-    const targets = row.target.startsWith("shop:") ? [row.target.slice(5)] : members.get(row.target) ?? [];
+    if(row.target.startsWith(policyPrefix)&&parseRule(row.target)?.mode!=="keep")controlled.add(key);
+    const targets = audienceFor(row.target,index,active);
     for (const id of targets) ids.add(id);
     links.set(key, ids);
   }
-  return { links, shops: shops.filter(s => s.workspaceId === workspaceId) };
+  return { links, controlled, shops: shops.filter(s => s.workspaceId === workspaceId) };
 }
 
 function preview(item: Item, data: Audience) {
@@ -105,7 +110,7 @@ export function resourcePanel(session: AuthSession, id: string) {
       const copy = !home && homes.has(item.homeShopId) && selected.keys.includes("resources.copy");
       const edit = home && selected.keys.includes("resources.edit") ? preview(item, viewers) : null;
       const granted = viewers.links.get(item.kind + ":" + item.id);
-      const targets = home && selected.keys.includes("resources.share") ? viewers.shops
+      const targets = home && !viewers.controlled.has(item.kind+":"+item.id) && selected.keys.includes("resources.share") ? viewers.shops
         .filter(s => s.shopRecordId !== id && !granted?.has(s.shopRecordId) &&
           s.keys.includes("resources.share") && allowed(s.keys, item.kind))
         .map(s => ({ id: s.shopRecordId, name: s.name })) : [];
@@ -140,6 +145,8 @@ export async function changeResource(session: AuthSession, id: string, form: For
       if (!item || item.homeShopId !== id) throw Error("Resource is not owned by this shop");
       const viewers = await audience(tx, workspaceId, await assignments(tx, session));
       if (op.operation === "resources.share") {
+        if(viewers.controlled.has(kind+":"+record))throw Error("Managed by tags");
+        await assertSeparateRule(tx,workspaceId,kind,record);
         const destination = viewers.shops.find(s => s.shopRecordId === op.destination);
         if (!destination || op.destination === id || !destination.keys.includes("resources.share") ||
           !allowed(destination.keys, kind) || viewers.links.get(kind + ":" + record)?.has(op.destination)) throw Error("Invalid destination");

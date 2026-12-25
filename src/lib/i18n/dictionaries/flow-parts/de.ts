@@ -7,29 +7,12 @@ export const flowPartsDe: FlowParts = {
     applied: "Gespeichert und abgeglichen: {listings} Entwürfe, {profiles} Profile ({dirty} Entwürfe werden beim nächsten Senden auf Etsy aktualisiert)."
   },
   droots: {
-    title: "Funktionsordner",
-    intro: "Jede Katalogkategorie erhält einen eigenen Ordner im Hauptordner; Profile, Mockup-Vorlagen, Katalogbilder und Designs werden dort gespeichert. Sicherungen bleiben im Hauptordner. Für jede Funktion kann ein anderer Ordner gewählt werden.",
-    kinds: {
-      designs: "Designs (Bereiche)",
-      profiles: "Profile",
-      mockupLibrary: "Mockup-Vorlagen",
-      backups: "Sicherungen",
-      catalog: "Katalogbilder"
-    },
-    designsHint: "Hauptordner: oben mit \"Ordner wählen\" ändern",
-    default: "Standard: {root} / {name}",
-    pick: "Ordner wählen",
-    pickTitle: "Ordner für {kind} wählen",
-    useDefault: "Standard verwenden",
-    dialogTitle: "Ordner ändern",
-    dialogBody: "{kind} wird ab jetzt im Ordner \"{name}\" gespeichert.",
-    moveLabel: "Vorhandene Dateien/Ordner in diesen Ordner verschieben",
-    moveHint: "Bei Profilen wird jeder Profilordner verschoben, bei Mockup-Vorlagen jede Datei. Nichts wird gelöscht; ohne Haken bleiben alte Elemente, wo sie sind.",
-    set: "Ordner festgelegt: {name} ({moved} Elemente verschoben)",
-    failed: "{count} Elemente konnten nicht verschoben werden; unter Zustand und Sync erneut versuchen.",
-    reset: "Zurück zum Standardordner",
-    categoryPh: "‹Hauptkategorie›",
-    sectionPh: "‹Bereich›"
+    title: "Drive-Ordner",
+    shop: "Jeder Shop hat eigene Designs, Profile und Mockup-Vorlagen, sortiert nach Kategorie.",
+    select: "Wählen Sie einen Shop aus, um auf seinen Ordner zuzugreifen.",
+    shared: "Hier liegen Katalogbilder und gemeinsame Dateien. Die Freigabe per Tag verschiebt keine Shop-Dateien.",
+    note: "Ordner werden bei der ersten Nutzung erstellt. Vorhandene Dateien und Sicherungen bleiben am bisherigen Ort.",
+    prepare: "Ordner suchen oder erstellen",
   },
   notify: {
     title: "Benachrichtigungen",

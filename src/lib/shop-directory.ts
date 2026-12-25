@@ -31,8 +31,9 @@ export function directoryPage(shops:ShopMenuEntry[],groups:ShopGroupView[],query
   const group=query.group===null?null:groups.find(g=>g.id===query.group);
   const members=new Set(group?.shopIds);
   const grouped=new Set(!term && query.group===null ? groups.flatMap(g=>g.shopIds) : []);
+  const tagged=new Set(term && query.group===null?groups.filter(g=>searchKey(g.name).includes(term)).flatMap(g=>g.shopIds):[]);
   const matches=shops.filter(s=>query.group!==null ? members.has(s.id) : term
-    ? searchKey(s.name||"").includes(term)||("#"+s.etsyShopId).includes(term)
+    ? tagged.has(s.id)||searchKey(s.name||"").includes(term)||("#"+s.etsyShopId).includes(term)
     : !grouped.has(s.id));
   const matchingGroups=query.group===null?groups.filter(g=>searchKey(g.name).includes(term)):[];
   const pinned=term||query.group!==null?[]:shops.filter(s=>favorites.has(s.id));

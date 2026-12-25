@@ -12,7 +12,7 @@ import { SharedDirectory } from "@/components/shop-switcher";
 import { Input } from "@/components/ui/input";
 import { selectShopAction } from "../shops/actions";
 
-type Mine={id:string;name:string;recent:boolean};
+type Mine={id:string;tags:string[];name:string;recent:boolean};
 export function WorkspaceDirectory({mine,shared,active,sharedId,activeOwner}:{
   mine:Mine[];shared:OwnerPage;active:string|null;sharedId?:string;activeOwner?:string;
 }){
@@ -21,7 +21,7 @@ export function WorkspaceDirectory({mine,shared,active,sharedId,activeOwner}:{
   const [limit,setLimit]=useState(pageSize);
   const [pending,start]=useTrackedTransition();
   const term=query.trim();
-  const matches=mine.filter(s=>searchKey(s.name).includes(searchKey(term)));
+  const matches=mine.filter(s=>searchKey([s.name,...s.tags].join(" ")).includes(searchKey(term)));
   function choose(id:string){
     start(async()=>{
       const result=await selectShopAction(id);

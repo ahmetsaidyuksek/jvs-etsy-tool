@@ -219,9 +219,9 @@ async function expenseHistory(tx: Prisma.TransactionClient, access: Access) {
 // color or a group grant alone never grants access to the underlying folder.
 async function workCounts(tx: Prisma.TransactionClient, access: Access) {
   const { workspaceId, shopRecordId, keys } = access;
-  const grants = keys.includes("resources.use") ? await shopGrants(tx, workspaceId, shopRecordId) : {};
+  const grants = await shopGrants(tx, workspaceId, shopRecordId,keys.includes("resources.use"),true);
   const visible = (kind: "Section" | "ListingProfile" | "LibraryMockup") => ({
-    workspaceId, ...visibleResources(kind, shopRecordId, grants),
+    workspaceId, ...visibleResources(kind, shopRecordId, keys.includes("resources.use")?grants:{}),
   });
   return {
     designs: keys.includes("designs.view") ? await tx.section.count({ where: visible("Section") }) : null,

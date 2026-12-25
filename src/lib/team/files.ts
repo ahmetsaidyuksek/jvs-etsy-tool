@@ -1,4 +1,5 @@
 import "server-only";
+import {parseRule} from "../tag-rules";
 import {createHash} from "node:crypto";
 import {z} from "zod";
 import type {Prisma,TrashEntry,Listing,SkuDesign,SkuFile} from "@/generated/prisma/client";
@@ -36,7 +37,8 @@ async function colorScope(workspaceId:string) {
 }
 
 async function exclusive(tx:Tx,access:Target,kind:"Section"|"LibraryMockup",resourceId:string) {
-  if(await tx.resourceGrant.findFirst({where:{workspaceId:access.workspaceId,kind,resourceId},select:{id:true}}))throw conflict();
+  const rows=await tx.resourceGrant.findMany({where:{workspaceId:access.workspaceId,kind,resourceId},select:{target:true}});
+  if(rows.some(row=>!["keep","private"].includes(parseRule(row.target)?.mode??"")))throw conflict();
 }
 
 async function privateSku(tx:Tx,access:Target,id:string) {
@@ -47,6 +49,11 @@ async function privateSku(tx:Tx,access:Target,id:string) {
   });
   if(sku.designs.some(d=>d.workspaceId!==workspaceId))throw conflict();
   await exclusive(tx,access,"Section",sku.sectionId);
+  const children=await tx.skuFile.findMany({where:{workspaceId,skuId:id},select:{id:true}});
+  if(await tx.resourceGrant.findFirst({where:{workspaceId,OR:[
+    {kind:"SkuDesign",resourceId:{in:sku.designs.map(d=>d.id)}},
+    {kind:"SkuFile",resourceId:{in:children.map(f=>f.id)}},
+  ]},select:{id:true}}))throw conflict();
   return sku;
 }
 

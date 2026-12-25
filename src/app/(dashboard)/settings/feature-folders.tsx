@@ -1,114 +1,49 @@
 "use client";
 
-import { useTrackedTransition as useTransition } from "@/lib/ux/pending";
-
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { ExternalLink, FolderOpen, Library, Store } from "lucide-react";
 import { toast } from "sonner";
-import { ExternalLink, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DrivePicker, type PickedItem } from "@/components/drive/drive-picker";
-import { FEATURE_FOLDER_KINDS, type FeatureFolderKind, type FeatureFolderSetting } from "@/lib/drive/feature-folders-core";
 import { useT } from "@/lib/i18n/client";
-import { clearFeatureFolderAction, setFeatureFolderAction } from "./actions";
+import { prepareDriveFolderAction } from "./actions";
 
-export type FeatureFolderRow = { kind: FeatureFolderKind; custom: FeatureFolderSetting | null; defaultName: string; /** <kok>/<ana tur>/<ad> */ perCategory?: boolean };
-
-const folderUrl = (id: string) => `https://drive.google.com/drive/folders/${id}`;
-
-/** Ozellik basina Drive klasoru: Profiller, Mockup sablonlari, Yedekler. Secilmezse ana klasorun altindaki varsayilan alt klasor. */
-export function FeatureFolders({ rows, rootName, pickerConfigured }: { rows: FeatureFolderRow[]; rootName: string | null; pickerConfigured: boolean }) {
+function FolderLink({ area, shopId }: { area: "shop" | "shared"; shopId: string | null }) {
   const t = useT();
-  const [pending, startTransition] = useTransition();
-  const [pick, setPick] = useState<{ kind: FeatureFolderKind; item: PickedItem } | null>(null);
-  const [move, setMove] = useState(true);
+  const [id, setId] = useState("");
+  const [pending, start] = useTransition();
+  if (id) return <a className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+    href={"https://drive.google.com/drive/folders/" + encodeURIComponent(id)} target="_blank" rel="noopener noreferrer">
+    {t("st.drive.openInDrive")} <ExternalLink className="size-4" />
+  </a>;
+  return <Button size="sm" variant="outline" disabled={pending} onClick={() => start(async () => {
+    const result = await prepareDriveFolderAction(area, shopId);
+    if (result.ok) setId(result.data!);
+    else toast.error(result.error);
+  })}><FolderOpen />{t("droots.prepare")}</Button>;
+}
 
-  function apply() {
-    if (!pick) return;
-    const { kind, item } = pick;
-    startTransition(async () => {
-      const res = await setFeatureFolderAction(kind, item.id, { move: move && kind !== "backups" });
-      setPick(null);
-      if (!res.ok) return void toast.error(res.error);
-      toast.success(t("droots.set", { name: res.data!.name, moved: res.data!.moved }));
-      if (res.data!.failed > 0) toast.warning(t("droots.failed", { count: res.data!.failed }));
-    });
-  }
-
-  function reset(kind: FeatureFolderKind) {
-    startTransition(async () => {
-      const res = await clearFeatureFolderAction(kind);
-      if (!res.ok) return void toast.error(res.error);
-      toast.success(t("droots.reset"));
-    });
-  }
-
-  const ordered = FEATURE_FOLDER_KINDS.map((k) => rows.find((r) => r.kind === k)).filter((r): r is FeatureFolderRow => !!r);
-
-  return (
-    <div className="space-y-2 rounded-lg border p-3" data-testid="feature-folders">
-      <div>
-        <p className="text-sm font-medium">{t("droots.title")}</p>
-        <p className="text-xs text-muted-foreground">{t("droots.intro")}</p>
+export function DriveFolders({ connected, shopId, shopName }: {
+  connected: boolean; shopId: string | null; shopName: string | null;
+}) {
+  const t = useT();
+  return <section className="space-y-3 rounded-xl border bg-card p-5">
+    <h2 className="font-semibold">{t("droots.title")}</h2>
+    <div className="grid gap-3 md:grid-cols-2">
+      <div className="flex min-w-0 flex-col items-start gap-3 rounded-lg border p-4">
+        <h3 className="flex max-w-full items-center gap-2 font-medium"><Store className="size-4 shrink-0 text-primary" />
+          <span className="truncate">Shops{shopName && " / " + shopName}</span>
+        </h3>
+        <p className="flex-1 text-sm text-muted-foreground">{t(shopId ? "droots.shop" : "droots.select")}</p>
+        {shopId && <code className="break-all text-xs">Shops / {shopId}</code>}
+        {connected && shopId && <FolderLink area="shop" shopId={shopId} />}
       </div>
-      <ul className="divide-y text-sm">
-        <li className="flex flex-wrap items-center gap-2 py-2">
-          <span className="w-40 shrink-0 text-muted-foreground">{t("droots.kinds.designs")}</span>
-          <span className="min-w-0 flex-1 truncate text-muted-foreground">{t("droots.default", { root: rootName ?? "—", name: `${t("droots.categoryPh")} / Designs / ${t("droots.sectionPh")}` })}</span>
-        </li>
-        {ordered.map((r) => (
-          <li key={r.kind} className="flex flex-wrap items-center gap-2 py-2" data-testid={`feature-folder-${r.kind}`}>
-            <span className="w-40 shrink-0 text-muted-foreground">{t(`droots.kinds.${r.kind}`)}</span>
-            <span className="min-w-0 flex-1 truncate">
-              {r.custom ? (
-                <a href={folderUrl(r.custom.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline">
-                  {r.custom.name} <ExternalLink className="size-3.5" />
-                </a>
-              ) : (
-                <span className="text-muted-foreground">{t("droots.default", { root: rootName ?? "—", name: r.perCategory ? `${t("droots.categoryPh")} / ${r.defaultName}` : r.defaultName })}</span>
-              )}
-            </span>
-            <DrivePicker
-              mode="folder"
-              title={t("droots.pickTitle", { kind: t(`droots.kinds.${r.kind}`) })}
-              label={t("droots.pick")}
-              disabled={pending || !pickerConfigured}
-              onPicked={(items) => items[0] && (setMove(true), setPick({ kind: r.kind, item: items[0] }))}
-            />
-            {r.custom && (
-              <Button type="button" size="sm" variant="ghost" disabled={pending} onClick={() => reset(r.kind)}>
-                <RotateCcw /> {t("droots.useDefault")}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-      <Dialog open={pick !== null} onOpenChange={(o) => !o && !pending && setPick(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("droots.dialogTitle")}</DialogTitle>
-            <DialogDescription>{pick ? t("droots.dialogBody", { kind: t(`droots.kinds.${pick.kind}`), name: pick.item.name ?? pick.item.id }) : ""}</DialogDescription>
-          </DialogHeader>
-          {pick && pick.kind !== "backups" && (
-            <label className="flex items-start gap-2 text-sm">
-              <Checkbox checked={move} onCheckedChange={(v) => setMove(v === true)} className="mt-0.5" />
-              <span>
-                {t("droots.moveLabel")}
-                <span className="block text-xs text-muted-foreground">{t("droots.moveHint")}</span>
-              </span>
-            </label>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPick(null)} disabled={pending}>
-              {t("st.drive.cancel")}
-            </Button>
-            <Button onClick={apply} busy={pending} disabled={pending}>
-              {t("st.drive.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <div className="flex flex-col items-start gap-3 rounded-lg border p-4">
+        <h3 className="flex items-center gap-2 font-medium"><Library className="size-4 text-primary" />Shared Library</h3>
+        <p className="flex-1 text-sm text-muted-foreground">{t("droots.shared")}</p>
+        <code className="text-xs">Shared Library</code>
+        {connected && <FolderLink area="shared" shopId={null} />}
+      </div>
     </div>
-  );
+    <p className="text-xs text-muted-foreground">{t("droots.note")}</p>
+  </section>;
 }

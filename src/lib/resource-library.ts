@@ -1,4 +1,6 @@
 import "server-only";
+import {assertSeparateRule} from "./tag-hierarchy";
+import { parseRule,policyPrefix } from "./tag-rules";
 import type { Prisma } from "@/generated/prisma/client";
 import { platformPrisma } from "@/lib/db";
 import { idsOf } from "./shop-groups";
@@ -77,7 +79,7 @@ export async function hasDraftDependency(tx:Tx,workspaceId:string,kind:string,re
   return false;
 }
 export async function manageResource(session:AuthSession,kind:ResourceKind,resourceId:string,action:string,target:string){
-  if(!resourceKinds.includes(kind))throw Error("Invalid resource");
+  if(!resourceKinds.includes(kind)||target.startsWith(policyPrefix))throw Error("Invalid resource");
   const workspaceId=session.workspaceId;
   return platformPrisma.$transaction(async tx=>{
     await authorizeShopSession(tx,session);
@@ -90,6 +92,8 @@ export async function manageResource(session:AuthSession,kind:ResourceKind,resou
     const direct=target.startsWith("shop:")&&shopIds.includes(shopId);
     if(action!=="remove"&&!direct&&!groups.some(g=>"group:"+g.id===target))throw Error("Invalid target");
     const where={workspaceId,kind,resourceId};
+    const policy=await tx.resourceGrant.findFirst({where:{...where,target:{startsWith:policyPrefix}}});
+    if(action==="share" && policy && parseRule(policy.target)?.mode!=="keep")throw Error("Managed by tags");
     if(action==="assign"&&item.home===""&&direct){
       const {evidence}=await libraryEvidence(tx,workspaceId);
       const existing=evidence.get(kind+":"+resourceId)??new Set<string>();
@@ -101,6 +105,7 @@ export async function manageResource(session:AuthSession,kind:ResourceKind,resou
       // Preserve established use in additional stores without moving any files.
       for(const id of existing)if(id!==shopId)await tx.resourceGrant.upsert({where:{workspaceId_kind_resourceId_target:{...where,target:"shop:"+id}},create:{...where,target:"shop:"+id},update:{}});
     }else if(action==="share" && (!direct||item.home!==shopId)){
+      await assertSeparateRule(tx,workspaceId,kind,resourceId);
       await tx.resourceGrant.upsert({where:{workspaceId_kind_resourceId_target:{...where,target}},create:{...where,target},update:{}});
     }else if(action==="remove"){
       const other=await tx.resourceGrant.findMany({where:{...where,target:{not:target}}});

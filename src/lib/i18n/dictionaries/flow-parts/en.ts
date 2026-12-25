@@ -7,29 +7,12 @@ export const flowPartsEn: FlowParts = {
     applied: "Saved and synced: {listings} drafts, {profiles} profiles ({dirty} drafts will be updated on Etsy on the next send)."
   },
   droots: {
-    title: "Feature folders",
-    intro: "Each catalog category (e.g. Apparel) gets its own folder under the main folder; profiles, mockup templates, catalog images and designs are saved under their category. Backups stay in the main folder. You can pick another folder per feature.",
-    kinds: {
-      designs: "Designs (sections)",
-      profiles: "Profiles",
-      mockupLibrary: "Mockup templates",
-      backups: "Backups",
-      catalog: "Catalog images"
-    },
-    designsHint: "Main folder: change it with \"Choose folder\" above",
-    default: "Default: {root} / {name}",
-    pick: "Choose folder",
-    pickTitle: "Choose a folder for {kind}",
-    useDefault: "Use default",
-    dialogTitle: "Change folder",
-    dialogBody: "{kind} will be saved to the \"{name}\" folder from now on.",
-    moveLabel: "Move existing files/folders into this folder",
-    moveHint: "For profiles each profile folder is moved, for mockup templates each file. Nothing is deleted; if unchecked, old items stay where they are.",
-    set: "Folder set: {name} ({moved} items moved)",
-    failed: "{count} items could not be moved; you can retry from Health and sync.",
-    reset: "Back to the default folder",
-    categoryPh: "‹Category›",
-    sectionPh: "‹Section›"
+    title: "Drive folders",
+    shop: "Each shop has its own designs, profiles and mockup templates, organized by category.",
+    select: "Select a shop to access its folder.",
+    shared: "Catalog images and workspace files live here. Sharing a shop file through Tags leaves the original in place.",
+    note: "Folders are created on first use. Existing files and backups stay in place.",
+    prepare: "Find or create folder",
   },
   notify: {
     title: "Notifications",

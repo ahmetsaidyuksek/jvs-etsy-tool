@@ -1,4 +1,5 @@
 import "server-only";
+import {idsOf} from "./shop-groups";
 import {cookies} from "next/headers";
 import {platformPrisma} from "@/lib/db";
 import {fullName,profileNames} from "./auth/profile";
@@ -36,10 +37,18 @@ export async function ownerDirectory(session:AuthSession,query:Filter){
     (compare(a.name,b.name)||compare(a.workspace,b.workspace)||a.key.localeCompare(b.key)));
   const rank=new Map(ordered.map(({key},index)=>[key,index]));
   const term=searchKey(query.term.trim());
+  const tagged=new Set<string>();
+  if(term)for(let i=0;i<ids.length;i+=300){
+    const tags=await platformPrisma.shopGroup.findMany({where:{workspaceId:{in:ids.slice(i,i+300)}},
+      select:{name:true,shopIds:true,workspaceId:true}});
+    for(const tag of tags)if(searchKey(tag.name).includes(term)){
+      for(const id of idsOf(tag.shopIds))tagged.add(JSON.stringify([tag.workspaceId,id]));
+    }
+  }
   const matches=grants.flatMap(({shopRecordId:id,name,roleName:role,workspaceId})=>{
     const owner=owners.get(workspaceId)!;
     if(query.owner && owner.key!==query.owner)return [];
-    if(term && ![owner.name,owner.workspace,name,role??""].some(value=>searchKey(value).includes(term)))return [];
+    if(term && !tagged.has(JSON.stringify([workspaceId,id])) && ![owner.name,owner.workspace,name,role??""].some(value=>searchKey(value).includes(term)))return [];
     return [{id,name,role,ownerKey:owner.key,recent:recent.matches(owner.key,id)}];
   });
   matches.sort((a,b)=>rank.get(a.ownerKey)!-rank.get(b.ownerKey)! || Number(b.recent)-Number(a.recent) ||

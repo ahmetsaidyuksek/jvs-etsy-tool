@@ -6,6 +6,28 @@ import { requireAccountSession } from "@/lib/auth";
 import { currentShopState, assertMutationScope, saveShopSelection, ALL_SHOPS } from "@/lib/etsy/shop-view";
 import { editShopGroup, type ShopGroupChange } from "@/lib/shop-group-editor";
 import { getT } from "@/lib/i18n/server";
+import {updateTags} from "@/lib/tag-editor";
+import {tagLabels} from "@/lib/i18n/dictionaries/tags";
+import {shopLibrary} from "@/lib/i18n/dictionaries/shop-library";
+
+export async function saveResourceTags(_previous:string|null,form:FormData){
+  const session=await requireAccountSession();
+  const {view}=await currentShopState(session);
+  await assertMutationScope(session,view);
+  const {locale}=await getT(),d=tagLabels[locale],library=shopLibrary[locale];
+  const tags=form.getAll("tag");
+  try{
+    await updateTags(session,{revision:form.get("revision"),operation:form.get("operation"),items:form.getAll("item"),
+      tags:tags.length?tags:undefined,mode:form.get("mode"),confirm:form.get("confirm")==="yes"});
+  }catch(error){
+    if(error instanceof Error && error.message==="stale")return d.stale;
+    if(error instanceof Error && error.message==="hierarchy")return d.hierarchy;
+    if(error instanceof Error && error.message==="drafts")return library.drafts;
+    return library.blocked;
+  }
+  revalidatePath("/","layout");
+  return library.saved;
+}
 
 export async function saveShopGroup(_previous: string | null, form: FormData): Promise<string | null> {
   const session = await requireAccountSession();

@@ -6,13 +6,20 @@ import { platformPrisma } from "./db";
 import { authorizeShopSession } from "./etsy/shop-registry";
 import { hasDraftDependency, libraryRows } from "./resource-library";
 import { idsOf } from "./shop-groups";
+import {policyPrefix,parseRule,references,tagIndex,audienceFor} from "./tag-rules";
 
 type GroupData = { id: string; name: string; shopIds: string };
-type Grant = { kind: string; resourceId: string };
+type Grant = { kind: string; resourceId: string; target?:string };
+
+export async function tagReferences(tx:Prisma.TransactionClient,workspaceId:string,id:string){
+  const grants=await tx.resourceGrant.findMany({where:{workspaceId,OR:[{target:"group:"+id},{target:{startsWith:policyPrefix}}]},
+    select:{kind:true,resourceId:true,target:true}});
+  return grants.filter(row=>references(row,id));
+}
 
 export function groupRevision(group: GroupData, grants: Grant[]) {
   return createHash("sha256")
-    .update(JSON.stringify([group.id, group.name, group.shopIds, grants.map(g => [g.kind, g.resourceId]).sort()]))
+    .update(JSON.stringify([group.id, group.name, group.shopIds, grants.map(g => [g.kind, g.resourceId,g.target?.startsWith(policyPrefix)?g.target:""]).sort()]))
     .digest("hex");
 }
 
@@ -52,9 +59,7 @@ export async function editShopGroup(session: Principal, change: ShopGroupChange)
     }
     const group = await tx.shopGroup.findFirst({ where: { workspaceId, id: change.id } });
     if (!group) return "invalid";
-    const grants = await tx.resourceGrant.findMany({
-      where: { workspaceId, target: "group:" + group.id }, select: { kind: true, resourceId: true },
-    });
+    const grants=await tagReferences(tx,workspaceId,group.id);
     if (change.version !== groupRevision(group, grants)) return "stale";
     if (change.operation === "delete") {
       if (grants.length) return "linked";
@@ -69,27 +74,30 @@ export async function editShopGroup(session: Principal, change: ShopGroupChange)
     const added = [...requested].filter(id => !current.has(id));
     const addedCount = await tx.authWorkspaceShop.count({ where: { workspaceId, id: { in: added }, archivedAt: null } });
     if (addedCount !== added.length) return "invalid";
-    if (grants.length && (added.length || removed.length) && !change.acknowledge) return "confirm";
-    if (removed.length && grants.length && !change.preserve) {
+    const affectedGrants=grants.filter(g=>g.target.startsWith("group:") || parseRule(g.target)?.tags.includes(group.id));
+    if (affectedGrants.length && (added.length || removed.length) && !change.acknowledge) return "confirm";
+    if (removed.length && affectedGrants.length) {
       const [others, groups, resources] = await Promise.all([
         tx.resourceGrant.findMany({ where: { workspaceId, target: { not: "group:" + group.id } } }),
         tx.shopGroup.findMany({ where: { workspaceId }, select: { id: true, shopIds: true } }),
         libraryRows(tx, workspaceId),
       ]);
-      const targets = new Map(groups.map(g => ["group:" + g.id, idsOf(g.shopIds)]));
-      for (const grant of grants) {
+      const before=tagIndex(groups.map(g=>({id:g.id,shopIds:idsOf(g.shopIds)})));
+      const after=tagIndex(groups.map(g=>({id:g.id,shopIds:g.id===group.id?[...requested]:idsOf(g.shopIds)})));
+      for (const grant of affectedGrants) {
+        if(change.preserve && grant.target.startsWith("group:"))continue;
         const item = resources.find(r => r.kind === grant.kind && r.id === grant.resourceId);
         const retained = new Set(others
           .filter(r => grant.kind === r.kind && grant.resourceId === r.resourceId)
-          .flatMap(r => r.target.startsWith("shop:") ? [r.target.slice(5)] : targets.get(r.target) ?? []));
-        const affected = removed.filter(id => id !== item?.home && !retained.has(id));
+          .flatMap(r => audienceFor(r.target,after,removed)));
+        const affected = audienceFor(grant.target,before,removed).filter(id => id !== item?.home && !retained.has(id));
         if (affected.length && await hasDraftDependency(tx, workspaceId, grant.kind, grant.resourceId, affected)) return "drafts";
       }
     }
     if (removed.length && grants.length && change.preserve) {
       const removedCount = await tx.authWorkspaceShop.count({ where: { workspaceId, id: { in: removed } } });
       if (removedCount !== removed.length) return "invalid";
-      await preserveGrants(tx, workspaceId, removed, grants);
+      await preserveGrants(tx, workspaceId, removed, grants.filter(g=>g.target.startsWith("group:")).map(({kind,resourceId})=>({kind,resourceId})));
     }
     await tx.shopGroup.update({
       where: { id: group.id, workspaceId },
