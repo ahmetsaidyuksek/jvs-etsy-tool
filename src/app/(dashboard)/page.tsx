@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { connection } from "next/server";
 import Link from "@/components/ui/navigation-link";
 import { ChevronRight } from "lucide-react";
@@ -83,7 +84,7 @@ async function DashboardContent({searchParams}:{searchParams:Promise<Record<stri
     </>
   );
 }
-export default function HomePage({searchParams}:{searchParams:Promise<Record<string,unknown>>}) {
+function HomePage({searchParams}:{searchParams:Promise<Record<string,unknown>>}) {
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6">
       <Suspense fallback={<InboxSkeleton />}>
@@ -91,4 +92,8 @@ export default function HomePage({searchParams}:{searchParams:Promise<Record<str
       </Suspense>
     </div>
   );
+}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/" {...props} owner={()=><HomePage {...props}/>}/>;
 }

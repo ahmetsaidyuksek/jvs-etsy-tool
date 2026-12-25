@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { getLocale } from "@/lib/i18n/server";
 import { profileVariations } from "@/lib/i18n/dictionaries/profile-variations";
 import { getBusinessScope } from "@/lib/business-scope";
@@ -134,7 +135,7 @@ async function WizardBody({ searchParams }: { searchParams: Promise<SearchParams
   );
 }
 
-export default function NewProductPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+function NewProductPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <Suspense fallback={<Skeleton className="h-72 w-full" />}>
@@ -142,4 +143,8 @@ export default function NewProductPage({ searchParams }: { searchParams: Promise
       </Suspense>
     </div>
   );
+}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/new-product" {...props} owner={()=><NewProductPage {...props}/>}/>;
 }

@@ -1,4 +1,6 @@
 import "server-only";
+import {cache} from "react";
+import type {Access} from "@/lib/team/access";
 import { createHash } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
@@ -9,7 +11,7 @@ import { listWorkspaceShops } from "./shop-registry";
 export const SHOP_VIEW_COOKIE = "jvs_shop_view";
 export const ALL_SHOPS = "all";
 type Shop = { id: string; source: string; archivedAt: Date | null };
-type ShopView = { groupId?:string; groupName?:string; selectedId: string | null; legacyBusiness: boolean };
+export type ShopView = { shared?:Access; lostShared?:boolean; groupId?:string; groupName?:string; selectedId: string | null; legacyBusiness: boolean };
 type Principal = Pick<AuthSession, "tokenHash" | "legacyAccess">;
 
 // A preference is never an authorization grant. Revalidate against the active
@@ -42,12 +44,22 @@ export async function decodeShopView(session: Principal, value: string | undefin
     const key = await authKey("shop-view-v1:" + session.tokenHash);
     if (!key) return "";
     const { payload } = await jwtVerify(value, key, { algorithms: ["HS256"], requiredClaims: ["iat", "exp"], maxTokenAge: SESSION_MAX_AGE });
-    return typeof payload.selection === "string" && payload.selection.length <= 128 ? payload.selection : "";
+    return typeof payload.selection === "string" && payload.selection.length <= 167 ? payload.selection : "";
   } catch { return ""; }
 }
 
 export async function readShopState(session: AuthSession, preferenceCookie: string | undefined) {
   const [shops, preference] = await Promise.all([listWorkspaceShops(session), decodeShopView(session, preferenceCookie)]);
+  if(preference?.startsWith("shared:")){
+    const id=preference.slice(7);
+    const {assignments}=await import("@/lib/team/access");
+    const {platformPrisma}=await import("@/lib/db");
+    const [shared]=id ? await assignments(platformPrisma,session,id) : [];
+    const view:ShopView=shared ? {selectedId:id,legacyBusiness:false,shared} :
+      {selectedId:null,legacyBusiness:false,lostShared:true};
+    // Keep the owner's registry separate. It must never contain a delegated shop.
+    return {shops,view};
+  }
   if(preference?.startsWith("group:")){
     const {listShopGroups}=await import("@/lib/shop-groups");
     const group=(await listShopGroups(session.workspaceId)).find(g=>g.id===preference.slice(6));
@@ -61,7 +73,7 @@ export async function readShopState(session: AuthSession, preferenceCookie: stri
 
 // The browser receives only a digest, never the session token or its database key.
 export function mutationScope(session: AuthSession, view: ShopView) {
-  return createHash("sha256").update(JSON.stringify([session.tokenHash, session.workspaceId, view.selectedId, view.legacyBusiness, view.groupId])).digest("hex");
+  return createHash("sha256").update(JSON.stringify([session.tokenHash, session.workspaceId, view.selectedId, view.legacyBusiness, view.groupId,view.shared?.workspaceId,view.shared?.keys,view.shared?.isAdmin,view.lostShared])).digest("hex");
 }
 
 export async function assertMutationScope(session: AuthSession, view: ShopView) {
@@ -74,6 +86,35 @@ export async function assertMutationScope(session: AuthSession, view: ShopView) 
   }
 }
 
-export async function currentShopState(session: AuthSession) {
+export const currentShopState=cache(async function currentShopState(session: AuthSession) {
   return readShopState(session, (await cookies()).get(SHOP_VIEW_COOKIE)?.value);
+});
+
+const LAST_SHOP_COOKIE="jvs_last_shop";
+const cookieOptions={httpOnly:true,path:"/",sameSite:"lax" as const,secure:process.env.NODE_ENV==="production",maxAge:SESSION_MAX_AGE};
+type Identity=Pick<AuthSession,"accountId"|"workspaceId">;
+function preferencePrincipal(identity:Identity){
+  // Separate from session-bound selection. This can only restore a preference.
+  return {tokenHash:"last-shop:"+identity.accountId+":"+identity.workspaceId,legacyAccess:false};
+}
+export async function saveShopSelection(session:AuthSession,selection:string){
+  const store=await cookies();
+  store.set(SHOP_VIEW_COOKIE,await encodeShopView(session,selection),cookieOptions);
+  store.set(LAST_SHOP_COOKIE,await encodeShopView(preferencePrincipal(session),selection),cookieOptions);
+}
+export async function rememberedSelection(identity:Identity,value:string|undefined){
+  return await decodeShopView(preferencePrincipal(identity),value) || undefined;
+}
+export async function restoreShopSelection(token:string,identity:Identity){
+  const store=await cookies();
+  const last=await rememberedSelection(identity,store.get(LAST_SHOP_COOKIE)?.value);
+  if(!last)return false;
+  const {verifyDatabaseSession}=await import("@/lib/auth/store");
+  const session=await verifyDatabaseSession(token);
+  if(!session)return false;
+  const signed=await encodeShopView(session,last);
+  const {view}=await readShopState(session,signed);
+  if(!view.selectedId)return false;
+  store.set(SHOP_VIEW_COOKIE,signed,cookieOptions);
+  return true;
 }

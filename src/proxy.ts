@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/session-token";
 import { verifyRequestSession } from "@/lib/auth/store";
-import { accessiblePath, isolatedAccountPath, workspacePath } from "@/lib/auth/policy";
+import {sharedRoutes} from "@/lib/team/navigation";
+import { accessiblePath, isolatedAccountPath } from "@/lib/auth/policy";
 import { needsEmailVerification } from "@/lib/auth/email-policy";
 import { mutationScope, readShopState, SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-view";
 
@@ -20,19 +21,27 @@ export async function proxy(request: NextRequest) {
     }
     const mutation = !["GET", "HEAD", "OPTIONS"].includes(request.method);
     const account = isolatedAccountPath(pathname);
-    const shared = workspacePath(pathname);
+
     // Next forwards custom POST headers to a redirect GET after a shop switch.
     // Action digests apply only to writes. Reads have a separate tab-bound digest.
     const readScope = request.headers.get("x-jvs-scope");
     const scope = mutation ? request.headers.get("x-jvs-action-scope") ?? readScope : readScope;
-    if (!mutation && !scope && (account || shared)) return NextResponse.next();
+    const personal=account && !["/team","/team/online","/library"].includes(pathname);
+    if (!mutation && !scope && personal) return NextResponse.next();
     try {
       const { view } = await readShopState(session, request.cookies.get(SHOP_VIEW_COOKIE)?.value);
       // Never redirect a stale POST with its request body to a different route.
       if ((scope || (mutation && !account)) && scope !== mutationScope(session, view)) {
         return NextResponse.json({ error: "Shop selection changed" }, { status: 409, headers: { "x-jvs-stale": "1" } });
       }
-      if (account || shared || accessiblePath(pathname, view.selectedId, view.legacyBusiness)) return NextResponse.next();
+      if(view.shared || view.lostShared){
+        if(personal)return NextResponse.next();
+        const grant=view.shared;
+        if(grant && sharedRoutes(grant.keys,grant.isAdmin).includes(pathname))return NextResponse.next();
+        if(mutation || pathname.startsWith("/api/"))return NextResponse.json({error:"Shop access denied"},{status:403});
+        return NextResponse.redirect(new URL(grant?"/":"/shops?unavailable=1",request.url));
+      }
+      if (account || accessiblePath(pathname, view.selectedId, view.legacyBusiness)) return NextResponse.next();
     } catch { /* Reject unavailable scopes. */ }
     if (mutation || pathname.startsWith("/api/")) return NextResponse.json({ error: "Workspace data unavailable" }, { status: 403 });
     return NextResponse.redirect(new URL("/shops?unavailable=1", request.url));

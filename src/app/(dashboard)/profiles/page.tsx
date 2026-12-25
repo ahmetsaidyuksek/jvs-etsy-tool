@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { HeaderCheck, RowCheck, SelectionProvider } from "@/components/trash/selection";
 import Link from "@/components/ui/navigation-link";
@@ -130,7 +131,7 @@ async function ProfilesHeader() {
   );
 }
 
-export default function ProfilesPage() {
+function ProfilesPage() {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -144,4 +145,8 @@ export default function ProfilesPage() {
       </Suspense>
     </div>
   );
+}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/profiles" {...props} owner={()=><ProfilesPage/>}/>;
 }

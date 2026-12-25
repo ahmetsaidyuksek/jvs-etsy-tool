@@ -1,0 +1,40 @@
+const en = {
+  mine:"My shops",
+  shared:"Shared with me",
+  add:"Add shop",
+  custom:"Custom",
+  search:"Search shops, groups or workspaces",
+  empty:"No shared shops are currently available.",
+  noShared:"No shared shops match this search.",
+  more:"Show more shared shops",
+  retry:"Could not load shared shops. Retry",
+  role:"Role",
+  workspace:"Workspace",
+};
+const tr:typeof en = {
+  mine:"Mağazalarım",
+  shared:"Benimle paylaşılanlar",
+  add:"Mağaza ekle",
+  custom:"Özel",
+  search:"Mağaza, grup veya çalışma alanı ara",
+  empty:"Şu anda erişebildiğin paylaşılan mağaza yok.",
+  noShared:"Aramayla eşleşen paylaşılan mağaza yok.",
+  more:"Daha fazla paylaşılan mağaza göster",
+  retry:"Paylaşılan mağazalar yüklenemedi. Tekrar dene",
+  role:"Rol",
+  workspace:"Çalışma alanı",
+};
+const de:typeof en = {
+  mine:"Meine Shops",
+  shared:"Mit mir geteilt",
+  add:"Shop hinzufügen",
+  custom:"Individuell",
+  search:"Shops, Gruppen oder Arbeitsbereiche suchen",
+  empty:"Derzeit sind keine freigegebenen Shops verfügbar.",
+  noShared:"Keine freigegebenen Shops für diese Suche.",
+  more:"Weitere freigegebene Shops anzeigen",
+  retry:"Freigegebene Shops konnten nicht geladen werden. Erneut versuchen",
+  role:"Rolle",
+  workspace:"Arbeitsbereich",
+};
+export const sharedSwitcher = {en,tr,de};

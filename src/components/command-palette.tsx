@@ -28,7 +28,7 @@ const isMacClient = () => /Mac|iPhone|iPad/i.test(navigator.platform || navigato
 
 
 /** Ctrl+K / Cmd+K ile acilan genel arama. cmdk kurulu olmadigi icin dialog + listbox + ok tusu gezinmesi. */
-export function CommandPalette({selectedId, legacyBusiness}:{selectedId:string|null;legacyBusiness:boolean}) {
+export function CommandPalette({selectedId, legacyBusiness,allowed}:{selectedId:string|null;legacyBusiness:boolean;allowed?:string[]}) {
   const router = useRouter();
   const t = useT();
   const listId = useId();
@@ -66,7 +66,7 @@ export function CommandPalette({selectedId, legacyBusiness}:{selectedId:string|n
 
   // 2+ karakterde sunucu aramasi (debounce); eski yanitlar seq ile yok sayilir.
   useEffect(() => {
-    if (!open) return;
+    if (!open || allowed) return;
     const q = query.trim();
     if (q.length < MIN_QUERY_LENGTH) return;
     const mine = ++seq.current;
@@ -84,10 +84,10 @@ export function CommandPalette({selectedId, legacyBusiness}:{selectedId:string|n
       setActive(0);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [query, open]);
+  }, [query, open, allowed]);
 
   const searching = query.trim().length >= MIN_QUERY_LENGTH;
-  const staticEntries = useMemo(() => [...buildActionEntries(t), ...buildPageEntries(t)].filter(entry=>accessiblePath(entry.href.split("?")[0],selectedId,legacyBusiness)), [t,selectedId,legacyBusiness]);
+  const staticEntries = useMemo(() => allowed ? buildPageEntries(t).filter(entry=>allowed.includes(entry.href)) : [...buildActionEntries(t), ...buildPageEntries(t)].filter(entry=>accessiblePath(entry.href.split("?")[0],selectedId,legacyBusiness)), [t,selectedId,legacyBusiness,allowed]);
   const hits = useMemo<SearchHit[]>(() => {
     if (!searching) return staticEntries.map((e) => ({ id: e.id, group: e.group, title: e.title, href: e.href }));
     // Sayfa/islem eslesmeleri istemcide (secili dilde); sunucudan yalnizca veri sonuclari alinir.

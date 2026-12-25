@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -90,6 +91,10 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
   return <CatalogHome categories={categories} taxonomy={taxonomy}/>;
 }
 
-export default function CatalogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+function CatalogPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return <div className="mx-auto w-full max-w-[1600px] space-y-5"><CatalogTabs active="categories"/><Suspense fallback={<Skeleton className="h-96 w-full" />}><CatalogContent searchParams={searchParams} /></Suspense></div>;
+}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/catalog" {...props} owner={()=><CatalogPage {...props}/>}/>;
 }

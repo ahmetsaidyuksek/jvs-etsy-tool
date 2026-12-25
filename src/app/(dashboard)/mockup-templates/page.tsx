@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -44,7 +45,7 @@ async function LibraryHeader() {
   );
 }
 
-export default function MockupLibraryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+function MockupLibraryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <Suspense fallback={<Skeleton className="h-16 w-full" />}>
@@ -55,4 +56,8 @@ export default function MockupLibraryPage({ searchParams }: { searchParams: Prom
       </Suspense>
     </div>
   );
+}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/mockup-templates" {...props} owner={()=><MockupLibraryPage {...props}/>}/>;
 }

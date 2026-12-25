@@ -1,3 +1,5 @@
+import { SelectShopButton } from "../shops/select-shop-button";
+import { sharedMetrics } from "@/lib/i18n/dictionaries/shared-metrics";
 import {shopLibrary} from "@/lib/i18n/dictionaries/shop-library";
 import Link from "next/link";
 import { assignedReports } from "@/lib/i18n/dictionaries/assigned-reports";
@@ -18,7 +20,7 @@ export function ReportNav({ workspaces, current, locale }: {
     <span className="text-muted-foreground">{d.reports}</span>
     {workspaces.map(ws => <Link key={ws.id} prefetch={false} aria-current={current === ws.id ? "page" : undefined}
       className={control + (current === ws.id ? " ring-2 ring-primary" : "")}
-      href={`/assigned?report=${encodeURIComponent(ws.id)}`}>
+      href={`/?report=${encodeURIComponent(ws.id)}`}>
       {ws.name} · {d.all}
     </Link>)}
   </nav>;
@@ -30,7 +32,7 @@ export function Reports({ data, locale, requested }: { requested:number; data: A
   const { workspace, workspaceId, choices, group, from, to, rows, totals, show } = data;
   const pages=Math.ceil(rows.length/50);
   const page=Number.isSafeInteger(requested)?Math.max(1,Math.min(requested,pages)):1;
-  const link=(p:number)=>"/assigned?"+new URLSearchParams({report:workspaceId,group,from,to,page:String(p)});
+  const link=(p:number)=>"/?"+new URLSearchParams({report:workspaceId,group,from,to,page:String(p)});
   const groupLabel = (option: AssignedReport["choices"][number], i: number) => option.name ?? d.group + " " + (i + 1);
   const selected = choices.findIndex(option => option.id === group);
   const title = selected < 0 ? d.all : groupLabel(choices[selected], selected);
@@ -52,12 +54,12 @@ export function Reports({ data, locale, requested }: { requested:number; data: A
       ? row.amounts.map(value => <div key={value.currency}>{money(value[key], value.currency)}</div>)
       : "—"}</td>)}
   </>;
-  return <section className="space-y-4 rounded-xl border bg-card p-5">
+  return <section className="min-w-0 space-y-4 rounded-xl border bg-card p-4 text-sm shadow-xs md:p-6">
     <header className="space-y-1">
-      <h2>{workspace} · {title}</h2>
+      <h2 className="font-heading text-lg font-semibold tracking-tight">{workspace} · {title}</h2>
       <p className="text-muted-foreground">{d.scopeNote}</p>
     </header>
-    <form action="/assigned" method="get" className="items-end">
+    <form action="/" method="get" className="flex flex-wrap items-end gap-3">
       <input name="report" value={workspaceId} type="hidden" />
       <label className="grid gap-1">{d.scope}
         <select key={group} className={control} name="group" defaultValue={group}>
@@ -72,7 +74,7 @@ export function Reports({ data, locale, requested }: { requested:number; data: A
         <input type="date" className={control} name="to" key={to} defaultValue={to} required />
       </label>
       <button className="rounded-md bg-primary px-4 py-2 text-primary-foreground">{d.run}</button>
-      <Link prefetch={false} className={control} href={`/assigned?report=${encodeURIComponent(workspaceId)}&group=${encodeURIComponent(group)}`}>{d.current}</Link>
+      <Link prefetch={false} className={control} href={`/?report=${encodeURIComponent(workspaceId)}&group=${encodeURIComponent(group)}`}>{d.current}</Link>
     </form>
     <div className="overflow-x-auto">
       <table className="w-full whitespace-nowrap text-right tabular-nums [&_tr]:border-b [&_td]:p-3 [&_th]:p-3">
@@ -85,7 +87,7 @@ export function Reports({ data, locale, requested }: { requested:number; data: A
         </tr></thead>
         <tbody>{rows.slice((page-1)*50,page*50).map(row => <tr key={row.id}>
           <th scope="row" className="text-left font-medium">
-            <Link prefetch={false} className="underline underline-offset-4" href={"/assigned?shop=" + encodeURIComponent(row.id)}>{row.name}</Link>
+            <SelectShopButton icon="open" destination="/" id={"shared:" + row.id} label={sharedMetrics[locale].open + " · " + row.name}/>
           </th>
           {metricCells(row)}
         </tr>)}</tbody>

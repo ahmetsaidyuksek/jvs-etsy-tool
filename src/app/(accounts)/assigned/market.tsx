@@ -1,5 +1,5 @@
 import type { AuthSession } from "@/lib/auth/store";
-import { requireOwnerWorkspaceSession } from "@/lib/auth";
+import { requireSharedSession } from "@/lib/team/selection";
 import { getLocale } from "@/lib/i18n/server";
 import { marketLabels } from "@/lib/i18n/dictionaries/market";
 import { marketAction, marketChoices, type MarketAction, type MarketReply } from "@/lib/team/market";
@@ -8,7 +8,7 @@ import { MarketForm } from "./market-form";
 
 async function submit(shop: string, task: MarketAction, previous: MarketReply | null, form: FormData): Promise<MarketReply> {
   "use server";
-  const session = await requireOwnerWorkspaceSession();
+  const session = await requireSharedSession(shop);
   const confirmation = form.get("confirm") === "yes" ? previous?.confirmation ?? "" : "";
   const permission = task === "sync.preview" && confirmation ? "sync.apply" : task;
   try {

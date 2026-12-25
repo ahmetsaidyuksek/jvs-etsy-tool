@@ -35,8 +35,8 @@ export async function challengeAction(_prev: ChallengeState, form: FormData): Pr
       if (view.stage === "setup" && form.get("saved") !== "yes") return { error: true, message: t("login.mfaSaved") };
       const result = await finishChallenge(token, code);
       if (!result) return { error: true, message: t("login.mfaInvalid") };
-      await createSession(result.account, result.method, result.verifiedAt);
-      destination = safeNextPath(result.next);
+      const restored=await createSession(result.account, result.method, result.verifiedAt);
+      destination = restored && result.next==="/workspace" ? "/" : safeNextPath(result.next);
     }
   } catch { return { error: true, message: t("login.unavailable") }; }
   redirect(destination);

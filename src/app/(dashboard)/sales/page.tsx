@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { SalesDashboard } from "@/components/sales/sales-dashboard";
@@ -45,7 +46,7 @@ async function Content({ searchParams }: { searchParams: Promise<SearchParams> }
     <SalesDashboard key={data.currency} data={data} range={{ from: iso(r.from), to: iso(r.to) }} preset={r.preset} /></>;
 }
 
-export default function SalesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+function SalesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
     <div className="mx-auto w-full max-w-[1600px]">
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>
@@ -53,4 +54,8 @@ export default function SalesPage({ searchParams }: { searchParams: Promise<Sear
       </Suspense>
     </div>
   );
+}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/sales" {...props} owner={()=><SalesPage {...props}/>}/>;
 }

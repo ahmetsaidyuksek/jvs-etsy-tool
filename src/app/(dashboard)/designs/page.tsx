@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { DesignFolders } from "@/components/designs/design-folders";
 import Link from "@/components/ui/navigation-link";
 import { ArrowLeft } from "lucide-react";
@@ -53,8 +54,12 @@ async function DesignsContent({searchParams}:{searchParams:Search}) {
   </>;
 }
 
-export default function DesignsPage({searchParams}:{searchParams:Search}) {
+function DesignsPage({searchParams}:{searchParams:Search}) {
   return <div className="mx-auto w-full max-w-[1800px] space-y-6">
     <Suspense fallback={<Skeleton className="h-72 w-full"/>}><DesignsContent searchParams={searchParams}/></Suspense>
   </div>;
+}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/designs" {...props} owner={()=><DesignsPage {...props}/>}/>;
 }

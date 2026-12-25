@@ -2,9 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { requireAccountSession } from "@/lib/auth";
-import { currentShopState, assertMutationScope, SHOP_VIEW_COOKIE, encodeShopView, ALL_SHOPS } from "@/lib/etsy/shop-view";
+import { currentShopState, assertMutationScope, saveShopSelection, ALL_SHOPS } from "@/lib/etsy/shop-view";
 import { editShopGroup, type ShopGroupChange } from "@/lib/shop-group-editor";
 import { getT } from "@/lib/i18n/server";
 
@@ -31,9 +30,7 @@ export async function saveShopGroup(_previous: string | null, form: FormData): P
       return t("shopGroups.invalid");
     }
     if (!result.id && view.groupId === change.id) {
-      (await cookies()).set(SHOP_VIEW_COOKIE, await encodeShopView(session, ALL_SHOPS), {
-        httpOnly: true, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production",
-      });
+      await saveShopSelection(session, ALL_SHOPS);
     }
     destination = result.id ? "/groups?id=" + encodeURIComponent(result.id) + "&saved=1" : "/groups?deleted=1";
   } catch { return t("shopGroups.invalid"); }

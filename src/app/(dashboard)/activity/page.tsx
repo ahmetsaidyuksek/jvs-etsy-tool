@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import Link from "@/components/ui/navigation-link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -171,7 +172,7 @@ async function ActivityHeader() {
   );
 }
 
-export default function ActivityPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+function ActivityPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <Suspense fallback={<Skeleton className="h-12 w-64" />}>
@@ -182,4 +183,8 @@ export default function ActivityPage({ searchParams }: { searchParams: Promise<S
       </Suspense>
     </div>
   );
+}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/activity" {...props} owner={()=><ActivityPage {...props}/>}/>;
 }

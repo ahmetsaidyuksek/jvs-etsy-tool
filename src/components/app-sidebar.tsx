@@ -4,7 +4,7 @@ import Link from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
 import { AccountMenu, type SidebarProfile } from "@/components/account-menu";
 import { ShopSwitcher, type ShopMenuEntry, type SwitcherOptions } from "@/components/shop-switcher";
-import { FolderCog, Library, Users, ClipboardList, Store, HardDrive, Truck, Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { FolderCog, Library, Users, Store, HardDrive, Truck, Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { NAV_GROUPS, isNavActive, type NavGroup, type NavItem } from "@/lib/nav";
 import { useT } from "@/lib/i18n/client";
@@ -90,7 +90,13 @@ export function SidebarNav({ profile, switcher, shops, selectedId, legacyBusines
   if (single || legacyBusiness) upper.push(byPath("/sections"), byPath("/designs"), byPath("/profiles"),
     byPath("/mockup-templates"), { ...byPath("/settings"), labelKey: "shopGroups.shopSettings" });
   else if (group) upper.push({ href: "/groups?id=" + encodeURIComponent(group.id), label: "Group Settings", labelKey: "shopGroups.settings", icon: FolderCog });
-  const groups: NavGroup[] = [
+  const allowed=switcher.allowed;
+  const team:NavItem={ href: "/team", label: "Team", labelKey: "shopGroups.team", icon: Users };
+  const workspace:NavItem={ href: "/workspace", label: "Workspace", labelKey: "shops.workspaceShops", icon: Store };
+  const groups: NavGroup[] = allowed ? [
+    {id:"main",items:[...upper,byPath("/catalog"),byPath("/activity"),byPath("/trash"),team].filter(item=>allowed.includes(item.href))},
+    {id:"system",pinnedBottom:true,items:[workspace]},
+  ] : [
     { id: "main", items: upper },
     { id: "product", titleKey: "shopGroups.resources", items: [
       byPath("/catalog"), byPath("/colors"),
@@ -101,7 +107,6 @@ export function SidebarNav({ profile, switcher, shops, selectedId, legacyBusines
     { id: "system", pinnedBottom: true, items: [
       { href: "/workspace", label: "Workspace", labelKey: "shops.workspaceShops", icon: Store },
       { href: "/team", label: "Team", labelKey: "shopGroups.team", icon: Users },
-      { href: "/assigned", label: "Assigned", labelKey: "shopGroups.assigned", icon: ClipboardList },
       ...NAV_GROUPS.filter(g => g.pinnedBottom).flatMap(g => g.items).filter(i => !single || i.href !== "/settings"),
     ]},
   ];
@@ -118,7 +123,7 @@ export function SidebarNav({ profile, switcher, shops, selectedId, legacyBusines
               </h2>
             )}
             {group.items.map((item) => (
-              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} desktop={desktop} disabled={!accessiblePath(item.href.split(/[?#]/)[0], selectedId, legacyBusiness)}/>
+              <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} desktop={desktop} disabled={!allowed && !accessiblePath(item.href.split(/[?#]/)[0], selectedId, legacyBusiness)}/>
             ))}
           </div>
         ))}

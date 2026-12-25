@@ -66,6 +66,9 @@ async function resolveRequest(): Promise<BusinessScope> {
   const session = await requireAccountSession();
   const { shops, view } = await currentShopState(session);
   await assertMutationScope(session, view);
+  // Shared pages use only the explicit readAssigned/withAssigned services.
+  // Never fall through to personal workspace readers or owner mutations.
+  if(view.shared || view.lostShared)throw Error("Owner workspace required");
   const active = shops.filter(s => !s.archivedAt && (s.source === "managed" || (s.source === "legacy" && session.legacyAccess)));
   const shop = active.find(s => s.id === view.selectedId) ?? null;
   return {

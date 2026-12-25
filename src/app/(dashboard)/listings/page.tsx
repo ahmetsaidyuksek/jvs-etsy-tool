@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { requireSession, requireAccountSession } from "@/lib/auth";
 import { currentShopState } from "@/lib/etsy/shop-view";
 import { ScopedListings } from "@/components/shops/scoped-views";
@@ -204,4 +205,8 @@ async function ListingsPageContent({searchParams}:PageProps){
   );
 }
 
-export default function ListingsPage(props:PageProps){return <Suspense fallback={<ListingsSkeleton/>}><ListingsPageContent {...props}/></Suspense>;}
+function ListingsPage(props:PageProps){return <Suspense fallback={<ListingsSkeleton/>}><ListingsPageContent {...props}/></Suspense>;}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/listings" {...props} owner={()=><ListingsPage {...props}/>}/>;
+}

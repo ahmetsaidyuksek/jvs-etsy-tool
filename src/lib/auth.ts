@@ -8,7 +8,7 @@ import { issueSession, revokeSession, verifyRequestSession, type AuthMethod, typ
 import { requiresMfa, needsEmailVerification } from "@/lib/auth/email-policy";
 import { beginChallenge, CHALLENGE_COOKIE, CHALLENGE_SECONDS } from "@/lib/auth/mfa";
 import { OWNER_WORKSPACE_ID } from "@/lib/workspace";
-import { SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-view";
+import { SHOP_VIEW_COOKIE,restoreShopSelection } from "@/lib/etsy/shop-view";
 
 export const sessionCookieOptions = () => ({
   httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_MAX_AGE,
@@ -18,8 +18,8 @@ export async function startSignIn(account: AccountProof, method: AuthMethod, des
   const path = safeNextPath(destination);
   const next = path === "/invitation" || account.workspaceId === OWNER_WORKSPACE_ID ? path : "/workspace";
   if (!requiresMfa()) {
-    await createSession(account, method);
-    return next;
+    const restored=await createSession(account, method);
+    return restored && next==="/workspace" ? "/" : next;
   }
   const token = await beginChallenge(account, method, next);
   await deleteSession();
@@ -27,7 +27,7 @@ export async function startSignIn(account: AccountProof, method: AuthMethod, des
   return "/authenticate";
 }
 
-export async function createSession(account: AccountProof, method: AuthMethod, verifiedAt?: Date): Promise<void> {
+export async function createSession(account: AccountProof, method: AuthMethod, verifiedAt?: Date): Promise<boolean> {
   const token = await issueSession(account, method, verifiedAt, signInDetails(await headers()));
   if (!token) throw new Error("Authentication is not configured");
   const store = await cookies();
@@ -36,6 +36,7 @@ export async function createSession(account: AccountProof, method: AuthMethod, v
   store.delete(SHOP_VIEW_COOKIE);
   store.delete(CHALLENGE_COOKIE);
   store.set(SESSION_COOKIE, token, sessionCookieOptions());
+  return restoreShopSelection(token,{accountId:account.id,workspaceId:account.workspaceId}).catch(()=>false);
 }
 
 export async function deleteSession(): Promise<void> {

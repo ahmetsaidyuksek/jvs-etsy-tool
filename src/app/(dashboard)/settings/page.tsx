@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { Suspense } from "react";
 import Link from "@/components/ui/navigation-link";
 import { Button } from "@/components/ui/button";
@@ -237,4 +238,8 @@ async function SettingsPageContent({
   );
 }
 
-export default function SettingsPage(props:{searchParams:Promise<Record<string,string|string[]|undefined>>}){return <Suspense fallback={<SettingsSkeleton/>}><SettingsPageContent {...props}/></Suspense>;}
+function SettingsPage(props:{searchParams:Promise<Record<string,string|string[]|undefined>>}){return <Suspense fallback={<SettingsSkeleton/>}><SettingsPageContent {...props}/></Suspense>;}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/settings" {...props} owner={()=><SettingsPage {...props}/>}/>;
+}

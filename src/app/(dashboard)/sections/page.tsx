@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import Link from "@/components/ui/navigation-link";
@@ -107,8 +108,12 @@ async function SectionsContent({ searchParams }: { searchParams: Search }) {
   </>;
 }
 
-export default function SectionsPage({ searchParams }: { searchParams: Search }) {
+function SectionsPage({ searchParams }: { searchParams: Search }) {
   return <div className="mx-auto w-full max-w-[1800px] space-y-6">
     <Suspense fallback={<Skeleton className="h-72 w-full" />}><SectionsContent searchParams={searchParams}/></Suspense>
   </div>;
+}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/sections" {...props} owner={()=><SectionsPage {...props}/>}/>;
 }

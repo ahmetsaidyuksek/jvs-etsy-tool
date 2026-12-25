@@ -7,13 +7,14 @@ export function Presence({shop=null}:{shop?:string|null}){
   const path=usePathname();
   const params=useSearchParams();
   useEffect(()=>{
-    if(!shop && (path==="/assigned" || ((path==="/team" || path==="/team/online") && params.has("manage"))))return;
+    const personal=["/account","/account/sessions","/workspace","/shops","/groups","/settings/account","/settings/shops"].includes(path);
+    const active=personal?null:shop;
     let dirty=true;
     const mark=()=>{if(document.visibilityState==="visible")dirty=true};
     const send=()=>{
       if(!dirty || document.visibilityState!=="visible" || !document.hasFocus())return;
       dirty=false;
-      void fetch("/api/account/presence"+(shop?"?shop="+encodeURIComponent(shop):""),{
+      void fetch("/api/account/presence"+(active?"?shop="+encodeURIComponent(active):""),{
         method:"POST",headers:{"x-jvs-presence":"1"},keepalive:true,
       }).then(response=>{
         if(response.status===401)window.location.replace("/login");

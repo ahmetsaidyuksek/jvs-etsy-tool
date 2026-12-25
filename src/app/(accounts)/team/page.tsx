@@ -1,9 +1,10 @@
-import {Presence} from "@/components/presence";
 import {Suspense} from "react";
 import Link from "next/link";
 import {requireAccountSession} from "@/lib/auth";
 import {getLocale} from "@/lib/i18n/server";
 import {labels} from "@/lib/team/labels";
+import {currentShopState} from "@/lib/etsy/shop-view";
+import {getT} from "@/lib/i18n/server";
 import {dashboard} from "@/lib/team/dashboard";
 import {Team} from "./team";
 import {activityPage,type TeamSearch} from "@/lib/team/activity";
@@ -17,7 +18,10 @@ async function Content({searchParams}:Props) {
   if(session.role !== "owner" || !session.emailVerified || !session.mfaVerifiedAt)
     return <p className="p-6">{d.locked}</p>;
   const query=await searchParams;
-  const manage=query.manage??null;
+  const {view}=await currentShopState(session);
+  const manage=view.shared?.shopRecordId??null;
+  if(view.lostShared || (view.shared && !view.shared.isAdmin) || (query.manage!==undefined && query.manage!==manage))return <p className="p-6">{d.locked}</p>;
+  const {t}=await getT();
   if(Array.isArray(manage))return <p className="p-6">{d.locked}</p>;
   const data=await dashboard(session,manage).catch(()=>null);
   if(!data)return <p className="p-6">{d.locked}</p>;
@@ -26,9 +30,8 @@ async function Content({searchParams}:Props) {
     <header className="flex items-end justify-between gap-4 flex-wrap">
       <div><p className="text-xs tracking-wide text-muted-foreground">{manage?data.shops[0]?.name:session.workspaceName}</p>
       <h1 className="mt-1 text-2xl font-semibold">{d.title}</h1></div>
-      <Link className="underline underline-offset-4" href="/assigned">{d.assigned}</Link>
+      <Link className="underline underline-offset-4" href="/">{t("nav.items.home")}</Link>
     </header>
-    {manage&&<Presence shop={manage}/>}
     <Team key={manage??session.workspaceId} data={data} locale={locale} activity={activity}/>
   </div>;
 }

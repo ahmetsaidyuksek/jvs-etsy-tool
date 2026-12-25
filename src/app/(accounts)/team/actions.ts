@@ -1,5 +1,6 @@
 "use server";
 
+import {currentShopState,assertMutationScope} from "@/lib/etsy/shop-view";
 import {revalidatePath} from "next/cache";
 import {requireAccountSession,requestIp} from "@/lib/auth";
 import {verifySensitiveAction} from "@/lib/auth/mfa";
@@ -12,6 +13,9 @@ import {changeTeam,operation} from "@/lib/team/management";
 
 export async function updateTeam(payload:unknown,code:string,manage:string|null=null) {
   const session = await requireAccountSession();
+  const {view}=await currentShopState(session);
+  await assertMutationScope(session,view);
+  if(view.lostShared || (view.shared && !view.shared.isAdmin) || (view.shared?.shopRecordId??null)!==manage)return "error";
   const parsed = operation.safeParse(payload);
   if (session.role !== "owner" || !session.emailVerified || !session.mfaVerifiedAt || !parsed.success) return "error";
   const input = parsed.data;
@@ -28,6 +32,6 @@ export async function updateTeam(payload:unknown,code:string,manage:string|null=
     result = error instanceof Error && ["Delivery failed","Missing sender","Missing team origin","Invalid origin"].includes(error.message) ? "delivery" : "error";
   }
   revalidatePath("/team");
-  revalidatePath("/assigned");
+  revalidatePath("/","layout");
   return result;
 }

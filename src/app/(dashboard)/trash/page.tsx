@@ -1,3 +1,4 @@
+import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { TrashList } from "@/components/trash/trash-list";
@@ -25,7 +26,7 @@ async function TrashHeader() {
   );
 }
 
-export default function TrashPage() {
+function TrashPage() {
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-6">
       <Suspense fallback={<Skeleton className="h-14 w-full" />}>
@@ -36,4 +37,8 @@ export default function TrashPage() {
       </Suspense>
     </div>
   );
+}
+
+export default function Page(props:ShopPageProps){
+  return <ShopPage path="/trash" {...props} owner={()=><TrashPage/>}/>;
 }

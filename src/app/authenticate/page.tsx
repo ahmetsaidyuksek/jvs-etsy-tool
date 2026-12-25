@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { toDataURL } from "qrcode";
 import { ShieldCheck } from "lucide-react";
@@ -12,6 +13,7 @@ import { authenticator, CHALLENGE_COOKIE, challengeView } from "@/lib/auth/mfa";
 import { ChallengeForm } from "./challenge-form";
 
 async function ChallengeBody() {
+  await connection();
   const { t } = await getT();
   const token = (await cookies()).get(CHALLENGE_COOKIE)?.value;
   const view = await challengeView(token);

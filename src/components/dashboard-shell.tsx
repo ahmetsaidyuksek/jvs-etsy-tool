@@ -1,3 +1,5 @@
+import {sharedRoutes} from "@/lib/team/navigation";
+import {platformPrisma as db} from "@/lib/db";
 import {Presence} from "@/components/presence";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
@@ -20,11 +22,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}){
   const session=await requireAccountSession();
   if(ownerOnly&&!session.legacyAccess)redirect("/workspace");
-  const [state,available,groups] = await Promise.all([
+  const [state,available,groups,assigned] = await Promise.all([
     currentShopState(session), listWorkspaceShops(session), listShopGroups(session.workspaceId),
+    session.mfaVerifiedAt && session.emailVerified ? db.teamAssignment.findFirst({
+      where:{accountId:session.accountId,membership:{role:"member",suspendedAt:null},OR:[{expiresAt:null},{expiresAt:{gt:new Date()}}]},
+      select:{shopRecordId:true},
+    }):null,
   ]);
   const {shops,...seed}=menuSeed(available,groups,session.legacyAccess,state.view.selectedId,state.view.groupId);
-  const switcher = { ...seed, groupId: state.view.groupId, preferenceKey: "shop-favorites:" + session.workspaceId + ":" + session.accountId };
+  const access=state.view.shared;
+  const shared=access?{id:access.shopRecordId,name:access.name,workspace:access.workspace,role:access.roleName}:null;
+  const allowed=access?sharedRoutes(access.keys,access.isAdmin):state.view.lostShared?[]:undefined;
+  const switcher = { ...seed, shared,allowed,hasShared:!!assigned || !!access, groupId: state.view.groupId, preferenceKey: "shop-favorites:" + session.workspaceId + ":" + session.accountId };
   if(ownerOnly&&!state.view.legacyBusiness)redirect("/shops?unavailable=1");
   const profile={firstName:session.firstName,lastName:session.lastName,displayName:session.displayName,email:session.email};
   const legacyBusiness=state.view.legacyBusiness;
@@ -32,13 +41,13 @@ async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}
   const selectedShop=state.shops.find(s=>s.id===state.view.selectedId&&!s.archivedAt);
   const selectedId=state.view.selectedId;
   const scope=mutationScope(session,state.view);
-  return <TooltipProvider><div key={scope} className="min-h-screen" data-workspace={session.workspaceId} data-shop={selectedId??""}>
-    <ScopeGuard scope={scope}/><Suspense><Presence/></Suspense>
+  return <TooltipProvider><div key={scope} className="min-h-screen" data-workspace={access?.workspaceId??session.workspaceId} data-shop={selectedId??""}>
+    <ScopeGuard scope={scope}/><Suspense><Presence shop={shared?.id}/></Suspense>
     <div className="print:hidden"><AppSidebar switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/></div>
     <div className="flex min-h-screen flex-col md:pl-(--sidebar-w) print:pl-0">
       <header data-slot="app-header" className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between gap-2 bg-background/80 px-4 backdrop-blur">
         <div className="flex items-center gap-2"><MobileSidebar switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/><AppTitle/></div>
-        <div className="flex items-center gap-1"><CommandPalette selectedId={selectedId} legacyBusiness={legacyBusiness}/>{selectedShop&&<HeaderPanels/>}<ThemeToggle/></div>
+        <div className="flex items-center gap-1"><CommandPalette allowed={allowed} selectedId={selectedId} legacyBusiness={legacyBusiness}/>{selectedShop&&<HeaderPanels/>}<ThemeToggle/></div>
       </header>
       <main className="flex-1 p-4 md:p-6 print:p-0">{children}</main>
     </div>
