@@ -7,6 +7,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { authKey, SESSION_MAX_AGE } from "@/lib/session-token";
 import type { AuthSession } from "@/lib/auth/store";
 import { listWorkspaceShops } from "./shop-registry";
+import { ownerKey, RECENT_SHOPS, recentShops } from "../owner-recent";
 
 export const SHOP_VIEW_COOKIE = "jvs_shop_view";
 export const ALL_SHOPS = "all";
@@ -100,10 +101,15 @@ function preferencePrincipal(identity:Identity){
   // Separate from session-bound selection. This can only restore a preference.
   return {tokenHash:"last-shop:"+identity.accountId+":"+identity.workspaceId,legacyAccess:false};
 }
-export async function saveShopSelection(session:AuthSession,selection:string){
+export async function saveShopSelection(session:AuthSession,selection:string,sharedWorkspaceId?:string){
   const store=await cookies();
   store.set(SHOP_VIEW_COOKIE,await encodeShopView(session,selection),cookieOptions);
   store.set(preferenceCookie(session),await encodeShopView(preferencePrincipal(session),selection),cookieOptions);
+  if(selection!==ALL_SHOPS && !selection.startsWith("group:") && (!selection.startsWith("shared:") || sharedWorkspaceId)){
+    const key=ownerKey(session.accountId,sharedWorkspaceId??session.workspaceId);
+    const recent=recentShops(store.get(RECENT_SHOPS)?.value);
+    store.set(RECENT_SHOPS,recent.record(key,selection.replace(/^shared:/,"")),cookieOptions);
+  }
 }
 export async function rememberedSelection(identity:Identity,value:string|undefined){
   return await decodeShopView(preferencePrincipal(identity),value) || undefined;

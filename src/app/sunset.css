@@ -87,17 +87,16 @@ html.sunset [data-slot="sidebar-link"][aria-current="page"]::before {
   background: var(--sunset-glow);
   box-shadow: 0 0 10px rgb(242 147 90 / 43%);
 }
-html.sunset :is([data-slot="account-trigger"],[data-testid="sidebar-account"]) {
+html.sunset [data-testid="header-account"] {
   border-radius: 15px;
   background: linear-gradient(130deg, rgb(244 150 98 / 19%), rgb(199 92 168 / 13%));
   border-color: rgb(243 156 125 / 33%);
 }
-html.sunset :is([data-slot="account-trigger"],[data-testid="sidebar-account"]):hover,
-html.sunset :is([data-slot="account-trigger"],[data-testid="sidebar-account"])[data-popup-open] {
+html.sunset [data-testid="header-account"]:hover,
+html.sunset [data-testid="header-account"][data-popup-open] {
   background: linear-gradient(130deg, rgb(244 150 98 / 29%), rgb(199 92 168 / 21%));
   box-shadow: 0 5px 22px rgb(15 8 20 / 22%);
 }
-html.sunset [data-slot="account-menu-footer"] { background: transparent; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
 html.sunset [data-slot="profile-avatar"] {
   background: var(--sunset-glow);
   color: var(--primary-foreground);
@@ -240,7 +239,7 @@ html.sunset [data-slot="auth-artwork"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.sunset :is([data-slot="sidebar-link"],[data-slot="account-trigger"],[data-slot="input"],[data-slot="textarea"],[data-slot="select-trigger"],[data-slot="button"],[data-slot="dropdown-menu-content"],[data-slot="dropdown-menu-sub-content"],[data-slot="select-content"],a[data-ux-link],button[data-ux-card],a.bg-card,button.bg-card) {
+  html.sunset :is([data-slot="sidebar-link"],[data-testid="header-account"],[data-slot="input"],[data-slot="textarea"],[data-slot="select-trigger"],[data-slot="button"],[data-slot="dropdown-menu-content"],[data-slot="dropdown-menu-sub-content"],[data-slot="select-content"],a[data-ux-link],button[data-ux-card],a.bg-card,button.bg-card) {
     animation: none !important;
     transition: none !important;
     translate: none !important;

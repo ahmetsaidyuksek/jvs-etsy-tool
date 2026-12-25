@@ -1,5 +1,5 @@
 const en = {
-  hello:"Hello", quick:"Quick Menu", switch:"Switch account", profile:"My account", sessions:"Active sessions",
+  hello:"Hello", switch:"Switch account", profile:"My account", sessions:"Active sessions",
   owner:"Owner", owners:"All owners", order:"Sort by owner", ascending:"A to Z", descending:"Z to A",
   recent:"Last opened", search:"Search shops or owners", current:"Selected", load:"Show more",
   drive:"Connect Google Drive", driveHint:"Connect once for all your shops and shared resources.",
@@ -8,7 +8,7 @@ const en = {
   myLibrary:"Shared Library", noMatches:"No matching shops", workspace:"Workspace", lastShop:"Open last shop",
 };
 const tr:typeof en = {
-  hello:"Merhaba", quick:"Hızlı Menü", switch:"Hesap değiştir", profile:"Hesabım", sessions:"Aktif oturumlar",
+  hello:"Merhaba", switch:"Hesap değiştir", profile:"Hesabım", sessions:"Aktif oturumlar",
   owner:"Mağaza sahibi", owners:"Tüm mağaza sahipleri", order:"Mağaza sahibine göre sırala", ascending:"A’dan Z’ye", descending:"Z’den A’ya",
   recent:"Son açılan", search:"Mağaza veya sahip ara", current:"Seçili", load:"Daha fazla göster",
   drive:"Google Drive’ı bağla", driveHint:"Tüm mağazaların ve ortak kaynakların için bir kez bağla.",
@@ -17,7 +17,7 @@ const tr:typeof en = {
   myLibrary:"Ortak Kütüphane", noMatches:"Eşleşen mağaza yok", workspace:"Çalışma alanı",lastShop:"Son mağazayı aç",
 };
 const de:typeof en = {
-  hello:"Hallo", quick:"Schnellmenü", switch:"Konto wechseln", profile:"Mein Konto", sessions:"Aktive Sitzungen",
+  hello:"Hallo", switch:"Konto wechseln", profile:"Mein Konto", sessions:"Aktive Sitzungen",
   owner:"Inhaber", owners:"Alle Inhaber", order:"Nach Inhaber sortieren", ascending:"A bis Z", descending:"Z bis A",
   recent:"Zuletzt geöffnet", search:"Shops oder Inhaber suchen", current:"Ausgewählt", load:"Mehr anzeigen",
   drive:"Google Drive verbinden", driveHint:"Einmal für alle Shops und gemeinsamen Ressourcen verbinden.",

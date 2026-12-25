@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "@/components/ui/navigation-link";
-import { usePathname } from "next/navigation";
-import { QuickMenu } from "@/components/account-menu";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ShopSwitcher, type ShopMenuEntry, type SwitcherOptions } from "@/components/shop-switcher";
 import { FolderCog, Library, Users, Store, HardDrive, Truck, Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -40,7 +39,10 @@ type SidebarNavProps = {
 
 function NavLink({ item, pathname, onNavigate, desktop, disabled=false }: { item: NavItem; pathname: string; onNavigate?: () => void; desktop: boolean; disabled?:boolean }) {
   const t = useT();
-  const isActive = isNavActive(pathname, item.href.split(/[?#]/)[0]) && !item.href.includes("?view=") && !item.href.includes("#");
+  const params=useSearchParams();
+  const section=pathname==="/settings" && params.get("tab")==="drive" ? "/settings?tab=drive"
+    : pathname==="/library" && params.get("view")==="CatalogSupplier" ? "/library?view=CatalogSupplier" : null;
+  const isActive = section ? item.href===section : isNavActive(pathname, item.href.split(/[?#]/)[0]) && !item.href.includes("?view=") && !item.href.includes("?tab=") && !item.href.includes("#");
   const Icon = item.icon;
   const label = t(item.labelKey);
 
@@ -92,30 +94,29 @@ export function SidebarNav({ switcher, shops, selectedId, legacyBusiness=false, 
   const allowed=switcher.allowed;
   const team:NavItem={ href: "/team", label: "Team", labelKey: "shopGroups.team", icon: Users };
   const workspace:NavItem={ href: "/workspace", label: "Workspace", labelKey: "shops.workspaceShops", icon: Store };
+  const shopTools=[byPath("/activity"),byPath("/trash")];
   const groups: NavGroup[] = allowed ? [
-    {id:"main",items:[...upper,byPath("/catalog"),byPath("/activity"),byPath("/trash"),team].filter(item=>allowed.includes(item.href))},
-    {id:"system",pinnedBottom:true,items:[workspace]},
+    {id:"main",items:[...upper,byPath("/catalog")].filter(item=>allowed.includes(item.href))},
+    {id:"system",items:allowed.includes("/team")?[workspace,team]:[workspace]},
+    {id:"list",items:shopTools.filter(item=>allowed.includes(item.href))},
   ] : [
-    { id: "main", items: upper },
+    { id:"main", items:upper },
+    { id:"system", items:[workspace,team] },
     { id: "product", titleKey: "shopGroups.resources", items: [
       byPath("/catalog"), byPath("/colors"),
       { href: "/library?view=CatalogSupplier", label: "Suppliers & Partners", labelKey: "shopGroups.partners", icon: Truck },
       { href: "/library", label: "Shared Library", labelKey: "shopGroups.library", icon: Library },
       { href: "/settings?tab=drive", label: "Google Drive", labelKey: "shopGroups.drive", icon: HardDrive },
     ]},
-    { id: "system", pinnedBottom: true, items: [
-      { href: "/workspace", label: "Workspace", labelKey: "shops.workspaceShops", icon: Store },
-      { href: "/team", label: "Team", labelKey: "shopGroups.team", icon: Users },
-      ...NAV_GROUPS.filter(g => g.pinnedBottom).flatMap(g => g.items).filter(i => !single || i.href !== "/settings"),
-    ]},
+    { id:"list", items:[...shopTools,...(!single&&!legacyBusiness&&accessiblePath("/settings",selectedId,legacyBusiness)?[byPath("/settings")]:[])] },
   ];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ShopSwitcher {...switcher} shops={shops} selectedId={selectedId} desktop={desktop} onNavigate={onNavigate}/>
       <nav className={cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3", desktop && "sb-collapsed:gap-2 sb-collapsed:px-2")}>
-        {groups.filter((group) => !group.pinnedBottom).map((group) => (
-          <div key={group.id} className={cn("flex flex-col gap-0.5",group.id === "product" && "mt-auto border-t pt-3")}>
+        {groups.filter(group=>group.items.length).map((group) => (
+          <div key={group.id} className={cn("flex flex-col gap-0.5",group.id !== "main" && "border-t pt-2",group.id === "list" && "mt-auto")}>
             {group.titleKey && (
               <h2 className={cn("px-3 py-1 text-xs font-medium uppercase tracking-wide text-muted-foreground", desktop && "sb-collapsed:sr-only")}>
                 {t(group.titleKey)}
@@ -127,7 +128,6 @@ export function SidebarNav({ switcher, shops, selectedId, legacyBusiness=false, 
           </div>
         ))}
       </nav>
-      <QuickMenu items={groups.filter(group=>group.pinnedBottom).flatMap(group=>group.items).filter(item=>accessiblePath(item.href, selectedId, legacyBusiness))} pathname={pathname} onNavigate={onNavigate} desktop={desktop}/>
     </div>
   );
 }

@@ -10,11 +10,13 @@ import { Check, ChevronDown, FolderTree, LayoutGrid, Settings2, Star, Store, Plu
 import { useRouter } from "@/lib/ux/router";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { sharedSwitcher } from "@/lib/i18n/dictionaries/shared-switcher";
+import { ownerLabels } from "@/lib/i18n/dictionaries/owner-workspace";
+import type { OwnerPage } from "@/lib/owner-directory";
 import { cn } from "@/lib/utils";
 import type { ShopGroupView } from "@/lib/shop-groups";
 import { Input } from "@/components/ui/input";
 
-import { directoryPage, type ShopMenuEntry, type ShopPage, type SharedShop, type SharedShopPage } from "@/lib/shop-directory";
+import { directoryPage, type ShopMenuEntry, type ShopPage, type SharedShop } from "@/lib/shop-directory";
 export type { ShopMenuEntry } from "@/lib/shop-directory";
 export type SwitcherOptions = {
   remote:boolean;
@@ -44,18 +46,20 @@ function favoritesFor(key: string) {
 type PageProps<T> = {
   term:string;
   filters:string;
+  initial?:T;
   children:(pages:T[])=>ReactNode;
   more:string;
   retryLabel:string;
 };
 
-function RemotePages<T extends {more:boolean}>({term,filters,children,more,retryLabel}:PageProps<T>) {
+function RemotePages<T extends {more:boolean}>({term,filters,children,more,retryLabel,initial}:PageProps<T>) {
   const t=useT();
-  const [pages,setPages]=useState<T[]>([]);
+  const [pages,setPages]=useState<T[]>(initial?[initial]:[]);
   const [page,setPage]=useState(0);
   const [failed,setFailed]=useState(false);
   const [retry,setRetry]=useState(0);
   useEffect(()=>{
+    if(initial && !page)return;
     const controller=new AbortController();
     const timer=setTimeout(async()=>{
       try {
@@ -69,7 +73,7 @@ function RemotePages<T extends {more:boolean}>({term,filters,children,more,retry
       } catch { if(!controller.signal.aborted)setFailed(true); }
     },term && !page ? 230 : 0);
     return ()=>{clearTimeout(timer);controller.abort();};
-  },[term,filters,page,retry]);
+  },[term,filters,page,retry,initial]);
   return <>
     {!!pages.length && children(pages)}
     {failed?<button type="button" className={row} onClick={()=>{setFailed(false);setRetry(n=>n+1)}}>{retryLabel}</button>
@@ -93,31 +97,64 @@ function Directory({remote,shops,groups,term,group=null,favorites,children}:{
 const heading = "px-2 py-1 text-xs font-semibold text-muted-foreground";
 const badge = "max-w-28 shrink-0 truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary";
 
-function SharedDirectory({term,selected,pending,choose}:{
-  term:string;selected:string|undefined;pending:boolean;choose:(key:string)=>void;
+export function SharedDirectory({term,selected,pending,choose,initial}:{
+  term:string;selected:string|undefined;pending:boolean;choose:(key:string)=>void;initial?:OwnerPage;
 }){
-  const d=sharedSwitcher[useLocale()];
-  return <RemotePages<SharedShopPage> term={term} filters='{"mode":"shared"}' more={d.more} retryLabel={d.retry}>
+  const locale=useLocale(),d=sharedSwitcher[locale],labels=ownerLabels[locale];
+  const [owner,setOwner]=useState("");
+  const [desc,setDesc]=useState(false);
+  const filters=JSON.stringify({mode:"owners",owner:owner||null,desc});
+  return <RemotePages<OwnerPage> key={filters+term} term={term} filters={filters} more={d.more} retryLabel={d.retry}
+    initial={!term && !desc && !owner ? initial : undefined}>
     {pages=>{
-      // Assignment changes can move an item to a different page mid-search.
+      const owners=pages[0].owners;
       const visible=new Map(pages.flatMap(page=>page.shops.map(shop=>[shop.id,shop] as const)));
-      if(!visible.size)return <p role="status" className="p-2 text-xs text-muted-foreground">{term ? d.noShared : d.empty}</p>;
-      return [...visible.values()].map(shop=>{
-        const active=selected===shop.id;
-        const role=shop.role || d.custom;
-        return <button type="button" key={shop.id} disabled={pending} aria-pressed={active}
-          title={shop.name+" · "+d.workspace+": "+shop.workspace+" · "+d.role+": "+role}
-          className={cn(row,"min-w-0 py-2",active && "bg-primary/5")}
-          onClick={()=>choose("shared:"+shop.id)}>
-          <Users className="size-4 shrink-0 text-muted-foreground"/>
-          <span className="grid min-w-0 flex-1 gap-0.5">
-            <span className="truncate font-medium">{shop.name}</span>
-            <span className="truncate text-xs text-muted-foreground"><span className="sr-only">{d.workspace}: </span>{shop.workspace}</span>
-          </span>
-          <span className={badge}><span className="sr-only">{d.role}: </span>{role}</span>
-          {active && <Check className="size-4 shrink-0 text-primary"/>}
-        </button>;
-      });
+      const groups=new Map<string,OwnerPage["shops"]>();
+      for(const shop of visible.values()){
+        const group=groups.get(shop.ownerKey)??[];
+        group.push(shop);
+        groups.set(shop.ownerKey,group);
+      }
+      return <>
+        {(owners.length>1 || owner) && <div className="flex items-center gap-2 px-1 py-1.5">
+          <select aria-label={labels.owner} value={owner} onChange={e=>setOwner(e.target.value)}
+            className="h-9 min-w-0 max-w-xs flex-1 rounded-lg border bg-popover px-2 text-sm">
+            <option value="">{labels.owners}</option>
+            {owners.map(o=><option key={o.key} value={o.key}>{o.name}{o.name!==o.workspace?" · "+o.workspace:""}</option>)}
+          </select>
+          <button type="button" className="h-9 rounded-lg border px-3 text-sm hover:bg-accent"
+            aria-label={labels.order+" · "+(desc?labels.descending:labels.ascending)} aria-pressed={desc}
+            onClick={()=>setDesc(!desc)}>{desc?"Z → A":"A → Z"}</button>
+        </div>}
+        {!visible.size && <p role="status" className="p-2 text-sm text-muted-foreground">{term || owner ? d.noShared : d.empty}</p>}
+        {owners.map(o=>{
+          const items=groups.get(o.key);
+          if(!items)return null;
+          return <div key={o.key} className={cn("py-1",initial && "mt-3 rounded-xl border bg-card p-3")}>
+            <h3 className="flex items-center gap-2 truncate px-2 py-1.5 text-sm font-semibold">
+              <Users className="size-4 shrink-0 text-muted-foreground"/>
+              <span className="truncate" title={o.name}>{o.name}</span>
+              {o.name!==o.workspace && <span className="truncate text-xs font-normal text-muted-foreground">{o.workspace}</span>}
+            </h3>
+            <div className={cn(initial && "grid gap-1 sm:grid-cols-2")}>
+            {items.map(shop=>{
+              const active=selected===shop.id;
+              return <button type="button" key={shop.id} disabled={pending} aria-pressed={active}
+                title={[shop.name,o.name,o.workspace,shop.role||d.custom].join(" · ")}
+                className={cn(row,"min-w-0",active && "bg-primary/5")} onClick={()=>choose("shared:"+shop.id)}>
+                <Store className="size-4 shrink-0 text-muted-foreground"/>
+                <span className="grid min-w-0 flex-1">
+                  <span className="truncate font-medium">{shop.name}</span>
+                  {shop.recent && !active && <span className="text-xs text-muted-foreground">{labels.recent}</span>}
+                </span>
+                <span className={badge}><span className="sr-only">{d.role}: </span>{shop.role || d.custom}</span>
+                {active && <Check aria-label={labels.current} className="size-4 shrink-0 text-primary"/>}
+              </button>;
+            })}
+            </div>
+          </div>;
+        })}
+      </>;
     }}
   </RemotePages>;
 }
@@ -231,10 +268,10 @@ export function ShopSwitcher({ remote, shops, groups, shared, hasShared, selecte
                   </>}</Directory>}
                 </div>
               </section>
-              {showShared && <section aria-label={d.shared} className="flex min-h-24 flex-col border-t pt-1">
+              {showShared && <section aria-label={d.shared} className="flex min-h-40 flex-col border-t pt-1">
                 <h2 className={heading}>{d.shared}</h2>
                 <div className="min-h-0 overflow-y-auto">
-                  {open && <SharedDirectory key={term} term={term} selected={shared?.id} pending={pending} choose={select}/>}
+                  {open && <SharedDirectory key={preferenceKey} term={term} selected={shared?.id} pending={pending} choose={select}/>}
                 </div>
               </section>}
             </div>

@@ -19,7 +19,7 @@ export function menuSeed(registry:Shop[], groups:ShopGroupView[], legacy:boolean
 
 // The same comparison must work in the browser and the server runtime,
 // including searches for dotted and dotless I in Turkish shop names.
-function searchKey(text:string) {
+export function searchKey(text:string) {
   return text.normalize("NFC").toLowerCase().replaceAll("i\u0307","i").replaceAll("ı","i");
 }
 

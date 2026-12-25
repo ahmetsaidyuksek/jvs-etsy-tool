@@ -24,7 +24,7 @@ export async function respond(form:FormData) {
   if (!ok) redirect("/invitation?error=1");
   store.delete(inviteCookie);
   if(offer?.rows[0]){
-    await saveShopSelection(session,"shared:"+offer.rows[0].shopRecordId);
+    await saveShopSelection(session,"shared:"+offer.rows[0].shopRecordId,offer.workspaceId);
     redirect("/");
   }
   redirect("/workspace");

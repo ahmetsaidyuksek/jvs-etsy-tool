@@ -104,7 +104,7 @@ export async function reviewInvitation(token:unknown,email:string) {
   if(!invite || invite.email !== email) return null;
   const scope = await checkedScope(db,invite.workspaceId,JSON.parse(invite.scope));
   const workspace = await db.authWorkspace.findUniqueOrThrow({where:{id:invite.workspaceId},select:{name:true}});
-  return {...scope, name:workspace.name, expiresAt:invite.expiresAt, id:invite.id};
+  return {...scope, name:workspace.name, workspaceId:invite.workspaceId, expiresAt:invite.expiresAt, id:invite.id};
 }
 
 async function recordResponse(tx:Tx, invitation:TeamInvitation, accountId:string, response:"accepted"|"declined") {

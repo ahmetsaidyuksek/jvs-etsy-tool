@@ -13,7 +13,6 @@ export type NavItem = {
 export type NavGroup = {
   id: "main" | "list" | "designs" | "product" | "system";
   titleKey?: TranslationKey;
-  pinnedBottom?: boolean;
   items: NavItem[];
 };
 
@@ -50,7 +49,6 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "system",
     titleKey: "nav.groups.account",
-    pinnedBottom: true,
     items: [
       { label: "Trash", labelKey: "nav.items.trash", href: "/trash", icon: Trash2 },
       { label: "Activity log", labelKey: "nav.items.log", href: "/activity", icon: History },

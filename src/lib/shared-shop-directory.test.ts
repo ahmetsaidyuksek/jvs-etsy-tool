@@ -4,6 +4,23 @@ import {createRequire} from "node:module";
 import assert from "node:assert/strict";
 import {createScratchDb} from "../test-support/scratch-db";
 import {directoryPage,pageSize,sharedDirectoryPage} from "./shop-directory";
+import {ownerKey,recentShops,RECENT_SHOPS} from "./owner-recent";
+
+test("last opened shop stays separate per account and owner and is bounded",()=>{
+  const key=ownerKey("guest","one"),other=ownerKey("guest","two");
+  let value=recentShops("invalid").record(key,"old-shop");
+  value=recentShops(value).record(other,"other-shop");
+  value=recentShops(value).record(key,"new-shop");
+  const saved=recentShops(value);
+  assert.ok(saved.matches(key,"new-shop"));
+  assert.ok(saved.matches(other,"other-shop"));
+  assert.ok(!saved.matches(key,"old-shop"));
+  assert.ok(!saved.matches(ownerKey("someone","one"),"new-shop"));
+  assert.doesNotMatch(value,/guest|shop/);
+  for(let n=0;n<90;n++)value=recentShops(value).record(ownerKey("guest",String(n)),"shop");
+  assert.ok(value.length<2500);
+  assert.ok(!recentShops(value).matches(key,"new-shop"));
+});
 
 test("search across assigned workspaces uses stable slices and returns only switcher fields",()=>{
   const assigned=Array.from({length:2011},(_,i)=>({
@@ -49,7 +66,9 @@ test("directory POST isolates private groups and assigned shops; access is check
     const token=await issueSession({id:accountId,workspaceId,sessionVersion:1},"password",new Date());
     assert.ok(token);
     const nextHeaders=createRequire(__filename)("next/headers");
-    ctx.mock.method(nextHeaders,"cookies",async()=>new Map([[SESSION_COOKIE,{value:token}]]));
+    const supplier=ownerKey(accountId,"supplier");
+    const recent=recentShops().record(supplier,"permitted");
+    ctx.mock.method(nextHeaders,"cookies",async()=>new Map([[SESSION_COOKIE,{value:token}],[RECENT_SHOPS,{value:recent}]]));
     const {POST}=await import("../app/api/shops/directory/route");
     const request=(body:unknown)=>POST(new Request("https://example.test/api/shops/directory",{
       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
@@ -83,7 +102,19 @@ test("directory POST isolates private groups and assigned shops; access is check
       {page:-1},{page:1.25},{page:"3"},{page:100001},{term:"x".repeat(101)}]){
       assert.equal((await request({...shared,...bad})).status,400);
     }
+    const owners={...shared,mode:"owners",owner:null,desc:false};
+    const fallback=await (await request(owners)).json();
+    assert.deepEqual(fallback.owners,[{key:supplier,name:"Team workshop",workspace:"Team workshop"}]);
+    await db.authAccount.create({data:{id:"hidden-owner",email:"private@example.test",firstName:"İpek",lastName:"Smith",
+      passwordHash:"unused",memberships:{create:{workspaceId:"supplier",role:"owner"}}}});
+    const result=await (await request({...owners,term:"ipek"})).json();
+    assert.deepEqual(result.owners,[{key:supplier,name:"İpek Smith",workspace:"Team workshop"}]);
+    assert.deepEqual(result.shops,[{id:"permitted",name:"permitted",role:"Designer",ownerKey:supplier,recent:true}]);
+    assert.doesNotMatch(JSON.stringify(result),/supplier|hidden-owner|@|expired|suspended|archived|keys|workspaceId/);
+    assert.equal((await request({...owners,owner:"supplier"})).status,400);
+    assert.equal((await (await request({...owners,owner:ownerKey("someone","supplier")})).json()).total,0);
     await db.teamAssignment.deleteMany({where:{accountId,shopRecordId:"permitted"}});
+    assert.deepEqual(await (await request(owners)).json(),{owners:[],shops:[],total:0,more:false});
     assert.deepEqual(await (await request(shared)).json(),{shops:[],total:0,more:false});
   }finally{
     scratch.cleanup();

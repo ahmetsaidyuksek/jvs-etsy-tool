@@ -20,7 +20,7 @@ export async function selectShopAction(id: string, path?: string): Promise<{erro
     const target=id.slice(7);
     const [grant]=target?await assignments(platformPrisma,session,target):[];
     if(!grant)return {error:t("shops.unavailable")};
-    await saveShopSelection(session,id);
+    await saveShopSelection(session,id,grant.workspaceId);
     revalidatePath("/","layout");
     redirect("/");
   }
