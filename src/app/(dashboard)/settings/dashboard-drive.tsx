@@ -1,3 +1,5 @@
+import {templateDraft} from "@/lib/drive/template-store";
+import {TemplateDesigner} from "./template-designer";
 import {readDestinations} from "@/lib/drive/destinations";
 import {DriveMove} from "./drive-move";
 import { blueprint,workspaceAreas } from "@/lib/drive/tree";
@@ -24,10 +26,12 @@ export async function AccountDrive({params}:{params:Record<string,unknown>}) {
     const [drive,{locale}] = await Promise.all([getConnectionInfo(),getT()]);
     const areas=drive?await workspaceAreas():[];
     const choices=drive?.rootFolderId?await readDestinations(drive.rootFolderId):{};
+    const draft=drive?.rootFolderId?await templateDraft(drive.rootFolderId):null;
     const d = driveWorkspace[locale];
     return <section id="drive" className="scroll-mt-20 space-y-4">
       <p className="px-1 text-sm text-muted-foreground">{drive?d.layout:d.warning}</p>
       <DriveCard configured={isDriveConfigured()} email={drive?.email??null} connected={drive!==null} rootId={drive?.rootFolderId??null} rootName={drive?.rootFolderName??null} redirectOrigin={googleRedirectOrigin()} pickerConfigured={isPickerConfiguredOnServer()} flash={{connected,error}}/>
+      {draft && <TemplateDesigner key={draft.revision} initial={draft} shop={areas[0]?.name||"Luna"}/>}
       {drive && <DriveFolders key={JSON.stringify([drive.rootFolderId,areas])} initial={blueprint(areas,choices)}/>}
       {drive && <DriveMove key={drive.rootFolderId}/>}
     </section>;

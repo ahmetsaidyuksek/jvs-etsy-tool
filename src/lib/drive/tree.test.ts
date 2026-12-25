@@ -42,6 +42,19 @@ test("owner folder setup is repeatable, checks are read-only and only the review
     await inBusinessScope(async()=>{
       await saveGoogleConnection({email:null,accessToken:"fixture",refreshToken:"unused",expiresInSec:3600,scopes:"test"});
       await setRootFolder(root,"Root");
+      const {templateDraft,saveDraft}=await import("./template-store");
+      const {standard,move}=await import("./template");
+      const draft=await templateDraft(root);
+      await assert.rejects(saveDraft([],draft.revision));
+      const changed=await saveDraft(move(standard,"section",0),draft.revision);
+      assert.equal((await templateDraft(root)).template[0].field,"section");
+      await assert.rejects(saveDraft(standard,draft.revision),/stale/);
+      await setRootFolder("another-root","Other");
+      assert.deepEqual((await templateDraft("another-root")).template,standard);
+      await assert.rejects(saveDraft(standard,changed.revision),/stale/);
+      await setRootFolder(root,"Root");
+      await saveDraft(standard,changed.revision);
+      assert.equal(writes,0);
       await initializeTree();
       assert.equal(writes,11);
       await initializeTree();
