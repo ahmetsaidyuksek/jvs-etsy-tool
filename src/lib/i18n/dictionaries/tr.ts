@@ -105,6 +105,7 @@ export const tr = {
     },
   },
   inbox: {
+    fix: "Düzelt",
     title: "Yapılacaklar",
     subtitle: "Bugün ilgilenmen gerekenler.",
     allClear: "Her şey yolunda",

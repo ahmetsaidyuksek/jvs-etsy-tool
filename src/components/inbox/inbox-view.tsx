@@ -1,91 +1,30 @@
 import Link from "@/components/ui/navigation-link";
-import { ArrowRight, ChevronDown, CircleCheck, FileText, Link2, PartyPopper, Shirt, Stethoscope, type LucideIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowUpRight, ListChecks } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { INBOX_CATEGORIES, type InboxCategory, type InboxCategoryId, type InboxTask } from "@/lib/inbox/model";
+import type { InboxTask } from "@/lib/inbox/model";
 import type { TFunction } from "@/lib/i18n/translate";
 import type { TranslationKey } from "@/lib/i18n/types";
-import { cn } from "@/lib/utils";
 
-const ICONS: Record<InboxCategoryId, LucideIcon> = {
-  listings: FileText,
-  mockups: Shirt,
-  connections: Link2,
-  health: Stethoscope,
-};
-
-// Baglanti ve saglik sorunlari engelleyicidir: vurgulu (uyari) renk.
-const URGENT: ReadonlySet<InboxCategoryId> = new Set(["connections"]);
-
-function TaskRow({ task, t }: { task: InboxTask; t: TFunction }) {
-  const vars=task.vars;
-  const title = t(`inbox.tasks.${task.taskKey}.title` as TranslationKey, vars);
-  const action = t(`inbox.tasks.${task.taskKey}.action` as TranslationKey, vars);
-  return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:gap-4" data-testid={`inbox-task-${task.taskKey}`}>
-      <p className="min-w-0 flex-1 text-sm">{title}</p>
-      <Link href={task.href} className={buttonVariants({ variant: "outline", size: "sm" })}>
-        {action}
-        <ArrowRight className="size-3.5" />
-      </Link>
-    </li>
-  );
-}
-
-export function InboxView({ categories, t }: { categories: InboxCategory[]; t: TFunction }) {
-  if (categories.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card px-6 py-14 text-center" data-testid="inbox-empty">
-        <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
-          <PartyPopper className="size-6" />
-        </span>
-        <h2 className="font-heading text-lg font-medium">{t("inbox.allClear")}</h2>
-        <p className="max-w-md text-sm text-muted-foreground">{t("inbox.allClearHint")}</p>
-        <Link href="/new-product" className={buttonVariants()}>
-          {t("inbox.newProduct")}
-        </Link>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4" data-testid="inbox-list">
-      {INBOX_CATEGORIES.map((id) => categories.find((c) => c.id === id)).map((cat) => {
-        if (!cat) return null;
-        const Icon = ICONS[cat.id];
-        return (
-          <details key={cat.id} open className="group overflow-hidden rounded-xl border bg-card shadow-(--shadow-card)" data-testid={`inbox-cat-${cat.id}`}>
-            <summary
-              className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 select-none [&::-webkit-details-marker]:hidden"
-              aria-label={`${t(`inbox.categories.${cat.id}` as TranslationKey)} — ${t("inbox.toggleGroup")}`}
-            >
-              <span className={cn("flex size-8 items-center justify-center rounded-lg", URGENT.has(cat.id) ? "bg-amber-500/15 text-amber-700 dark:text-amber-400" : "bg-secondary text-secondary-foreground")}>
-                <Icon className="size-4" />
-              </span>
-              <h2 className="font-heading text-base font-medium">{t(`inbox.categories.${cat.id}` as TranslationKey)}</h2>
-              <Badge variant="secondary" className="tabular-nums">
-                {cat.total}
-              </Badge>
-              <ChevronDown className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-180" />
-            </summary>
-            <ul className="divide-y border-t">
-              {cat.tasks.map((task) => (
-                <TaskRow key={task.id} task={task} t={t} />
-              ))}
-            </ul>
-          </details>
-        );
+export function InboxView({ tasks,t,shop }: { tasks:InboxTask[];t:TFunction;shop?:string }) {
+  if(!tasks.length)return null;
+  return <section id="operations" aria-labelledby="todo-heading" className="scroll-mt-16 overflow-hidden rounded-xl border bg-card">
+    <header className="flex flex-wrap items-center gap-2 border-b bg-muted/30 px-4 py-3">
+      <ListChecks className="size-4 text-primary"/>
+      <h2 id="todo-heading" className="font-semibold">{t("inbox.title")}</h2>
+      <span className="rounded-md bg-primary/10 px-2 text-xs font-medium tabular-nums text-primary">{tasks.length}</span>
+      {shop&&<span className="ml-auto truncate text-xs text-muted-foreground">{shop}</span>}
+    </header>
+    <ul className="divide-y" data-testid="inbox-list">
+      {tasks.map(task=>{
+        const label=t(`inbox.tasks.${task.taskKey}.title` as TranslationKey,task.vars);
+        return <li key={task.id} data-testid={"inbox-task-"+task.taskKey} className="flex items-center gap-3 px-4 py-2">
+          <span className="min-w-0 flex-1 break-words text-sm">{label}</span>
+          <Link prefetch={false} className={buttonVariants({variant:"outline",size:"sm"})}
+            href={task.href} aria-label={t("inbox.fix")+" · "+label}>
+            {t("inbox.fix")}<ArrowUpRight className="size-3.5"/>
+          </Link>
+        </li>;
       })}
-    </div>
-  );
-}
-
-export function StatusPill({ label, ok, okLabel, badLabel, href }: { label: string; ok: boolean; okLabel: string; badLabel: string; href: string }) {
-  return (
-    <Link href={href} className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs hover:bg-muted/60">
-      <CircleCheck className={cn("size-3.5", ok ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")} />
-      <span className="font-medium">{label}</span>
-      <span className="text-muted-foreground">{ok ? okLabel : badLabel}</span>
-    </Link>
-  );
+    </ul>
+  </section>;
 }

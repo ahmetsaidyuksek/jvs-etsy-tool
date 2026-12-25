@@ -105,6 +105,7 @@ export const de: Dictionary = {
     },
   },
   inbox: {
+    fix: "Beheben",
     title: "Aufgaben",
     subtitle: "Was heute deine Aufmerksamkeit braucht.",
     allClear: "Alles in Ordnung",
