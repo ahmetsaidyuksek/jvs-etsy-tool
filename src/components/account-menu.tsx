@@ -1,21 +1,22 @@
 "use client";
-import { useTransition } from "react";
 import { useRouter } from "@/lib/ux/router";
-import { Check, ChevronUp, Globe, LogOut, UserRound, Loader2 } from "lucide-react";
+import { Check, ChevronUp, Globe, LogOut, UserRound, Loader2, UserPlus, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { logoutAction } from "@/app/login/actions";
+import { AccountIdentity, useBrowserAccounts } from "./browser-accounts";
+import type { BrowserAccounts } from "@/lib/auth/browser-accounts";
 import { isNavActive, type NavItem } from "@/lib/nav";
 import { changeLocale, useLocale, useT } from "@/lib/i18n/client";
 import { accountLabel, initials } from "@/lib/auth/profile";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 
-export type SidebarProfile={firstName:string;lastName:string;displayName:string|null;email:string};
-export function ProfileAvatar({profile,className}:{profile:SidebarProfile;className?:string}){
+type Profile={firstName:string;lastName:string;displayName:string|null;email:string};
+export type SidebarProfile=Profile & { accounts: BrowserAccounts };
+export function ProfileAvatar({profile,className}:{profile:Profile;className?:string}){
   return <span data-slot="profile-avatar" aria-hidden="true" className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary font-semibold text-sm ring-1 ring-primary/15",className)}>{initials(profile)}</span>;
 }
 export function AccountMenu({profile,items,pathname,onNavigate,desktop}:{profile:SidebarProfile;items:NavItem[];pathname:string;onNavigate?:()=>void;desktop:boolean}){
   const t=useT(),locale=useLocale(),router=useRouter();
-  const [pending,startTransition]=useTransition();
+  const {pending,run,labels}=useBrowserAccounts(profile.accounts);
   const name=accountLabel(profile);
   const active=pathname==="/account"||items.some(i=>isNavActive(pathname,i.href));
   const go=(href:string)=>{router.push(href);onNavigate?.();};
@@ -33,7 +34,17 @@ export function AccountMenu({profile,items,pathname,onNavigate,desktop}:{profile
         <span className={cn("min-w-0 flex-1 text-left",desktop&&"sb-collapsed:sr-only")}><span className="block truncate font-semibold leading-5">{name}</span><span className="block truncate text-[11px] text-muted-foreground">{profile.email}</span></span>
         <ChevronUp className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-popup-open:rotate-180 motion-reduce:transition-none",desktop&&"sb-collapsed:hidden")}/>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" sideOffset={-1} data-account-menu={menuMode} className="w-(--anchor-width) min-w-0 rounded-xl p-1.5 shadow-xl duration-200 motion-reduce:animate-none">
+      <DropdownMenuContent side="top" align="start" sideOffset={4} data-account-menu={menuMode} className="w-72 max-w-[calc(100vw-1.5rem)] rounded-xl p-1.5 shadow-xl duration-200 motion-reduce:animate-none">
+        <div className="flex items-center gap-3 rounded-lg bg-primary/5 px-2 py-2.5"><AccountIdentity account={profile} current/></div>
+        <div className="max-h-[30svh] overflow-y-auto">
+          {profile.accounts.others.map(account=><DropdownMenuItem key={account.ref} disabled={pending}
+            onClick={()=>run("switch",account.ref)} className="cursor-pointer gap-3 py-2">
+            <AccountIdentity account={account}/>
+          </DropdownMenuItem>)}
+        </div>
+        <DropdownMenuItem className="cursor-pointer py-2" onClick={()=>go("/login?add=1")}><UserPlus/>{labels.add}</DropdownMenuItem>
+        <DropdownMenuItem className="cursor-pointer py-2" onClick={()=>go("/account/browser")}><Users/>{labels.manage}</DropdownMenuItem>
+        <DropdownMenuSeparator/>
         {otherItems.map(renderItem)}
         <DropdownMenuSub><DropdownMenuSubTrigger className="py-2 px-2 gap-2 cursor-pointer"><Globe/>{t("header.language")}<span className="ml-auto text-xs text-muted-foreground">{locale.toUpperCase()}</span></DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-40 rounded-lg p-1.5 shadow-lg motion-reduce:animate-none">
@@ -43,7 +54,9 @@ export function AccountMenu({profile,items,pathname,onNavigate,desktop}:{profile
         <DropdownMenuSeparator/>
         <DropdownMenuItem className={cn("py-2 px-2 gap-2 cursor-pointer transition-colors",pathname==="/account"&&"bg-accent font-medium")} onClick={()=>go("/account")}><UserRound/>{t("authAccount.menuAccount")}</DropdownMenuItem>
         {settings&&renderItem(settings)}
-        <DropdownMenuItem variant="destructive" className="py-2 px-2 gap-2 cursor-pointer" disabled={pending} onClick={()=>startTransition(async()=>{await logoutAction();})} data-testid="sidebar-logout">{pending?<Loader2 className="animate-spin"/>:<LogOut/>}{t("header.logout")}</DropdownMenuItem>
+        <DropdownMenuSeparator/>
+        <DropdownMenuItem variant="destructive" className="py-2 px-2 gap-2 cursor-pointer" disabled={pending} onClick={()=>run("logout")} data-testid="sidebar-logout">{pending?<Loader2 className="animate-spin"/>:<LogOut/>}{t("header.logout")}</DropdownMenuItem>
+        {!!profile.accounts.others.length&&<DropdownMenuItem variant="destructive" className="cursor-pointer py-2" disabled={pending} onClick={()=>run("all")}><LogOut/>{labels.all}</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   </div>;

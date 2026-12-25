@@ -10,9 +10,11 @@ import { normalizeEmail, validPassword } from "@/lib/auth/password";
 import { requiresEmailVerification } from "@/lib/auth/email-policy";
 import { getT } from "@/lib/i18n/server";
 import { prisma } from "@/lib/db";
+import { browserRevision } from "@/lib/auth/browser-accounts";
 export type EmailFlowState = { error?: string; email?: string; sent?: boolean } | undefined;
 
 async function requestCode(formData: FormData, purpose: OtpPurpose): Promise<EmailFlowState> {
+  if (purpose === "verify" && formData.get("revision") !== await browserRevision()) redirect("/login");
   const {t,locale}=await getT();
   if (!requiresEmailVerification() || !emailOtpConfigured()) return {error:t("login.emailUnavailable")};
   const session = purpose === "verify" ? await getSession() : null;
@@ -36,6 +38,7 @@ export async function requestResetCode(_prev:EmailFlowState, form:FormData){retu
 export async function requestVerifyCode(_prev:EmailFlowState, form:FormData){return requestCode(form,"verify");}
 
 export async function verifyEmailAction(_prev:EmailFlowState, form:FormData):Promise<EmailFlowState>{
+  if (form.get("revision") !== await browserRevision()) redirect("/login");
   const {t}=await getT();
   const session=await getSession();
   if(!session) redirect("/login");
@@ -49,15 +52,19 @@ export async function verifyEmailAction(_prev:EmailFlowState, form:FormData):Pro
   redirect(session.legacyAccess?"/":"/workspace");
 }
 export async function resetPasswordAction(_prev:EmailFlowState,form:FormData):Promise<EmailFlowState>{
+  if (form.get("revision") !== await browserRevision()) redirect("/login");
   const {t}=await getT();
   if(!requiresEmailVerification()) return {error:t("login.emailUnavailable")};
   const password=form.get("password");
   if(!validPassword(password)) return {error:t("login.passwordRules")};
   if(password!==form.get("confirmation")) return {error:t("login.passwordMismatch")};
+  let keepActive=false;
   try {
     if(!await allowAuthAttempt(await requestIp())) return {error:t("login.rateLimited")};
     if(!await resetPasswordWithCode(form.get("email"),form.get("code"),password,form.get("confirmation"))) return {error:t("login.codeInvalid")};
-    await deleteSession();
+    const active=await getSession();
+    keepActive=!!active && active.email!==normalizeEmail(form.get("email"));
+    if(!keepActive) await deleteSession();
   } catch {return {error:t("login.unavailable")};}
-  redirect("/login?reset=success");
+  redirect(keepActive?"/login?add=1&reset=success":"/login?reset=success");
 }

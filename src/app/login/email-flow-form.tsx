@@ -17,7 +17,7 @@ export function CodeField() {
     <p className="text-xs text-muted-foreground">{t("login.codeHint")}</p>
   </div>;
 }
-export function EmailFlowForm({ mode, email }: {mode:"verify"|"reset";email?:string}) {
+export function EmailFlowForm({ mode, email, revision }: {mode:"verify"|"reset";email?:string;revision:string}) {
   const t=useT();
   const [sendState,sendAction,sending]=useActionState(mode==="verify"?requestVerifyCode:requestResetCode,undefined);
   const [state,action,pending]=useActionState(mode==="verify"?verifyEmailAction:resetPasswordAction,undefined);
@@ -25,6 +25,7 @@ export function EmailFlowForm({ mode, email }: {mode:"verify"|"reset";email?:str
   const recipient=mode==="verify"?email:sendState?.email;
   return <div className="space-y-4">
     <form action={sendAction} className="space-y-3">
+      <input type="hidden" name="revision" value={revision}/>
       <Label htmlFor="recipient">{t("login.email")}</Label>
       <Input id="recipient" name="email" type="email" autoComplete="email" defaultValue={recipient} readOnly={mode==="verify"||!!sendState?.sent} className="h-11" required/>
       <Button type="submit" variant="outline" busy={sending} disabled={sending||pending} className="w-full h-11">{sendState?.sent?t("login.resendCode"):t("login.sendCode")}</Button>
@@ -32,6 +33,7 @@ export function EmailFlowForm({ mode, email }: {mode:"verify"|"reset";email?:str
       {sendState?.error&&<p role="alert" className="text-sm text-destructive">{sendState.error}</p>}
     </form>
     {(sendState?.sent||mode==="verify"||recipient)&&<form action={action} className="space-y-4">
+      <input type="hidden" name="revision" value={revision}/>
       <input type="hidden" name="email" value={recipient??""}/>
       <CodeField/>
       {mode==="reset"&&<>
@@ -41,6 +43,6 @@ export function EmailFlowForm({ mode, email }: {mode:"verify"|"reset";email?:str
       {state?.error&&<p role="alert" className="text-sm text-destructive">{state.error}</p>}
       <Button type="submit" className="w-full h-11" busy={pending} disabled={pending||sending}>{t(mode==="verify"?"login.verifyEmail":"login.resetPassword")}</Button>
     </form>}
-    {mode==="verify"?<form action={logoutAction}><Button variant="ghost" type="submit" className="w-full">{t("login.backToLogin")}</Button></form>:<Link href="/login" className={buttonVariants({variant:"ghost",className:"w-full"})}>{t("login.backToLogin")}</Link>}
+    {mode==="verify"?<form action={logoutAction}><input type="hidden" name="revision" value={revision}/><Button variant="ghost" type="submit" className="w-full">{t("login.backToLogin")}</Button></form>:<Link href="/login" className={buttonVariants({variant:"ghost",className:"w-full"})}>{t("login.backToLogin")}</Link>}
   </div>;
 }

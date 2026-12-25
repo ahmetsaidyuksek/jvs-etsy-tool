@@ -13,7 +13,7 @@ import { loginAction, registerAction } from "./actions";
 import { requestRegistrationCode } from "./email-actions";
 import { CodeField } from "./email-flow-form";
 
-export function LoginForm({ registration, registrationOpen, googleConfigured, otpRequired }: { registration: boolean; registrationOpen: boolean; googleConfigured: boolean; otpRequired: boolean }) {
+export function LoginForm({ registration, registrationOpen, googleConfigured, otpRequired, revision }: { registration: boolean; registrationOpen: boolean; googleConfigured: boolean; otpRequired: boolean; revision:string }) {
   const [state, action, pending] = useActionState(registration ? registerAction : loginAction, undefined);
   const [codeState, codeAction, sending] = useActionState(requestRegistrationCode, undefined);
   const needsCode=registration&&otpRequired, email=codeState?.email;
@@ -23,12 +23,16 @@ export function LoginForm({ registration, registrationOpen, googleConfigured, ot
   const t = useT();
   const params = useSearchParams();
   const next = params.get("next") ?? "/";
+  const query = new URLSearchParams();
+  if(params.get("add")==="1")query.set("add","1");
+  if(next==="/invitation")query.set("next",next);
+  const suffix=query.size ? "?"+query.toString() : "";
   const googleError = params.get("google");
   const error = params.get("challenge") === "expired" ? t("login.mfaExpired") : googleError === "not-linked" ? t("login.googleNotLinked") : googleError ? t("login.googleFailed") : null;
 
   if (registration && !registrationOpen) return <div className="space-y-4">
     <p role="status" className="text-sm text-muted-foreground">{t("login.registrationClosed")}</p>
-    <Link href="/login" className={buttonVariants({ variant: "outline", className: "w-full" })}>{t("login.submit")}</Link>
+    <Link href={"/login"+suffix} className={buttonVariants({ variant: "outline", className: "w-full" })}>{t("login.submit")}</Link>
   </div>;
 
   return <div className="space-y-4">
@@ -49,6 +53,7 @@ export function LoginForm({ registration, registrationOpen, googleConfigured, ot
     </form>}
     {(!needsCode||!!email)&&<form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
+      <input type="hidden" name="revision" value={revision} />
       {registration && <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2"><Label htmlFor="first-name">{t("authAccount.firstName")}</Label><Input id="first-name" name="firstName" autoComplete="given-name" maxLength={80} className="h-11" required/></div>
         <div className="space-y-2"><Label htmlFor="last-name">{t("authAccount.lastName")}</Label><Input id="last-name" name="lastName" autoComplete="family-name" maxLength={80} className="h-11" required/></div>
@@ -76,7 +81,7 @@ export function LoginForm({ registration, registrationOpen, googleConfigured, ot
     </form>}
     <div className="space-y-2 border-t pt-4">
       <p className="text-center text-sm text-muted-foreground">{registration ? t("login.haveAccount") : t("login.noAccount")}</p>
-      <Link className={buttonVariants({ variant: "outline", className: "w-full h-11" })} href={(registration ? "/login" : "/register") + (next === "/invitation" ? "?next=/invitation" : "")}>{registration ? t("login.submit") : t("login.createAccount")}</Link>
+      <Link className={buttonVariants({ variant: "outline", className: "w-full h-11" })} href={(registration ? "/login" : "/register") + suffix}>{registration ? t("login.submit") : t("login.createAccount")}</Link>
     </div>
   </div>;
 }

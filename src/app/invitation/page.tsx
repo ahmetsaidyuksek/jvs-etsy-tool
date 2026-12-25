@@ -3,7 +3,6 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n/server";
-import { logoutAction } from "@/app/login/actions";
 import { inviteCookie, reviewInvitation } from "@/lib/team/invite";
 import { labels, permissionName } from "@/lib/team/labels";
 import { summarize } from "@/lib/team/scope";
@@ -28,7 +27,7 @@ async function Review({failed}:{failed:boolean}) {
   if(!invitation) return <>
     <p>{d.invalid}</p>
     <p>{session.email}</p>
-    <form action={logoutAction}><input type="hidden" name="next" value="/invitation"/><Button>{d.switchUser}</Button></form>
+    <Button nativeButton={false} render={<Link href="/login?add=1&next=/invitation"/>}>{d.switchUser}</Button>
   </>;
   const {name,rows,shops,templates,id,expiresAt} = invitation;
   return <>

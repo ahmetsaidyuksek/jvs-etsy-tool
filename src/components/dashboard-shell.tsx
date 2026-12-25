@@ -13,6 +13,8 @@ import { AppTitle } from "@/components/app-title";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { requireAccountSession } from "@/lib/auth";
 import { ScopeGuard } from "@/components/scope-guard";
+import { AccountSync } from "@/components/browser-accounts";
+import { browserAccounts } from "@/lib/auth/browser-accounts";
 import { listWorkspaceShops } from "@/lib/etsy/shop-registry";
 import { menuSeed } from "@/lib/shop-directory";
 import { listShopGroups } from "@/lib/shop-groups";
@@ -22,8 +24,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}){
   const session=await requireAccountSession();
   if(ownerOnly&&!session.legacyAccess)redirect("/workspace");
-  const [state,available,groups,assigned] = await Promise.all([
-    currentShopState(session), listWorkspaceShops(session), listShopGroups(session.workspaceId),
+  const [state,available,groups,accounts,assigned] = await Promise.all([
+    currentShopState(session), listWorkspaceShops(session), listShopGroups(session.workspaceId), browserAccounts(session),
     session.mfaVerifiedAt && session.emailVerified ? db.teamAssignment.findFirst({
       where:{accountId:session.accountId,membership:{role:"member",suspendedAt:null},OR:[{expiresAt:null},{expiresAt:{gt:new Date()}}]},
       select:{shopRecordId:true},
@@ -35,14 +37,14 @@ async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}
   const allowed=access?sharedRoutes(access.keys,access.isAdmin):state.view.lostShared?[]:undefined;
   const switcher = { ...seed, shared,allowed,hasShared:!!assigned || !!access, groupId: state.view.groupId, preferenceKey: "shop-favorites:" + session.workspaceId + ":" + session.accountId };
   if(ownerOnly&&!state.view.legacyBusiness)redirect("/shops?unavailable=1");
-  const profile={firstName:session.firstName,lastName:session.lastName,displayName:session.displayName,email:session.email};
+  const profile={firstName:session.firstName,lastName:session.lastName,displayName:session.displayName,email:session.email,accounts};
   const legacyBusiness=state.view.legacyBusiness;
   const isolated=!legacyBusiness&&state.view.selectedId===null;
   const selectedShop=state.shops.find(s=>s.id===state.view.selectedId&&!s.archivedAt);
   const selectedId=state.view.selectedId;
   const scope=mutationScope(session,state.view);
   return <TooltipProvider><div key={scope} className="min-h-screen" data-workspace={access?.workspaceId??session.workspaceId} data-shop={selectedId??""}>
-    <ScopeGuard scope={scope}/><Suspense><Presence shop={shared?.id}/></Suspense>
+    <AccountSync marker={accounts.marker}/><ScopeGuard scope={scope}/><Suspense><Presence shop={shared?.id}/></Suspense>
     <div className="print:hidden"><AppSidebar switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/></div>
     <div className="flex min-h-screen flex-col md:pl-(--sidebar-w) print:pl-0">
       <header data-slot="app-header" className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between gap-2 bg-background/80 px-4 backdrop-blur">

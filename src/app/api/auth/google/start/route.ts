@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { safeNextPath } from "@/lib/auth";
+import { SESSION_COOKIE } from "@/lib/session-token";
 import { beginGoogleFlow, getGoogleAuthConfig, GOOGLE_FLOW_COOKIE, GOOGLE_FLOW_PATH } from "@/lib/auth/google";
 
 export async function GET(request: NextRequest) {
   const origin = request.nextUrl.origin;
   if(request.nextUrl.searchParams.get("mode")==="link")return NextResponse.redirect(new URL("/account",origin));
-  const fail = (reason: string) => NextResponse.redirect(new URL("/login?google=" + reason, origin));
+  const fail = (reason: string) => NextResponse.redirect(new URL("/login?google=" + reason + (request.cookies.has(SESSION_COOKIE) ? "&add=1" : ""), origin));
   const config = getGoogleAuthConfig();
   if (!config || new URL(config.redirectUri).origin !== origin) return fail("config");
   try {

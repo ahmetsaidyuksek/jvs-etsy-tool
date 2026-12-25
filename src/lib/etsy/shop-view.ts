@@ -93,6 +93,9 @@ export const currentShopState=cache(async function currentShopState(session: Aut
 const LAST_SHOP_COOKIE="jvs_last_shop";
 const cookieOptions={httpOnly:true,path:"/",sameSite:"lax" as const,secure:process.env.NODE_ENV==="production",maxAge:SESSION_MAX_AGE};
 type Identity=Pick<AuthSession,"accountId"|"workspaceId">;
+function preferenceCookie(identity:Identity){
+  return LAST_SHOP_COOKIE+"_"+createHash("sha256").update(preferencePrincipal(identity).tokenHash).digest("hex").slice(0,24);
+}
 function preferencePrincipal(identity:Identity){
   // Separate from session-bound selection. This can only restore a preference.
   return {tokenHash:"last-shop:"+identity.accountId+":"+identity.workspaceId,legacyAccess:false};
@@ -100,18 +103,15 @@ function preferencePrincipal(identity:Identity){
 export async function saveShopSelection(session:AuthSession,selection:string){
   const store=await cookies();
   store.set(SHOP_VIEW_COOKIE,await encodeShopView(session,selection),cookieOptions);
-  store.set(LAST_SHOP_COOKIE,await encodeShopView(preferencePrincipal(session),selection),cookieOptions);
+  store.set(preferenceCookie(session),await encodeShopView(preferencePrincipal(session),selection),cookieOptions);
 }
 export async function rememberedSelection(identity:Identity,value:string|undefined){
   return await decodeShopView(preferencePrincipal(identity),value) || undefined;
 }
-export async function restoreShopSelection(token:string,identity:Identity){
+export async function restoreShopSelection(session:AuthSession){
   const store=await cookies();
-  const last=await rememberedSelection(identity,store.get(LAST_SHOP_COOKIE)?.value);
+  const last=await rememberedSelection(session,store.get(preferenceCookie(session))?.value ?? store.get(LAST_SHOP_COOKIE)?.value);
   if(!last)return false;
-  const {verifyDatabaseSession}=await import("@/lib/auth/store");
-  const session=await verifyDatabaseSession(token);
-  if(!session)return false;
   const signed=await encodeShopView(session,last);
   const {view}=await readShopState(session,signed);
   if(!view.selectedId)return false;

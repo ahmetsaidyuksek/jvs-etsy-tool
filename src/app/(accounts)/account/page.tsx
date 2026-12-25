@@ -1,6 +1,7 @@
 import { EndSession } from "./sessions/end-session";
 import Link from "next/link";
 import { accountSessionsText } from "@/lib/i18n/dictionaries/account-sessions";
+import { browserLabels } from "@/lib/i18n/dictionaries/browser-accounts";
 import { Suspense } from "react";
 import { BadgeCheck, Fingerprint, KeyRound, ShieldCheck, UserRound } from "lucide-react";
 import { requireAccountSession } from "@/lib/auth";
@@ -28,6 +29,7 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
    <Card><CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary"/>{t(session.hasPassword?"authAccount.changePassword":"authAccount.setPassword")}</CardTitle><CardDescription>{t("authAccount.passwordDescription")}</CardDescription></CardHeader><CardContent>{session.hasPassword||canSetFirstPassword(session)?<AccountPasswordForm hasPassword={session.hasPassword}/>:<p className="text-sm text-muted-foreground">{t("authAccount.reauthGoogle")}</p>}</CardContent></Card>
   </div>
   <Card><CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pt-6"><div className="space-y-1"><h3 className="flex items-center gap-2 font-semibold"><Fingerprint className="size-5 text-primary"/>{t("authAccount.sessions")}</h3><p className="text-sm text-muted-foreground">{t("authAccount.sessionDescription")}</p></div><div className="flex flex-wrap items-center gap-3">
+     <Link href="/account/browser" prefetch={false} className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">{browserLabels[locale].manage}</Link>
      <Link href="/account/sessions" prefetch={false} className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">
        {accountSessionsText[locale].open}
      </Link>

@@ -19,5 +19,6 @@ export function scopedShopPath(path: string): boolean {
   return path === "/" || path === "/listings" || path === "/sales" || path === "/settings";
 }
 export function isolatedAccountPath(path: string): boolean {
+  if(path==="/account/browser")return true;
   return ["/api/shops/directory","/groups","/team","/team/online","/account/sessions","/api/account/presence","/assigned","/library","/api/assigned/file","/api/assigned/export"].includes(path) || path === "/workspace" || path === "/account" || path === "/settings/account" || path === "/shops" || path === "/settings/shops" || path === "/api/etsy/connect" || path === "/api/etsy/callback";
 }

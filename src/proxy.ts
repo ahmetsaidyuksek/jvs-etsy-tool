@@ -9,6 +9,9 @@ import { mutationScope, readShopState, SHOP_VIEW_COOKIE } from "@/lib/etsy/shop-
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // The account chooser is also available after signing out of just one account.
+  // It validates the browser cookie, the rendered revision and the target session.
+  if (pathname === "/api/account/browser") return NextResponse.next();
   if (pathname === "/authenticate" || pathname === "/invitation" || pathname === "/login" || pathname === "/register" || pathname === "/verify-email" || pathname === "/forgot-password" || pathname === "/api/auth/google/start" || pathname === "/api/auth/google/callback" ||
       pathname === "/api/cron/purge-trash" || pathname === "/api/cron/backup") return NextResponse.next();
   let session = null;
@@ -31,7 +34,7 @@ export async function proxy(request: NextRequest) {
     try {
       const { view } = await readShopState(session, request.cookies.get(SHOP_VIEW_COOKIE)?.value);
       // Never redirect a stale POST with its request body to a different route.
-      if ((scope || (mutation && !account)) && scope !== mutationScope(session, view)) {
+      if ((scope || mutation) && scope !== mutationScope(session, view)) {
         return NextResponse.json({ error: "Shop selection changed" }, { status: 409, headers: { "x-jvs-stale": "1" } });
       }
       if(view.shared || view.lostShared){

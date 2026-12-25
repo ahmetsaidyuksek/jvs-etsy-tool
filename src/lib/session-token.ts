@@ -26,12 +26,12 @@ const validPrincipal = (value: unknown): value is string => typeof value === "st
 
 export type Envelope = { sessionId: string; accountId: string; workspaceId: string };
 
-export async function signSessionToken(sessionId: string, accountId: string, workspaceId: string): Promise<string | null> {
+export async function signSessionToken(sessionId: string, accountId: string, workspaceId: string, deadline?: Date): Promise<string | null> {
   const key = await authKey("session-v4");
   if (!key || !validId(sessionId) || !validPrincipal(accountId) || !validPrincipal(workspaceId)) return null;
   return new SignJWT({ sub: accountId, workspaceId, role: "owner" })
     .setProtectedHeader({ alg: "HS256" }).setIssuer(ISSUER).setAudience(AUDIENCE).setJti(sessionId)
-    .setIssuedAt().setExpirationTime(`${SESSION_MAX_AGE}s`).sign(key);
+    .setIssuedAt().setExpirationTime(deadline ? Math.floor(deadline.getTime() / 1000) : `${SESSION_MAX_AGE}s`).sign(key);
 }
 
 export async function verifySessionEnvelope(token: string | undefined | null): Promise<Envelope | null> {

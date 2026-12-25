@@ -7,10 +7,12 @@ import { CHALLENGE_COOKIE, challengeView, confirmChallengeEmail, finishChallenge
 import { notifyAuthenticatorChange, sendEmailCode } from "@/lib/auth/email-otp";
 import { allowAuthAttempt } from "@/lib/auth/store";
 import { getT } from "@/lib/i18n/server";
+import { challengeRevision } from "@/lib/auth/browser-accounts";
 
 export type ChallengeState = { message: string; error?: boolean } | undefined;
 
 export async function challengeAction(_prev: ChallengeState, form: FormData): Promise<ChallengeState> {
+  if (form.get("revision") !== await challengeRevision()) redirect("/login");
   const { t, locale } = await getT();
   const token = (await cookies()).get(CHALLENGE_COOKIE)?.value;
   let destination = "/authenticate";

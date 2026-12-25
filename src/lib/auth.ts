@@ -4,11 +4,11 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/session-token";
+import { addBrowserSession, signOutCurrent } from "./auth/browser-accounts";
 import { issueSession, revokeSession, verifyRequestSession, type AuthMethod, type AccountProof } from "@/lib/auth/store";
 import { requiresMfa, needsEmailVerification } from "@/lib/auth/email-policy";
 import { beginChallenge, CHALLENGE_COOKIE, CHALLENGE_SECONDS } from "@/lib/auth/mfa";
 import { OWNER_WORKSPACE_ID } from "@/lib/workspace";
-import { SHOP_VIEW_COOKIE,restoreShopSelection } from "@/lib/etsy/shop-view";
 
 export const sessionCookieOptions = () => ({
   httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_MAX_AGE,
@@ -22,7 +22,6 @@ export async function startSignIn(account: AccountProof, method: AuthMethod, des
     return restored && next==="/workspace" ? "/" : next;
   }
   const token = await beginChallenge(account, method, next);
-  await deleteSession();
   (await cookies()).set(CHALLENGE_COOKIE, token, { ...sessionCookieOptions(), maxAge: CHALLENGE_SECONDS });
   return "/authenticate";
 }
@@ -30,22 +29,16 @@ export async function startSignIn(account: AccountProof, method: AuthMethod, des
 export async function createSession(account: AccountProof, method: AuthMethod, verifiedAt?: Date): Promise<boolean> {
   const token = await issueSession(account, method, verifiedAt, signInDetails(await headers()));
   if (!token) throw new Error("Authentication is not configured");
-  const store = await cookies();
-  await revokeSession(store.get(SESSION_COOKIE)?.value);
-  store.delete("etsy_session");
-  store.delete(SHOP_VIEW_COOKIE);
-  store.delete(CHALLENGE_COOKIE);
-  store.set(SESSION_COOKIE, token, sessionCookieOptions());
-  return restoreShopSelection(token,{accountId:account.id,workspaceId:account.workspaceId}).catch(()=>false);
+  try {
+    return await addBrowserSession(token);
+  } catch (error) {
+    await revokeSession(token);
+    throw error;
+  }
 }
 
 export async function deleteSession(): Promise<void> {
-  const store = await cookies();
-  await revokeSession(store.get(SESSION_COOKIE)?.value);
-  store.delete(CHALLENGE_COOKIE);
-  store.delete(SESSION_COOKIE);
-  store.delete("etsy_session");
-  store.delete(SHOP_VIEW_COOKIE);
+  await signOutCurrent();
 }
 
 export const getSession = cache(async () => {

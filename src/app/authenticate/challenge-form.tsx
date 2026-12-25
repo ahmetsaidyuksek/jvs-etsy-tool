@@ -7,16 +7,18 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/lib/i18n/client";
 import { challengeAction } from "./actions";
 
-export function ChallengeForm({ stage, children }: { stage: "email" | "setup" | "login"; children: ReactNode }) {
+export function ChallengeForm({ stage, children, revision }: { stage: "email" | "setup" | "login"; children: ReactNode; revision:string }) {
   const t = useT();
   const [state, submit, pending] = useActionState(challengeAction, undefined);
   return <div className="space-y-4">
     {stage === "email" && <form action={submit}>
+      <input type="hidden" name="revision" value={revision}/>
       <Button type="submit" name="intent" value="send" variant="outline" disabled={pending} className="w-full h-11">
         {t("login.sendCode")}
       </Button>
     </form>}
     <form action={submit} className="space-y-4">
+      <input type="hidden" name="revision" value={revision}/>
       {children}
       {stage === "setup" && <label className="flex gap-2 items-start text-sm">
         <input name="saved" value="yes" type="checkbox" required className="mt-1" />
@@ -41,6 +43,7 @@ export function ChallengeForm({ stage, children }: { stage: "email" | "setup" | 
     {stage === "login" && <details>
       <summary className="text-sm font-medium cursor-pointer">{t("login.mfaRecovery")}</summary>
       <form action={submit} className="space-y-3 mt-3">
+        <input type="hidden" name="revision" value={revision}/>
         <p className="text-sm text-muted-foreground">{t("login.mfaRecoverHint")}</p>
         <Label htmlFor="backup">{t("login.mfaBackup")}</Label>
         <Input id="backup" name="backup" maxLength={23} autoComplete="off" required placeholder="xxxxx-xxxxx-xxxxx-xxxxx" />

@@ -9,10 +9,12 @@ import { normalizeEmail, validPassword } from "@/lib/auth/password";
 import { getT } from "@/lib/i18n/server";
 import { requiresEmailVerification } from "@/lib/auth/email-policy";
 import { personNames } from "@/lib/auth/profile";
+import { browserRevision } from "@/lib/auth/browser-accounts";
 
 export type LoginState = { error?: string } | undefined;
 
 export async function loginAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  if (formData.get("revision") !== await browserRevision()) redirect("/login");
   const { t } = await getT();
   if (!isAuthConfigured()) return { error: t("login.configMissing") };
   let next: string;
@@ -26,6 +28,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 }
 
 export async function registerAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  if (formData.get("revision") !== await browserRevision()) redirect("/login");
   const { t } = await getT();
   if (!isAuthConfigured()) return { error: t("login.configMissing") };
   let next: string;
@@ -44,7 +47,8 @@ export async function registerAction(_prev: LoginState, formData: FormData): Pro
   redirect(next);
 }
 
-export async function logoutAction(formData?: FormData): Promise<void> {
+export async function logoutAction(formData: FormData): Promise<void> {
+  if (formData.get("revision") !== await browserRevision()) redirect("/login");
   await deleteSession();
-  redirect(formData?.get("next") === "/invitation" ? "/login?next=/invitation" : "/login");
+  redirect("/login");
 }

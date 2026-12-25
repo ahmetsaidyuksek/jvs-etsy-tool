@@ -11,13 +11,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getT } from "@/lib/i18n/server";
 import { authenticator, CHALLENGE_COOKIE, challengeView } from "@/lib/auth/mfa";
 import { ChallengeForm } from "./challenge-form";
+import { challengeRevision } from "@/lib/auth/browser-accounts";
+import { browserLabels } from "@/lib/i18n/dictionaries/browser-accounts";
+import { getSession } from "@/lib/auth";
 
 async function ChallengeBody() {
   await connection();
-  const { t } = await getT();
+  const { t,locale } = await getT();
   const token = (await cookies()).get(CHALLENGE_COOKIE)?.value;
   const view = await challengeView(token);
-  if (!view) redirect("/login?challenge=expired");
+  const active = await getSession();
+  if (!view) redirect(active ? "/login?add=1&challenge=expired" : "/login?challenge=expired");
   const qr = view.stage === "setup" ? await toDataURL(authenticator(view.secret, view.email).toString(), { width: 240, margin: 4 }) : null;
   return <main className="min-h-svh bg-muted/40 px-5 py-6">
     <header className="mx-auto flex max-w-4xl justify-between items-center gap-2 text-sm font-semibold">
@@ -31,7 +35,7 @@ async function ChallengeBody() {
         <p className="text-sm">{t(view.stage === "email" ? "login.verifyDescription" : view.stage === "setup" ? "login.mfaSetupHint" : "login.mfaLoginHint")}</p>
       </CardHeader>
       <CardContent className="space-y-5">
-        <ChallengeForm stage={view.stage}>
+        <ChallengeForm revision={await challengeRevision()} stage={view.stage}>
           {view.stage === "setup" && qr && <>
             <Image src={qr} alt={t("login.mfaSetup")} width={216} height={216} unoptimized className="mx-auto rounded-lg" />
             <details className="text-sm">
@@ -45,7 +49,7 @@ async function ChallengeBody() {
             </div>
           </>}
         </ChallengeForm>
-        <Link href="/login" className="block text-center text-sm hover:underline">{t("login.backToLogin")}</Link>
+        <Link href={active?"/account/browser":"/login"} className="block text-center text-sm hover:underline">{active?browserLabels[locale].back:t("login.backToLogin")}</Link>
       </CardContent>
     </Card>
   </main>;

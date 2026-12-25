@@ -7,7 +7,7 @@ export function Presence({shop=null}:{shop?:string|null}){
   const path=usePathname();
   const params=useSearchParams();
   useEffect(()=>{
-    const personal=["/account","/account/sessions","/workspace","/shops","/groups","/settings/account","/settings/shops"].includes(path);
+    const personal=["/account","/account/browser","/account/sessions","/workspace","/shops","/groups","/settings/account","/settings/shops"].includes(path);
     const active=personal?null:shop;
     let dirty=true;
     const mark=()=>{if(document.visibilityState==="visible")dirty=true};
