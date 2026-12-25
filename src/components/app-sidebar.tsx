@@ -2,7 +2,7 @@
 
 import Link from "@/components/ui/navigation-link";
 import { usePathname } from "next/navigation";
-import { AccountMenu, type SidebarProfile } from "@/components/account-menu";
+import { QuickMenu } from "@/components/account-menu";
 import { ShopSwitcher, type ShopMenuEntry, type SwitcherOptions } from "@/components/shop-switcher";
 import { FolderCog, Library, Users, Store, HardDrive, Truck, Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,6 @@ function toggleCollapsed() {
 
 type SidebarNavProps = {
   switcher: SwitcherOptions;
-  profile: SidebarProfile;
   shops: ShopMenuEntry[];
   selectedId: string | null;
   legacyBusiness?: boolean;
@@ -79,7 +78,7 @@ function NavLink({ item, pathname, onNavigate, desktop, disabled=false }: { item
   );
 }
 
-export function SidebarNav({ profile, switcher, shops, selectedId, legacyBusiness=false, onNavigate, desktop = false }: SidebarNavProps) {
+export function SidebarNav({ switcher, shops, selectedId, legacyBusiness=false, onNavigate, desktop = false }: SidebarNavProps) {
   const pathname = usePathname();
   const t = useT();
   const single = selectedId !== null && selectedId !== "all";
@@ -128,13 +127,13 @@ export function SidebarNav({ profile, switcher, shops, selectedId, legacyBusines
           </div>
         ))}
       </nav>
-      <AccountMenu profile={profile} items={groups.filter(group=>group.pinnedBottom).flatMap(group=>group.items).filter(item=>accessiblePath(item.href, selectedId, legacyBusiness))} pathname={pathname} onNavigate={onNavigate} desktop={desktop}/>
+      <QuickMenu items={groups.filter(group=>group.pinnedBottom).flatMap(group=>group.items).filter(item=>accessiblePath(item.href, selectedId, legacyBusiness))} pathname={pathname} onNavigate={onNavigate} desktop={desktop}/>
     </div>
   );
 }
 
 /** Fixed left sidebar, visible on md and up. Daraltilabilir (yalnizca ikonlar). */
-export function AppSidebar({profile,switcher,shops,selectedId,legacyBusiness=true,isolated=false}:{profile:SidebarProfile;switcher:SwitcherOptions;shops:ShopMenuEntry[];selectedId:string|null;legacyBusiness?:boolean;isolated?:boolean}) {
+export function AppSidebar({switcher,shops,selectedId,legacyBusiness=true,isolated=false}:{switcher:SwitcherOptions;shops:ShopMenuEntry[];selectedId:string|null;legacyBusiness?:boolean;isolated?:boolean}) {
   const t = useT();
   return (
     <aside data-slot="app-sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-(--sidebar-w) flex-col border-r bg-sidebar text-sidebar-foreground md:flex">
@@ -159,7 +158,7 @@ export function AppSidebar({profile,switcher,shops,selectedId,legacyBusiness=tru
           <span className="sr-only hidden sb-collapsed:inline">{t("nav.expand")}</span>
         </button>
       </div>
-      <SidebarNav switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} legacyBusiness={legacyBusiness} isolated={isolated} desktop />
+      <SidebarNav switcher={switcher} shops={shops} selectedId={selectedId} legacyBusiness={legacyBusiness} isolated={isolated} desktop />
     </aside>
   );
 }

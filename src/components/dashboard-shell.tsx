@@ -1,3 +1,4 @@
+import { HeaderAccount } from "@/components/account-menu";
 import {sharedRoutes} from "@/lib/team/navigation";
 import {platformPrisma as db} from "@/lib/db";
 import {Presence} from "@/components/presence";
@@ -45,11 +46,11 @@ async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}
   const scope=mutationScope(session,state.view);
   return <TooltipProvider><div key={scope} className="min-h-screen" data-workspace={access?.workspaceId??session.workspaceId} data-shop={selectedId??""}>
     <AccountSync marker={accounts.marker}/><ScopeGuard scope={scope}/><Suspense><Presence shop={shared?.id}/></Suspense>
-    <div className="print:hidden"><AppSidebar switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/></div>
+    <div className="print:hidden"><AppSidebar switcher={switcher} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/></div>
     <div className="flex min-h-screen flex-col md:pl-(--sidebar-w) print:pl-0">
-      <header data-slot="app-header" className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between gap-2 bg-background/80 px-4 backdrop-blur">
-        <div className="flex items-center gap-2"><MobileSidebar switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/><AppTitle/></div>
-        <div className="flex items-center gap-1"><CommandPalette allowed={allowed} selectedId={selectedId} legacyBusiness={legacyBusiness}/>{selectedShop&&<HeaderPanels/>}<ThemeToggle/></div>
+      <header data-slot="app-header" className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between gap-0.5 border-b border-border/60 bg-background/90 px-1 sm:gap-2 sm:px-4 backdrop-blur">
+        <div className="flex items-center gap-2"><MobileSidebar switcher={switcher} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/><div className="hidden min-[470px]:block"><AppTitle/></div></div>
+        <div className="flex items-center gap-0 sm:gap-1"><CommandPalette allowed={allowed} selectedId={selectedId} legacyBusiness={legacyBusiness}/>{selectedShop&&<HeaderPanels/>}<div className="hidden min-[390px]:block"><ThemeToggle/></div><HeaderAccount profile={profile}/></div>
       </header>
       <main className="flex-1 p-4 md:p-6 print:p-0">{children}</main>
     </div>

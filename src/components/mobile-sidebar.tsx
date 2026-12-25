@@ -14,12 +14,11 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { SidebarNav } from "@/components/app-sidebar";
-import type { SidebarProfile } from "@/components/account-menu";
 import type { ShopMenuEntry, SwitcherOptions } from "@/components/shop-switcher";
 import { useT } from "@/lib/i18n/client";
 
 /** Hamburger button that opens the navigation in a slide-out sheet. Visible below md. */
-export function MobileSidebar({profile,switcher,shops,selectedId,legacyBusiness=true,isolated=false}:{profile:SidebarProfile;switcher:SwitcherOptions;shops:ShopMenuEntry[];selectedId:string|null;legacyBusiness?:boolean;isolated?:boolean}) {
+export function MobileSidebar({switcher,shops,selectedId,legacyBusiness=true,isolated=false}:{switcher:SwitcherOptions;shops:ShopMenuEntry[];selectedId:string|null;legacyBusiness?:boolean;isolated?:boolean}) {
   const t = useT();
   const [open, setOpen] = React.useState(false);
 
@@ -39,7 +38,7 @@ export function MobileSidebar({profile,switcher,shops,selectedId,legacyBusiness=
           </SheetTitle>
           <SheetDescription className="sr-only">{t("nav.menuDescription")}</SheetDescription>
         </SheetHeader>
-        <SidebarNav switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} legacyBusiness={legacyBusiness} isolated={isolated} onNavigate={() => setOpen(false)} />
+        <SidebarNav switcher={switcher} shops={shops} selectedId={selectedId} legacyBusiness={legacyBusiness} isolated={isolated} onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>
   );
