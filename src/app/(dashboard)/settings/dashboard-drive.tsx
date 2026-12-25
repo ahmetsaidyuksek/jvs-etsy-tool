@@ -1,3 +1,4 @@
+import {DriveMove} from "./drive-move";
 import { blueprint,workspaceAreas } from "@/lib/drive/tree";
 import { driveWorkspace } from "@/lib/i18n/dictionaries/drive-workspace";
 import { getT } from "@/lib/i18n/server";
@@ -33,6 +34,7 @@ export async function DashboardDrive({params}:{params:Record<string,unknown>}) {
       <p className="px-1 text-sm text-muted-foreground">{drive?d.layout:d.warning}</p>
       <DriveCard configured={isDriveConfigured()} email={drive?.email??null} connected={drive!==null} rootId={drive?.rootFolderId??null} rootName={drive?.rootFolderName??null} redirectOrigin={googleRedirectOrigin()} pickerConfigured={isPickerConfiguredOnServer()} flash={{connected,error}}/>
       {drive && <DriveFolders key={JSON.stringify([drive.rootFolderId,areas])} initial={blueprint(areas)}/>}
+      {drive && <DriveMove key={drive.rootFolderId}/>}
     </div>
   </details>;
 }
