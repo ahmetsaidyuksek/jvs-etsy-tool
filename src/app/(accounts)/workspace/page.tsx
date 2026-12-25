@@ -24,7 +24,8 @@ async function Workspace() {
     <h1 className="break-words text-2xl font-semibold">{session.workspaceName}</h1>
     <WorkspaceLinks/>
     <WorkspaceDirectory key={key} mine={mine} shared={shared} active={state.view.groupId ? null : state.view.selectedId}
-      sharedId={state.view.shared?.shopRecordId}/>
+      sharedId={state.view.shared?.shopRecordId}
+      activeOwner={state.view.shared && ownerKey(session.accountId,state.view.shared.workspaceId)}/>
   </section>;
 }
 export default function WorkspacePage() { return <Suspense fallback={<Skeleton className="h-72 w-full"/>}><Workspace/></Suspense>; }

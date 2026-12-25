@@ -8,13 +8,15 @@ import {ownerKey,RECENT_SHOPS,recentShops} from "./owner-recent";
 import {pageSize,searchKey} from "./shop-directory";
 
 type Filter={term:string;owner:string|null;desc:boolean;page:number};
-type Owner={key:string;name:string;workspace:string};
+type Owner={key:string;name:string;workspace:string;count:number};
 export async function ownerDirectory(session:AuthSession,query:Filter){
   const [grants,store]=await Promise.all([assignedShops(session),cookies()]);
   const recent=recentShops(store.get(RECENT_SHOPS)?.value);
   const owners=new Map<string,Owner>();
   for(const {workspaceId,workspace} of grants){
-    if(!owners.has(workspaceId))owners.set(workspaceId,{key:ownerKey(session.accountId,workspaceId),workspace,name:workspace});
+    const existing=owners.get(workspaceId);
+    if(existing)existing.count++;
+    else owners.set(workspaceId,{key:ownerKey(session.accountId,workspaceId),workspace,name:workspace,count:1});
   }
   const ids=[...owners.keys()];
   for(let i=0;i<ids.length;i+=300){

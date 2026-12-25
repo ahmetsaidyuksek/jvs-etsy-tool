@@ -13,8 +13,8 @@ import { Input } from "@/components/ui/input";
 import { selectShopAction } from "../shops/actions";
 
 type Mine={id:string;name:string;recent:boolean};
-export function WorkspaceDirectory({mine,shared,active,sharedId}:{
-  mine:Mine[];shared:OwnerPage;active:string|null;sharedId?:string;
+export function WorkspaceDirectory({mine,shared,active,sharedId,activeOwner}:{
+  mine:Mine[];shared:OwnerPage;active:string|null;sharedId?:string;activeOwner?:string;
 }){
   const locale=useLocale(),t=useT(),d=sharedSwitcher[locale],labels=ownerLabels[locale];
   const [query,setQuery]=useState("");
@@ -49,9 +49,7 @@ export function WorkspaceDirectory({mine,shared,active,sharedId}:{
       {matches.length>limit && <button type="button" className="text-sm text-primary" onClick={()=>setLimit(limit+pageSize)}>{labels.load}</button>}
       {!!term && !matches.length && <p className="text-sm text-muted-foreground">{labels.noMatches}</p>}
     </section>
-    {shared.total>0 && <section aria-label={d.shared} className="space-y-2 border-t pt-4">
-      <h2 className="text-lg font-semibold">{d.shared}</h2>
-      <SharedDirectory initial={shared} term={term} selected={sharedId} pending={pending} choose={choose}/>
-    </section>}
+    {shared.total>0 && <SharedDirectory initial={shared} term={term} selected={sharedId} activeOwner={activeOwner}
+      pending={pending} choose={choose}/>}
   </>;
 }

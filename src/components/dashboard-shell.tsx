@@ -22,6 +22,7 @@ import { AccountSync } from "@/components/browser-accounts";
 import { browserAccounts } from "@/lib/auth/browser-accounts";
 import { listWorkspaceShops } from "@/lib/etsy/shop-registry";
 import { menuSeed } from "@/lib/shop-directory";
+import { ownerKey } from "@/lib/owner-recent";
 import { listShopGroups } from "@/lib/shop-groups";
 import { currentShopState, mutationScope } from "@/lib/etsy/shop-view";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -47,7 +48,8 @@ async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}
   ]);
   const {shops,...seed}=menuSeed(available,groups,session.legacyAccess,state.view.selectedId,state.view.groupId);
   const access=state.view.shared;
-  const shared=access?{id:access.shopRecordId,name:access.name,workspace:access.workspace,role:access.roleName}:null;
+  const shared=access?{id:access.shopRecordId,name:access.name,workspace:access.workspace,role:access.roleName,
+    ownerKey:ownerKey(session.accountId,access.workspaceId)}:null;
   const allowed=access?sharedRoutes(access.keys,access.isAdmin):state.view.lostShared?[]:undefined;
   const switcher = { ...seed, shared,allowed,hasShared:!!assigned || !!access, groupId: state.view.groupId, preferenceKey: "shop-favorites:" + session.workspaceId + ":" + session.accountId };
   if(ownerOnly&&!state.view.legacyBusiness)redirect("/shops?unavailable=1");

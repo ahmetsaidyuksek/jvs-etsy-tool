@@ -104,16 +104,31 @@ test("directory POST isolates private groups and assigned shops; access is check
     }
     const owners={...shared,mode:"owners",owner:null,desc:false};
     const fallback=await (await request(owners)).json();
-    assert.deepEqual(fallback.owners,[{key:supplier,name:"Team workshop",workspace:"Team workshop"}]);
+    assert.deepEqual(fallback.owners,[{key:supplier,name:"Team workshop",workspace:"Team workshop",count:1}]);
     await db.authAccount.create({data:{id:"hidden-owner",email:"private@example.test",firstName:"İpek",lastName:"Smith",
       passwordHash:"unused",memberships:{create:{workspaceId:"supplier",role:"owner"}}}});
     const result=await (await request({...owners,term:"ipek"})).json();
-    assert.deepEqual(result.owners,[{key:supplier,name:"İpek Smith",workspace:"Team workshop"}]);
+    assert.deepEqual(result.owners,[{key:supplier,name:"İpek Smith",workspace:"Team workshop",count:1}]);
     assert.deepEqual(result.shops,[{id:"permitted",name:"permitted",role:"Designer",ownerKey:supplier,recent:true}]);
     assert.doesNotMatch(JSON.stringify(result),/supplier|hidden-owner|@|expired|suspended|archived|keys|workspaceId/);
     assert.equal((await request({...owners,owner:"supplier"})).status,400);
     assert.equal((await (await request({...owners,owner:ownerKey("someone","supplier")})).json()).total,0);
-    await db.teamAssignment.deleteMany({where:{accountId,shopRecordId:"permitted"}});
+    // Counts cover all live grants, even when the result is filtered or paginated.
+    const batch=Array.from({length:pageSize},(_,i)=>"extra-"+i);
+    await db.authWorkspaceShop.createMany({data:batch.map(id=>({
+      id,name:id,workspaceId:"supplier",etsyShopId:"fixture-"+id,
+    }))});
+    await db.teamAssignment.createMany({data:batch.map(shopRecordId=>({
+      accountId,workspaceId:"supplier",shopRecordId,fixedRole:"fixed:designer",overrides:"{}",
+    }))});
+    const filtered=await (await request({...owners,term:"permitted"})).json();
+    assert.equal(filtered.total,1);
+    assert.equal(filtered.owners[0].count,pageSize+1);
+    const second=await (await request({...owners,owner:supplier,page:1})).json();
+    assert.equal(second.owners[0].count,pageSize+1);
+    assert.equal(second.shops.length,1);
+    assert.equal(second.more,false);
+    await db.teamAssignment.deleteMany({where:{accountId,shopRecordId:{in:[...batch,"permitted"]}}});
     assert.deepEqual(await (await request(owners)).json(),{owners:[],shops:[],total:0,more:false});
     assert.deepEqual(await (await request(shared)).json(),{shops:[],total:0,more:false});
   }finally{

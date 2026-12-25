@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { toast } from "sonner";
 import { usePathname, useSearchParams } from "next/navigation";
 import { selectShopAction } from "@/app/(accounts)/shops/actions";
 import { useTrackedTransition } from "@/lib/ux/pending";
-import { Check, ChevronDown, FolderTree, LayoutGrid, Settings2, Star, Store, Plus, Users } from "lucide-react";
+import { ArrowDownAZ, ArrowDownZA, Check, ChevronDown, ChevronRight, FolderTree, LayoutGrid, Settings2, Star, Store, Plus, Users } from "lucide-react";
 import { useRouter } from "@/lib/ux/router";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { sharedSwitcher } from "@/lib/i18n/dictionaries/shared-switcher";
@@ -16,14 +16,14 @@ import { cn } from "@/lib/utils";
 import type { ShopGroupView } from "@/lib/shop-groups";
 import { Input } from "@/components/ui/input";
 
-import { directoryPage, type ShopMenuEntry, type ShopPage, type SharedShop } from "@/lib/shop-directory";
+import { directoryPage, pageSize, type ShopMenuEntry, type ShopPage, type SharedShop } from "@/lib/shop-directory";
 export type { ShopMenuEntry } from "@/lib/shop-directory";
 export type SwitcherOptions = {
   remote:boolean;
   groups:ShopGroupView[];
   groupId?:string;
   preferenceKey:string;
-  shared?:SharedShop|null;
+  shared?:(SharedShop & {ownerKey:string})|null;
   hasShared?:boolean;
   allowed?:string[];
 };
@@ -78,7 +78,7 @@ function RemotePages<T extends {more:boolean}>({term,filters,children,more,retry
     {!!pages.length && children(pages)}
     {failed?<button type="button" className={row} onClick={()=>{setFailed(false);setRetry(n=>n+1)}}>{retryLabel}</button>
       :pages.length<=page?<p role="status" className="p-2 text-muted-foreground text-sm">{t("shopGroups.loading")}</p>
-      :pages.at(-1)?.more&&<button type="button" className={cn(row,"justify-center font-medium text-primary")} onClick={()=>setPage(page+1)}>{more}</button>}
+      :more && pages.at(-1)?.more&&<button type="button" className={cn(row,"justify-center font-medium text-primary")} onClick={()=>setPage(page+1)}>{more}</button>}
   </>;
 }
 
@@ -97,66 +97,111 @@ function Directory({remote,shops,groups,term,group=null,favorites,children}:{
 const heading = "px-2 py-1 text-xs font-semibold text-muted-foreground";
 const badge = "max-w-28 shrink-0 truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary";
 
-export function SharedDirectory({term,selected,pending,choose,initial}:{
-  term:string;selected:string|undefined;pending:boolean;choose:(key:string)=>void;initial?:OwnerPage;
+type Owner = OwnerPage["owners"][number];
+type ShopListProps = {selected?:string;pending:boolean;choose:(key:string)=>void;wide:boolean};
+
+function OwnerShops({owner,items,selected,pending,choose,wide}:ShopListProps & {
+  owner:Owner;items:OwnerPage["shops"];
 }){
   const locale=useLocale(),d=sharedSwitcher[locale],labels=ownerLabels[locale];
-  const [owner,setOwner]=useState("");
+  if(!items.length)return <p role="status" className="p-2 text-sm text-muted-foreground">{d.empty}</p>;
+  return <div className={cn(wide && "grid gap-1 sm:grid-cols-2")}>
+    {items.map(shop=>{
+      const active=selected===shop.id;
+      return <button type="button" key={shop.id} disabled={pending} aria-pressed={active}
+        title={[shop.name,owner.name,owner.workspace,shop.role||d.custom].join(" · ")}
+        className={cn(row,"min-w-0",active && "bg-primary/5")} onClick={()=>choose("shared:"+shop.id)}>
+        <Store className="size-4 shrink-0 text-muted-foreground"/>
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate font-medium">{shop.name}</span>
+          {shop.recent && !active && <span className="text-xs text-muted-foreground">{labels.recent}</span>}
+        </span>
+        <span className={badge}><span className="sr-only">{d.role}: </span>{shop.role || d.custom}</span>
+        {active && <Check aria-label={labels.current} className="size-4 shrink-0 text-primary"/>}
+      </button>;
+    })}
+  </div>;
+}
+
+function uniqueShops(pages:OwnerPage[]){
+  return [...new Map(pages.flatMap(page=>page.shops.map(shop=>[shop.id,shop] as const))).values()];
+}
+
+function OwnerGroup({owner,items,searching,defaultOpen,duplicate,...list}:ShopListProps & {
+  owner:Owner;items:OwnerPage["shops"];searching:boolean;defaultOpen:boolean;duplicate:boolean;
+}){
+  const d=sharedSwitcher[useLocale()];
+  const [open,setOpen]=useState(defaultOpen);
+  const panel=useId();
+  const label=duplicate && owner.workspace!==owner.name ? owner.name+" · "+owner.workspace : owner.name;
+  // Reuse a full first page. A partial slice at the page boundary must be
+  // fetched from offset zero for this owner so that no shop gets skipped.
+  const complete=searching || items.length>=owner.count;
+  return <div className={cn(list.wide && "rounded-xl border bg-card p-1.5")}>
+    <h3>
+      <button type="button" aria-expanded={open} aria-controls={panel} onClick={()=>setOpen(v=>!v)}
+        className={cn(row,"font-semibold",list.wide && "px-3 py-2.5")}>
+        <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-muted-foreground",open && "rotate-90")}/>
+        <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
+        <span className="min-w-6 rounded-full bg-muted px-2 py-0.5 text-center text-xs font-medium tabular-nums text-muted-foreground">{owner.count}</span>
+      </button>
+    </h3>
+    <div id={panel} hidden={!open} className="mb-1 ml-4 border-l pl-1.5">
+      {open && (complete ? <OwnerShops {...list} owner={owner} items={items}/> :
+        <RemotePages<OwnerPage> term="" filters={JSON.stringify({mode:"owners",owner:owner.key,desc:false})}
+          initial={items.length===pageSize?{shops:items,owners:[owner],total:owner.count,more:true}:undefined}
+          more={d.more} retryLabel={d.retry}>
+          {pages=><OwnerShops {...list} owner={owner} items={uniqueShops(pages)}/>}
+        </RemotePages>)}
+    </div>
+  </div>;
+}
+
+export function SharedDirectory({term,selected,activeOwner,pending,choose,initial}:{
+  term:string;selected?:string;activeOwner?:string;pending:boolean;choose:(key:string)=>void;initial?:OwnerPage;
+}){
+  const locale=useLocale(),d=sharedSwitcher[locale],labels=ownerLabels[locale];
   const [desc,setDesc]=useState(false);
-  const filters=JSON.stringify({mode:"owners",owner:owner||null,desc});
-  return <RemotePages<OwnerPage> key={filters+term} term={term} filters={filters} more={d.more} retryLabel={d.retry}
-    initial={!term && !desc && !owner ? initial : undefined}>
-    {pages=>{
-      const owners=pages[0].owners;
-      const visible=new Map(pages.flatMap(page=>page.shops.map(shop=>[shop.id,shop] as const)));
-      const groups=new Map<string,OwnerPage["shops"]>();
-      for(const shop of visible.values()){
-        const group=groups.get(shop.ownerKey)??[];
-        group.push(shop);
-        groups.set(shop.ownerKey,group);
-      }
-      return <>
-        {(owners.length>1 || owner) && <div className="flex items-center gap-2 px-1 py-1.5">
-          <select aria-label={labels.owner} value={owner} onChange={e=>setOwner(e.target.value)}
-            className="h-9 min-w-0 max-w-xs flex-1 rounded-lg border bg-popover px-2 text-sm">
-            <option value="">{labels.owners}</option>
-            {owners.map(o=><option key={o.key} value={o.key}>{o.name}{o.name!==o.workspace?" · "+o.workspace:""}</option>)}
-          </select>
-          <button type="button" className="h-9 rounded-lg border px-3 text-sm hover:bg-accent"
-            aria-label={labels.order+" · "+(desc?labels.descending:labels.ascending)} aria-pressed={desc}
-            onClick={()=>setDesc(!desc)}>{desc?"Z → A":"A → Z"}</button>
-        </div>}
-        {!visible.size && <p role="status" className="p-2 text-sm text-muted-foreground">{term || owner ? d.noShared : d.empty}</p>}
-        {owners.map(o=>{
-          const items=groups.get(o.key);
-          if(!items)return null;
-          return <div key={o.key} className={cn("py-1",initial && "mt-3 rounded-xl border bg-card p-3")}>
-            <h3 className="flex items-center gap-2 truncate px-2 py-1.5 text-sm font-semibold">
-              <Users className="size-4 shrink-0 text-muted-foreground"/>
-              <span className="truncate" title={o.name}>{o.name}</span>
-              {o.name!==o.workspace && <span className="truncate text-xs font-normal text-muted-foreground">{o.workspace}</span>}
-            </h3>
-            <div className={cn(initial && "grid gap-1 sm:grid-cols-2")}>
-            {items.map(shop=>{
-              const active=selected===shop.id;
-              return <button type="button" key={shop.id} disabled={pending} aria-pressed={active}
-                title={[shop.name,o.name,o.workspace,shop.role||d.custom].join(" · ")}
-                className={cn(row,"min-w-0",active && "bg-primary/5")} onClick={()=>choose("shared:"+shop.id)}>
-                <Store className="size-4 shrink-0 text-muted-foreground"/>
-                <span className="grid min-w-0 flex-1">
-                  <span className="truncate font-medium">{shop.name}</span>
-                  {shop.recent && !active && <span className="text-xs text-muted-foreground">{labels.recent}</span>}
-                </span>
-                <span className={badge}><span className="sr-only">{d.role}: </span>{shop.role || d.custom}</span>
-                {active && <Check aria-label={labels.current} className="size-4 shrink-0 text-primary"/>}
-              </button>;
-            })}
-            </div>
-          </div>;
-        })}
-      </>;
-    }}
-  </RemotePages>;
+  const Sort=desc?ArrowDownZA:ArrowDownAZ;
+  const order=labels.order+" · "+(desc?labels.descending:labels.ascending);
+  const wide=!!initial;
+  const searching=!!term;
+  const filters=JSON.stringify({mode:"owners",owner:null,desc:searching && desc});
+  return <section aria-label={d.shared} className={wide?"space-y-2 border-t pt-4":"flex min-h-28 flex-col border-t pt-1"}>
+    <div className="flex shrink-0 items-center justify-between">
+      <h2 className={wide?"text-lg font-semibold":heading}>{d.shared}</h2>
+      <button type="button" className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2"
+        aria-label={order} title={order} aria-pressed={desc} onClick={()=>setDesc(v=>!v)}><Sort className="size-4"/></button>
+    </div>
+    <div className={wide?"space-y-2":"min-h-0 overflow-y-auto"}>
+      <RemotePages<OwnerPage> key={filters+term} term={term} filters={filters} more={searching?d.more:""} retryLabel={d.retry}
+        initial={!searching ? initial : undefined}>
+        {pages=>{
+          const owners=pages[0].owners;
+          const groups=new Map<string,OwnerPage["shops"]>();
+          const names=new Set<string>(),duplicates=new Set<string>();
+          for(const owner of owners){
+            if(names.has(owner.name))duplicates.add(owner.name);
+            names.add(owner.name);
+          }
+          for(const shop of uniqueShops(pages)){
+            const group=groups.get(shop.ownerKey)??[];
+            group.push(shop);
+            groups.set(shop.ownerKey,group);
+          }
+          if(!groups.size)return <p role="status" className="p-2 text-sm text-muted-foreground">{searching?d.noShared:d.empty}</p>;
+          const ordered=!searching && desc ? [...owners].reverse() : owners;
+          return ordered.map(owner=>{
+            const items=groups.get(owner.key)??[];
+            if(searching && !items.length)return null;
+            return <OwnerGroup key={owner.key} owner={owner} items={items} searching={searching} wide={wide}
+              defaultOpen={searching || activeOwner===owner.key} duplicate={duplicates.has(owner.name)}
+              selected={selected} pending={pending} choose={choose}/>;
+          });
+        }}
+      </RemotePages>
+    </div>
+  </section>;
 }
 
 export function ShopSwitcher({ remote, shops, groups, shared, hasShared, selectedId, groupId, preferenceKey, desktop, onNavigate }: Props) {
@@ -268,12 +313,8 @@ export function ShopSwitcher({ remote, shops, groups, shared, hasShared, selecte
                   </>}</Directory>}
                 </div>
               </section>
-              {showShared && <section aria-label={d.shared} className="flex min-h-40 flex-col border-t pt-1">
-                <h2 className={heading}>{d.shared}</h2>
-                <div className="min-h-0 overflow-y-auto">
-                  {open && <SharedDirectory key={preferenceKey} term={term} selected={shared?.id} pending={pending} choose={select}/>}
-                </div>
-              </section>}
+              {showShared && open && <SharedDirectory key={preferenceKey} term={term} selected={shared?.id}
+                activeOwner={shared?.ownerKey} pending={pending} choose={select}/>}
             </div>
             <div className="grid shrink-0 grid-cols-2 gap-1 border-t pt-1">
               <button type="button" className={cn(row,"text-xs")} onClick={() => go("/groups")}><FolderTree className="size-4"/>{t("shopGroups.title")}</button>
