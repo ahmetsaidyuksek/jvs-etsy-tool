@@ -1,3 +1,5 @@
+import { assignedResources } from "./assigned-resources";
+import { assignedGeneration } from "./assigned-generation";
 export const team = {
   title: "Ekip ve erişim",
   members: "Üyeler",
@@ -66,7 +68,13 @@ export const team = {
   inactive: "Arşivlendi",
   confirm: "Onayla",
   noShops: "Önce bir mağaza bağla.",
-  unavailable: "Üye alanında yalnızca desteklenen işlemler kullanılabilir. Etsy yayını kilitlidir.",
+  unavailable: assignedGeneration.tr.note,
+  shipping: assignedResources.tr.shipping,
+  returns: assignedResources.tr.returns,
+  readiness: assignedResources.tr.readiness,
+  partners: assignedResources.tr.partners,
+  previewSync: assignedGeneration.tr.preview,
+  generateListing: assignedGeneration.tr.title,
   latest: "Son 100 işlem",
   own: "Sen",
   assign: "Erişimi düzenle",

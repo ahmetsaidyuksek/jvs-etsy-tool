@@ -318,15 +318,14 @@ async function validateListingLinks(input: ListingLinks, current?: ListingLinks)
   }
 }
 
-export async function createListing(input: ListingInput): Promise<ListingDTO> {
+export async function listingCreateData(input: ListingInput): Promise<Prisma.ListingUncheckedCreateInput> {
   const parsed = listingInputSchema.parse(input);
   await validateListingLinks(parsed);
   assertAtLeastOneEnabled(
     (parsed.variations ?? []).map((v) => ({ propertyName: v.propertyName, value: v.value, isEnabled: v.isEnabled ?? true })),
     parsed.priceMatrix ?? [],
   );
-  const row = await prisma.listing.create({
-    data: {
+  return {
       etsyListingId: null,
       origin: "app",
       title: parsed.title,
@@ -367,7 +366,12 @@ export async function createListing(input: ListingInput): Promise<ListingDTO> {
       syncStatus: DEFAULT_SYNC_STATUS,
       images: { create: buildImageRows(parsed.images ?? []) },
       variations: { create: buildVariationRows(parsed.variations ?? []) },
-    },
+  };
+}
+
+export async function createListing(input: ListingInput): Promise<ListingDTO> {
+  const row = await prisma.listing.create({
+    data: await listingCreateData(input),
     include: listingInclude,
   });
   return toListingDTO(row);

@@ -120,6 +120,28 @@ export async function jobTokenStore() {
   return tokenStore(scope.workspaceId, scope.shop.id, async () => {});
 }
 
+// Entered only from withAssigned. No owner session or job identity is used.
+// Recheck outside the token transaction so a second SQLite connection never
+// contends with an open write transaction.
+export async function assignedTokenStore() {
+  const { getBusinessScope } = await import("@/lib/business-scope");
+  const scope = await getBusinessScope();
+  const { delegated, shop } = scope;
+  if (!delegated || scope.session || scope.system || !shop || shop.source !== "managed" ||
+      scope.shopRecordId !== shop.id || !delegated.keys.includes(delegated.permission)) {
+    throw new ShopAccessError("forbidden");
+  }
+  const store = tokenStore(scope.workspaceId, shop.id, async () => {});
+  async function verify() {
+    if (await getBusinessScope() !== scope) throw new ShopAccessError("forbidden");
+    await delegated!.recheck();
+  }
+  return {
+    async load() { await verify(); return store.load(); },
+    async save(tokens: EtsyTokens) { await verify(); return store.save(tokens); },
+  };
+}
+
 function tokenStore(workspaceId: string, shopRecordId: string, authorize: (tx: Db) => Promise<void>): EtsyTokenStore {
   let loaded: string | null = null;
   return {

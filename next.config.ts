@@ -4,6 +4,7 @@ import type { NextConfig } from "next";
 import { permitsShopWrites } from "./src/lib/etsy/write-guard";
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: ["@napi-rs/canvas", "sharp"],
   env: {
     NEXT_PUBLIC_ETSY_WRITE_UI: permitsShopWrites(process.env.VERCEL_ENV, process.env.VERCEL_GIT_COMMIT_REF)
       ? "enabled" : "disabled",

@@ -1,0 +1,32 @@
+export const assignedGeneration={
+  en:{
+    title:"Generate listing",sku:"Ready design",profile:"Active profile",
+    help:"Create a local draft with this shop’s pricing, variations and section mapping. Existing drafts are never replaced.",
+    cover:"Generate a cover using the first compatible primary template and include profile media",
+    submit:"Generate listing",empty:"A ready design and an active, compatible profile are required.",
+    duplicate:"This shop already has a listing for that design and profile.",
+    created:"Local draft created. Review it in Listings.",
+    blocked:"Could not create the draft. Check access, section mapping, profile compatibility and Drive files.",
+    saving:"Generating…",preview:"Preview sync",note:"To edit shop settings, grant View and Edit and select at least one settings field. Preview simulates Etsy draft submission. Publishing stays locked.",
+  },
+  tr:{
+    title:"İlan oluştur",sku:"Hazır tasarım",profile:"Aktif profil",
+    help:"Bu mağazanın fiyatları, varyasyonları ve bölüm eşleştirmesiyle yerel taslak oluşturulur. Mevcut taslaklar korunur.",
+    cover:"İlk uyumlu ana şablondan kapak oluştur ve profil medyasını ekle",
+    submit:"İlan oluştur",empty:"Hazır bir tasarım ve uyumlu, aktif bir profil gerekli.",
+    duplicate:"Bu mağazada seçilen tasarım ve profil için zaten bir ilan var.",
+    created:"Yerel taslak oluşturuldu. İlanlar bölümünde inceleyebilirsin.",
+    blocked:"Taslak oluşturulamadı. Yetkileri, bölüm eşleştirmesini, profil uyumunu ve Drive dosyalarını kontrol et.",
+    saving:"Oluşturuluyor…",preview:"Eşitlemeyi önizle",note:"Mağaza ayarlarını değiştirmek için görüntüleme ve düzenleme izinleriyle birlikte en az bir ayar alanı seç. Preview ortamında Etsy’ye taslak gönderimi simüle edilir. Yayınlama kapalı kalır.",
+  },
+  de:{
+    title:"Angebot erstellen",sku:"Fertiges Design",profile:"Aktives Profil",
+    help:"Lokaler Entwurf mit Preisen, Varianten und Abteilung dieses Shops. Vorhandene Entwürfe bleiben unverändert.",
+    cover:"Titelbild mit passender Hauptvorlage erstellen und Profilmedien hinzufügen",
+    submit:"Angebot erstellen",empty:"Ein fertiges Design und ein aktives, passendes Profil sind erforderlich.",
+    duplicate:"Für dieses Design und Profil existiert bereits ein Angebot.",
+    created:"Lokaler Entwurf erstellt. Unter Angebote prüfen.",
+    blocked:"Entwurf fehlgeschlagen. Rechte, Abteilung, Profil und Drive-Dateien prüfen.",
+    saving:"Wird erstellt…",preview:"Abgleich prüfen",note:"Zum Ändern der Shop-Einstellungen die Ansicht und Bearbeitung erlauben und mindestens ein Feld auswählen. In der Vorschau wird die Entwurfsübermittlung nur simuliert. Veröffentlichen bleibt gesperrt.",
+  },
+};

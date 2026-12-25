@@ -1,3 +1,8 @@
+import { Market } from "./market";
+import { Resources } from "./resources";
+import { Files } from "./files";
+import { Generate } from "./generate";
+import { assignedResources } from "@/lib/i18n/dictionaries/assigned-resources";
 import { shopLibrary } from "@/lib/i18n/dictionaries/shop-library";
 import { getLocale } from "@/lib/i18n/server";
 import { Suspense } from "react";
@@ -9,7 +14,7 @@ import { requireAccountSession,requireOwnerWorkspaceSession } from "@/lib/auth";
 import { labels,permissionName } from "@/lib/team/labels";
 import type { Permission } from "@/lib/team/permissions";
 
-type Params=Promise<{shop?:string;result?:string}>;
+type Params=Promise<{shop?:string;result?:string;generate?:string}>;
 async function update(form:FormData) {
   "use server";
   const session=await requireOwnerWorkspaceSession();
@@ -24,7 +29,7 @@ const money=(cents:number,code:string)=>code+" "+(cents/100).toFixed(2);
 async function Assigned({params}:{params:Params}){
   const locale=await getLocale(),d=shopLibrary[locale];
   const session=await requireAccountSession();
-  const {shop,result}=await params;
+  const {shop,result,generate}=await params;
   const shops=await assignedShops(session);
   const id=shop??shops[0]?.shopRecordId;
   const data=id?await memberView(session,id):null;
@@ -36,10 +41,12 @@ async function Assigned({params}:{params:Params}){
   return <div className="mx-auto max-w-5xl space-y-5 text-sm [&_h2]:text-base [&_h2]:font-semibold [&_form]:flex [&_form]:flex-wrap [&_form]:gap-2">
     <header><h1 className="text-2xl font-semibold">{d.assigned}</h1><p className="text-muted-foreground">{d.intro}</p></header>
     <nav className="flex flex-wrap gap-2">{shops.map(s=><Link prefetch={false} key={s.shopRecordId} className={input+(s.shopRecordId===id?" ring-2 ring-primary":"")} href={"/assigned?shop="+encodeURIComponent(s.shopRecordId)}>{s.workspace} · {s.name}</Link>)}</nav>
-    {result&&<p role="status">{result==="saved"?"Changes saved.":"Could not save. Check your access, required fields, unique names and draft attachments."}</p>}
+    {result&&<p role="status">{result==="partial"?assignedResources[locale].partial:result==="saved"?"Changes saved.":"Could not save. Check your access, required fields, unique names and draft attachments."}</p>}
     {!view?<p className={card}>{d.denied}</p>:<>
     <section className={card}><h2>{view.access.name}</h2><p>{view.access.workspace} · {view.access.expiresAt?"Until "+view.access.expiresAt.toISOString().slice(0,10):"No end date"}</p>
     <details><summary className="cursor-pointer">{d.permissions}</summary>{view.access.keys.map(k=><p key={k}>{permissionName(labels[locale],k)}</p>)}</details></section>
+    {can("profiles.generate")&&<Generate session={session} id={id} cover={can("mockups.view")} result={generate}/>}
+    <Market session={session} id={id} keys={view.access.keys}/>
     {view.access.keys.some(k=>k.startsWith("sales."))&&<section className={card}><h2>{d.sales}</h2>
     {view.count!==null&&<p>{view.count} orders</p>}
     {view.summary?.map(s=><p key={s.currency}>Paid less refunds · {money((s._sum.totalCents??0)-(s._sum.refundCents??0),s.currency)}</p>)}
@@ -63,7 +70,9 @@ async function Assigned({params}:{params:Params}){
     {can("profiles.create")&&<form action={update}><input name="name" className={input} placeholder="Profile name" required/><input name="price" className={input} required type="number" min="1" placeholder="Price in cents"/>{action("profiles.create",d.inactive)}</form>}</section>}
     {can("mockups.view")&&<section className={card}><h2>{d.templates}</h2>{view.templates?.map(m=>m.viewLabel||m.fileName).join(" · ")}</section>}
     {can("resources.use")&&<section className={card}><h2>{d.models}</h2>{view.resources?.map(m=>m.name+" "+m.code).join(" · ")}</section>}
-    {can("settings.view")&&<section className={card}><h2>{d.defaults}</h2>{view.settings?.map(s=><p key={s.key}>{s.key.replaceAll("_"," ")} · {s.value}</p>)}</section>}
+    <Files session={session} id={id} keys={view.access.keys}/>
+    <Resources session={session} id={id} keys={view.access.keys}/>
+    {can("settings.view")&&!can("settings.edit")&&<section className={card}><h2>{d.defaults}</h2>{view.settings?.map(s=><p key={s.key}>{s.key.replaceAll("_"," ")} · {s.value}</p>)}</section>}
     {(can("activity.shop")||can("activity.own"))&&<section className={card}><h2>{d.activity}</h2>{view.events?.map((e,i)=><p key={i}>{e.createdAt.toISOString().slice(0,16)} · {e.action} · {e.result}</p>)}</section>}
     </>}
   </div>;

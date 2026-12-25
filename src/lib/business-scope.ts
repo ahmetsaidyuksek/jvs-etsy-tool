@@ -1,5 +1,7 @@
 import "server-only";
 import type { Grants } from "./resource-scope";
+import type { Permission } from "./team/permissions";
+import type { Access } from "./team/access";
 async function grantsFor(workspaceId:string,id:string) {
   const { platformPrisma } = await import("./db");
   const {shopGrants} = await import("./resource-scope");
@@ -21,9 +23,31 @@ export type BusinessScope = {
   allShops: boolean;
   activeIds: string[];
   grants?: Grants;
+  delegated?: {permission:Permission;keys:Permission[];recheck:()=>Promise<void>};
 };
 
 const jobs = new AsyncLocalStorage<BusinessScope>();
+
+// Assigned work always keeps the acting account and never receives an owner
+// session. Only the verified shop is injected into existing business services.
+export async function readAssigned<T>(session:AuthSession,id:string,permission:Permission,read:(access:Access)=>Promise<T>):Promise<T>{
+  const {authorizeDelegation}=await import("./team/delegate");
+  const {scope,access}=await authorizeDelegation(session,id,permission,true);
+  return jobs.run(scope,async()=>await read(access));
+}
+export async function withAssigned<T>(session:AuthSession,id:string,permission:Permission,work:(access:Access)=>Promise<T>):Promise<T>{
+  const { authorizeDelegation, recordDelegation }=await import("./team/delegate");
+  const {scope,access}=await authorizeDelegation(session,id,permission);
+  let result:T;
+  try {
+    result=await jobs.run(scope,async()=>await work(access));
+  } catch(error){
+    await recordDelegation(session,access,permission,"failed");
+    throw error;
+  }
+  await recordDelegation(session,access,permission,"ok");
+  return result;
+}
 
 // Explicit injection for node:test fixtures only, never an unauthenticated request fallback.
 export function runWithTestScope<T>(scope: BusinessScope, work: () => T): T {

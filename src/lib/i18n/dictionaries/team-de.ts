@@ -1,3 +1,5 @@
+import { assignedResources } from "./assigned-resources";
+import { assignedGeneration } from "./assigned-generation";
 export const team = {
   title: "Team und Zugriff",
   members: "Mitglieder",
@@ -66,7 +68,13 @@ export const team = {
   inactive: "Archiviert",
   confirm: "Bestätigen",
   noShops: "Verbinde zuerst einen Shop.",
-  unavailable: "Nur im Mitgliederbereich unterstützte Aktionen sind verfügbar. Etsy-Veröffentlichungen bleiben gesperrt.",
+  unavailable: assignedGeneration.de.note,
+  shipping: assignedResources.de.shipping,
+  returns: assignedResources.de.returns,
+  readiness: assignedResources.de.readiness,
+  partners: assignedResources.de.partners,
+  previewSync: assignedGeneration.de.preview,
+  generateListing: assignedGeneration.de.title,
   latest: "Letzte 100 Ereignisse",
   own: "Du",
   assign: "Zugriff verwalten",

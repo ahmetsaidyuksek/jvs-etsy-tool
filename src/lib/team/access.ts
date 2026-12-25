@@ -10,13 +10,15 @@ import { sectionNameSchema,sectionCodeSchema } from "@/lib/sections/types";
 import { z } from "zod";
 
 type Tx=Prisma.TransactionClient;
-async function assignments(tx:Tx,session:AuthSession,id?:string){
+export async function assignments(tx:Tx,session:AuthSession,id?:string){
   if(!session.emailVerified||!session.mfaVerifiedAt) return [];
   await authorizeShopSession(tx,session);
   const now=new Date();
   const rows=await tx.teamAssignment.findMany({
     where:{accountId:session.accountId,shopRecordId:id,workspaceId:{not:session.workspaceId},
-      membership:{role:"member",suspendedAt:null},OR:[{expiresAt:null},{expiresAt:{gt:now}}]},
+      membership:{role:"member",suspendedAt:null,account:{emailVerifiedAt:{not:null},sessions:{some:{
+        tokenHash:session.tokenHash,mfaVerifiedAt:{not:null},accountVersion:session.version,expiresAt:{gt:now}
+      }}}},OR:[{expiresAt:null},{expiresAt:{gt:now}}]},
     include:{role:true,membership:{select:{workspace:{select:{name:true}}}}}
   });
   if(!rows.length)return [];
@@ -33,7 +35,7 @@ async function assignments(tx:Tx,session:AuthSession,id?:string){
   });
 }
 export async function assignedShops(session:AuthSession){return assignments(db,session)}
-type Access=Awaited<ReturnType<typeof assignments>>[number];
+export type Access=Awaited<ReturnType<typeof assignments>>[number];
 async function run<T>(session:AuthSession,id:string,permission:Permission|null,work:(tx:Tx,access:Access)=>Promise<T>){
   return db.$transaction(async tx=>{
     const [access]=await assignments(tx,session,id);
@@ -74,7 +76,8 @@ export function memberView(session:AuthSession,id:string,exporting=false){
       sections:snapshot?z.object({sections:z.array(z.object({title:z.string()}))}).parse(JSON.parse(snapshot.value)).sections:null,
       folders:has("designs.view")?await tx.section.findMany({where:visible("Section"),select:{id:true,name:true,code:true,homeShopId:true,skus:{where:{workspaceId},select:{code:true,status:true}}}}):[],
       profiles:has("profiles.use")?await tx.listingProfile.findMany({where:{...visible("ListingProfile"),isActive:true},select:{id:true,name:true}}):[],
-      templates:has("mockups.view")?await tx.libraryMockup.findMany({where:visible("LibraryMockup"),select:{fileName:true,viewLabel:true}}):[],
+      templates:has("mockups.view")?await tx.libraryMockup.findMany({where:{...visible("LibraryMockup"),color:{workspaceId},
+        ...(grants.MockupColor?{colorId:{in:grants.MockupColor}}:{})},select:{fileName:true,viewLabel:true}}):[],
       resources:has("resources.use")?await tx.catalogModel.findMany({where:{workspaceId,id:{in:grants.CatalogModel??[]}},select:{name:true,code:true}}):[],
       settings:has("settings.view")?await tx.authWorkspaceShopSetting.findMany({where:{...where,key:{in:["default_shipping_profile_id","default_return_policy_id","default_readiness_state_id","default_production_partner_ids"]}},select:{key:true,value:true}}):[],
       events:has("activity.shop")||has("activity.own")?await tx.teamEvent.findMany({where:{...where,...(has("activity.shop")?{}:{actorId:session.accountId})},select:{action:true,result:true,createdAt:true},orderBy:{createdAt:"desc"},take:50}):[]

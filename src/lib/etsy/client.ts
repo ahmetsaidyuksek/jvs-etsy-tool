@@ -173,6 +173,14 @@ export type EtsyTestOverrides = {
   rateLimiter?: RateLimiter;
 };
 
+export function maskBuyer(name: unknown, email: unknown) {
+  const initial = (value: unknown) => typeof value === "string" ? value.trim().match(/^\p{L}/u)?.[0] : null;
+  const first = initial(name);
+  const contact = initial(email);
+  if (!first && !contact) return null;
+  return [first && first + "•••", contact && contact + "•••@•••"].filter(Boolean).join(" · ");
+}
+
 export class RealEtsyApi implements EtsyApi {
   private readonly testOverrides: EtsyTestOverrides | undefined;
 
@@ -494,6 +502,17 @@ export class RealEtsyApi implements EtsyApi {
       query: { min_created: Math.max(0, Math.floor(minCreated)), limit: Math.min(Math.max(limit, 1), 100), sort_on: "created", sort_order: "asc" },
     });
     return r.results ?? [];
+  }
+
+  // Keep receipt details transient. Only a masked initial crosses this method.
+  async getMaskedBuyer(receiptId: string) {
+    if (!/^[1-9][0-9]{0,18}$/.test(receiptId)) throw new Error("Invalid receipt");
+    const row = await this.request<{ receipt_id: number; shop_id?: number; name?: string; buyer_email?: string }>(
+      `/shops/${this.requireShopId()}/receipts/${receiptId}`,
+    );
+    this.checkShop(row);
+    if (String(row.receipt_id) !== receiptId) throw new Error("Invalid receipt");
+    return maskBuyer(row.name, row.buyer_email);
   }
 
   async getReceiptsPage(minCreated: number, maxCreated: number, offset: number, limit = 100) {

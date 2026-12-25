@@ -1,3 +1,5 @@
+import { assignedResources } from "./assigned-resources";
+import { assignedGeneration } from "./assigned-generation";
 export const team = {
   title: "Team & Access",
   members: "Members",
@@ -66,7 +68,13 @@ export const team = {
   inactive: "Archived",
   confirm: "Confirm",
   noShops: "Connect a shop first.",
-  unavailable: "Only actions supported in the member workspace are available. Etsy publishing stays locked.",
+  unavailable: assignedGeneration.en.note,
+  shipping: assignedResources.en.shipping,
+  returns: assignedResources.en.returns,
+  readiness: assignedResources.en.readiness,
+  partners: assignedResources.en.partners,
+  previewSync: assignedGeneration.en.preview,
+  generateListing: assignedGeneration.en.title,
   latest: "Latest 100 events",
   own: "You",
   assign: "Manage access",

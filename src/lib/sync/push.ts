@@ -235,7 +235,7 @@ function imageFileName(meta: MediaMeta, index: number, ext: string): string {
  * Tek yurutucu: gercek gonderim ve deneme AYNI kodu calistirir; yalnizca "ops" farklidir. Boylece deneme planindaki
  * istek sirasi gercek gonderimle ayni olur. dry=true iken Etsy'ye yazma ve veritabani yazimi yoktur (okumalar yapilir).
  */
-async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<PushPlan> {
+async function drive(localId: string, deps: PushDeps, dry: boolean, draft?: { input?: CreateDraftListingInput }): Promise<PushPlan> {
   const { api, media } = deps;
   const { shop: target } = await selectedShop();
   if (deps.shopId !== target.etsyShopId) throw new SyncError("Shop selection changed.");
@@ -457,6 +457,7 @@ async function drive(localId: string, deps: PushDeps, dry: boolean): Promise<Pus
     await runStep("listing", async () => {
       if (!resolved.create) throw new SyncError("Could not prepare listing data.");
       if (etsyId == null) {
+        if (dry && draft) draft.input = resolved.create;
         etsyId = await ops.createDraftListing(resolved.create);
         if (!dry) await recordEtsyListingCreated(localId, etsyId); // sonraki adimlar basarisiz olsa da kopya olusmasin
       } else {
@@ -788,3 +789,13 @@ export function buildPushPlan(localId: string, deps: PushDeps): Promise<PushPlan
   return drive(localId, deps, true);
 }
 
+
+
+// Internal only. Delegated access can create the initial draft, never execute
+// the rest of the owner's update, upload or translation pipeline.
+export async function prepareNewDraft(id: string, deps: PushDeps) {
+  const draft: { input?: CreateDraftListingInput } = {};
+  const plan = await drive(id, deps, true, draft);
+  if (!plan.ok || !plan.isNew || !draft.input) throw new SyncError("Draft is not ready.");
+  return draft.input;
+}

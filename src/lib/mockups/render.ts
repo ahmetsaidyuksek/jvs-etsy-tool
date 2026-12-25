@@ -61,6 +61,7 @@ function prescale(
   image: DrawableImage,
   destW: number,
   destH: number,
+  canvasFactory: typeof makeCanvas,
 ): { source: CanvasImageSource; w: number; h: number; dispose: () => void } {
   let source = image.source;
   let w = image.width;
@@ -69,7 +70,7 @@ function prescale(
   while (w > 2 * destW && h > 2 * destH && w > 1 && h > 1) {
     const nw = Math.max(1, Math.ceil(w / 2));
     const nh = Math.max(1, Math.ceil(h / 2));
-    const c = makeCanvas(nw, nh);
+    const c = canvasFactory(nw, nh);
     const cctx = getCtx(c);
     cctx.imageSmoothingEnabled = true;
     cctx.imageSmoothingQuality = "high";
@@ -96,7 +97,7 @@ const SEAM_PX = 0.6;
 const edgeLen = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Tek tasarimi hedef tuvale gercekci cizer: perspektif/donme + kumas golgesi + kirisik. */
-function drawItem(ctx: Ctx2D, blankCtx: Ctx2D, width: number, height: number, area: PrintArea, image: DrawableImage): void {
+function drawItem(ctx: Ctx2D, blankCtx: Ctx2D, width: number, height: number, area: PrintArea, image: DrawableImage, canvasFactory:typeof makeCanvas): void {
   const corners = placeDesignCorners(area, width, height, image.width, image.height);
   if (!corners) return;
   const shading = Math.min(1, Math.max(0, areaShading(area)));
@@ -143,8 +144,8 @@ function drawItem(ctx: Ctx2D, blankCtx: Ctx2D, width: number, height: number, ar
   const mesh = buildMesh(local, meshSizeFor(shorter), displace);
   if (!mesh) return;
 
-  const src = prescale(image, topW, sideH);
-  const layer = makeCanvas(rw, rh);
+  const src = prescale(image, topW, sideH, canvasFactory);
+  const layer = canvasFactory(rw, rh);
   try {
     const lctx = getCtx(layer);
     lctx.imageSmoothingEnabled = true;
@@ -204,6 +205,7 @@ function drawItem(ctx: Ctx2D, blankCtx: Ctx2D, width: number, height: number, ar
 export function composeToCanvas(
   target: AnyCanvas,
   args: { blank: DrawableImage; items: { area: PrintArea; image: DrawableImage }[]; width: number; height: number },
+  canvasFactory: typeof makeCanvas = makeCanvas,
 ): void {
   const { width, height } = args;
   target.width = width;
@@ -217,11 +219,11 @@ export function composeToCanvas(
   ctx.drawImage(args.blank.source, 0, 0, width, height);
   if (args.items.length === 0) return;
   // Golge/kirisik her zaman yalin bos mockup'tan okunur: ayri bir kopya tutulur.
-  const blankCopy = makeCanvas(width, height);
+  const blankCopy = canvasFactory(width, height);
   try {
     const bctx = getCtx(blankCopy, true);
     bctx.drawImage(target as CanvasImageSource, 0, 0);
-    for (const { area, image } of args.items) drawItem(ctx, bctx, width, height, area, image);
+    for (const { area, image } of args.items) drawItem(ctx, bctx, width, height, area, image, canvasFactory);
   } finally {
     freeCanvas(blankCopy);
   }

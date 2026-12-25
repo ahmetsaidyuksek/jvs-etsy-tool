@@ -42,7 +42,9 @@ function noColorsReason(inkTone: InkTone): string {
  * (3) ilan olustur. Benzersizlik (skuId, profileId) veritabaninda da zorunludur;
  * yaris durumunda P2002 "zaten var" sayilir. Yalnizca durumu "ready" olan SKU'lar kullanilabilir.
  */
-export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraftsOutcome> {
+export async function createDrafts(input: CreateDraftsInput,
+  save: (draft: Parameters<typeof createListing>[0])=>Promise<{id:string}> = createListing,
+): Promise<CreateDraftsOutcome> {
   const parsed = createDraftsSchema.safeParse(input);
   if (!parsed.success) throw new DraftError(parsed.error.issues[0]?.message ?? "Invalid request.");
   await selectedShop();
@@ -121,7 +123,7 @@ export async function createDrafts(input: CreateDraftsInput): Promise<CreateDraf
       usedSkus.add(listingSku);
 
       try {
-        const created = await createListing({ ...base, sku: listingSku });
+        const created = await save({ ...base, sku: listingSku });
         outcome.created++;
         outcome.ids.push(created.id);
         existingKeys.add(`${sku.id}|${profile.id}`);
