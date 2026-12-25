@@ -1,7 +1,7 @@
 import "server-only";
 import { getBusinessScope } from "@/lib/business-scope";
 
-import { getAccessToken, getConnectionInfo, setRootFolder } from "./connection";
+import { getRequestToken, requireDriveOwner, storageRoot, setRootFolder } from "./connection";
 import { DriveError, NOT_CONNECTED } from "./errors";
 import { getGoogleConfig } from "./oauth";
 
@@ -47,6 +47,13 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type Query = Record<string, string | number | boolean | undefined>;
 
+async function checkFileWrite() {
+  const { delegated } = await getBusinessScope();
+  if (delegated && !["designs.upload", "profiles.generate", "resources.copy"].includes(delegated.permission)) {
+    throw new DriveError("File write denied.", 403);
+  }
+}
+
 type RequestOptions = {
   method?: "GET" | "POST" | "PATCH";
   query?: Query;
@@ -62,10 +69,11 @@ type RequestOptions = {
  */
 async function request(url: URL, opts: RequestOptions = {}): Promise<Response> {
   const method = opts.method ?? "GET";
+  if (method !== "GET") await checkFileWrite();
   const maxRetries = method === "GET" ? 3 : 0;
   let refreshed = false;
   for (let attempt = 0; ; attempt++) {
-    const token = await getAccessToken(refreshed);
+    const token = await getRequestToken(refreshed);
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, ...opts.headers };
     if (opts.json !== undefined) headers["Content-Type"] = "application/json; charset=UTF-8";
     let res: Response;
@@ -104,11 +112,17 @@ function apiUrl(path: string, query: Query = {}): URL {
 }
 
 /** Drive v3 GET isteği (429/5xx'te en fazla 3 yeniden deneme). Başarısız yanıtta DriveError fırlatır. */
-export function driveFetch(path: string, query: Query = {}): Promise<Response> {
+export async function driveFetch(path: string, query: Query = {}): Promise<Response> {
+  if ((await getBusinessScope()).delegated) throw new DriveError("Owner access required.", 403);
   return request(apiUrl(path, query));
 }
 
 export async function driveJson<T>(path: string, query: Query = {}, opts: Omit<RequestOptions, "query"> = {}): Promise<T> {
+  if ((await getBusinessScope()).delegated) throw new DriveError("Owner access required.", 403);
+  return fileRequest<T>(path, query, opts);
+}
+
+async function fileRequest<T>(path: string, query: Query = {}, opts: Omit<RequestOptions, "query"> = {}): Promise<T> {
   return (await request(apiUrl(path, query), opts)).json() as Promise<T>;
 }
 
@@ -138,20 +152,34 @@ function assertId(id: string): string {
 
 // --- Okuma ------------------------------------------------------------------------
 
+export async function probeWorkspaceRoot() {
+  const scope = await getBusinessScope();
+  if (scope.delegated?.permission !== "settings.view") {
+    throw new DriveError("Status check unavailable.", 403);
+  }
+  const id = (await storageRoot())?.rootFolderId;
+  if (!id) return null;
+  return fileRequest<Pick<DriveFile, "trashed" | "mimeType">>(`/files/${encodeURIComponent(assertId(id))}`, {
+    fields: "trashed,mimeType", supportsAllDrives: true,
+  });
+}
+
 export async function getFile(id: string, fields = "id,name,mimeType,trashed,webViewLink"): Promise<DriveFile> {
-  return driveJson<DriveFile>(`/files/${encodeURIComponent(assertId(id))}`, { fields, supportsAllDrives: true });
+  await checkFileWrite();
+  return fileRequest<DriveFile>(`/files/${encodeURIComponent(assertId(id))}`, { fields, supportsAllDrives: true });
 }
 
 export async function listChildren(
   parentId: string,
   opts: { foldersOnly?: boolean; fields?: string } = {},
 ): Promise<DriveFile[]> {
+  if ((await getBusinessScope()).delegated) throw new DriveError("Owner access required.", 403);
   const q = [`'${esc(assertId(parentId))}' in parents`, "trashed=false"];
   if (opts.foldersOnly) q.push(`mimeType='${FOLDER_MIME}'`);
   const out: DriveFile[] = [];
   let pageToken: string | undefined;
   do {
-    const page = await driveJson<{ files?: DriveFile[]; nextPageToken?: string }>("/files", {
+    const page = await fileRequest<{ files?: DriveFile[]; nextPageToken?: string }>("/files", {
       q: q.join(" and "),
       fields: `nextPageToken,files(${opts.fields ?? "id,name,mimeType,size,modifiedTime"})`,
       pageSize: 200,
@@ -174,7 +202,7 @@ async function thumbnailLinkOf(fileId: string, fresh: boolean): Promise<string |
   const key = (await getBusinessScope()).workspaceId + ":" + fileId;
   const hit = thumbLinks.get(key);
   if (!fresh && hit && Date.now() - hit.at < THUMB_LINK_TTL_MS) return hit.link;
-  const meta = await driveJson<{ thumbnailLink?: string }>(`/files/${encodeURIComponent(assertId(fileId))}`, {
+  const meta = await fileRequest<{ thumbnailLink?: string }>(`/files/${encodeURIComponent(assertId(fileId))}`, {
     fields: "thumbnailLink",
     supportsAllDrives: true,
   });
@@ -186,6 +214,7 @@ async function thumbnailLinkOf(fileId: string, fresh: boolean): Promise<string |
 
 /** Dosyanın Google tarafından üretilen küçük resmi (yoksa null). Boyut son ekini istenen boyuta çevirir. */
 export async function getFileThumbnail(fileId: string, size: number, fresh = false): Promise<{ body: ArrayBuffer; contentType: string } | null> {
+  if ((await getBusinessScope()).delegated) throw new DriveError("Owner access required.", 403);
   const link = await thumbnailLinkOf(fileId, fresh);
   if (!link) return null;
   let url: URL;
@@ -198,7 +227,7 @@ export async function getFileThumbnail(fileId: string, size: number, fresh = fal
   if (url.protocol !== "https:" || !/(^|\.)(googleusercontent|ggpht)\.com$/.test(url.hostname)) return null;
   const px = Math.min(1600, Math.max(100, Math.round(size)));
   const sized = /=s\d+/.test(link) ? link.replace(/=s\d+/, `=s${px}`) : `${link}=s${px}`;
-  const token = await getAccessToken();
+  const token = await getRequestToken();
   const res = await fetch(sized, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
   if (!res.ok) {
     await res.body?.cancel().catch(() => undefined);
@@ -215,7 +244,11 @@ export async function downloadFile(
 ): Promise<{ body: Buffer; contentType: string }> {
   const limit = Math.min(maxBytes, MAX_VIDEO_DOWNLOAD_BYTES);
   const tooBig = () => new DriveError(`File exceeds ${Math.round((limit / 1024 / 1024) * 10) / 10} MB.`);
-  const res = await driveFetch(`/files/${encodeURIComponent(assertId(fileId))}`, { alt: "media", supportsAllDrives: true });
+  const { delegated } = await getBusinessScope();
+  if (delegated && !["designs.download", "mockups.download", "profiles.generate", "listings.push"].includes(delegated.permission)) {
+    throw new DriveError("File access denied.", 403);
+  }
+  const res = await request(apiUrl(`/files/${encodeURIComponent(assertId(fileId))}`, { alt: "media", supportsAllDrives: true }));
   const declared = Number(res.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > limit) {
     await res.body?.cancel().catch(() => undefined);
@@ -235,15 +268,17 @@ export async function downloadFile(
     }
     chunks.push(value);
   }
+  await delegated?.recheck();
   return { body: Buffer.concat(chunks), contentType: res.headers.get("content-type") ?? "application/octet-stream" };
 }
 
 // --- Yazma (drive.file kapsamı: yalnızca uygulamanın oluşturduğu dosya/klasörler) --------
 
 export async function createFolder(name: string, parentId?: string): Promise<DriveFile> {
+  if (!parentId && (await getBusinessScope()).delegated) throw new DriveError("Parent required.", 403);
   const clean = name.trim();
   if (!clean || clean.length > 255) throw new DriveError("Folder name must be 1–255 characters.", 400);
-  return driveJson<DriveFile>(
+  return fileRequest<DriveFile>(
     "/files",
     { fields: "id,name,webViewLink", supportsAllDrives: true },
     {
@@ -254,9 +289,10 @@ export async function createFolder(name: string, parentId?: string): Promise<Dri
 }
 
 export async function renameFile(id: string, name: string): Promise<DriveFile> {
+  if ((await getBusinessScope()).delegated) throw new DriveError("Owner access required.", 403);
   const clean = name.trim();
   if (!clean || clean.length > 255) throw new DriveError("Name must be 1–255 characters.", 400);
-  return driveJson<DriveFile>(
+  return fileRequest<DriveFile>(
     `/files/${encodeURIComponent(assertId(id))}`,
     { fields: "id,name", supportsAllDrives: true },
     { method: "PATCH", json: { name: clean } },
@@ -265,7 +301,8 @@ export async function renameFile(id: string, name: string): Promise<DriveFile> {
 
 /** Dosya/klasörü bir üst klasörden diğerine taşır (addParents/removeParents). Silme yok; drive.file: yalnızca uygulamanın oluşturdukları. */
 export async function moveFile(id: string, newParentId: string, oldParentId: string): Promise<void> {
-  await driveJson(
+  if ((await getBusinessScope()).delegated) throw new DriveError("Owner access required.", 403);
+  await fileRequest(
     `/files/${encodeURIComponent(assertId(id))}`,
     {
       addParents: assertId(newParentId),
@@ -284,7 +321,7 @@ export async function moveFile(id: string, newParentId: string, oldParentId: str
 export async function copyFile(id: string, name: string, parentId: string): Promise<DriveFile> {
   const clean = name.trim();
   if (!clean || clean.length > 255) throw new DriveError("Name must be 1–255 characters.", 400);
-  return driveJson<DriveFile>(
+  return fileRequest<DriveFile>(
     `/files/${encodeURIComponent(assertId(id))}/copy`,
     { fields: "id,name,mimeType,size,parents", supportsAllDrives: true },
     { method: "POST", json: { name: clean, parents: [assertId(parentId)] } },
@@ -293,7 +330,7 @@ export async function copyFile(id: string, name: string, parentId: string): Prom
 
 /** Dosya/klasörü çöpe taşır (kalıcı silme yok; Drive çöpünden geri alınabilir). */
 export async function trashFile(id: string): Promise<void> {
-  await driveJson(
+  await fileRequest(
     `/files/${encodeURIComponent(assertId(id))}`,
     { fields: "id,trashed", supportsAllDrives: true },
     { method: "PATCH", json: { trashed: true } },
@@ -302,7 +339,8 @@ export async function trashFile(id: string): Promise<void> {
 
 /** Çöpe taşınmış dosya/klasörü geri alır (Silinenler'den geri yükleme). Çöpte değilse zararsızdır. */
 export async function untrashFile(id: string): Promise<void> {
-  await driveJson(
+  if ((await getBusinessScope()).delegated) throw new DriveError("Owner access required.", 403);
+  await fileRequest(
     `/files/${encodeURIComponent(assertId(id))}`,
     { fields: "id,trashed", supportsAllDrives: true },
     { method: "PATCH", json: { trashed: false } },
@@ -311,7 +349,8 @@ export async function untrashFile(id: string): Promise<void> {
 
 /** Üst klasörün altında adı eşleşen (çöpte olmayan) klasör; drive.file nedeniyle yalnızca uygulamanın oluşturdukları bulunur. */
 export async function findChildFolderByName(parentId: string, name: string): Promise<DriveFile | null> {
-  const res = await driveJson<{ files?: DriveFile[] }>("/files", {
+  await checkFileWrite();
+  const res = await fileRequest<{ files?: DriveFile[] }>("/files", {
     q: `mimeType='${FOLDER_MIME}' and trashed=false and name='${esc(name.trim())}' and '${esc(assertId(parentId))}' in parents`,
     fields: "files(id,name,webViewLink)",
     pageSize: 1,
@@ -330,19 +369,23 @@ export async function ensureFolderPath(parentId: string, name: string): Promise<
  * "JVS - Listing Tool" klasörünü oluşturup kimliğini bağlantı kaydına yazar.
  */
 export async function ensureRootFolder(): Promise<{ id: string; name: string; created: boolean }> {
-  const info = await getConnectionInfo();
+  const { delegated } = await getBusinessScope();
+  await checkFileWrite();
+  const info = await storageRoot();
   if (!info) throw new DriveError(NOT_CONNECTED);
   if (info.rootFolderId) {
     try {
       const f = await getFile(info.rootFolderId, "id,name,trashed");
       if (!f.trashed) {
-        if (f.name !== info.rootFolderName) await setRootFolder(f.id, f.name);
+        if (!delegated && f.name !== info.rootFolderName) await setRootFolder(f.id, f.name);
         return { id: f.id, name: f.name, created: false };
       }
     } catch (err) {
       if (!(err instanceof DriveError && err.status === 404)) throw err;
     }
   }
+  // Only an owner can choose or replace a missing workspace root.
+  if (delegated) throw new DriveError(NOT_CONNECTED);
   const folder = await createFolder(ROOT_FOLDER_NAME);
   await setRootFolder(folder.id, folder.name);
   return { id: folder.id, name: folder.name, created: true };
@@ -359,7 +402,12 @@ export async function ensureRootFolder(): Promise<{ id: string; name: string; cr
  * Oturum açılırken `Origin` başlığı zorunludur: Google, döndürdüğü yükleme adresine tarayıcının
  * çapraz kaynaktan (CORS) PUT yapabilmesi için bu kaynağı (uygulamanın origin'i) oturuma bağlar.
  */
-export async function createResumableUpload(args: {
+export async function createResumableUpload(args: Parameters<typeof startUpload>[0]) {
+  await requireDriveOwner();
+  return startUpload(args);
+}
+
+async function startUpload(args: {
   name: string;
   parentId: string;
   mimeType: string;
@@ -426,6 +474,7 @@ export async function uploadSmallFile(args: {
   const name = args.name.trim();
   if (!name || name.length > 255) throw new DriveError("File name must be 1–255 characters.", 400);
   if (args.data.byteLength > 10 * 1024 * 1024) throw new DriveError("File exceeds 10 MB.", 400);
+  await checkFileWrite();
   const boundary = `bkp${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
   const meta = JSON.stringify({ name, parents: [assertId(args.parentId)] });
   const CRLF = String.fromCharCode(13, 10);
@@ -440,7 +489,7 @@ export async function uploadSmallFile(args: {
   url.searchParams.set("fields", "id,name,size,modifiedTime");
   let refreshed = false;
   for (;;) {
-    const token = await getAccessToken(refreshed);
+    const token = await getRequestToken(refreshed);
     let res: Response;
     try {
       res = await fetch(url, {
@@ -468,7 +517,8 @@ export async function uploadSmallFile(args: {
  */
 export async function uploadServerFile(args: { name: string; parentId: string; mimeType: string; data: Uint8Array }): Promise<{ id: string }> {
   if (args.data.byteLength <= 5 * 1024 * 1024) return { id: (await uploadSmallFile(args)).id };
-  const { uploadUrl } = await createResumableUpload({ name: args.name, parentId: args.parentId, mimeType: args.mimeType, size: args.data.byteLength, origin: "http://localhost" });
+  const { uploadUrl } = await startUpload({ name: args.name, parentId: args.parentId, mimeType: args.mimeType, size: args.data.byteLength, origin: "http://localhost" });
+  await (await getBusinessScope()).delegated?.recheck();
   const res = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": args.mimeType }, body: Buffer.from(args.data) });
   if (!res.ok) throw new DriveError(`Drive rejected the upload (${res.status}).`, res.status);
   const body = (await res.json().catch(() => ({}))) as { id?: string };

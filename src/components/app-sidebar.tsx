@@ -101,7 +101,7 @@ export function SidebarNav({ switcher, shops, selectedId, legacyBusiness=false, 
       byPath("/catalog"), byPath("/colors"),
       { href: "/library?view=CatalogSupplier", label: "Suppliers & Partners", labelKey: "shopGroups.partners", icon: Truck },
       { href: "/library", label: "Shared Library", labelKey: "shopGroups.library", icon: Library },
-      { href: "/settings#drive", label: "Google Drive", labelKey: "shopGroups.drive", icon: HardDrive },
+      { href: "/settings?tab=drive", label: "Google Drive", labelKey: "shopGroups.drive", icon: HardDrive },
     ]},
     { id: "system", pinnedBottom: true, items: [
       { href: "/workspace", label: "Workspace", labelKey: "shops.workspaceShops", icon: Store },

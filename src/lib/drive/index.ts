@@ -1,6 +1,9 @@
 import "server-only";
 export * from "./client";
-export * from "./connection";
+export {
+  disconnectGoogle, driveLinked, getAccessToken, getAccessTokenInfo, getConnectionInfo,
+  saveGoogleConnection, setRootFolder, type GoogleConnectionInfo,
+} from "./connection";
 export * from "./errors";
 export * from "./oauth";
 export * from "./parse";

@@ -37,17 +37,22 @@ async function prepareCover(skuId:string,profileId:string,drive:typeof storage){
   const template=plan.mockups.find(m=>m.id===job?.mockupId);
   if(!template||!job||plan.listing||listingBudget(plan.fixedPhotos.length,1).over)throw Error("Incompatible composition");
   const {renderAssignedCover}=await import("./render");
-  const data=await renderAssignedCover(template,job,plan.badges,async source=>(await drive.downloadFile(source,32*1024*1024)).body);
+  const scope=await getBusinessScope();
+  const {recheck}=scope.delegated!;
+  const data=await renderAssignedCover(template,job,plan.badges,async source=>{
+    await recheck();
+    return (await drive.downloadFile(source,32*1024*1024)).body;
+  });
   const media=await prisma.profileMedia.findMany({where:{profileId,status:"uploaded",driveFileId:{not:null}},select:{id:true,driveFileId:true}});
   const byId=new Map(media.map(m=>[m.id,m.driveFileId]));
   const fixed=plan.fixedPhotos.map(m=>m.driveFileId??byId.get(m.id)).filter((v):v is string=>!!v);
   const sku=await prisma.sku.findUniqueOrThrow({where:{id:skuId},select:{section:{select:{categoryId:true}}}});
-  const scope=await getBusinessScope();
-  await scope.delegated!.recheck();
+  await recheck();
   const root=await drive.ensureCategoryFolder(sku.section.categoryId);
   const parent=await drive.ensureFolderPath(root,"Generated Listings");
   const folder=await drive.ensureFolderPath(parent.id,plan.sku.code);
   const fileName=generatedFileName(plan.sku.code,job.designNumber,job.colorValue,job.viewLabel,new Set());
+  await recheck();
   const {id:driveFileId}=await drive.uploadServerFile({name:fileName,parentId:folder.id,mimeType:"image/jpeg",data});
   return {driveFileId,fileName,sizeBytes:data.byteLength,job,fixed,position:plan.profile.fixedPhotosPosition,
     video:plan.video?byId.get(plan.video.id)??null:null};

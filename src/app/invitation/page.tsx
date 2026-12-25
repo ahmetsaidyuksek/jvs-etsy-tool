@@ -4,8 +4,10 @@ import { cookies } from "next/headers";
 import { getSession } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n/server";
 import { inviteCookie, reviewInvitation } from "@/lib/team/invite";
-import { labels, permissionName } from "@/lib/team/labels";
-import { summarize } from "@/lib/team/scope";
+import { labels } from "@/lib/team/labels";
+import {Mail} from "lucide-react";
+import {teamUI} from "@/lib/i18n/dictionaries/team-ui";
+import {InvitationSummary} from "./summary";
 import { Button } from "@/components/ui/button";
 import { Entry } from "./entry";
 import { respond } from "./actions";
@@ -13,7 +15,7 @@ import { respond } from "./actions";
 async function Review({failed}:{failed:boolean}) {
   const session = await getSession();
   const locale = await getLocale();
-  const d = labels[locale];
+  const d = labels[locale],t=teamUI[locale];
   const token = (await cookies()).get(inviteCookie)?.value;
   if(!session) return <>
     <p>{d.instruction}</p>
@@ -31,17 +33,16 @@ async function Review({failed}:{failed:boolean}) {
   </>;
   const {name,rows,shops,templates,id,expiresAt} = invitation;
   return <>
-    <h2 className="text-lg font-semibold">{name} · {session.email}</h2>
-    <p>{d.expires} {expiresAt.toLocaleString(locale,{timeZone:"UTC"})} UTC</p>
-    {rows.map(row=><article key={row.shopRecordId} className="rounded-xl border p-4 space-y-2">
-      <h3 className="font-semibold">{shops.find(s=>s.id===row.shopRecordId)?.name ?? "#"+shops.find(s=>s.id===row.shopRecordId)?.etsyShopId}</h3>
-      <p>{templates.find(t=>t.id===row.roleId)?.name || d.custom} · {row.expiresAt ? new Date(row.expiresAt).toUTCString() : d.permanent}</p>
-      <ul>{summarize(row,templates).keys.map(key=><li key={key}>{permissionName(d,key)}</li>)}</ul>
-    </article>)}
-    <p className="text-muted-foreground">{d.ignore}</p>
-    <form action={respond} className="flex flex-wrap gap-2">
+    <section className="space-y-1.5">
+      <h2 className="break-words text-xl font-semibold">{name}</h2>
+      <p className="break-all text-muted-foreground">{session.email}</p>
+    </section>
+    <InvitationSummary locale={locale} rows={rows} shops={shops} templates={templates}/>
+    {rows.some(row=>row.roleId==="fixed:admin") && <p className="font-medium">{t.adminNote}</p>}
+    <p className="text-xs text-muted-foreground">{d.expires} <time dateTime={expiresAt.toISOString()}>{expiresAt.toLocaleString(locale,{timeZone:"UTC",dateStyle:"medium",timeStyle:"short"})} UTC</time></p>
+    <form action={respond} className="flex flex-wrap items-center gap-2 border-t pt-4">
       <input type="hidden" name="id" value={id}/>
-      <Button name="decision" value="accepted" type="submit">{d.accept}</Button>
+      <Button className="h-10 px-4" name="decision" value="accepted" type="submit">{d.accept}</Button>
       <Button name="decision" value="declined" type="submit" variant="outline">{d.decline}</Button>
     </form>
   </>;
@@ -49,10 +50,15 @@ async function Review({failed}:{failed:boolean}) {
 
 type Params = Promise<{error?:string}>;
 async function Invitation({searchParams}:{searchParams:Params}) {
-  const d = labels[await getLocale()];
-  return <main className="mx-auto my-14 max-w-xl space-y-4 rounded-xl border bg-card p-6 text-sm">
-    <h1 className="text-2xl font-semibold">{d.reviewInvite}</h1>
+  const locale=await getLocale();
+  const d=labels[locale];
+  return <main className="mx-auto my-6 max-w-xl px-4 text-sm sm:my-16">
+    <div className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
+      <h1 className="flex items-center gap-2 font-semibold text-muted-foreground">
+        <Mail className="size-4"/>{teamUI[locale].acceptTitle}
+      </h1>
     <Entry loading={d.loading} error={d.error}><Review failed={!!(await searchParams).error}/></Entry>
+    </div>
   </main>;
 }
 export default function Page({searchParams}:{searchParams:Params}) {

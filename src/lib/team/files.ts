@@ -118,6 +118,7 @@ export function assignedDownload(session:AuthSession,id:string,type:unknown,inpu
     const {driveFileId,fileName}=await fileRef(access,action,record);
     if(!driveFileId)throw conflict();
     const {recheck}=await boundary();
+    await recheck();
     const {body}=await client.downloadFile(driveFileId,100*1024*1024);
     await recheck();
     if((await fileRef(access,action,record)).driveFileId!==driveFileId)throw conflict();

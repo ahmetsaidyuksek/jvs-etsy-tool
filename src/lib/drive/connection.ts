@@ -15,7 +15,32 @@ export type GoogleConnectionInfo = {
   rootFolderName: string | null;
 };
 
+// A delegate has no owner session, even when their own workspace has Drive.
+export async function requireDriveOwner() {
+  const scope = await getBusinessScope();
+  if (scope.delegated || !scope.session || scope.session.role !== "owner" ||
+      scope.session.workspaceId !== scope.workspaceId || scope.session.accountId !== scope.accountId) {
+    throw new DriveError("Workspace owner required.", 403);
+  }
+}
+
+// Used for folder routing on the server. Members must never receive the
+// connection details or an access token via a client component or action.
+export async function storageRoot() {
+  const { delegated } = await getBusinessScope();
+  if (delegated) await delegated.recheck();
+  return prisma.googleConnection.findUnique({
+    where: { id: ID },
+    select: { rootFolderId: true, rootFolderName: true },
+  });
+}
+
+export async function driveLinked(): Promise<boolean> {
+  return !!(await prisma.googleConnection.findUnique({ where: { id: ID }, select: { id: true } }));
+}
+
 export async function getConnectionInfo(): Promise<GoogleConnectionInfo | null> {
+  if ((await getBusinessScope()).delegated) throw new DriveError("Workspace owner required.", 403);
   return prisma.googleConnection.findUnique({
     where: { id: ID },
     select: { email: true, scopes: true, rootFolderId: true, rootFolderName: true },
@@ -29,6 +54,7 @@ export async function saveGoogleConnection(args: {
   expiresInSec: number;
   scopes: string;
 }): Promise<void> {
+  await requireDriveOwner();
   const data = {
     email: args.email,
     accessToken: encrypt(args.accessToken),
@@ -40,11 +66,13 @@ export async function saveGoogleConnection(args: {
 }
 
 export async function setRootFolder(id: string, name: string): Promise<void> {
+  await requireDriveOwner();
   await prisma.googleConnection.update({ where: { id: ID }, data: { rootFolderId: id, rootFolderName: name } });
 }
 
 /** Önce (en iyi çaba) Google tarafında yetkiyi iptal eder, sonra satırı siler. Drive'daki dosyalar kalır. */
 export async function disconnectGoogle(): Promise<void> {
+  await requireDriveOwner();
   const row = await prisma.googleConnection.findUnique({ where: { id: ID } });
   if (row) {
     try {
@@ -89,14 +117,29 @@ async function loadAndRefresh(force: boolean): Promise<string> {
 
 /** Geçerli erişim jetonu; 60 sn'den az kaldıysa yeniler. Eş zamanlı istekler tek yenilemeyi paylaşır. */
 export async function getAccessToken(force = false): Promise<string> {
-  const { workspaceId } = await getBusinessScope();
-  const pending = inflight.get(workspaceId);
-  if (pending) return pending;
-  const refresh = loadAndRefresh(force).finally(() => {
-    inflight.delete(workspaceId);
-  });
-  inflight.set(workspaceId, refresh);
-  return refresh;
+  await requireDriveOwner();
+  return getRequestToken(force);
+}
+
+export async function getRequestToken(force = false): Promise<string> {
+  const { workspaceId, delegated, shopRecordId, activeIds } = await getBusinessScope();
+  if (delegated) {
+    if (!shopRecordId || activeIds.length !== 1 || activeIds[0] !== shopRecordId ||
+        !["designs.upload", "designs.download", "mockups.download", "profiles.generate",
+          "resources.copy", "listings.push", "settings.view"].includes(delegated.permission)) {
+      throw new DriveError("Shop file access denied.", 403);
+    }
+    await delegated.recheck();
+  }
+  // Every caller checks its own assignment even when a refresh is shared.
+  let pending = inflight.get(workspaceId);
+  if (!pending) {
+    pending = loadAndRefresh(force).finally(() => { inflight.delete(workspaceId); });
+    inflight.set(workspaceId, pending);
+  }
+  const token = await pending;
+  if (delegated) await delegated.recheck();
+  return token;
 }
 
 /**
@@ -104,6 +147,7 @@ export async function getAccessToken(force = false): Promise<string> {
  * Kalan süre `minRemainingMs`'den azsa önce yenilenir. Jeton yalnızca drive.file kapsamlıdır.
  */
 export async function getAccessTokenInfo(minRemainingMs = 5 * 60_000): Promise<{ token: string; expiresAt: Date }> {
+  await requireDriveOwner();
   let token = await getAccessToken();
   let row = await prisma.googleConnection.findUnique({ where: { id: ID }, select: { expiresAt: true } });
   if (!row) throw new DriveError(NOT_CONNECTED);

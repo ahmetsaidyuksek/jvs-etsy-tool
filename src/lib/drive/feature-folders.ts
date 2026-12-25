@@ -11,7 +11,7 @@ import { PROFILES_FOLDER_NAME } from "@/lib/profile-media/types";
 export const CATALOG_MEDIA_FOLDER_NAME = "Catalog Images";
 import { DriveError } from "./errors";
 import { ensureFolderPath, ensureRootFolder, findChildFolderByName, getFile, moveFile, renameFile, FOLDER_MIME } from "./client";
-import { getConnectionInfo } from "./connection";
+import { getConnectionInfo, requireDriveOwner } from "./connection";
 import { FEATURE_FOLDER_KINDS, featureFolderKey, parseFeatureFolder, type FeatureFolderKind, type FeatureFolderSetting } from "./feature-folders-core";
 
 export { FEATURE_FOLDER_KINDS, type FeatureFolderKind, type FeatureFolderSetting };
@@ -48,7 +48,7 @@ async function usableCustom(kind: FeatureFolderKind): Promise<FeatureFolderSetti
   try {
     const f = await getFile(custom.id, "id,name,mimeType,trashed");
     if (f.trashed || f.mimeType !== FOLDER_MIME) return null;
-    if (f.name !== custom.name) await saveSetting(kind, { id: f.id, name: f.name });
+    if (f.name !== custom.name && !(await getBusinessScope()).delegated) await saveSetting(kind, { id: f.id, name: f.name });
     return { id: f.id, name: f.name };
   } catch (err) {
     if (err instanceof DriveError && (err.status === 404 || err.status === 403)) return null;
@@ -73,16 +73,33 @@ async function categoryOrFirst(categoryId?: string | null): Promise<{ id: string
   return prisma.catalogCategory.findFirst({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true, name: true } });
 }
 
-/** <kok>/<ana tur> klasoru (gerekirse olusturulur); ana tur yoksa kok. */
-async function shopRoot(rootId:string){
-  const {shopRecordId}=await getBusinessScope();
-  if(!shopRecordId) return rootId;
-  const parent=await ensureFolderPath(rootId,"Shops");
-  return (await ensureFolderPath(parent.id,shopRecordId)).id;
+// The selected shop comes only from the business scope. File and folder
+// IDs already persisted on a resource are authoritative and stay in place.
+export async function storagePath(common = false): Promise<string[]> {
+  const { shopRecordId, delegated } = await getBusinessScope();
+  if (delegated && (!shopRecordId || common)) throw new DriveError("Select an assigned shop.", 403);
+  return common || !shopRecordId ? ["Shared Library"] : ["Shops", shopRecordId];
 }
+
+async function storageBase(rootId: string, common: boolean, create: boolean): Promise<string | null> {
+  let parent = rootId;
+  for (const name of await storagePath(common)) {
+    const folder = create ? await ensureFolderPath(parent, name) : await findChildFolderByName(parent, name);
+    if (!folder) return null;
+    parent = folder.id;
+  }
+  return parent;
+}
+
+async function ensureStorageBase(rootId: string, common: boolean) {
+  const base = await storageBase(rootId, common, true);
+  if (!base) throw new DriveError("Drive folder unavailable.");
+  return base;
+}
+
 export async function ensureCategoryFolder(categoryId?: string | null, common=false): Promise<string> {
   const root = await ensureRootFolder();
-  const base = common ? root.id : await shopRoot(root.id);
+  const base = await ensureStorageBase(root.id, common);
   const cat = await categoryOrFirst(categoryId);
   if (!cat) return base;
   return (await ensureFolderPath(base, categoryFolderName(cat.name))).id;
@@ -91,7 +108,10 @@ export async function ensureCategoryFolder(categoryId?: string | null, common=fa
 /** Yeni ana tur: <kok>/<ana tur> ve alt klasorleri (Profiles, Blank Mockups, Catalog Images, Designs) olusturulur. */
 export async function ensureCategoryTree(categoryId: string): Promise<void> {
   const base = await ensureCategoryFolder(categoryId);
-  for (const k of PER_CATEGORY_KINDS) await ensureFolderPath(base, FEATURE_DEFAULT_NAMES[k]);
+  for (const k of PER_CATEGORY_KINDS) {
+    const target = k === "catalog" ? await ensureCategoryFolder(categoryId, true) : base;
+    await ensureFolderPath(target, FEATURE_DEFAULT_NAMES[k]);
+  }
   await ensureFolderPath(base, DESIGNS_FOLDER_NAME);
 }
 
@@ -99,8 +119,10 @@ export async function ensureCategoryTree(categoryId: string): Promise<void> {
 export async function renameCategoryFolder(oldName: string, newName: string): Promise<void> {
   const info = await getConnectionInfo();
   if (!info?.rootFolderId || categoryFolderName(oldName) === categoryFolderName(newName)) return;
-  const f = await findChildFolderByName(info.rootFolderId, categoryFolderName(oldName));
-  if (f && !(await findChildFolderByName(info.rootFolderId, categoryFolderName(newName)))) await renameFile(f.id, categoryFolderName(newName));
+  const base = await storageBase(info.rootFolderId, false, false);
+  if (!base) return;
+  const f = await findChildFolderByName(base, categoryFolderName(oldName));
+  if (f && !(await findChildFolderByName(base, categoryFolderName(newName)))) await renameFile(f.id, categoryFolderName(newName));
 }
 
 /** <kok>/<ana tur>/Designs */
@@ -121,7 +143,7 @@ export async function categoryIdOfModels(modelIds: readonly string[]): Promise<s
  */
 export async function ensureFeatureFolder(kind: FeatureFolderKind, categoryId?: string | null): Promise<string> {
   const custom = await usableCustom(kind);
-  if (custom) return kind==="profiles"||kind==="mockupLibrary" ? shopRoot(custom.id) : custom.id;
+  if (custom) return kind === "backups" ? custom.id : ensureStorageBase(custom.id, kind === "catalog");
   const base = PER_CATEGORY_KINDS.includes(kind) ? await ensureCategoryFolder(categoryId,kind==='catalog') : (await ensureRootFolder()).id;
   return (await ensureFolderPath(base, FEATURE_DEFAULT_NAMES[kind])).id;
 }
@@ -129,14 +151,15 @@ export async function ensureFeatureFolder(kind: FeatureFolderKind, categoryId?: 
 /** Klasor olusturmadan bakar (senkron plani icin): ozel klasor ya da kokteki varsayilan alt klasor; yoksa null. */
 export async function peekFeatureFolder(kind: FeatureFolderKind, categoryId?: string | null): Promise<string | null> {
   const custom = await getFeatureFolderSetting(kind);
-  if (custom) return custom.id;
+  if (custom) return kind === "backups" ? custom.id : storageBase(custom.id, kind === "catalog", false);
   const info = await getConnectionInfo();
   if (!info?.rootFolderId) return null;
   try {
-    let base: string | null = info.rootFolderId;
+    let base = kind === "backups" ? info.rootFolderId : await storageBase(info.rootFolderId, kind === "catalog", false);
+    if (!base) return null;
     if (PER_CATEGORY_KINDS.includes(kind)) {
       const cat = await categoryOrFirst(categoryId);
-      if (cat) base = (await findChildFolderByName(info.rootFolderId, categoryFolderName(cat.name)))?.id ?? null;
+      if (cat) base = (await findChildFolderByName(base, categoryFolderName(cat.name)))?.id ?? null;
     }
     if (!base) return null;
     return (await findChildFolderByName(base, FEATURE_DEFAULT_NAMES[kind]))?.id ?? null;
@@ -162,6 +185,7 @@ async function moveInto(id: string, targetId: string): Promise<"moved" | "skippe
  * profiller -> her profil klasoru; mockup sablonlari -> kutuphane dosyalari; yedekler -> tasinmaz (eski yedekler yerinde kalir).
  */
 export async function setFeatureFolder(kind: FeatureFolderKind, folderId: string, opts: { move: boolean }): Promise<SetFeatureFolderResult> {
+  await requireDriveOwner();
   const f = await getFile(folderId, "id,name,mimeType,trashed");
   if (f.mimeType !== FOLDER_MIME || f.trashed) throw new DriveError("Choose a valid folder.", 400);
   let moved = 0;
@@ -169,13 +193,14 @@ export async function setFeatureFolder(kind: FeatureFolderKind, folderId: string
   if (opts.move) {
     const ids: string[] =
       kind === "profiles"
-        ? (await prisma.listingProfile.findMany({ where: { driveFolderId: { not: null } }, select: { driveFolderId: true } })).map((p) => p.driveFolderId!)
+        ? (await prisma.listingProfile.findMany({ where: { homeShopId: (await getBusinessScope()).shopRecordId ?? "", driveFolderId: { not: null } }, select: { driveFolderId: true } })).map((p) => p.driveFolderId!)
         : kind === "mockupLibrary"
-          ? (await prisma.libraryMockup.findMany({ where: { driveFileId: { not: null } }, select: { driveFileId: true } })).map((m) => m.driveFileId!)
+          ? (await prisma.libraryMockup.findMany({ where: { homeShopId: (await getBusinessScope()).shopRecordId ?? "", driveFileId: { not: null } }, select: { driveFileId: true } })).map((m) => m.driveFileId!)
           : [];
+    const targetId = ids.length ? await ensureStorageBase(f.id, false) : f.id;
     for (const id of ids) {
       try {
-        if ((await moveInto(id, f.id)) === "moved") moved++;
+        if ((await moveInto(id, targetId)) === "moved") moved++;
       } catch {
         failed++;
       }
@@ -187,5 +212,6 @@ export async function setFeatureFolder(kind: FeatureFolderKind, folderId: string
 
 /** Ozel klasoru kaldirir: yeni dosyalar yeniden ana klasorun altindaki varsayilan alt klasore gider (mevcut dosyalar tasinmaz). */
 export async function clearFeatureFolder(kind: FeatureFolderKind): Promise<void> {
+  await requireDriveOwner();
   await saveSetting(kind, null);
 }

@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma, platformPrisma } from "@/lib/db";
 import { getBusinessScope } from "@/lib/business-scope";
-import { DriveError, ensureFolderPath, getConnectionInfo, renameFile, trashFile } from "@/lib/drive";
+import { DriveError, ensureFolderPath, driveLinked, renameFile, trashFile } from "@/lib/drive";
 import { SECTION_CODE_RE, formatSkuCode, nextFreeSkuNumber, pickFreeSkuNumbers, suggestSectionCode } from "./code";
 import { sectionCodeSchema, sectionNameSchema, type ReservedSku } from "./types";
 import { ensureDesignsFolder } from "@/lib/drive/feature-folders";
@@ -23,7 +23,7 @@ function driveMessage(err: unknown): string {
 }
 
 async function driveConnected(): Promise<boolean> {
-  return (await getConnectionInfo()) !== null;
+  return await driveLinked();
 }
 
 function parseName(name: string): string {

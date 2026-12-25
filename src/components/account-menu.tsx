@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { useRouter } from "@/lib/ux/router";
 import { Check, ChevronUp, Globe, LogOut, UserRound, Loader2, UserPlus, Users, ChevronsUpDown, ArrowLeftRight, Fingerprint, LayoutGrid } from "lucide-react";
 import { ownerLabels } from "@/lib/i18n/dictionaries/owner-workspace";
@@ -48,43 +49,38 @@ export function QuickMenu({items,pathname,onNavigate,desktop}:{items:NavItem[];p
 export function HeaderAccount({profile}:{profile:SidebarProfile}){
   const t=useT(), d=ownerLabels[useLocale()], router=useRouter();
   const {pending,run,labels}=useBrowserAccounts(profile.accounts);
+  const [switching,setSwitching]=useState(false);
   const first=profile.firstName.trim()||accountLabel(profile).split(" ")[0];
   const greeting=d.hello+", "+first;
   const popup="w-80 max-w-[calc(100vw-1.5rem)] rounded-xl p-2 shadow-xl";
-  const accounts=<>
+  return <div className="ml-1 flex min-w-0 items-center border-l pl-1.5 sm:ml-2 sm:pl-3">
+    <DropdownMenu onOpenChange={open=>{if(!open)setSwitching(false)}}>
+      <DropdownMenuTrigger render={<button type="button" className={cn(triggerClass,"min-w-0 px-1.5")} data-testid="header-account" title={greeting} aria-label={greeting}/>}>
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{Array.from(first)[0]?.toLocaleUpperCase()}</span>
+        <span className="hidden max-w-24 truncate min-[390px]:block sm:max-w-44">{greeting}</span>
+        <ChevronsUpDown className="hidden size-3.5 text-muted-foreground sm:block"/>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className={popup}>
     <div className="flex items-center gap-3 rounded-lg bg-primary/5 px-2.5 py-3"><AccountIdentity account={profile} current/></div>
+    <DropdownMenuSeparator/>
+    <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account")}><UserRound/>{d.profile}</DropdownMenuItem>
+    <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account/sessions")}><Fingerprint/>{d.sessions}</DropdownMenuItem>
+    <Languages/><DropdownMenuSeparator/>
+    <DropdownMenuItem closeOnClick={false} className={itemClass} onClick={()=>setSwitching(!switching)} aria-expanded={switching} data-testid="switch-account"><ArrowLeftRight/>{d.switch}<ChevronUp className={cn("ml-auto size-4",!switching&&"rotate-180")}/></DropdownMenuItem>
+    {switching && <div className="rounded-lg bg-muted/60 p-1">
     <div className="max-h-[32svh] overflow-y-auto">
       {profile.accounts.others.map(account=><DropdownMenuItem key={account.ref} disabled={pending}
         onClick={()=>run("switch",account.ref)} className={itemClass}><AccountIdentity account={account}/></DropdownMenuItem>)}
     </div>
     <DropdownMenuItem className={itemClass} onClick={()=>router.push("/login?add=1")}><UserPlus/>{labels.add}</DropdownMenuItem>
     <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account/browser")}><Users/>{labels.manage}</DropdownMenuItem>
-  </>;
-  return <div className="ml-1 flex shrink-0 items-center gap-0.5 border-l pl-1.5 sm:ml-2 sm:gap-1 sm:pl-3">
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<button type="button" className={cn(triggerClass,"px-1.5")} data-testid="header-account" title={greeting} aria-label={greeting}/>}>
-        <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{Array.from(first)[0]?.toLocaleUpperCase()}</span>
-        <span className="hidden max-w-36 truncate sm:block">{greeting}</span>
-        <ChevronsUpDown className="hidden size-3.5 text-muted-foreground sm:block"/>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} className={popup}>
-        <div className="flex gap-3 rounded-lg bg-primary/5 px-2.5 py-3"><AccountIdentity account={profile} current/></div>
-        <DropdownMenuSeparator/>
-        <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account")}><UserRound/>{d.profile}</DropdownMenuItem>
-        <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account/sessions")}><Fingerprint/>{d.sessions}</DropdownMenuItem>
-        <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account/browser")}><Users/>{labels.manage}</DropdownMenuItem>
-        <Languages/>
-        {!!profile.accounts.others.length&&<><DropdownMenuSeparator/><DropdownMenuItem variant="destructive" className={itemClass} disabled={pending} onClick={()=>run("all")}><LogOut/>{labels.all}</DropdownMenuItem></>}
-      </DropdownMenuContent>
+    </div>}
+    <DropdownMenuSeparator/>
+    <DropdownMenuItem variant="destructive" className={itemClass} data-testid="header-logout" disabled={pending} onClick={()=>run("logout")}>
+      {pending?<Loader2 className="animate-spin"/>:<LogOut/>}{t("header.logout")}
+    </DropdownMenuItem>
+    {!!profile.accounts.others.length&&<DropdownMenuItem variant="destructive" className={itemClass} disabled={pending} onClick={()=>run("all")}><LogOut/>{labels.all}</DropdownMenuItem>}
+    </DropdownMenuContent>
     </DropdownMenu>
-    <DropdownMenu>
-      <DropdownMenuTrigger render={<button type="button" className={triggerClass} title={d.switch} aria-label={d.switch} data-testid="switch-account"/>}>
-        <ArrowLeftRight className="size-4"/><span className="hidden xl:block">{d.switch}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} className={popup}>{accounts}</DropdownMenuContent>
-    </DropdownMenu>
-    <button type="button" data-testid="header-logout" disabled={pending} className={cn(triggerClass,"hover:bg-destructive/5 hover:text-destructive")} onClick={()=>run("logout")} title={t("header.logout")} aria-label={t("header.logout")}>
-      {pending?<Loader2 className="size-4 animate-spin"/>:<LogOut className="size-4"/>}<span className="hidden xl:block">{t("header.logout")}</span>
-    </button>
   </div>;
 }

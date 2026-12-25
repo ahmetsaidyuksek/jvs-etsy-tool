@@ -1,3 +1,4 @@
+import { driveWorkspace } from "@/lib/i18n/dictionaries/drive-workspace";
 import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { Suspense } from "react";
 import Link from "@/components/ui/navigation-link";
@@ -183,7 +184,7 @@ async function SettingsContent({ searchParams,session,recordId,legacy }: { searc
     ...(syncStatus?[{id:"sync",anchors:["senkron"],label:t("st.tabs.sync"),content:<SyncStatusSection initial={syncStatus}/> }]:[]),
   ];
   // Baglanti donusu (?connected / ?error / ?gconnected / ?gerror) ilgili sekmede acilir.
-  const defaultTab = gerror || gconnected ? "drive" : "connection";
+  const defaultTab = sp.tab === "drive" || gerror || gconnected ? "drive" : "connection";
 
   return <SectionTabs tabs={tabs} defaultTab={defaultTab} ariaLabel={t("st.tabsAria")} />;
 }
@@ -191,7 +192,12 @@ async function SettingsContent({ searchParams,session,recordId,legacy }: { searc
 async function SharedDriveSettings({connected,error}:{connected:boolean;error:string|null}){
   const [drive,featureSettings]=await Promise.all([getConnectionInfo(),getAllFeatureFolderSettings()]);
   const featureFolders=FEATURE_FOLDER_KINDS.map(kind=>({kind,custom:featureSettings[kind],defaultName:FEATURE_DEFAULT_NAMES[kind],perCategory:PER_CATEGORY_KINDS.includes(kind)}));
-  return <DriveCard configured={isDriveConfigured()} email={drive?.email??null} connected={drive!==null} rootId={drive?.rootFolderId??null} rootName={drive?.rootFolderName??null} redirectOrigin={googleRedirectOrigin()} pickerConfigured={isPickerConfiguredOnServer()} flash={{connected,error}} featureFolders={featureFolders}/>;
+  const d = driveWorkspace[(await getT()).locale];
+  return <div className="space-y-3">
+    {!drive && <p role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{d.warning}</p>}
+    <p className="text-sm text-muted-foreground">{d.layout}</p>
+    <DriveCard configured={isDriveConfigured()} email={drive?.email??null} connected={drive!==null} rootId={drive?.rootFolderId??null} rootName={drive?.rootFolderName??null} redirectOrigin={googleRedirectOrigin()} pickerConfigured={isPickerConfiguredOnServer()} flash={{connected,error}} featureFolders={featureFolders}/>
+  </div>;
 }
 
 function SettingsSkeleton() {

@@ -2,6 +2,7 @@
 // Tum Drive izni (drive) varsa Drive'im, Benimle paylasilanlar ve Uygulama klasoru gezilir; yalnizca drive.file varsa
 // uygulama kendi dosyalarini gorur (pencerede yeniden baglanma uyarisi ve "Google'dan sec" yedegi).
 import "server-only";
+import { requireDriveOwner } from "./connection";
 import { getBusinessScope } from "@/lib/business-scope";
 import { encrypt } from "@/lib/crypto";
 import { DriveError, FOLDER_MIME, driveJson, getConnectionInfo, getFile, hasFullDrive } from "@/lib/drive";
@@ -47,6 +48,7 @@ async function pathTo(folderId: string, stopAt: string | null): Promise<{ id: st
 
 /** Bir klasorun icerigi, paylasilanlar ya da (query verilirse) ad aramasi. Klasorler once, sonra dosyalar; ada gore. */
 export async function browseDrive(opts: { folderId?: string | null; query?: string; mode: "folder" | "files"; mimeTypes?: string[]; scope?: BrowseScope }): Promise<BrowseResult> {
+  await requireDriveOwner();
   const conn = await getConnectionInfo();
   if (!conn) throw new DriveError("Connect Google Drive in Settings.", null);
   const full = hasFullDrive(conn.scopes);

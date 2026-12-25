@@ -1,0 +1,32 @@
+export const driveWorkspace = {
+  en: {
+    layout: "Every shop in this workspace uses the same Drive. New shop folders are stored under Shops, and common files go to Shared Library.",
+    warning: "Connect Google Drive so you and your team can upload designs, download files and generate listing images.",
+    connected: "Connected to the workspace Drive",
+    missing: "Ask the workspace owner to connect Google Drive.",
+    owner: "Only the workspace owner can change the connection and choose folders.",
+    check: "Check connection",
+    available: "The workspace folder is accessible.",
+    unavailable: "The workspace folder is unavailable. Ask the owner to check Drive settings.",
+  },
+  tr: {
+    layout: "Bu çalışma alanındaki tüm mağazalar aynı Drive’ı kullanır. Yeni mağaza klasörleri Shops altında, ortak dosyalar Shared Library altında saklanır.",
+    warning: "Ekibinizle birlikte tasarım yüklemek, dosya indirmek ve ilan görselleri oluşturmak için Google Drive’ı bağlayın.",
+    connected: "Çalışma alanının Drive bağlantısı var",
+    missing: "Çalışma alanı sahibinden Google Drive’ı bağlamasını isteyin.",
+    owner: "Bağlantıyı değiştirme ve klasör seçme yetkisi yalnızca çalışma alanı sahibine aittir.",
+    check: "Bağlantıyı kontrol et",
+    available: "Çalışma alanı klasörüne erişilebiliyor.",
+    unavailable: "Çalışma alanı klasörüne erişilemiyor. Çalışma alanı sahibinden Drive ayarlarını kontrol etmesini isteyin.",
+  },
+  de: {
+    layout: "Alle Shops in diesem Arbeitsbereich verwenden dasselbe Drive. Neue Shop-Ordner liegen unter Shops und gemeinsame Dateien unter Shared Library.",
+    warning: "Verbinden Sie Google Drive, damit Sie und Ihr Team Designs hochladen, Dateien herunterladen und Artikelbilder erstellen können.",
+    connected: "Drive des Arbeitsbereichs verbunden",
+    missing: "Bitten Sie den Inhaber des Arbeitsbereichs, Google Drive zu verbinden.",
+    owner: "Nur der Inhaber des Arbeitsbereichs kann die Verbindung ändern und Ordner auswählen.",
+    check: "Verbindung prüfen",
+    available: "Der Ordner des Arbeitsbereichs ist erreichbar.",
+    unavailable: "Der Ordner ist nicht erreichbar. Bitten Sie den Inhaber, die Drive-Einstellungen zu prüfen.",
+  },
+};

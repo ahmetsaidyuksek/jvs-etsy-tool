@@ -1,3 +1,7 @@
+import { driveWorkspace } from "@/lib/i18n/dictionaries/drive-workspace";
+import { driveLinked } from "@/lib/drive/connection";
+import { checkAssignedDrive } from "@/lib/drive/status";
+import { DriveStatus } from "./drive-status";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Boxes, CheckCircle2, Layers, Palette, Plus, Truck } from "lucide-react";
@@ -151,6 +155,30 @@ function settingIds(text?: string) {
   return values.filter((v): v is string => typeof v === "string" && /^[1-9][0-9]{0,19}$/.test(v));
 }
 
+async function checkConnection(id: string) {
+  "use server";
+  const session = await requireSharedSession(id);
+  return checkAssignedDrive(session, id).catch(() => false);
+}
+
+async function WorkspaceDrive({ session, id }: Member) {
+  const d = driveWorkspace[await getLocale()];
+  const connected = await readAssigned(session, id, "settings.view", async access =>
+    access.isAdmin ? driveLinked() : null);
+  if (connected === null) return null;
+  return <Card>
+    <CardHeader>
+      <CardTitle>Google Drive</CardTitle>
+      <CardDescription>{connected ? d.connected : d.missing}</CardDescription>
+    </CardHeader>
+    <CardContent className="space-y-3">
+      <p className="text-muted-foreground">{d.owner}</p>
+      {connected && <DriveStatus check={checkConnection.bind(null, id)}
+        labels={{check: d.check, available: d.available, unavailable: d.unavailable}}/>}
+    </CardContent>
+  </Card>;
+}
+
 async function Settings({ member, d }: { member: Member; d: Text }) {
   const { session, id } = member;
   const labels = assignedResources[await getLocale()];
@@ -174,6 +202,7 @@ async function Settings({ member, d }: { member: Member; d: Text }) {
         </div>)}
       </dl></CardContent>
     </Card>
+    <WorkspaceDrive {...member}/>
     <Resources {...member} page="/settings"/>
   </div>;
 }

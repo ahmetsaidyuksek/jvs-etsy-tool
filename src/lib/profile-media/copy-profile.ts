@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma, sharedPrisma } from "@/lib/db";
 import { copyProfileName, partitionCopyable } from "@/lib/copy/plan";
-import { copyFile, getConnectionInfo } from "@/lib/drive";
+import { copyFile, driveLinked } from "@/lib/drive";
 import { UploadError, errorMessage as message } from "@/lib/uploads/core";
 import { ensureMediaSubfolder } from "./service";
 
@@ -85,7 +85,7 @@ export async function copyProfile(sourceId: string, opts: { withMedia: boolean }
   }
   if (!opts.withMedia || media.length === 0) return result;
 
-  if (!(await getConnectionInfo())) {
+  if (!(await driveLinked())) {
     result.warnings.push("Drive disconnected. Fixed media not copied.");
     return result;
   }

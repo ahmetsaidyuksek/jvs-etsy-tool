@@ -1,4 +1,6 @@
 import { Review } from "./review";
+import { ownerLabels } from "@/lib/i18n/dictionaries/owner-workspace";
+import { accountLabel } from "@/lib/auth/profile";
 import type { ReviewItem } from "@/lib/library-review";
 import { shopLibrary } from "@/lib/i18n/dictionaries/shop-library";
 import { getLocale } from "@/lib/i18n/server";
@@ -62,7 +64,7 @@ async function Library({params}:{params:Params}){
   }
   const url=(n:number)=>"/library?"+new URLSearchParams({view,q,page:String(n)});
   return <div className="mx-auto max-w-5xl space-y-5 text-sm">
-    <header><h1 className="text-2xl font-semibold tracking-tight">{d.library}</h1><p className="mt-1 text-muted-foreground">{d.info}</p></header>
+    <header><p className="mb-1 text-xs font-medium text-muted-foreground">{ownerLabels[locale].owner} · {accountLabel(session)}</p><h1 className="text-2xl font-semibold tracking-tight">{d.library}</h1><p className="mt-1 text-muted-foreground">{d.info}</p></header>
     {p.result&&Object.hasOwn(messages,p.result)&&<p role="status" className="rounded-lg bg-muted p-3">{messages[p.result]}</p>}
     <div className="grid grid-cols-3 gap-3">{[[d.all,rows.length,"all"],[d.review,review,"review"],[d.links,access.length,"all"]].map(([label,count,tab])=><Link key={label} href={"/library?view="+tab} className="rounded-xl border p-4 hover:bg-muted"><span className="text-muted-foreground">{label}</span><strong className="mt-2 block text-2xl">{count}</strong></Link>)}</div>
     <form className="flex flex-wrap gap-2"><select className={field} aria-label="Resource type" name="view" defaultValue={view}><option value="all">{d.all}</option><option value="review">{d.review}</option>{Object.entries(names).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select>

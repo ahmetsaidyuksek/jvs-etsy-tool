@@ -1,51 +1,42 @@
 "use client";
 
-import Link from "next/link";
+import {ChevronRight,Plus,Search,UserPlus,Users} from "lucide-react";
+import {teamUI} from "@/lib/i18n/dictionaries/team-ui";
+import {teamHref,type TeamView} from "./navigation";
 import {useState,useTransition} from "react";
-import {useRouter,useSearchParams} from "next/navigation";
+import {useRouter} from "next/navigation";
 import type {ActivityPage} from "@/lib/team/activity";
 import {Activity} from "./activity";
 import { Button } from "@/components/ui/button";
-import {labels,label,permissionName} from "@/lib/team/labels";
+import {labels,label} from "@/lib/team/labels";
 import type { Dashboard } from "@/lib/team/dashboard";
 import type { Operation } from "@/lib/team/management";
 import {effectivePermissions} from "@/lib/team/permissions";
 import {includeGroup,type Template} from "@/lib/team/scope";
-import { Access,InvitationEditor,RoleEditor,RoleImpact,card,field,shopName,activeShops,isFixed,roleMembers,type Draft } from "./editors";
+import { Access,PermissionSummary,InvitationEditor,RoleEditor,RoleImpact,card,field,shopName,activeShops,isFixed,roleMembers,type Draft } from "./editors";
 import { updateTeam } from "./actions";
 
-const tabs = ["members","shops","roles","invitations","activity"] as const;
-type Tab = typeof tabs[number];
 type Role = Extract<Operation,{action:"role"}>;
 const actions = "flex flex-wrap items-center gap-2";
 
-export function Team({data,locale,activity}:{data:Dashboard;locale:keyof typeof labels;activity:ActivityPage|null}) {
-  const d = labels[locale];
+export function Team({data,locale,activity,tab,initialShop}:{initialShop?:string;tab:Exclude<TeamView,"online">;data:Dashboard;locale:keyof typeof labels;activity:ActivityPage|null}) {
+  const d = labels[locale],t=teamUI[locale];
+  const [shop,setShop]=useState(data.manage ?? "");
+  const [search,setSearch]=useState("");
   const {templates,invites} = data;
   const shops=data.shops.filter(s=>!data.manage || s.id===data.manage);
   const members=data.manage ? data.members.map(member=>({
     ...member,rows:member.rows.filter(r=>r.shopRecordId===data.manage),
   })).filter(m=>m.rows.length>0) : data.members;
   const active=activeShops(data);
-  const [roleShop,setRoleShop]=useState(data.manage ?? active[0]?.id ?? "");
+  const [roleShop,setRoleShop]=useState(data.manage ?? initialShop ?? active[0]?.id ?? "");
   const selected=active.find(shop=>shop.id===roleShop) ?? active[0];
   const selectedId=selected?.id ?? "";
   const builtIns=templates.filter(isFixed);
   const customRoles=templates.filter(t=>!isFixed(t) && t.shopRecordId===selectedId);
-  const online=data.manage?"/team/online?manage="+encodeURIComponent(data.manage):"/team/online";
   const self=(accountId:string)=>!!data.manage && accountId===data.self;
   const ownEmail=(email:string)=>email.trim().toLowerCase()===data.selfEmail.toLowerCase();
-  const params=useSearchParams();
   const router=useRouter();
-  const tab=tabs.find(key=>key===params.get("tab")) ?? "members";
-  function setTab(next:Tab) {
-    if(tab===next)return;
-    const url=new URL(window.location.href);
-    url.searchParams.set("tab",next);
-    if(data.manage)url.searchParams.set("manage",data.manage);
-    if(next==="activity" || tab==="activity")router.push(url.pathname+url.search,{scroll:false});
-    else window.history.pushState(null,"",url.pathname+url.search);
-  }
   const [status,setStatus] = useState("");
   const [draft,setDraft] = useState<Draft>();
   const [role,setRole] = useState<Role>();
@@ -96,14 +87,17 @@ export function Team({data,locale,activity}:{data:Dashboard;locale:keyof typeof 
       const result = await updateTeam(proposal,String(form.get("code")),data.manage).catch(()=>"error");
       if(result==="sent" || result==="ok") {
         clear();
-        if(proposal.action==="invite") {setTab("invitations");setStatus("")}
+        if(proposal.action==="invite"){
+          setStatus("");
+          if(tab!=="invitations")router.push(teamHref("invitations",data.manage));
+        }
         if(proposal.action==="role")setRoleShop(proposal.shopRecordId);
       }
       setOutcome(result);
     });
   }
   const message=outcome && <p role="status" className={["ok","sent"].includes(outcome) ? "text-emerald-700" : "text-destructive"}>{label(d,outcome)}</p>;
-  if(proposal) return <form className={card} action={submit}>
+  if(proposal) return <form className={card+" mx-auto max-w-3xl"} action={submit}>
     <h2 className="text-lg font-semibold">{proposal.action==="invite" ? d.preview : label(d,proposal.action)}</h2>
     {proposal.action==="invite" && <>
       <strong>{proposal.email}</strong>
@@ -121,7 +115,7 @@ export function Team({data,locale,activity}:{data:Dashboard;locale:keyof typeof 
       <p className="text-muted-foreground">{d.immediate}</p>
       <div className="grid gap-3 lg:grid-cols-2">
         <div className={card}><h3 className="font-semibold">{d.beforeChange}</h3>
-          <Access d={d} data={data} rows={members.find(m=>m.id===proposal.accountId)?.rows.filter(row=>row.shopRecordId===proposal.row.shopRecordId) ?? []}/>
+          <Access d={d} data={data} rows={members.find(m=>m.id===proposal.accountId)?.rows.filter(row=>row.shopRecordId===proposal.row.shopRecordId) ?? []} preview/>
         </div>
         <div className={card}><h3 className="font-semibold">{d.afterChange}</h3>
           <Access d={d} data={data} rows={[proposal.row]} preview/>
@@ -132,6 +126,7 @@ export function Team({data,locale,activity}:{data:Dashboard;locale:keyof typeof 
     <label className="grid gap-1 max-w-xs">{d.code}
       <input name="code" required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className={field}/>
     </label>
+    <p className="text-xs text-muted-foreground">{t.otpHint}</p>
     {message}
     <div className={actions}>
       <Button type="submit" disabled={pending}>{proposal.action==="invite" ? d.send : d.confirm}</Button>
@@ -150,125 +145,159 @@ export function Team({data,locale,activity}:{data:Dashboard;locale:keyof typeof 
       <Button size="sm" variant="ghost" className="text-destructive" onClick={()=>review({action:"remove",accountId:member.id,shopRecordId})}>{d.remove}</Button>
     </div>;
   }
+  const filtered=members.filter(m=>m.email.toLowerCase().includes(search.trim().toLowerCase()) &&
+    (!shop || m.rows.some(row=>row.shopRecordId===shop)));
+  const onShop=shops.find(s=>s.id===shop);
+  function head(title:string,count:number) {
+    return <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        {title}<span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">{count}</span>
+      </h2>
+      <Button disabled={!active.length} onClick={()=>invite("",shop && !onShop?.archived ? includeGroup([],[shop]) : [])}>
+        <UserPlus/>{d.invite}
+      </Button>
+    </div>;
+  }
   return <>
-    {data.manage && <p className="rounded-lg border bg-muted/40 px-4 py-3 font-medium">{d.atShop} · {shopName(data,data.manage)}</p>}
-    <div className="flex items-center justify-between flex-wrap gap-2">
-      <nav className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
-        {tabs.map(key=><Button key={key} size="sm" aria-pressed={tab===key} variant={tab===key ? "outline" : "ghost"} onClick={()=>{clear();setTab(key)}}>{d[key]}</Button>)}
-      </nav>
-      <div className={actions}>
-        <Link className="px-2 underline underline-offset-4" href={online}>{d.onlineTeam}</Link>
-        <Button disabled={!active.length} onClick={()=>invite()}>{d.invite}</Button>
-      </div>
-    </div>
     {message}
     {draft ? <InvitationEditor {...props} draft={draft}/> : role ? <RoleEditor {...props} initial={role}/> : <>
-      {tab==="members" && <>
-        {!members.length && <p className={card}>{d.empty}</p>}
-        {members.map(m=><article key={m.id} className={card}>
-          <div className={actions}>
-            <h2 className="mr-auto font-semibold break-all">{m.email} {m.suspended && " · "+d.suspended}</h2>
-            {self(m.id) && <span className="text-xs text-muted-foreground">{d.selfLock}</span>}
-            {!data.manage && <>
-              {!m.suspended && active.some(s=>!m.rows.some(row=>row.shopRecordId===s.id)) &&
-                <Button size="sm" onClick={()=>invite(m.email)}>{d.inviteNew}</Button>}
-              <Button size="sm" variant="outline" onClick={()=>review({action:m.suspended ? "resume" : "suspend",accountId:m.id})}>{m.suspended ? d.resume : d.suspend}</Button>
-              <Button size="sm" variant="ghost" onClick={()=>review({action:"disconnect",accountId:m.id})}>{d.disconnect}</Button>
-            </>}
-          </div>
-          {m.rows.map(row=><div key={row.shopRecordId} className="flex items-start justify-between gap-3 flex-wrap border-t pt-3">
-            <div className="flex-1 min-w-56"><Access d={d} data={data} rows={[row]}/></div>
-            {memberActions(m,row.shopRecordId)}
-          </div>)}
-        </article>)}
-      </>}
-      {tab==="shops" && <>
-        {!shops.length && <p className={card}>{d.noShops}</p>}
-        {shops.map(shop=><article key={shop.id} className={card}>
-          <div className={actions}>
-            <h2 className="mr-auto font-semibold">{shop.name} {shop.archived && d.inactive}</h2>
-            {!shop.archived && <><Button size="sm" variant="outline" onClick={()=>{setRoleShop(shop.id);setTab("roles")}}>{d.shopRoles}</Button>
-              <Button size="sm" variant="outline" onClick={()=>invite("",includeGroup([],[shop.id]))}>{d.invite}</Button></>}
-          </div>
-          {members.filter(m=>m.rows.some(row=>row.shopRecordId===shop.id)).map(member=><div key={member.id} className="grid gap-2 border-t pt-3">
-            <div className={actions}>
-              <strong>{member.email} {member.suspended && d.suspended}</strong>
-              {memberActions(member,shop.id)}
-            </div>
-            <Access d={d} data={data} rows={member.rows.filter(row=>row.shopRecordId===shop.id)}/>
-          </div>)}
-        </article>)}
-      </>}
-      {tab==="roles" && <>
-        <section className={card}>
-          <div className={actions}>
-            <label className="grid gap-1 font-medium sm:min-w-60">{d.roleShop}
-              <select value={selectedId} disabled={!!data.manage || !active.length} className={field} onChange={e=>setRoleShop(e.target.value)}>
-                {!active.length && <option value="">{d.pickShop}</option>}
-                {active.map(shop=><option key={shop.id} value={shop.id}>{shop.name}</option>)}
-              </select>
-            </label>
-            <Button className="self-end" disabled={!selected} onClick={()=>edit()}>{d.newRole}</Button>
-          </div>
-          <p className="text-muted-foreground">{d.shopHint}</p>
-        </section>
-        <section className="space-y-3">
-          <h2 className="text-base font-semibold">{d.shopRoles}{selected && " · "+selected.name}</h2>
-          {!customRoles.length && <p className={card}>{selected ? d.noRoles : d.noShops}</p>}
-          {customRoles.map(t=>{
-            const users=roleMembers(data,t.id,selectedId);
-            const affectsSelf=users.some(m=>self(m.id));
-            return <article key={t.id} className={card}>
-              <div className={actions}>
-                <h3 className="mr-auto font-semibold break-words">{t.name}</h3>
-                {!affectsSelf && <Button variant="outline" size="sm" onClick={()=>edit(t)}>{d.edit}</Button>}
-                <Button variant="outline" size="sm" onClick={()=>edit(t,true)}>{d.copy}</Button>
-                <Button variant="ghost" size="sm" className="text-destructive" disabled={!!users.length}
-                  onClick={()=>review({action:"deleteRole",id:t.id,shopRecordId:selectedId,version:t.updatedAt})}>{d.deleteRole}</Button>
+      {tab==="members" && <section className="space-y-4">
+        {head(t.membersTitle,filtered.length)}
+        <div className={actions}>
+          <label className="relative min-w-0 flex-1 sm:max-w-xs">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden/>
+            <input className={field+" h-10 w-full pl-9"} aria-label={t.memberSearch} type="search" maxLength={254}
+              placeholder={t.memberSearch} value={search} onChange={e=>setSearch(e.target.value)}/>
+          </label>
+          {!data.manage && <select aria-label={t.filterByShop} className={field+" h-10 max-w-full"} value={shop} onChange={e=>setShop(e.target.value)}>
+            <option value="">{t.allShops}</option>
+            {shops.map(s=><option key={s.id} value={s.id}>{s.name}{s.archived && " · "+d.inactive}</option>)}
+          </select>}
+          {onShop && !onShop.archived && <Button variant="outline" onClick={()=>router.push(teamHref("roles",data.manage)+"&shop="+encodeURIComponent(onShop.id))}>{d.shopRoles}</Button>}
+        </div>
+        {!filtered.length && <div className="grid justify-items-center gap-3 rounded-xl border border-dashed px-5 py-12 text-center text-muted-foreground">
+          <Users className="size-6"/>{!members.length ? (active.length ? t.inviteFirst : d.noShops) : t.noMatch}
+        </div>}
+        {!!filtered.length && <div className="divide-y rounded-xl border bg-card">
+          {filtered.map(m=><article key={m.id} className="grid min-w-0 items-start gap-3 p-4 sm:px-5 lg:grid-cols-[minmax(11rem,1fr)_2fr]">
+            <div className="flex min-w-0 flex-wrap items-start gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold uppercase text-primary" aria-hidden>{m.email.charAt(0)}</span>
+              <div className="min-w-0 flex-1 space-y-1 pt-1">
+                <h3 className="font-semibold break-all">{m.email}</h3>
+                {m.suspended && <p className="text-xs text-destructive">{d.suspended}</p>}
+                {self(m.id) && <p className="text-xs text-muted-foreground">{d.selfLock}</p>}
+                {!data.manage && <details>
+                  <summary className="w-fit cursor-pointer text-xs text-muted-foreground hover:text-foreground">{t.moreActions}</summary>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {!m.suspended && active.some(s=>!m.rows.some(row=>row.shopRecordId===s.id)) &&
+                      <Button size="sm" variant="outline" onClick={()=>invite(m.email)}>{d.inviteNew}</Button>}
+                    <Button size="sm" variant="outline" onClick={()=>review({action:m.suspended ? "resume" : "suspend",accountId:m.id})}>{m.suspended ? d.resume : d.suspend}</Button>
+                    <Button size="sm" variant="destructive" onClick={()=>review({action:"disconnect",accountId:m.id})}>{d.disconnect}</Button>
+                  </div>
+                </details>}
               </div>
-              <p className="text-xs text-muted-foreground">{d.roleUsed} · {users.length}</p>
-              {!!users.length && <details><summary className="cursor-pointer">{d.roleInUse}</summary>
-                {users.map(m=><p key={m.id}>{m.email}</p>)}</details>}
-              <p>{effectivePermissions(t.permissions,"{}").map(key=>permissionName(d,key)).join(", ")}</p>
-            </article>;
-          })}
-        </section>
-        <section className="space-y-3">
-          <h2 className="text-base font-semibold">{d.fixedRoles}</h2>
-          <p className="text-sm text-muted-foreground">{d.fixedHint}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {builtIns.map(t=>{
-              const keys=effectivePermissions(t.permissions,"{}");
-              return <article key={t.id} className={card}>
-                <div className={actions}>
-                  <h3 className="mr-auto font-semibold">{t.name}</h3>
-                  {t.id!=="fixed:admin" && <Button disabled={!selected} variant="outline" size="sm" onClick={()=>edit(t,true)}>{d.copy}</Button>}
-                </div>
-                {t.id==="fixed:admin" && <p>{d.adminHint}</p>}
-                <details>
-                  <summary className="cursor-pointer text-muted-foreground">{d.allowed} · {keys.length}</summary>
-                  <ul className="mt-2 grid grid-cols-1 gap-1 text-xs">{keys.map(k=><li key={k}>{permissionName(d,k)}</li>)}</ul>
-                </details>
-              </article>;
-            })}
-          </div>
-        </section>
-      </>}
-      {tab==="invitations" && <>
-        <select className={field} aria-label={d.invitations} value={status} onChange={e=>setStatus(e.target.value)}>
+            </div>
+            <div className="divide-y">
+              {!m.rows.length && <p className="pt-1 text-muted-foreground">{t.noAccess}</p>}
+              {m.rows.filter(row=>!shop || row.shopRecordId===shop).map(row=>
+                <div key={row.shopRecordId} className="flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                  <Access d={d} data={data} rows={[row]}/>
+                  {memberActions(m,row.shopRecordId)}
+                </div>)}
+            </div>
+          </article>)}
+        </div>}
+      </section>}
+      {tab==="invitations" && <section className="space-y-4">
+        {head(d.invitations,matching.length)}
+        <select className={field} aria-label={t.status} value={status} onChange={e=>setStatus(e.target.value)}>
           <option value="">{d.all}</option>
           {["pending","accepted","declined","revoked","expired"].map(key=><option key={key} value={key}>{label(d,key)}</option>)}
         </select>
-        {!matching.length && <p>{d.empty}</p>}
-        {matching.map(inviteRow=><article key={inviteRow.id} className={card}>
-          <div className={actions}><strong>{inviteRow.email}</strong> · {label(d,inviteRow.status)}</div>
-          <p>{d.expires} {date(inviteRow.expiresAt)}</p>
-          <Access d={d} data={data} rows={inviteRow.rows}/>
-          {!ownEmail(inviteRow.email) && <div className={actions}>
-            <Button size="sm" variant="outline" onClick={()=>invite(inviteRow.email,inviteRow.rows)}>{d.resend}</Button>
-            {inviteRow.status==="pending" && <Button size="sm" variant="outline" onClick={()=>review({action:"revoke",id:inviteRow.id})}>{d.revoke}</Button>}
-          </div>}
-        </article>)}
+        {!matching.length && <p className="rounded-xl border border-dashed px-5 py-12 text-center text-muted-foreground">{t.inviteEmpty}</p>}
+        {!!matching.length && <div className="divide-y rounded-xl border bg-card">
+          {matching.map(i=><article key={i.id} className="grid items-start gap-3 p-4 sm:px-5 lg:grid-cols-[minmax(14rem,1fr)_1fr_auto]">
+            <div className="space-y-1">
+              <h3 className="break-all font-semibold">{i.email}</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-muted px-2 py-1 text-xs">{label(d,i.status)}</span>
+                {i.status==="pending" && <p className="text-xs text-muted-foreground">{d.expires} {date(i.expiresAt)}</p>}
+              </div>
+            </div>
+            <div className="space-y-2"><Access d={d} data={data} rows={i.rows}/></div>
+            {!ownEmail(i.email) && <div className={actions}>
+              <Button size="sm" variant="outline" onClick={()=>invite(i.email,i.rows)}>{d.resend}</Button>
+              {i.status==="pending" && <Button size="sm" variant="ghost" className="text-destructive" onClick={()=>review({action:"revoke",id:i.id})}>{d.revoke}</Button>}
+            </div>}
+          </article>)}
+        </div>}
+      </section>}
+      {tab==="roles" && <>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <label className="grid min-w-0 max-w-full gap-1.5 font-medium sm:min-w-64">{d.roleShop}
+            <select value={selectedId} disabled={!!data.manage || !active.length} className={field} onChange={e=>setRoleShop(e.target.value)}>
+              {!active.length && <option value="">{d.pickShop}</option>}
+              {active.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <Button disabled={!selected} onClick={()=>edit()}><Plus/>{d.newRole}</Button>
+        </div>
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">{d.fixedRoles}</h2>
+          <p className="text-sm text-muted-foreground">{d.fixedHint}</p>
+          <div className="divide-y rounded-xl border bg-card">
+            {builtIns.map(tpl=>{
+              const keys=effectivePermissions(tpl.permissions,"{}");
+              const description={
+                "fixed:admin":t.roleSummaryAdmin, "fixed:listing":t.roleSummaryListing,
+                "fixed:designer":t.roleSummaryDesigner, "fixed:sales":t.roleSummarySales,
+                "fixed:finance":t.roleSummaryFinance,
+              };
+              return <details key={tpl.id} className="group p-4 sm:px-5">
+                <summary className="flex cursor-pointer list-none items-center gap-3">
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground group-open:rotate-90"/>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="font-medium">{tpl.name}</h3>
+                    <p className="text-xs text-muted-foreground">{description[tpl.id as keyof typeof description]}</p>
+                  </div>
+                  <span className="rounded-md bg-muted px-2 py-1 text-xs">{t.rights} · {keys.length}</span>
+                </summary>
+                <div className="mt-3 space-y-3 border-t pt-3">
+                  {tpl.id==="fixed:admin" ? <p>{d.adminHint}</p> : <Button disabled={!selected} variant="outline" size="sm" onClick={()=>edit(tpl,true)}>{d.copy}</Button>}
+                  <PermissionSummary d={d} keys={keys}/>
+                </div>
+              </details>;
+            })}
+          </div>
+        </section>
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">{d.shopRoles}{selected && " · "+selected.name}</h2>
+          <p className="text-muted-foreground">{d.shopHint}</p>
+          {!customRoles.length && <p className={card}>{selected ? d.noRoles : d.noShops}</p>}
+          {customRoles.map(tpl=>{
+            const users=roleMembers(data,tpl.id,selectedId);
+            const affectsSelf=users.some(m=>self(m.id));
+            const keys=effectivePermissions(tpl.permissions,"{}");
+            return <article key={tpl.id} className={card}>
+              <div className={actions}>
+                <h3 className="mr-auto font-semibold break-words">{tpl.name}</h3>
+                {!affectsSelf && <Button variant="outline" size="sm" onClick={()=>edit(tpl)}>{d.edit}</Button>}
+                <Button variant="outline" size="sm" onClick={()=>edit(tpl,true)}>{d.copy}</Button>
+                <Button variant="ghost" size="sm" className="text-destructive" disabled={!!users.length}
+                  onClick={()=>review({action:"deleteRole",id:tpl.id,shopRecordId:selectedId,version:tpl.updatedAt})}>{d.deleteRole}</Button>
+              </div>
+              <details>
+                <summary className="cursor-pointer">{t.rights} · {keys.length}</summary>
+                <PermissionSummary d={d} keys={keys}/>
+              </details>
+              {!!users.length && <details>
+                <summary className="cursor-pointer">{d.roleUsed} · {users.length}</summary>
+                <p className="py-2 text-muted-foreground">{d.roleInUse}</p>
+                {users.map(m=><p key={m.id} className="break-all">{m.email}</p>)}
+              </details>}
+            </article>;
+          })}
+        </section>
       </>}
       {tab==="activity" && (activity ? <Activity locale={locale} page={activity} shops={shops} manage={data.manage}/> : <p>{d.loading}</p>)}
     </>}
