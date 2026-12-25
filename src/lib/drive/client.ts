@@ -129,6 +129,7 @@ async function fileRequest<T>(path: string, query: Query = {}, opts: Omit<Reques
 const LIST_FLAGS = { supportsAllDrives: true, includeItemsFromAllDrives: true } as const;
 
 export type DriveFile = {
+  appProperties?:Record<string,string>;
   id: string;
   name: string;
   mimeType?: string;
@@ -292,7 +293,7 @@ export async function layoutChildren(parentId:string) {
 }
 export type LayoutFolder={id:string;name:string;appProperties?:Record<string,string>};
 
-export async function createFolder(name: string, parentId?: string, marker?:string): Promise<DriveFile> {
+export async function createFolder(name: string, parentId?: string, marker?:string, pathTag?:string): Promise<DriveFile> {
   if (!parentId && (await getBusinessScope()).delegated) throw new DriveError("Parent required.", 403);
   const clean = name.trim();
   if (!clean || clean.length > 255) throw new DriveError("Folder name must be 1–255 characters.", 400);
@@ -301,7 +302,7 @@ export async function createFolder(name: string, parentId?: string, marker?:stri
     { fields: "id,name,webViewLink", supportsAllDrives: true },
     {
       method: "POST",
-      json: { name: clean, mimeType: FOLDER_MIME, ...(marker?{appProperties:{jvsShop:marker}}:{}), ...(parentId ? { parents: [assertId(parentId)] } : {}) },
+      json: { name: clean, mimeType: FOLDER_MIME, ...(marker?{appProperties:{jvsShop:marker}}:pathTag?{appProperties:{jvsPath:pathTag}}:{}), ...(parentId ? { parents: [assertId(parentId)] } : {}) },
     },
   );
 }

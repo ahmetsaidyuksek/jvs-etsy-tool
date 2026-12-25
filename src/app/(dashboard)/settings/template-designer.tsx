@@ -7,7 +7,7 @@ import {templateLabels} from "@/lib/i18n/dictionaries/drive-template";
 import {fields,move,renderPath,standard,type Field,type Template} from "@/lib/drive/template";
 import {saveTemplateDraft} from "./template-action";
 
-type Draft={template:Template;revision:string};
+type Draft={active:Template;template:Template;revision:string};
 export function TemplateDesigner({initial,shop}:{initial:Draft;shop:string}){
   const d=templateLabels[useLocale()];
   const [saved,setSaved]=useState(initial);
@@ -16,16 +16,18 @@ export function TemplateDesigner({initial,shop}:{initial:Draft;shop:string}){
   const [message,setMessage]=useState("");
   const [drag,setDrag]=useState<{field:Field;over:number}|null>(null);
   const changed=JSON.stringify(items)!==JSON.stringify(saved.template);
+  const active=JSON.stringify(items)===JSON.stringify(saved.active);
   const unused=fields.filter(f=>!items.some(i=>i.field===f));
   const [sample,setSample]=useState("Designs");
   const example=renderPath(items,{shop_name:shop,file_type:sample,section:sample==="Designs"?"Christmas":null,
     category:"Apparel",product_type:sample==="Designs"?null:"T-Shirt"});
   function change(next:Template){setItems(next);setMessage("");}
-  function save(){
+  function save(apply:boolean){
     start(async()=>{
-      const result=await saveTemplateDraft(items,saved.revision).catch(()=>null);
+      const result=await saveTemplateDraft(items,saved.revision,apply).catch(()=>null);
+      if(result==="conflict"){setMessage(d.conflict);return;}
       if(result)setSaved(result);
-      setMessage(result?d.saved:d.error);
+      setMessage(result?(apply?d.applied:d.saved):d.error);
     });
   }
   const icon="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground enabled:hover:bg-muted disabled:opacity-30";
@@ -97,10 +99,15 @@ export function TemplateDesigner({initial,shop}:{initial:Draft;shop:string}){
         <p className="text-xs text-muted-foreground">{d.required}</p>
       </div>
     </fieldset>
+    <div className="space-y-1 text-xs text-muted-foreground">
+      <p className="break-words text-foreground">{d.live} · {saved.active.map(v=>(v.join?" - ":" / ")+"{"+v.field+"}").join("").slice(3)}</p>
+      <p>{d.help}</p>
+    </div>
     <footer className="flex flex-wrap items-center gap-3 border-t pt-4">
-      <p role="status" className="mr-auto text-sm text-muted-foreground">{message||d.draft}</p>
+      <p role="status" className="mr-auto text-sm text-muted-foreground">{message||(!active&&d.draft)}</p>
       <Button variant="ghost" size="sm" disabled={pending} onClick={()=>change(standard)}><RotateCcw/>{d.reset}</Button>
-      <Button size="sm" disabled={pending||!changed||example.invalid} onClick={save}>{d.save}</Button>
+      <Button size="sm" variant="outline" disabled={pending||!changed||example.invalid} onClick={()=>save(false)}>{d.save}</Button>
+      <Button size="sm" disabled={pending||active||example.invalid} onClick={()=>save(true)}>{d.apply}</Button>
     </footer>
   </section>;
 }

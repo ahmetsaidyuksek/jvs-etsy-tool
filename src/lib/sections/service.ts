@@ -1,3 +1,4 @@
+import {templateParent} from "@/lib/drive/template-routing";
 import "server-only";
 import { prisma, platformPrisma } from "@/lib/db";
 import { getBusinessScope } from "@/lib/business-scope";
@@ -201,11 +202,13 @@ export async function ensureSkuFolder(skuId: string): Promise<{ driveFolderId: s
   const sku = await prisma.sku.findUnique({ where: { id: skuId }, include: { section: true } });
   if (!sku) throw new SectionError("SKU not found.");
   if (sku.driveFolderId) return { driveFolderId: sku.driveFolderId };
-  const sectionFolderId = sku.section.driveFolderId ?? (await ensureSectionFolder(sku.sectionId)).driveFolderId;
   try {
-    const folder = await ensureFolderPath(sectionFolderId, sku.code);
-    await prisma.sku.update({ where: { id: sku.id }, data: { driveFolderId: folder.id } });
-    return { driveFolderId: folder.id };
+    // Never bind a shared grouping level to a deletable section or SKU.
+    const routed=await templateParent({file_type:"Designs",section:sku.section.name,categoryId:sku.section.categoryId,sectionFolderId:sku.section.driveFolderId,
+      leaf:{id:sku.id,name:sku.code}});
+    const id=routed??(await ensureFolderPath(sku.section.driveFolderId??(await ensureSectionFolder(sku.sectionId)).driveFolderId,sku.code)).id;
+    await prisma.sku.update({ where: { id: sku.id }, data: { driveFolderId: id } });
+    return { driveFolderId: id };
   } catch (err) {
     if (err instanceof DriveError) throw new SectionError(err.message);
     throw err;

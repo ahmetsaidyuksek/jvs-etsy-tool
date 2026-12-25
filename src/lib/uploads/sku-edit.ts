@@ -1,3 +1,4 @@
+import {templateParent} from "@/lib/drive/template-routing";
 import { DESIGN_ROLES } from "@/lib/design-roles";
 import "server-only";
 import { prisma } from "@/lib/db";
@@ -244,14 +245,19 @@ export async function previewMoveSku(skuId: string, targetSectionId: string): Pr
  * Drive'i veritabanindaki duruma esitler: SKU klasoru bolum klasorunun altinda ve adi SKU kodu olsun, dosya adlari DB'deki gibi olsun.
  * Tekrar denenebilir (idempotent); hatalar uyari olarak doner.
  */
-export async function syncSkuDrive(skuId: string): Promise<{ renamed: number; warnings: string[] }> {
+export async function syncSkuDrive(skuId: string, moving=false): Promise<{ renamed: number; warnings: string[] }> {
   const sku = await prisma.sku.findUnique({ where: { id: skuId }, include: { section: true } });
   if (!sku) throw new UploadError("SKU not found.");
   const warnings: string[] = [];
   if (sku.driveFolderId) {
     try {
-      const folder = await getFile(sku.driveFolderId, "id,name,parents,trashed");
-      const sectionFolderId = sku.section.driveFolderId ?? (await ensureSectionFolder(sku.sectionId)).driveFolderId;
+      const folder = await getFile(sku.driveFolderId, "id,name,parents,trashed,appProperties");
+      // A filename refresh must never relocate files after a template change.
+      const keep=folder.appProperties?.jvsPath && !moving;
+      const target=moving?await templateParent({file_type:"Designs",section:sku.section.name,
+        sectionFolderId:sku.section.driveFolderId,categoryId:sku.section.categoryId}):null;
+      const sectionFolderId = keep ? folder.parents?.[0] : target??sku.section.driveFolderId??(await ensureSectionFolder(sku.sectionId)).driveFolderId;
+      if(!sectionFolderId)throw new SectionError("Folder unavailable.");
       if (!folder.parents?.includes(sectionFolderId)) {
         const oldParent = folder.parents?.[0];
         if (oldParent) await moveFile(folder.id, sectionFolderId, oldParent);
@@ -305,7 +311,7 @@ export async function moveSku(skuId: string, targetSectionId: string): Promise<{
   const warnings: string[] = [];
   if (sku.driveFolderId) {
     try {
-      const res = await syncSkuDrive(sku.id);
+      const res = await syncSkuDrive(sku.id,true);
       warnings.push(...res.warnings);
       for (const r of plan.mockupRenames) {
         if (!r.driveFileId) continue;

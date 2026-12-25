@@ -1,3 +1,5 @@
+import {profileModelIds} from "@/lib/brand-catalog/multi-profile";
+import {templateParent} from "@/lib/drive/template-routing";
 import "server-only";
 import { ensureFeatureFolder } from "@/lib/drive/feature-folders";
 import { prisma } from "@/lib/db";
@@ -89,7 +91,7 @@ export function profileFolderName(name: string): string {
 
 /** `<alan>/Profiles/<Profil adı>` klasorunu bulur/olusturur ve profile yazar. */
 export async function ensureProfileFolder(profileId: string): Promise<string> {
-  const profile = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { id: true, name: true, driveFolderId: true } });
+  const profile = await prisma.listingProfile.findUnique({ where: { id: profileId }, select: { id: true, name: true, driveFolderId: true, catalogStyle:true, catalogModels:true } });
   if (!profile) throw new UploadError("Profile not found.");
   try {
     if (profile.driveFolderId) {
@@ -100,10 +102,11 @@ export async function ensureProfileFolder(profileId: string): Promise<string> {
         if (!(err instanceof DriveError && err.status === 404)) throw err;
       }
     }
-    const profilesId = await ensureFeatureFolder("profiles");
-    const folder = await ensureFolderPath(profilesId, profileFolderName(profile.name));
-    await prisma.listingProfile.update({ where: { id: profile.id }, data: { driveFolderId: folder.id } });
-    return folder.id;
+    const name=profileFolderName(profile.name);
+    const id=await templateParent({file_type:"Profiles",modelId:profileModelIds(profile)[0],leaf:{id:profile.id,name}})
+      ?? (await ensureFolderPath(await ensureFeatureFolder("profiles"),name)).id;
+    await prisma.listingProfile.update({ where: { id: profile.id }, data: { driveFolderId:id } });
+    return id;
   } catch (err) {
     throw new UploadError(message(err, "Could not prepare profile folder."));
   }

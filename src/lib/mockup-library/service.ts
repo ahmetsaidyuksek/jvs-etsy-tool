@@ -1,3 +1,4 @@
+import {templateParent} from "@/lib/drive/template-routing";
 import "server-only";
 import { parseIdList } from "@/lib/brand-catalog/multi-profile";
 import { audienceList, toAgeGroup, toGenders } from "@/lib/brand-catalog/types";
@@ -98,9 +99,9 @@ export async function getLibraryState(): Promise<LibraryState> {
 
 // --- Drive klasoru ---------------------------------------------------------------------------
 
-export async function ensureLibraryFolder(): Promise<string> {
+export async function ensureLibraryFolder(modelId?:string,garmentType?:string): Promise<string> {
   try {
-    return await ensureFeatureFolder("mockupLibrary");
+    return await templateParent({file_type:"Mockups",modelId,garmentType})??await ensureFeatureFolder("mockupLibrary");
   } catch (err) {
     throw new UploadError(message(err, "Could not prepare the Mockups folder."));
   }
@@ -373,7 +374,7 @@ export async function prepareLibraryMockup(raw: PrepareLibraryMockupInput, origi
   const fileName = uniqueFileName(mockupFileName({ colorValue: color.name, ...f }, v.mimeType), existing.map((e) => e.fileName));
   const modelIds = await existingModelIds(f.modelIds);
   const rank = Math.max(0, ...existing.filter((e) => e.colorId === color.id).map((e) => e.rank)) + 1;
-  const folderId = await ensureLibraryFolder();
+  const folderId = await ensureLibraryFolder(modelIds[0],f.garmentType);
   const row = await prisma.libraryMockup.create({
     data: {
       colorId: color.id,
@@ -419,7 +420,7 @@ export async function completeLibraryMockup(id: string, driveFileId: string): Pr
   };
   let folderId: string;
   try {
-    folderId = await ensureLibraryFolder();
+    folderId = await ensureLibraryFolder(parseIdList(row.modelIds)[0],row.garmentType);
   } catch (err) {
     return fail(message(err, "Library folder not found."));
   }
@@ -448,7 +449,7 @@ export async function retryLibraryMockup(id: string, origin: string): Promise<{ 
   const row = await prisma.libraryMockup.findUnique({ where: { id } });
   if (!row) throw new UploadError("File record not found.");
   if (row.status === "uploaded") throw new UploadError("File already uploaded.");
-  const folderId = await ensureLibraryFolder();
+  const folderId = await ensureLibraryFolder(parseIdList(row.modelIds)[0],row.garmentType);
   try {
     const { uploadUrl } = await createResumableUpload({ name: row.fileName, parentId: folderId, mimeType: row.mimeType, size: row.sizeBytes, origin, allowedMimeTypes: IMAGE_MIME_TYPES });
     await prisma.libraryMockup.update({ where: { id }, data: { status: "pending" } });

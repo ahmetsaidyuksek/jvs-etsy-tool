@@ -19,12 +19,12 @@ export function locate(folders:LayoutFolder[],name:string,shop?:{marker:string;i
 }
 
 const pending=new Map<string,Promise<LayoutFolder>>();
-export async function createOnce(parent:string,name:string,marker?:string){
+export async function createOnce(parent:string,name:string,marker?:string,pathTag?:string){
   const {workspaceId,accountId}=await getBusinessScope();
-  const key=JSON.stringify([workspaceId,accountId,parent,name,marker]);
+  const key=JSON.stringify([workspaceId,accountId,parent,name,marker,pathTag]);
   const existing=pending.get(key);
   if(existing)return existing;
-  const work=createFolder(name,parent,marker).finally(()=>pending.delete(key));
+  const work=createFolder(name,parent,marker,pathTag).finally(()=>pending.delete(key));
   pending.set(key,work);
   return work;
 }

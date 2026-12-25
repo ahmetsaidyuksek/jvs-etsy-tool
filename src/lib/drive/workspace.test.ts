@@ -83,7 +83,7 @@ test("assigned Drive requests use the shop workspace, recheck access and hide co
       const id=parsed.pathname.split("/").at(-1)!;
       if(id==="folder-host")return Response.json(folder(id,"Workspace"));
       const row=folderById.get(id);
-      return row?Response.json(row):new Response(null,{status:404});
+      return row?Response.json({trashed:false,...row,ownedByMe:true,shared:false,capabilities:{canAddChildren:true}}):new Response(null,{status:404});
     };
     const key="designs.download";
     const run=<T>(work:()=>Promise<T>)=>withAssigned(session,shopRecordId,key,work);
@@ -179,6 +179,19 @@ test("assigned Drive requests use the shop workspace, recheck access and hide co
       await db.resourceGrant.deleteMany({where:rule});
       return file;
     }),/access changed/i);
+    const {saveDraft,templateDraft}=await import("./template-store");
+    const {standard}=await import("./template");
+    const {templateParent}=await import("./template-routing");
+    const joined=standard.map((v,i)=>({...v,join:i>0}));
+    await db.setting.create({data:{workspaceId,key:"ws:"+workspaceId+":drive_template_draft:folder-host",value:JSON.stringify({template:standard,active:joined})}});
+    await withAssigned(session,shopRecordId,"designs.upload",async()=>{
+      await assert.rejects(templateDraft("folder-host"),/owner required/i);
+      await assert.rejects(saveDraft(standard,"stale",true),/owner required/i);
+      const id=await templateParent({file_type:"Designs",section:"Autumn"});
+      assert.ok(id);
+      assert.equal(folderById.get(id)?.name,"Example Prints - Designs - Autumn");
+      assert.deepEqual(folderById.get(id)?.parents,["fixture-folder-1"]);
+    });
     revoke=true;
     await assert.rejects(assignedDownload(session,shopRecordId,key,shopRecordId));
     const after=requests.length;
