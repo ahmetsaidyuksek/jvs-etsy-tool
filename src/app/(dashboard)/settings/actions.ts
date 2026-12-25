@@ -5,6 +5,7 @@ import { saveCostDefaults, saveMockupBadges, type CostDefaults } from "@/lib/set
 import type { MockupBadges } from "@/lib/mockups/badges";
 import { z } from "zod";
 import { logActivity } from "@/lib/activity/log";
+import { withAccountDrive } from "@/lib/business-scope";
 import { requireAccountSession, requireOwnerWorkspaceSession } from "@/lib/auth";
 import { selectedSettingsShop, writeManagedSettings } from "@/lib/etsy/shop-settings";
 import { getShopApi } from "@/lib/etsy/scoped-shop";
@@ -191,34 +192,36 @@ export async function resetFeeConfigAction(expectedId:string|null): Promise<Acti
 // --- Google Drive ----------------------------------------------------------------
 
 export async function testDriveAction(): Promise<ActionResult<{ name: string }>> {
-  await requireOwnerWorkspaceSession();
-  if (!isDriveConfigured()) return { ok: false, error: (await tr("srv.settings.driveNotConfigured")) };
-  try {
-    const root = await ensureRootFolder();
-    revalidatePath("/");
-    revalidatePath("/mockup-templates");
-    return { ok: true, data: { name: root.name } };
-  } catch (err) {
-    if (err instanceof DriveError) {
-      revalidatePath("/");
-    revalidatePath("/mockup-templates"); // bağlantı geçersiz olduysa kart güncellensin
-      return { ok: false, error: err.message };
+  return withAccountDrive(async () => {
+    if (!isDriveConfigured()) return { ok: false as const, error: (await tr("srv.settings.driveNotConfigured")) };
+    try {
+      const root = await ensureRootFolder();
+      revalidatePath("/account");
+      revalidatePath("/mockup-templates");
+      return { ok: true as const, data: { name: root.name } };
+    } catch (err) {
+      if (err instanceof DriveError) {
+        revalidatePath("/account");
+      revalidatePath("/mockup-templates"); // bağlantı geçersiz olduysa kart güncellensin
+        return { ok: false as const, error: err.message };
+      }
+      return await fail(err, "srv.settings.testFailed");
     }
-    return await fail(err, "srv.settings.testFailed");
-  }
+  });
 }
 
 export async function disconnectDriveAction(): Promise<ActionResult> {
-  await requireOwnerWorkspaceSession();
-  try {
-    await disconnectGoogle();
-    await logActivity({ action: "settings.google_disconnect", entityType: "settings", label: "Disconnected Google Drive" });
-    revalidatePath("/");
-    revalidatePath("/mockup-templates");
-    return { ok: true };
-  } catch (err) {
-    return await fail(err, "srv.settings.disconnectFailed");
-  }
+  return withAccountDrive(async () => {
+    try {
+      await disconnectGoogle();
+      await logActivity({ action: "settings.google_disconnect", entityType: "settings", label: "Disconnected Google Drive" });
+      revalidatePath("/account");
+      revalidatePath("/mockup-templates");
+      return { ok: true };
+    } catch (err) {
+      return await fail(err, "srv.settings.disconnectFailed");
+    }
+  });
 }
 
 export type RootFolderCandidate = { id: string; name: string; webViewLink: string | null; isCurrent: boolean };
@@ -232,73 +235,75 @@ async function verifyFolder(folderId: string): Promise<{ id: string; name: strin
 
 /** Picker'dan seçilen klasörü doğrular (erişilebilir, klasör, çöpte değil); onay penceresi için bilgi döndürür. */
 export async function checkDriveRootFolderAction(folderId: string): Promise<ActionResult<RootFolderCandidate>> {
-  await requireOwnerWorkspaceSession();
-  try {
-    const info = await getConnectionInfo();
-    if (!info) return { ok: false, error: (await tr("srv.settings.driveNotConnected")) };
-    const f = await verifyFolder(String(folderId));
-    return { ok: true, data: { ...f, isCurrent: f.id === info.rootFolderId } };
-  } catch (err) {
-    return await fail(err, "srv.settings.folderVerifyFailed");
-  }
+  return withAccountDrive(async () => {
+    try {
+      const info = await getConnectionInfo();
+      if (!info) return { ok: false as const, error: (await tr("srv.settings.driveNotConnected")) };
+      const f = await verifyFolder(String(folderId));
+      return { ok: true as const, data: { ...f, isCurrent: f.id === info.rootFolderId } };
+    } catch (err) {
+      return await fail(err, "srv.settings.folderVerifyFailed");
+    }
+  });
 }
 
 export type SetRootResult = { name: string; moved: string[]; skipped: string[]; failed: string[] };
 
 export async function setDriveRootFolderAction(folderId: string, opts: { move: boolean }): Promise<ActionResult<SetRootResult>> {
-  await requireOwnerWorkspaceSession();
-  try {
-    const info = await getConnectionInfo();
-    if (!info) return { ok: false, error: (await tr("srv.settings.driveNotConnected")) };
-    const target = await verifyFolder(String(folderId));
-    if (target.id === info.rootFolderId) return { ok: false, error: (await tr("srv.settings.sameRoot")) };
+  return withAccountDrive(async () => {
+    try {
+      const info = await getConnectionInfo();
+      if (!info) return { ok: false as const, error: (await tr("srv.settings.driveNotConnected")) };
+      const target = await verifyFolder(String(folderId));
+      if (target.id === info.rootFolderId) return { ok: false as const, error: (await tr("srv.settings.sameRoot")) };
 
-    const result: SetRootResult = { name: target.name, moved: [], skipped: [], failed: [] };
-    const oldRootId = info.rootFolderId;
-    if (opts.move && oldRootId) {
-      const candidates: MoveCandidate[] = [];
-      for (const label of [SHOP_ROOT, SHARED_ROOT]) {
-        const folder = await findChildFolderByName(oldRootId, label);
-        if (!folder) continue;
-        // Don't merge two independent trees or create ambiguous duplicate folders.
-        if (folder.id === target.id || await findChildFolderByName(target.id, label)) {
-          return { ok: false, error: await tr("srv.settings.folderVerifyFailed") };
+      const result: SetRootResult = { name: target.name, moved: [], skipped: [], failed: [] };
+      const oldRootId = info.rootFolderId;
+      if (opts.move && oldRootId) {
+        const candidates: MoveCandidate[] = [];
+        for (const label of [SHOP_ROOT, SHARED_ROOT]) {
+          const folder = await findChildFolderByName(oldRootId, label);
+          if (!folder) continue;
+          // Don't merge two independent trees or create ambiguous duplicate folders.
+          if (folder.id === target.id || await findChildFolderByName(target.id, label)) {
+            return { ok: false as const, error: await tr("srv.settings.folderVerifyFailed") };
+          }
+          candidates.push({ label, folderId: folder.id, parents: null });
         }
-        candidates.push({ label, folderId: folder.id, parents: null });
-      }
-      for (const c of candidates) {
-        try {
-          const f = await getFile(c.folderId, "id,trashed,parents");
-          c.parents = f.trashed ? [] : (f.parents ?? []);
-        } catch {
-          c.parents = null;
+        for (const c of candidates) {
+          try {
+            const f = await getFile(c.folderId, "id,trashed,parents");
+            c.parents = f.trashed ? [] : (f.parents ?? []);
+          } catch {
+            c.parents = null;
+          }
+        }
+        const plan = buildMovePlan({ oldRootId, newRootId: target.id, candidates });
+        for (const s of plan.skip) result.skipped.push(s.label);
+        for (const m of plan.move) {
+          try {
+            await moveFile(m.folderId, target.id, oldRootId);
+            result.moved.push(m.label);
+          } catch {
+            result.failed.push(m.label);
+          }
         }
       }
-      const plan = buildMovePlan({ oldRootId, newRootId: target.id, candidates });
-      for (const s of plan.skip) result.skipped.push(s.label);
-      for (const m of plan.move) {
-        try {
-          await moveFile(m.folderId, target.id, oldRootId);
-          result.moved.push(m.label);
-        } catch {
-          result.failed.push(m.label);
-        }
-      }
+      await setRootFolder(target.id, target.name);
+      await logActivity({
+        action: "settings.drive_root",
+        entityType: "settings",
+        label: `Changed the Drive root folder to ${target.name}`,
+        details: { moved: result.moved.length, skipped: result.skipped.length, failed: result.failed.length, withMedia: opts.move },
+        level: result.failed.length > 0 ? "warn" : "info",
+      });
+      revalidatePath("/account");
+      revalidatePath("/mockup-templates");
+      return { ok: true as const, data: result };
+    } catch (err) {
+      return await fail(err, "srv.settings.rootChangeFailed");
     }
-    await setRootFolder(target.id, target.name);
-    await logActivity({
-      action: "settings.drive_root",
-      entityType: "settings",
-      label: `Changed the Drive root folder to ${target.name}`,
-      details: { moved: result.moved.length, skipped: result.skipped.length, failed: result.failed.length, withMedia: opts.move },
-      level: result.failed.length > 0 ? "warn" : "info",
-    });
-    revalidatePath("/");
-    revalidatePath("/mockup-templates");
-    return { ok: true, data: result };
-  } catch (err) {
-    return await fail(err, "srv.settings.rootChangeFailed");
-  }
+  });
 }
 
 /**
@@ -306,61 +311,63 @@ export async function setDriveRootFolderAction(folderId: string, opts: { move: b
  * atilan bir deneme istegi (Referer = sitenin adresi). Anahtarin kendisi sonuca yazilmaz.
  */
 export async function diagnosePickerAction(): Promise<ActionResult<{ lines: DiagnoseLine[] }>> {
-  await requireOwnerWorkspaceSession();
-  const apiKey = process.env.GOOGLE_PICKER_API_KEY?.trim();
-  const lines = checkPickerShape({
-    apiKey,
-    projectNumber: process.env.GOOGLE_CLOUD_PROJECT_NUMBER,
-    clientId: process.env.GOOGLE_CLIENT_ID,
-  });
-  if (!apiKey) return { ok: true, data: { lines } };
-  let origin: string;
-  try {
-    origin = new URL(process.env.GOOGLE_REDIRECT_URI ?? "").origin;
-  } catch {
-    lines.push({ level: "error", text: "Enter a valid callback URL for GOOGLE_REDIRECT_URI." });
-    return { ok: true, data: { lines } };
-  }
-  try {
-    const res = await fetch(
-      `https://www.googleapis.com/drive/v3/files?pageSize=1&key=${encodeURIComponent(apiKey)}`,
-      { headers: { Referer: `${origin}/` }, cache: "no-store", signal: AbortSignal.timeout(10_000) },
-    );
-    const body: unknown = await res.json().catch(() => null);
-    lines.push(classifyKeyProbe(res.status, body, origin));
-    let keyProject = keyConsumerProject(body);
-    const codes = [`Drive: HTTP ${res.status}${googleErrorReason(body) ? ` ${googleErrorReason(body)}` : ""}`];
-    if (!keyProject) {
-      // Projede kapali bir API: yanit anahtarin projesini (consumer) icerir.
-      const res2 = await fetch(
-        `https://translation.googleapis.com/language/translate/v2/languages?key=${encodeURIComponent(apiKey)}`,
+  return withAccountDrive(async () => {
+    const apiKey = process.env.GOOGLE_PICKER_API_KEY?.trim();
+    const lines = checkPickerShape({
+      apiKey,
+      projectNumber: process.env.GOOGLE_CLOUD_PROJECT_NUMBER,
+      clientId: process.env.GOOGLE_CLIENT_ID,
+    });
+    if (!apiKey) return { ok: true as const, data: { lines } };
+    let origin: string;
+    try {
+      origin = new URL(process.env.GOOGLE_REDIRECT_URI ?? "").origin;
+    } catch {
+      lines.push({ level: "error", text: "Enter a valid callback URL for GOOGLE_REDIRECT_URI." });
+      return { ok: true as const, data: { lines } };
+    }
+    try {
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files?pageSize=1&key=${encodeURIComponent(apiKey)}`,
         { headers: { Referer: `${origin}/` }, cache: "no-store", signal: AbortSignal.timeout(10_000) },
       );
-      const body2: unknown = await res2.json().catch(() => null);
-      keyProject = keyConsumerProject(body2);
-      codes.push(`Translate: HTTP ${res2.status}${googleErrorReason(body2) ? ` ${googleErrorReason(body2)}` : ""}`);
+      const body: unknown = await res.json().catch(() => null);
+      lines.push(classifyKeyProbe(res.status, body, origin));
+      let keyProject = keyConsumerProject(body);
+      const codes = [`Drive: HTTP ${res.status}${googleErrorReason(body) ? ` ${googleErrorReason(body)}` : ""}`];
+      if (!keyProject) {
+        // Projede kapali bir API: yanit anahtarin projesini (consumer) icerir.
+        const res2 = await fetch(
+          `https://translation.googleapis.com/language/translate/v2/languages?key=${encodeURIComponent(apiKey)}`,
+          { headers: { Referer: `${origin}/` }, cache: "no-store", signal: AbortSignal.timeout(10_000) },
+        );
+        const body2: unknown = await res2.json().catch(() => null);
+        keyProject = keyConsumerProject(body2);
+        codes.push(`Translate: HTTP ${res2.status}${googleErrorReason(body2) ? ` ${googleErrorReason(body2)}` : ""}`);
+      }
+      lines.push(compareKeyProject(keyProject, process.env.GOOGLE_CLOUD_PROJECT_NUMBER));
+      lines.push({ level: "warn", text: `Google response codes for troubleshooting — ${codes.join(" · ")}` });
+    } catch {
+      lines.push({ level: "warn", text: "A network error prevented the test request to Google." });
     }
-    lines.push(compareKeyProject(keyProject, process.env.GOOGLE_CLOUD_PROJECT_NUMBER));
-    lines.push({ level: "warn", text: `Google response codes for troubleshooting — ${codes.join(" · ")}` });
-  } catch {
-    lines.push({ level: "warn", text: "A network error prevented the test request to Google." });
-  }
-  lines.push({
-    level: "warn",
-    text: "This test cannot verify whether the Google Picker API is enabled. In the project that owns the key, go to APIs & Services → Library → Google Picker API and select Enable. If you use API restrictions, include the Google Picker API in the list.",
+    lines.push({
+      level: "warn",
+      text: "This test cannot verify whether the Google Picker API is enabled. In the project that owns the key, go to APIs & Services → Library → Google Picker API and select Enable. If you use API restrictions, include the Google Picker API in the list.",
+    });
+    return { ok: true as const, data: { lines } };
   });
-  return { ok: true, data: { lines } };
 }
 
 export async function checkTreeAction(revision?:string) {
-  await requireOwnerWorkspaceSession();
-  try{
-    const {nodes,revision:next}=revision===undefined?await inspectTree():await repairTree(revision);
-    if(revision)await logActivity({action:"settings.drive_root",entityType:"settings",label:"Applied Drive folder repairs"});
-    return {ok:true as const,plan:{nodes,revision:next}};
-  }catch(err){
-    return {ok:false as const,stale:err instanceof Error&&err.message==="stale"};
-  }
+  return withAccountDrive(async () => {
+    try{
+      const {nodes,revision:next}=revision===undefined?await inspectTree():await repairTree(revision);
+      if(revision)await logActivity({action:"settings.drive_root",entityType:"settings",label:"Applied Drive folder repairs"});
+      return {ok:true as const,plan:{nodes,revision:next}};
+    }catch(err){
+      return {ok:false as const,stale:err instanceof Error&&err.message==="stale"};
+    }
+  });
 }
 
 /** Genel urun maliyetleri (baski, ambalaj, kargo, diger; USD, kalem basina). */

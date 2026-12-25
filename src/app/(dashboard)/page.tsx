@@ -1,4 +1,4 @@
-import { DashboardDrive } from "./settings/dashboard-drive";
+import {redirect} from "next/navigation";
 import {ShopPage,type ShopPageProps} from "@/app/(accounts)/assigned/shop-page";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -29,10 +29,10 @@ async function DashboardContent({searchParams}:{searchParams:Promise<Record<stri
   await connection();
   const session=await requireAccountSession();
   const params=await searchParams;
+  if(params.drive==="1")redirect("/account?drive=1#drive");
   return <>
     <Suspense fallback={null}><InboxContent/></Suspense>
     <PerformanceDashboard session={session} params={params}/>
-    <Suspense fallback={<Skeleton className="h-14 w-full"/>}><DashboardDrive params={params}/></Suspense>
   </>;
 }
 function HomePage({searchParams}:{searchParams:Promise<Record<string,unknown>>}) {

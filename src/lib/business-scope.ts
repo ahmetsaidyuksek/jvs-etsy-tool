@@ -79,6 +79,21 @@ async function resolveRequest(): Promise<BusinessScope> {
   };
 }
 
+// Account Drive belongs to the signed-in owner, never to the shop displayed
+// in the sidebar. Keep delegated and background calls out of this boundary.
+export async function withAccountDrive<T>(work: (session: AuthSession) => Promise<T>): Promise<T> {
+  const { requireAccountSession } = await import("./auth");
+  const { currentShopState, assertMutationScope } = await import("./etsy/shop-view");
+  const session = await requireAccountSession();
+  if (jobs.getStore() || session.role !== "owner") throw Error("Workspace owner required");
+  const { view } = await currentShopState(session);
+  await assertMutationScope(session, view);
+  return jobs.run({
+    workspaceId: session.workspaceId, accountId: session.accountId, session, system: false,
+    shopRecordId: null, shop: null, allShops: false, activeIds: [], grants: {},
+  }, () => work(session));
+}
+
 export async function getBusinessScope(): Promise<BusinessScope> {
   const job = jobs.getStore();
   if (job) return job;

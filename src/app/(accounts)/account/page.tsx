@@ -1,3 +1,4 @@
+import { AccountDrive } from "@/app/(dashboard)/settings/dashboard-drive";
 import { readPhone } from "@/lib/auth/contact";
 import { EndSession } from "./sessions/end-session";
 import Link from "next/link";
@@ -36,6 +37,7 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
      </Link>
      <EndSession locale={locale} target="all" label={t("authAccount.logoutAll")}/>
    </div></CardContent></Card>
+  {session.role==="owner" && <AccountDrive params={sp}/>}
  </div>;
 }
 export default function AccountPage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){return <Suspense fallback={<Skeleton className="h-96 w-full max-w-[1200px]"/>}><Content searchParams={searchParams}/></Suspense>;}

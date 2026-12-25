@@ -199,7 +199,7 @@ async function SettingsPageContent({
   const session=await requireAccountSession(),state=await currentShopState(session);
   const selected=state.shops.find(s=>s.id===state.view.selectedId&&!s.archivedAt);
   const sp=await searchParams;
-  if(sp.tab==="drive"||sp.gconnected||sp.gerror)redirect("/?drive=1#drive");
+  if(sp.tab==="drive"||sp.gconnected||sp.gerror)redirect("/account?drive=1#drive");
   const recordId=selected?.id??null;
   if(!selected&&!state.view.legacyBusiness)return <div className="mx-auto w-full max-w-[1800px] space-y-6"><SettingsHeader/><SettingsShopChooser shops={state.shops.filter(s=>!s.archivedAt).map(s=>({id:s.id,name:s.name??s.etsyShopId}))}/></div>;
   return (

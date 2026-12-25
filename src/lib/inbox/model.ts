@@ -100,8 +100,8 @@ export function buildInbox(d: InboxData): InboxCategory[] {
   else if (c.etsyTokenAgeDays !== null && c.etsyTokenAgeDays >= ETSY_TOKEN_STALE_DAYS) {
     add("connections", "etsyTokenStale", 0, "/settings#connection", { days: c.etsyTokenAgeDays });
   }
-  if (!c.driveConnected) add("connections", "driveDisconnected", 0, "/?drive=1#drive");
-  else if (!c.driveRootFolder) add("connections", "driveNoRoot", 0, "/?drive=1#drive");
+  if (!c.driveConnected) add("connections", "driveDisconnected", 0, "/account?drive=1#drive");
+  else if (!c.driveRootFolder) add("connections", "driveNoRoot", 0, "/account?drive=1#drive");
   if (!c.cronSecretOk) add("connections", "cronSecretMissing", 0, "/settings#sync");
 
   // Saglik

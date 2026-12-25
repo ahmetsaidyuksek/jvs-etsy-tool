@@ -180,7 +180,7 @@ export function DriveBrowser({
         {data && !data.full && (
           <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-400" data-testid="drive-reconnect">
             {t("drv.needFull")}{" "}
-            <Link href="/?drive=1#drive" className="font-medium underline">
+            <Link href="/account?drive=1#drive" className="font-medium underline">
               {t("drv.reconnect")}
             </Link>
           </p>

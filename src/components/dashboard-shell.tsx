@@ -31,7 +31,7 @@ async function DriveNotice({workspaceId}:{workspaceId:string}){
   const [drive,locale]=await Promise.all([db.googleConnection.findFirst({where:{workspaceId},select:{id:true}}),getLocale()]);
   if(drive)return null;
   const d=ownerLabels[locale];
-  return <Link href="/?drive=1#drive" prefetch={false} title={d.driveHint} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-amber-800 hover:bg-amber-500/10 dark:text-amber-300">
+  return <Link href="/account?drive=1#drive" prefetch={false} title={d.driveHint} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs text-amber-800 hover:bg-amber-500/10 dark:text-amber-300">
     <CloudOff className="size-4"/><span className="sr-only lg:not-sr-only">{d.drive}</span>
   </Link>;
 }
