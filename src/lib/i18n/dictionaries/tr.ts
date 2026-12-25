@@ -931,6 +931,8 @@ export const tr = {
     noAccount: "Yeni misin?",
   },
   shopDash: {
+    filter: "Mağaza özeti",
+    details: "Mağaza detayları",
     subtitle: "Seçili Etsy mağazalarının performansını tek ekranda takip et.",
     stores: "Bağlı mağaza",
     totalListings: "Toplam ilan",

@@ -931,6 +931,8 @@ export const en: Dictionary = {
     noAccount: "New here?",
   },
   shopDash: {
+    filter: "Shop summary",
+    details: "Shop details",
     subtitle: "Track the performance of your selected Etsy shops.",
     stores: "Connected shops",
     totalListings: "Total listings",

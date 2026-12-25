@@ -64,7 +64,7 @@ function Trend({ points, range, locale }: {
   </Card>;
 }
 
-export async function SharedDashboard({ data, locale, sales }: { data: ShopMetrics; locale: Locale; sales: boolean }) {
+export async function SharedDashboard({ data, locale, sales, previewOnly=false }: { data: ShopMetrics; locale: Locale; sales: boolean; previewOnly?:boolean }) {
   const { t } = await getT();
   const d = sharedMetrics[locale], reports = assignedReports[locale], tag = INTL_TAGS[locale];
   const { access, totals, show, range, series } = data;
@@ -90,11 +90,12 @@ export async function SharedDashboard({ data, locale, sales }: { data: ShopMetri
   return <>
     {dated && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3">
       <nav className="flex flex-wrap gap-1" aria-label={d.period}>
-        {presets.map(([key, label]) => <Link key={key} href={route + "?p=" + key} prefetch={false}
+        {presets.map(([key, label]) => <Link key={key} href={route + "?p=" + key + (sales?"":"&summary="+encodeURIComponent(access.shopRecordId))} prefetch={false}
           aria-current={range.preset === key ? "page" : undefined}
           className={buttonVariants({size:"sm",variant:range.preset === key ? "default" : "ghost"})}>{label}</Link>)}
       </nav>
       <form action={route} method="get" key={dates.toString()} className="flex min-w-0 flex-wrap items-center gap-2">
+        {!sales && <input type="hidden" name="summary" value={access.shopRecordId}/>}
         <Input className="w-36" type="date" required aria-label={t("shopDash.from")} name="from" defaultValue={range.from}/>
         <Input className="w-36" type="date" required aria-label={t("shopDash.to")} name="to" defaultValue={range.to}/>
         <Button variant="outline" size="sm" type="submit">{t("shopDash.apply")}</Button>
@@ -103,8 +104,8 @@ export async function SharedDashboard({ data, locale, sales }: { data: ShopMetri
     {(sales || dated || allowReport) && <div className="flex flex-wrap items-center justify-between gap-2">
       {dated && <p className="text-xs text-muted-foreground">{d.saved} · {range.from} — {range.to}</p>}
       <div className="flex flex-wrap gap-2">
-        {!sales && allowReport && <Link href={comparison} prefetch={false} className={buttonVariants({variant:"outline",size:"sm"})}><ChartColumn/>{d.compare}</Link>}
-        {!sales && salesAccess && <Link href={"/sales?" + dates} prefetch={false} className={buttonVariants({size:"sm"})}>{labels[locale].sales}<ArrowRight/></Link>}
+        {!sales && !previewOnly && allowReport && <Link href={comparison} prefetch={false} className={buttonVariants({variant:"outline",size:"sm"})}><ChartColumn/>{d.compare}</Link>}
+        {!sales && !previewOnly && salesAccess && <Link href={"/sales?" + dates} prefetch={false} className={buttonVariants({size:"sm"})}>{labels[locale].sales}<ArrowRight/></Link>}
       </div>
     </div>}
     {(totals.orders !== null || (!sales && totals.listings !== null)) && <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]">
@@ -132,14 +133,14 @@ export async function SharedDashboard({ data, locale, sales }: { data: ShopMetri
       {data.work.mockups !== null && <Tile title={labels[locale].mockups} value={number.format(data.work.mockups)} icon={Package}/>}
       {data.work.resources !== null && <Tile title={d.models} value={number.format(data.work.resources)} icon={Package}/>}
     </div>}
-    {!sales && !!shopTools.length && <Card>
+    {!sales && !previewOnly && !!shopTools.length && <Card>
       <CardHeader><CardTitle>{d.quick}</CardTitle></CardHeader>
       <CardContent className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {shopTools.map(([href, name]) => <Link key={href} href={href} prefetch={false}
           className="flex items-center justify-between gap-2 rounded-lg border px-4 py-3 text-sm font-medium hover:bg-muted">{name}<ArrowRight className="size-4 text-muted-foreground"/></Link>)}
       </CardContent>
     </Card>}
-    {!sales && <details className="rounded-xl border bg-card px-4 py-3 text-sm">
+    {!sales && !previewOnly && <details className="rounded-xl border bg-card px-4 py-3 text-sm">
       <summary className="cursor-pointer font-medium">{d.access}</summary>
       <ul className="mt-3 flex flex-wrap gap-2">{access.keys.map(k => <li key={k}><Badge variant="secondary">{permissionName(labels[locale], k)}</Badge></li>)}</ul>
     </details>}

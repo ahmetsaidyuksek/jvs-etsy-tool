@@ -931,6 +931,8 @@ export const de: Dictionary = {
     noAccount: "Noch kein Konto?",
   },
   shopDash: {
+    filter: "Shop-Übersicht",
+    details: "Shop-Details",
     subtitle: "Leistung ausgewählter Etsy-Shops verfolgen.",
     stores: "Verbundene Shops",
     totalListings: "Angebote gesamt",

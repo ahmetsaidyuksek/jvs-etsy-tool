@@ -1,4 +1,7 @@
 import "server-only";
+import {currentShopState} from "@/lib/etsy/shop-view";
+import {dashboardFilter} from "@/lib/etsy/dashboard-filter";
+import {DashboardFilter} from "./dashboard-filter";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadDashboardMetrics } from "@/lib/etsy/dashboard-cache";
@@ -49,14 +52,21 @@ function ProfitCompare({rows,currency,locale,title,notReady}:{rows:FinanceRow[];
 }
 function Metric({label,value,icon:Icon,sub}:{label:string;value:string;icon:typeof Store;sub?:string}){return <Card className="min-w-0"><CardContent className="flex items-start justify-between gap-2 pt-5"><div className="min-w-0"><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-1 break-words text-2xl font-semibold tracking-tight tabular-nums">{value}</p>{sub&&<p className="mt-1 text-xs text-muted-foreground">{sub}</p>}</div><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-5"/></span></CardContent></Card>;}
 export async function PerformanceDashboard({session,params}:{session:AuthSession;params:Record<string,unknown>}){
-  const [{t,locale},active]=await Promise.all([getT(),ownerDashboardShops(session)]);
+  const [{t,locale},shops,{view}]=await Promise.all([getT(),ownerDashboardShops(session),currentShopState(session)]);
+  const filter=dashboardFilter(shops.map(s=>({id:s.id,name:s.name||"#"+s.etsyShopId})),view.selectedId,params.summary);
+  const active=filter.value==="all"?shops:shops.filter(shop=>shop.id===filter.value);
   const loc=INTL_TAGS[locale],range=dashboardRange(params);
-  const scope=t("shops.all");
   if(!active.length)return <Card><CardContent className="py-10 text-center space-y-3"><Store className="mx-auto size-8 text-muted-foreground"/><h2 className="font-semibold">{t("shops.firstShop")}</h2><p className="text-sm text-muted-foreground">{t("shops.firstDescription")}</p><Button nativeButton={false} render={<Link href="/shops?view=manage"/>}>{t("shops.manage")}</Button></CardContent></Card>;
   return <div className="space-y-6">
-    <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="flex items-center gap-2 text-xs uppercase tracking-wide text-muted-foreground"><Store className="size-4"/>{scope}</p><h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight">{t("nav.items.home")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("shopDash.subtitle")}</p></div><Button nativeButton={false} variant="outline" render={<Link href="/shops?view=manage"/>}><LayoutGrid/>{t("shops.manage")}</Button></div>
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3"><div className="flex flex-wrap gap-1">{[["7",t("shopDash.last7")],["30",t("shopDash.last30")],["90",t("shopDash.last90")],["month",t("shopDash.month")],["lastMonth",t("shopDash.lastMonth")]].map(([p,label])=><Link key={p} href={"/?p="+p} prefetch={false} className={buttonVariants({variant:range.preset===p?"default":"ghost",size:"sm"})}>{label}</Link>)}</div>
-      <form method="get" action="/" className="flex flex-wrap items-center gap-2"><Input aria-label={t("shopDash.from")} type="date" name="from" defaultValue={range.from} required className="w-36"/><Input aria-label={t("shopDash.to")} type="date" name="to" defaultValue={range.to} required className="w-36"/><Button type="submit" size="sm" variant="outline">{t("shopDash.apply")}</Button></form>
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">{t("nav.items.home")}</h1>
+      <div className="flex w-full min-w-0 flex-wrap items-end gap-3 sm:w-auto">
+        <DashboardFilter {...filter} range={range} label={t("shopDash.filter")} all={t("shops.all")}/>
+        <Button nativeButton={false} variant="outline" render={<Link href="/shops?view=manage"/>}><LayoutGrid/>{t("shops.manage")}</Button>
+      </div>
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3"><div className="flex flex-wrap gap-1">{[["7",t("shopDash.last7")],["30",t("shopDash.last30")],["90",t("shopDash.last90")],["month",t("shopDash.month")],["lastMonth",t("shopDash.lastMonth")]].map(([p,label])=><Link key={p} href={"/?"+new URLSearchParams({p,summary:filter.value})} prefetch={false} className={buttonVariants({variant:range.preset===p?"default":"ghost",size:"sm"})}>{label}</Link>)}</div>
+      <form method="get" action="/" key={range.from+range.to} className="flex min-w-0 flex-wrap items-center gap-2"><input type="hidden" name="summary" value={filter.value}/><Input aria-label={t("shopDash.from")} type="date" name="from" defaultValue={range.from} required className="w-36"/><Input aria-label={t("shopDash.to")} type="date" name="to" defaultValue={range.to} required className="w-36"/><Button type="submit" size="sm" variant="outline">{t("shopDash.apply")}</Button></form>
     </div>
     <Suspense key={JSON.stringify([active.map(shop=>shop.id), range.from, range.to])} fallback={
       <div aria-busy="true" className="space-y-6">
@@ -94,12 +104,12 @@ async function DashboardReport({session, active, range}: {
     {!expenseResult.available&&<div role="alert" className="rounded-xl border border-destructive/25 p-3 text-sm text-destructive">{t("shopDash.expenseUnavailable")}</div>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label={t("shopDash.stores")} value={number(active.length,loc)} icon={Store}/><Metric label={t("shopDash.totalListings")} value={number(totalListings,loc)} icon={Package} sub={t("shopDash.liveCount")}/><Metric label={t("shopDash.activeListings")} value={number(activeListings,loc)} icon={Package}/><Metric label={t("shopDash.paidOrders")} value={number(orders,loc)} icon={ShoppingBag} sub={range.from+" — "+range.to}/></div>
     {totals.map(v=><div key={v.currency} className="space-y-2"><div className="flex items-center gap-2"><Badge variant="outline">{v.currency}</Badge><p className="text-xs text-muted-foreground">{t("shopDash.currencyNote")}</p></div><div className="grid gap-3 sm:grid-cols-3"><Metric label={t("shopDash.revenue")} value={formatMinor(v.revenue,v.currency,loc)} icon={CircleDollarSign}/><Metric label={t("shopDash.expenses")} value={formatMinor(v.expenses,v.currency,loc)} icon={CircleDollarSign}/><Metric label={t("shopDash.profit")} value={formatMinor(v.profit,v.currency,loc)} icon={ChartNoAxesCombined} sub={v.profit===null?t("shopDash.costMissing"):undefined}/></div></div>)}
-    <div className="grid gap-4 lg:grid-cols-2">
+    {active.length>1 && <div className="grid gap-4 lg:grid-cols-2">
       <Donut title={t("shopDash.listingShare")} parts={totalListings===null?[]:items.map(r=>({name:r.shop.name??"#"+r.shop.etsyShopId,value:r.data!.totalListings!}))} empty={t("shopDash.noChart")} locale={loc}/>
       <Donut title={t("shopDash.orderShare")} parts={orders===null?[]:items.map(r=>({name:r.shop.name??"#"+r.shop.etsyShopId,value:r.data!.receipts!.orders}))} empty={t("shopDash.noChart")} locale={loc}/>
-    </div>
-    {totals.map(v=><div key={v.currency} className="grid gap-4 xl:grid-cols-2">{v.complete?<Trend range={range} currency={v.currency} locale={loc} title={t("shopDash.trend")} empty={t("shopDash.noChart")} days={v.days}/>:<Card><CardContent className="grid min-h-40 place-items-center text-sm text-muted-foreground">{t("shopDash.partial")}</CardContent></Card>}<ProfitCompare rows={v.members} currency={v.currency} locale={loc} title={t("shopDash.profitCompare")} notReady={t("shopDash.costMissing")} /></div>)}
-    <Card><CardHeader><CardTitle>{t("shopDash.shopCompare")}</CardTitle><CardDescription>{t("shopDash.profitBasis")}</CardDescription></CardHeader><CardContent className="overflow-x-auto">
+    </div>}
+    {totals.map(v=><div key={v.currency} className={active.length>1?"grid gap-4 xl:grid-cols-2":"grid gap-4"}>{v.complete?<Trend range={range} currency={v.currency} locale={loc} title={t("shopDash.trend")} empty={t("shopDash.noChart")} days={v.days}/>:<Card><CardContent className="grid min-h-40 place-items-center text-sm text-muted-foreground">{t("shopDash.partial")}</CardContent></Card>}{active.length>1 && <ProfitCompare rows={v.members} currency={v.currency} locale={loc} title={t("shopDash.profitCompare")} notReady={t("shopDash.costMissing")} />}</div>)}
+    <Card><CardHeader><CardTitle>{active.length>1?t("shopDash.shopCompare"):t("shopDash.details")}</CardTitle><CardDescription>{t("shopDash.profitBasis")}</CardDescription></CardHeader><CardContent className="overflow-x-auto">
       <table className="w-full min-w-[780px] text-sm"><thead className="border-b text-left text-xs text-muted-foreground"><tr><th className="py-3">{t("shops.workspaceShops")}</th><th>{t("shopDash.totalListings")}</th><th>{t("shopDash.paidOrders")}</th><th>{t("shopDash.revenue")}</th><th>{t("shopDash.expenses")}</th><th>{t("shopDash.profit")}</th><th>{t("shopDash.expenses")}</th></tr></thead><tbody>
       {items.flatMap(({shop,data})=>{
         const finances=rows.filter(r=>r.shopId===shop.id);
