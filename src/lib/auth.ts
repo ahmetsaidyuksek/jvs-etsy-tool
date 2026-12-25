@@ -1,4 +1,5 @@
 import "server-only";
+import { signInDetails } from "./auth/sign-in-details";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -27,7 +28,7 @@ export async function startSignIn(account: AccountProof, method: AuthMethod, des
 }
 
 export async function createSession(account: AccountProof, method: AuthMethod, verifiedAt?: Date): Promise<void> {
-  const token = await issueSession(account, method, verifiedAt);
+  const token = await issueSession(account, method, verifiedAt, signInDetails(await headers()));
   if (!token) throw new Error("Authentication is not configured");
   const store = await cookies();
   await revokeSession(store.get(SESSION_COOKIE)?.value);

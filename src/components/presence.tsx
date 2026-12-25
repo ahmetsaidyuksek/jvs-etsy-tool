@@ -15,6 +15,8 @@ export function Presence({shop=null}:{shop?:string|null}){
       dirty=false;
       void fetch("/api/account/presence"+(shop?"?shop="+encodeURIComponent(shop):""),{
         method:"POST",headers:{"x-jvs-presence":"1"},keepalive:true,
+      }).then(response=>{
+        if(response.status===401)window.location.replace("/login");
       }).catch(()=>{dirty=true});
     };
     const events=["pointerdown","keydown","scroll","focus"];

@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { signInColumns, type SignInDetails } from "./sign-in-details";
 import { prisma } from "@/lib/db";
 import { OWNER_WORKSPACE_ID } from "@/lib/workspace";
 import { SESSION_MAX_AGE, signSessionToken, verifySessionEnvelope, isAuthConfigured } from "@/lib/session-token";
@@ -212,7 +213,7 @@ export async function linkGoogle(session: AuthSession, subject: string, email: s
     return result.count === 1;
   } catch { return false; }
 }
-export async function issueSession(account: AccountProof, method: AuthMethod, mfaVerifiedAt?: Date): Promise<string | null> {
+export async function issueSession(account: AccountProof, method: AuthMethod, mfaVerifiedAt?: Date, details?: SignInDetails): Promise<string | null> {
   if(requiresMfa() && !mfaVerifiedAt) return null;
   if (!isAuthConfigured()) return null;
   const validMember = await prisma.authMembership.findUnique({ where: { accountId_workspaceId: { accountId: account.id, workspaceId: account.workspaceId } } });
@@ -221,7 +222,11 @@ export async function issueSession(account: AccountProof, method: AuthMethod, mf
   const token = await signSessionToken(sessionId, account.id, account.workspaceId);
   if (!token) return null;
   const now = new Date();
-  await prisma.authSession.create({ data: { tokenHash: digest(sessionId), accountId: account.id, workspaceId: account.workspaceId, accountVersion: account.sessionVersion, method, mfaVerifiedAt, expiresAt: new Date(now.getTime() + SESSION_MAX_AGE * 1000) } });
+  await prisma.authSession.create({ data: {
+    ...signInColumns(details), tokenHash: digest(sessionId), accountId: account.id,
+    workspaceId: account.workspaceId, accountVersion: account.sessionVersion, method, mfaVerifiedAt,
+    createdAt: now, lastActiveAt: now, expiresAt: new Date(now.getTime() + SESSION_MAX_AGE * 1000),
+  } });
   await Promise.allSettled([
     prisma.authSession.deleteMany({ where: { expiresAt: { lte: now } } }),
     prisma.authRateLimit.deleteMany({ where: { expiresAt: { lte: now } } }),

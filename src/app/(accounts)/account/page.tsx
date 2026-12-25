@@ -1,3 +1,4 @@
+import { EndSession } from "./sessions/end-session";
 import Link from "next/link";
 import { accountSessionsText } from "@/lib/i18n/dictionaries/account-sessions";
 import { Suspense } from "react";
@@ -9,7 +10,7 @@ import { getT } from "@/lib/i18n/server";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProfileAvatar } from "@/components/account-menu";
-import { AccountPasswordForm,ProfileForm,RevokeSessionsButton } from "./account-form";
+import { AccountPasswordForm,ProfileForm } from "./account-form";
 
 async function Content({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const session=await requireAccountSession();const {t,locale}=await getT();const sp=await searchParams;
@@ -30,7 +31,7 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
      <Link href="/account/sessions" prefetch={false} className="rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted">
        {accountSessionsText[locale].open}
      </Link>
-     <RevokeSessionsButton/>
+     <EndSession locale={locale} target="all" label={t("authAccount.logoutAll")}/>
    </div></CardContent></Card>
  </div>;
 }

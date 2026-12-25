@@ -188,6 +188,10 @@ export async function finishChallenge(token: string | undefined, code: unknown) 
 /** Require a fresh, single-use authenticator code for a sensitive mutation. */
 export async function verifySensitiveAction(session: AuthSession, code: unknown): Promise<boolean> {
   if (!requiresMfa()) return true;
+  return verifyAuthenticatorCode(session, code);
+}
+
+export async function verifyAuthenticatorCode(session: AuthSession, code: unknown): Promise<boolean> {
   if (!session.mfaVerifiedAt || !session.emailVerified) return false;
   const accountId = session.accountId;
   const factor = await db.authAuthenticator.findUnique({ where: { accountId }, select: { secret: true } });

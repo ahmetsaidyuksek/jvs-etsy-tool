@@ -2,7 +2,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createSession, deleteSession, requestIp, requireAccountSession } from "@/lib/auth";
-import { allowAuthAttempt, changeAccountPassword, revokeAllSessions, updateAccountNames } from "@/lib/auth/store";
+import { allowAuthAttempt, changeAccountPassword, updateAccountNames } from "@/lib/auth/store";
+import { endSessions, type SessionResult } from "@/lib/auth/session-list";
 import { validPassword } from "@/lib/auth/password";
 import { personNames } from "@/lib/auth/profile";
 import { getT } from "@/lib/i18n/server";
@@ -32,7 +33,17 @@ export async function changePasswordAction(_prev:AccountState,formData:FormData)
  }catch{return {error:t("login.unavailable")};}
  redirect("/account?password=changed");
 }
-export async function logoutAllAction():Promise<void>{
+export async function endSessionAction(target:string,code:string):Promise<SessionResult>{
  const session=await requireAccountSession();
- await revokeAllSessions(session);await deleteSession();redirect("/login");
+ let result:SessionResult;
+ try{
+   if(!await allowAuthAttempt(await requestIp()))return "limited";
+   result=await endSessions(session,target,code);
+ }catch{return "unavailable";}
+ if(result==="signedOut"){
+   await deleteSession();
+   redirect("/login");
+ }
+ if(result==="ended" || result==="changed")revalidatePath("/account/sessions");
+ return result;
 }

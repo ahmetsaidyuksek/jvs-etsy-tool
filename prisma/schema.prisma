@@ -1212,6 +1212,11 @@ model AuthAccount {
 }
 
 model AuthSession {
+  sessionRef     String?     @unique @default(uuid())
+  deviceType     String?
+  osName         String?
+  browserName    String?
+  signInNetwork  String?
   lastActiveAt DateTime?
   activeShopId String?
   mfaVerifiedAt DateTime?

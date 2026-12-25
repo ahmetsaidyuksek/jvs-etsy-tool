@@ -50,7 +50,8 @@ test("personal sessions are projected, current first, and revoked sessions disap
   assert.equal(rows.length, 2);
   assert.equal(rows[0].current, true);
   assert.equal(rows[0].lastActiveAt, null);
-  assert.deepEqual(rows[1], { current: false, method: "google", mfa: true, createdAt, expiresAt, lastActiveAt });
+  assert.ok(rows[1].ref && rows[1].ref!==rows[0].ref);
+  assert.deepEqual(rows[1], { ref:rows[1].ref, device:null, os:null, browser:null, ip:null, city:null, country:null, current: false, method: "google", mfa: true, createdAt, expiresAt, lastActiveAt });
   assert.doesNotMatch(JSON.stringify(rows), /tokenHash|fixture|second-sign-in|private-google-identity|accountId|workspaceId|shopId/i);
   assert.deepEqual(await sessions.personalSessions({ ...session, tokenHash: "other-account-token" }), []);
   await db.authAccount.update({ where: { id: accountId }, data: { googleSubject: null } });

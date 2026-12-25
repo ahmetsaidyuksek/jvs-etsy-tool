@@ -1,12 +1,12 @@
 "use client";
-import {useActionState,useTransition} from "react";
-import { LogOut, Save } from "lucide-react";
+import {useActionState} from "react";
+import { Save } from "lucide-react";
 import {useT} from "@/lib/i18n/client";
 import {usePendingFeedback} from "@/lib/ux/pending";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
-import {changePasswordAction,updateProfileAction,logoutAllAction} from "./actions";
+import {changePasswordAction,updateProfileAction} from "./actions";
 
 export function ProfileForm({firstName,lastName,email}:{firstName:string;lastName:string;email:string}){
  const t=useT();const [state,action,pending]=useActionState(updateProfileAction,undefined);usePendingFeedback(pending);
@@ -31,8 +31,4 @@ export function AccountPasswordForm({hasPassword}:{hasPassword:boolean}){
   {state?.error&&<p role="alert" className="text-sm text-destructive">{state.error}</p>}
   <div className="flex justify-end"><Button type="submit" busy={pending}>{hasPassword?t("authAccount.changePassword"):t("authAccount.setPassword")}</Button></div>
  </form>;
-}
-export function RevokeSessionsButton(){
- const t=useT();const [pending,startTransition]=useTransition();usePendingFeedback(pending);
- return <Button variant="outline" type="button" className="text-destructive hover:text-destructive" busy={pending} onClick={()=>startTransition(async()=>{await logoutAllAction();})}><LogOut/>{t("authAccount.logoutAll")}</Button>;
 }
