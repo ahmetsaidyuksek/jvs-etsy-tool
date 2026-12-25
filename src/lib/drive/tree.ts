@@ -1,4 +1,5 @@
 import "server-only";
+import {readDestinations,slotKey,activePath,type Destinations} from "./destinations";
 import { createHash } from "node:crypto";
 import { getBusinessScope } from "../business-scope";
 import { listWorkspaceShops } from "../etsy/shop-registry";
@@ -8,16 +9,22 @@ import { createOnce, locate, shopMarker, type ShopArea } from "./layout";
 
 export type TreeNode = {
   name:string; shopId?:string; id?:string; previous?:string;
+  feature?:string;areaName?:string;slot?:string;custom?:boolean;baseId?:string;path?:string;directParent?:string;
   status:"unchecked"|"ready"|"missing"|"rename"|"conflict";
   children:TreeNode[];
 };
 const node=(name:string,children:TreeNode[]=[],shopId?:string):TreeNode=>({name,children,shopId,status:"unchecked"});
-export function blueprint(shops:ShopArea[]){
-  const features=()=>["Designs","Profiles","Mockups"].map(name=>node(name));
+export function blueprint(shops:ShopArea[],config:Destinations={}){
+  function leaf(name:string,area:string|null):TreeNode{
+    const slot=slotKey(area,name),choice=config[slot];
+    const areaName=area?shops.find(shop=>shop.shopId===area)?.name:name==="Backups"?"Drive":"Shared Library";
+    return {...node(choice?.name??name),feature:name,areaName,slot,custom:!!choice};
+  }
+  const features=(area:string|null)=>["Designs","Profiles","Mockups"].map(name=>leaf(name,area));
   return [
-    node("Shops",shops.map(shop=>node(shop.name,features(),shop.shopId))),
-    node("Shared Library",[...features(),node("Catalog Images")]),
-    node("Backups"),
+    node("Shops",shops.map(shop=>node(shop.name,features(shop.shopId),shop.shopId))),
+    node("Shared Library",[...features(null),leaf("Catalog Images",null)]),
+    leaf("Backups",null),
   ];
 }
 
@@ -46,7 +53,7 @@ export async function pool<T>(rows:T[],work:(item:T)=>Promise<void>){
 }
 
 function flag(branch:TreeNode,status:"missing"|"conflict"){
-  branch.status=status;
+  branch.status=branch.custom?"conflict":status;
   for(const child of branch.children)flag(child,status);
 }
 
@@ -54,7 +61,8 @@ export async function inspectTree(){
   const areas=await workspaceAreas();
   const {workspaceId}=await getBusinessScope();
   const root=await folderRoot();
-  const nodes=blueprint(areas);
+  const config=await readDestinations(root);
+  const nodes=blueprint(areas,config);
   async function inspect(parent:string,entries:TreeNode[]){
     const folders=await layoutChildren(parent);
     const names=new Set<string>(),duplicates=new Set<string>();
@@ -63,6 +71,19 @@ export async function inspectTree(){
       names.add(item.name);
     }
     await pool(entries,async entry=>{
+      if(entry.slot)entry.baseId=parent;
+      const choice=entry.slot?config[entry.slot]:undefined;
+      if(choice){
+        try{
+          const path=await activePath(parent,choice);
+          entry.path=path.map(f=>f.name).join(" / ");
+          entry.name=path.at(-1)!.name;
+          entry.directParent=path.at(-1)!.parents![0];
+          entry.id=choice.id;
+          entry.status="ready";
+        }catch{flag(entry,"conflict");}
+        return;
+      }
       const key=entry.shopId?{id:entry.shopId,marker:shopMarker(workspaceId,entry.shopId)}:undefined;
       const remote=locate(folders,entry.name,key);
       if(duplicates.has(entry.name)||remote==="conflict")return flag(entry,"conflict");
@@ -82,7 +103,7 @@ export async function inspectTree(){
 }
 
 async function applyBranch(workspaceId:string,parent:string,entry:TreeNode){
-  if(entry.status==="conflict")return;
+  if(entry.status==="conflict"||entry.custom)return;
   const marker=entry.shopId?shopMarker(workspaceId,entry.shopId):undefined;
   let id=entry.id;
   if(!id)id=(await createOnce(parent,entry.name,marker)).id;
@@ -111,9 +132,11 @@ export async function initializeTree(etsyShopId?:string){
   const areas=await workspaceAreas();
   const {workspaceId}=await getBusinessScope();
   const root=await folderRoot();
-  const nodes=blueprint(areas);
+  const config=await readDestinations(root);
+  const nodes=blueprint(areas,config);
   const children=await layoutChildren(root);
   for(const entry of nodes){
+    if(entry.custom)continue;
     if(etsyShopId && entry.name!=="Shops")continue;
     const existing=locate(children,entry.name);
     if(existing==="conflict")continue;
@@ -121,6 +144,7 @@ export async function initializeTree(etsyShopId?:string){
     if(!entry.children.length)continue;
     const contents=await layoutChildren(parent.id);
     await pool(entry.children,async branch=>{
+      if(branch.custom)return;
       const shop=areas.find(s=>s.shopId===branch.shopId);
       if(etsyShopId && shop?.etsyShopId!==etsyShopId)return;
       if(shop && areas.some(s=>s.name===shop.name&&s.shopId!==shop.shopId))return;
@@ -134,7 +158,7 @@ export async function initializeTree(etsyShopId?:string){
       if(!branch.children.length)return;
       const features=await layoutChildren(match.id);
       for(const feature of branch.children){
-        if(!locate(features,feature.name))await createOnce(match.id,feature.name);
+        if(!feature.custom&&!locate(features,feature.name))await createOnce(match.id,feature.name);
       }
     });
   }

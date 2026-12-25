@@ -63,7 +63,7 @@ export async function planMoves(page:number){
   }
   await pool(slice,async item=>{
     const area=item.shopId===null?nodes[1]:nodes[0].children.find(n=>n.shopId===item.shopId);
-    const target=area?.children.find(branch=>branch.name===item.feature);
+    const target=area?.children.find(branch=>branch.feature===item.feature);
     if(!area?.id||area.status!=="ready"||!target?.id){skipped++;return;}
     try{
       const old=await oldLocation(item,root,target.id,area.id,read);
@@ -71,7 +71,7 @@ export async function planMoves(page:number){
       if(!old){skipped++;return;}
       let destination=target.id,subfolder=old.subfolder;
       const dest=await read(destination);
-      if(!privateItem(dest)||!dest.capabilities?.canAddChildren||dest.parents?.[0]!==area.id){skipped++;return;}
+      if(!privateItem(dest)||!dest.capabilities?.canAddChildren||dest.parents?.[0]!==(target.directParent??area.id)){skipped++;return;}
       if(subfolder){
         const dirs=(await contents(destination)).filter(f=>f.name===subfolder);
         if(dirs.length){
@@ -82,7 +82,7 @@ export async function planMoves(page:number){
         }
       }
       if(!subfolder&&(await contents(destination)).some(f=>f.name===old.file.name)){skipped++;return;}
-      const to=[item.shopId?"Shops":"",area.name,target.name,old.subfolder].filter(Boolean).join(" / ");
+      const to=[item.shopId?"Shops":"",area.name,target.path??target.name,old.subfolder].filter(Boolean).join(" / ");
       entries.push({id:item.id,name:old.file.name,from:old.from,parent:old.parent,destination,subfolder,to});
     }catch(err){
       if(!(err instanceof DriveError && (err.status===403||err.status===404)))throw err;

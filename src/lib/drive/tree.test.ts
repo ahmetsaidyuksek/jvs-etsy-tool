@@ -24,7 +24,7 @@ test("owner folder setup is repeatable, checks are read-only and only the review
     let writes=0;
     globalThis.fetch=async(input,init)=>{
       const url=new URL(String(input)),q=url.searchParams.get("q");
-      if(q)return Response.json({files:rows.filter(r=>q.includes("'"+r.parents[0]+"' in parents"))});
+      if(q)return Response.json({files:rows.filter(r=>q.includes("'"+r.parents[0]+"' in parents")&&(!q.includes("name=")||q.includes("name='"+r.name+"'")))});
       if(init?.method==="POST"){
         const data=JSON.parse(String(init.body));
         const folder={...data,id:"folder-test-"+(++writes)};
@@ -37,7 +37,7 @@ test("owner folder setup is repeatable, checks are read-only and only the review
         writes++;
         Object.assign(row,JSON.parse(String(init.body)));
       }
-      return Response.json(row);
+      return Response.json({...row,ownedByMe:true,shared:false,trashed:false,capabilities:{canRename:true,canAddChildren:true}});
     };
     await inBusinessScope(async()=>{
       await saveGoogleConnection({email:null,accessToken:"fixture",refreshToken:"unused",expiresInSec:3600,scopes:"test"});
@@ -73,6 +73,34 @@ test("owner folder setup is repeatable, checks are read-only and only the review
       assert.equal(writes,18);
       assert.equal(shop.name,"Updated");
       assert.ok(shop.appProperties);
+      const {editDestination}=await import("./folder-editor");
+      const {ensureDesignsFolder}=await import("./feature-folders");
+      const select=async()=>{
+        const {nodes,revision}=await inspectTree();
+        const designs=nodes[0].children.find(n=>n.id===shop.id)!.children[0];
+        return {slot:designs.slot!,revision};
+      };
+      const original=await ensureDesignsFolder();
+      const initial=await select();
+      await assert.rejects(editDestination({...initial,mode:"rename",value:"Profiles"}),/conflict/);
+      await editDestination({...initial,mode:"rename",value:"Artwork"});
+      assert.equal(await ensureDesignsFolder(),original);
+      assert.equal(rows.find(f=>f.id===original)?.name,"Artwork");
+      await assert.rejects(editDestination({...initial,mode:"reset",value:""}),/stale/);
+      await editDestination({...await select(),mode:"reset",value:""});
+      assert.equal(rows.find(f=>f.id===original)?.name,"Designs");
+      await assert.rejects(editDestination({...await select(),mode:"choose",value:ready.nodes[1].id}));
+      rows.push({id:"branch-parent",name:"Custom",mimeType:FOLDER_MIME,parents:[shop.id]});
+      const chosen={id:"custom-folder",name:"Print files",parents:["branch-parent"],mimeType:FOLDER_MIME};
+      rows.push(chosen);
+      await editDestination({...await select(),mode:"choose",value:chosen.id});
+      assert.equal(await ensureDesignsFolder(),chosen.id);
+      await initializeTree();
+      assert.equal(await ensureDesignsFolder(),chosen.id);
+      chosen.parents=[ready.nodes[1].id!];
+      await assert.rejects(ensureDesignsFolder());
+      await editDestination({...await select(),mode:"reset",value:""});
+      assert.equal(await ensureDesignsFolder(),original);
       assert.equal(locate([shop,{...shop,id:"other"}],"Updated"),"conflict");
       assert.equal(locate([shop],"Updated",{marker:"another-tenant",id:"other"}),"conflict");
     });

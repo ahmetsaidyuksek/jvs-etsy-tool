@@ -7,6 +7,7 @@ import { ensureFolderPath, ensureRootFolder, findChildFolderByName } from "./cli
 import { getConnectionInfo } from "./connection";
 import { DriveError } from "./errors";
 import type { FeatureFolderKind } from "./feature-folders-core";
+import {readDestinations,slotKey,activePath} from "./destinations";
 import { resolveArea } from "./layout";
 
 export const SHOP_ROOT = "Shops";
@@ -43,6 +44,9 @@ async function featureFolder(kind: FolderKind, create: boolean): Promise<string 
   const parent = area === "root" ? rootId : await resolveArea(rootId, area, create);
   if (!parent) return null;
   const name = kind === "designs" ? DESIGNS_FOLDER_NAME : FEATURE_DEFAULT_NAMES[kind];
+  const key = slotKey(typeof area === "object" ? area.shopId : null, name);
+  const choice = (await readDestinations(rootId))[key];
+  if (choice) return (await activePath(parent,choice)).at(-1)!.id;
   const folder = create ? await ensureFolderPath(parent, name) : await findChildFolderByName(parent, name);
   return folder?.id ?? null;
 }
