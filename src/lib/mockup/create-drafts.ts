@@ -75,6 +75,7 @@ export async function createDrafts(input: CreateDraftsInput,
   for (const id of profileIds) {
     const p = await getProfile(id);
     if (!p) throw new DraftError("Some profiles were not found. Refresh the page.");
+    if (p.shopChoiceRequired) throw new DraftError("Choose variations in the shop profile before generating a listing.");
     profiles.push(p);
   }
 

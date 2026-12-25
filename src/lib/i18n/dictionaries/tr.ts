@@ -1010,6 +1010,8 @@ export const tr = {
     currency: "Para birimi",
   },
   shopGroups: {
+    loading: "Mağazalar yükleniyor…",
+    retryLoad: "Mağazalar yüklenemedi. Tekrar dene",
     more: "Daha fazla mağaza göster",
     drafts: "Bir taslak bu erişimi kullanıyor. Ayrılan mağazalar için doğrudan erişimi koru veya önce taslağı güncelle.",
     shopSettings: "Mağaza Ayarları",

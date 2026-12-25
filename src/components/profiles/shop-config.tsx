@@ -1,3 +1,4 @@
+import { ShopVariations } from "./shop-variations";
 import { saveShopConfig } from "@/app/(dashboard)/profiles/shop-actions";
 import { Button } from "@/components/ui/button";
 import { getBusinessScope } from "@/lib/business-scope";
@@ -43,6 +44,7 @@ export async function ShopConfig({ profile, options }: { profile: ProfileDTO; op
     <details className="mb-5 rounded-xl border bg-card p-4" open={!!config}>
       <summary className="cursor-pointer font-medium">Shop settings · {shop.name || shop.etsyShopId} ({Object.keys(patch).length} overrides)</summary>
       <p className="my-3 text-sm text-muted-foreground">Check fields to customize future drafts for this shop. Uncheck to inherit the shared template below. Variation prices and costs take precedence over base amounts.</p>
+      <ShopVariations profileId={profile.id} expectedShop={shopRecordId}/>
       <ShopConfigForm key={shopRecordId + config?.updatedAt.getTime()} action={saveShopConfig.bind(null, profile.id, shopRecordId)} className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {shopFields.map(key => {
           const checked = Object.hasOwn(patch, key);

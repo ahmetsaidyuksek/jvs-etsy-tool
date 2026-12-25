@@ -47,6 +47,7 @@ function toDTO(row: ListingProfile): ProfileDTO {
   // sizes/colors/cellOverrides/priceVaryOn onun eski iki eksenli gorunumudur.
   const legacy = rowToLegacyView(row);
   return {
+    ...("shopChoiceRequired" in row && row.shopChoiceRequired === true ? { shopChoiceRequired: true } : {}),
     id: row.id,
     name: row.name,
     isActive: row.isActive,
@@ -205,7 +206,7 @@ export async function getProfile(id: string, client = prisma): Promise<ProfileDT
 /** Kaydedilmeden once: onerilen girdinin (dolar) profil DTO'su. Yayilim onizlemesi icin; hicbir sey yazmaz. */
 export async function previewProfileFromInput(id: string, input: ProfileInput): Promise<ProfileDTO | null> {
   const parsed = profileInputSchema.parse(input);
-  const row = await prisma.listingProfile.findUnique({ where: { id } });
+  const row = await sharedPrisma.listingProfile.findUnique({ where: { id } });
   if (!row) return null;
   return toDTO({ ...row, ...(toData(parsed, row) as unknown as Partial<ListingProfile>) } as ListingProfile);
 }

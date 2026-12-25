@@ -14,19 +14,41 @@ export async function assignments(tx:Tx,session:AuthSession,id?:string){
   if(!session.emailVerified||!session.mfaVerifiedAt) return [];
   await authorizeShopSession(tx,session);
   const now=new Date();
-  const rows=await tx.teamAssignment.findMany({
+  // Composite membership lookups expand to several parameters per row.
+  // Use bounded, stable pages even when a member has thousands of assignments.
+  const page=(skip:number)=>tx.teamAssignment.findMany({
+    skip,take:160,orderBy:[{workspaceId:"asc"},{shopRecordId:"asc"}],
     where:{accountId:session.accountId,shopRecordId:id,workspaceId:{not:session.workspaceId},
       membership:{role:"member",suspendedAt:null,account:{emailVerifiedAt:{not:null},sessions:{some:{
         tokenHash:session.tokenHash,mfaVerifiedAt:{not:null},accountVersion:session.version,expiresAt:{gt:now}
       }}}},OR:[{expiresAt:null},{expiresAt:{gt:now}}]},
     include:{role:true,membership:{select:{workspace:{select:{name:true}}}}}
   });
+  const rows=await page(0);
+  while(rows.length && rows.length%160===0){
+    const next=await page(rows.length);
+    if(!next.length)break;
+    rows.push(...next);
+  }
   if(!rows.length)return [];
-  const shops=await tx.authWorkspaceShop.findMany({where:{archivedAt:null,OR:rows.map(({workspaceId,shopRecordId})=>({workspaceId,id:shopRecordId}))},
-    select:{workspaceId:true,id:true,name:true,etsyShopId:true,source:true}});
+  const lookup=(batch:typeof rows)=>{
+    const byWorkspace=new Map<string,string[]>();
+    for(const {workspaceId,shopRecordId} of batch){
+      const ids=byWorkspace.get(workspaceId)??[];
+      ids.push(shopRecordId);
+      byWorkspace.set(workspaceId,ids);
+    }
+    return tx.authWorkspaceShop.findMany({where:{archivedAt:null,
+      OR:[...byWorkspace].map(([workspaceId,ids])=>({workspaceId,id:{in:ids}}))},
+      select:{workspaceId:true,id:true,name:true,etsyShopId:true,source:true}});
+  };
+  const byId=new Map<string,Awaited<ReturnType<typeof lookup>>[number]>();
+  for(let i=0;i<rows.length;i+=300){
+    for(const item of await lookup(rows.slice(i,i+300)))byId.set(item.id,item);
+  }
   return rows.flatMap(row=>{
-    const shop=shops.find(s=>s.id===row.shopRecordId && s.workspaceId===row.workspaceId);
-    if(!shop || (shop.source!=="managed" && !(shop.source==="legacy" && shop.workspaceId==="owner")) ||
+    const shop=byId.get(row.shopRecordId);
+    if(!shop || shop.workspaceId!==row.workspaceId || (shop.source!=="managed" && !(shop.source==="legacy" && shop.workspaceId==="owner")) ||
        (row.roleId && row.role?.workspaceId!==row.workspaceId))return [];
     const keys=effectivePermissions(row.role?.permissions??"[]",row.overrides).filter(key=>availablePermissions.includes(key));
     if(!keys.length||missingPermissions(keys).length)return [];

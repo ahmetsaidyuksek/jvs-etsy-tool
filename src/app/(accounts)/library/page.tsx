@@ -1,3 +1,5 @@
+import { Review } from "./review";
+import type { ReviewItem } from "@/lib/library-review";
 import { shopLibrary } from "@/lib/i18n/dictionaries/shop-library";
 import { getLocale } from "@/lib/i18n/server";
 import Link from "next/link";
@@ -30,7 +32,7 @@ async function update(form:FormData){
   redirect("/library?"+params.toString());
 }
 async function Library({params}:{params:Params}){
-  const d=shopLibrary[await getLocale()];
+  const locale=await getLocale(),d=shopLibrary[locale];
   const names:Record<ResourceKind,string>={Section:d.Section,ListingProfile:d.profiles,LibraryMockup:d.templates,CatalogModel:d.CatalogModel,MockupColor:d.MockupColor,CatalogSupplier:d.CatalogSupplier};
   const messages:Record<string,string>={saved:d.saved,copied:d.copied,partial:d.partial,conflict:d.conflict,drafts:d.drafts,blocked:d.blocked};
   const session=await requireOwnerWorkspaceSession(),{shop,grants}=await getBusinessScope();
@@ -47,6 +49,17 @@ async function Library({params}:{params:Params}){
   const review=rows.filter(r=>r.home==="").length;
   const list=rows.filter(r=>(view==="all"||r.kind===view||(view==="review"&&r.home===""))&&r.name.toLowerCase().includes(q.toLowerCase()));
   const page=Math.max(1,Math.min(Math.ceil(list.length/30),Number.parseInt(p.page??"1")||1));
+  const visible=list.slice((page-1)*30,page*30);
+  const items:ReviewItem[]=[];
+  const counts=new Map<string,number>();
+  let unknown=0;
+  if(view==="review")for(const {kind,id} of visible){
+    if(kind!=="Section"&&kind!=="ListingProfile"&&kind!=="LibraryMockup")continue;
+    items.push({kind,id});
+    const evidence=usage.evidence.get(kind+":"+id);
+    if(!evidence?.size)unknown++;
+    for(const shopId of evidence??[])counts.set(shopId,(counts.get(shopId)??0)+1);
+  }
   const url=(n:number)=>"/library?"+new URLSearchParams({view,q,page:String(n)});
   return <div className="mx-auto max-w-5xl space-y-5 text-sm">
     <header><h1 className="text-2xl font-semibold tracking-tight">{d.library}</h1><p className="mt-1 text-muted-foreground">{d.info}</p></header>
@@ -56,7 +69,8 @@ async function Library({params}:{params:Params}){
     <input aria-label="Search resources" className={field+" grow"} name="q" defaultValue={q} placeholder={d.searchBy}/><button className="rounded-md bg-primary px-4 py-2 text-primary-foreground">{d.search}</button></form>
     <p className="text-muted-foreground">{list.length} results · {shop?"Selected shop: "+(shop.name||shop.etsyShopId):"Select one shop to make copies."} Catalog items are available by default until you select a set for a shop.</p>
     {view==="CatalogSupplier"&&<Link className="underline" href="/catalog">{d.supplier}</Link>}
-    <div className="divide-y rounded-xl border bg-card">{list.slice((page-1)*30,page*30).map(r=>{
+    {!!items.length&&<Review key={JSON.stringify(items)} items={items} summary={[...counts].map(([id,n])=>[targets.get("shop:"+id)??"—",n])} unknown={unknown} locale={locale}/>}
+    <div className="divide-y rounded-xl border bg-card">{visible.map(r=>{
       const key=r.kind+":"+r.id;
       const links=access.filter(a=>a.kind===r.kind&&a.resourceId===r.id);
       const used=Array.from(usage.evidence.get(key)??[]);
@@ -64,7 +78,7 @@ async function Library({params}:{params:Params}){
       const fields=<><input type="hidden" name="id" value={r.id}/><input type="hidden" name="kind" value={r.kind}/><input type="hidden" name="view" value={view}/><input type="hidden" name="q" value={q}/></>;
       const eligible=options.filter(([t])=>t!=="shop:"+r.home&&!links.some(l=>l.target===t));
       return <details key={key} className="group p-4 open:bg-muted/20">
-        <summary className="cursor-pointer"><span className="font-medium">{r.name}</span> <span className="text-xs text-muted-foreground"> · {names[r.kind]} · {r.home===null?"Workspace":r.home?targets.get("shop:"+r.home):d.review} · {links.length} links</span></summary>
+        <summary className="cursor-pointer"><span className="font-medium">{r.name}</span> <span className="text-xs text-muted-foreground"> · {names[r.kind]} · {r.home===null?"Workspace":r.home?targets.get("shop:"+r.home):d.review} · {links.length} links</span>{view==="review"&&!!used.length&&<span className="ml-2 text-xs font-medium">{used.map(id=>targets.get("shop:"+id)).join(", ")}</span>}</summary>
         <div className="mt-4 space-y-3 pl-4">
         {!!used.length&&<p>Existing use · {used.map(id=>targets.get("shop:"+id)).join(", ")}</p>}
         {drafts.map(([id,titles])=><p key={id}>Drafts in {targets.get("shop:"+id)} · {titles.join(", ")}</p>)}

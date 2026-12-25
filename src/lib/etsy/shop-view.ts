@@ -51,7 +51,10 @@ export async function readShopState(session: AuthSession, preferenceCookie: stri
   if(preference?.startsWith("group:")){
     const {listShopGroups}=await import("@/lib/shop-groups");
     const group=(await listShopGroups(session.workspaceId)).find(g=>g.id===preference.slice(6));
-    if(group) return {shops:shops.filter(s=>group.shopIds.includes(s.id)),view:{groupId:group.id,groupName:group.name,selectedId:ALL_SHOPS,legacyBusiness:false} as ShopView};
+    if(group) {
+      const members=new Set(group.shopIds);
+      return {shops:shops.filter(s=>members.has(s.id)),view:{groupId:group.id,groupName:group.name,selectedId:ALL_SHOPS,legacyBusiness:false} as ShopView};
+    }
   }
   return { shops, view: resolveShopView(shops, preference, session.legacyAccess) };
 }

@@ -76,6 +76,7 @@ export type CellOverride = {
 };
 
 export type ProfileDTO = {
+  shopChoiceRequired?: boolean;
   id: string;
   name: string;
   isActive: boolean;

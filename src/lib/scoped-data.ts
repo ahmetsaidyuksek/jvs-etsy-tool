@@ -1,6 +1,8 @@
 import "server-only";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getBusinessScope, type BusinessScope } from "./business-scope";
+import { groupVariationSources } from "./profiles/group-variations";
+import type { VariationSource } from "./profiles/shop-variations";
 import { applyShopProfileConfig } from "./profiles/shop-config";
 import { OWNER_WORKSPACE_ID } from "./workspace";
 
@@ -207,7 +209,7 @@ function queryArgs(model: string, operation: string, args: Obj, scope: BusinessS
   selections(model, args, scope);
 }
 
-type Profiles = { overrides: Map<string, string>; shopDefaults: Record<string, string | null> | null };
+type Profiles = { groups: Map<string, VariationSource[]>; overrides: Map<string, string>; shopDefaults: Record<string, string | null> | null };
 type Sections = Map<string, { etsySectionId: string; origin: string; etsyCreatedAt: Date | null }>;
 const profileCache = new WeakMap<BusinessScope, Promise<Profiles>>();
 const sectionCache = new WeakMap<BusinessScope, Promise<Sections>>();
@@ -231,7 +233,8 @@ function project(model: string, result: unknown, s: BusinessScope, profiles?: Pr
         for (const [key, value] of Object.entries(profiles.shopDefaults)) if (key in row) row[key] = value;
       }
       const patch = profiles.overrides.get(String(row.id));
-      if (patch) Object.assign(row, applyShopProfileConfig(row, patch));
+      const groups = profiles.groups.get(String(row.id));
+      if (patch || groups) Object.assign(row, applyShopProfileConfig(row, patch ?? "{}", groups));
     }
     if (model === "Section" && s.shop?.source !== "legacy") {
       const link = sections?.get(String(row.id));
@@ -269,15 +272,17 @@ export function scopedClient(db: PrismaClient, template = false): PrismaClient {
           let profiles: Profiles | undefined, sections: Sections | undefined;
           if (target && read && !idOnly && !template && (model === "ListingProfile" || picks.includes('"profile"'))) {
             if (!profileCache.has(scope)) profileCache.set(scope, Promise.all([
+              groupVariationSources(db, target.workspaceId, target.shopRecordId),
               db.shopProfileConfig.findMany({ where: target, select: { profileId: true, overrides: true } }),
               scope.shop?.source === "managed" ? db.authWorkspaceShopSetting.findMany({
                 where: { ...target, key: { in: [
                   "default_shipping_profile_id", "default_return_policy_id", "default_readiness_state_id", "default_production_partner_ids",
                 ] } }, select: { key: true, value: true },
               }) : null,
-            ]).then(([rows, defaults]) => {
+            ]).then(([groups, rows, defaults]) => {
               const mapped = new Map(defaults?.map(r => [r.key, r.value]));
               return {
+                groups,
                 overrides: new Map(rows.map(r => [r.profileId, r.overrides])),
                 shopDefaults: defaults ? {
                   shippingProfileId: mapped.get("default_shipping_profile_id") ?? null,

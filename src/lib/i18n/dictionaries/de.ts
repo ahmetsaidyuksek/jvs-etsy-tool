@@ -1010,6 +1010,8 @@ export const de: Dictionary = {
     currency: "Währung",
   },
   shopGroups: {
+    loading: "Shops werden geladen…",
+    retryLoad: "Shops nicht geladen. Erneut versuchen",
     more: "Mehr Shops anzeigen",
     drafts: "Ein Entwurf benötigt diesen Zugriff. Behalte den direkten Zugriff für austretende Shops oder ändere zuerst den Entwurf.",
     shopSettings: "Shop-Einstellungen",

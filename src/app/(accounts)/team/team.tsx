@@ -1,6 +1,9 @@
 "use client";
 
 import {useState,useTransition} from "react";
+import {useRouter,useSearchParams} from "next/navigation";
+import type {ActivityPage} from "@/lib/team/activity";
+import {Activity} from "./activity";
 import { Button } from "@/components/ui/button";
 import {labels,label,permissionName} from "@/lib/team/labels";
 import type { Dashboard } from "@/lib/team/dashboard";
@@ -15,17 +18,25 @@ type Tab = typeof tabs[number];
 type Role = Extract<Operation,{action:"role"}>;
 const actions = "flex flex-wrap items-center gap-2";
 
-export function Team({data,locale}:{data:Dashboard;locale:keyof typeof labels}) {
+export function Team({data,locale,activity}:{data:Dashboard;locale:keyof typeof labels;activity:ActivityPage|null}) {
   const d = labels[locale];
-  const {members,shops,templates,invites,events} = data;
-  const [tab,setTab] = useState<Tab>("members");
+  const {members,shops,templates,invites} = data;
+  const params=useSearchParams();
+  const router=useRouter();
+  const tab=tabs.find(key=>key===params.get("tab")) ?? "members";
+  function setTab(next:Tab) {
+    if(tab===next)return;
+    const url=new URL(window.location.href);
+    url.searchParams.set("tab",next);
+    if(next==="activity" || tab==="activity")router.push(url.pathname+url.search,{scroll:false});
+    else window.history.pushState(null,"",url.pathname+url.search);
+  }
   const [status,setStatus] = useState("");
   const [draft,setDraft] = useState<Draft>();
   const [role,setRole] = useState<Role>();
   const [proposal,setProposal] = useState<Operation>();
   const [outcome,setOutcome] = useState("");
   const [pending,start] = useTransition();
-  const [filter,setFilter] = useState("");
   const date = (iso:string)=>new Date(iso).toLocaleString(locale,{timeZone:"UTC"})+" UTC";
   function review(value:Operation) {
     setProposal(value);
@@ -153,18 +164,7 @@ export function Team({data,locale}:{data:Dashboard;locale:keyof typeof labels}) 
           </div>
         </article>)}
       </>}
-      {tab==="activity" && <div className={card}>
-        <h2>{d.latest}</h2>
-        <select aria-label={d.shops} value={filter} className={field} onChange={e=>setFilter(e.target.value)}>
-          <option value="">{d.all}</option>
-          {shops.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        {!events.length && <p>{d.empty}</p>}
-        {events.filter(e=>!filter || e.shopRecordId===filter).map(e=><article key={e.id} className="border-t pt-2">
-          <p>{e.actor} · {label(d,e.action)} · {e.target} · {label(d,e.result)}</p>
-          <p className="text-xs text-muted-foreground">{e.shopRecordId ? shopName(data,e.shopRecordId)+" · " : ""}{date(e.createdAt)}</p>
-        </article>)}
-      </div>}
+      {tab==="activity" && (activity ? <Activity locale={locale} page={activity} shops={shops}/> : <p>{d.loading}</p>)}
     </>}
   </>;
 }

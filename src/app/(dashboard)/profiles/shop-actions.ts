@@ -3,23 +3,36 @@
 import { loadEtsyOptions } from "@/lib/etsy/load-options";
 
 import { revalidatePath } from "next/cache";
+import { shopVariationSettings } from "@/lib/profiles/variation-service";
 import { requireSession } from "@/lib/auth";
 import { invalidateShopData } from "@/lib/scoped-data";
 import { getBusinessScope } from "@/lib/business-scope";
-import { prisma } from "@/lib/db";
+import { sharedPrisma, prisma } from "@/lib/db";
 import { toCents } from "@/lib/listing-types";
 import { profileInputSchema } from "@/lib/profiles/types";
 import { rowToModel } from "@/lib/variations/legacy";
-import { amountRows, shopFields, type ShopAmounts, type ShopOverrides } from "@/lib/profiles/shop-config";
+import { readShopOverrides, amountRows, shopFields, type ShopAmounts, type ShopOverrides } from "@/lib/profiles/shop-config";
+
+export async function saveVariationChoice(profileId: string, expectedShop: string, _previous: string, form: FormData) {
+  await requireSession();
+  try {
+    await shopVariationSettings(profileId, expectedShop, form);
+  } catch { return "invalid"; }
+  revalidatePath("/profiles", "layout");
+  revalidatePath("/new-product");
+  return "saved";
+}
 
 export async function saveShopConfig(profileId: string, expectedShop: string, form: FormData) {
   await requireSession();
   const scope = await getBusinessScope();
   const { shopRecordId, workspaceId } = scope;
   if (!shopRecordId || shopRecordId !== expectedShop) throw new Error("Shop changed. Reload the profile.");
-  const profile = await prisma.listingProfile.findUnique({ where: { id: profileId } });
+  const profile = await sharedPrisma.listingProfile.findUnique({ where: { id: profileId } });
   if (!profile) throw new Error("Profile not found.");
-  const patch: ShopOverrides = {};
+  const existing = await prisma.shopProfileConfig.findFirst({ where: { workspaceId, shopRecordId, profileId } });
+  const { choice } = readShopOverrides(existing?.overrides ?? "{}");
+  const patch: ShopOverrides = choice ? { choice } : {};
   for (const key of shopFields) {
     if (!form.has("override-" + key)) continue;
     const value = String(form.get(key) ?? "").trim();
@@ -83,5 +96,6 @@ export async function saveShopConfig(profileId: string, expectedShop: string, fo
     await prisma.shopProfileConfig.deleteMany({ where });
   }
   invalidateShopData(scope);
+  revalidatePath("/new-product");
   revalidatePath("/profiles", "layout");
 }

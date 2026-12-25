@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { toast } from "sonner";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -13,8 +13,9 @@ import { cn } from "@/lib/utils";
 import type { ShopGroupView } from "@/lib/shop-groups";
 import { Input } from "@/components/ui/input";
 
-export type ShopMenuEntry = { id: string; name: string | null; etsyShopId: string; source: string; archived: boolean };
-export type SwitcherOptions = { groups: ShopGroupView[]; groupId?: string; preferenceKey: string };
+import { directoryPage, type ShopMenuEntry, type ShopPage } from "@/lib/shop-directory";
+export type { ShopMenuEntry } from "@/lib/shop-directory";
+export type SwitcherOptions = { remote:boolean; groups: ShopGroupView[]; groupId?: string; preferenceKey: string };
 type Props = SwitcherOptions & {
   shops: ShopMenuEntry[];
   selectedId: string | null;
@@ -31,24 +32,54 @@ function favoritesFor(key: string) {
   } catch { return new Set<string>(); }
 }
 
-export function ShopSwitcher({ shops, groups, selectedId, groupId, preferenceKey, desktop, onNavigate }: Props) {
+function Directory({remote,shops,groups,term,group=null,favorites,children}:{
+  remote:boolean;shops:ShopMenuEntry[];groups:ShopGroupView[];term:string;group?:string|null;
+  favorites:Set<string>;children:(v:ShopPage)=>ReactNode;
+}){
+  const t=useT();
+  const [pages,setPages]=useState<ShopPage[]>([]);
+  const [page,setPage]=useState(0);
+  const [failed,setFailed]=useState(false);
+  const [retry,setRetry]=useState(0);
+  const pins=group||term?"[]":JSON.stringify([...favorites].slice(-1000));
+  useEffect(()=>{
+    if(!remote)return;
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
+      try {
+        const response=await fetch("/api/shops/directory",{
+          method:"POST",headers:{"Content-Type":"application/json"},signal:controller.signal,
+          body:JSON.stringify({group,term,page,favorites:JSON.parse(pins)}),
+        });
+        if(!response.ok)throw Error("Directory unavailable");
+        const data:ShopPage=await response.json();
+        if(!controller.signal.aborted)setPages(old=>[...old.slice(0,page),data]);
+      } catch { if(!controller.signal.aborted)setFailed(true); }
+    },term && !page ? 230 : 0);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[remote,term,group,page,pins,retry]);
+  if(!remote)return children(directoryPage(shops,groups,{term,group,page:0,favorites:[...favorites]}));
+  const last=pages.at(-1);
+  return <>
+    {last&&children({...last,shops:pages.flatMap(p=>p.shops),groups:pages.flatMap(p=>p.groups),pinned:pages.flatMap(p=>p.pinned)})}
+    {failed?<button type="button" className={row} onClick={()=>{setFailed(false);setRetry(n=>n+1)}}>{t("shopGroups.retryLoad")}</button>
+      :pages.length<=page?<p role="status" className="p-2 text-muted-foreground text-sm">{t("shopGroups.loading")}</p>
+      :last?.more&&<button type="button" className={row} onClick={()=>setPage(page+1)}>{t("shopGroups.more")}</button>}
+  </>;
+}
+
+export function ShopSwitcher({ remote, shops, groups, selectedId, groupId, preferenceKey, desktop, onNavigate }: Props) {
   const t = useT(), router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const [pending, start] = useTrackedTransition();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(new Set<string>());
-  const [limit, setLimit] = useState(60);
   const [favorites, setFavorites] = useState(new Set<string>());
-  const active = shops.filter(shop => !shop.archived);
-  const selected = active.find(shop => shop.id === selectedId);
+  const selected = shops.find(shop => shop.id === selectedId);
   const group = groups.find(g => g.id === groupId);
   const label = group?.name ?? (selected ? nameOf(selected) : selectedId === "all" ? t("shops.all") : t("shops.choose"));
   const term = query.trim().toLocaleLowerCase();
-  const matching = active.filter(shop => nameOf(shop).toLocaleLowerCase().includes(term));
-  const grouped = new Set(groups.flatMap(g => g.shopIds));
-  const pinned = active.filter(s => favorites.has(s.id));
-  const ungrouped = active.filter(s => !grouped.has(s.id));
-
+  const source = {remote,shops,groups,favorites};
   function toggleFavorite(id: string) {
     const next = new Set(favorites);
     if (next.has(id)) next.delete(id);
@@ -70,7 +101,7 @@ export function ShopSwitcher({ shops, groups, selectedId, groupId, preferenceKey
   }
   function entries(rows: ShopMenuEntry[]) {
     if (!rows.length) return <p className="p-2 text-xs text-muted-foreground">{t("shopGroups.empty")}</p>;
-    return <>{rows.slice(0, limit).map(shop => <div key={shop.id} className="flex min-w-0 items-center">
+    return <>{rows.map(shop => <div key={shop.id} className="flex min-w-0 items-center">
       <button type="button" className={cn(row, "min-w-0 flex-1")} onClick={() => select(shop.id)} disabled={pending}>
         <Store className="size-4 shrink-0"/><span className="truncate">{nameOf(shop)}</span>
         {shop.id === selectedId && <Check className="ml-auto size-4 shrink-0 text-primary"/>}
@@ -80,12 +111,11 @@ export function ShopSwitcher({ shops, groups, selectedId, groupId, preferenceKey
         <Star className={cn("size-4 text-muted-foreground", favorites.has(shop.id) && "fill-amber-400 text-amber-500")}/>
       </button>
     </div>)}
-    {rows.length > limit && <button type="button" className={row} onClick={() => setLimit(n => n + 60)}>{t("shopGroups.more")}</button>}
     </>;
   }
   return <div className={cn("shrink-0 px-3 pt-3", desktop && "sb-collapsed:px-2")}>
     <Popover.Root open={open} onOpenChange={value => {
-      if (value) { setQuery(""); setLimit(60); setFavorites(favoritesFor(preferenceKey)); }
+      if (value) { setQuery(""); setFavorites(favoritesFor(preferenceKey)); }
       setOpen(value);
     }}>
       <Popover.Trigger data-testid="shop-switcher" disabled={pending} aria-busy={pending} aria-label={t("shops.choose") + " · " + label} title={label}
@@ -101,13 +131,15 @@ export function ShopSwitcher({ shops, groups, selectedId, groupId, preferenceKey
         <Popover.Positioner side="bottom" align="start" sideOffset={5} className="z-50">
           <Popover.Popup className="flex max-h-[min(75svh,var(--available-height))] w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border bg-popover p-2 text-popover-foreground shadow-lg">
             <Popover.Title className="sr-only">{t("shops.choose")}</Popover.Title>
-            <Input type="search" aria-label={t("shopGroups.search")} placeholder={t("shopGroups.search")} value={query} onChange={e => setQuery(e.target.value)}/>
+            <Input type="search" maxLength={100} aria-label={t("shopGroups.search")} placeholder={t("shopGroups.search")} value={query} onChange={e => setQuery(e.target.value)}/>
             <div className="overflow-auto">
               {!term && <button type="button" className={row} onClick={() => select("all")} disabled={pending}>
                 <LayoutGrid className="size-4"/>{t("shops.all")}{selectedId === "all" && !group && <Check className="ml-auto size-4 text-primary"/>}
               </button>}
+              {open&&<Directory key={JSON.stringify([term,term?[]:[...favorites]])} {...source} term={term}>
+              {({pinned,groups:found,shops:matching,hasGroups,total})=><>
               {!term && !!pinned.length && <section><h3 className="p-2 text-xs font-medium uppercase text-muted-foreground">{t("shopGroups.favorites")}</h3>{entries(pinned)}</section>}
-              {groups.filter(g => g.name.toLocaleLowerCase().includes(term)).map(g =>
+              {found.map(g =>
                 <details key={g.id} className="group" onToggle={event => {
                   const show = event.currentTarget.open;
                   setExpanded(previous => {
@@ -123,10 +155,11 @@ export function ShopSwitcher({ shops, groups, selectedId, groupId, preferenceKey
                     </button>
                     <span className="p-2 cursor-pointer" aria-label={g.name}><ChevronDown className="size-4 group-open:rotate-180"/></span>
                   </summary>
-                  <div className="pl-3">{expanded.has(g.id) && entries(active.filter(s => g.shopIds.includes(s.id)))}</div>
+                  <div className="pl-3">{expanded.has(g.id) && <Directory {...source} term="" group={g.id}>{data=>entries(data.shops)}</Directory>}</div>
                 </details>)}
-              {term || !groups.length ? (matching.length ? entries(matching) : <p className="p-2 text-sm text-muted-foreground">{t("shopGroups.noResults")}</p>) :
-                <details open={!!ungrouped.length}><summary className="cursor-pointer p-2 text-sm">{t("shopGroups.ungrouped")} ({ungrouped.length})</summary>{entries(ungrouped)}</details>}
+              {term || !hasGroups ? (matching.length ? entries(matching) : found.length?null:<p className="p-2 text-sm text-muted-foreground">{t("shopGroups.noResults")}</p>) :
+                <details open={!!total}><summary className="cursor-pointer p-2 text-sm">{t("shopGroups.ungrouped")} ({total})</summary>{entries(matching)}</details>}
+              </>}</Directory>}
             </div>
             <div className="border-t pt-1">
               <button type="button" className={row} onClick={() => go("/groups")}><FolderTree className="size-4"/>{t("shopGroups.title")}</button>

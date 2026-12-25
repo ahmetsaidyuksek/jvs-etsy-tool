@@ -1,3 +1,5 @@
+import { getLocale } from "@/lib/i18n/server";
+import { profileVariations } from "@/lib/i18n/dictionaries/profile-variations";
 import { getBusinessScope } from "@/lib/business-scope";
 import { requireOwnerWorkspaceSession } from "@/lib/auth";
 import { SelectShopButton } from "@/app/(accounts)/shops/select-shop-button";
@@ -51,7 +53,15 @@ async function MockupStep({ state }: { state: WizardState }) {
   const { shop } = await getBusinessScope();
   if (!shop) return <a href="/shops">Select an Etsy shop to create drafts.</a>;
   const data = await loadMockupFlowData(section, state.skus);
+  const labels = profileVariations[await getLocale()];
   return (
+    <>
+    {!!data.pendingProfiles.length && <aside role="status" className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+      <p className="font-medium">{labels.pending}</p>
+      <ul className="mt-2 flex flex-wrap gap-3">{data.pendingProfiles.map(profile => <li key={profile.id}>
+        <a className="underline" href={"/profiles/" + encodeURIComponent(profile.id)}>{profile.name}</a>
+      </li>)}</ul>
+    </aside>}
     <MockupFlow
       key={`${data.selectedSectionId ?? "-"}:${data.preselectedSkuIds.join(",")}`}
       targetShopId={shop.id}
@@ -64,6 +74,7 @@ async function MockupStep({ state }: { state: WizardState }) {
       profileUsage={data.profileUsage}
       googleConnected={data.googleConnected}
     />
+    </>
   );
 }
 

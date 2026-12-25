@@ -1,3 +1,6 @@
+import { assignedReports } from "@/lib/i18n/dictionaries/assigned-reports";
+import { assignedReport, reportWorkspaces, type ReportParams } from "@/lib/team/reports";
+import { ReportNav, Reports } from "./reports";
 import { Market } from "./market";
 import { Resources } from "./resources";
 import { Files } from "./files";
@@ -14,7 +17,7 @@ import { requireAccountSession,requireOwnerWorkspaceSession } from "@/lib/auth";
 import { labels,permissionName } from "@/lib/team/labels";
 import type { Permission } from "@/lib/team/permissions";
 
-type Params=Promise<{shop?:string;result?:string;generate?:string}>;
+type Params=Promise<ReportParams & {shop?:string;result?:string;generate?:string;directory?:string;page?:string;q?:string}>;
 async function update(form:FormData) {
   "use server";
   const session=await requireOwnerWorkspaceSession();
@@ -29,9 +32,18 @@ const money=(cents:number,code:string)=>code+" "+(cents/100).toFixed(2);
 async function Assigned({params}:{params:Params}){
   const locale=await getLocale(),d=shopLibrary[locale];
   const session=await requireAccountSession();
-  const {shop,result,generate}=await params;
+  const query=await params;
+  const {shop,result,generate}=query;
   const shops=await assignedShops(session);
-  const id=shop??shops[0]?.shopRecordId;
+  const reporting = query.report !== undefined || query.group !== undefined;
+  const workspaces = reportWorkspaces(shops);
+  const report = reporting ? await assignedReport(session, query) : null;
+  const id=reporting ? "" : shop??shops[0]?.shopRecordId;
+  const search=typeof query.q==="string"?query.q.trim().slice(0,100):"";
+  const matches=search?shops.filter(s=>(s.workspace+" "+s.name).toLowerCase().includes(search.toLowerCase())):shops;
+  const requested=Number(query.directory);
+  const offset=Number.isSafeInteger(requested)&&requested>0&&matches.length?(Math.min(requested,Math.ceil(matches.length/60))-1)*60:0;
+  const directoryLink=(n:number)=>"/assigned?"+new URLSearchParams({directory:String(n),q:search,shop:id??""});
   const data=id?await memberView(session,id):null;
   const view=data&&"listings" in data?data:null;
   const can=(key:Permission)=>!!view?.access.keys.includes(key);
@@ -40,9 +52,19 @@ async function Assigned({params}:{params:Params}){
   }
   return <div className="mx-auto max-w-5xl space-y-5 text-sm [&_h2]:text-base [&_h2]:font-semibold [&_form]:flex [&_form]:flex-wrap [&_form]:gap-2">
     <header><h1 className="text-2xl font-semibold">{d.assigned}</h1><p className="text-muted-foreground">{d.intro}</p></header>
-    <nav className="flex flex-wrap gap-2">{shops.map(s=><Link prefetch={false} key={s.shopRecordId} className={input+(s.shopRecordId===id?" ring-2 ring-primary":"")} href={"/assigned?shop="+encodeURIComponent(s.shopRecordId)}>{s.workspace} · {s.name}</Link>)}</nav>
-    {result&&<p role="status">{result==="partial"?assignedResources[locale].partial:result==="saved"?"Changes saved.":"Could not save. Check your access, required fields, unique names and draft attachments."}</p>}
-    {!view?<p className={card}>{d.denied}</p>:<>
+    {shops.length>60&&<form action="/assigned" method="get" className="items-center">
+      <input type="hidden" name="shop" value={id??""}/>
+      <input type="search" className={input} key={search} name="q" aria-label={assignedReports[locale].search} placeholder={assignedReports[locale].search} defaultValue={search} maxLength={100}/>
+      <button className={input}>{d.search}</button>
+      {offset>0&&<Link prefetch={false} className={input} href={directoryLink(offset/60)}>{d.previous}</Link>}
+      {offset+60<matches.length&&<Link prefetch={false} className={input} href={directoryLink(offset/60+2)}>{d.next}</Link>}
+      {!matches.length&&<span>{d.noResults}</span>}
+    </form>}
+    <nav className="flex flex-wrap gap-2">{matches.slice(offset,offset+60).map(s=><Link prefetch={false} key={s.shopRecordId} className={input+(s.shopRecordId===id?" ring-2 ring-primary":"")} href={"/assigned?shop="+encodeURIComponent(s.shopRecordId)}>{s.workspace} · {s.name}</Link>)}</nav>
+    <ReportNav locale={locale} workspaces={workspaces} current={report?.workspaceId}/>
+    {reporting && <Reports data={report} locale={locale} requested={Number(query.page)}/>}
+    {!reporting && result&&<p role="status">{result==="partial"?assignedResources[locale].partial:result==="saved"?"Changes saved.":"Could not save. Check your access, required fields, unique names and draft attachments."}</p>}
+    {reporting ? null : !view?<p className={card}>{d.denied}</p>:<>
     <section className={card}><h2>{view.access.name}</h2><p>{view.access.workspace} · {view.access.expiresAt?"Until "+view.access.expiresAt.toISOString().slice(0,10):"No end date"}</p>
     <details><summary className="cursor-pointer">{d.permissions}</summary>{view.access.keys.map(k=><p key={k}>{permissionName(labels[locale],k)}</p>)}</details></section>
     {can("profiles.generate")&&<Generate session={session} id={id} cover={can("mockups.view")} result={generate}/>}

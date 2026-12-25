@@ -1,4 +1,5 @@
 import "server-only";
+import { needsVariationChoice } from "@/lib/profiles/shop-variations";
 import { getBusinessScope } from "@/lib/business-scope";
 
 import { listingModelPhotos } from "@/lib/brand-catalog/media";
@@ -87,6 +88,7 @@ export async function getRenderPlan(raw: RenderPlanInput): Promise<RenderPlanDTO
   ]);
   if (!sku) throw new UploadError("SKU not found.");
   if (!profile) throw new UploadError("Profile not found.");
+  if (needsVariationChoice(profile)) throw new UploadError("Choose variations in the shop profile before rendering.");
   if (sku.status !== "ready") throw new UploadError(`${sku.code} is missing uploaded files.`);
 
   const designs: PlanDesign[] = sku.designs.map((d) => ({

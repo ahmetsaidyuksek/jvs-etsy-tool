@@ -18,6 +18,7 @@ export type MockupFlowData = {
   selectedSectionId: string | null;
   skus: SkuCardDTO[];
   profiles: MockupProfile[];
+  pendingProfiles: { id: string; name: string }[];
   googleConnected: boolean;
   /** Istekten gelen (dogrulanmis) on secili SKU kimlikleri */
   preselectedSkuIds: string[];
@@ -58,7 +59,7 @@ export async function loadMockupFlowData(sectionParam: string | undefined, reque
 
   const permitted = await availableProfiles(profiles.map(p => p.id));
   const activeProfiles: MockupProfile[] = profiles
-    .filter((p) => p.isActive && permitted.has(p.id))
+    .filter((p) => p.isActive && !p.shopChoiceRequired && permitted.has(p.id))
     .map((p) => {
       const prices = listCells(p.variationModel, { priceCents: p.price, costCents: p.baseCostCents }).map((c) => c.priceCents);
       const shadeOf = new Map(p.colors.map((c) => [c.value, c.shade]));
@@ -85,6 +86,7 @@ export async function loadMockupFlowData(sectionParam: string | undefined, reque
     selectedSectionId: selected?.id ?? null,
     skus,
     profiles: activeProfiles,
+    pendingProfiles: profiles.filter(p => p.isActive && p.shopChoiceRequired && permitted.has(p.id)).map(({id, name}) => ({id, name})),
     googleConnected: connection !== null,
     // Yalnizca bu bolumdeki hazir SKU'lar kabul edilir; bilinmeyen kimlikler yok sayilir.
     preselectedSkuIds: filterKnownIds(requestedSkuIds, skus.map((k) => k.id)),

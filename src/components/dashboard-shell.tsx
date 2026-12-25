@@ -11,6 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { requireAccountSession } from "@/lib/auth";
 import { ScopeGuard } from "@/components/scope-guard";
 import { listWorkspaceShops } from "@/lib/etsy/shop-registry";
+import { menuSeed } from "@/lib/shop-directory";
 import { listShopGroups } from "@/lib/shop-groups";
 import { currentShopState, mutationScope } from "@/lib/etsy/shop-view";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,7 +22,8 @@ async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}
   const [state,available,groups] = await Promise.all([
     currentShopState(session), listWorkspaceShops(session), listShopGroups(session.workspaceId),
   ]);
-  const switcher = { groups, groupId: state.view.groupId, preferenceKey: "shop-favorites:" + session.workspaceId + ":" + session.accountId };
+  const {shops,...seed}=menuSeed(available,groups,session.legacyAccess,state.view.selectedId,state.view.groupId);
+  const switcher = { ...seed, groupId: state.view.groupId, preferenceKey: "shop-favorites:" + session.workspaceId + ":" + session.accountId };
   if(ownerOnly&&!state.view.legacyBusiness)redirect("/shops?unavailable=1");
   const profile={firstName:session.firstName,lastName:session.lastName,displayName:session.displayName,email:session.email};
   const legacyBusiness=state.view.legacyBusiness;
@@ -29,7 +31,6 @@ async function Shell({children,ownerOnly}:{children:ReactNode;ownerOnly:boolean}
   const selectedShop=state.shops.find(s=>s.id===state.view.selectedId&&!s.archivedAt);
   const selectedId=state.view.selectedId;
   const scope=mutationScope(session,state.view);
-  const shops=available.map(({id,name,etsyShopId,source,archivedAt})=>({id,name,etsyShopId,source,archived:!!archivedAt}));
   return <TooltipProvider><div key={scope} className="min-h-screen" data-workspace={session.workspaceId} data-shop={selectedId??""}>
     <ScopeGuard scope={scope}/>
     <div className="print:hidden"><AppSidebar switcher={switcher} profile={profile} shops={shops} selectedId={selectedId} isolated={isolated} legacyBusiness={legacyBusiness}/></div>

@@ -1,3 +1,4 @@
+import { applySelection, resolveSelection, variationChoiceSchema, type VariationChoice, type VariationSource } from "./shop-variations";
 import { listCells } from "@/lib/variations/combos";
 import { modelToLegacyColumns, rowToModel, type VariationRow } from "@/lib/variations/legacy";
 import { priceModeIndex, serializeVariationModel } from "@/lib/variations/model";
@@ -55,7 +56,7 @@ export const shopFields = [
 ] as const;
 
 export type ShopField = typeof shopFields[number];
-export type ShopOverrides = Partial<Record<ShopField, string | number | null>> & { amounts?: ShopAmounts };
+export type ShopOverrides = Partial<Record<ShopField, string | number | null>> & { amounts?: ShopAmounts; choice?: VariationChoice };
 
 export function readShopOverrides(json: string): ShopOverrides {
   const parsed = JSON.parse(json);
@@ -63,11 +64,12 @@ export function readShopOverrides(json: string): ShopOverrides {
   for (const key of shopFields) {
     if (Object.hasOwn(parsed, key)) result[key] = parsed[key];
   }
+  if (Object.hasOwn(parsed, "choice")) result.choice = variationChoiceSchema.parse(parsed.choice);
   if (parsed.amounts) result.amounts = parsed.amounts;
   return result;
 }
 
-export function applyShopProfileConfig<T extends object>(profile: T, overrides: string): T {
+export function applyShopProfileConfig<T extends object>(profile: T, overrides: string, defaults: VariationSource[] = []): T {
   const result = { ...profile };
   const patch = readShopOverrides(overrides);
   for (const key of shopFields) {
@@ -78,6 +80,18 @@ export function applyShopProfileConfig<T extends object>(profile: T, overrides: 
   }
   if (patch.amounts && "sizeOptions" in result && "colorOptions" in result) {
     applyAmounts(result as unknown as VariationRow & { price: number; baseCostCents: number | null }, patch.amounts);
+  }
+  const { choice, conflict } = resolveSelection(patch.choice, defaults);
+  if ((choice || conflict) && "sizeOptions" in result && "colorOptions" in result) {
+    const row = result as unknown as VariationRow;
+    const selected = choice?.length ? applySelection(rowToModel(row), choice) : null;
+    if (!selected && (choice?.length || conflict)) Object.assign(result, { shopChoiceRequired: true });
+    if (selected) {
+      const columns = { ...modelToLegacyColumns(selected, row), variationsJson: serializeVariationModel(selected) };
+      for (const [key, value] of Object.entries(columns)) {
+        if (Object.hasOwn(profile, key)) Object.assign(result, { [key]: value });
+      }
+    }
   }
   return result;
 }
