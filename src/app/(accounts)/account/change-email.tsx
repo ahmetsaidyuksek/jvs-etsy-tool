@@ -10,7 +10,7 @@ import {useLocale,useT} from "@/lib/i18n/client";
 import {emailChange} from "@/lib/i18n/dictionaries/email-change";
 import {changeEmailAction} from "./email-action";
 
-export function ChangeEmail({revision,hasPassword}:{revision:string;hasPassword:boolean}){
+export function ChangeEmail({email,revision,hasPassword}:{email:string;revision:string;hasPassword:boolean}){
  const [open,setOpen]=useState(false),[sent,setSent]=useState(false);
  const [address,setAddress]=useState(""),[error,setError]=useState("");
  const [pending,start]=useTransition();
@@ -28,12 +28,14 @@ export function ChangeEmail({revision,hasPassword}:{revision:string;hasPassword:
      if(result.done){setOpen(false);toast.success(d.done);}
    });
  }
- return <div className="mt-5 border-t pt-4">
+ return <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+  <Label htmlFor="account-email" className="col-span-full">{t("login.email")}</Label>
+  <Input id="account-email" type="email" value={email} readOnly autoComplete="off" title={email} className="bg-muted/50"/>
   <Dialog open={open} onOpenChange={toggle}>
     <DialogTrigger render={<Button type="button" variant="outline" disabled={!hasPassword}/>}>
       <Mail/>{d.title}
     </DialogTrigger>
-    {!hasPassword&&<p className="mt-2 text-sm text-muted-foreground">{d.first}</p>}
+    {!hasPassword&&<p className="col-span-full text-sm text-muted-foreground">{d.first}</p>}
     <DialogContent showCloseButton={!pending}>
       <DialogHeader><DialogTitle>{d.title}</DialogTitle>
         <DialogDescription className="break-words">{sent?d.sent+" "+address+". "+t("login.codeHint"):d.hint}</DialogDescription>

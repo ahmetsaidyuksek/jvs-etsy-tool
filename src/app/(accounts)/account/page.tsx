@@ -49,8 +49,12 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
    </div>
   </CardContent></Card>
   <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
-   <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="size-5 text-primary"/>{t("authAccount.personalDetails")}</CardTitle><CardDescription>{t("authAccount.personalDescription")}</CardDescription></CardHeader><CardContent><ProfileForm firstName={session.firstName} lastName={session.lastName}/><ChangeEmail revision={accounts.revision} hasPassword={session.hasPassword}/></CardContent></Card>
-   <Card><CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary"/>{t(session.hasPassword?"authAccount.changePassword":"authAccount.setPassword")}</CardTitle><CardDescription>{t("authAccount.passwordDescription")}</CardDescription></CardHeader><CardContent>{session.hasPassword||canSetFirstPassword(session)?<AccountPasswordForm hasPassword={session.hasPassword}/>:<p className="text-sm text-muted-foreground">{t("authAccount.reauthGoogle")}</p>}</CardContent></Card>
+   <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="size-5 text-primary"/>{t("authAccount.personalDetails")}</CardTitle><CardDescription>{t("authAccount.personalDescription")}</CardDescription></CardHeader><CardContent className="flex flex-1 flex-col">
+    <ProfileForm firstName={session.firstName} lastName={session.lastName}>
+     <ChangeEmail email={session.email} revision={accounts.revision} hasPassword={session.hasPassword}/>
+    </ProfileForm>
+   </CardContent></Card>
+   <Card><CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary"/>{t(session.hasPassword?"authAccount.changePassword":"authAccount.setPassword")}</CardTitle><CardDescription>{t("authAccount.passwordDescription")}</CardDescription></CardHeader><CardContent className="flex flex-1 flex-col">{session.hasPassword||canSetFirstPassword(session)?<AccountPasswordForm hasPassword={session.hasPassword}/>:<p className="text-sm text-muted-foreground">{t("authAccount.reauthGoogle")}</p>}</CardContent></Card>
   </div>
  </div>;
 }
