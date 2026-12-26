@@ -11,7 +11,7 @@ import { archiveShopAction } from "./actions";
 
 export function ShopActions({id,archived}:{id:string;archived:boolean}) {
   const t=useT(),router=useRouter(),[open,setOpen]=useState(false),[pending,start]=useTrackedTransition();
-  return <div className="flex flex-wrap gap-2">
+  return <div className="pointer-events-none relative z-20 flex flex-wrap gap-2 [&>a]:pointer-events-auto [&>button]:pointer-events-auto">
     <Button variant={archived?"default":"outline"} nativeButton={false} render={<a href={"/api/etsy/connect?mode=manage&shop="+encodeURIComponent(id)}/>}>
       <RefreshCw/>{t("shops.reconnect")}
     </Button>
