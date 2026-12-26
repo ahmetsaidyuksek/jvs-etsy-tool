@@ -57,10 +57,10 @@ export function HeaderAccount({profile}:{profile:SidebarProfile}){
         onClick={()=>run("switch",account.ref)} className={itemClass}><AccountIdentity account={account}/></DropdownMenuItem>)}
     </div>
     <DropdownMenuItem className={itemClass} onClick={()=>router.push("/login?add=1")}><UserPlus/>{labels.add}</DropdownMenuItem>
-    <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account/browser")}><Users/>{labels.manage}</DropdownMenuItem>
     </div>}
     <DropdownMenuSeparator/>
     <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account")}><Settings/>{t("nav.items.settings")}</DropdownMenuItem>
+    <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account/browser")}><Users/>{labels.manage}</DropdownMenuItem>
     <DropdownMenuItem className={itemClass} onClick={()=>router.push("/account/sessions")}><Fingerprint/>{d.sessions}</DropdownMenuItem>
     <Languages/>
     <DropdownMenuSeparator/>

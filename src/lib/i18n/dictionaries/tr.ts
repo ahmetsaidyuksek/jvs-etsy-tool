@@ -853,6 +853,7 @@ export const tr = {
     passwordChanged: "Şifre başarıyla değiştirildi.",
     sessions: "Oturumlar",
     sessionDescription: "Tüm cihazlarda bu hesaptan çıkış yap.",
+    signOut: "Çıkış yap",
     logoutAll: "Tüm cihazlardan çıkış yap",
     accountWorkspace: "Hesabın ve çalışma alanın diğer kullanıcılardan ayrıdır.",
     setPassword: "Şifre belirle",

@@ -853,6 +853,7 @@ export const de: Dictionary = {
     passwordChanged: "Passwort erfolgreich geändert.",
     sessions: "Sitzungen",
     sessionDescription: "Melde dieses Konto auf allen Geräten ab.",
+    signOut: "Abmelden",
     logoutAll: "Auf allen Geräten abmelden",
     accountWorkspace: "Dein Konto und Arbeitsbereich sind von anderen Nutzern getrennt.",
     setPassword: "Passwort festlegen",

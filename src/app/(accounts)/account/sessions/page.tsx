@@ -4,13 +4,13 @@ import { ArrowLeft, ShieldCheck, Monitor, Smartphone, Tablet, HelpCircle, MapPin
 import { EndSession } from "./end-session";
 import { requireAccountSession } from "@/lib/auth";
 import { personalSessions } from "@/lib/auth/session-list";
-import { getLocale } from "@/lib/i18n/server";
+import { getT } from "@/lib/i18n/server";
 import { accountSessionsText } from "@/lib/i18n/dictionaries/account-sessions";
 import { Skeleton } from "@/components/ui/skeleton";
 
 async function SessionList() {
   const session = await requireAccountSession();
-  const [locale, rows] = await Promise.all([getLocale(), personalSessions(session)]);
+  const [{locale,t}, rows] = await Promise.all([getT(), personalSessions(session)]);
   const d = accountSessionsText[locale];
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
   const stamp = (value: Date | null) => value
@@ -28,7 +28,10 @@ async function SessionList() {
         </h1>
         <p className="text-sm text-muted-foreground">{d.info}</p>
       </div>
-      {rows.length>1&&<EndSession locale={locale} target="others" label={d.others}/>}
+      <div className="flex flex-wrap gap-2">
+        {rows.length>1&&<EndSession locale={locale} target="others" label={d.others}/>}
+        <EndSession locale={locale} target="all" label={t("authAccount.logoutAll")}/>
+      </div>
     </header>
     {!rows.length && <p role="status">{d.unavailable}</p>}
     <ul className="space-y-4">
