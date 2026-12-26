@@ -514,6 +514,8 @@ export const flowPartsEn: FlowParts = {
       brandPicker: "Choose a brand",
       brandPickerHint: "Reuse an existing brand or enter a new name.",
       newBrand: "New brand name",
+      oneModel: "1 model",
+      emptyBranch: "No models in this category yet.",
       directModels: "Models in this category",
       brandChoices: "Existing brands",
       chooseBrand: "Continue",

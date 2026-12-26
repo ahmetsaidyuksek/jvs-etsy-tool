@@ -290,6 +290,12 @@ test("catalog-wide model index includes distinct categories and effective Etsy I
   const ornament = await tree.createModel(brand, { name: "Ornament", taxonomyId: 601 });
   const all = await idx.listModelIndex();
   assert.equal(all.length, 6);
+  await prisma.modelMedia.create({data:{modelId:candle,fileName:"cover.jpg",title:"Cover",driveFileId:"cover-test",mimeType:"image/jpeg",sizeBytes:100,status:"uploaded"}});
+  const branch=await idx.listModelIndex(category);
+  assert.deepEqual(branch.map(row=>row.id).sort(),[candle,ornament].sort());
+  assert.ok(branch.find(row=>row.id===candle)?.imageId);
+  assert.equal(branch.find(row=>row.id===ornament)?.imageId,undefined);
+  assert.ok(!JSON.stringify(branch).includes("cover-test"));
   assert.equal(all.find((m) => m.id === candle)?.taxonomyId, 600);
   assert.equal(all.find((m) => m.id === ornament)?.taxonomyId, 601);
   assert.equal(all.find((m) => m.id === K.cc)?.brand, "Comfort Colors");

@@ -70,3 +70,11 @@ export function catalogBranchHref(rootId: string, branch: CatalogBranch): string
 export function catalogDescendantIds(branch: CatalogBranch): string[] {
   return [...(branch.localId ? [branch.localId] : []), ...branch.children.flatMap(catalogDescendantIds)];
 }
+
+// Rows are already limited to the root category by the catalog query.
+export function modelsForBranch<T extends {subcategoryId?: string | null}>(rows:T[], branch:CatalogBranch, rootId:string) {
+  if (branch.key==="unassigned") return rows.filter(m=>!m.subcategoryId);
+  if (branch.localId===rootId) return rows;
+  const included=new Set(catalogDescendantIds(branch));
+  return rows.filter(m=>m.subcategoryId && included.has(m.subcategoryId));
+}

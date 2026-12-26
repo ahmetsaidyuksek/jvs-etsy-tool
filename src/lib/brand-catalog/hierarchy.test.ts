@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCatalogHierarchy, findCatalogPath, catalogBranchHref, catalogDescendantIds } from "./hierarchy";
+import { modelsForBranch, buildCatalogHierarchy, findCatalogPath, catalogBranchHref, catalogDescendantIds } from "./hierarchy";
 import type { TaxonomyTreeNode } from "../etsy/taxonomy-tree";
 
 const nodes: TaxonomyTreeNode[] = [
@@ -32,4 +32,20 @@ test("offline or retired selections keep existing records accessible", () => {
   const tree = buildCatalogHierarchy(root, [{id:"old",name:"Old",taxonomyId:99,models:2}], []);
   assert.equal(tree.children[0].localId,"old");
   assert.equal(tree.models,2);
+});
+
+test("category model lists include all descendants, keep repeated names separate and isolate unassigned models",()=>{
+  const tree=buildCatalogHierarchy(root,[
+    {id:"adult-tee",name:"T-shirts",taxonomyId:4,models:1},
+    {id:"kids-tee",name:"T-shirts",taxonomyId:6,models:1},
+    {id:"tops",name:"Tops",taxonomyId:3,models:1}
+  ],nodes);
+  const rows=["adult-tee","kids-tee","tops",null].map(subcategoryId=>({subcategoryId}));
+  const pick=(key:string)=>modelsForBranch(rows,findCatalogPath(tree,n=>n.key===key)!.at(-1)!,root.id).map(m=>m.subcategoryId);
+  assert.equal(pick("root").length,4);
+  assert.deepEqual(pick("etsy:2"),["adult-tee","tops"]);
+  assert.deepEqual(pick("etsy:3"),["adult-tee","tops"]);
+  assert.deepEqual(pick("etsy:4"),["adult-tee"]);
+  assert.deepEqual(pick("etsy:5"),["kids-tee"]);
+  assert.deepEqual(modelsForBranch(rows,{...tree,key:"unassigned",localId:null},root.id),[{subcategoryId:null}]);
 });

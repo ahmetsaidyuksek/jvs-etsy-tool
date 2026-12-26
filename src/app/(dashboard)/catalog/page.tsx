@@ -5,8 +5,9 @@ import { notFound } from "next/navigation";
 import { CatalogTabs } from "@/components/catalog/catalog-tabs";
 import { BrandView, CatalogHome, type Crumb } from "@/components/catalog/catalog-cards";
 import { SubcategoryView } from "@/components/catalog/subcategory-view";
+import {listModelIndex} from "@/lib/brand-catalog/model-index-query";
 import { listSubcategories, listSubcategoryBrands } from "@/lib/brand-catalog/subcategories";
-import { buildCatalogHierarchy, catalogBranchHref, findCatalogPath, type CatalogBranch } from "@/lib/brand-catalog/hierarchy";
+import { modelsForBranch, buildCatalogHierarchy, catalogBranchHref, findCatalogPath, type CatalogBranch } from "@/lib/brand-catalog/hierarchy";
 import { StyleDetail } from "@/components/brand/style-detail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireOwnerWorkspaceSession } from "@/lib/auth";
@@ -14,7 +15,7 @@ import { listSharedColors, listStyleColors, modelsMockupStatus } from "@/lib/bra
 import { listModelMedia } from "@/lib/brand-catalog/media";
 import { getConnectionInfo } from "@/lib/drive";
 import { getConnectionStatus } from "@/lib/etsy";
-import { getBrandView, getCatalogStyle, getCategoryTree, listCategories } from "@/lib/brand-catalog/tree";
+import { getBrandView, getCatalogStyle, listCategories } from "@/lib/brand-catalog/tree";
 import { loadTaxonomyTree } from "@/lib/etsy/load-options";
 import { prisma } from "@/lib/db";
 import { listDirectoryBrandNames } from "@/lib/brand-catalog/brand-directory";
@@ -55,11 +56,13 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
     return <BrandView key={b.id} brand={{ id: b.id, name: b.name, category: b.category }} models={b.models} colors={colors} mockupWarnings={warn} />;
   }
   if (catId) {
-    const [c, subcategories, taxonomy] = await Promise.all([getCategoryTree(catId), listSubcategories(catId), loadTaxonomyTree().catch(()=>[])]);
+    const [c, subcategories, taxonomy, models] = await Promise.all([
+      prisma.catalogCategory.findUnique({where:{id:catId},select:{id:true,name:true,taxonomyId:true,_count:{select:{brands:true}}}}),
+      listSubcategories(catId),loadTaxonomyTree().catch(()=>[]),brandId?[]:listModelIndex(catId),
+    ]);
     if (!c) notFound();
     const root = {id:c.id,name:c.name,taxonomyId:c.taxonomyId};
     const tree = buildCatalogHierarchy(root,subcategories,taxonomy);
-    const models = c.brands.flatMap(b=>b.models);
     let path: CatalogBranch[] | null = [tree];
     if (subId && subId !== "unassigned") path = findCatalogPath(tree,b=>b.localId===subId);
     else if (nodeId) path = findCatalogPath(tree,b=>b.taxonomyId===Number(nodeId));
@@ -68,23 +71,19 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<SearchPa
       ? {key:"unassigned",localId:null,taxonomyId:null,name:"",directModels:0,models:0,children:[]}
       : path.at(-1)!;
     const subcategory = selected.localId && selected.localId!==catId ? subcategories.find(s=>s.id===selected.localId) : undefined;
-    const [linked, colors, globalBrands] = await Promise.all([
-      subcategory ? listSubcategoryBrands(catId,subcategory.id) : Promise.resolve([]),
-      listSharedColors(),
-      listDirectoryBrandNames(),
-    ]);
-    const existingNames = globalBrands;
-    const brands = subcategory ? [...new Map([...linked,...c.brands.filter(b=>b.models.some(m=>m.subcategoryId===subcategory.id))].map(b=>[b.id,{id:b.id,name:b.name}])).values()].sort((a,b)=>a.name.localeCompare(b.name)) : c.brands.map(b=>({id:b.id,name:b.name}));
     const crumbs = crumbsFor(catId,path);
     if (brandId) {
-      const brand = brands.find(b=>b.id===brandId);
-      if (!subcategory || !brand) notFound();
-      const selectedModels = models.filter(m=>m.brandId===brandId && m.subcategoryId===subcategory.id);
+      if (!subcategory) notFound();
+      const [brand,colors]=await Promise.all([getBrandView(brandId),listSharedColors()]);
+      if (!brand || brand.category.id!==catId) notFound();
+      const selectedModels = brand.models.filter(m=>m.subcategoryId===subcategory.id);
+      if (!selectedModels.length && !(await listSubcategoryBrands(catId,subcategory.id)).some(b=>b.id===brandId)) notFound();
       const st = await modelsMockupStatus(selectedModels.map((m)=>({id:m.key})));
       const warn = Object.fromEntries(selectedModels.map(m=>[m.key,(st[m.key]?.noBox.length??0)+(m.colorCount>0?(st[m.key]?.missingColors.length??0):0)]));
-      return <BrandView key={subcategory.id+brandId} categoryCrumbs={crumbs} brand={{...brand,category:root}} subcategory={subcategory} models={selectedModels} colors={colors} mockupWarnings={warn}/>;
+      return <BrandView key={subcategory.id+brandId} categoryCrumbs={crumbs} brand={{id:brand.id,name:brand.name,category:root}} subcategory={subcategory} models={selectedModels} colors={colors} mockupWarnings={warn}/>;
     }
-    return <SubcategoryView key={selected.key} category={root} branch={selected} categories={subcategories} taxonomy={taxonomy} crumbs={subId==="unassigned"?[...crumbs,{label:""}]:crumbs} brands={brands} knownBrands={existingNames} models={subId==="unassigned" ? models.filter(m=>!m.subcategoryId) : subcategory ? models.filter(m=>m.subcategoryId===subcategory.id) : []} colors={colors} unassignedCount={models.filter(m=>!m.subcategoryId).length} unassigned={subId==="unassigned"}/>;
+    const [colors,existingNames] = subcategory ? await Promise.all([listSharedColors(),listDirectoryBrandNames()]) : [[],[]];
+    return <SubcategoryView key={catId+":"+selected.key} category={root} branch={selected} categories={subcategories} taxonomy={taxonomy} crumbs={subId==="unassigned"?[...crumbs,{label:""}]:crumbs} brandCount={c._count.brands} knownBrands={existingNames} models={modelsForBranch(models,selected,catId)} colors={colors} unassignedCount={models.filter(m=>!m.subcategoryId).length} unassigned={subId==="unassigned"}/>;
   }
 
   const [categories,taxonomy] = await Promise.all([listCategories(), loadTaxonomyTree().catch(()=>[])]);

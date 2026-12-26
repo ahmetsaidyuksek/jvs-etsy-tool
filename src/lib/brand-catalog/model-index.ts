@@ -13,6 +13,7 @@ export type ModelIndexRow = {
   brand: string;
   taxonomyId: number | null;
   colorCount: number;
+  imageId?: string;
   createdAt: string;
   updatedAt: string;
 };

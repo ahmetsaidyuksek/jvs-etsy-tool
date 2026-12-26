@@ -106,9 +106,10 @@ export function EtsyCategoryPicker({ initialNodes, existing, destination, scopeI
 export function CategoryPickerCard(props: Omit<PickerProps,"onDone">) {
   const [open,setOpen] = useState(false);
   const t = useT();
-  return <li>
-    <button type="button" className="group flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/30 bg-muted/10 p-4 text-center text-muted-foreground transition-colors hover:border-primary/50 hover:bg-muted/50 hover:text-foreground" onClick={() => setOpen(true)} data-testid={props.destination ? "catalog-add-subcategory" : "catalog-add-category"}>
-      <span className="rounded-lg bg-muted p-2 group-hover:bg-background"><FolderPlus className="size-5" /></span>
+  const Wrapper=props.destination?"div":"li";
+  return <Wrapper>
+    <button type="button" className={props.destination?"inline-flex h-8 items-center gap-2 rounded-md border bg-card px-3 text-sm font-medium hover:bg-muted":"group flex h-full min-h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/30 bg-muted/10 p-4 text-center text-muted-foreground transition-colors hover:border-primary/50 hover:bg-muted/50 hover:text-foreground"} onClick={() => setOpen(true)} data-testid={props.destination ? "catalog-add-subcategory" : "catalog-add-category"}>
+      {props.destination?<FolderPlus className="size-4"/>:<span className="rounded-lg bg-muted p-2 group-hover:bg-background"><FolderPlus className="size-5" /></span>}
       <span className="text-sm font-medium">{t("ctlg.explorer.addCategory")}</span>
     </button>
     <Dialog open={open} onOpenChange={setOpen}>
@@ -117,7 +118,7 @@ export function CategoryPickerCard(props: Omit<PickerProps,"onDone">) {
         {open && <EtsyCategoryPicker {...props} onDone={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
-  </li>;
+  </Wrapper>;
 }
 
 /** Legacy direct link remains available, using the same picker. */
