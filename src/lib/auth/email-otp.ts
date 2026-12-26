@@ -5,7 +5,7 @@ import { normalizeEmail } from "./password";
 import { authKey } from "@/lib/session-token";
 import type { Locale } from "@/lib/i18n/config";
 
-export type OtpPurpose = "register" | "verify" | "reset" | `recover:${string}`;
+export type OtpPurpose = "register" | "verify" | "reset" | `recover:${string}` | `change:${string}`;
 export const OTP_TTL_MS = 10 * 60_000;
 const COOLDOWN_MS = 60_000;
 const MAX_ATTEMPTS = 5;
@@ -42,7 +42,7 @@ export async function notifyAuthenticatorChange(email: string, locale: Locale) {
   await sendSecurityEmail(email, subject, text);
 }
 
-async function sendSecurityEmail(email: string, subject: string, text: string, html?: string) {
+export async function sendSecurityEmail(email: string, subject: string, text: string, html?: string) {
   if (!emailOtpConfigured()) throw new Error("Email provider unavailable");
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",

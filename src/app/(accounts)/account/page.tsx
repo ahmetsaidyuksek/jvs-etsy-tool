@@ -1,3 +1,4 @@
+import {ChangeEmail} from "./change-email";
 import {browserAccounts} from "@/lib/auth/browser-accounts";
 import {ownerLabels} from "@/lib/i18n/dictionaries/owner-workspace";
 import { SettingsTabs } from "@/components/settings-tabs";
@@ -23,6 +24,7 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
      <AccountDrive params={sp}/>
    </div>;
  }
+ const accounts=await browserAccounts(session);
  const profile={firstName:session.firstName,lastName:session.lastName,displayName:session.displayName,email:session.email};
  const flash=sp.profile==="saved"?t("authAccount.profileSaved"):sp.password==="changed"?t("authAccount.passwordChanged"):null;
  return <div className="mx-auto w-full max-w-6xl space-y-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 duration-300">
@@ -43,11 +45,11 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
    </div>
    <div className="flex shrink-0 flex-wrap items-center gap-2">
     <Link href="/account/sessions" prefetch={false} className="inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium hover:bg-muted"><Fingerprint className="size-4"/>{ownerLabels[locale].sessions}</Link>
-    <SignOut accounts={await browserAccounts(session)}/>
+    <SignOut accounts={accounts}/>
    </div>
   </CardContent></Card>
   <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start">
-   <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="size-5 text-primary"/>{t("authAccount.personalDetails")}</CardTitle><CardDescription>{t("authAccount.personalDescription")}</CardDescription></CardHeader><CardContent><ProfileForm firstName={session.firstName} lastName={session.lastName}/></CardContent></Card>
+   <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="size-5 text-primary"/>{t("authAccount.personalDetails")}</CardTitle><CardDescription>{t("authAccount.personalDescription")}</CardDescription></CardHeader><CardContent><ProfileForm firstName={session.firstName} lastName={session.lastName}/><ChangeEmail revision={accounts.revision} hasPassword={session.hasPassword}/></CardContent></Card>
    <Card><CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary"/>{t(session.hasPassword?"authAccount.changePassword":"authAccount.setPassword")}</CardTitle><CardDescription>{t("authAccount.passwordDescription")}</CardDescription></CardHeader><CardContent>{session.hasPassword||canSetFirstPassword(session)?<AccountPasswordForm hasPassword={session.hasPassword}/>:<p className="text-sm text-muted-foreground">{t("authAccount.reauthGoogle")}</p>}</CardContent></Card>
   </div>
  </div>;
