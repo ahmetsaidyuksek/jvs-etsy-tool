@@ -514,6 +514,8 @@ export const flowPartsTr = {
       brandPickerHint: "Mevcut bir markayı kullan veya yeni marka adı gir.",
       newBrand: "Yeni marka adı",
       oneModel: "1 model",
+      gridView: "Kart görünümü",
+      listView: "Liste görünümü",
       emptyBranch: "Bu kategoride henüz model yok.",
       directModels: "Bu kategorideki modeller",
       brandChoices: "Mevcut markalar",
