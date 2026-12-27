@@ -1,6 +1,6 @@
 "use client";
 import {useState,useTransition} from "react";
-import {Mail} from "lucide-react";
+import {Mail,ShieldCheck} from "lucide-react";
 import {toast} from "sonner";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -10,7 +10,7 @@ import {useLocale,useT} from "@/lib/i18n/client";
 import {emailChange} from "@/lib/i18n/dictionaries/email-change";
 import {changeEmailAction} from "./email-action";
 
-export function ChangeEmail({email,revision,hasPassword}:{email:string;revision:string;hasPassword:boolean}){
+export function ChangeEmail({email,emailVerified,revision,hasPassword}:{email:string;emailVerified:boolean;revision:string;hasPassword:boolean}){
  const [open,setOpen]=useState(false),[sent,setSent]=useState(false);
  const [address,setAddress]=useState(""),[error,setError]=useState("");
  const [pending,start]=useTransition();
@@ -29,8 +29,14 @@ export function ChangeEmail({email,revision,hasPassword}:{email:string;revision:
    });
  }
  return <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-  <Label htmlFor="account-email" className="col-span-full">{t("login.email")}</Label>
-  <Input id="account-email" type="email" value={email} readOnly autoComplete="off" title={email} className="bg-muted/50"/>
+  <div className="col-span-full flex flex-wrap items-center gap-x-2 gap-y-2">
+   <Label htmlFor="account-email">{t("login.email")}</Label>
+   <span id="account-email-status" className="-my-0.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium leading-none text-primary">
+    {emailVerified&&<ShieldCheck aria-hidden="true" className="size-3.5"/>}
+    {emailVerified?t("authAccount.verified"):t("authAccount.unverified")}
+   </span>
+  </div>
+  <Input id="account-email" aria-describedby="account-email-status" type="email" value={email} readOnly autoComplete="off" title={email} className="bg-muted/50"/>
   <Dialog open={open} onOpenChange={toggle}>
     <DialogTrigger render={<Button type="button" variant="outline" disabled={!hasPassword}/>}>
       <Mail/>{d.title}

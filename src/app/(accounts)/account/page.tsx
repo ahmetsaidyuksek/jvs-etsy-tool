@@ -5,7 +5,7 @@ import { SettingsTabs } from "@/components/settings-tabs";
 import { AccountDrive } from "@/app/(dashboard)/settings/dashboard-drive";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BadgeCheck, Fingerprint, KeyRound, ShieldCheck, UserRound } from "lucide-react";
+import { BadgeCheck, Fingerprint, KeyRound, UserRound } from "lucide-react";
 import { requireAccountSession } from "@/lib/auth";
 import { canSetFirstPassword } from "@/lib/auth/store";
 import { accountLabel } from "@/lib/auth/profile";
@@ -33,15 +33,7 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
   <Card className="overflow-hidden"><CardContent className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pt-6">
    <div className="flex min-w-0 items-center gap-3">
     <ProfileAvatar profile={profile} className="size-12 rounded-2xl text-xl sm:size-16"/>
-    <div className="min-w-0">
-     <h2 className="truncate text-xl font-semibold">{accountLabel(profile)}</h2>
-     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="break-all text-sm text-muted-foreground">{session.email}</span>
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-       <ShieldCheck className="size-3.5"/>{session.emailVerified?t("authAccount.verified"):t("authAccount.unverified")}
-      </span>
-     </div>
-    </div>
+    <h2 className="truncate text-xl font-semibold">{accountLabel(profile)}</h2>
    </div>
    <div className="flex shrink-0 flex-wrap items-center gap-2">
     <Link href="/account/sessions" prefetch={false} className="inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium hover:bg-muted"><Fingerprint className="size-4"/>{ownerLabels[locale].sessions}</Link>
@@ -51,7 +43,7 @@ async function Content({searchParams}:{searchParams:Promise<Record<string,string
   <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
    <Card><CardHeader><CardTitle className="flex items-center gap-2"><UserRound className="size-5 text-primary"/>{t("authAccount.personalDetails")}</CardTitle><CardDescription>{t("authAccount.personalDescription")}</CardDescription></CardHeader><CardContent className="flex flex-1 flex-col">
     <ProfileForm firstName={session.firstName} lastName={session.lastName}>
-     <ChangeEmail email={session.email} revision={accounts.revision} hasPassword={session.hasPassword}/>
+     <ChangeEmail email={session.email} emailVerified={session.emailVerified} revision={accounts.revision} hasPassword={session.hasPassword}/>
     </ProfileForm>
    </CardContent></Card>
    <Card><CardHeader><CardTitle className="flex items-center gap-2"><KeyRound className="size-5 text-primary"/>{t(session.hasPassword?"authAccount.changePassword":"authAccount.setPassword")}</CardTitle><CardDescription>{t("authAccount.passwordDescription")}</CardDescription></CardHeader><CardContent className="flex flex-1 flex-col">{session.hasPassword||canSetFirstPassword(session)?<AccountPasswordForm hasPassword={session.hasPassword}/>:<p className="text-sm text-muted-foreground">{t("authAccount.reauthGoogle")}</p>}</CardContent></Card>
