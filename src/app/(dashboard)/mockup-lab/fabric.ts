@@ -1,7 +1,18 @@
 import { boxBlur, luminanceFromRgba } from "@/lib/mockups/realism";
 
-export type Finish = { folds: number; light: number; texture: number; perspective: number; color: number };
-export const natural: Finish = { folds: 58, light: 70, texture: 52, perspective: 24, color: 85 };
+export type Finish = { folds: number; light: number; texture: number; perspective: number; color: number; saturation: number };
+export const natural: Finish = { folds: 58, light: 70, texture: 52, perspective: 24, color: 85, saturation: 100 };
+export const controls = ["folds", "light", "texture", "perspective", "color", "saturation"] as const;
+export const presetNames = ["soft", "natural", "vivid"] as const;
+export const presets: Record<typeof presetNames[number], Finish> = {
+  soft: { folds: 65, light: 80, texture: 78, perspective: 24, color: 38, saturation: 85 },
+  natural,
+  vivid: { folds: 38, light: 44, texture: 24, perspective: 20, color: 99, saturation: 116 },
+};
+export function selectedPreset(finish: Finish) {
+  return presetNames.find(name => controls.every(key => presets[name][key] === finish[key]));
+}
+
 const limit = (n: number, bound: number) => Math.max(-bound, Math.min(bound, n));
 
 /** Separate the shirt's weave from wrinkles and broad illumination. All lengths
@@ -43,6 +54,7 @@ export function printInk(target: Patch, maps: Maps, ink: Patch, print: Print, se
   const cos = Math.cos(radians), sin = Math.sin(radians);
   const bend = settings.perspective / 100;
   const travel = Math.min(pw, ph) * settings.folds * 0.00038;
+  const saturation = settings.saturation / 100;
   const light = settings.light / 100, texture = settings.texture / 100, color = settings.color / 100;
   const rx = (Math.abs(cos * pw) + Math.abs(sin * ph)) * 0.64 + travel + 2;
   const ry = (Math.abs(sin * pw) + Math.abs(cos * ph)) * 0.64 + travel + 2;
@@ -80,9 +92,12 @@ export function printInk(target: Patch, maps: Maps, ink: Patch, print: Print, se
       const relative = (fine[i] - base[i]) / (0.11 + base[i]) + 0.62 * (base[i] - reference) / (0.13 + reference);
       const tone = light * limit(relative, 0.72) + texture * weave[i] * 1.65;
       const coverage = (alpha / 255) * (0.79 + 0.21 * color) * (1 - texture * Math.abs(weave[i]));
+      const sample = (n: number) => (q0 * source[n] + q1 * source[n + 4] + q2 * source[n + row] + q3 * source[n + row + 4]) / alpha;
+      const red = sample(p), green = sample(p + 1), blue = sample(p + 2);
+      const gray = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
       for (let k = 0; k < 3; k++) {
-        const n = p + k;
-        const pigment = (q0 * source[n] + q1 * source[n + 4] + q2 * source[n + row] + q3 * source[n + row + 4]) / alpha;
+        const channel = k === 0 ? red : k === 1 ? green : blue;
+        const pigment = Math.max(0, Math.min(255, gray + saturation * (channel - gray)));
         // Preserve highlight headroom on white ink and reflected light on black.
         const lit = pigment + tone * (tone < 0 ? pigment : 45 + 0.65 * Math.min(pigment, 255 - pigment));
         data[j + k] += (Math.max(0, Math.min(255, lit)) - data[j + k]) * coverage;

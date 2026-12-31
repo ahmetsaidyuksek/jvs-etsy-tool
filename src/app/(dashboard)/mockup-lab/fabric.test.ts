@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fabricMaps, natural, printInk } from "./fabric";
+import { fabricMaps, natural, printInk, presets, selectedPreset } from "./fabric";
 
 function photo(shade: (x: number, y: number) => number, size = 100) {
   const data = new Uint8ClampedArray(size * size * 4);
@@ -37,9 +37,26 @@ test("Folds move printed lines, and a fully opaque print can keep its original c
   const shirt = photo(x => x < 50 ? 20 : 210), flat = structuredClone(shirt);
   const maps = fabricMaps(shirt.data, 100, 100);
   const ink = photo(x => x < 31 ? 255 : 0, 62);
-  const neutral = { light: 0, folds: 0, texture: 0, color: 100, perspective: 0 };
+  const neutral = { light: 0, folds: 0, texture: 0, color: 100, saturation: 100, perspective: 0 };
   printInk(flat, maps, ink, print, neutral);
   printInk(shirt, maps, ink, print, { ...neutral, folds: 100 });
   assert.equal(flat.data[at(50, 50)], 0);
   assert.ok(shirt.data[at(50, 50)] > 120);
+});
+
+test("Presets identify custom settings without modifying the defaults", () => {
+  assert.equal(selectedPreset({ ...natural, texture: 0 }), undefined);
+  assert.equal(selectedPreset({ ...natural }), "natural");
+  assert.ok(presets.soft.color < natural.color && natural.color < presets.vivid.color);
+  assert.ok(presets.soft.texture > presets.vivid.texture);
+});
+
+test("Zero saturation removes chroma without changing the shirt", () => {
+  const shirt = photo(() => 130);
+  const ink = photo(() => 10, 62);
+  for (let i = 0; i < ink.data.length; i += 4) ink.data[i] = 225;
+  printInk(shirt, fabricMaps(shirt.data, 100, 100), ink, print, { ...natural, saturation: 0 });
+  const i = at(50, 50);
+  assert.equal(shirt.data[i], shirt.data[i + 1]);
+  assert.equal(shirt.data[0], 130);
 });

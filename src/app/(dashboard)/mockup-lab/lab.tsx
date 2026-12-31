@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Columns2, ImagePlus, Move, RotateCcw, ScanLine, Shirt, Upload } from "lucide-react";
+import { ArrowLeft, Check, Columns2, ImagePlus, Move, RotateCcw, ScanLine, Shirt, SlidersHorizontal, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n/client";
 import { clamp01 } from "@/lib/mockups/geometry";
-import { natural } from "./fabric";
+import { controls, natural, presetNames, presets, selectedPreset, type Finish } from "./fabric";
 import { printFabric } from "./render-fabric";
 import { copy } from "./copy";
 import { current, decode, detect, type Fit, type Photo } from "./images";
@@ -56,12 +56,36 @@ export function Slider({ label, value, min, max, unit = "%", change }: {
   </label>;
 }
 
+function FinishPanel({ finish, setFinish, disabled }: {
+  finish: Finish; setFinish: (finish: Finish) => void; disabled: boolean;
+}) {
+  const d = copy[useLocale()];
+  const selected = selectedPreset(finish);
+  return <fieldset disabled={disabled} className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 disabled:opacity-60">
+    <div className="flex items-center justify-between gap-1">
+      <h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal className="size-4 text-primary"/>{d.finish}</h2>
+      {!selected && <span className="text-xs text-muted-foreground">{d.custom}</span>}
+      <Button size="icon-sm" variant="ghost" aria-label={d.resetFinish} title={d.resetFinish} onClick={() => setFinish(natural)}><RotateCcw/></Button>
+    </div>
+    <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1" role="group" aria-label={d.finish}>
+      {presetNames.map(name => <button key={name} type="button"
+        className="cursor-pointer rounded-md py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-sm"
+        aria-pressed={selected === name} onClick={() => setFinish(presets[name])}>
+        {d[name]}
+      </button>)}
+    </div>
+    {controls.map(key => <Slider key={key} min={0} max={key === "saturation" ? 150 : 100} label={d[key]} value={finish[key]}
+      change={value => setFinish({ ...finish, [key]: value })}/>)}
+  </fieldset>;
+}
+
 export function MockupLab() {
   const d = copy[useLocale()];
   const [blank, setBlank] = useState<Photo | null>(null);
   const [art, setArt] = useState<Photo | null>(null);
   const [fit, setFit] = useState<Fit | null>(null);
   const [failed, setFailed] = useState(false);
+  const [finish, setFinish] = useState<Finish>(natural);
   const [compare, setCompare] = useState(false);
   const baseline = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -74,14 +98,23 @@ export function MockupLab() {
       if (!canvas.current) return;
       try {
         if (art) {
-          printFabric(canvas.current, blank, art, fit, natural);
-          if (compare && baseline.current) current(baseline.current, blank, art, fit);
+          printFabric(canvas.current, blank, art, fit, finish);
         } else current(canvas.current, blank, null, fit);
         setFailed(false);
       } catch { setFailed(true); }
     });
     return () => cancelAnimationFrame(frame);
-  }, [blank, art, fit, compare]);
+  }, [blank, art, fit, finish, compare]);
+
+  useEffect(() => {
+    if (!compare || !blank || !art || !fit) return;
+    const frame = requestAnimationFrame(() => {
+      if (!baseline.current) return;
+      try { current(baseline.current, blank, art, fit); }
+      catch { setFailed(true); }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [compare, blank, art, fit]);
 
   function patch(delta: Partial<Fit>) {
     setFit(prev => prev && { ...prev, ...delta });
@@ -98,7 +131,7 @@ export function MockupLab() {
       <Source design photo={art} onPick={setArt}/>
     </div>
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-      <section className="min-w-0 space-y-3 rounded-2xl border bg-card p-3 lg:sticky lg:top-20">
+      <section className={`min-w-0 space-y-3 rounded-2xl border bg-card p-3 ${enabled ? "[@media(min-height:640px)]:sticky top-14 z-10 shadow-sm lg:top-20" : ""}`}>
         <div className="flex items-center justify-between gap-2">
           <h2 className="px-1 text-sm font-semibold">{d.preview}</h2>
           <Button variant={compare ? "default" : "outline"} size="sm" disabled={!enabled}
@@ -108,7 +141,7 @@ export function MockupLab() {
           {compare && <div className="min-w-0 space-y-2">
             <h3 className="text-center text-xs font-medium text-muted-foreground">{d.original}</h3>
             <div className="grid place-items-center overflow-hidden rounded-xl bg-muted/60">
-              <canvas ref={baseline} aria-label={d.current} className="block max-h-[62vh] max-w-full rounded-lg"/>
+              <canvas ref={baseline} aria-label={d.current} className="block max-h-[36svh] lg:max-h-[62vh] max-w-full rounded-lg"/>
             </div>
           </div>}
           <div className="min-w-0 space-y-2">
@@ -118,7 +151,7 @@ export function MockupLab() {
             <Shirt className="mx-auto size-16 stroke-1 text-primary/60"/>{d.addPhoto}
           </div> :
           <canvas ref={canvas} tabIndex={enabled ? 0 : -1} aria-label={d.preview}
-            className={`block max-h-[62vh] max-w-full rounded-lg outline-primary ${enabled ? "touch-none cursor-move" : ""}`}
+            className={`block max-h-[36svh] lg:max-h-[62vh] max-w-full rounded-lg outline-primary ${enabled ? "touch-none cursor-move" : ""}`}
             onPointerDown={e => {
               if (!enabled || !fit || !e.isPrimary) return;
               const rect = e.currentTarget.getBoundingClientRect();
@@ -157,6 +190,7 @@ export function MockupLab() {
           <Slider label={d.angle} value={fit?.angle ?? 0} min={-90} max={90} unit="°" change={angle => patch({ angle })}/>
           {fit?.fallback && <p className="text-xs text-muted-foreground">{d.fallback}</p>}
         </fieldset>
+        <FinishPanel finish={finish} setFinish={setFinish} disabled={!enabled}/>
       </aside>
     </div>
   </div>;

@@ -1,4 +1,6 @@
 const en = {
+  saturation: "Color saturation",
+  finish: "Print finish", soft: "Soft", natural: "Natural", vivid: "Vivid", custom: "Custom", folds: "Wrinkles", light: "Light & shadow", texture: "Fabric texture", perspective: "Body curvature", color: "Ink coverage", resetFinish: "Reset finish",
   compare: "Compare", lab: "Lab print", original: "Current",
   back: "Dashboard", local: "Files stay in this tab. Nothing is saved to Drive.",
   blank: "T-shirt photo", art: "Design", photoType: "JPG, PNG or WebP", artType: "Transparent PNG",
@@ -10,9 +12,11 @@ const en = {
   placement: "Placement", scale: "Size", angle: "Rotation", reset: "Reset",
   drag: "Drag the design or use the arrow keys to move it.",
   fallback: "Check the position. The print area was unclear, so we used a centered starting point.",
-  auto: "Auto fit", preview: "Print preview", replace: "Replace",
+  preview: "Print preview", replace: "Replace",
 };
 const tr: typeof en = {
+  saturation: "Renk doygunluğu",
+  finish: "Baskı ayarları", soft: "Yumuşak", natural: "Doğal", vivid: "Canlı", custom: "Özel", folds: "Kırışıklık", light: "Işık ve gölge", texture: "Kumaş dokusu", perspective: "Gövde eğimi", color: "Mürekkep yoğunluğu", resetFinish: "Baskı ayarlarını sıfırla",
   compare: "Karşılaştır", lab: "Yeni baskı", original: "Mevcut",
   back: "Panel", local: "Dosyalar bu sekmede kalır. Drive’a kaydedilmez.",
   blank: "Tişört fotoğrafı", art: "Tasarım", photoType: "JPG, PNG veya WebP", artType: "Şeffaf PNG",
@@ -24,9 +28,11 @@ const tr: typeof en = {
   placement: "Yerleşim", scale: "Boyut", angle: "Açı", reset: "Sıfırla",
   drag: "Tasarımı sürükleyerek veya yön tuşlarıyla taşı.",
   fallback: "Konumu kontrol et. Baskı alanı net olmadığı için ortadan başladık.",
-  auto: "Otomatik yerleşim", preview: "Baskı önizlemesi", replace: "Değiştir",
+  preview: "Baskı önizlemesi", replace: "Değiştir",
 };
 const de: typeof en = {
+  saturation: "Farbsättigung",
+  finish: "Druckbild", soft: "Sanft", natural: "Natürlich", vivid: "Kräftig", custom: "Eigene", folds: "Falten", light: "Licht und Schatten", texture: "Stoffstruktur", perspective: "Körperwölbung", color: "Farbdeckung", resetFinish: "Druckbild zurücksetzen",
   compare: "Vergleichen", lab: "Labordruck", original: "Aktuell",
   back: "Dashboard", local: "Dateien bleiben in diesem Tab. Nichts wird in Drive gespeichert.",
   blank: "T-Shirt-Foto", art: "Design", photoType: "JPG, PNG oder WebP", artType: "Transparentes PNG",
@@ -38,6 +44,6 @@ const de: typeof en = {
   placement: "Platzierung", scale: "Größe", angle: "Drehung", reset: "Zurücksetzen",
   drag: "Ziehe das Design oder nutze die Pfeiltasten.",
   fallback: "Position prüfen. Der Druckbereich war unklar und wurde mittig platziert.",
-  auto: "Automatisch", preview: "Druckvorschau", replace: "Ersetzen",
+  preview: "Druckvorschau", replace: "Ersetzen",
 };
 export const copy = { en, tr, de };
