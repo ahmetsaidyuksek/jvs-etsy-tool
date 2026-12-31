@@ -16,7 +16,7 @@ const at = (x: number, y: number) => (y * 100 + x) * 4;
 test("Flat fabric introduces no false folds and keeps fully clear pixels untouched", () => {
   const shirt = photo(() => 30), ink = photo(() => 255, 62);
   const maps = fabricMaps(shirt.data, 100, 100);
-  assert.ok(maps.dx.every(v => v === 0) && maps.dy.every(v => v === 0));
+  assert.ok(maps.extraX.every(v => v === 0) && maps.extraY.every(v => v === 0));
   ink.data.fill(0);
   const before = shirt.data.slice();
   printInk(shirt, maps, ink, print, natural);
@@ -36,12 +36,12 @@ test("Light and weave transfer to pigment without affecting the background", () 
 test("Folds move printed lines, and a fully opaque print can keep its original color", () => {
   const shirt = photo(x => x < 50 ? 20 : 210), flat = structuredClone(shirt);
   const maps = fabricMaps(shirt.data, 100, 100);
-  const ink = photo(x => x < 31 ? 255 : 0, 62);
+  const ink = photo(x => x < 32 ? 255 : 0, 62);
   const neutral = { light: 0, folds: 0, texture: 0, color: 100, saturation: 100, perspective: 0 };
   printInk(flat, maps, ink, print, neutral);
   printInk(shirt, maps, ink, print, { ...neutral, folds: 100 });
-  assert.equal(flat.data[at(50, 50)], 0);
-  assert.ok(shirt.data[at(50, 50)] > 120);
+  assert.equal(flat.data[at(50, 50)], 255);
+  assert.ok(shirt.data[at(50, 50)] < 225);
 });
 
 test("Presets identify custom settings without modifying the defaults", () => {
@@ -59,4 +59,44 @@ test("Zero saturation removes chroma without changing the shirt", () => {
   const i = at(50, 50);
   assert.equal(shirt.data[i], shirt.data[i + 1]);
   assert.equal(shirt.data[0], 130);
+});
+
+const geometryOnly = { ...natural, folds: 100, light: 0, texture: 0, color: 100, perspective: 0 };
+const valley = (x: number) => 210 - 160 * Math.exp(-(((x - 39) / 4) ** 2));
+
+test("The same motif keeps its original footprint on flat fabric at any fold setting", () => {
+  const shirt = photo(() => 180), control = structuredClone(shirt);
+  const ink = photo((x, y) => (x + 3 * y) % 7 * 35, 62);
+  const maps = fabricMaps(shirt.data, 100, 100);
+  for (const radians of [0, 0.64]) {
+    printInk(control, maps, ink, { ...print, radians }, { ...geometryOnly, folds: 0 });
+    printInk(shirt, maps, ink, { ...print, radians }, { ...geometryOnly, perspective: 100 });
+    assert.deepEqual(shirt.data, control.data);
+  }
+});
+
+test("Neither lip of a crease broadens a printed stripe along either axis", () => {
+  for (const horizontal of [false, true]) {
+    const axis = (x: number, y: number) => horizontal ? y : x;
+    const shirt = photo((x, y) => valley(axis(x, y)));
+    const maps = fabricMaps(shirt.data, 100, 100);
+    // A ramp makes the source coordinate readable directly from the output.
+    const ink = photo((x, y) => 4 * axis(x, y), 62);
+    printInk(shirt, maps, ink, print, geometryOnly);
+    const sample = (n: number) => shirt.data[horizontal ? at(50, n) : at(n, 50)];
+    for (let i = 30; i <= 68; i++) {
+      assert.ok(sample(i) - sample(i - 1) >= 4, "no stretched or repeated samples");
+    }
+    assert.ok(sample(39) - sample(33) > 24);
+    assert.ok(sample(45) - sample(39) > 24);
+    assert.equal(sample(56), 4 * 37, "flat side keeps its size and position");
+  }
+});
+
+test("A curved fold follows the photo while the original ink remains intact", () => {
+  const shirt = photo((x, y) => valley(x + 15 * Math.sin(y / 13)));
+  const ink = photo(x => 4 * x, 62), original = ink.data.slice();
+  printInk(shirt, fabricMaps(shirt.data, 100, 100), ink, print, geometryOnly);
+  assert.notEqual(shirt.data[at(36, 28)], shirt.data[at(36, 54)]);
+  assert.deepEqual(ink.data, original);
 });
