@@ -1,3 +1,4 @@
+import { MockupLabLink } from "@/components/mockup-lab-link";
 import {Suspense,type ReactNode} from "react";
 import {redirect} from "next/navigation";
 import {requireAccountSession} from "@/lib/auth";
@@ -39,6 +40,7 @@ async function Content({path,searchParams,owner}:Props){
       <div className="min-w-0"><h1 className="text-2xl font-semibold tracking-tight">{t(title.labelKey)}</h1>
         <p className="mt-1 break-words text-muted-foreground">{access.name} · {access.workspace}</p>
       </div>
+      {path==="/" && <MockupLabLink/>}
       <span className="rounded-full border bg-card px-3 py-1 text-xs font-medium">{access.roleName??sharedSwitcher[locale].custom}</span>
     </header>
     {query.result&&<p role="status" className="rounded-lg border bg-muted p-3">{query.result==="partial"?assignedResources[locale].partial:query.result==="saved"?d.saved:d.blocked}</p>}

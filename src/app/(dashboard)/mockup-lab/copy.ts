@@ -1,0 +1,40 @@
+const en = {
+  back: "Dashboard", local: "Files stay in this tab. Nothing is saved to Drive.",
+  blank: "T-shirt photo", art: "Design", photoType: "JPG, PNG or WebP", artType: "Transparent PNG",
+  invalid: "Choose a valid image in the indicated format, up to 30 MB.",
+  empty: "The design is fully transparent. Choose a different PNG.",
+  loading: "Opening image…", failed: "Couldn’t render this pair. Try smaller images.",
+  addPhoto: "Choose a T-shirt photo", addArt: "Add a design to see the print",
+  ready: "Choose both files to preview a print.", current: "Current rendering",
+  placement: "Placement", scale: "Size", angle: "Rotation", reset: "Reset",
+  drag: "Drag the design or use the arrow keys to move it.",
+  fallback: "Check the position. The print area was unclear, so we used a centered starting point.",
+  auto: "Auto fit", preview: "Print preview", replace: "Replace",
+};
+const tr: typeof en = {
+  back: "Panel", local: "Dosyalar bu sekmede kalır. Drive’a kaydedilmez.",
+  blank: "Tişört fotoğrafı", art: "Tasarım", photoType: "JPG, PNG veya WebP", artType: "Şeffaf PNG",
+  invalid: "Belirtilen formatta, en fazla 30 MB boyutunda geçerli bir görsel seç.",
+  empty: "Tasarım tamamen şeffaf. Başka bir PNG seç.",
+  loading: "Görsel açılıyor…", failed: "Önizleme oluşturulamadı. Daha küçük görseller dene.",
+  addPhoto: "Tişört fotoğrafını seç", addArt: "Baskıyı görmek için tasarım ekle",
+  ready: "Baskıyı görmek için iki dosyayı da seç.", current: "Mevcut sonuç",
+  placement: "Yerleşim", scale: "Boyut", angle: "Açı", reset: "Sıfırla",
+  drag: "Tasarımı sürükleyerek veya yön tuşlarıyla taşı.",
+  fallback: "Konumu kontrol et. Baskı alanı net olmadığı için ortadan başladık.",
+  auto: "Otomatik yerleşim", preview: "Baskı önizlemesi", replace: "Değiştir",
+};
+const de: typeof en = {
+  back: "Dashboard", local: "Dateien bleiben in diesem Tab. Nichts wird in Drive gespeichert.",
+  blank: "T-Shirt-Foto", art: "Design", photoType: "JPG, PNG oder WebP", artType: "Transparentes PNG",
+  invalid: "Wähle ein gültiges Bild im angegebenen Format mit maximal 30 MB.",
+  empty: "Das Design ist vollständig transparent. Wähle ein anderes PNG.",
+  loading: "Bild wird geöffnet…", failed: "Vorschau fehlgeschlagen. Versuche es mit kleineren Bildern.",
+  addPhoto: "T-Shirt-Foto auswählen", addArt: "Design für den Druck hinzufügen",
+  ready: "Wähle beide Dateien für die Vorschau.", current: "Aktuelles Ergebnis",
+  placement: "Platzierung", scale: "Größe", angle: "Drehung", reset: "Zurücksetzen",
+  drag: "Ziehe das Design oder nutze die Pfeiltasten.",
+  fallback: "Position prüfen. Der Druckbereich war unklar und wurde mittig platziert.",
+  auto: "Automatisch", preview: "Druckvorschau", replace: "Ersetzen",
+};
+export const copy = { en, tr, de };
