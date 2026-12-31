@@ -15,6 +15,47 @@ export function selectedPreset(finish: Finish) {
 
 const limit = (n: number, bound: number) => Math.max(-bound, Math.min(bound, n));
 
+// The bottom of a narrow valley hides a strip of material. A simple dark
+// edge or a broad lighting gradient has no second lip and must not cut ink.
+function valleyDepth(field: Float32Array, i: number, stride: number, reach: number) {
+  const center = field[i];
+  const lip = Math.min(field[i - stride * reach], field[i + stride * reach]);
+  const inner = Math.ceil(reach / 2) * stride;
+  const near = Math.min(field[i - inner], field[i + inner]);
+  const contrast = (lip - center) / (0.08 + lip);
+  const sharpness = (near - center) / (0.08 + lip);
+  return Math.min(1, Math.max(0, Math.min((contrast - 0.105) / 0.32, (sharpness - 0.035) / 0.16)));
+}
+
+function hiddenLength(field: Float32Array, i: number, stride: number, normal: number, reach: number) {
+  // Step between the two pixels of a tied minimum. This is a single UV jump, not a
+  // transparent hole in the shirt or another stretch of the neighboring ink.
+  if (field[i] > field[i - stride] || field[i] >= field[i + stride]) return 0;
+  const depth = valleyDepth(field, i, stride, reach);
+  if (depth === 0) return 0;
+  // A crease continues along its tangent. Suppress isolated dark spots
+  // where the field rises steeply in every direction.
+  const across = valleyDepth(field, i, normal, reach);
+  if (across > 0) {
+    const r = Math.ceil(reach / 2);
+    const pair = (direction: number) => (field[i - direction * r] + field[i + direction * r]) / 2;
+    const tangent = Math.min(pair(normal), pair(stride), pair(normal - stride), pair(normal + stride));
+    if (tangent - field[i] > (0.08 + tangent) * 0.09) return 0;
+  }
+  const weight = depth / (depth + across);
+  return reach * 0.85 * depth * weight;
+}
+
+// Average only the center reference, never the jump itself. Otherwise a curved
+// crease crossing the exact center makes the entire print suddenly jump sides.
+function anchor(lengths: Float32Array, w: number, h: number, x: number, y: number, stepX: number, stepY: number) {
+  let sum = 0;
+  for (let d = -8; d <= 8; d++) {
+    sum += (9 - Math.abs(d)) * sampleBilinear(lengths, w, h, x + d * stepX, y + d * stepY);
+  }
+  return sum / 81;
+}
+
 /** Separate the shirt's weave from wrinkles and broad illumination. All lengths
  * follow the photo scale so zoom and download use the same fold directions. */
 export function fabricMaps(rgba: Uint8ClampedArray, w: number, h: number) {
@@ -26,6 +67,7 @@ export function fabricMaps(rgba: Uint8ClampedArray, w: number, h: number) {
   // Prefix lengths in photo pixels. The sign of a light gradient must never
   // change compression into expansion on the opposite side of a fold.
   const extraX = new Float32Array(w * h), extraY = new Float32Array(w * h);
+  const reach = Math.max(3, Math.round(side * 0.024));
   const step = Math.max(1, Math.round(side / 210));
   for (let y = 0; y < h; y++) {
     const up = Math.max(0, y - step) * w, down = Math.min(h - 1, y + step) * w;
@@ -38,8 +80,11 @@ export function fabricMaps(rgba: Uint8ClampedArray, w: number, h: number) {
       const slope = Math.min(1.35, contrast * 3.3);
       // sqrt(1 + slope²) - 1 is the extra fabric length per screen pixel.
       const stretch = (Math.sqrt(1 + slope * slope) - 1) / Math.max(1e-8, magnitude * magnitude);
-      extraX[i] = (x ? extraX[i - 1] : 0) + across * across * stretch;
-      extraY[i] = (y ? extraY[i - w] : 0) + along * along * stretch;
+      const interior = x >= reach && x + reach < w && y >= reach && y + reach < h;
+      const skipX = interior ? hiddenLength(fold, i, 1, w, reach) : 0;
+      const skipY = interior ? hiddenLength(fold, i, w, 1, reach) : 0;
+      extraX[i] = (x ? extraX[i - 1] : 0) + across * across * stretch + skipX;
+      extraY[i] = (y ? extraY[i - w] : 0) + along * along * stretch + skipY;
       luma[i] = limit((luma[i] - fine[i]) / (0.13 + base[i]), 0.16);
     }
   }
@@ -82,8 +127,13 @@ export function printInk(target: Patch, maps: Maps, ink: Patch, print: Print, se
   // Do not invent a torso bulge on a flat, evenly lit shirt.
   const bend = settings.perspective / 100 * Math.min(1, Math.max(0, high - low) / (0.035 + reference * 0.15));
   const source = ink.data, row = ink.width * 4;
+  const spread = Math.min(w, h) * 0.005;
+  const anchorY = new Float32Array(w);
+  for (let x = 0; x < w; x++) {
+    anchorY[x] = anchor(extraY, w, h, x, cy - 0.5, 0, spread);
+  }
   for (let y = top; y < bottom; y++) {
-    const anchorX = sampleBilinear(extraX, w, h, cx - 0.5, y);
+    const anchorX = anchor(extraX, w, h, cx - 0.5, y, spread, 0);
     for (let x = left; x < right; x++) {
       const i = y * w + x, j = i * 4;
       // Two successive monotone inverse maps. Each advances by at least one
@@ -91,7 +141,7 @@ export function printInk(target: Patch, maps: Maps, ink: Patch, print: Print, se
       const offsetX = strength * (extraX[i] - anchorX);
       const px = x + 0.5 - cx + offsetX;
       const column = x + offsetX;
-      const offsetY = sampleBilinear(extraY, w, h, column, y) - sampleBilinear(extraY, w, h, column, cy - 0.5);
+      const offsetY = sampleBilinear(extraY, w, h, column, y) - sampleBilinear(anchorY, w, 1, column, 0);
       const py = y + 0.5 - cy + strength * offsetY;
       const u = (px * cos + py * sin) / pw, v = (py * cos - px * sin) / ph;
       // Foreshorten the sides and gently curve horizontal lines around the torso.

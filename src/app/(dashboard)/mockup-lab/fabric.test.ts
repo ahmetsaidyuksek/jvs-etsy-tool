@@ -100,3 +100,60 @@ test("A curved fold follows the photo while the original ink remains intact", ()
   assert.notEqual(shirt.data[at(36, 28)], shirt.data[at(36, 54)]);
   assert.deepEqual(ink.data, original);
 });
+
+test("A narrow center motif disappears behind a deep fold without a blank seam", () => {
+  for (const horizontal of [false, true]) {
+    const axis = (x: number, y: number) => horizontal ? y : x;
+    const cloth = photo((x, y) => 205 - 150 * Math.exp(-(((axis(x, y) - 159.5) / 4) ** 2)), 320);
+    const maps = fabricMaps(cloth.data, 320, 320);
+    const ink = photo((x, y) => Math.abs(axis(x, y) - 60.5) < 1 ? 255 : 70, 122);
+    const geometry = { cx: 160, cy: 160, width: 120, height: 120, radians: 0 };
+    const slice = (pixels: Uint8ClampedArray) => Array.from({ length: 36 }, (_, k) =>
+      pixels[4 * (horizontal ? (k + 142) * 320 + 160 : 160 * 320 + k + 142)]);
+    const plain = structuredClone(cloth);
+    printInk(plain, maps, ink, geometry, { ...geometryOnly, folds: 0 });
+    assert.ok(slice(plain.data).includes(255));
+    printInk(cloth, maps, ink, geometry, { ...geometryOnly, folds: natural.folds });
+    assert.ok(slice(cloth.data).every(v => v === 70), JSON.stringify(slice(cloth.data)));
+  }
+});
+
+test("A gentle shadow or a one-sided change of color does not mask the print", () => {
+  for (const fn of [(x: number) => x < 160 ? 65 : 215, (x: number) => 205 - 130 * Math.exp(-(((x - 160) / 48) ** 2))]) {
+    const shirt = photo(fn, 320);
+    const { extraX } = fabricMaps(shirt.data, 320, 320);
+    for (let x = 110; x < 210; x++) {
+      const i = 160 * 320 + x;
+      assert.ok(extraX[i] - extraX[i - 1] < 0.7);
+    }
+  }
+});
+
+test("Preview and export skip similar proportions of an off-center fold", () => {
+  const widths = [420, 1100, 2400].map(w => {
+    const h = Math.round(w * 0.5);
+    const pixels = new Uint8ClampedArray(w * h * 4);
+    for (let x = 0; x < w; x++) {
+      const v = 218 - 152 * Math.exp(-(((x / w - 0.41) / 0.007) ** 2));
+      pixels.fill(v, 4 * x, 4 * x + 4);
+    }
+    for (let y = 1; y < h; y++) pixels.copyWithin(4 * w * y, 0, 4 * w);
+    const { extraX } = fabricMaps(pixels, w, h);
+    const row = Math.floor(h / 2) * w;
+    return (extraX[row + w - 1] - extraX[row]) / w;
+  });
+  assert.ok(Math.min(...widths) > 0.008);
+  assert.ok(Math.max(...widths) - Math.min(...widths) < 0.005, String(widths));
+});
+
+test("A dark dot does not remove ink, but a diagonal crease hides material", () => {
+  const stepAtCenter = (shade: (x: number, y: number) => number) => {
+    const cloth = photo(shade, 320);
+    const maps = fabricMaps(cloth.data, 320, 320);
+    const i = 160 * 320 + 160;
+    return maps.extraX[i] - maps.extraX[i - 1] + maps.extraY[i] - maps.extraY[i - 320];
+  };
+  const shade = (d: number) => 220 - 170 * Math.exp(-((d / 3) ** 2));
+  assert.ok(stepAtCenter((x, y) => shade(Math.hypot(x - 160, y - 160))) < 0.7);
+  assert.ok(stepAtCenter((x, y) => shade(x - y)) > 2);
+});
