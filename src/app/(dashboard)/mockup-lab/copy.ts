@@ -1,4 +1,5 @@
 const en = {
+  compare: "Compare", lab: "Lab print", original: "Current",
   back: "Dashboard", local: "Files stay in this tab. Nothing is saved to Drive.",
   blank: "T-shirt photo", art: "Design", photoType: "JPG, PNG or WebP", artType: "Transparent PNG",
   invalid: "Choose a valid image in the indicated format, up to 30 MB.",
@@ -12,6 +13,7 @@ const en = {
   auto: "Auto fit", preview: "Print preview", replace: "Replace",
 };
 const tr: typeof en = {
+  compare: "Karşılaştır", lab: "Yeni baskı", original: "Mevcut",
   back: "Panel", local: "Dosyalar bu sekmede kalır. Drive’a kaydedilmez.",
   blank: "Tişört fotoğrafı", art: "Tasarım", photoType: "JPG, PNG veya WebP", artType: "Şeffaf PNG",
   invalid: "Belirtilen formatta, en fazla 30 MB boyutunda geçerli bir görsel seç.",
@@ -25,6 +27,7 @@ const tr: typeof en = {
   auto: "Otomatik yerleşim", preview: "Baskı önizlemesi", replace: "Değiştir",
 };
 const de: typeof en = {
+  compare: "Vergleichen", lab: "Labordruck", original: "Aktuell",
   back: "Dashboard", local: "Dateien bleiben in diesem Tab. Nichts wird in Drive gespeichert.",
   blank: "T-Shirt-Foto", art: "Design", photoType: "JPG, PNG oder WebP", artType: "Transparentes PNG",
   invalid: "Wähle ein gültiges Bild im angegebenen Format mit maximal 30 MB.",

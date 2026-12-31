@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, ImagePlus, Move, RotateCcw, ScanLine, Shirt, Upload } from "lucide-react";
+import { ArrowLeft, Check, Columns2, ImagePlus, Move, RotateCcw, ScanLine, Shirt, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n/client";
 import { clamp01 } from "@/lib/mockups/geometry";
+import { natural } from "./fabric";
+import { printFabric } from "./render-fabric";
 import { copy } from "./copy";
 import { current, decode, detect, type Fit, type Photo } from "./images";
 
@@ -60,6 +62,8 @@ export function MockupLab() {
   const [art, setArt] = useState<Photo | null>(null);
   const [fit, setFit] = useState<Fit | null>(null);
   const [failed, setFailed] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const baseline = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ x: number; y: number; id: number } | null>(null);
   const enabled = !!(blank && art && fit);
@@ -69,12 +73,15 @@ export function MockupLab() {
     const frame = requestAnimationFrame(() => {
       if (!canvas.current) return;
       try {
-        current(canvas.current, blank, art, fit);
+        if (art) {
+          printFabric(canvas.current, blank, art, fit, natural);
+          if (compare && baseline.current) current(baseline.current, blank, art, fit);
+        } else current(canvas.current, blank, null, fit);
         setFailed(false);
       } catch { setFailed(true); }
     });
     return () => cancelAnimationFrame(frame);
-  }, [blank, art, fit]);
+  }, [blank, art, fit, compare]);
 
   function patch(delta: Partial<Fit>) {
     setFit(prev => prev && { ...prev, ...delta });
@@ -92,8 +99,21 @@ export function MockupLab() {
     </div>
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
       <section className="min-w-0 space-y-3 rounded-2xl border bg-card p-3 lg:sticky lg:top-20">
-        <h2 className="px-1 text-sm font-semibold">{d.current}</h2>
-        <div className="grid min-h-60 place-items-center overflow-hidden rounded-xl bg-muted/60">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="px-1 text-sm font-semibold">{d.preview}</h2>
+          <Button variant={compare ? "default" : "outline"} size="sm" disabled={!enabled}
+            aria-pressed={compare} onClick={() => setCompare(!compare)}><Columns2/>{d.compare}</Button>
+        </div>
+        <div className={compare ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"}>
+          {compare && <div className="min-w-0 space-y-2">
+            <h3 className="text-center text-xs font-medium text-muted-foreground">{d.original}</h3>
+            <div className="grid place-items-center overflow-hidden rounded-xl bg-muted/60">
+              <canvas ref={baseline} aria-label={d.current} className="block max-h-[62vh] max-w-full rounded-lg"/>
+            </div>
+          </div>}
+          <div className="min-w-0 space-y-2">
+            {compare && <h3 className="text-center text-xs font-medium text-primary">{d.lab}</h3>}
+            <div className="grid place-items-center overflow-hidden rounded-xl bg-muted/60">
           {!blank ? <div className="space-y-3 py-16 text-center text-sm text-muted-foreground">
             <Shirt className="mx-auto size-16 stroke-1 text-primary/60"/>{d.addPhoto}
           </div> :
@@ -119,6 +139,8 @@ export function MockupLab() {
               patch({ x: clamp01(fit.x + (e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0)),
                 y: clamp01(fit.y + (e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0)) });
             }}/>}
+            </div>
+          </div>
         </div>
         {failed ? <p role="alert" className="text-sm text-destructive">{d.failed}</p> :
           <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
