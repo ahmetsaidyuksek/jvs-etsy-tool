@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Columns2, ImagePlus, Move, RotateCcw, ScanLine, Shirt, SlidersHorizontal, Upload } from "lucide-react";
+import { ArrowLeft, Check, Columns2, Download, ImagePlus, Move, RotateCcw, ScanLine, Shirt, SlidersHorizontal, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n/client";
 import { clamp01 } from "@/lib/mockups/geometry";
 import { controls, natural, presetNames, presets, selectedPreset, type Finish } from "./fabric";
+import { downloadPrint, downloadSize } from "./download";
 import { printFabric } from "./render-fabric";
 import { copy } from "./copy";
 import { current, decode, detect, type Fit, type Photo } from "./images";
@@ -84,6 +85,8 @@ export function MockupLab() {
   const [blank, setBlank] = useState<Photo | null>(null);
   const [art, setArt] = useState<Photo | null>(null);
   const [fit, setFit] = useState<Fit | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [exportError, setExportError] = useState(false);
   const [failed, setFailed] = useState(false);
   const [finish, setFinish] = useState<Finish>(natural);
   const [compare, setCompare] = useState(false);
@@ -121,14 +124,28 @@ export function MockupLab() {
   }
 
   return <div className="mx-auto max-w-[1400px] space-y-5">
-    <header className="space-y-1.5">
-      <Link href="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4"/>{d.back}</Link>
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">Mockup Lab</h1>
-      <p className="text-sm text-muted-foreground">{d.local}</p>
+    <header className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-1.5">
+        <Link href="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"><ArrowLeft className="size-4"/>{d.back}</Link>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">Mockup Lab</h1>
+        <p className="text-sm text-muted-foreground">{d.local}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {blank && <span className="text-xs tabular-nums text-muted-foreground">{downloadSize(blank)} px</span>}
+        <Button busy={saving} disabled={!enabled || failed} onClick={async () => {
+          if (!blank || !art || !fit || saving) return;
+          setSaving(true);
+          setExportError(false);
+          try { await downloadPrint(blank, art, fit, finish); }
+          catch { setExportError(true); }
+          finally { setSaving(false); }
+        }}><Download/>{d.download}</Button>
+      </div>
     </header>
+    {exportError && <p role="alert" className="text-sm text-destructive">{d.exportFailed}</p>}
     <div className="grid gap-3 sm:grid-cols-2">
-      <Source photo={blank} onPick={photo => { const initial = detect(photo); setBlank(photo); setFit(initial); }}/>
-      <Source design photo={art} onPick={setArt}/>
+      <Source photo={blank} onPick={photo => { const initial = detect(photo); setExportError(false); setBlank(photo); setFit(initial); }}/>
+      <Source design photo={art} onPick={photo => { setExportError(false); setArt(photo); }}/>
     </div>
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
       <section className={`min-w-0 space-y-3 rounded-2xl border bg-card p-3 ${enabled ? "[@media(min-height:640px)]:sticky top-14 z-10 shadow-sm lg:top-20" : ""}`}>

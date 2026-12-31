@@ -1,4 +1,5 @@
 const en = {
+  download: "Download PNG", exportFailed: "Download failed. Try a smaller photo.",
   saturation: "Color saturation",
   finish: "Print finish", soft: "Soft", natural: "Natural", vivid: "Vivid", custom: "Custom", folds: "Wrinkles", light: "Light & shadow", texture: "Fabric texture", perspective: "Body curvature", color: "Ink coverage", resetFinish: "Reset finish",
   compare: "Compare", lab: "Lab print", original: "Current",
@@ -15,6 +16,7 @@ const en = {
   preview: "Print preview", replace: "Replace",
 };
 const tr: typeof en = {
+  download: "PNG indir", exportFailed: "İndirme başarısız oldu. Daha küçük bir fotoğraf dene.",
   saturation: "Renk doygunluğu",
   finish: "Baskı ayarları", soft: "Yumuşak", natural: "Doğal", vivid: "Canlı", custom: "Özel", folds: "Kırışıklık", light: "Işık ve gölge", texture: "Kumaş dokusu", perspective: "Gövde eğimi", color: "Mürekkep yoğunluğu", resetFinish: "Baskı ayarlarını sıfırla",
   compare: "Karşılaştır", lab: "Yeni baskı", original: "Mevcut",
@@ -31,6 +33,7 @@ const tr: typeof en = {
   preview: "Baskı önizlemesi", replace: "Değiştir",
 };
 const de: typeof en = {
+  download: "PNG speichern", exportFailed: "Download fehlgeschlagen. Versuche es mit einem kleineren Foto.",
   saturation: "Farbsättigung",
   finish: "Druckbild", soft: "Sanft", natural: "Natürlich", vivid: "Kräftig", custom: "Eigene", folds: "Falten", light: "Licht und Schatten", texture: "Stoffstruktur", perspective: "Körperwölbung", color: "Farbdeckung", resetFinish: "Druckbild zurücksetzen",
   compare: "Vergleichen", lab: "Labordruck", original: "Aktuell",
