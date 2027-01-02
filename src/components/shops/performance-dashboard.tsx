@@ -1,4 +1,3 @@
-import { MockupLabLink } from "@/components/mockup-lab-link";
 import "server-only";
 import {currentShopState} from "@/lib/etsy/shop-view";
 import {dashboardFilter} from "@/lib/etsy/dashboard-filter";
@@ -57,12 +56,11 @@ export async function PerformanceDashboard({session,params}:{session:AuthSession
   const filter=dashboardFilter(shops.map(s=>({id:s.id,name:s.name||"#"+s.etsyShopId})),view.selectedId,params.summary);
   const active=filter.value==="all"?shops:shops.filter(shop=>shop.id===filter.value);
   const loc=INTL_TAGS[locale],range=dashboardRange(params);
-  if(!active.length)return <Card><CardContent className="py-10 text-center space-y-3"><Store className="mx-auto size-8 text-muted-foreground"/><h2 className="font-semibold">{t("shops.firstShop")}</h2><p className="text-sm text-muted-foreground">{t("shops.firstDescription")}</p><div className="flex flex-wrap justify-center gap-2"><Button nativeButton={false} render={<Link href="/shops?view=manage"/>}>{t("shops.manage")}</Button><MockupLabLink/></div></CardContent></Card>;
+  if(!active.length)return <Card><CardContent className="py-10 text-center space-y-3"><Store className="mx-auto size-8 text-muted-foreground"/><h2 className="font-semibold">{t("shops.firstShop")}</h2><p className="text-sm text-muted-foreground">{t("shops.firstDescription")}</p><Button nativeButton={false} render={<Link href="/shops?view=manage"/>}>{t("shops.manage")}</Button></CardContent></Card>;
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-4">
       <h1 className="font-heading text-3xl font-semibold tracking-tight">{t("nav.items.home")}</h1>
       <div className="flex w-full min-w-0 flex-wrap items-end gap-3 sm:w-auto">
-        <MockupLabLink/>
         <DashboardFilter {...filter} range={range} label={t("shopDash.filter")} all={t("shops.all")}/>
         <Button nativeButton={false} variant="outline" render={<Link href="/shops?view=manage"/>}><LayoutGrid/>{t("shops.manage")}</Button>
       </div>

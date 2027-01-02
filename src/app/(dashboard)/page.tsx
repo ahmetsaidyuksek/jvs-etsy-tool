@@ -45,15 +45,6 @@ function HomePage({searchParams}:{searchParams:Promise<Record<string,unknown>>})
   );
 }
 
-async function DashboardView(props: ShopPageProps) {
-  if (process.env.VERCEL_ENV !== "production" && (await props.searchParams).lab === "mockup") {
-    await requireAccountSession();
-    const { MockupLab } = await import("./mockup-lab/lab");
-    return <MockupLab/>;
-  }
+export default function Page(props:ShopPageProps){
   return <ShopPage path="/" {...props} owner={()=><HomePage {...props}/>}/>;
-}
-
-export default function Page(props: ShopPageProps) {
-  return <Suspense fallback={<Skeleton className="h-40 w-full"/>}><DashboardView {...props}/></Suspense>;
 }
